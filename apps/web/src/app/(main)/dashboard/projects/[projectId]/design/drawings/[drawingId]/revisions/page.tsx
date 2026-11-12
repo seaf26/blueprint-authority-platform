@@ -277,6 +277,8 @@ function RevisionListContent({
                       projectId={result.projectId}
                       drawingId={result.drawingId}
                       revision={revision}
+                      canApproveCeo={revision.canApproveCeo}
+                      canRejectCeo={revision.canRejectCeo}
                       canSubmit={result.canSubmit}
                       copy={copy.submissionControls}
                     />

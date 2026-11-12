@@ -2,7 +2,14 @@
 
 ## Scope
 
-The revision-history dashboard and its server-side command path for the existing Design sign-off and CEO decision APIs. No API business-rule or migration change was made.
+The revision-history dashboard and its server-side command path for the existing Design sign-off and CEO decision APIs. This checkpoint adds a read route; the existing command rules and migrations are unchanged.
+
+## Pending Owner CEO queue coding checkpoint — 2026-11-12
+
+- Added a project-scoped `GET /api/v1/projects/{projectId}/design/revision-decision-queue` read route. It returns pending exact revisions only when the current project/discipline has a CEO approve or reject grant and a persisted technical sign-off matches the revision's business and concurrency versions.
+- Added a read-only queue page linked from the Design workspace. Each entry links to its exact drawing revision history. Decision controls use returned current-grant capabilities; existing command APIs continue to enforce exact revision, version, sign-off, and separation-of-duties.
+- Updated phase and aggregate OpenAPI, response schema, route inventory, and source regression cases. The queue projection does not expose FileVersion/storage metadata or file bytes and does not add grants, notifications, freeze behavior, or new decision rules.
+- No tests, lint/static checks, typecheck, build, database, or browser checks were run. PHP and JavaScript/TypeScript parser syntax checks plus `git diff --check` passed. Keep D-05 and acceptance open pending the coordinated bulk pass and independent review.
 
 ## Test-first evidence
 

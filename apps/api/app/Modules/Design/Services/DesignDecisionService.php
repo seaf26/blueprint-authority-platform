@@ -239,6 +239,15 @@ final readonly class DesignDecisionService
     /** @param array<string,mixed> $revision */
     private function authorizedCeo(User $user, string $projectId, array $revision, string $action): bool
     {
+        return $this->currentUserCanDecideAsCeoOnDiscipline($user, $projectId, $revision['discipline'], $action);
+    }
+
+    public function currentUserCanDecideAsCeoOnDiscipline(User $user, string $projectId, string $discipline, string $action): bool
+    {
+        if (! in_array($action, ['design.ceo.approve', 'design.ceo.reject'], true)) {
+            return false;
+        }
+
         return $this->authority->roleForProjectAction(
             $user,
             $action,
@@ -246,7 +255,7 @@ final readonly class DesignDecisionService
             AppointmentRequirement::None,
             [self::CEO],
             phase: 'Design',
-            designDisciplines: [$revision['discipline']],
+            designDisciplines: [$discipline],
         ) === self::CEO;
     }
 }

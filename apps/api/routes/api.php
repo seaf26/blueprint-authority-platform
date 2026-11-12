@@ -46,6 +46,7 @@ use App\Modules\Design\Http\Controllers\DownloadDesignDrawingRevisionEvidenceCon
 use App\Modules\Design\Http\Controllers\FreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\IssueDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
+use App\Modules\Design\Http\Controllers\ListDesignCeoDecisionQueueController;
 use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
 use App\Modules\Design\Http\Controllers\ListEligibleDesignReviewersController;
 use App\Modules\Design\Http\Controllers\ListProjectDesignCommentsController;
@@ -878,6 +879,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/drawings', ListProjectDesignDrawingsController::class)
             ->whereUuid('projectId')
             ->name('design.drawings.index');
+        Route::get('projects/{projectId}/design/revision-decision-queue', ListDesignCeoDecisionQueueController::class)
+            ->whereUuid('projectId')
+            ->name('design.revisions.ceo-queue');
         Route::get('projects/{projectId}/design/drawings/{drawingId}/revisions', ListDesignDrawingRevisionsController::class)
             ->whereUuid('projectId')
             ->whereUuid('drawingId')

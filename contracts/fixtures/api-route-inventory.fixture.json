@@ -842,6 +842,11 @@
       "name": "design.reviewers.index"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/revision-decision-queue",
+      "name": "design.revisions.ceo-queue"
+    },
+    {
       "method": "POST",
       "uri": "api/v1/projects/{projectId}/design/revisions/{revisionId}/comments",
       "name": "design.comments.raise"

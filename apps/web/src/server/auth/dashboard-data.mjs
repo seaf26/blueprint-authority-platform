@@ -5082,6 +5082,8 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       (item.supersedes_revision_id !== null && item.supersedes_revision_id === item.revision_id) ||
       (item.submission_id === null) !== (item.submitted_at === null) ||
       typeof item.can_raise_comment !== "boolean" ||
+      (item.can_approve_ceo !== undefined && typeof item.can_approve_ceo !== "boolean") ||
+      (item.can_reject_ceo !== undefined && typeof item.can_reject_ceo !== "boolean") ||
       (item.status === "submitted" && item.submission_id === null) ||
       (item.evidence_uploader_actor_id === null) !== (item.evidence_uploaded_at === null) ||
       (item.status === "awaiting_evidence" &&
@@ -5128,6 +5130,8 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       submissionId: item.submission_id,
       submittedAt: item.submitted_at,
       canRaiseComment: item.can_raise_comment,
+      canApproveCeo: item.can_approve_ceo === true,
+      canRejectCeo: item.can_reject_ceo === true,
       recordVersion: item.record_version,
       businessVersion: item.business_version,
       decisionHistory: {
@@ -5183,6 +5187,62 @@ async function decodeDesignDrawingRevisions(response, projectId, drawingId) {
   } catch {
     return { status: "unavailable" };
   }
+}
+
+async function decodeDesignCeoDecisionQueue(response, projectId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 404 || response.status === 403) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const body = await response.json();
+    if (!body?.data || body.data.project_id !== projectId || !Array.isArray(body.data.items)) return { status: "unavailable" };
+    const seen = new Set();
+    const items = [];
+    for (const item of body.data.items) {
+      const signoff = item?.technical_signoff;
+      if (
+        !item || typeof item !== "object" || Array.isArray(item) ||
+        !UUID_PATTERN.test(item.revision_id ?? "") || seen.has(item.revision_id) ||
+        !UUID_PATTERN.test(item.drawing_id ?? "") ||
+        item.status !== "pending-ceo-approval" ||
+        !["architectural", "structural", "mep", "low-current", "civil"].includes(item.discipline) ||
+        typeof item.drawing_number !== "string" || !item.drawing_number.trim() || item.drawing_number.length > 128 ||
+        typeof item.drawing_title !== "string" || !item.drawing_title.trim() || item.drawing_title.length > 255 ||
+        typeof item.revision_code !== "string" || !item.revision_code.trim() || item.revision_code.length > 64 ||
+        !Number.isSafeInteger(item.business_version) || item.business_version < 1 ||
+        !Number.isSafeInteger(item.concurrency_version) || item.concurrency_version < 1 ||
+        !signoff || typeof signoff !== "object" || Array.isArray(signoff) ||
+        !UUID_PATTERN.test(signoff.record_id ?? "") || !UUID_PATTERN.test(signoff.signed_by_customer_account_id ?? "") ||
+        !Number.isSafeInteger(signoff.source_business_version) || signoff.source_business_version < 1 ||
+        signoff.source_business_version + 1 !== item.business_version ||
+        typeof signoff.recorded_at !== "string" || !Number.isFinite(Date.parse(signoff.recorded_at)) ||
+        typeof item.can_approve !== "boolean" || typeof item.can_reject !== "boolean" ||
+        (!item.can_approve && !item.can_reject)
+      ) return { status: "unavailable" };
+      seen.add(item.revision_id);
+      items.push({
+        revisionId: item.revision_id, drawingId: item.drawing_id, status: item.status, discipline: item.discipline,
+        drawingNumber: item.drawing_number, drawingTitle: item.drawing_title, revisionCode: item.revision_code,
+        businessVersion: item.business_version, concurrencyVersion: item.concurrency_version,
+        technicalSignoff: { recordId: signoff.record_id, signedByCustomerAccountId: signoff.signed_by_customer_account_id, sourceBusinessVersion: signoff.source_business_version, recordedAt: signoff.recorded_at },
+        canApprove: item.can_approve, canReject: item.can_reject,
+      });
+    }
+    return { status: "ready", projectId, items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestQueue:(accessToken:string,projectId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {string} projectId
+ */
+export async function loadProjectDesignCeoDecisionQueue(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestQueue(token, projectId));
+  return result.status === "response" ? decodeDesignCeoDecisionQueue(result.response, projectId) : result;
 }
 
 /**

@@ -22,6 +22,8 @@ type Revision = {
   fileVersionId: string | null;
   recordVersion: number;
   businessVersion: number;
+  canApproveCeo: boolean;
+  canRejectCeo: boolean;
 };
 type Action = "signoff" | "approve" | "reject";
 type DecisionCopy = {
@@ -74,12 +76,16 @@ export function DecisionControls({
   projectId,
   drawingId,
   revision,
+  canApproveCeo,
+  canRejectCeo,
   copy,
   locale,
 }: {
   projectId: string;
   drawingId: string;
   revision: Revision;
+  canApproveCeo: boolean;
+  canRejectCeo: boolean;
   copy: DecisionCopy;
   locale: DashboardLocale;
 }) {
@@ -224,17 +230,15 @@ export function DecisionControls({
   }
 
   if (revision.status === "pending-ceo-approval") {
+    if (!canApproveCeo && !canRejectCeo) return <span className="text-muted-foreground">{copy.noAction}</span>;
     return (
       <div className="flex min-w-64 flex-col items-start gap-2">
         <p className="text-muted-foreground text-xs">{copy.ownerHelper}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" disabled={pending} onClick={() => requestDecision("approve")}>
-            {copy.approveButton}
-          </Button>
-          <Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => requestDecision("reject")}>
-            {copy.rejectButton}
-          </Button>
+          {canApproveCeo ? <Button type="button" size="sm" disabled={pending} onClick={() => requestDecision("approve")}>{copy.approveButton}</Button> : null}
+          {canRejectCeo ? <Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => requestDecision("reject")}>{copy.rejectButton}</Button> : null}
         </div>
+        {canRejectCeo ? <>
         <label className="w-full text-xs font-medium" htmlFor={`rejection-reason-${revision.revisionId}`}>
           {copy.rejectionReason}
         </label>
@@ -253,6 +257,7 @@ export function DecisionControls({
           placeholder={copy.rejectionPlaceholder}
           rows={3}
         />
+        </> : null}
         {hasUnsavedChanges ? <p className="text-muted-foreground text-xs" role="status">{copy.unsavedChanges}</p> : null}
         {message ? (
           <p role="status" aria-live="polite" className="text-sm">

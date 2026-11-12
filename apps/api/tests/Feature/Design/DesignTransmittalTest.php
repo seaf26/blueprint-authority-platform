@@ -730,6 +730,50 @@ final class DesignTransmittalTest extends TestCase
         $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.record.businessVersion', 2);
     }
 
+    public function test_owner_ceo_pending_revision_queue_is_project_scoped_and_contains_only_exact_read_facts(): void
+    {
+        $this->createSignedOffRevisionForCeoDecision();
+        Passport::actingAs($this->ownerReviewer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')->assertNotFound();
+
+        Passport::actingAs($this->ownerCeo);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')
+            ->assertOk()
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.items.0.revision_id', self::REVISION_ID)
+            ->assertJsonPath('data.items.0.drawing_id', self::DRAWING_ID)
+            ->assertJsonPath('data.items.0.status', 'pending-ceo-approval')
+            ->assertJsonPath('data.items.0.business_version', 2)
+            ->assertJsonPath('data.items.0.concurrency_version', 2)
+            ->assertJsonPath('data.items.0.technical_signoff.signed_by_customer_account_id', self::OWNER_REVIEWER_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.can_approve', true)
+            ->assertJsonPath('data.items.0.can_reject', true)
+            ->assertJsonMissingPath('data.items.0.file_version_id')
+            ->assertJsonMissingPath('data.items.0.storage_key');
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.revisions.0.can_approve_ceo', true)
+            ->assertJsonPath('data.revisions.0.can_reject_ceo', true);
+
+        $this->getJson('/api/v1/projects/70000000-0000-0000-0000-000000000199/design/revision-decision-queue')
+            ->assertNotFound();
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/ceo-approve', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000169',
+            'commandType' => 'design.ceo.approve',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertCreated();
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
+    }
+
     public function test_ceo_decision_denies_when_actor_company_changes_after_the_locked_revision_read(): void
     {
         $this->createSignedOffRevisionForCeoDecision();

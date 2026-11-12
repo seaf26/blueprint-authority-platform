@@ -4,6 +4,9 @@ namespace App\Modules\Design\Repositories\Contracts;
 
 interface DesignDecisionRepository
 {
+    /** @return list<array<string,mixed>> */
+    public function pendingCeoDecisionRevisions(string $projectId): array;
+
     /** @return array<string,mixed>|null */
     public function revisionForProject(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array;
 

@@ -22,6 +22,7 @@ final readonly class ListDesignDrawingRevisions
         private DesignCommentRepository $comments,
         private DesignDecisionRepository $decisions,
         private CurrentCustomerAuthority $authority,
+        private DesignDecisionService $decisionService,
     ) {}
 
     /** @return array{project_id: string, drawing_id: string, can_submit:bool, revisions: list<array<string, mixed>>}|null */
@@ -32,7 +33,10 @@ final readonly class ListDesignDrawingRevisions
             return null;
         }
 
-        if (! in_array($drawing->discipline, $this->access->visibleDisciplinesForCurrentUser($user, $projectId), true)) {
+        $canReadWorkspace = in_array($drawing->discipline, $this->access->visibleDisciplinesForCurrentUser($user, $projectId), true);
+        $canApproveAsCeo = $this->decisionService->currentUserCanDecideAsCeoOnDiscipline($user, $projectId, $drawing->discipline, 'design.ceo.approve');
+        $canRejectAsCeo = $this->decisionService->currentUserCanDecideAsCeoOnDiscipline($user, $projectId, $drawing->discipline, 'design.ceo.reject');
+        if (! $canReadWorkspace && ! $canApproveAsCeo && ! $canRejectAsCeo) {
             return null;
         }
 
@@ -100,6 +104,8 @@ final readonly class ListDesignDrawingRevisions
                 'submission_id' => null,
                 'submitted_at' => null,
                 'can_raise_comment' => false,
+                'can_approve_ceo' => $canApproveAsCeo,
+                'can_reject_ceo' => $canRejectAsCeo,
                 'record_version' => (int) $reservation->record_version,
                 'business_version' => 1,
                 'decision_history' => ['technical_signoff' => null, 'ceo_decision' => null],
@@ -121,6 +127,8 @@ final readonly class ListDesignDrawingRevisions
                 'submitted_at' => $submission['submitted_at'] ?? null,
                 'can_raise_comment' => $canRaiseComment
                     && $this->comments->assignedReviewerCanReviewRevision($projectId, $revision->id, $account->id),
+                'can_approve_ceo' => $canApproveAsCeo,
+                'can_reject_ceo' => $canRejectAsCeo,
                 'file_version_id' => $revision->file_version_id,
                 'evidence_uploader_actor_id' => $revision->evidence_uploader_actor_id,
                 'evidence_uploaded_at' => $revision->getRawOriginal('evidence_uploaded_at') === null

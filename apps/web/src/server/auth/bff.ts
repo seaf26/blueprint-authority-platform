@@ -113,6 +113,7 @@ import {
   loadProjectDesignComments,
   loadProjectDesignDependencies,
   loadProjectDesignDrawingRevisions,
+  loadProjectDesignCeoDecisionQueue,
   loadProjectDesignDrawings,
   loadProjectDesignEligibleReviewers,
   loadProjectDesignReceiptInbox,
@@ -2657,6 +2658,25 @@ export async function projectDesignDrawingRevisions(handle: string, projectId: s
     },
     projectId,
     drawingId,
+  );
+}
+
+export async function projectDesignCeoDecisionQueue(handle: string, projectId: string) {
+  return loadProjectDesignCeoDecisionQueue(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestQueue: async (accessToken, project) =>
+        fetch(new URL(`/api/v1/projects/${encodeURIComponent(project)}/design/revision-decision-queue`, required("IDENTITY_API_BASE_URL")), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    projectId,
   );
 }
 

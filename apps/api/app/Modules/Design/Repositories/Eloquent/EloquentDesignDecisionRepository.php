@@ -8,6 +8,41 @@ use Illuminate\Support\Str;
 
 final readonly class EloquentDesignDecisionRepository implements DesignDecisionRepository
 {
+    public function pendingCeoDecisionRevisions(string $projectId): array
+    {
+        return DB::table('design_drawing_revisions as revisions')
+            ->join('design_drawings as drawings', function ($join) use ($projectId): void {
+                $join->on('drawings.id', '=', 'revisions.drawing_id')
+                    ->where('drawings.project_id', '=', $projectId);
+            })
+            ->join('design_revision_signoffs as signoffs', function ($join) use ($projectId): void {
+                $join->on('signoffs.revision_id', '=', 'revisions.id')
+                    ->where('signoffs.project_id', '=', $projectId)
+                    ->whereColumn('signoffs.drawing_id', 'revisions.drawing_id')
+                    ->whereColumn('signoffs.result_business_version', 'revisions.business_revision')
+                    ->whereColumn('signoffs.result_record_version', 'revisions.record_version');
+            })
+            ->leftJoin('design_revision_ceo_decisions as decisions', function ($join) use ($projectId): void {
+                $join->on('decisions.revision_id', '=', 'revisions.id')
+                    ->where('decisions.project_id', '=', $projectId)
+                    ->whereColumn('decisions.drawing_id', 'revisions.drawing_id');
+            })
+            ->where('revisions.project_id', $projectId)
+            ->where('revisions.status', 'pending-ceo-approval')
+            ->whereNull('decisions.id')
+            ->orderBy('signoffs.recorded_at')
+            ->orderBy('revisions.id')
+            ->get([
+                'revisions.id as revision_id', 'revisions.project_id', 'revisions.drawing_id',
+                'revisions.discipline', 'revisions.revision_code', 'revisions.business_revision',
+                'revisions.record_version', 'drawings.drawing_number', 'drawings.title as drawing_title',
+                'signoffs.id as signoff_record_id', 'signoffs.signed_by_customer_account_id',
+                'signoffs.source_business_version as signoff_source_business_version', 'signoffs.recorded_at as signed_off_at',
+            ])
+            ->map(static fn (object $row): array => (array) $row)
+            ->all();
+    }
+
     public function revisionForProject(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array
     {
         $query = DB::table('design_drawing_revisions as revisions')

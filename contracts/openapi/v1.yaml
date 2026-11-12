@@ -482,6 +482,8 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1dependencies'
   /api/v1/projects/{projectId}/design/drawings:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings'
+  /api/v1/projects/{projectId}/design/revision-decision-queue:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1revision-decision-queue'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/evidence:

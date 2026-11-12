@@ -1998,6 +1998,8 @@ export type ProjectDesignDrawingRevision = {
   submissionId: string | null;
   submittedAt: string | null;
   canRaiseComment: boolean;
+  canApproveCeo: boolean;
+  canRejectCeo: boolean;
   recordVersion: number;
   businessVersion: number;
   decisionHistory: {
@@ -2176,6 +2178,37 @@ export type ProjectDesignDrawingRevisionsResult =
   | { status: "unauthenticated" }
   | { status: "inaccessible" }
   | { status: "unavailable" };
+
+export type ProjectDesignCeoDecisionQueueItem = {
+  revisionId: string;
+  drawingId: string;
+  status: "pending-ceo-approval";
+  discipline: "architectural" | "structural" | "mep" | "low-current" | "civil";
+  drawingNumber: string;
+  drawingTitle: string;
+  revisionCode: string;
+  businessVersion: number;
+  concurrencyVersion: number;
+  technicalSignoff: { recordId: string; signedByCustomerAccountId: string; sourceBusinessVersion: number; recordedAt: string };
+  canApprove: boolean;
+  canReject: boolean;
+};
+export type ProjectDesignCeoDecisionQueueResult =
+  | { status: "ready"; projectId: string; items: ProjectDesignCeoDecisionQueueItem[] }
+  | { status: "unauthenticated" }
+  | { status: "inaccessible" }
+  | { status: "unavailable" };
+export function loadProjectDesignCeoDecisionQueue(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<object | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: object) => Promise<boolean>;
+    requestQueue: (accessToken: string, projectId: string) => Promise<Response>;
+    now?: () => number;
+  },
+  projectId: string,
+): Promise<ProjectDesignCeoDecisionQueueResult>;
 
 export type DesignRevisionReservationInput = {
   projectId: string;

@@ -17,6 +17,7 @@ import {
   projectDesignConceptGate,
   projectDesignConceptHistory,
   projectDesignDrawingPrefix,
+  projectDesignCeoDecisionQueue,
   projectDesignTenderReadiness,
   projectNotifications,
   permittedProjectDetails,
@@ -64,13 +65,14 @@ export default async function Page({ params, searchParams }: PageProps) {
     query.phase === "Design" && typeof query.design_discipline === "string"
       ? `?phase=Design&design_discipline=${encodeURIComponent(query.design_discipline)}`
       : "";
-  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications] = await Promise.all([
+  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue] = await Promise.all([
     projectDesignDrawings(handle, projectId),
     projectDesignTenderReadiness(handle, projectId),
     projectDesignConceptGate(handle, projectId),
     projectDesignConceptHistory(handle, projectId),
     projectDesignDrawingPrefix(handle, projectId),
     projectNotifications(handle, projectId),
+    projectDesignCeoDecisionQueue(handle, projectId),
   ]);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (readiness.status === "unauthenticated") redirect("/auth/v2/login");
@@ -78,6 +80,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (conceptHistory.status === "unauthenticated") redirect("/auth/v2/login");
   if (drawingPrefix.status === "unauthenticated") redirect("/auth/v2/login");
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
+  if (ceoDecisionQueue.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -114,6 +117,20 @@ export default async function Page({ params, searchParams }: PageProps) {
           <DrawingListContent locale={locale} result={result} projectId={projectId} scopeQuery={scopeQuery} />
         </CardContent>
       </Card>
+
+      {ceoDecisionQueue.status === "ready" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{copy.ceoDecisionQueue.title}</CardTitle>
+            <CardDescription>{copy.ceoDecisionQueue.description}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/revision-decisions`}>{copy.ceoDecisionQueue.open}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />
       <ConceptApprovalWorkspace projectId={projectId} locale={locale} timeZone={timeZone} result={conceptHistory} copy={copy.conceptApproval} />
