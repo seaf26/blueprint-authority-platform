@@ -54,6 +54,18 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(locale, /reviewLessThanMinuteRemaining: "متبقٍ أقل من دقيقة"/);
   assert.match(locale, /reviewLessThanMinuteOverdue: "متأخرة بأقل من دقيقة"/);
   const now = Date.parse("2026-11-12T12:00:00.000Z");
+  assert.deepEqual(formatReviewDuration(new Date(now + 60_000).toISOString(), "en", now), {
+    value: "1 minute", overdue: false, dueNow: false, lessThanMinute: false,
+  });
+  assert.deepEqual(formatReviewDuration(new Date(now - 60_000).toISOString(), "en", now), {
+    value: "1 minute", overdue: true, dueNow: false, lessThanMinute: false,
+  });
+  assert.equal(formatReviewDuration(new Date(now + 3_599_000).toISOString(), "en", now)?.value, "59 minutes");
+  assert.equal(formatReviewDuration(new Date(now + 3_600_000).toISOString(), "en", now)?.value, "1 hour");
+  assert.equal(formatReviewDuration(new Date(now + 3_601_000).toISOString(), "en", now)?.value, "1 hour");
+  assert.equal(formatReviewDuration(new Date(now + 86_399_000).toISOString(), "en", now)?.value, "23 hours");
+  assert.equal(formatReviewDuration(new Date(now + 86_400_000).toISOString(), "en", now)?.value, "1 day");
+  assert.equal(formatReviewDuration(new Date(now + 86_401_000).toISOString(), "en", now)?.value, "1 day");
   assert.equal(formatReviewDuration("2026-11-12T13:00:01.000Z", "en", now)?.value, "1 hour");
   assert.equal(formatReviewDuration("2026-11-13T12:00:01.000Z", "en", now)?.value, "1 day");
   assert.deepEqual(formatReviewDuration("2026-11-12T12:00:00.000Z", "en", now), {
