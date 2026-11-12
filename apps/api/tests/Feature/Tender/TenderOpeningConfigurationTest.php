@@ -281,6 +281,43 @@ final class TenderOpeningConfigurationTest extends TestCase
         $this->assertDatabaseCount('tender_opening_attendance', 0);
     }
 
+    public function test_attendance_from_an_old_configuration_does_not_satisfy_reconfigured_quorum(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-old-committee', 'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID],
+            'requiredAttendance' => 1, 'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertCreated()->assertJsonPath('data.version', 1);
+
+        Carbon::setTestNow('2026-10-30 06:00:00 UTC');
+        Passport::actingAs($this->chair);
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'old-committee-chair-check-in'])
+            ->assertCreated();
+
+        Carbon::setTestNow('2026-10-30 06:01:00 UTC');
+        Passport::actingAs($this->procurement);
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-new-committee', 'expectedVersion' => 1,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2, 'openingAt' => '2026-11-02T09:00:00+03:00',
+        ])->assertCreated()->assertJsonPath('data.version', 2);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
+            ->assertOk()
+            ->assertJsonPath('data.configuration.version', 2)
+            ->assertJsonPath('data.configuration.required_attendance', 2)
+            ->assertJsonPath('data.configuration.members.0.checked_in', false)
+            ->assertJsonPath('data.attendance.present_count', 0)
+            ->assertJsonPath('data.readiness.quorum_met', false)
+            ->assertJsonPath('data.readiness.can_open', false)
+            ->assertJsonMissingPath('data.financial_file_versions')
+            ->assertJsonMissingPath('data.disclosed_amounts');
+
+        $this->assertDatabaseCount('tender_opening_attendance', 1);
+    }
+
     public function test_official_opening_stays_disabled_after_schedule_and_quorum_are_satisfied(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
