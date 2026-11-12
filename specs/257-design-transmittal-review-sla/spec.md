@@ -10,6 +10,8 @@ An absent or nonpositive setting is treated as unset: receipt and assignment rem
 
 The configuration command requires the explicit project-scoped `design.transmittal.sla.configure` action grant. No role is mapped to that permission, no permission is seeded or issued by this feature, and no default duration exists. The command accepts no account or grant target, so it cannot self-grant. Existing Owner receipt and assigned review-queue reads continue to work while the setting is unset. Configuration changes are versioned, idempotent, audited, and written to the outbox in the same transaction.
 
+Reviewer assignments and the queue are projections only; this feature does not deliver notifications.
+
 ## Regression sources
 
 - Unconfigured receipt keeps reviewer assignment and records no due time or overdue classification.
