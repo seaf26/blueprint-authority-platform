@@ -122,6 +122,7 @@ final class ContractCompletionController extends Controller
             ),
             'correct' => new RecordContractDefectCorrection($resourceId ?? '', (string) $input['correction'], $input['evidence_file_version_ids']),
             'close' => new DecideContractDefectClosure($resourceId ?? '', (string) $input['decision'], (string) $input['reason']),
+            default => throw new \LogicException('Unsupported contract completion command.'),
         };
     }
 }

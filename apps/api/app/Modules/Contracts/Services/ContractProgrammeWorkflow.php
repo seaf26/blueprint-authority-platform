@@ -274,7 +274,10 @@ final readonly class ContractProgrammeWorkflow
         }, 3);
     }
 
-    /** @param list<array<string,mixed>> $actuals @param list<array<string,mixed>> $baselineActivities */
+    /**
+     * @param list<array<string,mixed>> $actuals
+     * @param list<array<string,mixed>> $baselineActivities
+     */
     private function recordMilestoneDateVarianceSources(object $contract, string $companyId, string $reportId, string $reportEventId, string $programmeId, int $programmeVersion, string $weekEnding, array $actuals, array $baselineActivities, ?string $correctionOfReportId, \DateTimeInterface $recordedAt): void
     {
         $eventTime = Carbon::instance($recordedAt)->startOfSecond();

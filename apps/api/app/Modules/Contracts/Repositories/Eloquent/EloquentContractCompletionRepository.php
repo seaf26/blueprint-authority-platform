@@ -27,6 +27,7 @@ final readonly class EloquentContractCompletionRepository implements ContractCom
         return $this->row(DB::table('contract_completion_configurations')->where('contract_id', $contractId)->lockForUpdate()->first());
     }
 
+    /** @return array<string,mixed> */
     public function saveConfiguration(string $contractId, array $facts): array
     {
         $existing = $this->configurationForUpdate($contractId);

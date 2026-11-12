@@ -188,7 +188,11 @@ final readonly class ContractCompletionWorkflow
         }, 3);
     }
 
-    /** @param array<string,mixed> $input @param array<string,mixed> $result @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @param array<string,mixed> $result
+     * @return array<string,mixed>
+     */
     private function auditSourceFacts(string $action, array $input, array $result, string $commandId): array
     {
         $facts = ['commandId' => $commandId];
@@ -231,10 +235,14 @@ final readonly class ContractCompletionWorkflow
                 'decision' => $input['decision'],
                 'reasonSha256' => hash('sha256', $input['reason']),
             ],
+            default => throw new \LogicException('Unsupported contract completion audit action.'),
         };
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     private function configure(object $contract, object $actor, array $input, Carbon $now): array
     {
         $current = $this->record($this->repository->configurationForUpdate($contract->id));
@@ -250,7 +258,10 @@ final readonly class ContractCompletionWorkflow
         ]);
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     private function issue(object $contract, object $actor, string $role, array $input, string $id, Carbon $now): array
     {
         if ((int) $contract->record_version !== $input['expected_contract_record_version']) {
@@ -271,7 +282,10 @@ final readonly class ContractCompletionWorkflow
         return ['certificate_id' => $id, 'certificate_version' => $version, 'effective' => false];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     private function countersign(object $contract, object $actor, string $role, array $input, Carbon $now): array
     {
         $certificate = $this->record($this->repository->certificateForUpdate($contract->id, $input['certificate_id']));
@@ -292,7 +306,10 @@ final readonly class ContractCompletionWorkflow
         return ['certificate_id' => $certificate->id, 'certificate_version' => $input['certificate_version'], 'approval_id' => $id, 'effective' => $configuration !== null && $configuration['defects_liability_duration_days'] !== null];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     private function report(object $contract, object $actor, array $input, string $id, Carbon $now): array
     {
         $certificate = $this->effectiveCertificate($contract->id, $input['certificate_id'], $input['certificate_version']);
@@ -319,7 +336,10 @@ final readonly class ContractCompletionWorkflow
         return ['defect_id' => $id, 'certificate_id' => $certificate->id, 'certificate_version' => $input['certificate_version'], 'status' => 'open'];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     private function correct(object $contract, object $actor, array $input, string $id, Carbon $now): array
     {
         $defect = $this->record($this->repository->defectForUpdate($contract->id, $input['defect_id']));
@@ -337,7 +357,10 @@ final readonly class ContractCompletionWorkflow
         return ['correction_id' => $id, 'defect_id' => $defect->id, 'recorded_at' => $now->toISOString()];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     private function close(object $contract, object $actor, string $role, array $input, string $id, Carbon $now): array
     {
         $defect = $this->record($this->repository->defectForUpdate($contract->id, $input['defect_id']));
@@ -383,7 +406,10 @@ final readonly class ContractCompletionWorkflow
         return $this->repository->evidenceIsScoped($contractId, $ids);
     }
 
-    /** @param list<string> $allowed @return list<string> */
+    /**
+     * @param list<string> $allowed
+     * @return list<string>
+     */
     private function roles(string $actorId, object $contract, string $permission, array $allowed, bool $requiresExecution = false): array
     {
         $actor = $this->authority->activeCustomerAccountForId($actorId);
