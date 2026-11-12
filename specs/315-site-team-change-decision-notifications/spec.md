@@ -7,6 +7,7 @@ Notify the Contractor Site Manager who submitted a proposed Site team addition o
 ## Behavior
 
 - Persist the notification in the same transaction as the immutable Consultant review, request-state update, audit record, and workflow outbox event.
+- Emit the existing `communications.in-app.requested` v1 intent in that transaction. Its logical source key matches the review transition event, so immediate persistence and later internal materialization deduplicate to one notification. The materializer rechecks current Contract, account, role, permission, submitter, source version, and decision; it performs no email/provider delivery.
 - Send the notice only to `submitted_by_customer_account_id` from that exact change request.
 - Use the existing notification categories: `approved` for approval and `returned` for rejection. Use fixed, localized notice codes; do not expose the Consultant's free-text reason in notification content.
 - Link to the exact team-change card under `/dashboard/projects/{projectId}/contracts/{contractId}/team#site-team-change-{changeId}`.
@@ -23,7 +24,7 @@ Notify the Contractor Site Manager who submitted a proposed Site team addition o
 
 ## Acceptance evidence
 
-- Deferred API regression source asserts approval and rejection recipient/category/source/code/target, and that replay does not duplicate the stored notice.
+- Deferred API regression source asserts approval and rejection recipient/category/source/code/target, validates the typed in-app intent and exact submitter, proves a misdirected intent is suppressed, and checks that both review retries and relay materialization do not duplicate the stored notice.
 - Deferred Web regression source asserts the exact UUID team-card path is accepted while wrong fragments and path suffixes are rejected.
 - Deferred authenticated walkthrough confirms a Contractor sees their own decision notice in English and Arabic, opens the matching card, and cannot see another submitter's notice.
 - Bulk API/MySQL, OpenAPI, Web lint/typecheck/build, and browser checks remain pending; this specification does not close PL-16 or W-05.

@@ -299,3 +299,19 @@ Each notice carries the exact transition event ID and business revision.
 Current comment state, assigned party, Design appointment, discipline and
 corresponding close/dispute/respond permission are rechecked on list/open; newer
 transitions suppress older action notices. Regression sources are deferred.
+
+### PL-16 Site team change decisions — 2026-11-12
+
+Consultant approval or rejection of a Contractor-proposed Site team member now
+commits a typed `communications.in-app.requested` v1 intent with the review
+transition and immediately persists the same recipient notice. Both use the
+workflow transition event ID as their shared logical source key, so at-least-once
+internal materialization cannot create a duplicate. The notice is addressed
+only to the exact request submitter, carries a fixed code/title, category, safe
+team-card path, and exact request team version, and omits review reason and CV
+details. The materializer validates exact intent keys and code/category/role/
+permission/target, then re-resolves the current Contract/account, awarded
+company, submitter, request, current review, team/CV versions, and decision.
+Misdirected or stale intents are suppressed. The inbox repeats current source
+and Contractor Site Manager grant checks. The workflow does not expose email or
+provider delivery; the notice does not authorize team commencement.

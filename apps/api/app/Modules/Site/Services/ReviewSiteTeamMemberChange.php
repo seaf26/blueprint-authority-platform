@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteTeamApprovalRepository;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -81,14 +82,17 @@ final readonly class ReviewSiteTeamMemberChange
             $this->teams->appendOutbox(['id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2, 'aggregate_type' => 'site.team-change', 'aggregate_id' => $changeId, 'scope_company_id' => $change->company_id, 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
             $approved = $input['decision'] === 'approved';
             $noticeCode = $approved ? 'site-team-change-approved' : 'site-team-change-rejected';
+            $noticeTitle = $approved ? 'The Consultant approved your proposed team member.' : 'The Consultant returned your proposed team member request.';
+            $targetPath = '/dashboard/projects/'.$contract->projectId.'/contracts/'.$contract->id.'/team#site-team-change-'.$changeId;
+            $this->teams->appendOutbox($this->notificationOutbox($eventId, $change->submitted_by_customer_account_id, $contract->projectId, $contract->id, $contract->businessVersion, $account->company_id, $changeId, (int) $change->team_version, $input['decision'], $noticeCode, $noticeTitle, $targetPath, $at));
             $this->notifications->record(
-                'site-team-change-review:'.$id,
+                $eventId,
                 $change->submitted_by_customer_account_id,
                 $contract->projectId,
                 $contract->id,
                 $approved ? 'approved' : 'returned',
-                $approved ? 'The Consultant approved your proposed team member.' : 'The Consultant returned your proposed team member request.',
-                '/dashboard/projects/'.$contract->projectId.'/contracts/'.$contract->id.'/team#site-team-change-'.$changeId,
+                $noticeTitle,
+                $targetPath,
                 'site.team.change.request',
                 occurredAt: $at,
                 source: ['record_type' => 'site.team-change', 'record_id' => $changeId, 'business_version' => (int) $change->team_version],
@@ -103,5 +107,44 @@ final readonly class ReviewSiteTeamMemberChange
     private function reviewResult(object $row): array
     {
         return ['approval_id' => $row->id, 'change_id' => $row->change_request_id, 'team_version' => (int) $row->team_version, 'cv_version' => (int) $row->cv_version, 'approval_version' => (int) $row->approval_version, 'decision' => $row->decision];
+    }
+
+    /** @return array<string, mixed> */
+    private function notificationOutbox(string $sourceEventKey, string $recipientId, string $projectId, string $contractId, int $contractVersion, string $companyId, string $changeId, int $teamVersion, string $decision, string $code, string $title, string $targetPath, Carbon $at): array
+    {
+        $category = $decision === 'approved' ? 'approved' : 'returned';
+        $notificationEventId = (string) Str::uuid();
+        $payload = ['in_app_notification' => [
+                'source_event_key' => $sourceEventKey,
+                'recipient_account_id' => $recipientId,
+                'project_id' => $projectId,
+                'contract_id' => $contractId,
+                'contract_business_version' => $contractVersion,
+                'source' => ['record_type' => 'site.team-change', 'record_id' => $changeId, 'business_version' => $teamVersion],
+                'category' => $category,
+                'title' => $title,
+                'system_notice_code' => $code,
+                'target_path' => $targetPath,
+                'required_permission_id' => 'site.team.change.request',
+                'requires_execution_appointment' => false,
+                'discipline' => null,
+                'record_state' => 'Active',
+                'recipient_role' => 'contractor-site-manager',
+            ]];
+
+        return [
+            'id' => (string) Str::uuid(),
+            'event_id' => $notificationEventId,
+            'event_type' => 'communications.in-app.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.team-change',
+            'aggregate_id' => $changeId,
+            'scope_company_id' => $companyId,
+            'scope_project_id' => $projectId,
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'occurred_at' => $at,
+            'created_at' => $at,
+            'updated_at' => $at,
+        ];
     }
 }

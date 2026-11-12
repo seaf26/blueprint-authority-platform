@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Modules\Site\Repositories\Contracts\SiteTeamApprovalRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -29,6 +30,8 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
         'grade-d-ncr-response-submitted' => 'A Contractor response was submitted for your Grade D NCR.',
         'meeting-action-completed' => 'A meeting action was completed.',
         'rfi-response-issued' => 'A response was issued for your Site RFI.',
+        'site-team-change-approved' => 'The Consultant approved your proposed team member.',
+        'site-team-change-rejected' => 'The Consultant returned your proposed team member request.',
     ];
 
     public function __construct(
@@ -39,6 +42,7 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
         private SiteRfiRepository $rfis,
         private SiteMeetingMinutesRepository $meetingMinutes,
         private SiteGradeDNcrRepository $gradeDNcrs,
+        private SiteTeamApprovalRepository $teams,
         private RecordSiteNotification $notifications,
     ) {}
 
@@ -62,6 +66,7 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
             $appointment = $parsed['requires_execution_appointment'] ? AppointmentRequirement::Execution : AppointmentRequirement::None;
             $roles = match ($parsed['source']['record_type']) {
                 'site.inspection-grade' => [$parsed['recipient_role']],
+                'site.team-change' => ['contractor-site-manager'],
                 'site.rfi' => $parsed['category'] === 'assigned' ? self::RFI_ASSIGNEE_ROLES : [],
                 'site.ncr-response' => ['execution-site-engineer'],
                 default => [],
@@ -96,8 +101,22 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
             || ! in_array($intent['category'] ?? null, ['assigned', 'returned', 'approved', 'overdue'], true) || ! is_string($intent['title'] ?? null) || ! is_string($intent['target_path'] ?? null)
             || (! is_null($intent['system_notice_code'] ?? null) && (! is_string($intent['system_notice_code']) || (self::SYSTEM_NOTICE_TITLES[$intent['system_notice_code']] ?? null) !== $intent['title']))
             || ! is_string($intent['required_permission_id'] ?? null) || ! is_bool($intent['requires_execution_appointment'] ?? null) || (! is_null($intent['discipline'] ?? null) && ! is_string($intent['discipline'])) || ! is_string($intent['record_state'] ?? null)
-            || ! in_array($intent['source']['record_type'], ['site.rfi', 'site-meeting-action', 'site.ncr-response', 'site.inspection-grade'], true) || $event->scopeProjectId !== $intent['project_id'] || $event->aggregateType !== ($intent['source']['record_type'] === 'site-meeting-action' ? 'site.meeting-action' : $intent['source']['record_type']) || $event->aggregateId !== $intent['source']['record_id']) {
+            || ! in_array($intent['source']['record_type'], ['site.rfi', 'site-meeting-action', 'site.ncr-response', 'site.inspection-grade', 'site.team-change'], true) || $event->scopeProjectId !== $intent['project_id'] || $event->aggregateType !== ($intent['source']['record_type'] === 'site-meeting-action' ? 'site.meeting-action' : $intent['source']['record_type']) || $event->aggregateId !== $intent['source']['record_id']) {
             return null;
+        }
+        if ($intent['source']['record_type'] === 'site.team-change') {
+            $approved = ($intent['system_notice_code'] ?? null) === 'site-team-change-approved';
+            $expectedDecision = $approved ? 'approved' : 'rejected';
+            $expectedCategory = $approved ? 'approved' : 'returned';
+            $targetPath = '/dashboard/projects/'.$intent['project_id'].'/contracts/'.$intent['contract_id'].'/team#site-team-change-'.$intent['source']['record_id'];
+            if (! $this->hasExpectedKeys($intent) || ! in_array($intent['system_notice_code'] ?? null, ['site-team-change-approved', 'site-team-change-rejected'], true)
+                || $intent['recipient_role'] !== 'contractor-site-manager' || $intent['required_permission_id'] !== 'site.team.change.request'
+                || $intent['requires_execution_appointment'] !== false || $intent['discipline'] !== null || $intent['record_state'] !== 'Active'
+                || $intent['category'] !== $expectedCategory || $intent['target_path'] !== $targetPath
+                || ! is_string($intent['title']) || $intent['title'] !== self::SYSTEM_NOTICE_TITLES[$intent['system_notice_code']]) {
+                return null;
+            }
+            $intent['expected_decision'] = $expectedDecision;
         }
         if ($intent['source']['record_type'] === 'site-meeting-action'
             && ($intent['required_permission_id'] !== 'site.meeting.read' || $intent['requires_execution_appointment'] !== false
@@ -159,6 +178,9 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
             $expected[] = 'ncr';
             $expected[] = 'recipient_role';
         }
+        if (($intent['source']['record_type'] ?? null) === 'site.team-change') {
+            $expected[] = 'recipient_role';
+        }
         $keys = array_keys($intent);
         sort($keys);
         sort($expected);
@@ -181,6 +203,21 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
     /** @param array<string,mixed> $intent */
     private function sourceIsCurrent(array $intent, ?object $contract, ?object $account): bool
     {
+        if ($intent['source']['record_type'] === 'site.team-change') {
+            $change = $this->teams->teamChange($intent['source']['record_id']);
+            $review = $change === null ? null : $this->teams->currentReview($change->id);
+
+            return $change !== null && $review !== null && $contract !== null && $account !== null
+                && $change->project_id === $intent['project_id'] && $change->contract_id === $intent['contract_id']
+                && $change->company_id === $contract->awardedCompanyId
+                && $change->submitted_by_customer_account_id === $account->id
+                && $account->company_id === $contract->awardedCompanyId
+                && (int) $change->team_version === $intent['source']['business_version']
+                && (int) $review->team_version === (int) $change->team_version
+                && (int) $review->cv_version === (int) $change->cv_version
+                && $review->decision === $change->state
+                && $change->state === $intent['expected_decision'];
+        }
         if ($intent['source']['record_type'] === 'site.rfi') {
             $source = $this->rfis->rfi($intent['source']['record_id']);
             if ($source === null || $contract === null || $account === null || $source->project_id !== $intent['project_id']

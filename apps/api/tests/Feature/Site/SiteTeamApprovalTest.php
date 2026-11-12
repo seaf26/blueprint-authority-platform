@@ -3,12 +3,14 @@
 namespace Tests\Feature\Site;
 
 use App\Models\User;
+use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\ListSiteNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -316,6 +318,40 @@ final class SiteTeamApprovalTest extends TestCase
         $this->assertSame(self::MEMBER, $reviewAudit['memberId']);
         $this->assertSame($this->cv, $reviewAudit['cvFileVersionId']);
         $this->assertSame(1, $reviewAudit['cvVersion']);
+        $notificationOutbox = DB::table('outbox_messages')->where('event_type', 'communications.in-app.requested')->where('aggregate_type', 'site.team-change')->where('aggregate_id', $changeId)->first();
+        $this->assertNotNull($notificationOutbox);
+        $intentPayload = json_decode((string) $notificationOutbox->payload, true, flags: JSON_THROW_ON_ERROR);
+        $intent = $intentPayload['in_app_notification'];
+        $this->assertSame($reviewEvent['eventId'], $intent['source_event_key']);
+        $this->assertSame(self::CONTRACTOR_ACCOUNT, $intent['recipient_account_id']);
+        $this->assertSame('contractor-site-manager', $intent['recipient_role']);
+        $this->assertSame('site-team-change-approved', $intent['system_notice_code']);
+        $this->assertSame('Active', $intent['record_state']);
+        $this->assertArrayNotHasKey('reason', $intent);
+        app(MaterializeInAppNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            (string) $notificationOutbox->event_id,
+            (string) $notificationOutbox->event_type,
+            (int) $notificationOutbox->schema_version,
+            (string) $notificationOutbox->aggregate_type,
+            (string) $notificationOutbox->aggregate_id,
+            $notificationOutbox->scope_company_id,
+            $notificationOutbox->scope_project_id,
+            $intentPayload,
+            now()->toISOString(),
+            0,
+        ));
+        $this->assertDatabaseHas('in_app_notification_delivery_attempts', ['event_id' => $notificationOutbox->event_id, 'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'outcome' => 'materialized']);
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT)->where('source_record_id', $changeId)->where('system_notice_code', 'site-team-change-approved')->count());
+        $misdirectedPayload = $intentPayload;
+        $misdirectedPayload['in_app_notification']['recipient_account_id'] = self::OWNER_ACCOUNT;
+        $misdirectedEventId = (string) Str::uuid();
+        app(MaterializeInAppNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            $misdirectedEventId, (string) $notificationOutbox->event_type, (int) $notificationOutbox->schema_version,
+            (string) $notificationOutbox->aggregate_type, (string) $notificationOutbox->aggregate_id,
+            $notificationOutbox->scope_company_id, $notificationOutbox->scope_project_id, $misdirectedPayload,
+            now()->toISOString(), 0,
+        ));
+        $this->assertDatabaseHas('in_app_notification_delivery_attempts', ['event_id' => $misdirectedEventId, 'recipient_customer_account_id' => self::OWNER_ACCOUNT, 'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable']);
         $this->assertDatabaseHas('site_notifications', [
             'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
             'project_id' => self::PROJECT,
@@ -493,6 +529,11 @@ final class SiteTeamApprovalTest extends TestCase
             'system_notice_code' => 'site-team-change-rejected',
             'target_path' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/team#site-team-change-'.$changeId,
         ]);
+        $rejectionIntent = DB::table('outbox_messages')->where('event_type', 'communications.in-app.requested')->where('aggregate_type', 'site.team-change')->where('aggregate_id', $changeId)->first();
+        self::assertNotNull($rejectionIntent);
+        $rejectionPayload = json_decode((string) $rejectionIntent->payload, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('site-team-change-rejected', $rejectionPayload['in_app_notification']['system_notice_code']);
+        self::assertSame('returned', $rejectionPayload['in_app_notification']['category']);
         $this->postJson('/api/v1/site/team-changes/'.$changeId.'/commands:review', ['team_version' => 1, 'cv_version' => 1, 'decision' => 'rejected', 'reason' => 'Synthetic CV does not meet the proposed role.'], ['Idempotency-Key' => 'team-review-rejected-001'])->assertOk();
         self::assertSame(1, DB::table('site_notifications')->where('source_record_type', 'site.team-change')->where('source_record_id', $changeId)->count());
         Passport::actingAs($this->contractor);
