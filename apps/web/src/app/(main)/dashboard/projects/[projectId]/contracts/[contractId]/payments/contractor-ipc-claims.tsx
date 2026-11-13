@@ -39,7 +39,7 @@ function csrf() {
   return document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "";
 }
 
-export function ContractorIpcClaims({ contractId, locale }: { contractId: string; locale: DashboardLocale }) {
+export function ContractorIpcClaims({ contractId, locale, projectId }: { contractId: string; locale: DashboardLocale; projectId: string }) {
   const copy = dashboardMessages[locale].workspace.payments.contractor;
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
@@ -388,6 +388,12 @@ export function ContractorIpcClaims({ contractId, locale }: { contractId: string
                 <div key={`${id}-${condition.description}`} className="rounded-md border p-3 text-sm">
                   <p>{copy.gradeBCondition}: <bdi dir="auto">{condition.description}</bdi> ({copy.open})</p>
                   <p className="mt-1 text-muted-foreground">{copy.conditionResponsibleCompany}: <bdi dir="ltr">{condition.responsibleCompanyId}</bdi></p>
+                  <Link
+                    className="mt-2 inline-block text-primary underline underline-offset-4"
+                    href={`/dashboard/site/inspections/${encodeURIComponent(item.inspectionRef.recordId)}?contractId=${encodeURIComponent(contractId)}&projectId=${encodeURIComponent(projectId)}`}
+                  >
+                    {copy.siteFollowUp}
+                  </Link>
                 </div>
               ))}
               <div className="max-w-xs space-y-2">

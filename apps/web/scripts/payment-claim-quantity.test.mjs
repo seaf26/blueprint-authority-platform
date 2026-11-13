@@ -30,6 +30,34 @@ test("Contractor claim form checks each entered quantity against the current rem
   assert.match(source, /exceedsAvailable \? \([\s\S]*?role="alert"[\s\S]*?copy\.exceeds/);
 });
 
+test("Grade B claim options link to their exact Site inspection for follow-up without changing claim quantity", async () => {
+  const [source, locale] = await Promise.all([
+    readFile(form, "utf8"),
+    readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
+  ]);
+
+  const cardContent = source.match(/<CardContent className="space-y-3">([\s\S]*?)<\/CardContent>/)?.[1];
+  assert.ok(cardContent, "claim option keeps its condition and quantity controls in the card content");
+
+  const gradeBConditionCard = cardContent.match(
+    /\{item\.conditions\.map\(\(condition\) => \(\s*(<div key=\{`\$\{id\}-\$\{condition\.description\}`} className="rounded-md border p-3 text-sm">[\s\S]*?<\/div>)\s*\)\)\}/,
+  )?.[1];
+  assert.ok(gradeBConditionCard, "Grade B conditions render in their own condition card");
+  assert.match(gradeBConditionCard, /<p>\{copy\.gradeBCondition\}:/);
+  assert.match(
+    gradeBConditionCard,
+    /<Link\s+className="mt-2 inline-block text-primary underline underline-offset-4"\s+href=\{`\/dashboard\/site\/inspections\/\$\{encodeURIComponent\(item\.inspectionRef\.recordId\)\}\?contractId=\$\{encodeURIComponent\(contractId\)\}&projectId=\$\{encodeURIComponent\(projectId\)\}`}\s*>\s*\{copy\.siteFollowUp\}\s*<\/Link>/,
+  );
+
+  assert.match(
+    cardContent,
+    /<div className="max-w-xs space-y-2">\s*<Label htmlFor=\{`claim-\$\{id\}`}\>[\s\S]*?\{copy\.claimQuantity\}[\s\S]*?<\/Label>\s*<Input\s+id=\{`claim-\$\{id\}`}[\s\S]*?value=\{quantities\[id\] \?\? ""\}/,
+    "the claim quantity input remains available alongside the Grade B follow-up card",
+  );
+  assert.match(locale, /siteFollowUp: "View Site follow-up"/);
+  assert.match(locale, /siteFollowUp: "عرض متابعة الموقع"/);
+});
+
 test("Contractor quantity drafts persist, restore, discard with history, and require a saved version before submission", async () => {
   const [source, locale] = await Promise.all([
     readFile(form, "utf8"),

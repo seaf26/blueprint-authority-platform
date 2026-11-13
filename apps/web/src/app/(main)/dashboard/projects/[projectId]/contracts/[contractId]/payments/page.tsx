@@ -107,7 +107,7 @@ export default async function Page({ params }: Props) {
         </CardHeader>
       </Card>
       <VariationOrders contractId={contractId} contractBusinessVersion={contract.businessVersion} locale={locale} initial={variationHistory} />
-      <ContractorIpcClaims contractId={contractId} locale={locale} />
+      <ContractorIpcClaims contractId={contractId} locale={locale} projectId={projectId} />
       <ContractorIpcClaimHistory contractId={contractId} locale={locale} timeZone={timeZone} />
       <QsIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
       <QsIpcDecisionHistory contractId={contractId} locale={locale} timeZone={timeZone} />
