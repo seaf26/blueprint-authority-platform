@@ -140,8 +140,25 @@ test("Site quality severity label limits use Unicode code points across web vali
   assert.equal(Array.from(invalidLabel).length, 33);
   assert.equal(validLabel.length, 64);
   assert.equal(invalidLabel.length, 66);
-  assert.match(workspace, /Array\.from\(label\)\.length > 32/);
-  assert.match(route, /Array\.from\(label\)\.length <= 32/);
-  assert.match(dashboardData, /Array\.from\(label\)\.length <= 32/);
-  assert.match(bff, /Array\.from\(label\)\.length <= 32/);
+
+  assert.match(
+    workspace,
+    /if \(Array\.from\(label\)\.length > 32 \|\| severityLabels\.length >= 20\) \{[\s\S]*?return;[\s\S]*?\}\s*if \(severityLabels\.some[\s\S]*?setSeverityLabels\(\(current\) => \[\.\.\.current, label\]\)/,
+    "the form rejects a 33-code-point label and reaches insertion for a valid 32-code-point label",
+  );
+
+  const acceptingLayers = [
+    ["same-origin route", route],
+    ["command adapter", dashboardData],
+    ["strict BFF report decoder", bff],
+  ];
+  for (const [layer, source] of acceptingLayers) {
+    assert.match(
+      source,
+      /Array\.from\(label\)\.length <= 32/,
+      `${layer} accepts labels through the 32-code-point boundary and rejects longer labels`,
+    );
+    assert.equal(Array.from(validLabel).length <= 32, true, `${layer} accepts 32 non-BMP code points`);
+    assert.equal(Array.from(invalidLabel).length <= 32, false, `${layer} rejects 33 non-BMP code points`);
+  }
 });
