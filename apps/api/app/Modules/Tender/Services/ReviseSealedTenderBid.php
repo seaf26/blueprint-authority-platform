@@ -104,11 +104,14 @@ final readonly class ReviseSealedTenderBid
                 $currentVersion + 1,
                 'sealed-bid-revision-technical',
             ) !== null;
+            $draft = DB::table('tender_bid_drafts')->where('tender_package_id', $tenderId)
+                ->where('project_id', $package->project_id)->where('company_id', $actor->company_id)
+                ->where('registration_id', $base->registration_id)->where('status', 'submitted')->first(['id']);
             // Select only envelope identity and scope; never retrieve ciphertext or decrypt financial content.
-            $envelope = DB::table('tender_bid_draft_financial_envelopes')->where('id', $input['financial_envelope_id'])
+            $envelope = $draft === null ? false : DB::table('tender_bid_draft_financial_envelopes')->where('id', $input['financial_envelope_id'])
                 ->where('tender_package_id', $tenderId)->where('project_id', $package->project_id)
                 ->where('company_id', $actor->company_id)->where('registration_id', $base->registration_id)
-                ->where('draft_id', $base->id)
+                ->where('draft_id', $draft->id)
                 ->where(function ($query) use ($base): void {
                     $query->whereNull('revision_for_bid_id')->orWhere('revision_for_bid_id', $base->id);
                 })->exists();

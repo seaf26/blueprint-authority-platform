@@ -212,8 +212,11 @@ final class TenderPackagePublicationTest extends TestCase
             ->assertJsonValidationErrors(['boq_file_version_id']);
 
         self::assertDatabaseCount('tender_packages', 0);
-        self::assertDatabaseCount('tender_package_documents', 0);
+        self::assertDatabaseCount('tender_package_file_versions', 0);
+        self::assertDatabaseCount('tender_package_design_freezes', 0);
+        self::assertDatabaseCount('tender_package_penalty_texts', 0);
         self::assertDatabaseCount('tender_package_commands', 0);
+        self::assertDatabaseCount('tender_package_audits', 0);
     }
 
     public function test_package_publication_rejects_boq_line_partition_fields(): void

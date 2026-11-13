@@ -9,7 +9,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
-use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
+use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Services\ReviseSealedTenderBid;
 use App\Modules\Tender\Services\SubmitSealedTenderBid;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -167,7 +167,7 @@ final class TenderBidRevisionConcurrencyTest extends TestCase
 
     public function test_sealed_bid_submission_denies_if_login_account_is_lost_before_transactional_package_lookup(): void
     {
-        $this->mock(ReadIssuedTenderDocuments::class)
+        $this->mock(IssuedTenderDocumentsReader::class)
             ->shouldReceive('execute')
             ->once()
             ->with($this->bidder, self::TENDER)

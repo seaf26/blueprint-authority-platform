@@ -79,9 +79,12 @@ return new class extends Migration
         }
 
         Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+            $table->dropForeign('tender_financial_envelope_draft_fk');
             $table->dropIndex('tender_financial_envelope_draft_history_idx');
             $table->unique('draft_id');
             $table->unique(['tender_package_id', 'company_id'], 'tender_financial_envelope_once_per_bidder');
+            $table->foreign('draft_id', 'tender_financial_envelope_draft_fk')
+                ->references('id')->on('tender_bid_drafts')->restrictOnDelete();
             $table->dropConstrainedForeignId('revision_for_bid_id');
         });
     }

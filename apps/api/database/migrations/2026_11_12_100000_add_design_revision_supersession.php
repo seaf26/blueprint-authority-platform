@@ -24,13 +24,13 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('design_drawing_revisions', function (Blueprint $table): void {
-            $table->dropUnique('design_drawing_revision_supersession_unique');
             $table->dropForeign(['supersedes_revision_id']);
+            $table->dropUnique('design_drawing_revision_supersession_unique');
             $table->dropColumn('supersedes_revision_id');
         });
         Schema::table('design_revision_reservations', function (Blueprint $table): void {
-            $table->dropUnique('design_revision_reservation_supersession_unique');
             $table->dropForeign(['supersedes_revision_id']);
+            $table->dropUnique('design_revision_reservation_supersession_unique');
             $table->dropColumn('supersedes_revision_id');
         });
     }

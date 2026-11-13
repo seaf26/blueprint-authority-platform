@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderSealedBidRepository;
+use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use Illuminate\Support\Facades\DB;
 
 final readonly class SubmitSealedTenderBid
@@ -17,7 +18,7 @@ final readonly class SubmitSealedTenderBid
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
-        private ReadIssuedTenderDocuments $issuedDocuments,
+        private IssuedTenderDocumentsReader $issuedDocuments,
         private TenderSealedBidRepository $bids,
         private TenderAddendumRepository $addenda,
     ) {}
