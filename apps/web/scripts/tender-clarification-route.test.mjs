@@ -39,7 +39,7 @@ test("Tender answer BFF maps current authority, stale versions and malformed com
 test("Owner official answer draft preserves its idempotent retry until the response is confirmed", async () => {
   const [source, locale] = await Promise.all([readFile(clarificationAnswer, "utf8"), readFile(dashboardLocale, "utf8")]);
   assert.match(source, /useUnsavedDashboardNavigation\(copy\.answerLeaveConfirm\)/);
-  assert.match(source, /onChange=\{\(\) => markDirty\(draftKey\)\}/);
+  assert.match(source, /onChange=\{\(\) => \{\s*markDirty\(draftKey\);\s*setMessage\(""\);\s*\}\}/);
   assert.match(source, /clearDirty\(draftKey\)/);
   assert.match(source, /command\.current\?\.fingerprint !== fingerprint/);
   assert.match(source, /"Idempotency-Key": attempt\.id/);
