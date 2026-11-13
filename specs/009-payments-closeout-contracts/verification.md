@@ -202,3 +202,9 @@ The source-only part of P-03 now has an Owner Administrator-scoped Penalties pro
 - Added an audited exact-FileVersion stream for approved-payable and payment-transfer evidence, guarded by current Owner/Finance/awarded-Contractor permissions and the exact IPC business version. Contractor transfer previews require the file to be pinned to a recorded installment; Owner Finance can preview exact transfer uploads before recording. Approved-payable files remain Owner-only.
 - Added bounded same-origin EN/AR previews to the Owner approval queue, Finance installment form, and payment position. The Contractor never receives the payable evidence ID. No bank/provider behavior, financial rule, or payment state changed.
 - API/Web regression sources, route inventory, phase/aggregate OpenAPI, and [spec 258](../../specs/258-payment-installment-evidence-preview/spec.md) describe the new behavior. No checks or browser walkthroughs were run. F-03 remains open pending bulk verification and independent review.
+
+## Coding checkpoint — completion defect event timestamps (2026-11-13)
+
+- Added locale-dictionary labels and locale-formatted UTC date/time display for defect reports (`reported_at`), corrections (`recorded_at`), and closure decisions (`decided_at`) in the English/Arabic completion workspace. Each timestamp remains tied to its existing event and uses `dir="auto"`; workflow and API semantics are unchanged.
+- Exact files: `apps/web/src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/page.tsx`, `apps/web/src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/completion-copy.ts`, `apps/web/scripts/contract-completion-event-timestamps.test.mjs`, and `specs/009-payments-closeout-contracts/verification.md`.
+- Added the focused regression source; checks are deferred to the requested batch verification. This checkpoint does not mark any parent task complete.

@@ -46,6 +46,11 @@ export default async function Page({ params }: Props) {
   const defectStatusLabels: Record<string, string> = { open: copy.defectStatusOpen, closed: copy.defectStatusClosed };
   const closureDecisionLabels: Record<string, string> = { accept: copy.closureDecisionAccept, reject: copy.closureDecisionReject };
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+  const formatDateTime = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
   return (
     <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -76,18 +81,20 @@ export default async function Page({ params }: Props) {
         {workspace.defects.length === 0 ? <p>{copy.noDefects}</p> : workspace.defects.map((defect) => <article className="border-b pb-4 last:border-0" key={defect.defect_id}>
           <div className="flex flex-wrap justify-between gap-2"><h3 className="font-medium"><bdi dir="auto">{defect.description}</bdi></h3><span><EnumLabel value={defect.status} labels={defectStatusLabels} unknownLabel={copy.unknownEnumValue} /></span></div>
           <p>{copy.responsibleParty}: <bdi dir="ltr">{defect.responsible_party_reference}</bdi></p>
+          <p>{copy.reportedAt}: <time dateTime={defect.reported_at} dir="auto">{formatDateTime(defect.reported_at)}</time></p>
           {defect.evidence_file_version_ids.length ? <div className="grid gap-3">{defect.evidence_file_version_ids.map((id) => <div className="rounded-md border p-3" key={id}>
             <p className="mb-2">{copy.evidence}: <bdi dir="ltr" className="text-xs text-muted-foreground">{id}</bdi></p>
             <SiteEvidencePreview href={`/api/contracts/${encodeURIComponent(contractId)}/completion/evidence/${encodeURIComponent(id)}/content`} label={id} previewLabel={copy.previewFile} closeLabel={copy.closePreview} downloadLabel={copy.openOrDownloadFile} loadingLabel={copy.previewLoading} unsupportedLabel={copy.previewUnsupported} failedLabel={copy.previewFailed} />
           </div>)}</div> : null}
           {defect.corrections.map((entry) => <div className="space-y-2" key={entry.correction_id}>
             <p>{copy.correctionEvidence}: <bdi dir="auto">{entry.correction}</bdi></p>
+            <p>{copy.correctedAt}: <time dateTime={entry.recorded_at} dir="auto">{formatDateTime(entry.recorded_at)}</time></p>
             {entry.evidence_file_version_ids.length ? <div className="grid gap-3">{entry.evidence_file_version_ids.map((id) => <div className="rounded-md border p-3" key={id}>
               <p className="mb-2">{copy.evidence}: <bdi dir="ltr" className="text-xs text-muted-foreground">{id}</bdi></p>
               <SiteEvidencePreview href={`/api/contracts/${encodeURIComponent(contractId)}/completion/evidence/${encodeURIComponent(id)}/content`} label={id} previewLabel={copy.previewFile} closeLabel={copy.closePreview} downloadLabel={copy.openOrDownloadFile} loadingLabel={copy.previewLoading} unsupportedLabel={copy.previewUnsupported} failedLabel={copy.previewFailed} />
             </div>)}</div> : null}
           </div>)}
-          {defect.closure_decisions.map((entry) => <p key={entry.decision_id}>{copy.closureDecision}: <EnumLabel value={entry.decision} labels={closureDecisionLabels} unknownLabel={copy.unknownEnumValue} /> · <bdi dir="auto">{entry.reason}</bdi></p>)}
+          {defect.closure_decisions.map((entry) => <p key={entry.decision_id}>{copy.closureDecision}: <EnumLabel value={entry.decision} labels={closureDecisionLabels} unknownLabel={copy.unknownEnumValue} /> · <bdi dir="auto">{entry.reason}</bdi> · {copy.decidedAt}: <time dateTime={entry.decided_at} dir="auto">{formatDateTime(entry.decided_at)}</time></p>)}
         </article>)}
       </CardContent></Card>
       <CompletionActions contractId={contractId} locale={locale} workspace={workspace} />
