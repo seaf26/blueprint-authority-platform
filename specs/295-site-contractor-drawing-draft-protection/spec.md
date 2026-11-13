@@ -19,7 +19,7 @@ Prevent accidental loss of a Contractor's drawing number, title, selected Design
 
 ## Verification status
 
-Deferred assertions cover guard registration, draft status, successful-submit clearing, and bilingual confirmation copy. Web tests, lint, typecheck, build, and authenticated Contractor EN/AR walkthrough remain in the coordinated bulk pass. E-07/W-05 remain open.
+Deferred assertions cover guard registration, draft status, successful-submit clearing, bilingual confirmation copy, and recovery after a submission conflict. A conflict refreshes current source options; selecting a different source resets only source-bound staged upload/command identity while retaining the PDF, metadata, and unsaved guard. Web tests, lint, typecheck, build, and authenticated Contractor EN/AR walkthrough remain in the coordinated bulk pass. E-07/W-05 remain open.
 
 ## Boundaries
 
