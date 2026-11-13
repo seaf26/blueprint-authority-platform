@@ -1,5 +1,17 @@
 # E-01 Site inspection reassignment — task ledger
 
+## Approved reassignment follow-up brief — 2026-11-13
+
+- **Task ID:** E-01 / BA-E08 reassignment history and replacement response window.
+- **Current revision:** `0d66e84` on `dev`.
+- **Owned files:** `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php`, this spec and ledger, `specs/008-site-contracts/tasks.md`, and `docs/superpowers/plans/2026-11-08-blueprint-authority-full-completion.md`.
+- **Required contract:** current RE authority and current same-appointment Site Engineer target are rechecked in the service transaction; assignment history, audit, and outbox append per transfer; replacement gets a fresh four-hour window bounded by unchanged adjusted due time; existing breach stays immutable.
+- **Checks:** successive-transfer source assertions now bind each command ID to its exact history row, audit `assignmentId`, and outbox `causationId`/assignment reference. The test reads the current queue after transfer two and expects the second replacement's window from 14:00 to 18:00 UTC with the original due time unchanged. No tests or quality checks were run; runtime/API/MySQL and coordinated bulk verification remain deferred.
+- **Next dependency:** coordinated bulk verification and independent review. Keep E-01 open.
+
+- [x] Add source regression proving a later transfer leaves earlier immutable assignment history untouched while binding each distinct command to its own history, audit, and outbox event and checking the final replacement's current four-hour queue window.
+- [ ] Include the regression in the coordinated bulk verification and independent review.
+
 - [x] Inspect existing E-01 deadline, claim, appointment, audit, notification, and OpenAPI sources.
 - [x] Record scope, data inputs, exact acceptance, dependencies, current behavior, and deferred bulk verification in `spec.md`.
 - [x] Implement append-only reassignment command/history with current-assignee projection and strict scoped Resident Engineer authority.

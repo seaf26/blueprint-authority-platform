@@ -452,6 +452,98 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame($targetAccountId, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
     }
 
+    public function test_successive_site_inspection_reassignments_append_history_without_rewriting_prior_assignment(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $original = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $this->claimSeededInspection($inspectionId);
+
+        DB::table('execution_appointments')->where('id', '77000000-0000-0000-0000-000000000001')
+            ->update(['effective_until' => '2026-10-27 19:00:00']);
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')
+            ->update(['effective_until' => '2026-10-27 19:00:00']);
+
+        $targetIds = ['65000000-0000-0000-0000-000000000009', '65000000-0000-0000-0000-000000000010'];
+        foreach ($targetIds as $index => $targetId) {
+            CustomerAccount::query()->create(['id' => $targetId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+                'label' => 'Synthetic Replacement Site Engineer '.($index + 1), 'status' => 'active', 'record_version' => 1]);
+            $grant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+            $grant->id = sprintf('95000000-0000-0000-0000-%012d', $index + 9);
+            $grant->customer_account_id = $targetId;
+            $grant->effective_until = '2026-10-27 19:00:00';
+            $grant->save();
+        }
+
+        Passport::actingAs($this->residentEngineerUser());
+        $firstCommandId = '82000000-0000-0000-0000-000000000081';
+        $secondCommandId = '82000000-0000-0000-0000-000000000082';
+        Carbon::setTestNow('2026-10-27 13:00:00');
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', [
+            'targetAccountId' => $targetIds[0], 'recordVersion' => 2,
+        ], ['Idempotency-Key' => $firstCommandId])->assertCreated();
+        $firstAssignmentBefore = DB::table('site_inspection_reassignments')->where('command_id', $firstCommandId)->first();
+        self::assertNotNull($firstAssignmentBefore);
+
+        Carbon::setTestNow('2026-10-27 14:00:00');
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', [
+            'targetAccountId' => $targetIds[1], 'recordVersion' => 3,
+        ], ['Idempotency-Key' => $secondCommandId])->assertCreated();
+
+        $firstAssignmentAfter = DB::table('site_inspection_reassignments')->where('command_id', $firstCommandId)->first();
+        self::assertSame((array) $firstAssignmentBefore, (array) $firstAssignmentAfter);
+        self::assertSame(2, DB::table('site_inspection_reassignments')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, $firstAssignmentAfter->from_customer_account_id);
+        self::assertSame($targetIds[0], $firstAssignmentAfter->to_customer_account_id);
+        $secondAssignment = DB::table('site_inspection_reassignments')->where('command_id', $secondCommandId)->first();
+        self::assertNotNull($secondAssignment);
+        self::assertSame($firstCommandId, $firstAssignmentAfter->command_id);
+        self::assertSame($targetIds[0], $secondAssignment->from_customer_account_id);
+        self::assertSame($targetIds[1], $secondAssignment->to_customer_account_id);
+        self::assertSame($secondCommandId, $secondAssignment->command_id);
+        self::assertSame($targetIds[1], DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
+
+        $audits = DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.reassign')->get();
+        self::assertCount(2, $audits);
+        $events = DB::table('outbox_messages')->where('aggregate_id', $inspectionId)
+            ->where('event_type', 'workflow.transition.committed')->get()
+            ->map(fn (object $row): array => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR))
+            ->filter(fn (array $event): bool => ($event['payload']['transition'] ?? null) === 'site.ir.reassign');
+        self::assertCount(2, $events);
+
+        foreach ([
+            [$firstCommandId, $firstAssignmentAfter, self::CONSULTANT_ACCOUNT_ID, $targetIds[0], 3],
+            [$secondCommandId, $secondAssignment, $targetIds[0], $targetIds[1], 4],
+        ] as [$commandId, $assignment, $fromAccountId, $toAccountId, $businessVersion]) {
+            $audit = $audits->first(function (object $row) use ($assignment): bool {
+                $metadata = json_decode((string) $row->metadata, true, 512, JSON_THROW_ON_ERROR);
+
+                return ($metadata['assignmentId'] ?? null) === $assignment->id;
+            });
+            self::assertNotNull($audit);
+            $auditMetadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame($fromAccountId, $auditMetadata['fromAccountId']);
+            self::assertSame($toAccountId, $auditMetadata['toAccountId']);
+            self::assertSame((int) $assignment->result_business_version, $auditMetadata['resultBusinessVersion']);
+
+            $event = $events->first(fn (array $value): bool => ($value['causationId'] ?? null) === $commandId);
+            self::assertNotNull($event);
+            self::assertSame($businessVersion, $event['source']['businessVersion']);
+            self::assertSame($businessVersion, $event['payload']['result']['businessVersion']);
+            self::assertSame($assignment->id, $event['payload']['assignmentRef']['recordId']);
+            self::assertSame($toAccountId, $event['payload']['assignedToAccountId']);
+        }
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.current_assignee.id', $targetIds[1])
+            ->assertJsonPath('data.items.0.due_at', '2026-10-27T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.response_window_started_at', '2026-10-27T14:00:00.000000Z')
+            ->assertJsonPath('data.items.0.response_window_ends_at', '2026-10-27T18:00:00.000000Z');
+        $reassigned = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        self::assertSame($original->due_at, $reassigned->due_at);
+    }
+
     public function test_reassignment_is_denied_when_resident_engineer_login_mapping_disappears_inside_transaction(): void
     {
         $this->seedClaimableSiteInspection();

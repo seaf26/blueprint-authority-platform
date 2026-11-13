@@ -100,3 +100,11 @@ fresh replacement response window are unchanged.
   the appointed RE's successful same-company transfer. No test, validator,
   lint, typecheck, build, migration, seeder, or browser check ran; E-01 remains
   open for bulk verification and Owner review.
+
+## Approved reassignment follow-up — 2026-11-13
+
+- **Brief:** complete the approved E-01 rule on `dev` at `0d66e84`: a currently authorized Resident Engineer may transfer a claimed inspection to another currently appointed Site Engineer, preserving original assignment history and starting the replacement's fresh four-hour response window. Owned sources are `ReassignSiteInspection`, the assignment/SLA regressions, this spec, the E-01 task ledger, and the Blueprint Authority full-completion plan.
+- **Contract:** current `site.ir.claim` authority and execution appointment for the RE; another active same-appointment `execution-site-engineer` with matching discipline; transaction-time source/authority checks; append-only reassignment, audit, and outbox; original due time and immutable breach remain unchanged; the replacement timer starts at the later of adjusted due time and reassignment time. No grade, payment, penalty, escalation, or email rules are added.
+- **Implementation state:** the API command, UI/API contract, transaction checks, and four-hour calculation already exist on the requested baseline. The successive-transfer regression compares all stored field values of the first history row before and after the later transfer, binds each command ID to its exact history row, audit metadata `assignmentId`, and outbox event `causationId` plus assignment reference, then reads the current queue after transfer two. It expects the final replacement's approved 14:00–18:00 UTC four-hour window and unchanged original due time.
+- **Checks:** no tests or quality checks were run for this follow-up. Include the source regression in the final coordinated Site/API/MySQL, route/OpenAPI, and EN/AR browser pass.
+- **Dependency:** bulk verification and independent review; E-01 remains open and is not marked complete.
