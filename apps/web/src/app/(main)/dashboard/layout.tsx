@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { cn } from "cn";
+import { Settings2 } from "lucide-react";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -88,6 +91,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
             </div>
             <div className="flex items-center gap-2">
+              <Button asChild size="sm" variant="ghost">
+                <Link aria-label={dashboardMessages[locale].nav.accountSettings} href="/dashboard/account" prefetch={false}>
+                  <Settings2 aria-hidden="true" />
+                  <span className="hidden lg:inline">{dashboardMessages[locale].nav.accountSettings}</span>
+                </Link>
+              </Button>
               <LocaleSwitcher locale={locale} />
               <LayoutControls locale={locale} />
               <ThemeSwitcher locale={locale} />
