@@ -12,6 +12,7 @@ import type { ContractorIpcClaimHistoryItem } from "@/server/auth/dashboard-data
 type Response = { status: string; items?: ContractorIpcClaimHistoryItem[]; page?: number; pageSize?: number; hasNext?: boolean };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_HISTORY_PAGE = 1_000_000;
+const MAX_AUTOMATIC_TARGET_SEARCH_PAGE = 20;
 
 export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
   const copy = dashboardMessages[locale].workspace.payments.claimHistory;
@@ -19,6 +20,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
   const [items, setItems] = useState<ContractorIpcClaimHistoryItem[]>([]);
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
+  const [targetClaimId, setTargetClaimId] = useState<string | null>(null);
 
   const refresh = useCallback(async (requestedPage: number, alive?: () => boolean) => {
     setState("loading");
@@ -58,14 +60,20 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
   }, [contractId, page, refresh]);
 
   useEffect(() => {
-    const targetClaimId = window.location.hash.match(/^#ipc-claim-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1].toLowerCase();
-    if (!targetClaimId || state !== "ready" || document.getElementById(`ipc-claim-${targetClaimId}`)) return;
-    if (!hasNext || page >= MAX_HISTORY_PAGE) return;
+    setTargetClaimId(window.location.hash.match(/^#ipc-claim-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1].toLowerCase() ?? null);
+  }, []);
 
-    setPage((current) => Math.min(MAX_HISTORY_PAGE, current + 1));
-  }, [hasNext, page, state]);
+  useEffect(() => {
+    if (!targetClaimId || state !== "ready" || document.getElementById(`ipc-claim-${targetClaimId}`)) return;
+    if (!hasNext || page >= MAX_AUTOMATIC_TARGET_SEARCH_PAGE) return;
+
+    setPage((current) => Math.min(MAX_AUTOMATIC_TARGET_SEARCH_PAGE, current + 1));
+  }, [hasNext, page, state, targetClaimId]);
 
   const direction = locale === "ar" ? "rtl" : "ltr";
+  const targetMissing = targetClaimId !== null && !items.some((item) => item.claimRef.recordId.toLowerCase() === targetClaimId)
+    && (page >= MAX_AUTOMATIC_TARGET_SEARCH_PAGE || !hasNext);
+  const targetNotice = !targetMissing ? null : hasNext ? copy.targetSearchLimitReached : copy.targetNotFound;
   if (state === "hidden") return <p lang={locale} dir={direction} role="status">{copy.inaccessible}</p>;
   if (state === "loading") return <p lang={locale} dir={direction} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={direction} role="status">{copy.unavailable}</p>;
@@ -73,6 +81,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
     return (
       <div className="flex flex-col gap-3" lang={locale} dir={direction}>
         <Card><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card>
+        {targetNotice ? <p className="text-muted-foreground text-sm" role="status">{targetNotice}</p> : null}
         <nav aria-label={copy.title} className="flex items-center gap-2">
           <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
             {copy.previous}
@@ -98,6 +107,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       <p className="text-muted-foreground text-xs">{copy.latest} · {copy.page.replace("{page}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(page))}</p>
+      {targetNotice ? <p className="text-muted-foreground text-sm" role="status">{targetNotice}</p> : null}
       {items.map((item) => (
         <Card id={`ipc-claim-${item.claimRef.recordId}`} key={item.claimRef.recordId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
           <CardHeader>

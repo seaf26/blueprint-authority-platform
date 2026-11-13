@@ -82,21 +82,27 @@ test("payment notice fragments resolve and focus history cards added after initi
 test("contractor claim fragments advance bounded history pages until the exact card resolves, then focus it", async () => {
   const claimHistory = await readFile(new URL("contractor-ipc-claim-history.tsx", payments), "utf8");
   const resolver = await readFile(new URL("payment-history-hash-navigation.mjs", payments), "utf8");
+  const locale = await readFile(new URL("../../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
 
   assert.match(claimHistory, /window\.location\.hash\.match\(\/\^#ipc-claim-/);
   assert.match(claimHistory, /!targetClaimId \|\| state !== "ready"/);
   assert.match(claimHistory, /state !== "ready"/);
   assert.match(claimHistory, /document\.getElementById\(`ipc-claim-\$\{targetClaimId\}`\)/);
-  assert.match(claimHistory, /!hasNext \|\| page >= MAX_HISTORY_PAGE/);
-  assert.match(claimHistory, /setPage\(\(current\) => Math\.min\(MAX_HISTORY_PAGE, current \+ 1\)\)/);
+  assert.match(claimHistory, /MAX_AUTOMATIC_TARGET_SEARCH_PAGE = 20/);
+  assert.match(claimHistory, /!hasNext \|\| page >= MAX_AUTOMATIC_TARGET_SEARCH_PAGE/);
+  assert.match(claimHistory, /setPage\(\(current\) => Math\.min\(MAX_AUTOMATIC_TARGET_SEARCH_PAGE, current \+ 1\)\)/);
   assert.match(claimHistory, /requestedPage === MAX_HISTORY_PAGE && body\.hasNext/);
   assert.match(claimHistory, /body\.hasNext && body\.items\.length !== 50/);
   assert.match(claimHistory, /catch \{[\s\S]*?setState\("unavailable"\)/);
+  assert.match(claimHistory, /targetSearchLimitReached/);
+  assert.match(claimHistory, /targetNotFound/);
+  assert.match(locale, /targetSearchLimitReached: "The linked claim was not found in the latest 1,000 claims\. Use Next to continue searching older claims\."/);
+  assert.match(locale, /targetSearchLimitReached: "لم نعثر على المطالبة المرتبطة ضمن أحدث ١٬٠٠٠ مطالبة\./);
 
   const targetGuard = claimHistory.indexOf('state !== "ready"');
   const unresolvedTarget = claimHistory.indexOf("document.getElementById", targetGuard);
-  const advanceGuard = claimHistory.indexOf("!hasNext || page >= MAX_HISTORY_PAGE", unresolvedTarget);
-  const advancePage = claimHistory.indexOf("setPage((current) => Math.min(MAX_HISTORY_PAGE, current + 1))", advanceGuard);
+  const advanceGuard = claimHistory.indexOf("!hasNext || page >= MAX_AUTOMATIC_TARGET_SEARCH_PAGE", unresolvedTarget);
+  const advancePage = claimHistory.indexOf("setPage((current) => Math.min(MAX_AUTOMATIC_TARGET_SEARCH_PAGE, current + 1))", advanceGuard);
   assert.ok(targetGuard >= 0 && unresolvedTarget > targetGuard && advanceGuard > unresolvedTarget && advancePage > advanceGuard);
 
   const targetLookup = resolver.indexOf("const target = targetDocument.getElementById(targetId)");

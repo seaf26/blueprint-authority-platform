@@ -101,6 +101,19 @@ syntax parsing of `contractor-ipc-claim-history.tsx`, and `git diff --check`
 passed. Browser walkthrough and independent review are deferred; W-05, PL-16,
 and F-02 remain open pending the coordinated pass.
 
+## Review correction — bound automatic deep-link lookup — 2026-11-13
+
+Independent review found that using the API's one-million-page ceiling for
+automatic lookup could turn an absent but well-formed claim fragment into up
+to one million sequential authenticated requests. The Contractor history now
+automatically checks at most 20 pages (1,000 claims). At that limit it shows a
+localized English/Arabic message and leaves the existing Next control enabled
+for deliberate manual search. If pagination exhausts sooner, it states that
+the linked claim is not in this Contract's history. This does not change API
+pagination, authorization, or the exact-card focus behavior. Regression
+source now checks the automatic cap and both localized messages. Tests remain
+deferred to the coordinated bulk pass.
+
 ## W-05 / PL-16 delayed payment history fragment — 2026-11-13
 
 Task brief: W-05/PL-16 UI gap; owned files are the payment route, its three
