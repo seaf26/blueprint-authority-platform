@@ -41,7 +41,8 @@ return new class extends Migration
             $table->foreignUuid('alternative_id')->constrained('tender_alternatives')->restrictOnDelete();
             $table->uuid('file_version_id');
             $table->foreign('file_version_id', 'tender_alt_evidence_file_fk')->references('file_version_id')->on('controlled_file_versions')->restrictOnDelete();
-            $table->foreignUuid('uploaded_by_customer_account_id')->constrained('customer_accounts')->restrictOnDelete();
+            $table->uuid('uploaded_by_customer_account_id');
+            $table->foreign('uploaded_by_customer_account_id', 'tender_alt_evidence_uploader_fk')->references('id')->on('customer_accounts')->restrictOnDelete();
             $table->foreignUuid('company_id')->constrained('companies')->restrictOnDelete();
             $table->unsignedInteger('package_business_version');
             $table->unsignedInteger('bid_business_version');

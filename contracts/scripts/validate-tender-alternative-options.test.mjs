@@ -86,3 +86,11 @@ test("alternative commands and publication/evaluation settings keep defaults and
   assert.equal(tender.$defs.TenderEvaluationConfiguration.properties.alternative_minimum_assessments.default, null);
   assert.equal(tender.$defs.TenderEvaluationConfiguration.properties.alternative_decision_authority_account_id.default, null);
 });
+
+test("alternative migration names the long MySQL foreign key explicitly", () => {
+  const migration = readFileSync(new URL("../../apps/api/database/migrations/2026_11_13_090000_create_tender_alternatives.php", import.meta.url), "utf8");
+  const name = "tender_alt_evidence_uploader_fk";
+
+  assert.ok(name.length <= 64, `${name} fits MySQL's identifier limit`);
+  assert.match(migration, /\$table->foreign\('uploaded_by_customer_account_id',\s*'tender_alt_evidence_uploader_fk'\)/);
+});
