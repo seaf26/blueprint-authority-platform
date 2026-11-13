@@ -5749,6 +5749,18 @@ export function validatedTenderClarificationNotificationTarget(item, projectId, 
   return match?.[0] === item.targetPath ? item.targetPath : null;
 }
 
+export function validatedTenderAddendumNotificationTarget(item, projectId, notificationId) {
+  if (
+    typeof projectId !== "string" || !UUID_PATTERN.test(projectId) ||
+    typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
+    !item || typeof item !== "object" || item.id !== notificationId || item.code !== "tender-addendum-issued" ||
+    typeof item.targetPath !== "string"
+  ) return null;
+
+  const match = item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/documents$/i);
+  return match?.[0] === item.targetPath ? item.targetPath : null;
+}
+
 async function decodeProjectNotifications(response, projectId) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403 || response.status === 404) return { status: "inaccessible" };

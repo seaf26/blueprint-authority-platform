@@ -120,6 +120,7 @@ import {
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
   loadProjectNotifications,
+  validatedTenderAddendumNotificationTarget,
   validatedTenderClarificationNotificationTarget,
   openProjectNotificationStream,
   loadProjectDesignTenderReadiness,
@@ -2948,10 +2949,11 @@ export async function openProjectNotification(handle: string, projectId: string,
     && paymentTargetParts?.[1] === projectId
     && paymentTargetParts[0] === item.targetPath;
   const tenderClarificationTargetPath = validatedTenderClarificationNotificationTarget(item, projectId, notificationId);
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null)) {
+  const tenderAddendumTargetPath = validatedTenderAddendumNotificationTarget(item, projectId, notificationId);
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null)) {
     return { status: "unavailable" as const };
   }
-  return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? item.targetPath as string } };
+  return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? item.targetPath as string } };
 }
 
 export async function projectDesignComments(

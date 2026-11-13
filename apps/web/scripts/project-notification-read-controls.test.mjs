@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validatedTenderClarificationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
+import { validatedTenderAddendumNotificationTarget, validatedTenderClarificationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -43,6 +43,25 @@ test("Tender clarification open targets require the exact event, IDs, fixed card
   ]);
   assert.match(bffSource, /\/api\/v1\/projects\/\$\{encodeURIComponent\(projectId\)\}\/notifications\/\$\{encodeURIComponent\(notificationId\)\}/);
   assert.match(serviceSource, /where\('id', \$notificationId\)->where\('project_id', \$projectId\)/);
+});
+
+test("Tender addendum open targets require the exact event, UUIDs, and fixed documents path", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const targetPath = "/dashboard/tenders/00000000-0000-0000-0000-000000000003/documents";
+  const item = { id: notificationId, code: "tender-addendum-issued", targetPath };
+
+  assert.equal(validatedTenderAddendumNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedTenderAddendumNotificationTarget({ ...item, targetPath: `${targetPath}?next=https://example.invalid` }, projectId, notificationId), null);
+  assert.equal(validatedTenderAddendumNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/documents" }, projectId, notificationId), null);
+  assert.equal(validatedTenderAddendumNotificationTarget({ ...item, targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/documents/extra" }, projectId, notificationId), null);
+  assert.equal(validatedTenderAddendumNotificationTarget({ ...item, id: "not-a-uuid" }, projectId, notificationId), null);
+  assert.equal(validatedTenderAddendumNotificationTarget({ ...item, code: "tender-clarification-answered" }, projectId, notificationId), null);
+  assert.equal(validatedTenderAddendumNotificationTarget(item, "not-a-project-id", notificationId), null);
+  assert.equal(validatedTenderAddendumNotificationTarget(item, projectId, "not-a-notification-id"), null);
+  const bffSource = await readFile(bff, "utf8");
+  assert.match(bffSource, /validatedTenderAddendumNotificationTarget\(item, projectId, notificationId\)/);
+  assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? item\.targetPath/);
 });
 
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {
