@@ -732,6 +732,11 @@
       "name": "design.dependencies.store"
     },
     {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/dependencies/{dependencyId}/commands/close",
+      "name": "design.dependencies.close"
+    },
+    {
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/design/disciplines",
       "name": "design.disciplines.catalog"

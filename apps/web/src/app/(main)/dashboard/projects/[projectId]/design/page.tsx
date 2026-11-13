@@ -33,6 +33,7 @@ import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
 import { DisciplineReadiness } from "./discipline-readiness";
 import { TransmittalComposer } from "./transmittal-composer";
+import { DesignDependencyCloseForm } from "./dependency-close-form";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -138,7 +139,7 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <DisciplineReadiness projectId={projectId} result={readiness} locale={locale} copy={copy.disciplineReadiness} />
 
-      <Suspense fallback={<DesignDependencyPanel locale={locale} timeZone={timeZone} result={null} />}>
+      <Suspense fallback={<DesignDependencyPanel projectId={projectId} locale={locale} timeZone={timeZone} result={null} />}>
         <DesignDependencySection handle={handle} locale={locale} timeZone={timeZone} projectId={projectId} />
       </Suspense>
 
@@ -191,14 +192,16 @@ async function DesignDependencySection({
   const result = await projectDesignDependencies(handle, projectId);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
-  return <DesignDependencyPanel locale={locale} timeZone={timeZone} result={result} />;
+  return <DesignDependencyPanel projectId={projectId} locale={locale} timeZone={timeZone} result={result} />;
 }
 
 function DesignDependencyPanel({
+  projectId,
   locale,
   timeZone,
   result,
 }: {
+  projectId: string;
   locale: DashboardLocale;
   timeZone: string;
   result: Awaited<ReturnType<typeof projectDesignDependencies>> | null;
@@ -236,11 +239,13 @@ function DesignDependencyPanel({
     content = (
       <ul className="space-y-3">
         {result.dependencies.map((dependency) => (
-          <li className="rounded-lg border p-4" key={dependency.id}>
+          <li className="rounded-lg border p-4" id={`dependency-${dependency.id}`} key={dependency.id}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge>{copy.statusOpen}</Badge>
+                  <Badge variant={dependency.status === "closed" ? "secondary" : "default"}>
+                    {dependency.status === "closed" ? copy.statusClosed : copy.statusOpen}
+                  </Badge>
                   <span className="text-sm font-medium">
                     {disciplineLabel(dependency.upstreamDiscipline)} <span aria-hidden="true">→</span>{" "}
                     {disciplineLabel(dependency.blockedDiscipline)}
@@ -271,6 +276,31 @@ function DesignDependencyPanel({
                 <dd><bdi dir="ltr">{dependency.id}</bdi></dd>
               </div>
             </dl>
+            {dependency.status === "closed" ? (
+              <dl className="mt-3 grid gap-x-6 gap-y-2 rounded-md bg-muted/40 p-3 text-xs sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <dt className="text-muted-foreground">{copy.resolutionLabel}</dt>
+                  <dd className="mt-1 text-sm" dir="auto">{dependency.resolution}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">{copy.closedBy}</dt>
+                  <dd><bdi dir="ltr">{dependency.closedByCustomerAccountId}</bdi></dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">{copy.closedAt}</dt>
+                  <dd><time dateTime={dependency.closedAt ?? undefined}>{dependency.closedAt ? formatDateTime(dependency.closedAt) : "—"}</time></dd>
+                </div>
+              </dl>
+            ) : null}
+            {dependency.canClose ? (
+              <DesignDependencyCloseForm
+                projectId={projectId}
+                dependencyId={dependency.id}
+                recordVersion={dependency.recordVersion}
+                locale={locale}
+                copy={copy}
+              />
+            ) : null}
           </li>
         ))}
       </ul>

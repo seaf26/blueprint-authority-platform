@@ -115,6 +115,7 @@ import {
   loadProjectDesignComment,
   loadProjectDesignComments,
   loadProjectDesignDependencies,
+  closeDesignDependency as closeDesignDependencyCommand,
   loadProjectDesignDrawingRevisions,
   loadProjectDesignCeoDecisionQueue,
   loadProjectDesignDrawings,
@@ -650,6 +651,38 @@ export async function projectDesignDependencies(handle: string, projectId: strin
     },
     projectId,
   );
+}
+
+export async function closeProjectDesignDependency(
+  handle: string,
+  input: { projectId: string; dependencyId: string; commandId: string; expectedRecordVersion: number; resolution: string },
+) {
+  return closeDesignDependencyCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestClose: async (accessToken, command) => fetch(
+      projectDesignPath(
+        command.projectId,
+        `dependencies/${encodeURIComponent(command.dependencyId)}/commands/close`,
+      ),
+      {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          command_id: command.commandId,
+          expected_record_version: command.expectedRecordVersion,
+          resolution: command.resolution,
+        }),
+      },
+    ),
+  }, input);
 }
 
 export async function registerProjectDesignDrawing(

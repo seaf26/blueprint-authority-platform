@@ -4274,11 +4274,18 @@ function parseDesignDependenciesResponse(body, projectId) {
       !UUID_PATTERN.test(item.responsible_customer_account_id) ||
       typeof item.recorded_by_customer_account_id !== "string" ||
       !UUID_PATTERN.test(item.recorded_by_customer_account_id) ||
-      item.status !== "open" ||
-      item.record_version !== 1 ||
-      item.business_revision !== 1 ||
+      !["open", "closed"].includes(item.status) ||
+      !Number.isSafeInteger(item.record_version) || item.record_version < 1 ||
+      !Number.isSafeInteger(item.business_revision) || item.business_revision < 1 ||
       typeof item.recorded_at !== "string" ||
-      !Number.isFinite(Date.parse(item.recorded_at))
+      !Number.isFinite(Date.parse(item.recorded_at)) ||
+      !(item.resolution === null || (typeof item.resolution === "string" && item.resolution.length > 0 && item.resolution.length <= 2000)) ||
+      !(item.closed_by_customer_account_id === null || (typeof item.closed_by_customer_account_id === "string" && UUID_PATTERN.test(item.closed_by_customer_account_id))) ||
+      !(item.closed_at === null || (typeof item.closed_at === "string" && Number.isFinite(Date.parse(item.closed_at)))) ||
+      typeof item.can_close !== "boolean" ||
+      (item.can_close && item.status !== "open") ||
+      (item.status === "open" && (item.resolution !== null || item.closed_by_customer_account_id !== null || item.closed_at !== null)) ||
+      (item.status === "closed" && (!item.resolution || !item.closed_by_customer_account_id || !item.closed_at || item.can_close))
     )
       return null;
 
@@ -4293,6 +4300,10 @@ function parseDesignDependenciesResponse(body, projectId) {
       recordVersion: item.record_version,
       businessRevision: item.business_revision,
       recordedAt: item.recorded_at,
+      resolution: item.resolution,
+      closedByCustomerAccountId: item.closed_by_customer_account_id,
+      closedAt: item.closed_at,
+      canClose: item.can_close,
     });
   }
 
@@ -4323,6 +4334,58 @@ export async function loadProjectDesignDependencies(sessionHandle, dependencies,
     dependencies.requestDependencies(token, projectId),
   );
   return result.status === "response" ? decodeDesignDependencies(result.response, projectId) : result;
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestClose:(accessToken:string,input:{projectId:string,dependencyId:string,commandId:string,expectedRecordVersion:number,resolution:string})=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {{projectId:string,dependencyId:string,commandId:string,expectedRecordVersion:number,resolution:string}} input
+ */
+export async function closeDesignDependency(sessionHandle, dependencies, input) {
+  if (
+    typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+    typeof input?.dependencyId !== "string" || !UUID_PATTERN.test(input.dependencyId) ||
+    typeof input?.commandId !== "string" || !UUID_PATTERN.test(input.commandId) ||
+    !Number.isSafeInteger(input.expectedRecordVersion) || input.expectedRecordVersion < 1 ||
+    typeof input.resolution !== "string" || !input.resolution.trim() || input.resolution.length > 2000
+  ) return { status: "invalid" };
+
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestClose(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "forbidden" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) {
+    try {
+      const code = (await result.response.json())?.error?.code;
+      return { status: code === "VERSION_CONFLICT" ? "stale" : "conflict" };
+    } catch {
+      return { status: "conflict" };
+    }
+  }
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+
+  try {
+    const body = await result.response.json();
+    const item = body?.data;
+    if (
+      !body?.meta || typeof body.meta !== "object" || !UUID_PATTERN.test(body.meta.correlation_id ?? "") ||
+      typeof body.meta.data_as_of !== "string" || !Number.isFinite(Date.parse(body.meta.data_as_of)) ||
+      !Number.isSafeInteger(body.meta.source_version) || body.meta.source_version < 1 ||
+      !item || typeof item !== "object" || item.id !== input.dependencyId || item.project_id !== input.projectId ||
+      item.status !== "closed" || item.record_version !== input.expectedRecordVersion + 1 ||
+      !Number.isSafeInteger(item.business_revision) || item.business_revision < 2 ||
+      item.resolution !== input.resolution.trim() || typeof item.closed_by_customer_account_id !== "string" ||
+      !UUID_PATTERN.test(item.closed_by_customer_account_id) || typeof item.closed_at !== "string" ||
+      !Number.isFinite(Date.parse(item.closed_at))
+    ) return { status: "unavailable" };
+    return { status: "closed" };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 async function decodeDesignDrawings(response, projectId) {

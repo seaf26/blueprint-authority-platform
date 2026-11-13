@@ -120,6 +120,7 @@ const roles = {
   "design.discipline.freeze": ["owner-ceo", "consultant-project-director"],
   "design.discipline.configure": ["consultant-project-director"],
   "design.dependency.record": ["consultant-project-director"],
+  "design.dependency.close": ["consultant-project-director"],
   "design.evidence.export": ["owner-auditor"]
 };
 

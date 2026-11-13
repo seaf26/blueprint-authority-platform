@@ -165,6 +165,7 @@
             "design.concept-gate.configure",
             "design.drawing-prefix.configure",
             "design.dependency.record",
+            "design.dependency.close",
             "design.discipline.unfreeze",
             "design.concept.submit",
             "design.concept.approve",
@@ -351,6 +352,7 @@
                     "design.transmittal.receive",
                     "design.drawing.submit",
                     "design.dependency.record",
+                    "design.dependency.close",
                     "design.concept.submitted",
                     "design.concept.approved",
                     "design.concept.returned-for-revision"

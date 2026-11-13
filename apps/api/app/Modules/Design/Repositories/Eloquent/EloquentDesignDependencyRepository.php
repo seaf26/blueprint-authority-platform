@@ -10,9 +10,13 @@ use stdClass;
 
 final readonly class EloquentDesignDependencyRepository implements DesignDependencyRepository
 {
-    public function findCommandReceipt(string $commandId): ?array
+    public function findCommandReceipt(string $commandId, bool $lock = false): ?array
     {
-        $row = DB::table('design_dependency_commands')->where('command_id', $commandId)->first();
+        $query = DB::table('design_dependency_commands')->where('command_id', $commandId);
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $row = $query->first();
 
         return $row === null ? null : (array) $row;
     }
@@ -27,6 +31,31 @@ final readonly class EloquentDesignDependencyRepository implements DesignDepende
         DB::table('design_dependencies')->insert($record);
 
         return $record;
+    }
+
+    public function findForProject(string $projectId, string $dependencyId, bool $lock = false): ?array
+    {
+        $query = DB::table('design_dependencies')
+            ->where('project_id', $projectId)
+            ->where('id', $dependencyId);
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $record = $query->first();
+
+        return $record === null ? null : (array) $record;
+    }
+
+    public function close(string $projectId, string $dependencyId, int $expectedRecordVersion, array $closure): ?array
+    {
+        $updated = DB::table('design_dependencies')
+            ->where('project_id', $projectId)
+            ->where('id', $dependencyId)
+            ->where('status', 'open')
+            ->where('record_version', $expectedRecordVersion)
+            ->update(array_merge($closure, ['updated_at' => now()]));
+
+        return $updated === 1 ? $this->findForProject($projectId, $dependencyId) : null;
     }
 
     public function saveCommandReceipt(array $receipt): void
@@ -49,6 +78,7 @@ final readonly class EloquentDesignDependencyRepository implements DesignDepende
         $record = $facts['record'];
         $occurredAt = now();
         $eventId = (string) Str::uuid();
+        $action = $facts['action'] ?? 'design.dependency.record';
         $result = [
             'recordType' => 'design.dependency',
             'recordId' => $record['id'],
@@ -72,7 +102,7 @@ final readonly class EloquentDesignDependencyRepository implements DesignDepende
             'causationId' => $facts['commandId'],
             'payload' => [
                 'kind' => 'workflow-transition',
-                'transition' => 'design.dependency.record',
+                'transition' => $action,
                 'result' => $result,
                 'evidenceRefs' => [],
             ],
@@ -80,7 +110,7 @@ final readonly class EloquentDesignDependencyRepository implements DesignDepende
 
         DB::table('design_audits')->insert([
             'id' => (string) Str::uuid(),
-            'action' => 'design.dependency.record',
+            'action' => $action,
             'actor_customer_account_id' => $facts['actorId'],
             'company_id' => $facts['companyId'],
             'project_id' => $facts['projectId'],
@@ -91,6 +121,9 @@ final readonly class EloquentDesignDependencyRepository implements DesignDepende
                 'responsible_customer_account_id' => $record['responsible_customer_account_id'],
                 'status' => $record['status'],
                 'record_version' => $record['record_version'],
+                'resolution' => $record['resolution'] ?? null,
+                'closed_by_customer_account_id' => $record['closed_by_customer_account_id'] ?? null,
+                'closed_at' => $record['closed_at'] ?? null,
             ], JSON_THROW_ON_ERROR),
             'occurred_at' => $occurredAt,
             'created_at' => $occurredAt,

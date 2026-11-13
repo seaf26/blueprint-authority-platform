@@ -317,7 +317,7 @@ paths:
       - $ref: '#/components/parameters/ProjectId'
       responses:
         '200':
-          description: Dependencies ordered by recorded time. Reading does not imply close authority.
+          description: Open and closed dependencies ordered by recorded time. `can_close` reflects current action authority and remains advisory; the close command rechecks permission and appointment.
           content:
             application/json:
               schema:
@@ -329,7 +329,7 @@ paths:
     post:
       operationId: recordDesignDependency
       summary: Record an open coordination dependency between two disciplines.
-      description: Candidate `design.dependency.record` is restricted to a current project-scoped Consultant Project Director grant and active Design appointment. The responsible account must already have current Design workspace read access. This operation does not grant access, close the dependency, apply graph-cycle rules, or make dependencies block freeze.
+      description: `design.dependency.record` is restricted to a current project-scoped Consultant Project Director grant and active Design appointment. The responsible account must already have current Design workspace read access. This operation does not grant access, apply graph-cycle rules, or make dependencies block freeze.
       security:
       - BearerAuth: []
       parameters:
@@ -357,6 +357,40 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/dependencies/{dependencyId}/commands/close:
+    post:
+      operationId: closeDesignDependency
+      summary: Record a reasoned closure for an open Design coordination dependency.
+      description: Requires current project-scoped `design.dependency.close`, a current Design appointment, and Consultant Project Director role for both recorded disciplines. The caller supplies the expected record version and resolution. The original issue fields remain unchanged; the dependency, command receipt, audit, and outbox event commit atomically. Closure does not change Design freeze or downstream readiness.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: dependencyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseDesignDependencyWire'
+      responses:
+        '200':
+          description: Dependency closed or exact authorized command retry replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDependencyEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFoundOrInaccessible'
         '409':
@@ -3026,9 +3060,22 @@ components:
           maxLength: 2000
         responsible_customer_account_id: *id001
       additionalProperties: false
+    CloseDesignDependencyWire:
+      type: object
+      required: [command_id, expected_record_version, resolution]
+      properties:
+        command_id: *id001
+        expected_record_version:
+          type: integer
+          minimum: 1
+        resolution:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      additionalProperties: false
     DesignDependencyWire:
       type: object
-      required: [id, project_id, upstream_discipline, blocked_discipline, reason, responsible_customer_account_id, status, record_version, business_revision, recorded_by_customer_account_id, recorded_at]
+      required: [id, project_id, upstream_discipline, blocked_discipline, reason, responsible_customer_account_id, status, record_version, business_revision, recorded_by_customer_account_id, recorded_at, resolution, closed_by_customer_account_id, closed_at, can_close]
       properties:
         id: *id001
         project_id: *id001
@@ -3042,17 +3089,30 @@ components:
           maxLength: 2000
         responsible_customer_account_id: *id001
         status:
-          const: open
+          type: string
+          enum: [open, closed]
         record_version:
           type: integer
-          const: 1
+          minimum: 1
         business_revision:
           type: integer
-          const: 1
+          minimum: 1
         recorded_by_customer_account_id: *id001
         recorded_at:
           type: string
           format: date-time
+        resolution:
+          type: [string, 'null']
+          maxLength: 2000
+        closed_by_customer_account_id:
+          oneOf:
+          - *id001
+          - type: 'null'
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+        can_close:
+          type: boolean
       additionalProperties: false
     DesignDependencyEnvelope:
       type: object

@@ -17,6 +17,8 @@ final readonly class DesignDependencyService
 {
     private const PERMISSION = 'design.dependency.record';
 
+    private const CLOSE_PERMISSION = 'design.dependency.close';
+
     private const ACTOR_ROLE = 'consultant-project-director';
 
     /** @var list<string> */
@@ -148,6 +150,115 @@ final readonly class DesignDependencyService
         }
     }
 
+    /** @param array{command_id: string, expected_record_version: int, resolution: string} $input
+     * @return array{status: string, record: array<string, mixed>|null}
+     */
+    public function close(User $user, string $projectId, string $dependencyId, array $input): array
+    {
+        $actor = $this->authority->customerAccountFor($user);
+        $candidate = $this->dependencies->findForProject($projectId, $dependencyId);
+        if ($actor === null || $candidate === null || ! $this->hasCloseAuthority($actor->id, $projectId, $candidate)) {
+            return ['status' => 'denied', 'record' => null];
+        }
+
+        $resolution = trim($input['resolution']);
+        if ($resolution === '') {
+            return ['status' => 'invalid', 'record' => null];
+        }
+        $fingerprint = hash('sha256', json_encode([
+            'action' => self::CLOSE_PERMISSION,
+            'project_id' => $projectId,
+            'dependency_id' => $dependencyId,
+            'expected_record_version' => $input['expected_record_version'],
+            'resolution' => $resolution,
+        ], JSON_THROW_ON_ERROR));
+
+        try {
+            $outcome = null;
+            $decision = $this->actionGuard->execute(
+                new ActionAuthorizationRequest(
+                    self::CLOSE_PERMISSION,
+                    new ActionScope($projectId, $actor->company_id),
+                    $input['command_id'],
+                ),
+                function () use (&$outcome, $user, $actor, $projectId, $dependencyId, $candidate, $input, $resolution, $fingerprint): void {
+                    $outcome = DB::transaction(function () use ($user, $actor, $projectId, $dependencyId, $candidate, $input, $resolution, $fingerprint): array {
+                        if (! $this->currentClosePolicyAllows($user, $actor, $projectId, $candidate)) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
+
+                        $current = $this->dependencies->findForProject($projectId, $dependencyId, lock: true);
+                        if ($current === null) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
+
+                        $receipt = $this->dependencies->findCommandReceipt($input['command_id'], lock: true);
+                        if ($receipt !== null) {
+                            return hash_equals($receipt['command_fingerprint'], $fingerprint)
+                                ? ['status' => 'replayed', 'record' => json_decode($receipt['result'], true, 512, JSON_THROW_ON_ERROR)]
+                                : ['status' => 'retry-conflict', 'record' => null];
+                        }
+
+                        if ($current['status'] !== 'open'
+                            || (int) $current['record_version'] !== $input['expected_record_version']) {
+                            return ['status' => 'version-conflict', 'record' => null];
+                        }
+
+                        $now = now();
+                        $closed = $this->dependencies->close($projectId, $dependencyId, $input['expected_record_version'], [
+                            'status' => 'closed',
+                            'resolution' => $resolution,
+                            'record_version' => $input['expected_record_version'] + 1,
+                            'business_revision' => ((int) $current['business_revision']) + 1,
+                            'closed_by_customer_account_id' => $actor->id,
+                            'closed_at' => $now,
+                        ]);
+                        if ($closed === null) {
+                            return ['status' => 'version-conflict', 'record' => null];
+                        }
+
+                        $result = $this->toResult($closed);
+                        $this->dependencies->saveCommandReceipt([
+                            'command_id' => $input['command_id'],
+                            'command_fingerprint' => $fingerprint,
+                            'dependency_id' => $dependencyId,
+                            'result' => json_encode($result, JSON_THROW_ON_ERROR),
+                        ]);
+                        $this->dependencies->recordChange([
+                            'action' => self::CLOSE_PERMISSION,
+                            'actorId' => $actor->id,
+                            'companyId' => $actor->company_id,
+                            'projectId' => $projectId,
+                            'commandId' => $input['command_id'],
+                            'record' => $closed,
+                        ]);
+
+                        return ['status' => 'closed', 'record' => $result];
+                    });
+                },
+            );
+
+            if (! $decision->allowed || $outcome === null) {
+                return ['status' => 'denied', 'record' => null];
+            }
+
+            return $outcome;
+        } catch (QueryException $exception) {
+            if (! $this->currentClosePolicyAllows($user, $actor, $projectId, $candidate)) {
+                return ['status' => 'denied', 'record' => null];
+            }
+
+            $receipt = $this->dependencies->findCommandReceipt($input['command_id']);
+            if ($receipt !== null) {
+                return hash_equals($receipt['command_fingerprint'], $fingerprint)
+                    ? ['status' => 'replayed', 'record' => json_decode($receipt['result'], true, 512, JSON_THROW_ON_ERROR)]
+                    : ['status' => 'retry-conflict', 'record' => null];
+            }
+
+            throw $exception;
+        }
+    }
+
     /** @param array{command_id: string, upstream_discipline: string, blocked_discipline: string, reason: string, responsible_customer_account_id: string} $input */
     private function currentPolicyAllows(User $user, CustomerAccount $actor, string $projectId, array $input): bool
     {
@@ -175,23 +286,62 @@ final readonly class DesignDependencyService
     /** @param list<string> $visibleDisciplines
      * @return list<array<string, mixed>>
      */
-    public function listForProject(string $projectId, array $visibleDisciplines): array
+    public function listForProject(User $user, string $projectId, array $visibleDisciplines): array
     {
         if ($visibleDisciplines === []) {
             return [];
         }
 
+        $accountId = $this->authority->customerAccountFor($user)?->id ?? '';
+
         return $this->dependencies->listForProject($projectId)
             ->filter(static fn (object $row): bool => in_array($row->upstream_discipline, $visibleDisciplines, true)
                 && in_array($row->blocked_discipline, $visibleDisciplines, true))
-            ->map(fn (object $row): array => $this->toResult((array) $row))
+            ->map(function (object $row) use ($accountId, $projectId): array {
+                $record = (array) $row;
+                return $this->toResult($record, $this->canClose($accountId, $projectId, $record));
+            })
             ->all();
+    }
+
+    /** @param array<string, mixed> $record */
+    private function canClose(string $accountId, string $projectId, array $record): bool
+    {
+        return $accountId !== ''
+            && $record['status'] === 'open'
+            && $this->hasCloseAuthority($accountId, $projectId, $record);
+    }
+
+    /** @param array<string, mixed> $record */
+    private function hasCloseAuthority(string $accountId, string $projectId, array $record): bool
+    {
+        return $accountId !== ''
+            && $this->authority->customerAccountCanPerformProjectAction(
+                $accountId,
+                self::CLOSE_PERMISSION,
+                $projectId,
+                AppointmentRequirement::Design,
+                [self::ACTOR_ROLE],
+                phase: 'Design',
+                designDisciplines: [$record['upstream_discipline'], $record['blocked_discipline']],
+            );
+    }
+
+    /** @param array<string, mixed> $record */
+    private function currentClosePolicyAllows(User $user, CustomerAccount $actor, string $projectId, array $record): bool
+    {
+        $currentActor = $this->authority->customerAccountFor($user);
+
+        return $currentActor !== null
+            && $currentActor->id === $actor->id
+            && $currentActor->company_id === $actor->company_id
+            && $this->hasCloseAuthority($actor->id, $projectId, $record);
     }
 
     /** @param array<string, mixed> $record
      * @return array<string, mixed>
      */
-    private function toResult(array $record): array
+    private function toResult(array $record, bool $canClose = false): array
     {
         return [
             'id' => $record['id'],
@@ -205,6 +355,10 @@ final readonly class DesignDependencyService
             'business_revision' => (int) $record['business_revision'],
             'recorded_by_customer_account_id' => $record['recorded_by_customer_account_id'],
             'recorded_at' => $record['recorded_at'],
+            'resolution' => $record['resolution'] ?? null,
+            'closed_by_customer_account_id' => $record['closed_by_customer_account_id'] ?? null,
+            'closed_at' => $record['closed_at'] ?? null,
+            'can_close' => $canClose && $record['status'] === 'open',
         ];
     }
 }

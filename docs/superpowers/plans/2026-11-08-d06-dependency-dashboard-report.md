@@ -37,3 +37,11 @@ All three checks passed. No test, database, seed, migration, lint, typecheck, bu
 - D-06 remains incomplete and unverified. Dependency closure/resolution history, ageing/SLA/calendar/overdue state, digests/notifications, exact-history export, and any freeze or Tender effect are not approved or available.
 - The deferred bulk pass still needs focused API access/discipline/revocation/no-mutation checks, the Web regression, lint/typecheck/build/contract validation, and authenticated English/Arabic synthetic-record walkthroughs.
 - The existing route deliberately masks inaccessible and missing projects; this checkpoint preserves that boundary. Undecided fields remain unavailable rather than inferred.
+
+## Closure implementation checkpoint — 2026-11-13
+
+- Added the reasoned close command for an open dependency. It requires a current project-scoped `design.dependency.close` grant, an active Design appointment, and the Consultant Project Director role for both recorded disciplines.
+- Closure retains the original issue fields and records the resolution, closing account, and server timestamp; it increments record/business versions and writes the command receipt, audit, and outbox event in the same transaction. Exact retries replay the original result, while changed command reuse and stale versions conflict.
+- The project list now exposes an advisory `can_close` value from current authority. The EN/AR page shows closure history and exposes the resolution form only when that value is true. The BFF keeps CSRF/session handling server-side and validates the closed response shape.
+- Added API and Web regression sources, OpenAPI/schema/permission/route-inventory updates, and spec 324. **No tests, migrations, lint, typecheck, build, browser walkthrough, or contract validation were run**; include them in the coordinated bulk pass.
+- D-06 remains open. The existing record does not identify an authoritative upstream drawing/transmittal record, and this checkpoint does not implement the Project Director's creation form, ageing/SLA, or evidence export. It does not change Design freeze or Tender readiness.

@@ -93,6 +93,131 @@ final class DesignDependencyTest extends TestCase
             ->assertJsonPath('data.dependencies.0.status', 'open');
     }
 
+    public function test_current_project_director_closes_dependency_without_rewriting_original_issue_and_records_atomic_history(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.dependency.record', 'design.dependency.close', 'design.workspace.read',
+        ]);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $created = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())->assertCreated();
+        $dependencyId = $created->json('data.id');
+        $originalRecordedAt = DB::table('design_dependencies')->where('id', $dependencyId)->value('recorded_at');
+
+        $closed = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', [
+            'command_id' => 'a4000000-0000-0000-0000-000000000002',
+            'expected_record_version' => 1,
+            'resolution' => 'The reflected ceiling coordination was issued to both disciplines.',
+        ])->assertOk()
+            ->assertJsonPath('data.id', $dependencyId)
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.upstream_discipline', 'architectural')
+            ->assertJsonPath('data.blocked_discipline', 'mep')
+            ->assertJsonPath('data.reason', 'Coordinate reflected ceiling design before MEP coordination.')
+            ->assertJsonPath('data.status', 'closed')
+            ->assertJsonPath('data.record_version', 2)
+            ->assertJsonPath('data.business_revision', 2)
+            ->assertJsonPath('data.resolution', 'The reflected ceiling coordination was issued to both disciplines.')
+            ->assertJsonPath('data.closed_by_customer_account_id', self::DIRECTOR_ACCOUNT_ID);
+
+        self::assertSame($created->json('data.recorded_at'), $closed->json('data.recorded_at'));
+        self::assertNotEmpty($closed->json('data.closed_at'));
+        self::assertNotNull(DB::table('design_dependencies')->where('id', $dependencyId)->value('closed_at'));
+        $this->assertDatabaseHas('design_dependencies', [
+            'id' => $dependencyId,
+            'reason' => 'Coordinate reflected ceiling design before MEP coordination.',
+            'recorded_by_customer_account_id' => self::DIRECTOR_ACCOUNT_ID,
+            'status' => 'closed',
+            'resolution' => 'The reflected ceiling coordination was issued to both disciplines.',
+            'closed_by_customer_account_id' => self::DIRECTOR_ACCOUNT_ID,
+        ]);
+        self::assertSame($originalRecordedAt, DB::table('design_dependencies')->where('id', $dependencyId)->value('recorded_at'));
+        $this->assertDatabaseHas('design_audits', [
+            'action' => 'design.dependency.close',
+            'record_id' => $dependencyId,
+            'actor_customer_account_id' => self::DIRECTOR_ACCOUNT_ID,
+        ]);
+        $auditMetadata = json_decode((string) DB::table('design_audits')->where('action', 'design.dependency.close')->where('record_id', $dependencyId)->value('metadata'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('The reflected ceiling coordination was issued to both disciplines.', $auditMetadata['resolution']);
+        self::assertSame(self::DIRECTOR_ACCOUNT_ID, $auditMetadata['closed_by_customer_account_id']);
+        self::assertNotEmpty($auditMetadata['closed_at']);
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $dependencyId)->where('event_type', 'workflow.transition.committed')->orderByDesc('created_at')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('design.dependency.close', $event['payload']['transition']);
+        self::assertSame(2, $event['payload']['result']['businessVersion']);
+        self::assertSame(2, DB::table('design_audits')->where('record_id', $dependencyId)->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $dependencyId)->count());
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies')
+            ->assertOk()
+            ->assertJsonPath('data.dependencies.0.status', 'closed')
+            ->assertJsonPath('data.dependencies.0.resolution', 'The reflected ceiling coordination was issued to both disciplines.')
+            ->assertJsonPath('data.dependencies.0.can_close', false);
+    }
+
+    public function test_dependency_close_replay_is_exact_and_does_not_duplicate_history(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record', 'design.dependency.close']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+        $dependencyId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())->assertCreated()->json('data.id');
+        $payload = [
+            'command_id' => 'a4000000-0000-0000-0000-000000000003',
+            'expected_record_version' => 1,
+            'resolution' => 'Coordinated issue resolved.',
+        ];
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', $payload)
+            ->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', $payload)
+            ->assertOk()->assertJsonPath('data.status', 'closed')->assertJsonPath('data.record_version', 2);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', array_merge($payload, ['resolution' => 'Changed resolution.']))
+            ->assertConflict()->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+
+        $grantId = ScopedAccessGrant::query()->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)->value('id');
+        self::assertNotNull($grantId);
+        DB::table('scoped_access_grants')->where('id', $grantId)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', $payload)
+            ->assertNotFound()->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        $this->assertDatabaseCount('design_dependencies', 1);
+        $this->assertDatabaseCount('design_dependency_commands', 2);
+        $this->assertDatabaseCount('design_audits', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
+    }
+
+    public function test_dependency_close_denies_wrong_role_and_stale_record_version_without_mutation(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $engineer = $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.dependency.close']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+        $dependencyId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())->assertCreated()->json('data.id');
+
+        Passport::actingAs($engineer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', [
+            'command_id' => 'a4000000-0000-0000-0000-000000000004',
+            'expected_record_version' => 1,
+            'resolution' => 'Wrong role must not close.',
+        ])->assertNotFound()->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        $authorisedDirector = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.close']);
+        Passport::actingAs($authorisedDirector);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', [
+            'command_id' => 'a4000000-0000-0000-0000-000000000005',
+            'expected_record_version' => 2,
+            'resolution' => 'Stale version must not close.',
+        ])->assertConflict()->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        $this->assertDatabaseHas('design_dependencies', ['id' => $dependencyId, 'status' => 'open', 'record_version' => 1]);
+        $this->assertDatabaseCount('design_dependency_commands', 1);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_lead_architect_reads_all_project_disciplines_only_under_explicit_broad_read_grant(): void
     {
         $leadArchitect = $this->grant(self::LEAD_ARCHITECT_ACCOUNT_ID, 'design-lead-architect', ['design.workspace.read']);

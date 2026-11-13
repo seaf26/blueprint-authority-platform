@@ -1656,16 +1656,29 @@ export type ProjectDesignDependency = {
   reason: string;
   responsibleCustomerAccountId: string;
   recordedByCustomerAccountId: string;
-  status: "open";
-  recordVersion: 1;
-  businessRevision: 1;
+  status: "open" | "closed";
+  recordVersion: number;
+  businessRevision: number;
   recordedAt: string;
+  resolution: string | null;
+  closedByCustomerAccountId: string | null;
+  closedAt: string | null;
+  canClose: boolean;
 };
 
 export type ProjectDesignDependenciesResult =
   | { status: "ready"; dependencies: ProjectDesignDependency[] }
   | { status: "unauthenticated" }
   | { status: "inaccessible" }
+  | { status: "unavailable" };
+
+export type CloseDesignDependencyResult =
+  | { status: "closed" }
+  | { status: "unauthenticated" }
+  | { status: "forbidden" }
+  | { status: "inaccessible" }
+  | { status: "stale" | "conflict" }
+  | { status: "invalid" }
   | { status: "unavailable" };
 
 export type ProjectDesignConceptGateResult =
@@ -2624,6 +2637,18 @@ export function loadProjectDesignDependencies(
   },
   projectId: string,
 ): Promise<ProjectDesignDependenciesResult>;
+
+export function closeDesignDependency(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
+    requestClose: (accessToken: string, input: { projectId: string; dependencyId: string; commandId: string; expectedRecordVersion: number; resolution: string }) => Promise<Response>;
+    now?: () => number;
+  },
+  input: { projectId: string; dependencyId: string; commandId: string; expectedRecordVersion: number; resolution: string },
+): Promise<CloseDesignDependencyResult>;
 
 export function submitDesignDrawingRegistration(
   sessionHandle: string | null | undefined,

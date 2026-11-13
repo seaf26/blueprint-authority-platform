@@ -4,6 +4,7 @@ import {
   answerTenderClarification,
   assignSiteRfi,
   certifyPaymentIpcClaimQuantity,
+  closeDesignDependency,
   checkInTenderOpening,
   configureTenderOpening,
   createContractSiteHandover,
@@ -4633,6 +4634,10 @@ test("loads only the scoped, open Design dependency projection using the current
                 business_revision: 1,
                 recorded_by_customer_account_id: "00000000-0000-0000-0000-000000000004",
                 recorded_at: "2026-11-07T09:00:00+03:00",
+                resolution: null,
+                closed_by_customer_account_id: null,
+                closed_at: null,
+                can_close: false,
                 internal_audit_id: "private",
               },
             ],
@@ -4664,11 +4669,112 @@ test("loads only the scoped, open Design dependency projection using the current
         recordVersion: 1,
         businessRevision: 1,
         recordedAt: "2026-11-07T09:00:00+03:00",
+        resolution: null,
+        closedByCustomerAccountId: null,
+        closedAt: null,
+        canClose: false,
       },
     ],
   });
   assert.equal(JSON.stringify(result).includes("internal_audit_id"), false);
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
+});
+
+test("keeps the exact closure actor, time, and resolution in a Design dependency projection", async () => {
+  const result = await loadProjectDesignDependencies("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestDependencies: async () => projectsResponse(200, {
+      data: {
+        project_id: "00000000-0000-0000-0000-000000000001",
+        dependencies: [{
+          id: "00000000-0000-0000-0000-000000000002",
+          project_id: "00000000-0000-0000-0000-000000000001",
+          upstream_discipline: "architectural",
+          blocked_discipline: "structural",
+          reason: "Coordinate the transfer opening before freezing the package.",
+          responsible_customer_account_id: "00000000-0000-0000-0000-000000000003",
+          status: "closed",
+          record_version: 2,
+          business_revision: 2,
+          recorded_by_customer_account_id: "00000000-0000-0000-0000-000000000004",
+          recorded_at: "2026-11-07T09:00:00+03:00",
+          resolution: "The coordinated revision was issued.",
+          closed_by_customer_account_id: "00000000-0000-0000-0000-000000000005",
+          closed_at: "2026-11-07T10:00:00+03:00",
+          can_close: false,
+        }],
+      },
+      meta: {
+        correlation_id: "00000000-0000-0000-0000-000000000006",
+        data_as_of: "2026-11-07T10:00:00+03:00",
+        source_version: 1,
+      },
+    }),
+  }, "00000000-0000-0000-0000-000000000001");
+
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.dependencies[0], {
+    id: "00000000-0000-0000-0000-000000000002",
+    upstreamDiscipline: "architectural",
+    blockedDiscipline: "structural",
+    reason: "Coordinate the transfer opening before freezing the package.",
+    responsibleCustomerAccountId: "00000000-0000-0000-0000-000000000003",
+    recordedByCustomerAccountId: "00000000-0000-0000-0000-000000000004",
+    status: "closed",
+    recordVersion: 2,
+    businessRevision: 2,
+    recordedAt: "2026-11-07T09:00:00+03:00",
+    resolution: "The coordinated revision was issued.",
+    closedByCustomerAccountId: "00000000-0000-0000-0000-000000000005",
+    closedAt: "2026-11-07T10:00:00+03:00",
+    canClose: false,
+  });
+});
+
+test("closes a Design dependency through the current server session and accepts only the exact closed result", async () => {
+  let request;
+  const result = await closeDesignDependency("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestClose: async (token, input) => {
+      request = { token, input };
+      return projectsResponse(200, { data: {
+        id: input.dependencyId,
+        project_id: input.projectId,
+        status: "closed",
+        record_version: 2,
+        business_revision: 2,
+        resolution: input.resolution.trim(),
+        closed_by_customer_account_id: "00000000-0000-0000-0000-000000000004",
+        closed_at: "2026-11-07T10:00:00+03:00",
+      }, meta: {
+        correlation_id: "00000000-0000-0000-0000-000000000007",
+        data_as_of: "2026-11-07T10:00:00+03:00",
+        source_version: 1,
+      } });
+    },
+  }, {
+    projectId: "00000000-0000-0000-0000-000000000001",
+    dependencyId: "00000000-0000-0000-0000-000000000002",
+    commandId: "00000000-0000-0000-0000-000000000006",
+    expectedRecordVersion: 1,
+    resolution: "Resolved after joint coordination.",
+  });
+
+  assert.deepEqual(request, {
+    token: "server-access-token",
+    input: {
+      projectId: "00000000-0000-0000-0000-000000000001",
+      dependencyId: "00000000-0000-0000-0000-000000000002",
+      commandId: "00000000-0000-0000-0000-000000000006",
+      expectedRecordVersion: 1,
+      resolution: "Resolved after joint coordination.",
+    },
+  });
+  assert.deepEqual(result, { status: "closed" });
 });
 
 test("fails closed on inaccessible or malformed Design dependency responses", async () => {

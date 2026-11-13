@@ -20,7 +20,7 @@ final class ListDesignDependenciesController extends Controller
     ): JsonResponse {
         $user = $request->user();
         $visibleDisciplines = $user instanceof User ? $access->visibleDisciplinesForCurrentUser($user, $projectId) : [];
-        if ($visibleDisciplines === []) {
+        if (! $user instanceof User || $visibleDisciplines === []) {
             return response()->json([
                 'error' => ['code' => 'PROJECT_NOT_FOUND', 'message' => 'Project not found.', 'retryable' => false],
                 'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String(), 'source_version' => 1],
@@ -28,7 +28,7 @@ final class ListDesignDependenciesController extends Controller
         }
 
         return response()->json([
-            'data' => ['project_id' => $projectId, 'dependencies' => $dependencies->listForProject($projectId, $visibleDisciplines)],
+            'data' => ['project_id' => $projectId, 'dependencies' => $dependencies->listForProject($user, $projectId, $visibleDisciplines)],
             'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String(), 'source_version' => 1],
         ]);
     }
