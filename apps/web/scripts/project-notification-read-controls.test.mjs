@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { validatedTenderClarificationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -22,6 +23,26 @@ test("project notification commands enforce same-origin CSRF and use exact proje
   }
   assert.match(single, /markProjectNotificationRead\(handle, projectId, notificationId\)/);
   assert.match(all, /markAllProjectNotificationsRead\(handle, projectId\)/);
+});
+
+test("Tender clarification open targets require the exact event, IDs, fixed card path, and project scope", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const targetPath = "/dashboard/tenders/00000000-0000-0000-0000-000000000003/documents#clarification-00000000-0000-0000-0000-000000000004";
+  const item = { id: notificationId, code: "tender-clarification-answered", targetPath };
+
+  assert.equal(validatedTenderClarificationNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedTenderClarificationNotificationTarget({ ...item, targetPath: `${targetPath}?next=https://example.invalid` }, projectId, notificationId), null);
+  assert.equal(validatedTenderClarificationNotificationTarget({ ...item, code: "tender-addendum-issued" }, projectId, notificationId), null);
+  assert.equal(validatedTenderClarificationNotificationTarget({ ...item, targetPath: `/dashboard/projects/${projectId}/tenders/00000000-0000-0000-0000-000000000003/documents#clarification-00000000-0000-0000-0000-000000000004` }, projectId, notificationId), null);
+  assert.equal(validatedTenderClarificationNotificationTarget(item, "not-a-project-id", notificationId), null);
+
+  const [bffSource, serviceSource] = await Promise.all([
+    readFile(new URL("../src/server/auth/bff.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/ProjectNotifications/Services/ProjectNotifications.php", import.meta.url), "utf8"),
+  ]);
+  assert.match(bffSource, /\/api\/v1\/projects\/\$\{encodeURIComponent\(projectId\)\}\/notifications\/\$\{encodeURIComponent\(notificationId\)\}/);
+  assert.match(serviceSource, /where\('id', \$notificationId\)->where\('project_id', \$projectId\)/);
 });
 
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {

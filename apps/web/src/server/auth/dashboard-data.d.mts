@@ -2877,6 +2877,12 @@ export function loadProjectNotifications(
   projectId: string,
 ): Promise<ProjectNotificationsResult>;
 
+export function validatedTenderClarificationNotificationTarget(
+  item: Record<string, unknown> | null | undefined,
+  projectId: string,
+  notificationId: string,
+): string | null;
+
 export function openProjectNotificationStream(
   sessionHandle: string | null | undefined,
   dependencies: {
