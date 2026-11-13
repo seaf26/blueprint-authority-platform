@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { uploadProjectDocument } from "../src/server/auth/dashboard-data.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -39,4 +40,58 @@ test("Project Document Register BFF accepts and forwards penalty rules documents
 
   assert.match(route, /\["boq", "conditions", "specifications", "penaltyRules"\]\.includes\(kind\)/);
   assert.match(route, /uploadProjectDocument\(handle, projectId, \{[\s\S]*?kind,[\s\S]*?\}\)/);
+});
+
+test("project document upload helper accepts and forwards penalty rules documents", async () => {
+  const projectId = "00000000-0000-4000-8000-000000000081";
+  const input = {
+    commandId: "00000000-0000-4000-8000-000000000084",
+    documentId: "00000000-0000-4000-8000-000000000082",
+    kind: "penaltyRules",
+    title: "Penalty rules",
+    expectedVersion: 0,
+    file: { name: "penalty-rules.pdf" },
+  };
+  let forwardedPayload;
+  const result = await uploadProjectDocument(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => ({
+        access_token: "server-access-token",
+        refresh_token: "server-refresh-token",
+        access_token_id: "token-id",
+        access_token_expires_at: "2030-01-01T00:00:00.000Z",
+        refresh_token_expires_at: null,
+        expires_in: 300,
+      }),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestProjectDocumentUpload: async (token, id, payload) => {
+        assert.equal(token, "server-access-token");
+        assert.equal(id, projectId);
+        forwardedPayload = payload;
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: input.documentId,
+              version: 1,
+              file_version: { file_version_id: "00000000-0000-4000-8000-000000000085" },
+            },
+          }),
+          { status: 201 },
+        );
+      },
+    },
+    projectId,
+    input,
+  );
+
+  assert.equal(forwardedPayload, input);
+  assert.equal(forwardedPayload.kind, "penaltyRules");
+  assert.deepEqual(result, {
+    status: "uploaded",
+    documentId: input.documentId,
+    version: 1,
+    fileVersionId: "00000000-0000-4000-8000-000000000085",
+  });
 });

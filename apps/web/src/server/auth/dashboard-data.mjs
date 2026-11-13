@@ -4345,7 +4345,7 @@ export async function uploadProjectDocument(sessionHandle, dependencies, project
     !UUID_PATTERN.test(projectId) ||
     !UUID_PATTERN.test(input?.commandId ?? "") ||
     !UUID_PATTERN.test(input?.documentId ?? "") ||
-    !["boq", "conditions", "specifications"].includes(input?.kind) ||
+    !["boq", "conditions", "specifications", "penaltyRules"].includes(input?.kind) ||
     typeof input?.title !== "string" ||
     input.title.trim().length === 0 ||
     !input.file
