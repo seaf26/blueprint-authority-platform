@@ -62,6 +62,18 @@ test("Owner access grant UI submits exact manual scope and delegates authorizati
   assert.match(apiController, /valid after cursor/);
 });
 
+test("denied grant maintenance preserves the selected target, version, and dirty draft", () => {
+  const denialBranch = maintenanceForm.match(/} else if \(\[401, 403, 404\]\.includes\(response\.status\)\) \{([\s\S]*?)\n\s*} else if \(response\.status === 409\)/)?.[1] ?? "";
+
+  assert.ok(denialBranch, "expected a dedicated 401/403/404 denial branch");
+  assert.match(denialBranch, /setGrants\(\[\]\)/);
+  assert.match(denialBranch, /setNextCursor\(null\)/);
+  assert.match(denialBranch, /setListUnavailable\(true\)/);
+  assert.match(denialBranch, /setMessage\(response\.status === 401 \? copy\.sessionExpired : copy\.requestDenied\)/);
+  assert.doesNotMatch(denialBranch, /setGrantId|setExpectedRecordVersion/);
+  assert.doesNotMatch(denialBranch, /clearDirty|setDraftDirty\(false\)/);
+});
+
 test("grant-management form and safety messages are localized in English and Arabic", () => {
   assert.match(locale, /accessAdministration: \{/);
   assert.match(locale, /يتحقق الخادم من الحساب المستهدف/);

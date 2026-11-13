@@ -20,4 +20,4 @@ Deferred assertions are in `apps/web/scripts/access-grant-management.test.mjs`. 
 
 ## Status
 
-Implementation is present but unverified. PL-02/W-05 remain open pending bulk verification, independent review, and owner acceptance.
+The 401/403/404 denial path now preserves the selected target, expected record version, and dirty form draft while clearing the managed-grants list and cursor and showing the denied state. Deferred source assertions cover those guarantees. No test suite was run; PL-02/W-05 remain open pending bulk verification, independent review, and owner acceptance.

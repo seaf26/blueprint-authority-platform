@@ -154,8 +154,6 @@ export function AccessGrantMaintenanceForm({ locale, issuedGrant, manageableGran
         setGrants([]);
         setNextCursor(null);
         setListUnavailable(true);
-        setGrantId("");
-        setExpectedRecordVersion("");
         setMessage(response.status === 401 ? copy.sessionExpired : copy.requestDenied);
       } else if (response.status === 409) {
         setMessage(copy.stale);
