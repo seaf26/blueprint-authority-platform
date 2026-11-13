@@ -32,16 +32,12 @@ export function TenderClarificationAnswer({ tenderId, item, locale }: { tenderId
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [message, setMessage] = useState("");
+  const [disposition, setDisposition] = useState("Answered");
   if (item.status !== "submitted" || item.response) return null;
 
   async function answer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const csrf = csrfToken();
-    if (!csrf) {
-      setMessage(copy.restoreSession);
-      return;
-    }
     const data = new FormData(form);
     const disposition = data.get("status");
     const answerText = data.get("answer-text");
@@ -52,6 +48,15 @@ export function TenderClarificationAnswer({ tenderId, item, locale }: { tenderId
       !answerText.trim()
     )
       return;
+    if (disposition === "OutOfScope" && (typeof reason !== "string" || !reason.trim())) {
+      setMessage(copy.outOfScopeReasonRequiredValidation);
+      return;
+    }
+    const csrf = csrfToken();
+    if (!csrf) {
+      setMessage(copy.restoreSession);
+      return;
+    }
     const payload = {
       expected_concurrency_version: item.recordVersion,
       business_version: item.businessVersion,
@@ -84,7 +89,9 @@ export function TenderClarificationAnswer({ tenderId, item, locale }: { tenderId
       setMessage(
         response.status === 409
           ? copy.questionChanged
-          : copy.answerFailed,
+          : response.status === 422
+            ? copy.answerInvalid
+            : copy.answerFailed,
       );
     } catch {
       setUncertain(true);
@@ -99,7 +106,10 @@ export function TenderClarificationAnswer({ tenderId, item, locale }: { tenderId
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
       className="bg-muted/40 mt-3 grid gap-2 rounded-md p-3"
-      onChange={() => markDirty(draftKey)}
+      onChange={() => {
+        markDirty(draftKey);
+        setMessage("");
+      }}
       onSubmit={answer}
     >
       {hasUnsavedChanges ? <p role="status" className="text-muted-foreground text-sm">{copy.answerUnsavedStatus}</p> : null}
@@ -107,7 +117,13 @@ export function TenderClarificationAnswer({ tenderId, item, locale }: { tenderId
       <fieldset disabled={pending || uncertain} className="contents">
       <label className="grid gap-1 text-sm font-medium">
         {copy.answerDecision}
-        <select name="status" required className="border-input bg-background h-9 rounded-lg border px-3 text-sm">
+        <select
+          name="status"
+          required
+          value={disposition}
+          onChange={(event) => setDisposition(event.currentTarget.value)}
+          className="border-input bg-background h-9 rounded-lg border px-3 text-sm"
+        >
           <option value="Answered">{copy.answerOnly}</option>
           <option value="ScopeChangePending">{copy.scopeChangeNeeded}</option>
           <option value="OutOfScope">{copy.outOfScope}</option>
@@ -125,15 +141,29 @@ export function TenderClarificationAnswer({ tenderId, item, locale }: { tenderId
         />
       </label>
       <label className="grid gap-1 text-sm font-medium">
-        {copy.outOfScopeReason}
+        {disposition === "OutOfScope" ? copy.outOfScopeReasonRequired : copy.outOfScopeReasonOptional}
         <textarea
           name="reason"
+          required={disposition === "OutOfScope"}
+          onInvalid={(event) => {
+            if (disposition === "OutOfScope") {
+              event.preventDefault();
+              setMessage(copy.outOfScopeReasonRequiredValidation);
+            }
+          }}
+          aria-invalid={disposition === "OutOfScope" && message === copy.outOfScopeReasonRequiredValidation}
+          aria-describedby={disposition === "OutOfScope" ? "tender-clarification-reason-help" : undefined}
           maxLength={10000}
           rows={2}
           dir="auto"
           className="border-input bg-background rounded-lg border px-3 py-2 text-sm"
         />
       </label>
+      {disposition === "OutOfScope" ? (
+        <p id="tender-clarification-reason-help" className="text-muted-foreground text-sm">
+          {copy.outOfScopeReasonRequiredValidation}
+        </p>
+      ) : null}
       <div>
         <Button type="submit" size="sm" disabled={pending || uncertain}>
           {pending ? copy.saving : copy.recordOfficialResponse}
