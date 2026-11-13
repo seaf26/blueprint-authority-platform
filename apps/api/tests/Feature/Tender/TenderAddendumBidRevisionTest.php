@@ -454,6 +454,40 @@ final class TenderAddendumBidRevisionTest extends TestCase
         self::assertSame($outboxCount, DB::table('outbox_messages')->count());
     }
 
+    public function test_addendum_acknowledgement_rejects_stale_addendum_or_recipient_package_version_without_writes(): void
+    {
+        $ids = $this->seedSubmittedBid();
+        $this->seedAddendum($ids['technical']);
+        $grant = ScopedAccessGrant::query()->where('customer_account_id', self::ACCOUNT)->where('scope_tender_id', self::TENDER)->firstOrFail();
+        $grant->update(['permission_ids' => ['tender.bid.submit', 'tender.addendum.acknowledge']]);
+        $this->mock(IssuedTenderDocumentsReader::class)
+            ->shouldReceive('execute')
+            ->times(4)
+            ->with($this->bidder, self::TENDER)
+            ->andReturn(['status' => 'ready']);
+
+        $service = app(TenderAddendumService::class);
+        $base = [
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+            'addendum_version' => 1,
+        ];
+        $staleAddendum = $service->acknowledge($this->bidder, self::TENDER, 1, array_merge($base, [
+            'command_id' => 'stale-addendum-version-001',
+            'addendum_version' => 2,
+        ]));
+        $staleRecipientPackage = $service->acknowledge($this->bidder, self::TENDER, 1, array_merge($base, [
+            'command_id' => 'stale-recipient-package-version-001',
+            'business_version' => 2,
+        ]));
+
+        self::assertSame('stale', $staleAddendum['status']);
+        self::assertSame('stale', $staleRecipientPackage['status']);
+        self::assertSame(0, DB::table('tender_addendum_acknowledgements')->count());
+        self::assertSame(0, DB::table('tender_package_audits')->where('action', 'tender.addendum.acknowledge')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'tender.addendum-ack')->count());
+    }
+
     public function test_addendum_acknowledgement_retry_requires_its_exact_audit_and_outbox_sources(): void
     {
         $ids = $this->seedSubmittedBid();

@@ -37,3 +37,13 @@ An exact Contractor retry of an issued addendum acknowledgement returns its orig
 - **Environment:** dirty `feature/blueprint-completion` worktree. Existing unrelated edits, including `tmp/`, were preserved.
 - **Checks:** explicitly deferred by the task. No tests, OpenAPI validation, lint, static analysis, typecheck, build, or browser walkthrough were run.
 - **Next dependency:** coordinated verification and independent review. T-03 remains In progress; no Notion state or story status was changed.
+
+## Exact-version stale-command regression brief — 2026-11-13
+
+- **Task ID:** BA-T08 / T-03 exact-version acknowledgement command guard.
+- **Owned files:** this spec and `apps/api/tests/Feature/Tender/TenderAddendumBidRevisionTest.php`. Runtime implementation remains in `TenderAddendumService::acknowledge` and is changed only if the regression demonstrates a source gap.
+- **Contract boundary:** accept an acknowledgement only for the addendum business version and immutable recipient package business version supplied by the qualified Contractor; stale versions return the existing conflict outcome and write no acknowledgement, audit, or outbox event. Preserve current company snapshot, permission, deadline, idempotency, and transactional boundaries.
+- **Deferred checks:** no tests, MySQL, Pint, PHPStan, OpenAPI/schema validation, lint, typecheck, build, browser, or contract commands in this coding batch.
+- **Base revision:** `62fa3591846214c4e7dea5d14e286b37e3c54722` (`dev`). Preserve the existing untracked `tmp/` directory.
+- **Next dependency:** coordinated Tender/API/MySQL bulk verification and independent review; T-03 remains open until acceptance evidence and owner review.
+- **Coding result:** the existing service already rejects a first-time acknowledgement when either supplied version differs from the addendum and recipient snapshot. Added a regression source asserting both stale-version cases return the existing `stale` outcome and persist no acknowledgement, audit, or outbox event. No executable checks were run.
