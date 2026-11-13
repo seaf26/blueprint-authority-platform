@@ -62,7 +62,7 @@ final readonly class SubmitSiteContractorDrawing
             }
             if (! $this->siteIsAvailable($contract)
                 || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
-                return ['status' => 'source-changed'];
+                return ['status' => 'contract-or-handover-changed'];
             }
             $existingDrawing = $this->drawings->drawingForUpdate($input['target_id']);
             $prior = $this->drawings->commandForUpdate($input['command_id']);
@@ -88,11 +88,11 @@ final readonly class SubmitSiteContractorDrawing
             );
             $evidence = $this->contractorEvidence($input['file_version_id'], $contract, $account->id, $input);
             if ($design === null || $design->discipline !== $input['discipline'] || $evidence === null) {
-                return ['status' => 'source-changed'];
+                return ['status' => 'selected-source-changed'];
             }
             $series = $this->seriesForSubmission($input, $contract);
             if ($series === null) {
-                return ['status' => 'source-changed'];
+                return ['status' => 'target-series-changed'];
             }
 
             $at = now();

@@ -7818,7 +7818,22 @@ export async function submitSiteContractorDrawing(sessionHandle, dependencies, i
   if (result.response.status === 401) return { status: "unauthenticated" };
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
-  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 409) {
+    try {
+      const conflictReason = (await result.response.json())?.error?.conflict_reason;
+      if (conflictReason === "stale-selected-source") return { status: "source-changed" };
+      if (
+        conflictReason === "idempotency-key-reused" ||
+        conflictReason === "target-already-exists" ||
+        conflictReason === "contract-or-handover-changed" ||
+        conflictReason === "target-series-changed"
+      )
+        return { status: "conflict", conflictReason };
+    } catch {
+      return { status: "conflict" };
+    }
+    return { status: "conflict" };
+  }
   if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
   return result.response.ok ? { status: "submitted" } : { status: "unavailable" };
 }

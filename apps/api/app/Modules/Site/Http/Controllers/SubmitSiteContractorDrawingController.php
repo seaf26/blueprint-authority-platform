@@ -79,7 +79,11 @@ final class SubmitSiteContractorDrawingController extends Controller
             'submitted' => response()->json(['data' => $result['result']], 201),
             'replayed' => response()->json(['data' => $result['result']], 200),
             'denied' => $this->error('FORBIDDEN', 'A current contract-scoped Contractor Site Engineer grant is required.', 403),
-            'source-changed', 'retry-conflict', 'target-exists' => $this->error('VERSION_CONFLICT', 'The drawing source, target version, or idempotency key changed.', 409),
+            'selected-source-changed' => $this->conflict('VERSION_CONFLICT', 'The selected Design source or its staged evidence is stale. Refresh current sources and select a different source.', 'stale-selected-source'),
+            'retry-conflict' => $this->conflict('IDEMPOTENCY_CONFLICT', 'The idempotency key was already used with different submission input.', 'idempotency-key-reused'),
+            'target-exists' => $this->conflict('TARGET_EXISTS', 'The requested drawing target already exists. Start a new submission.', 'target-already-exists'),
+            'contract-or-handover-changed' => $this->conflict('VERSION_CONFLICT', 'The active Contract or handover changed. Reload the Contract before submitting.', 'contract-or-handover-changed'),
+            'target-series-changed' => $this->conflict('VERSION_CONFLICT', 'The drawing series or resubmission target changed. Reload drawing history before submitting.', 'target-series-changed'),
             default => $this->error('NOT_FOUND', 'The requested Site drawing cannot be submitted.', 404),
         };
     }
@@ -87,5 +91,17 @@ final class SubmitSiteContractorDrawingController extends Controller
     private function error(string $code, string $message, int $status): JsonResponse
     {
         return response()->json(['error' => ['code' => $code, 'message' => $message, 'retryable' => false]], $status);
+    }
+
+    private function conflict(string $code, string $message, string $reason): JsonResponse
+    {
+        return response()->json([
+            'error' => [
+                'code' => $code,
+                'message' => $message,
+                'retryable' => false,
+                'conflict_reason' => $reason,
+            ],
+        ], 409);
     }
 }

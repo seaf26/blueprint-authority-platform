@@ -98,6 +98,7 @@ export async function POST(request: Request, { params }: Context) {
         denied: 403,
         inaccessible: 404,
         conflict: 409,
+        "source-changed": 409,
         invalid: 422,
         unavailable: 502,
       } as Record<string, number>

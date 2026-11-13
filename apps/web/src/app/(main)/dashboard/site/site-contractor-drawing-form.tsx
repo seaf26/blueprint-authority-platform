@@ -221,14 +221,29 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
           ...(selectedParent ? { parentReviewRef: selectedParent.parentReviewRef } : {}),
         }),
       });
+      const result = (await response.json().catch(() => null)) as
+        | { status?: string; conflictReason?: string }
+        | null;
       if (response.ok) {
         setSubmitted(true);
         clearDirty(draftKey);
         setMessage(copy.submittedForReview);
-      } else if (response.status === 409) {
+      } else if (response.status === 409 && result?.status === "source-changed") {
         setSourceRecoveryRequired(true);
         setMessage(copy.sourceChanged);
         await refreshSourcesAfterConflict();
+      } else if (response.status === 409) {
+        setMessage(
+          result?.conflictReason === "idempotency-key-reused"
+            ? copy.idempotencyConflict
+            : result?.conflictReason === "target-already-exists"
+              ? copy.targetExists
+              : result?.conflictReason === "contract-or-handover-changed"
+                ? copy.contractChanged
+                : result?.conflictReason === "target-series-changed"
+                  ? copy.targetSeriesChanged
+                  : copy.submissionConflict,
+        );
       } else if (response.status === 403 || response.status === 404) {
         setMessage(copy.accessChanged);
       } else {

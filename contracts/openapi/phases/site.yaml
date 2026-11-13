@@ -161,7 +161,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
+        '409': { $ref: '#/components/responses/ContractorDrawingConflict' }
   /site/contractor-drawings/{drawingId}/commands:review:
     post:
       operationId: reviewContractorDrawing
@@ -4401,7 +4401,7 @@ components:
           type: object
           required: [code, message, retryable]
           properties:
-            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, QUANTITY_LIMIT_EXCEEDED, COMPANY_SUBSCRIPTION_REQUIRED] }
+            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, IDEMPOTENCY_CONFLICT, TARGET_EXISTS, QUANTITY_LIMIT_EXCEEDED, COMPANY_SUBSCRIPTION_REQUIRED] }
             message: { type: string }
             retryable: { type: boolean }
             recovery_path: { type: string, const: /dashboard/billing }
@@ -4412,6 +4412,22 @@ components:
                 required: [field, code]
                 properties: { field: { type: string }, code: { type: string } }
                 additionalProperties: false
+          additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingConflict:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable, conflict_reason]
+          properties:
+            code: { type: string, enum: [VERSION_CONFLICT, IDEMPOTENCY_CONFLICT, TARGET_EXISTS] }
+            message: { type: string }
+            retryable: { type: boolean, const: false }
+            conflict_reason:
+              type: string
+              enum: [stale-selected-source, idempotency-key-reused, target-already-exists, contract-or-handover-changed, target-series-changed]
           additionalProperties: false
       additionalProperties: false
   responses:
@@ -4510,6 +4526,9 @@ components:
     VersionConflict:
       description: Expected exact version or retry fingerprint conflicts; no duplicate mutation/event.
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    ContractorDrawingConflict:
+      description: Drawing submission conflict with a stable reason; only stale-selected-source supports source reselection recovery.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingConflict' } } }
     SourceUnavailable:
       description: Required project quality settings are malformed or their immutable command, audit, and outbox sources cannot be reconciled.
       headers:

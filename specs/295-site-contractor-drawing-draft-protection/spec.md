@@ -19,8 +19,8 @@ Prevent accidental loss of a Contractor's drawing number, title, selected Design
 
 ## Verification status
 
-Deferred assertions cover guard registration, draft status, successful-submit clearing, bilingual confirmation copy, and recovery after a submission conflict. A conflict refreshes current source options; selecting a different source resets only source-bound staged upload/command identity while retaining the PDF, metadata, and unsaved guard. Web tests, lint, typecheck, build, and authenticated Contractor EN/AR walkthrough remain in the coordinated bulk pass. E-07/W-05 remain open.
+Deferred assertions cover guard registration, draft status, successful-submit clearing, bilingual confirmation copy, and source recovery. Only a `409` with `error.conflict_reason: stale-selected-source` refreshes current source options and enables reselection. Idempotency, existing-target, Contract/handover, and drawing-series conflicts remain blocked with distinct errors. Selecting a different source after a stale-source conflict resets only source-bound drawing/upload/command identities while retaining the PDF, metadata, and unsaved guard. The API error discriminator and OpenAPI contract are covered by the drawing regression source. Web tests, lint, typecheck, build, API tests, and authenticated Contractor EN/AR walkthrough remain in the coordinated bulk pass. E-07/W-05 remain open.
 
 ## Boundaries
 
-No API or business workflow changes; no financial file or award behavior is added.
+No drawing lifecycle or business workflow changes; the submit API now exposes a stable conflict reason so clients can distinguish stale selected sources from conflicts that source reselection cannot resolve. No financial file or award behavior is added.

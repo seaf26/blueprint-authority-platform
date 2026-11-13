@@ -519,7 +519,11 @@ test("Site Contractor dashboard exposes all review outcomes, exact-parent submis
   assert.match(form, /clearDirty\(draftKey\)/);
   assert.match(form, /copy\.unsavedChanges/);
   assert.match(form, /markDirty\(draftKey\)/);
-  assert.match(form, /response\.status === 409\) \{\s*setSourceRecoveryRequired\(true\);\s*setMessage\(copy\.sourceChanged\);\s*await refreshSourcesAfterConflict\(\);/);
+  assert.match(form, /response\.status === 409 && result\?\.status === "source-changed"\) \{\s*setSourceRecoveryRequired\(true\);\s*setMessage\(copy\.sourceChanged\);\s*await refreshSourcesAfterConflict\(\);/);
+  assert.match(form, /result\?\.conflictReason === "idempotency-key-reused"[\s\S]*copy\.idempotencyConflict/);
+  assert.match(form, /result\?\.conflictReason === "target-already-exists"[\s\S]*copy\.targetExists/);
+  assert.match(form, /result\?\.conflictReason === "contract-or-handover-changed"[\s\S]*copy\.contractChanged/);
+  assert.match(form, /result\?\.conflictReason === "target-series-changed"[\s\S]*copy\.targetSeriesChanged/);
   assert.doesNotMatch(form, /else if \(response\.status === 409\)[\s\S]{0,180}clearDirty\(draftKey\)/);
   assert.match(form, /disabled=\{busy \|\| \(Boolean\(drawingId\) && !sourceRecoveryRequired\)\}/);
   assert.match(form, /setDrawingId\(""\);\s*setUploadCommandId\(""\);\s*setSubmitCommandId\(""\);\s*setFileVersionId\(""\);/);
@@ -559,6 +563,66 @@ test("Site Contractor dashboard exposes all review outcomes, exact-parent submis
   assert.match(locale, /returned: "أُعيد الرسم للتعديل وإعادة التقديم\."/);
   assert.match(locale, /accessChanged: "لم يعد التكليف أو الوصول الحالي يسمح بهذا القرار/);
   assert.match(queue, /role="status" aria-live="polite"/);
+});
+
+test("Site Contractor drawing submit enables recovery only for the explicit stale-source conflict", async () => {
+  const input = {
+    contractId,
+    drawingId,
+    commandId: "40000000-0000-0000-0000-000000000002",
+    designRevisionId: revisionId,
+    designRevisionBusinessVersion: 2,
+    fileVersionId: "50000000-0000-0000-0000-000000000001",
+    discipline: "Structural",
+    drawingNumber: "S-101",
+    title: "Footing layout revision 2",
+  };
+  const staleSource = await submitSiteContractorDrawing(
+    "session",
+    dependencies({
+      requestSiteContractorDrawingSubmit: async () =>
+        response({ error: { code: "VERSION_CONFLICT", conflict_reason: "stale-selected-source" } }, 409),
+    }),
+    input,
+  );
+  const idempotencyConflict = await submitSiteContractorDrawing(
+    "session",
+    dependencies({
+      requestSiteContractorDrawingSubmit: async () =>
+        response({ error: { code: "IDEMPOTENCY_CONFLICT", conflict_reason: "idempotency-key-reused" } }, 409),
+    }),
+    input,
+  );
+  const existingTarget = await submitSiteContractorDrawing(
+    "session",
+    dependencies({
+      requestSiteContractorDrawingSubmit: async () =>
+        response({ error: { code: "TARGET_EXISTS", conflict_reason: "target-already-exists" } }, 409),
+    }),
+    input,
+  );
+
+  assert.deepEqual(staleSource, { status: "source-changed" });
+  assert.deepEqual(idempotencyConflict, { status: "conflict", conflictReason: "idempotency-key-reused" });
+  assert.deepEqual(existingTarget, { status: "conflict", conflictReason: "target-already-exists" });
+
+  const [controller, openapi, adapter, route, form] = await Promise.all([
+    readFile(new URL("../../api/app/Modules/Site/Http/Controllers/SubmitSiteContractorDrawingController.php", import.meta.url), "utf8"),
+    readFile(new URL("../../../contracts/openapi/phases/site.yaml", import.meta.url), "utf8"),
+    readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/api/contracts/[contractId]/site-contractor-drawings/submit/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-form.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(controller, /'selected-source-changed'\s*=>\s*\$this->conflict\('VERSION_CONFLICT',[\s\S]*'stale-selected-source'\)/);
+  assert.match(controller, /'retry-conflict'\s*=>\s*\$this->conflict\('IDEMPOTENCY_CONFLICT',[\s\S]*'idempotency-key-reused'\)/);
+  assert.match(controller, /'target-exists'\s*=>\s*\$this->conflict\('TARGET_EXISTS',[\s\S]*'target-already-exists'\)/);
+  assert.match(openapi, /conflict_reason:[\s\S]*enum: \[stale-selected-source, idempotency-key-reused, target-already-exists, contract-or-handover-changed, target-series-changed\]/);
+  assert.match(openapi, /'409': \{ \$ref: '#\/components\/responses\/ContractorDrawingConflict' \}/);
+  assert.match(openapi, /required: \[code, message, retryable, conflict_reason\]/);
+  assert.match(adapter, /conflictReason === "stale-selected-source"\) return \{ status: "source-changed" \}/);
+  assert.match(route, /"source-changed": 409/);
+  assert.match(form, /response\.status === 409 && result\?\.status === "source-changed"/);
+  assert.doesNotMatch(form, /response\.status === 409\) \{\s*setSourceRecoveryRequired\(true\)/);
 });
 
 test("Site Contractor drawing history dashboard uses scoped evidence preview, dispute BFF, and locale copy", async () => {
