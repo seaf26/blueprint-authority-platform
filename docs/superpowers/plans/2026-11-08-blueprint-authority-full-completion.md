@@ -24,6 +24,15 @@ fields, so its candidate recording and changed-fact replay assertions exercise
 the intended contract. No Penalty business rule or charge behavior changed;
 the test remains deferred to bulk verification.
 
+The Payments lifecycle fixture now seeds synthetic active operational
+subscriptions for its Contractor, Consultant, and Owner companies. Its API
+routes correctly enforce the shared mutation-entitlement middleware; the
+previous fixture invoked those workflows without that required setup, causing
+the observed 403 responses before the payment assertions. The variation test
+reuses the shared fixture instead of creating duplicate subscriptions. No
+commercial defaults or live checkout behavior were added. Verification remains
+deferred.
+
 ## Coding checkpoint — 2026-11-13 — Repair Site migration-test isolation
 
 The full API run exposed a Site migration regression test that manually rolled

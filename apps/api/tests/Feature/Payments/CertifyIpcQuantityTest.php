@@ -1944,9 +1944,6 @@ final class CertifyIpcQuantityTest extends TestCase
     public function test_variation_proposal_and_separate_approvals_remain_outside_ipc_until_work_start_source_exists(): void
     {
         $context = $this->seedSubmittedClaim();
-        $this->seedCompanyOperationalSubscription($context['contractorCompanyId'], $context['contractorAccountId']);
-        $this->seedCompanyOperationalSubscription($context['consultantCompanyId'], 'a5000000-0000-0000-0000-000000000004');
-        $this->seedCompanyOperationalSubscription($context['ownerCompanyId'], 'a5000000-0000-0000-0000-000000000005');
         DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000004')->update([
             'permission_ids' => json_encode(['contract.read', 'payments.ipc.re-certify', 'payments.variation-order.propose', 'payments.variation-order.re-scope-approve'], JSON_THROW_ON_ERROR),
             'restrictions' => json_encode(['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], JSON_THROW_ON_ERROR),
@@ -2081,6 +2078,10 @@ final class CertifyIpcQuantityTest extends TestCase
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $reAccountId, 'user_id' => $reUser->id]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $ownerAccountId, 'user_id' => $ownerUser->id]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $financeAccountId, 'user_id' => $financeUser->id]);
+
+        $this->seedCompanyOperationalSubscription($contractorCompanyId, $contractorAccountId);
+        $this->seedCompanyOperationalSubscription($consultantCompanyId, $qsAccountId);
+        $this->seedCompanyOperationalSubscription($ownerCompanyId, $ownerPmAccountId);
 
         DB::table('projects')->insert(['id' => $projectId, 'label' => 'Synthetic QS Project', 'owner_company_id' => $ownerCompanyId, 'creator_customer_user_id' => $qsUser->id, 'status' => 'active', 'record_version' => 1, 'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP', 'settings_source_refs' => json_encode(['fixture:qs-certification:v1'], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('contracts')->insert(['id' => $contractId, 'project_id' => $projectId, 'owner_company_id' => $ownerCompanyId, 'awarded_company_id' => $contractorCompanyId, 'tender_package_id' => 'a6000000-0000-0000-0000-000000000001', 'tender_business_version' => 1, 'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => 'a6000000-0000-0000-0000-000000000002', 'businessVersion' => 1], JSON_THROW_ON_ERROR), 'terms_file_version_id' => 'a7000000-0000-0000-0000-000000000001', 'state' => 'Active', 'programme_status' => 'PendingApproval', 'site_activation' => 'Available', 'required_handover_ref' => json_encode(['recordType' => 'site-handover', 'recordId' => $handoverId, 'businessVersion' => 1], JSON_THROW_ON_ERROR), 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
