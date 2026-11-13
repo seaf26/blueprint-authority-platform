@@ -866,6 +866,19 @@ final class ContractSiteHandoverTest extends TestCase
             'business_version' => 1,
             'file_version_id' => $fileVersionId,
         ]);
+        DB::table('contract_completion_certificates')->insert([
+            'id' => '76000000-0000-0000-0000-000000000091',
+            'contract_id' => self::CONTRACT,
+            'project_id' => self::PROJECT,
+            'certificate_version' => 1,
+            'contract_record_version' => 1,
+            'effective_date' => now()->toDateString(),
+            'outstanding_items' => json_encode([], JSON_THROW_ON_ERROR),
+            'evidence_file_version_ids' => json_encode([$fileVersionId], JSON_THROW_ON_ERROR),
+            'issuer_customer_account_id' => self::RESIDENT_ENGINEER,
+            'issuer_role_reference' => 'execution-resident-engineer',
+            'issued_at' => now(),
+        ]);
         $this->assertDatabaseHas('outbox_messages', [
             'aggregate_type' => 'contract.site-handover',
             'aggregate_id' => $handoverId,
@@ -895,6 +908,20 @@ final class ContractSiteHandoverTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
         self::assertSame('approved synthetic attachment bytes', $download->streamedContent());
+        $completionEvidence = $this->get('/api/v1/contracts/'.self::CONTRACT.'/completion/evidence/'.$fileVersionId.'/content')
+            ->assertOk()
+            ->assertStreamed()
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+        self::assertSame('approved synthetic attachment bytes', $completionEvidence->streamedContent());
+        self::assertSame(2, DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->count());
+        $completionAuditCount = DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->count();
+        $this->call('HEAD', '/api/v1/contracts/'.self::CONTRACT.'/completion/evidence/'.$fileVersionId.'/content')->assertOk();
+        self::assertSame($completionAuditCount, DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->count());
+        $this->get('/api/v1/contracts/'.self::CONTRACT.'/completion/evidence/79000000-0000-0000-0000-000000000099/content')->assertNotFound();
+        $this->get('/api/v1/contracts/76000000-0000-0000-0000-000000000098/completion/evidence/'.$fileVersionId.'/content')->assertNotFound();
+        self::assertSame($completionAuditCount, DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->count());
         $deliveryAuditCount = DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count();
         self::assertSame(2, DB::table('contract_site_handover_audits')->where('record_id', $handoverId)
             ->whereIn('action', ['contracts.site-handover.attachment-download-started', 'contracts.site-handover.attachment-download-completed'])->count());

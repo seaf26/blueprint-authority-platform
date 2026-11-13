@@ -43,6 +43,12 @@ interface ContractCompletionRepository
     /** @return array{corrections:list<array<string,mixed>>,decisions:list<array<string,mixed>>,defects:list<array<string,mixed>>} */
     public function defectHistory(string $contractId): array;
 
+    /** True only when the FileVersion is pinned to the current certificate or recorded defect history. */
+    public function completionEvidenceIsPinned(string $contractId, string $fileVersionId): bool;
+
+    /** Append one immutable exact-file delivery audit event. @param array<string,mixed> $facts */
+    public function recordEvidenceDelivery(array $facts): void;
+
     /** @return array<string,mixed>|null */
     public function defectForUpdate(string $contractId, string $defectId): ?array;
 

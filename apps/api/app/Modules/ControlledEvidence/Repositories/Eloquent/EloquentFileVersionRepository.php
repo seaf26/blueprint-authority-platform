@@ -324,6 +324,20 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
         return $version === null ? null : $this->metadata($version);
     }
 
+    public function findOriginalVersionForContractScope(string $fileVersionId, string $projectId, string $contractId): ?FileVersionMetadata
+    {
+        $version = FileVersion::query()
+            ->where('file_version_id', $fileVersionId)
+            ->where('project_id', $projectId)
+            ->whereNull('scope_tender_id')
+            ->where('scope_contract_id', $contractId)
+            ->where('lifecycle', 'original')
+            ->whereNull('replaces_file_version_id')
+            ->first();
+
+        return $version === null ? null : $this->metadata($version);
+    }
+
     public function findOriginalVersionForExactTenderOwner(
         string $fileVersionId,
         string $projectId,

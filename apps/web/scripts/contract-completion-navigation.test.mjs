@@ -35,6 +35,26 @@ test("completion workspace loading and error states remain bilingual and accessi
   assert.match(copy, /readOnlyBoundary: "تسجل إجراءات الإنجاز والعيوب الأدلة فقط/);
 });
 
+test("completion certificate, defect, and correction evidence use the scoped in-page preview", async () => {
+  const [page, copy, route, bff] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/page.tsx", import.meta.url), "utf8"),
+    readFile(completionCopy, "utf8"),
+    readFile(new URL("../src/app/api/contracts/[contractId]/completion/evidence/[fileVersionId]/content/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/server/auth/bff.ts", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(page, /SiteEvidencePreview/);
+  assert.match(page, /workspace\.certificate\.evidence_file_version_ids\.map/);
+  assert.match(page, /defect\.evidence_file_version_ids\.map/);
+  assert.match(page, /entry\.evidence_file_version_ids\.map/);
+  assert.match(page, /completion\/evidence\/\$\{encodeURIComponent\(id\)\}\/content/);
+  assert.match(copy, /previewFile: "Preview file"/);
+  assert.match(copy, /previewFile: "معاينة الملف"/);
+  assert.match(route, /downloadContractCompletionEvidence\(handle, contractId, fileVersionId\)/);
+  assert.match(route, /Cache-Control.*private, no-store/);
+  assert.match(bff, /requestContractCompletionEvidence:[\s\S]*?completion\/evidence\//);
+});
+
 test("defect statuses and closure decisions use bilingual presentation labels with an explicit unknown fallback", async () => {
   const [page, copy] = await Promise.all([
     readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/page.tsx", import.meta.url), "utf8"),

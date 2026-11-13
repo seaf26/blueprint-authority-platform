@@ -200,7 +200,6 @@ paths:
                         site_activation: { type: string, enum: [Locked, Available] }
                   meta: { $ref: '#/components/schemas/ResponseMeta' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/contracts/{contractId}:
     get:
@@ -824,6 +823,21 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/contracts/{contractId}/completion/evidence/{fileVersionId}/content:
+    get:
+      operationId: downloadContractCompletionEvidence
+      tags: [Contracts phase]
+      summary: Stream one exact private FileVersion pinned to the current completion or defect history.
+      description: Requires current scoped Contract read authority. Unpinned or out-of-scope files are concealed; bytes are streamed with private no-store headers and immutable delivery audit events.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exact FileVersion bytes streamed., headers: { Content-Length: { description: 'Exact byte count.', schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }, Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }, X-Content-Type-Options: { schema: { type: string, const: nosniff } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { description: Contract is inaccessible or the FileVersion is unpinned or outside the exact Contract scope., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/completion:
     put:
       operationId: configureContractCompletion

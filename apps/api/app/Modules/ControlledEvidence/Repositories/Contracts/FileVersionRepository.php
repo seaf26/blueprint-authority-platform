@@ -82,6 +82,9 @@ interface FileVersionRepository
         int $businessVersion,
     ): ?FileVersionMetadata;
 
+    /** Resolve an immutable original FileVersion in one exact Project and Contract scope. */
+    public function findOriginalVersionForContractScope(string $fileVersionId, string $projectId, string $contractId): ?FileVersionMetadata;
+
     /** Resolve one original Tender revision file in its exact project, bidder, Tender, owner and evidence-kind scope. */
     public function findOriginalVersionForExactTenderOwner(
         string $fileVersionId,

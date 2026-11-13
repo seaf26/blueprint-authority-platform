@@ -30,6 +30,7 @@ import {
   downloadCurrentSiteFieldDrawing as downloadCurrentSiteFieldDrawingResult,
   downloadIssuedPenaltyRulesSource as downloadIssuedPenaltyRulesSourceResult,
   downloadContractProgrammeSource as downloadContractProgrammeSourceResult,
+  downloadContractCompletionEvidence as downloadContractCompletionEvidenceResult,
   downloadContractTerms as downloadContractTermsResult,
   downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
   downloadDesignDrawingRevisionEvidence as downloadDesignDrawingRevisionEvidenceResult,
@@ -3705,6 +3706,18 @@ export async function downloadContractProgrammeSource(handle: string, contractId
       required("IDENTITY_API_BASE_URL"),
     ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` } }),
   }, contractId, programmeId, version, fileVersionId);
+}
+
+export async function downloadContractCompletionEvidence(handle: string, contractId: string, fileVersionId: string) {
+  return downloadContractCompletionEvidenceResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractCompletionEvidence: (accessToken, contract, fileVersion) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(contract)}/completion/evidence/${encodeURIComponent(fileVersion)}/content`,
+      required("IDENTITY_API_BASE_URL"),
+    ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` } }),
+  }, contractId, fileVersionId);
 }
 
 export async function downloadContractTerms(handle: string, contractId: string) {

@@ -67,6 +67,11 @@
       "name": "contracts.completion.read"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/completion/evidence/{fileVersionId}/content",
+      "name": "contracts.completion.evidence.content"
+    },
+    {
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/defects",
       "name": "contracts.defects.report"

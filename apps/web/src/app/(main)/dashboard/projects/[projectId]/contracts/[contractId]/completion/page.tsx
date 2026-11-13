@@ -11,6 +11,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { completionCopy } from "./completion-copy";
 import { CompletionActions } from "./completion-actions";
+import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +58,13 @@ export default async function Page({ params }: Props) {
           <p>{copy.effectiveDate}: {date(workspace.certificate.effective_date)}</p>
           <h3 className="font-medium">{copy.outstandingItems}</h3>
           {workspace.certificate.outstanding_items.length ? <ul className="list-disc space-y-1 ps-6">{workspace.certificate.outstanding_items.map((item, index) => <li key={`${index}-${item}`}><bdi dir="auto">{item}</bdi></li>)}</ul> : <p>{copy.notConfigured}</p>}
-          <p>{copy.evidence}: {workspace.certificate.evidence_file_version_ids.length ? workspace.certificate.evidence_file_version_ids.map((id) => <bdi className="me-2" dir="ltr" key={id}>{id}</bdi>) : copy.notConfigured}</p>
+          <div className="space-y-2">
+            <h3 className="font-medium">{copy.evidence}</h3>
+            {workspace.certificate.evidence_file_version_ids.length ? <ul className="grid gap-3">{workspace.certificate.evidence_file_version_ids.map((id) => <li className="rounded-md border p-3" key={id}>
+              <bdi className="mb-2 block text-xs text-muted-foreground" dir="ltr">{id}</bdi>
+              <SiteEvidencePreview href={`/api/contracts/${encodeURIComponent(contractId)}/completion/evidence/${encodeURIComponent(id)}/content`} label={id} previewLabel={copy.previewFile} closeLabel={copy.closePreview} downloadLabel={copy.openOrDownloadFile} loadingLabel={copy.previewLoading} unsupportedLabel={copy.previewUnsupported} failedLabel={copy.previewFailed} />
+            </li>)}</ul> : <p>{copy.notConfigured}</p>}
+          </div>
         </div> : <p>{copy.noCertificate}</p>}
       </CardContent></Card>
       <Card><CardHeader><CardTitle>{copy.defectsPeriodTitle}</CardTitle></CardHeader><CardContent>
@@ -69,7 +76,17 @@ export default async function Page({ params }: Props) {
         {workspace.defects.length === 0 ? <p>{copy.noDefects}</p> : workspace.defects.map((defect) => <article className="border-b pb-4 last:border-0" key={defect.defect_id}>
           <div className="flex flex-wrap justify-between gap-2"><h3 className="font-medium"><bdi dir="auto">{defect.description}</bdi></h3><span><EnumLabel value={defect.status} labels={defectStatusLabels} unknownLabel={copy.unknownEnumValue} /></span></div>
           <p>{copy.responsibleParty}: <bdi dir="ltr">{defect.responsible_party_reference}</bdi></p>
-          {defect.corrections.map((entry) => <p key={entry.correction_id}>{copy.correctionEvidence}: <bdi dir="auto">{entry.correction}</bdi></p>)}
+          {defect.evidence_file_version_ids.length ? <div className="grid gap-3">{defect.evidence_file_version_ids.map((id) => <div className="rounded-md border p-3" key={id}>
+            <p className="mb-2">{copy.evidence}: <bdi dir="ltr" className="text-xs text-muted-foreground">{id}</bdi></p>
+            <SiteEvidencePreview href={`/api/contracts/${encodeURIComponent(contractId)}/completion/evidence/${encodeURIComponent(id)}/content`} label={id} previewLabel={copy.previewFile} closeLabel={copy.closePreview} downloadLabel={copy.openOrDownloadFile} loadingLabel={copy.previewLoading} unsupportedLabel={copy.previewUnsupported} failedLabel={copy.previewFailed} />
+          </div>)}</div> : null}
+          {defect.corrections.map((entry) => <div className="space-y-2" key={entry.correction_id}>
+            <p>{copy.correctionEvidence}: <bdi dir="auto">{entry.correction}</bdi></p>
+            {entry.evidence_file_version_ids.length ? <div className="grid gap-3">{entry.evidence_file_version_ids.map((id) => <div className="rounded-md border p-3" key={id}>
+              <p className="mb-2">{copy.evidence}: <bdi dir="ltr" className="text-xs text-muted-foreground">{id}</bdi></p>
+              <SiteEvidencePreview href={`/api/contracts/${encodeURIComponent(contractId)}/completion/evidence/${encodeURIComponent(id)}/content`} label={id} previewLabel={copy.previewFile} closeLabel={copy.closePreview} downloadLabel={copy.openOrDownloadFile} loadingLabel={copy.previewLoading} unsupportedLabel={copy.previewUnsupported} failedLabel={copy.previewFailed} />
+            </div>)}</div> : null}
+          </div>)}
           {defect.closure_decisions.map((entry) => <p key={entry.decision_id}>{copy.closureDecision}: <EnumLabel value={entry.decision} labels={closureDecisionLabels} unknownLabel={copy.unknownEnumValue} /> · <bdi dir="auto">{entry.reason}</bdi></p>)}
         </article>)}
       </CardContent></Card>

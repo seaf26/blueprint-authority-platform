@@ -7,6 +7,7 @@ use App\Modules\Contracts\Http\Controllers\ConfigureDraftContractSiteInspectionS
 use App\Modules\Contracts\Http\Controllers\ContractCompletionController;
 use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractProgrammeSourceController;
+use App\Modules\Contracts\Http\Controllers\DownloadContractCompletionEvidenceController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractTermsController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractSiteHandoverAttachmentController;
 use App\Modules\Contracts\Http\Controllers\ListEligibleContractSiteHandoverSignersController;
@@ -488,6 +489,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('contracts.terms.content');
         Route::get('contracts/{contractId}/completion-workspace', [ContractCompletionController::class, 'read'])
             ->whereUuid('contractId')->name('contracts.completion.read');
+        Route::get('contracts/{contractId}/completion/evidence/{fileVersionId}/content', DownloadContractCompletionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('fileVersionId')->name('contracts.completion.evidence.content');
         Route::put('contracts/{contractId}/completion', [ContractCompletionController::class, 'configure'])
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.completion.configure');
         Route::post('contracts/{contractId}/completion-certificates', [ContractCompletionController::class, 'issueCertificate'])

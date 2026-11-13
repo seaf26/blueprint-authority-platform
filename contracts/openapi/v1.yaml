@@ -586,6 +586,8 @@ paths:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1projects~1{projectId}~1contracts'
   /api/v1/contracts/{contractId}/completion-workspace:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion-workspace'
+  /api/v1/contracts/{contractId}/completion/evidence/{fileVersionId}/content:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion~1evidence~1{fileVersionId}~1content'
   /api/v1/contracts/{contractId}/completion:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion'
   /api/v1/contracts/{contractId}/completion-certificates:

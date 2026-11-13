@@ -88,6 +88,33 @@ final readonly class EloquentContractCompletionRepository implements ContractCom
         ];
     }
 
+    public function completionEvidenceIsPinned(string $contractId, string $fileVersionId): bool
+    {
+        $certificate = $this->latestCertificate($contractId);
+        if ($certificate !== null && in_array($fileVersionId, json_decode((string) $certificate['evidence_file_version_ids'], true, 512, JSON_THROW_ON_ERROR), true)) {
+            return true;
+        }
+
+        $history = $this->defectHistory($contractId);
+        foreach ($history['defects'] as $defect) {
+            if (in_array($fileVersionId, json_decode((string) $defect['evidence_file_version_ids'], true, 512, JSON_THROW_ON_ERROR), true)) {
+                return true;
+            }
+        }
+        foreach ($history['corrections'] as $correction) {
+            if (in_array($fileVersionId, json_decode((string) $correction['evidence_file_version_ids'], true, 512, JSON_THROW_ON_ERROR), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function recordEvidenceDelivery(array $facts): void
+    {
+        DB::table('contract_completion_evidence_download_audits')->insert($facts);
+    }
+
     public function defectForUpdate(string $contractId, string $defectId): ?array
     {
         return $this->row(DB::table('contract_defects')->where('contract_id', $contractId)->where('id', $defectId)->lockForUpdate()->first());

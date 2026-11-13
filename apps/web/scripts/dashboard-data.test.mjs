@@ -8,6 +8,7 @@ import {
   configureTenderOpening,
   createContractSiteHandover,
   downloadDailyProgressReportPhoto,
+  downloadContractCompletionEvidence,
   downloadGradeCCorrectionEvidence,
   downloadGradeDSiteNcrResponseEvidence,
   downloadIssuedTenderDocument,
@@ -8421,4 +8422,37 @@ test("completion command forwarding is session-bound, strict, and preserves crea
     ...input, body: { ...input.body, actor_id: "caller-supplied" },
   }), { status: "invalid" });
   assert.equal(calls.length, 1);
+});
+
+test("completion evidence download is session-bound and accepts only protected exact-file streams", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000232";
+  const completionFileId = "00000000-0000-4000-8000-000000000233";
+  const calls = [];
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestContractCompletionEvidence: async (token, contract, fileVersion) => {
+      calls.push({ token, contract, fileVersion });
+      return new Response("synthetic private bytes", { status: 200, headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="certificate.pdf"',
+        "Cache-Control": "private, no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+      } });
+    },
+  };
+  const result = await downloadContractCompletionEvidence("opaque-session", dependencies, contractId, completionFileId);
+  assert.equal(result.status, "ready");
+  assert.equal(await result.response.text(), "synthetic private bytes");
+  assert.deepEqual(calls, [{ token: "server-access-token", contract: contractId, fileVersion: completionFileId }]);
+  assert.deepEqual(await downloadContractCompletionEvidence("opaque-session", dependencies, "not-a-uuid", completionFileId), { status: "inaccessible" });
+
+  const unsafe = await downloadContractCompletionEvidence("opaque-session", {
+    ...dependencies,
+    requestContractCompletionEvidence: async () => new Response("bytes", { status: 200, headers: {
+      "Content-Type": "application/octet-stream", "Content-Disposition": "attachment; filename=x", "Cache-Control": "public", "X-Content-Type-Options": "nosniff",
+    } }),
+  }, contractId, completionFileId);
+  assert.deepEqual(unsafe, { status: "unavailable" });
 });
