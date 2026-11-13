@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { hasValidSiteQualitySeverityLabelLength } from "@/lib/site-quality-label-length.mjs";
 
 type Ref = { recordType: string; recordId: string; businessVersion: number };
 type Inspection = {
@@ -117,7 +118,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { p
   function addSeverityLabel() {
     const label = severityDraft.trim();
     if (!label) return;
-    if (Array.from(label).length > 32 || severityLabels.length >= 20) {
+    if (!hasValidSiteQualitySeverityLabelLength(label) || severityLabels.length >= 20) {
       setRuleMessage(copy.severityLimit);
       return;
     }

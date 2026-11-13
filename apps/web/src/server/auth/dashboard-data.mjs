@@ -1,4 +1,5 @@
 import { parseSiteNotificationInbox } from "../../lib/site-notification-inbox.mjs";
+import { hasValidSiteQualitySeverityLabelLength } from "../../lib/site-quality-label-length.mjs";
 
 const TOKEN_EXPIRY_SKEW_MS = 30_000;
 const CONTRACT_STATES = ["Draft", "Active"];
@@ -4779,7 +4780,7 @@ export async function configureProjectSiteQualityAlertRuleCommand(sessionHandle,
     || typeof input.commandId !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId)
     || !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 0 || input.expectedBusinessVersion > 4_294_967_294
     || !(input.criticalSeverityLabels === null || (Array.isArray(input.criticalSeverityLabels) && input.criticalSeverityLabels.length > 0 && input.criticalSeverityLabels.length <= 20
-      && input.criticalSeverityLabels.every((label) => typeof label === "string" && label.trim() === label && Array.from(label).length > 0 && Array.from(label).length <= 32)
+      && input.criticalSeverityLabels.every((label) => typeof label === "string" && label.trim() === label && label.length > 0 && hasValidSiteQualitySeverityLabelLength(label))
       && new Set(normalizedLabels).size === normalizedLabels.length))
     || !(input.alertAboveCount === null || (Number.isSafeInteger(input.alertAboveCount) && input.alertAboveCount >= 0 && input.alertAboveCount <= 1000000))
     || ((input.criticalSeverityLabels === null) !== (input.alertAboveCount === null))) return { status: "invalid" };
