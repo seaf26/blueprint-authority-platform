@@ -18,21 +18,22 @@ Complete the existing project-specific Architectural concept gate with a durable
 2. Each submission begins in `pending-review`. The submitter cannot replace its file. A new submission creates a new record and preserves all earlier submissions and decisions.
 3. An approver records one immutable decision (`approved` or `revise`) against the exact current submission ID, business version, and FileVersion ID. A revised submission does not count as approved. A later submission starts a new decision cycle.
 4. If the project gate is enabled, formal issue of any transmittal containing an Architectural revision requires the latest submitted concept to have an exact `approved` decision. The same Design project lock serializes concept changes, gate changes, and issue. The issue stores a durable link to the precise concept submission and approval decision before allocating its issue number.
-5. If the gate is disabled, the existing transmittal issue path proceeds without concept approval. If unset, it remains blocked. Non-Architectural transmittals do not consult the gate.
+5. If the project gate is enabled, formally submitting an Architectural drawing revision requires that same exact approved concept and atomically stores an immutable link to its submission, decision, FileVersion, and business version. Concept history projects the linked drawing submissions. A disabled gate permits drawing submission without a concept link; unset remains fail-closed.
+6. If the gate is disabled, the existing transmittal issue path proceeds without concept approval. If unset, it remains blocked. Non-Architectural transmittals do not consult the gate.
 
 ## HTTP shapes
 
 - `POST /api/v1/projects/{projectId}/design/concepts` accepts a multipart file and `command_id`; only the authenticated actor and server set scope, record IDs, versions, and timestamps.
-- `GET /api/v1/projects/{projectId}/design/concepts` returns a bounded, closed history projection with submission ID, sequence, exact FileVersion ID, business version, submission time, latest immutable decision state, and boolean submit/decide capabilities derived from current authority. It returns no storage locator, checksum, or bytes.
+- `GET /api/v1/projects/{projectId}/design/concepts` returns a bounded, closed history projection with submission ID, sequence, exact FileVersion ID, business version, submission time, latest immutable decision state, linked drawing submission/revision references, and boolean submit/decide capabilities derived from current authority. Each concept includes at most 100 newest linked drawings, the exact linked-drawing count, and a truncation flag; this preserves all link records while preventing a single concept from making history unreadable. It returns no storage locator, checksum, or bytes.
 - `POST /api/v1/projects/{projectId}/design/concepts/{conceptId}/decisions` accepts `command_id`, exact `business_version`, exact `file_version_id`, and `decision` (`approved` or `revise`). Unknown fields are rejected. Reuse with identical input returns the original receipt; changed input conflicts.
 - `GET /api/v1/projects/{projectId}/design/concepts/{conceptId}/files/{fileVersionId}/content` streams only the file pinned to that exact concept and business version to a current Architectural Design workspace reader. Delivery is private/no-store, audited, and marked complete only for a complete byte stream. The dashboard previews it in a sandboxed iframe and offers a same-origin open-file link.
 
 ## Persistence and transactions
 
-- Design owns all concept submission, decision, command receipt, and transmittal-to-concept-link tables.
+- Design owns all concept submission, decision, command receipt, transmittal-to-concept-link, and drawing-submission-to-concept-link tables.
 - Submission and decision facts are append-only. Each accepted command, its receipt, audit event, and typed outbox event commit atomically.
 - The project concept-gate lock row serializes sequence allocation, decisions, gate-setting changes, and transmittal issue. Recheck live authority inside each write transaction and before replaying a receipt.
-- An issued Architectural transmittal stores the exact concept submission and decision IDs, file version, and business version in a Design-owned link record. No issue number, transmittal mutation, or issue outbox event is written when the exact current approval is absent.
+- An issued Architectural transmittal stores the exact concept submission and decision IDs, file version, and business version in a Design-owned link record. An enabled-gate Architectural drawing submission stores the same exact facts in an immutable Design-owned link record; disabled submissions intentionally do not. No issue number, transmittal mutation, issue outbox event, or drawing submission record is written when the exact current approval is absent.
 
 ## Synthetic acceptance cases
 

@@ -42,6 +42,9 @@ interface DesignConceptApprovalRepository
     /** @param array<string,mixed> $link */
     public function linkIssue(array $link): void;
 
+    /** @param array<string,mixed> $link */
+    public function linkDrawingSubmission(array $link): void;
+
     /** @param array<string,mixed> $audit */
     public function recordDeliveryAudit(array $audit): void;
 

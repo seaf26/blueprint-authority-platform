@@ -333,6 +333,9 @@ final readonly class DesignConceptApprovalService
             'submitted_by_customer_account_id' => $submission['submitted_by_customer_account_id'],
             'submitted_at' => $submission['submitted_at'],
             'state' => $decision['decision'] ?? 'pending-review',
+            'linked_drawings' => $submission['linked_drawings'] ?? [],
+            'linked_drawing_count' => (int) ($submission['linked_drawing_count'] ?? 0),
+            'linked_drawings_truncated' => (bool) ($submission['linked_drawings_truncated'] ?? false),
             'decision' => $decision === null ? null : [
                 'id' => $decision['id'],
                 'file_version_id' => $decision['file_version_id'],

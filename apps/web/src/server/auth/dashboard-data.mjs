@@ -4949,7 +4949,8 @@ function parseDesignConceptSubmission(item) {
       !UUID_PATTERN.test(item.file_version_id) || !Number.isSafeInteger(item.business_version) || item.business_version < 1 ||
       typeof item.filename !== "string" || typeof item.media_type !== "string" ||
       !UUID_PATTERN.test(item.submitted_by_customer_account_id) || !Number.isFinite(Date.parse(item.submitted_at)) ||
-      !["pending-review", "approved", "revise"].includes(item.state)) return null;
+      !["pending-review", "approved", "revise"].includes(item.state) || !Array.isArray(item.linked_drawings) || item.linked_drawings.length > 100 ||
+      !Number.isSafeInteger(item.linked_drawing_count) || item.linked_drawing_count < 0 || typeof item.linked_drawings_truncated !== "boolean") return null;
   let decision = null;
   if (item.decision !== null) {
     const value = item.decision;
@@ -4961,10 +4962,23 @@ function parseDesignConceptSubmission(item) {
       decision: value.decision, decidedByCustomerAccountId: value.decided_by_customer_account_id, decidedAt: value.decided_at };
   }
   if ((decision?.decision ?? "pending-review") !== item.state) return null;
+  const linkedDrawings = item.linked_drawings.map((drawing) => {
+    if (!drawing || typeof drawing !== "object" || !UUID_PATTERN.test(drawing.drawing_submission_id) ||
+        !UUID_PATTERN.test(drawing.drawing_id) || !UUID_PATTERN.test(drawing.revision_id) ||
+        !UUID_PATTERN.test(drawing.file_version_id) || !Number.isSafeInteger(drawing.business_version) || drawing.business_version < 1 ||
+        !Number.isFinite(Date.parse(drawing.submitted_at))) return null;
+    return { drawingSubmissionId: drawing.drawing_submission_id, drawingId: drawing.drawing_id, revisionId: drawing.revision_id,
+      fileVersionId: drawing.file_version_id, businessVersion: drawing.business_version, submittedAt: drawing.submitted_at };
+  });
+  if (linkedDrawings.some((drawing) => drawing === null) ||
+      new Set(linkedDrawings.map((drawing) => drawing?.drawingSubmissionId)).size !== linkedDrawings.length ||
+      item.linked_drawing_count < linkedDrawings.length ||
+      item.linked_drawings_truncated !== (item.linked_drawing_count > linkedDrawings.length)) return null;
   return { id: item.id, sequence: item.sequence, fileVersionId: item.file_version_id,
     businessVersion: item.business_version, filename: item.filename, mediaType: item.media_type,
     submittedByCustomerAccountId: item.submitted_by_customer_account_id, submittedAt: item.submitted_at,
-    state: item.state, decision };
+    state: item.state, decision, linkedDrawings, linkedDrawingCount: item.linked_drawing_count,
+    linkedDrawingsTruncated: item.linked_drawings_truncated };
 }
 
 function parseDesignConceptHistory(body, projectId) {

@@ -39,6 +39,16 @@ test("concept history parser preserves exact decision version and current action
         filename: "concept.pdf", media_type: "application/pdf",
         submitted_by_customer_account_id: "00000000-0000-4000-8000-000000000005",
         submitted_at: "2026-11-10T10:00:00.000Z", state: "approved",
+        linked_drawing_count: 1,
+        linked_drawings_truncated: false,
+        linked_drawings: [{
+          drawing_submission_id: "00000000-0000-4000-8000-000000000008",
+          drawing_id: "00000000-0000-4000-8000-000000000009",
+          revision_id: "00000000-0000-4000-8000-000000000010",
+          file_version_id: "00000000-0000-4000-8000-000000000011",
+          business_version: 2,
+          submitted_at: "2026-11-10T12:00:00.000Z",
+        }],
         decision: {
           id: "00000000-0000-4000-8000-000000000006", file_version_id: fileVersionId,
           business_version: 1, decision: "approved",
@@ -52,6 +62,16 @@ test("concept history parser preserves exact decision version and current action
   assert.deepEqual(result.capabilities, { canSubmit: true, canDecide: false });
   assert.equal(result.items[0].decision.fileVersionId, fileVersionId);
   assert.equal(result.items[0].state, "approved");
+  assert.equal(result.items[0].linkedDrawingCount, 1);
+  assert.equal(result.items[0].linkedDrawingsTruncated, false);
+  assert.deepEqual(result.items[0].linkedDrawings[0], {
+    drawingSubmissionId: "00000000-0000-4000-8000-000000000008",
+    drawingId: "00000000-0000-4000-8000-000000000009",
+    revisionId: "00000000-0000-4000-8000-000000000010",
+    fileVersionId: "00000000-0000-4000-8000-000000000011",
+    businessVersion: 2,
+    submittedAt: "2026-11-10T12:00:00.000Z",
+  });
 });
 
 test("concept workspace renders localized role actions and previews the exact immutable FileVersion", async () => {
@@ -67,6 +87,10 @@ test("concept workspace renders localized role actions and previews the exact im
   assert.match(workspace, /result\.capabilities\.canSubmit/);
   assert.match(workspace, /result\.capabilities\.canDecide/);
   assert.match(workspace, /item\.fileVersionId/);
+  assert.match(workspace, /item\.linkedDrawings\.length > 0/);
+  assert.match(workspace, /item\.linkedDrawingCount/);
+  assert.match(workspace, /item\.linkedDrawingsTruncated/);
+  assert.match(workspace, /drawing\.drawingSubmissionId/);
   assert.match(workspace, /sandbox="" src=\{`\/api\/design\/projects/);
   assert.match(workspace, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(workspace, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
@@ -76,6 +100,8 @@ test("concept workspace renders localized role actions and previews the exact im
   assert.match(workspace, /hasUnsavedChanges/);
   assert.match(locale, /title: "Architectural concept submissions"/);
   assert.match(locale, /title: "تقديمات الفكرة المعمارية"/);
+  assert.match(locale, /linkedDrawingsTruncated: "Showing the \{shown\} most recent/);
+  assert.match(locale, /linkedDrawingsTruncated: "يتم عرض أحدث \{shown\}/);
   assert.match(locale, /leaveUnsavedConfirm: "Leave this page and discard the selected concept file/);
   assert.match(locale, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإهمال ملف الفكرة المحدد/);
   assert.match(apiRoute, /requestHasTrustedOrigin\(request\).*requestHasValidCsrf/s);
@@ -93,6 +119,10 @@ test("concept runtime routes and immutable event transitions are represented by 
   const routes = JSON.parse(routeInventory).routes;
   assert.match(phase, /DesignConceptHistoryEnvelope/);
   assert.match(phase, /DesignConceptDecisionWire/);
+  assert.match(phase, /linked_drawings/);
+  assert.match(phase, /linked_drawing_count/);
+  assert.match(phase, /linked_drawings_truncated/);
+  assert.match(phase, /drawing_submission_id/);
   assert.match(phase, /previewDesignConceptFile/);
   assert.match(aggregate, /design\/concepts\/\{conceptId\}\/files\/\{fileVersionId\}\/content/);
   for (const [method, uri, name] of [

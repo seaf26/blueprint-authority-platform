@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -146,6 +147,18 @@ export function ConceptApprovalWorkspace({
                       <Button disabled={pending !== null} onClick={() => decide(item, "revise")} type="button" variant="outline">{pending === `${item.id}:revise` ? copy.savingDecision : copy.return}</Button>
                     </> : null}
                   </div>
+                  {item.linkedDrawings.length > 0 ? <div className="mt-3 space-y-1 rounded-md bg-muted/50 p-3 text-sm">
+                    <p className="font-medium">{copy.linkedDrawings}</p>
+                    <p className="text-muted-foreground">{copy.linkedDrawingsCount.replace("{count}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.linkedDrawingCount))}</p>
+                    {item.linkedDrawingsTruncated ? <p className="text-muted-foreground" role="status">{copy.linkedDrawingsTruncated.replace("{shown}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.linkedDrawings.length)).replace("{count}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.linkedDrawingCount))}</p> : null}
+                    <ul className="space-y-1">
+                      {item.linkedDrawings.map((drawing) => <li key={drawing.drawingSubmissionId}>
+                        <Link className="underline underline-offset-4" href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/drawings/${encodeURIComponent(drawing.drawingId)}/revisions`}>
+                          {copy.linkedDrawing} <bdi dir="ltr">{drawing.revisionId}</bdi> · {copy.linkedDrawingVersion.replace("{version}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(drawing.businessVersion))}
+                        </Link>
+                      </li>)}
+                    </ul>
+                  </div> : null}
                   {preview === item.id ? <div className="mt-4 space-y-2">
                     <iframe className="h-[min(70vh,48rem)] w-full rounded-md border bg-background" title={`${copy.preview}: ${item.filename}`} loading="lazy" sandbox="" src={`/api/design/projects/${encodeURIComponent(projectId)}/concepts/${encodeURIComponent(item.id)}/files/${encodeURIComponent(item.fileVersionId)}/content`} />
                     <a className="text-sm underline underline-offset-4" href={`/api/design/projects/${encodeURIComponent(projectId)}/concepts/${encodeURIComponent(item.id)}/files/${encodeURIComponent(item.fileVersionId)}/content`} rel="noreferrer" target="_blank">{copy.openFile}</a>

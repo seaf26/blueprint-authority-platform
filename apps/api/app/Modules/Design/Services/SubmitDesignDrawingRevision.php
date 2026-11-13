@@ -142,13 +142,17 @@ final readonly class SubmitDesignDrawingRevision
                     return ['status' => 'already-submitted'];
                 }
 
+                $approvedConcept = null;
                 if ($drawing->discipline === 'architectural') {
                     $gate = $this->conceptGates->findForProjectForUpdate($projectId);
                     if ($gate === null || $gate['enabled'] === null) {
                         return ['status' => 'concept-gate-unconfigured'];
                     }
-                    if ((bool) $gate['enabled'] && $this->conceptApprovals->currentApprovedForIssue($projectId) === null) {
-                        return ['status' => 'concept-approval-required'];
+                    if ((bool) $gate['enabled']) {
+                        $approvedConcept = $this->conceptApprovals->currentApprovedForIssue($projectId);
+                        if ($approvedConcept === null) {
+                            return ['status' => 'concept-approval-required'];
+                        }
                     }
                 }
 
@@ -168,6 +172,18 @@ final readonly class SubmitDesignDrawingRevision
                     'result_id' => (string) Str::uuid(),
                     'event_id' => (string) Str::uuid(),
                 ]);
+                if ($approvedConcept !== null) {
+                    $conceptSubmission = $approvedConcept['submission'];
+                    $conceptDecision = $approvedConcept['decision'];
+                    $this->conceptApprovals->linkDrawingSubmission([
+                        'drawing_submission_id' => $record['id'],
+                        'project_id' => $projectId,
+                        'concept_submission_id' => $conceptSubmission['id'],
+                        'concept_decision_id' => $conceptDecision['id'],
+                        'concept_file_version_id' => $conceptSubmission['file_version_id'],
+                        'concept_business_version' => (int) $conceptSubmission['business_version'],
+                    ]);
+                }
                 $eventId = $this->revisions->recordChange([
                     'event_id' => $record['event_id'],
                     'transition' => 'design.drawing.submit',

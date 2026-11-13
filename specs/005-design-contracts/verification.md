@@ -87,10 +87,10 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D14 AC4 | `FREEZE`: reverting one package to draft reblocks; unfreeze command absent | D-05/G1 | Partial |
 | BA-D15 AC1–4 | Assigned Owner review queue and exact received timestamps already exist; the active review UI now adds locale-aware elapsed age from the server-recorded receipt time. It is informational only and does not infer SLA status. Digest delivery and remaining queue coverage are absent; no auto-approval remains an explicit boundary. Source and regression are unverified. | D-06/PL-08 | Partial |
 | BA-D16 AC1–4 | Export command is explicitly unevaluated; exact-history PDF/mutation/scope behavior not implemented | D-06 | Uncovered |
-| BA-D17 AC1 | Concept file/decision history absent | D-01 | Uncovered |
-| BA-D17 AC2 | Link of approved concept version to later drawing absent | D-01 | Uncovered |
-| BA-D17 AC3 | `CONCEPT`: enabled gate denies formal Architectural submission without approved concept; revise does not count | D-01 | Modeled |
-| BA-D17 AC4 | `CONCEPT`: disabled gate permits formal submission without approval; history retention absent | D-01 | Partial |
+| BA-D17 AC1 | Versioned Architectural concept file/decision history is available through the scoped Design API and dashboard; source remains unverified. | D-01 | Source implemented; unverified |
+| BA-D17 AC2 | Enabled-gate Architectural drawing submission now atomically records an immutable Design-owned link to the approved concept submission, decision, FileVersion, and business version; concept history returns at most 100 newest linked drawings per concept with an exact count and explicit truncation state. Disabled submissions intentionally have no link. | D-01 | Source implemented; unverified |
+| BA-D17 AC3 | `CONCEPT`: enabled gate denies formal Architectural submission without an exact approved concept; revise does not count. Regression source is unverified. | D-01 | Source implemented; unverified |
+| BA-D17 AC4 | `CONCEPT`: disabled gate permits Architectural submission without a concept link; regression source is unverified. | D-01 | Source implemented; unverified |
 | BA-D18 AC1 | `DesignWorkspaceAccess` enumerates the five disciplines and the scoped policy accepts a Design-phase discipline selector under an explicit `ALL_DISCIPLINES` read grant; a feature regression source covers the Lead Architect role with a current appointment and no write permission | D-01 | Partial; source unverified |
 | BA-D18 AC2 | General Consultant Engineer appointment/assignment boundary; Lead Architect write specialization absent | D-01/D-02 | Partial |
 | BA-D18 AC3 | Broad-read feature regression source covers all five disciplines and denies lead assignment without `design.discipline.configure`; wrong-company, revoked-grant, and discipline-specific denial cases remain for bulk verification | D-01 | Partial; source unverified |

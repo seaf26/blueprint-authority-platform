@@ -7,6 +7,7 @@ use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Design\Models\DesignAppointment;
 use App\Modules\Design\Models\DesignTransmittal;
 use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
@@ -392,6 +393,7 @@ final class DesignTransmittalTest extends TestCase
     public function test_design_drawing_submission_receipt_rejects_mutation_and_deletion(): void
     {
         $this->submitRevisionAsAssignedEngineer('a5000000-0000-0000-0000-000000000165');
+        $this->assertDatabaseCount('design_drawing_submission_concept_links', 0);
         foreach (['update', 'delete'] as $operation) {
             try {
                 if ($operation === 'update') {
@@ -409,6 +411,85 @@ final class DesignTransmittalTest extends TestCase
             'file_version_id' => self::REVISION_FILE_VERSION_ID,
             'business_version' => 1,
         ]);
+    }
+
+    public function test_enabled_architectural_drawing_submission_immutably_links_the_exact_approved_concept_and_history_projects_it(): void
+    {
+        $engineer = $this->prepareAssignedDesignEngineer();
+        DB::table('design_project_concept_gates')->where('project_id', self::PROJECT_ID)->update(['enabled' => true]);
+        $concept = $this->recordApprovedConceptForDrawingSubmission();
+        Passport::actingAs($engineer);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000169',
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertCreated();
+
+        $submission = DB::table('design_drawing_submissions')->where('revision_id', self::REVISION_ID)->first();
+        self::assertNotNull($submission);
+        $this->assertDatabaseHas('design_drawing_submission_concept_links', [
+            'drawing_submission_id' => $submission->id,
+            'project_id' => self::PROJECT_ID,
+            'concept_submission_id' => $concept['submission_id'],
+            'concept_decision_id' => $concept['decision_id'],
+            'concept_file_version_id' => $concept['file_version_id'],
+            'concept_business_version' => 1,
+        ]);
+        foreach (['update', 'delete'] as $operation) {
+            try {
+                if ($operation === 'update') {
+                    DB::table('design_drawing_submission_concept_links')->where('drawing_submission_id', $submission->id)->update(['concept_business_version' => 2]);
+                } else {
+                    DB::table('design_drawing_submission_concept_links')->where('drawing_submission_id', $submission->id)->delete();
+                }
+                self::fail("Design drawing concept links must reject {$operation} operations.");
+            } catch (QueryException $exception) {
+                self::assertStringContainsString('Design drawing concept links are immutable', $exception->getMessage());
+            }
+        }
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $concept['submission_id'])
+            ->assertJsonPath('data.items.0.linked_drawing_count', 1)
+            ->assertJsonPath('data.items.0.linked_drawings_truncated', false)
+            ->assertJsonPath('data.items.0.linked_drawings.0.drawing_submission_id', $submission->id)
+            ->assertJsonPath('data.items.0.linked_drawings.0.drawing_id', self::DRAWING_ID)
+            ->assertJsonPath('data.items.0.linked_drawings.0.revision_id', self::REVISION_ID)
+            ->assertJsonPath('data.items.0.linked_drawings.0.file_version_id', self::REVISION_FILE_VERSION_ID)
+            ->assertJsonPath('data.items.0.linked_drawings.0.business_version', 1);
+    }
+
+    public function test_concept_history_bounds_linked_drawings_per_concept_with_exact_counts_and_stable_tie_ordering(): void
+    {
+        $overLimitConcept = $this->recordApprovedConceptForDrawingSubmission(1);
+        $atLimitConcept = $this->recordApprovedConceptForDrawingSubmission(2);
+        $overLimitSubmissions = $this->seedConceptLinkedDrawingSubmissions($overLimitConcept, 101, 1);
+        $atLimitSubmissions = $this->seedConceptLinkedDrawingSubmissions($atLimitConcept, 100, 2);
+
+        $items = app(DesignConceptApprovalRepository::class)->history(self::PROJECT_ID);
+        $itemsById = [];
+        foreach ($items as $item) {
+            $itemsById[$item['id']] = $item;
+        }
+
+        $overLimit = $itemsById[$overLimitConcept['submission_id']];
+        self::assertSame(101, $overLimit['linked_drawing_count']);
+        self::assertTrue($overLimit['linked_drawings_truncated']);
+        self::assertCount(100, $overLimit['linked_drawings']);
+        self::assertSame($overLimitSubmissions['submission_ids'][1], $overLimit['linked_drawings'][0]['drawing_submission_id']);
+        self::assertSame($overLimitSubmissions['submission_ids'][0], $overLimit['linked_drawings'][1]['drawing_submission_id']);
+        self::assertNotContains($overLimitSubmissions['submission_ids'][100], array_column($overLimit['linked_drawings'], 'drawing_submission_id'));
+
+        $atLimit = $itemsById[$atLimitConcept['submission_id']];
+        self::assertSame(100, $atLimit['linked_drawing_count']);
+        self::assertFalse($atLimit['linked_drawings_truncated']);
+        self::assertCount(100, $atLimit['linked_drawings']);
+        self::assertSame($atLimitSubmissions['submission_ids'][1], $atLimit['linked_drawings'][0]['drawing_submission_id']);
+        self::assertSame($atLimitSubmissions['submission_ids'][0], $atLimit['linked_drawings'][1]['drawing_submission_id']);
     }
 
     public function test_design_drawing_submission_denies_when_the_pinned_file_version_is_not_the_exact_original(): void
@@ -3579,6 +3660,166 @@ final class DesignTransmittalTest extends TestCase
         self::assertNotNull($history->json('data.revisions.0.submitted_at'));
 
         return $engineer;
+    }
+
+    /** @return array{submission_id:string,decision_id:string,file_version_id:string} */
+    private function recordApprovedConceptForDrawingSubmission(int $sequence = 1): array
+    {
+        $conceptId = sprintf('a6000000-0000-0000-0000-%012d', ($sequence * 10) + 1);
+        $fileVersionId = sprintf('a6000000-0000-0000-0000-%012d', ($sequence * 10) + 2);
+        $decisionId = sprintf('a6000000-0000-0000-0000-%012d', ($sequence * 10) + 3);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file-version:'.$fileVersionId,
+            'file_version_id' => $fileVersionId,
+            'file_id' => $fileVersionId,
+            'filename' => "approved-drawing-concept-{$sequence}.pdf",
+            'media_type' => 'application/pdf',
+            'uploader_actor_id' => self::ACCOUNT_ID,
+            'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
+            'server_recorded_at' => now(),
+            'object_version_id' => "approved-drawing-concept-object-{$sequence}",
+            'checksum_sha256' => hash('sha256', "synthetic approved drawing concept {$sequence}"),
+            'project_id' => self::PROJECT_ID,
+            'scope_company_id' => self::CONSULTANT_COMPANY_ID,
+            'scope_contract_id' => null,
+            'scope_tender_id' => null,
+            'owning_record_type' => 'design.concept',
+            'owning_record_id' => $conceptId,
+            'owning_business_version' => 1,
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'created_at' => now(),
+        ]);
+        DB::table('design_concept_submissions')->insert([
+            'id' => $conceptId,
+            'project_id' => self::PROJECT_ID,
+            'sequence' => $sequence,
+            'file_version_id' => $fileVersionId,
+            'business_version' => 1,
+            'filename' => "approved-drawing-concept-{$sequence}.pdf",
+            'media_type' => 'application/pdf',
+            'submitted_by_customer_account_id' => self::ACCOUNT_ID,
+            'submitted_by_company_id' => self::CONSULTANT_COMPANY_ID,
+            'submitted_at' => now()->subMinute(),
+            'command_id' => sprintf('a6000000-0000-0000-0000-%012d', ($sequence * 10) + 4),
+            'command_fingerprint' => hash('sha256', "synthetic-drawing-concept-submit-{$sequence}"),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('design_concept_decisions')->insert([
+            'id' => $decisionId,
+            'project_id' => self::PROJECT_ID,
+            'submission_id' => $conceptId,
+            'file_version_id' => $fileVersionId,
+            'business_version' => 1,
+            'decision' => 'approved',
+            'decided_by_customer_account_id' => self::ACCOUNT_ID,
+            'decided_by_company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_reference' => 'consultant-project-director',
+            'decided_at' => now(),
+            'command_id' => sprintf('a6000000-0000-0000-0000-%012d', ($sequence * 10) + 5),
+            'command_fingerprint' => hash('sha256', "synthetic-drawing-concept-approve-{$sequence}"),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return ['submission_id' => $conceptId, 'decision_id' => $decisionId, 'file_version_id' => $fileVersionId];
+    }
+
+    /** @param array{submission_id:string,decision_id:string,file_version_id:string} $concept
+     * @return array{submission_ids:list<string>}
+     */
+    private function seedConceptLinkedDrawingSubmissions(array $concept, int $count, int $group): array
+    {
+        $drawings = [];
+        $revisions = [];
+        $submissions = [];
+        $links = [];
+        $submissionIds = [];
+        for ($index = 1; $index <= $count; $index++) {
+            $identity = ($group * 1000) + $index;
+            $drawingId = sprintf('8c000000-0000-0000-0000-%012d', $identity);
+            $revisionId = sprintf('8d000000-0000-0000-0000-%012d', $identity);
+            $fileVersionId = sprintf('9c000000-0000-0000-0000-%012d', $identity);
+            $submissionId = sprintf('8e000000-0000-0000-0000-%012d', $identity);
+            $submissionIds[] = $submissionId;
+            $submittedAt = $index <= 2 ? now()->addMinute() : now()->subMinutes($index);
+            $drawings[] = [
+                'id' => $drawingId,
+                'project_id' => self::PROJECT_ID,
+                'discipline' => 'architectural',
+                'drawing_number' => "ARC-HISTORY-{$identity}",
+                'drawing_number_normalized' => "ARC-HISTORY-{$identity}",
+                'title' => "Synthetic history drawing {$identity}",
+                'drawing_type' => 'elevation',
+                'scale' => '1:100',
+                'status' => 'draft',
+                'command_id' => sprintf('8f000000-0000-0000-0000-%012d', $identity),
+                'command_fingerprint' => hash('sha256', "history-drawing-{$identity}"),
+                'registered_by_customer_account_id' => self::ACCOUNT_ID,
+                'record_version' => 1,
+                'business_revision' => 1,
+                'registered_at' => $submittedAt,
+                'created_at' => $submittedAt,
+                'updated_at' => $submittedAt,
+            ];
+            $revisions[] = [
+                'id' => $revisionId,
+                'project_id' => self::PROJECT_ID,
+                'drawing_id' => $drawingId,
+                'discipline' => 'architectural',
+                'revision_code' => 'A',
+                'revision_code_normalized' => 'A',
+                'file_version_id' => $fileVersionId,
+                'evidence_ref' => json_encode(['fileVersionId' => $fileVersionId], JSON_THROW_ON_ERROR),
+                'recorded_by_customer_account_id' => self::ACCOUNT_ID,
+                'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
+                'evidence_uploader_actor_id' => self::ACCOUNT_ID,
+                'evidence_uploaded_at' => $submittedAt,
+                'status' => 'draft',
+                'record_version' => 1,
+                'business_revision' => 1,
+                'command_id' => sprintf('90000000-0000-0000-0000-%012d', $identity),
+                'command_fingerprint' => hash('sha256', "history-revision-{$identity}"),
+                'recorded_at' => $submittedAt,
+                'created_at' => $submittedAt,
+                'updated_at' => $submittedAt,
+            ];
+            $submissions[] = [
+                'id' => $submissionId,
+                'project_id' => self::PROJECT_ID,
+                'drawing_id' => $drawingId,
+                'revision_id' => $revisionId,
+                'file_version_id' => $fileVersionId,
+                'business_version' => 1,
+                'expected_concurrency_version' => 1,
+                'submitted_by_customer_account_id' => self::ACCOUNT_ID,
+                'company_id' => self::CONSULTANT_COMPANY_ID,
+                'role_reference' => 'consultant-discipline-engineer',
+                'command_id' => sprintf('91000000-0000-0000-0000-%012d', $identity),
+                'command_fingerprint' => hash('sha256', "history-submission-{$identity}"),
+                'result_id' => sprintf('92000000-0000-0000-0000-%012d', $identity),
+                'event_id' => sprintf('93000000-0000-0000-0000-%012d', $identity),
+                'submitted_at' => $submittedAt,
+            ];
+            $links[] = [
+                'drawing_submission_id' => $submissionId,
+                'project_id' => self::PROJECT_ID,
+                'concept_submission_id' => $concept['submission_id'],
+                'concept_decision_id' => $concept['decision_id'],
+                'concept_file_version_id' => $concept['file_version_id'],
+                'concept_business_version' => 1,
+                'linked_at' => $submittedAt,
+            ];
+        }
+        DB::table('design_drawings')->insert($drawings);
+        DB::table('design_drawing_revisions')->insert($revisions);
+        DB::table('design_drawing_submissions')->insert($submissions);
+        DB::table('design_drawing_submission_concept_links')->insert($links);
+
+        return ['submission_ids' => $submissionIds];
     }
 
     private function createDraft(): TestResponse

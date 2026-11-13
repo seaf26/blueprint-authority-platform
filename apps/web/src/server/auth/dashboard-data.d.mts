@@ -1738,6 +1738,18 @@ export type DesignConceptSubmission = {
   submittedAt: string;
   state: "pending-review" | "approved" | "revise";
   decision: DesignConceptDecision | null;
+  linkedDrawings: DesignConceptLinkedDrawing[];
+  linkedDrawingCount: number;
+  linkedDrawingsTruncated: boolean;
+};
+
+export type DesignConceptLinkedDrawing = {
+  drawingSubmissionId: string;
+  drawingId: string;
+  revisionId: string;
+  fileVersionId: string;
+  businessVersion: number;
+  submittedAt: string;
 };
 
 export type ProjectDesignConceptHistoryResult =

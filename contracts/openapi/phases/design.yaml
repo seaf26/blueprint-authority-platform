@@ -1779,7 +1779,9 @@ paths:
       description: Requires the current Consultant discipline-engineer grant, active Design appointment, and active
         assignment to the drawing discipline. Submits one exact draft revision with its pinned original FileVersion. For
         Architectural work an unset concept gate blocks submission; an enabled gate requires approval of the latest exact
-        concept version, and a revise decision does not satisfy the gate. Other disciplines do not use this gate.
+        concept version, and a revise decision does not satisfy the gate. A successful enabled-gate submission retains an
+        immutable link to that approved concept submission, decision, FileVersion, and business version. Disabled gates
+        permit submission without a concept link. Other disciplines do not use this gate.
       security:
       - BearerAuth: []
       parameters:
@@ -2136,7 +2138,7 @@ components:
       additionalProperties: false
     DesignConceptSubmission:
       type: object
-      required: [id, sequence, file_version_id, business_version, filename, media_type, submitted_by_customer_account_id, submitted_at, state, decision]
+      required: [id, sequence, file_version_id, business_version, filename, media_type, submitted_by_customer_account_id, submitted_at, state, decision, linked_drawings, linked_drawing_count, linked_drawings_truncated]
       properties:
         id: { type: string, format: uuid }
         sequence: { type: integer, minimum: 1 }
@@ -2147,6 +2149,28 @@ components:
         submitted_by_customer_account_id: { type: string, format: uuid }
         submitted_at: { type: string, format: date-time }
         state: { type: string, enum: [pending-review, approved, revise] }
+        linked_drawings:
+          type: array
+          maxItems: 100
+          description: The 100 most recent linked drawing submissions, newest first.
+          items:
+            type: object
+            required: [drawing_submission_id, drawing_id, revision_id, file_version_id, business_version, submitted_at]
+            properties:
+              drawing_submission_id: { type: string, format: uuid }
+              drawing_id: { type: string, format: uuid }
+              revision_id: { type: string, format: uuid }
+              file_version_id: { type: string, format: uuid }
+              business_version: { type: integer, minimum: 1 }
+              submitted_at: { type: string, format: date-time }
+            additionalProperties: false
+        linked_drawing_count:
+          type: integer
+          minimum: 0
+          description: Exact total number of immutable drawing submissions linked to this concept.
+        linked_drawings_truncated:
+          type: boolean
+          description: True when linked_drawings is a bounded recent subset of linked_drawing_count.
         decision:
           anyOf:
           - type: 'null'

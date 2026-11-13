@@ -62,7 +62,7 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
 
     public function history(string $projectId, int $limit = 100): array
     {
-        return DB::table('design_concept_submissions as s')
+        $items = DB::table('design_concept_submissions as s')
             ->leftJoin('design_concept_decisions as d', 'd.submission_id', '=', 's.id')
             ->where('s.project_id', $projectId)
             ->orderByDesc('s.sequence')
@@ -93,6 +93,52 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
                 ],
             ])
             ->all();
+
+        if ($items === []) {
+            return [];
+        }
+
+        $rankedLinkedDrawings = DB::table('design_drawing_submission_concept_links as l')
+            ->join('design_drawing_submissions as ds', 'ds.id', '=', 'l.drawing_submission_id')
+            ->where('l.project_id', $projectId)
+            ->whereIn('l.concept_submission_id', array_column($items, 'id'))
+            ->select([
+                'l.concept_submission_id',
+                'ds.id as drawing_submission_id', 'ds.drawing_id', 'ds.revision_id', 'ds.file_version_id as drawing_file_version_id',
+                'ds.business_version as drawing_business_version', 'ds.submitted_at as drawing_submitted_at',
+            ])
+            ->selectRaw('COUNT(*) OVER (PARTITION BY l.concept_submission_id) as linked_drawing_count')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY l.concept_submission_id ORDER BY ds.submitted_at DESC, ds.id DESC) as link_rank');
+        $linkedDrawings = DB::query()
+            ->fromSub($rankedLinkedDrawings, 'ranked_links')
+            ->where('link_rank', '<=', 100)
+            ->orderBy('concept_submission_id')
+            ->orderByDesc('drawing_submitted_at')
+            ->orderByDesc('drawing_submission_id')
+            ->get();
+        $linksByConcept = [];
+        $linkedDrawingCounts = [];
+        foreach ($linkedDrawings as $link) {
+            $linkedDrawingCounts[$link->concept_submission_id] = (int) $link->linked_drawing_count;
+            $linksByConcept[$link->concept_submission_id][] = [
+                'drawing_submission_id' => $link->drawing_submission_id,
+                'drawing_id' => $link->drawing_id,
+                'revision_id' => $link->revision_id,
+                'file_version_id' => $link->drawing_file_version_id,
+                'business_version' => (int) $link->drawing_business_version,
+                'submitted_at' => $link->drawing_submitted_at,
+            ];
+        }
+
+        return array_map(static function (array $item) use ($linksByConcept, $linkedDrawingCounts): array {
+            $linkedDrawingsForConcept = $linksByConcept[$item['id']] ?? [];
+            $linkedDrawingCount = $linkedDrawingCounts[$item['id']] ?? 0;
+            $item['linked_drawings'] = $linkedDrawingsForConcept;
+            $item['linked_drawing_count'] = $linkedDrawingCount;
+            $item['linked_drawings_truncated'] = $linkedDrawingCount > count($linkedDrawingsForConcept);
+
+            return $item;
+        }, $items);
     }
 
     /**
@@ -142,6 +188,11 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
     public function linkIssue(array $link): void
     {
         DB::table('design_transmittal_concept_links')->insert(array_merge($link, ['linked_at' => now()]));
+    }
+
+    public function linkDrawingSubmission(array $link): void
+    {
+        DB::table('design_drawing_submission_concept_links')->insert(array_merge($link, ['linked_at' => now()]));
     }
 
     public function recordDeliveryAudit(array $audit): void
