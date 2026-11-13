@@ -1,5 +1,13 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — Tender alternative options (active)
+
+- **Brief:** implement the previously owner-approved distinct alternative option workflow. Design/spec: [spec 323](../../specs/323-tender-alternative-options/spec.md). Preserve the base bid and sealed financial envelope; add per-Tender enablement, Consultant referral, committee assessments, and explicitly configured admissibility authority/quorum. Do not expose prices or activate recommendation/award/LOA/Contracts handoff.
+- **Owned areas:** Tender API migrations/services/controllers/routes/tests; Tender OpenAPI, route inventory, schemas/fixtures; authenticated BFF and bilingual Contractor/Consultant/committee UI; synthetic preview records; this plan and spec.
+- **Current base:** `dev` at `6bcc163`. Working tree was clean except pre-existing untracked `tmp/`; preserve it.
+- **Implementation cadence:** add regression sources with the code, but defer executable tests, builds, browser walkthroughs, and bulk contract/API verification until the coding batch is complete, as directed. Commit and push a coherent reviewed checkpoint to `dev`; leave `main` unchanged.
+- **Ruling:** committee outcome policy is not specified. Keep required assessment count and final authority unset/configurable per Tender; do not assume majority, unanimity, or automatic award eligibility.
+
 ## Coding checkpoint — 2026-11-13 — Contract completion event timestamps
 
 The Contract completion history now displays locale-formatted UTC timestamps
