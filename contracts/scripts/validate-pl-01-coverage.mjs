@@ -6,7 +6,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = resolve(contractRoot, "..");
-const acceptedBaselineRevision = "d450b14b4294a822b3c4404dd0a2be9ccf6a0218";
+const acceptedBaselineRevision = "4c39660188cd48f154883576839a412b9181bbc8";
 const controlledEvidenceRevision = "085fb04733caabc55e8a9dd9b52336cb5c4a9d98";
 const controlledEvidenceId = "EV-CONTROLLED";
 const controlledCoreSchema = {
@@ -27,8 +27,8 @@ const reviewedResidualNextTasks = new Map([
 const reviewed = {
   source: "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4",
   diagram: "5b53402f5e3242cb9541d7dd25f7beee9f2636a03a38963763b8570d0949178e",
-  evidence: "62a2406d8206727c77b64f776e6b42b6657744900e351dc9d802bb1b5cc76f08",
-  catalog: "f9b8cbf0e844513dcbb9e9ad66ff004254ef35f29e1d6fffa69eb6026abd90b3",
+  evidence: "1c1127d33c02e24f295360fa1ac33757277888425319f0b9a4065be9dcc24aca",
+  catalog: "76be09b3855e8e169fa662be6aec1894d0682b68f469a1323bb03f84a0a49c0f",
   decisions: "8946d3a68ff812d99fd5a9d0673e83871c22390dbef15f4740716606626eb776",
   coverage: "a2d1b34324f7afe4fe51d16dce76d8e61852b799eb0779c171e44e74967bc2ec",
   gaps: "7f5651ec8be87c729c1550ed7dae57fd10371d01eb4c451d0c79f03400f63fac",
