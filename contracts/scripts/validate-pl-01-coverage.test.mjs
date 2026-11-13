@@ -49,6 +49,16 @@ test("PL-01 allows only exact reviewed aggregate registrations after the accepte
   assert.notEqual(hash(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", candidate.replace('const reviewedMaster = true;', 'const reviewedMaster = false;'))), hash(accepted));
 });
 
+test("PL-01 preserves the accepted Controlled Evidence test while admitting only its exact-file stream addition", () => {
+  const path = "contracts/scripts/validate-controlled-evidence.test.mjs";
+  const source = readFileSync(new URL("scripts/validate-controlled-evidence.test.mjs", root), "utf8");
+  const accepted = json("coverage/pl-01-coverage.json").evidence.find((item) => item.id === "EV-CONTROLLED").test.acceptedFileSha256;
+  const equivalent = acceptedTestEquivalent(path, source);
+  assert.ok(equivalent, "the exact reviewed addition is recognized");
+  assert.equal(hash(equivalent), accepted);
+  assert.equal(acceptedTestEquivalent(path, source.replace("no bulk or storage locator output", "changed contract scope")), null);
+});
+
 test("PL-01 rejects missing, duplicate, unknown and orphan source or coverage IDs", () => {
   rejects("missing requirement", ({ manifest }) => { manifest.requirements.pop(); }, /manifest schema|missing coverage criterion/);
   rejects("duplicate requirement", ({ manifest }) => { manifest.requirements.push(structuredClone(manifest.requirements[0])); }, /manifest schema|duplicate coverage criterion/);

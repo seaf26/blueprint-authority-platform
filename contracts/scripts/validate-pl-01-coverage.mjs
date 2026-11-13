@@ -61,6 +61,11 @@ function artifactText(path, errors, label) {
   return readFileSync(absolute, "utf8");
 }
 export function acceptedTestEquivalent(path, source) {
+  if (path === "contracts/scripts/validate-controlled-evidence.test.mjs") {
+    const addition = testBlock(source, "approved exact-file stream is one authenticated tuple with no bulk or storage locator output");
+    if (!addition || hash(addition) !== "45551c353eb71bacc3ba12dbcffded154ad8c0bbcc69b8292c63a27ae0adcdbe") return null;
+    return source.replace(addition, "").replace(/\n\n\n(?=\s*test\("immutable file identity)/, "\n\n");
+  }
   if (path !== "contracts/scripts/validate-contracts.test.mjs") return source;
   // Only the existing spec018 registration and the adjacent candidate spec019
   // registration may differ from the accepted master test's exact file hash.

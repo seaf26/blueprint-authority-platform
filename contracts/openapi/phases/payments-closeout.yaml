@@ -743,7 +743,7 @@ paths:
               required: [businessVersion, expectedConcurrencyVersion, file]
               properties:
                 businessVersion: { type: integer, minimum: 1 }
-                expectedConcurrencyVersion: { type: integer, minimum: 1, description: Exact immutable IPC record version, independent of businessVersion. }
+                expectedConcurrencyVersion: { type: integer, minimum: 1, description: 'Exact immutable IPC record version, independent of businessVersion.' }
                 file: { type: string, format: binary, description: One PDF/JPEG/PNG file up to 20 MiB. }
               additionalProperties: false
       responses:
@@ -772,7 +772,7 @@ paths:
               required: [businessVersion, expectedConcurrencyVersion, file]
               properties:
                 businessVersion: { type: integer, minimum: 1 }
-                expectedConcurrencyVersion: { type: integer, minimum: 1, description: Exact immutable IPC record version, independent of businessVersion. }
+                expectedConcurrencyVersion: { type: integer, minimum: 1, description: 'Exact immutable IPC record version, independent of businessVersion.' }
                 file: { type: string, format: binary, description: One PDF/JPEG/PNG file up to 20 MiB. }
               additionalProperties: false
       responses:
@@ -911,7 +911,7 @@ components:
             origin: { type: string, minLength: 1, maxLength: 2000 }
             reason: { type: string, minLength: 1, maxLength: 4000 }
             changedScope: { type: string, minLength: 1, maxLength: 8000 }
-            estimatedValue: { type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$', description: Proposer-entered untrusted estimate; no rate, rounding, or monetary calculation is applied. }
+            estimatedValue: { type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$', description: 'Proposer-entered untrusted estimate; no rate, rounding, or monetary calculation is applied.' }
             currency: { type: string, minLength: 1, maxLength: 32, description: Proposer-entered currency label; no project or Contract currency is inferred. }
             timeImpact: { type: string, minLength: 1, maxLength: 2000 }
             evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid }, description: Opaque references recorded as supplied; no private file delivery is exposed by this slice. }
@@ -2155,7 +2155,7 @@ components:
         commandId: { type: string, format: uuid }
         commandType: { type: string, enum: [ipc.submit, ipc.qs-certify, ipc.re-certify, ipc.owner-approve, ipc.payment-record, ipc.receipt-confirm, final-account.agree] }
         target: { $ref: '#/components/schemas/BusinessVersion' }
-        expectedConcurrencyVersion: { type: integer, minimum: 1, description: Exact immutable IPC record version, independent of the target businessVersion. }
+        expectedConcurrencyVersion: { type: integer, minimum: 1, description: 'Exact immutable IPC record version, independent of the target businessVersion.' }
         businessVersion: { $ref: '#/components/schemas/BusinessVersion' }
         evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
         irVersion: { $ref: '#/components/schemas/BusinessVersion' }
@@ -2307,13 +2307,20 @@ components:
             currency: false
             transferredAt: false
             target: { $ref: '#/components/schemas/IpcVersionSelector' }
-      oneOf:
-        - not:
-            anyOf:
-              - required: [approvedPayableMinor]
-              - required: [approvedPayableCurrency]
-              - required: [approvedPayableEvidenceFileVersionId]
-        - required: [approvedPayableMinor, approvedPayableCurrency, approvedPayableEvidenceFileVersionId]
+          oneOf:
+            - not:
+                anyOf:
+                  - required: [approvedPayableMinor]
+                    properties: { approvedPayableMinor: {} }
+                  - required: [approvedPayableCurrency]
+                    properties: { approvedPayableCurrency: {} }
+                  - required: [approvedPayableEvidenceFileVersionId]
+                    properties: { approvedPayableEvidenceFileVersionId: {} }
+            - required: [approvedPayableMinor, approvedPayableCurrency, approvedPayableEvidenceFileVersionId]
+              properties:
+                approvedPayableMinor: {}
+                approvedPayableCurrency: {}
+                approvedPayableEvidenceFileVersionId: {}
     VerifiedPaymentCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'

@@ -368,6 +368,8 @@ paths:
     $ref: './first-administrator.yaml#/paths/~1api~1v1~1first-administrator-cases~1{caseId}~1outcome'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
+  /api/v1/contracts/{contractId}/terms/content:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1terms~1content'
   /api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft-site-inspection-sla-configuration'
   /api/v1/contracts/{contractId}/commands:configure-site-inspection-sla:

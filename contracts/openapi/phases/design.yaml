@@ -3284,24 +3284,39 @@ components:
             required: [code]
           then:
             properties:
+              id: { type: string, format: uuid }
+              code: { const: tender-bid-deadline-extended }
               targetPath:
                 pattern: '^/dashboard/tenders/[0-9a-f-]{36}/status$'
+              readAt: { type: [string, 'null'], format: date-time }
+              occurredAt: { type: string, format: date-time }
+            additionalProperties: false
         - if:
             properties:
               code: { const: tender-addendum-issued }
             required: [code]
           then:
             properties:
+              id: { type: string, format: uuid }
+              code: { const: tender-addendum-issued }
               targetPath:
                 pattern: '^/dashboard/tenders/[0-9a-f-]{36}/documents$'
+              readAt: { type: [string, 'null'], format: date-time }
+              occurredAt: { type: string, format: date-time }
+            additionalProperties: false
         - if:
             properties:
               code: { const: tender-clarification-answered }
             required: [code]
           then:
             properties:
+              id: { type: string, format: uuid }
+              code: { const: tender-clarification-answered }
               targetPath:
                 pattern: '^/dashboard/tenders/[0-9a-f-]{36}/documents#clarification-[0-9a-f-]{36}$'
+              readAt: { type: [string, 'null'], format: date-time }
+              occurredAt: { type: string, format: date-time }
+            additionalProperties: false
     DesignTransmittalReceiptInboxEnvelope:
       type: object
       required: [data, meta]

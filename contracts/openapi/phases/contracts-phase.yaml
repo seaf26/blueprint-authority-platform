@@ -20,7 +20,7 @@ paths:
       description: Requires current contract.read authority for the exact Contract on every request. The server resolves the FileVersion only from that Contract's terms_file_version_id and requires matching project, Contract scope, contract-terms owner, current business version, and original lifecycle. The private response contains opaque bytes only. It is a read-only human review surface and performs no comparison, signature, activation, edit, amendment, or legal effect.
       security: [{ BearerAuth: [] }]
       parameters:
-        - { $ref: '../v1.yaml#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/ContractId' }
       responses:
         '200':
           description: Exact pinned terms FileVersion streamed as private opaque bytes.
@@ -1055,7 +1055,7 @@ components:
         reported_by_customer_account_id: { type: string, format: uuid }
         reported_at: { type: string, format: date-time }
         status: { enum: [open, closed] }
-        can_record_correction: { type: boolean, description: Current authenticated actor can append a correction to this exact open defect. Derived server-side from current actor company, responsible party, effective current certificate, and correction authority. }
+        can_record_correction: { type: boolean, description: 'Current authenticated actor can append a correction to this exact open defect. Derived server-side from current actor company, responsible party, effective current certificate, and correction authority.' }
         corrections: { type: array, items: { $ref: '#/components/schemas/ContractDefectCorrection' } }
         closure_decisions: { type: array, items: { $ref: '#/components/schemas/ContractDefectClosureDecision' } }
       additionalProperties: false
@@ -1424,7 +1424,7 @@ components:
         predecessors: { type: array, maxItems: 5000, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 200 } }
         resources: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 200 } }
         milestone_ref: { type: [string, 'null'], maxLength: 200 }
-        critical_path: { type: boolean, description: Contractor-supplied critical-path classification, versioned with this programme; not calculated by the system. }
+        critical_path: { type: boolean, description: 'Contractor-supplied critical-path classification, versioned with this programme; not calculated by the system.' }
         cash_flow:
           type: array
           maxItems: 1200
