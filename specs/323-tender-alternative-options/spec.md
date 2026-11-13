@@ -115,3 +115,15 @@ LOA, or hand a Tender to Contracts.
 6. Independently review the completed slice, record verified evidence, and
    push the coherent checkpoint to `dev`. Keep Tender acceptance open until the
    full bulk pass and owner review.
+
+## Implementation checkpoint — unsaved draft protection
+
+The Contractor alternative-create fields and each committee assessment/final-
+decision draft use the shared dashboard navigation guard with separate dirty
+keys. EN/AR in-component status and leave-confirmation copy identify these
+drafts. Only the corresponding confirmed mutation clears its key, and all
+editable controls are locked during a command so an older response cannot
+clear a newer edit. API payloads, permissions, deadlines, and decision rules
+are unchanged. A focused source regression was added to the existing Tender
+alternative-options test file; executable checks remain deferred to the bulk
+verification pass.

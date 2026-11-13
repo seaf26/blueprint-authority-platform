@@ -44,6 +44,34 @@ test("contractor and technical-review surfaces stay separate from price and awar
   assert.match(configuration, /alternative_decision_authority_account_id/);
 });
 
+test("alternative drafts guard dashboard navigation and lock fields while commands are pending", async () => {
+  const workspace = await read("../src/app/(main)/dashboard/tenders/[tenderId]/documents/tender-alternatives.tsx");
+  const messages = await read("../src/lib/i18n/dashboard-locale.ts");
+  assert.match(workspace, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(workspace, /markDirty\(createDraftKey\)/);
+  assert.match(workspace, /clearDirty\(createDraftKey\)/);
+  assert.match(workspace, /if \(saved\) \{ clearDirty\(createDraftKey\);/);
+  assert.match(workspace, /markDirty\(assessmentDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /clearDirty\(assessmentDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /if \(saved\) clearDirty\(assessmentDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /markDirty\(finalDecisionDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /clearDirty\(finalDecisionDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /if \(saved\) clearDirty\(finalDecisionDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /hasUnsavedChanges\s*\?\s*<p role="status"[^>]*>\{copy\.unsavedChanges\}/);
+  assert.match(workspace, /value=\{reviewDecision\} disabled=\{busy\}/);
+  assert.match(workspace, /value=\{reason\} disabled=\{busy\}/);
+  assert.match(workspace, /value=\{finalReason\} disabled=\{busy\}/);
+  assert.match(workspace, /value=\{finalDecision\} disabled=\{busy\}/);
+  const englishStart = messages.indexOf("  en: {");
+  const arabicStart = messages.indexOf("  ar: {");
+  const english = messages.slice(englishStart, arabicStart);
+  const arabic = messages.slice(arabicStart);
+  assert.match(english, /unsavedChanges: "This alternative draft or committee assessment\/decision has unsaved changes\."/);
+  assert.match(english, /leaveUnsavedConfirm: "Leave this page and discard the unsaved alternative or committee assessment\/decision\?"/);
+  assert.match(arabic, /unsavedChanges: "توجد تغييرات غير محفوظة في مسودة البديل أو تقييم اللجنة أو قرارها\."/);
+  assert.match(arabic, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإلغاء مسودة البديل أو تقييم اللجنة أو قرارها غير المحفوظ؟"/);
+});
+
 test("alternative copy is present in English and Arabic", async () => {
   const source = await read("../src/lib/i18n/dashboard-locale.ts");
   const english = source.slice(source.indexOf("tenderAlternatives:"), source.indexOf("technicalList:"));

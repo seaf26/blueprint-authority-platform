@@ -3195,6 +3195,8 @@ export const dashboardMessages = {
     },
     tenderAlternatives: {
       title: "Technical alternatives",
+      unsavedChanges: "This alternative draft or committee assessment/decision has unsaved changes.",
+      leaveUnsavedConfirm: "Leave this page and discard the unsaved alternative or committee assessment/decision?",
       statusDraft: "Draft",
       statusSubmitted: "Submitted",
       statusReviewRequested: "Under committee review",
@@ -7171,6 +7173,8 @@ export const dashboardMessages = {
     },
     tenderAlternatives: {
       title: "البدائل الفنية",
+      unsavedChanges: "توجد تغييرات غير محفوظة في مسودة البديل أو تقييم اللجنة أو قرارها.",
+      leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإلغاء مسودة البديل أو تقييم اللجنة أو قرارها غير المحفوظ؟",
       statusDraft: "مسودة",
       statusSubmitted: "مُرسل",
       statusReviewRequested: "قيد مراجعة اللجنة",

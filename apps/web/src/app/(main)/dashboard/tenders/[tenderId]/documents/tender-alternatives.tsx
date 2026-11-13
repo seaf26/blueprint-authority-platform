@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { dashboardMessages, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { TenderAlternative, TenderAlternativeList } from "@/server/auth/dashboard-data.mjs";
@@ -28,6 +29,7 @@ function csrfToken() {
 export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZone, mode, alternativesAllowed = false,
   configurationVersion, alternativeMinimumAssessments, alternativeDecisionAuthorityConfigured = false }: Props) {
   const copy = dashboardMessages[locale].tenderAlternatives;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [list, setList] = useState<TenderAlternativeList | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,9 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
   const [fileNonce, setFileNonce] = useState(0);
   const command = useRef<{ key: string; id: string } | null>(null);
   const fileCommandIds = useRef(new WeakMap<File, string>());
+  const createDraftKey = "tender-alternative:create";
+  const assessmentDraftKey = (alternativeId: string) => `tender-alternative:assessment:${alternativeId}`;
+  const finalDecisionDraftKey = (alternativeId: string) => `tender-alternative:final-decision:${alternativeId}`;
   const base = `/api/tenders/${encodeURIComponent(tenderId)}/bids/${encodeURIComponent(bidId)}/alternatives`;
 
   const refresh = useCallback(async () => {
@@ -94,7 +99,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
   async function create() {
     if (!title.trim() || !rationale.trim() || !list) { setMessage(copy.completeFields); return; }
     const saved = await mutate("", { title: title.trim(), rationale: rationale.trim(), expected_package_version: list.packageVersion, expected_bid_version: list.bidVersion });
-    if (saved) { setTitle(""); setRationale(""); }
+    if (saved) { clearDirty(createDraftKey); setTitle(""); setRationale(""); }
   }
 
   function evidencePath(item: TenderAlternative, fileVersionId: string) {
@@ -147,20 +152,20 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
         </article>)}</section> : <p className="text-sm text-muted-foreground">{copy.noAssessments}</p>}
         {mode === "review" && item.referral && !item.decision ? <div className="grid max-w-2xl gap-2 rounded-md border p-3">
           <Label htmlFor={`assessment-${item.alternativeId}`}>{copy.assessment}</Label>
-          <select id={`assessment-${item.alternativeId}`} className="bg-background h-10 rounded-md border px-3" value={reviewDecision} onChange={(event) => setDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value }))}>
+          <select id={`assessment-${item.alternativeId}`} className="bg-background h-10 rounded-md border px-3" value={reviewDecision} disabled={busy} onChange={(event) => { markDirty(assessmentDraftKey(item.alternativeId)); setDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }}>
             <option value="compliant">{copy.compliant}</option><option value="non_compliant">{copy.nonCompliant}</option>
           </select>
           <Label htmlFor={`reason-${item.alternativeId}`}>{copy.reason}</Label>
-          <textarea id={`reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={reason} onChange={(event) => setReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value }))} />
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !reason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/committee-assessments`, { ...versionedPayload, decision: reviewDecision, reason: reason.trim() })}>{copy.recordAssessment}</Button>
+          <textarea id={`reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={reason} disabled={busy} onChange={(event) => { markDirty(assessmentDraftKey(item.alternativeId)); setReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
+          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !reason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/committee-assessments`, { ...versionedPayload, decision: reviewDecision, reason: reason.trim() }).then((saved) => { if (saved) clearDirty(assessmentDraftKey(item.alternativeId)); })}>{copy.recordAssessment}</Button>
             {canDecide ? <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_auto]">
               <Label className="grid gap-2 text-sm sm:col-span-2" htmlFor={`final-reason-${item.alternativeId}`}>{copy.finalDecisionReason}
-                <textarea id={`final-reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} onChange={(event) => setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value }))} />
+                <textarea id={`final-reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
               </Label>
-              <select aria-label={copy.finalDecision} className="bg-background h-10 rounded-md border px-3" value={finalDecision} onChange={(event) => setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value as "admissible" | "not_admissible" }))}>
+              <select aria-label={copy.finalDecision} className="bg-background h-10 rounded-md border px-3" value={finalDecision} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value as "admissible" | "not_admissible" })); }}>
                 <option value="admissible">{copy.admissible}</option><option value="not_admissible">{copy.notAdmissible}</option>
               </select>
-              <Button disabled={busy || !finalReason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:decide`, { ...versionedPayload, expected_configuration_version: configurationVersion, decision: finalDecision, reason: finalReason.trim() })}>{copy.recordFinalDecision}</Button>
+              <Button disabled={busy || !finalReason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:decide`, { ...versionedPayload, expected_configuration_version: configurationVersion, decision: finalDecision, reason: finalReason.trim() }).then((saved) => { if (saved) clearDirty(finalDecisionDraftKey(item.alternativeId)); })}>{copy.recordFinalDecision}</Button>
             </div> : null}</div>
           {canDecide ? null : <p className="text-xs text-muted-foreground">{copy.decisionGate}</p>}
         </div> : null}
@@ -173,10 +178,11 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
   return <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-4">
     <header><h2 className="text-lg font-semibold">{copy.title}</h2><p className="text-sm text-muted-foreground">{copy.description}</p></header>
     {mode === "contractor" ? <Card><CardContent className="grid gap-3 pt-6">
-      <Label htmlFor="alternative-title">{copy.alternativeTitle}</Label><Input id="alternative-title" dir="auto" maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy} />
-      <Label htmlFor="alternative-rationale">{copy.rationale}</Label><textarea id="alternative-rationale" className="bg-background min-h-24 rounded-md border p-3" dir="auto" maxLength={10000} value={rationale} onChange={(event) => setRationale(event.target.value)} disabled={busy} />
+      <Label htmlFor="alternative-title">{copy.alternativeTitle}</Label><Input id="alternative-title" dir="auto" maxLength={240} value={title} onChange={(event) => { markDirty(createDraftKey); setTitle(event.target.value); }} disabled={busy} />
+      <Label htmlFor="alternative-rationale">{copy.rationale}</Label><textarea id="alternative-rationale" className="bg-background min-h-24 rounded-md border p-3" dir="auto" maxLength={10000} value={rationale} onChange={(event) => { markDirty(createDraftKey); setRationale(event.target.value); }} disabled={busy} />
       <Button className="w-fit" disabled={busy || !title.trim() || !rationale.trim()} onClick={() => void create()}>{copy.create}</Button>
     </CardContent></Card> : null}
+    {hasUnsavedChanges ? <p role="status" className="text-sm text-muted-foreground">{copy.unsavedChanges}</p> : null}
     {loading ? <p role="status" className="text-sm text-muted-foreground">{copy.loading}</p> : null}
     {message ? <p role="status" aria-live="polite" className="text-sm">{message}</p> : null}
     {!loading && list?.alternatives.length === 0 ? <p className="rounded-lg border p-4 text-sm text-muted-foreground">{copy.empty}</p> : null}
