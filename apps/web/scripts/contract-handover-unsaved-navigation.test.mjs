@@ -47,8 +47,23 @@ test("Contract handover attachment input clears only after a confirmed upload", 
     upload.indexOf('if (!response.ok || body?.status !== "uploaded")'),
     upload.indexOf("attachmentCommandId.current = \"\";"),
   );
+  assert.match(failedResponse, /setMessage\(errors\[body\?\.status\] \?\? copy\.attachmentFailed\);\s*return;/);
+  assert.doesNotMatch(failedResponse, /setAttachmentFile\(null\)/);
   assert.doesNotMatch(failedResponse, /attachmentFileInputRef\.current\.value = ""/);
-  assert.doesNotMatch(upload.slice(upload.indexOf("} catch {")), /attachmentFileInputRef\.current\.value = ""/);
+
+  const confirmedSuccess = upload.slice(
+    upload.indexOf('attachmentCommandId.current = "";'),
+    upload.indexOf("setMessage(copy.attachmentSuccess)"),
+  );
+  assert.match(
+    confirmedSuccess,
+    /setAttachmentFile\(null\);\s*if \(attachmentFileInputRef\.current\) attachmentFileInputRef\.current\.value = "";\s*clearDirty\("handover:attachment"\);/,
+  );
+
+  const thrownOutcome = upload.slice(upload.indexOf("} catch {"), upload.indexOf("} finally {"));
+  assert.match(thrownOutcome, /setMessage\(copy\.attachmentUnconfirmed\);/);
+  assert.doesNotMatch(thrownOutcome, /setAttachmentFile\(null\)/);
+  assert.doesNotMatch(thrownOutcome, /attachmentFileInputRef\.current\.value = ""/);
 });
 
 test("editing each handover draft rotates only its matching command identity", () => {
