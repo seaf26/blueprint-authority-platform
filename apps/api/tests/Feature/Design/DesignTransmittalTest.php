@@ -3083,8 +3083,10 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.comment.state', 'resolved')
             ->assertJsonPath('data.comment.recordVersion', 3);
         Passport::actingAs($this->ownerReviewer);
-        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+        $firstReadyNotice = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
             ->assertJsonFragment(['code' => 'design-comment-ready-for-review']);
+        $firstReadyNoticeId = $firstReadyNotice->json('data.items.0.id');
+        self::assertIsString($firstReadyNoticeId);
         Passport::actingAs($engineer);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/close', [
             'commandId' => 'a5000000-0000-0000-0000-000000000055',
@@ -3236,6 +3238,33 @@ final class DesignTransmittalTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.comment.state', 'resolved')
             ->assertJsonPath('data.comment.recordVersion', 9);
+        Passport::actingAs($this->ownerReviewer);
+        // Simulate a repeated source version so this regression specifically exercises the event identity.
+        DB::table('project_notifications')->where('id', $firstReadyNoticeId)->update(['source_business_version' => 9]);
+        $latestReadyNotices = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.code', 'design-comment-ready-for-review');
+        $latestReadyNoticeId = $latestReadyNotices->json('data.items.0.id');
+        self::assertIsString($latestReadyNoticeId);
+        self::assertNotSame($firstReadyNoticeId, $latestReadyNoticeId);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$firstReadyNoticeId)->assertNotFound();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$latestReadyNoticeId)->assertOk()
+            ->assertJsonPath('data.item.code', 'design-comment-ready-for-review');
+        $latestReadyNoticeRow = DB::table('project_notifications')->where('id', $latestReadyNoticeId)->first();
+        self::assertNotNull($latestReadyNoticeRow);
+        $latestTransitionEvent = DB::table('outbox_messages')
+            ->where('scope_project_id', self::PROJECT_ID)
+            ->where('aggregate_type', 'design.comment')
+            ->where('aggregate_id', $commentId)
+            ->where('event_type', 'workflow.transition.committed')
+            ->get()
+            ->map(static fn (object $row): array => [
+                'event_id' => $row->event_id,
+                'event' => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR),
+            ])
+            ->first(static fn (array $row): bool => ($row['event']['source']['businessVersion'] ?? null) === 9);
+        self::assertNotNull($latestTransitionEvent);
+        self::assertSame($latestTransitionEvent['event_id'], $latestReadyNoticeRow->source_event_id);
         self::assertSame(
             [1, 2, 3],
             DB::table('design_comment_responses')->where('comment_id', $commentId)->orderBy('cycle_number')->pluck('cycle_number')->map(static fn (mixed $cycle): int => (int) $cycle)->all(),
@@ -3310,6 +3339,9 @@ final class DesignTransmittalTest extends TestCase
         $comments = \Mockery::mock(DesignCommentRepository::class);
         $comments->shouldReceive('findCommentForProject')->zeroOrMoreTimes()->andReturnUsing(
             static fn (string $scopedProjectId, string $scopedCommentId): ?array => $realComments->findCommentForProject($scopedProjectId, $scopedCommentId),
+        );
+        $comments->shouldReceive('isLatestTransitionEvent')->zeroOrMoreTimes()->andReturnUsing(
+            static fn (string $scopedProjectId, string $scopedCommentId, string $eventId): bool => $realComments->isLatestTransitionEvent($scopedProjectId, $scopedCommentId, $eventId),
         );
         $comments->shouldReceive('findCommentForUpdate')->zeroOrMoreTimes()->andReturnUsing(
             function (string $scopedProjectId, string $scopedCommentId) use ($realComments, &$revokedBeforeReceiptLookup): ?array {

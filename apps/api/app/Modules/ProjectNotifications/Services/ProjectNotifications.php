@@ -4,6 +4,7 @@ namespace App\Modules\ProjectNotifications\Services;
 
 use App\Models\User;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,7 +40,7 @@ final readonly class ProjectNotifications
         $resolver = $this->resolvers->forSource($sourceType);
         if ($resolver === null || ! Str::isUuid($eventId) || ! Str::isUuid($projectId)
             || ! Str::isUuid($recipientAccountId) || ! Str::isUuid($sourceId) || $businessVersion < 1
-            || $resolver->resolve($projectId, $sourceId, $businessVersion, $recipientAccountId) === null) {
+            || $this->resolveSource($resolver, $projectId, $sourceId, $businessVersion, $recipientAccountId, $eventId) === null) {
             return false;
         }
 
@@ -79,7 +80,14 @@ final readonly class ProjectNotifications
             ->where('recipient_customer_account_id', $account->id)
             ->orderByDesc('occurred_at')->orderByDesc('id')->cursor() as $row) {
             $resolver = $this->resolvers->forSource($row->source_type);
-            $notice = $resolver?->resolve($projectId, $row->source_record_id, (int) $row->source_business_version, $account->id);
+            $notice = $resolver === null ? null : $this->resolveSource(
+                $resolver,
+                $projectId,
+                $row->source_record_id,
+                (int) $row->source_business_version,
+                $account->id,
+                $row->source_event_id,
+            );
             if ($notice === null) {
                 continue;
             }
@@ -120,7 +128,14 @@ final readonly class ProjectNotifications
                 return ['status' => 'inaccessible'];
             }
             $resolver = $this->resolvers->forSource($row->source_type);
-            $notice = $resolver?->resolve($projectId, $row->source_record_id, (int) $row->source_business_version, $current->id);
+            $notice = $resolver === null ? null : $this->resolveSource(
+                $resolver,
+                $projectId,
+                $row->source_record_id,
+                (int) $row->source_business_version,
+                $current->id,
+                $row->source_event_id,
+            );
             if ($notice === null) {
                 return ['status' => 'inaccessible'];
             }
@@ -225,12 +240,32 @@ final readonly class ProjectNotifications
     private function resolveCurrentNotice(object $row, string $projectId, string $recipientAccountId): ?array
     {
         $resolver = $this->resolvers->forSource($row->source_type);
+        if ($resolver === null) {
+            return null;
+        }
 
-        return $resolver?->resolve(
+        return $this->resolveSource(
+            $resolver,
             $projectId,
             $row->source_record_id,
             (int) $row->source_business_version,
             $recipientAccountId,
+            $row->source_event_id,
         );
+    }
+
+    private function resolveSource(
+        object $resolver,
+        string $projectId,
+        string $sourceId,
+        int $businessVersion,
+        string $recipientAccountId,
+        string $sourceEventId,
+    ): ?array {
+        if ($resolver instanceof ProjectNotificationEventSourceResolver) {
+            return $resolver->resolveForEvent($projectId, $sourceId, $businessVersion, $recipientAccountId, $sourceEventId);
+        }
+
+        return $resolver->resolve($projectId, $sourceId, $businessVersion, $recipientAccountId);
     }
 }

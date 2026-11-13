@@ -32,6 +32,8 @@ interface DesignCommentRepository
     /** @return array<string, mixed>|null */
     public function findCommentForUpdate(string $projectId, string $commentId): ?array;
 
+    public function isLatestTransitionEvent(string $projectId, string $commentId, string $eventId): bool;
+
     /** @param list<string> $disciplines
      * @return list<array<string,mixed>>
      */

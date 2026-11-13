@@ -120,6 +120,18 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
         return $this->commentQuery($projectId, $commentId, true);
     }
 
+    public function isLatestTransitionEvent(string $projectId, string $commentId, string $eventId): bool
+    {
+        $latestEventId = DB::table('design_comment_history as history')
+            ->join('design_comments as comments', 'comments.id', '=', 'history.comment_id')
+            ->where('comments.project_id', $projectId)
+            ->where('history.comment_id', $commentId)
+            ->orderByDesc('history.sequence')
+            ->value('history.source_event_id');
+
+        return is_string($latestEventId) && hash_equals($latestEventId, $eventId);
+    }
+
     /** @return array<string,mixed>|null */
     private function commentQuery(string $projectId, string $commentId, bool $lock): ?array
     {
@@ -274,6 +286,7 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
         ];
         DB::table('design_comment_history')->insert([
             'id' => (string) Str::uuid(),
+            'source_event_id' => $eventId,
             'comment_id' => $record['id'],
             'sequence' => ((int) DB::table('design_comment_history')->where('comment_id', $record['id'])->max('sequence')) + 1,
             'transition' => $facts['history_transition'],
@@ -396,6 +409,7 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
 
         DB::table('design_comment_history')->insert([
             'id' => (string) Str::uuid(),
+            'source_event_id' => $eventId,
             'comment_id' => $record['id'],
             'sequence' => 1,
             'transition' => 'raised',
