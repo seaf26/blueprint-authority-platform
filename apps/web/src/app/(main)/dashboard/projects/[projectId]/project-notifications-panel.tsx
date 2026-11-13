@@ -8,6 +8,32 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered"; targetPath: string; readAt: string | null; occurredAt: string };
+type NotificationCategory = "Design" | "Contract" | "Payments" | "Tender";
+type NotificationFilter = "all" | NotificationCategory;
+type NotificationPreferences = { projectId: string; filter: NotificationFilter; hiddenCategories: NotificationCategory[] };
+
+const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = ["Design", "Contract", "Payments", "Tender"];
+const NOTICE_CATEGORY: Record<Notice["code"], NotificationCategory> = {
+  "design-transmittal-review-assigned": "Design",
+  "design-concept-approved": "Design",
+  "design-concept-returned-for-revision": "Design",
+  "design-revision-ceo-approved": "Design",
+  "design-revision-ceo-rejected": "Design",
+  "design-comment-assigned": "Design",
+  "design-comment-ready-for-review": "Design",
+  "design-comment-returned": "Design",
+  "contract-programme-approved": "Contract",
+  "contract-programme-returned": "Contract",
+  "payment-ipc-quantity-reviewed": "Payments",
+  "payment-ipc-re-certified": "Payments",
+  "payment-ipc-returned-to-qs": "Payments",
+  "payment-ipc-owner-dispute-reviewed": "Payments",
+  "payment-ipc-owner-instruction-recorded": "Payments",
+  "tender-bid-deadline-extended": "Tender",
+  "tender-addendum-issued": "Tender",
+  "tender-clarification-answered": "Tender",
+};
+
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
@@ -35,6 +61,13 @@ type Copy = {
   markAllNotificationsRead: string;
   notificationsUpdating: string;
   notificationReadFailed: string;
+  notificationCategoryFilter: string;
+  allNotificationCategories: string;
+  notificationCategory: Record<NotificationCategory, string>;
+  hideNotificationCategory: string;
+  unreadNotificationCount: string;
+  notificationPreferenceScope: string;
+  noVisibleNotifications: string;
 };
 
 const UUID_BODY = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -85,6 +118,40 @@ function csrfToken(): string | null {
   try { return decodeURIComponent(value); } catch { return null; }
 }
 
+function notificationPreferencesKey(projectId: string) {
+  return `blueprint:project-notifications:v1:${projectId}`;
+}
+
+function readNotificationPreferences(projectId: string): NotificationPreferences {
+  const defaults: NotificationPreferences = { projectId, filter: "all", hiddenCategories: [] };
+  try {
+    const raw = window.localStorage.getItem(notificationPreferencesKey(projectId));
+    if (!raw) return defaults;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return defaults;
+    const stored = parsed as { filter?: unknown; hiddenCategories?: unknown };
+    const filter = stored.filter === "all" || NOTIFICATION_CATEGORIES.includes(stored.filter as NotificationCategory)
+      ? stored.filter as NotificationFilter
+      : "all";
+    const storedHiddenCategories = Array.isArray(stored.hiddenCategories) ? stored.hiddenCategories : [];
+    const hiddenCategories = NOTIFICATION_CATEGORIES.filter((category) => storedHiddenCategories.includes(category));
+    return { projectId, filter, hiddenCategories };
+  } catch {
+    return defaults;
+  }
+}
+
+function persistNotificationPreferences(preferences: NotificationPreferences) {
+  try {
+    window.localStorage.setItem(notificationPreferencesKey(preferences.projectId), JSON.stringify({
+      filter: preferences.filter,
+      hiddenCategories: preferences.hiddenCategories,
+    }));
+  } catch {
+    // Preferences are optional; storage failures must not interrupt the inbox.
+  }
+}
+
 export function ProjectNotificationsPanel({
   projectId,
   locale,
@@ -104,6 +171,7 @@ export function ProjectNotificationsPanel({
 }) {
   const router = useRouter();
   const [items, setItems] = useState(() => allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code)));
+  const [preferences, setPreferences] = useState<NotificationPreferences>({ projectId: "", filter: "all", hiddenCategories: [] });
   const revokedRef = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -111,6 +179,14 @@ export function ProjectNotificationsPanel({
   useEffect(() => {
     if (!revokedRef.current) setItems(allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code)));
   }, [allowedCodes, initialItems]);
+
+  useEffect(() => {
+    setPreferences(readNotificationPreferences(projectId));
+  }, [projectId]);
+
+  useEffect(() => {
+    if (preferences.projectId === projectId) persistNotificationPreferences(preferences);
+  }, [preferences, projectId]);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -165,10 +241,24 @@ export function ProjectNotificationsPanel({
     }
   };
 
+  const currentPreferences = preferences.projectId === projectId
+    ? preferences
+    : { projectId, filter: "all" as const, hiddenCategories: [] as NotificationCategory[] };
   const unreadCount = items.filter((item) => item.readAt === null).length;
+  const visibleItems = items.filter((item) => {
+    const category = NOTICE_CATEGORY[item.code];
+    return !currentPreferences.hiddenCategories.includes(category) &&
+      (currentPreferences.filter === "all" || currentPreferences.filter === category);
+  });
+
+  const updatePreferences = (update: (current: NotificationPreferences) => NotificationPreferences) => {
+    setPreferences((current) => update(current.projectId === projectId
+      ? current
+      : { projectId, filter: "all", hiddenCategories: [] }));
+  };
 
   return (
-    <Card>
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -185,9 +275,49 @@ export function ProjectNotificationsPanel({
       <CardContent aria-busy={pending !== null}>
         {pending !== null ? <p className="sr-only" role="status">{copy.notificationsUpdating}</p> : null}
         {failed ? <p className="mb-3 text-destructive text-sm" role="alert">{copy.notificationReadFailed}</p> : null}
-        {status === "ready" && items.length > 0 ? (
+        {status === "ready" ? (
+          <div className="mb-4 space-y-3">
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="grid gap-1 text-sm">
+                <span>{copy.notificationCategoryFilter}</span>
+                <select
+                  className="h-9 rounded-md border bg-background px-3 text-start"
+                  value={currentPreferences.filter}
+                  onChange={(event) => updatePreferences((current) => ({ ...current, filter: event.target.value as NotificationFilter }))}
+                >
+                  <option value="all">{copy.allNotificationCategories}</option>
+                  {NOTIFICATION_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>{copy.notificationCategory[category]}</option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                <legend className="mb-1">{copy.hideNotificationCategory}</legend>
+                {NOTIFICATION_CATEGORIES.map((category) => (
+                  <label key={category} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={currentPreferences.hiddenCategories.includes(category)}
+                      onChange={(event) => updatePreferences((current) => ({
+                        ...current,
+                        hiddenCategories: event.target.checked
+                          ? [...current.hiddenCategories, category]
+                          : current.hiddenCategories.filter((hidden) => hidden !== category),
+                      }))}
+                    />
+                    {copy.notificationCategory[category]}
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+            <p className="text-muted-foreground text-xs" role="status">
+              {copy.unreadNotificationCount.replace("{count}", new Intl.NumberFormat(locale).format(unreadCount))} {copy.notificationPreferenceScope}
+            </p>
+          </div>
+        ) : null}
+        {status === "ready" && visibleItems.length > 0 ? (
           <ul className="space-y-3">
-            {items.map((notice) => (
+            {visibleItems.map((notice) => (
               <li key={notice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <Link className="text-primary underline-offset-4 hover:underline" href={`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notice.id)}/open`}>
@@ -223,7 +353,7 @@ export function ProjectNotificationsPanel({
             ))}
           </ul>
         ) : status === "ready" ? (
-          <p className="text-muted-foreground text-sm" role="status">{copy.noNotifications}</p>
+          <p className="text-muted-foreground text-sm" role="status">{items.length === 0 ? copy.noNotifications : copy.noVisibleNotifications}</p>
         ) : (
           <p className="text-muted-foreground text-sm" role="status">{copy.notificationsUnavailable}</p>
         )}

@@ -178,3 +178,46 @@ test("Contract programme notification inbox can mark all read in English and Ara
   assert.match(copySource, /markAllRead: "Mark all read"/);
   assert.match(copySource, /markAllRead: "تعليم الكل كمقروء"/);
 });
+
+test("project notification category preferences are local, scoped, bilingual, and presentation-only", async () => {
+  const [panelSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(locale, "utf8")]);
+  for (const [code, category] of [
+    ["design-transmittal-review-assigned", "Design"],
+    ["design-concept-approved", "Design"],
+    ["design-concept-returned-for-revision", "Design"],
+    ["design-revision-ceo-approved", "Design"],
+    ["design-revision-ceo-rejected", "Design"],
+    ["design-comment-assigned", "Design"],
+    ["design-comment-ready-for-review", "Design"],
+    ["design-comment-returned", "Design"],
+    ["contract-programme-approved", "Contract"],
+    ["contract-programme-returned", "Contract"],
+    ["payment-ipc-quantity-reviewed", "Payments"],
+    ["payment-ipc-re-certified", "Payments"],
+    ["payment-ipc-returned-to-qs", "Payments"],
+    ["payment-ipc-owner-dispute-reviewed", "Payments"],
+    ["payment-ipc-owner-instruction-recorded", "Payments"],
+    ["tender-bid-deadline-extended", "Tender"],
+    ["tender-addendum-issued", "Tender"],
+    ["tender-clarification-answered", "Tender"],
+  ]) assert.match(panelSource, new RegExp(`"${code}": "${category}"`));
+  assert.match(panelSource, /blueprint:project-notifications:v1:\$\{projectId\}/);
+  assert.match(panelSource, /localStorage\.getItem\(notificationPreferencesKey\(projectId\)\)/);
+  assert.match(panelSource, /localStorage\.setItem\(notificationPreferencesKey\(preferences\.projectId\)/);
+  assert.match(panelSource, /catch \{\s*return defaults;/);
+  assert.match(panelSource, /catch \{\s*\/\/ Preferences are optional; storage failures must not interrupt the inbox\./);
+  assert.match(panelSource, /filter: "all", hiddenCategories: \[\]/);
+  assert.match(panelSource, /!currentPreferences\.hiddenCategories\.includes\(category\)/);
+  assert.match(panelSource, /currentPreferences\.filter === "all" \|\| currentPreferences\.filter === category/);
+  assert.match(panelSource, /const updatePreferences = \(update: \(current: NotificationPreferences\)/);
+  const preferenceUpdater = panelSource.match(/const updatePreferences = \(update: \(current: NotificationPreferences\)[\s\S]*?\n  };/)?.[0] ?? "";
+  assert.doesNotMatch(preferenceUpdater, /fetch\(|markRead\(|router\.refresh\(\)/);
+  assert.match(panelSource, /const unreadCount = items\.filter/);
+  assert.match(panelSource, /visibleItems\.length > 0/);
+  assert.match(localeSource, /notificationCategoryFilter: "Filter by category"/);
+  assert.match(localeSource, /notificationCategoryFilter: "التصفية حسب الفئة"/);
+  assert.match(localeSource, /noVisibleNotifications: "No notifications match the selected category and visibility settings\."/);
+  assert.match(localeSource, /noVisibleNotifications: "لا توجد إشعارات تطابق الفئة وإعدادات الظهور المحددة\."/);
+  assert.match(localeSource, /notificationPreferenceScope: "Mark all read applies to every project notice/);
+  assert.match(localeSource, /notificationPreferenceScope: "يشمل إجراء تعليم الكل كمقروء جميع إشعارات المشروع/);
+});
