@@ -2063,6 +2063,13 @@ final class DesignTransmittalTest extends TestCase
         ]);
         $this->assertDatabaseCount('project_notifications', 1);
 
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000023',
+            self::OWNER_REVIEWER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-technical-reviewer',
+            ['project.read'],
+        );
         Passport::actingAs($this->ownerDocumentController);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/review-queue')->assertForbidden();
         Passport::actingAs($this->ownerReviewer);
@@ -2103,6 +2110,22 @@ final class DesignTransmittalTest extends TestCase
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
             ->assertOk()->assertJsonPath('data.status', 'read')->assertJsonPath('data.changedCount', 1);
         self::assertNotNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        DB::table('project_notifications')->where('id', $noticeId)->update(['read_at' => null]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000023')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        $this->assertDatabaseHas('scoped_access_grants', [
+            'id' => '95000000-0000-0000-0000-000000000021',
+            'status' => 'active',
+        ]);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertNotFound();
+        self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000023')->update([
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
         $this->postJson('/api/v1/projects/75000000-0000-0000-0000-000000000002/notifications/'.$noticeId.'/commands:read', [])
             ->assertNotFound();
         $this->postJson('/api/v1/projects/75000000-0000-0000-0000-000000000002/notifications/commands:read-all', [])

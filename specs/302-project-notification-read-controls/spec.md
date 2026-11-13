@@ -12,7 +12,7 @@
 ## Acceptance
 
 1. A recipient may mark only their own current, source-resolved project notification as read. Revalidate active account, exact project, current source version, current Design reviewer grant, and assignment inside the write transaction. Repeating the command is safe.
-2. Mark-all affects only currently visible, unread rows for the current recipient and project. Stale or revoked-source rows remain inaccessible and do not gain any visibility from being marked read.
+2. Mark-all affects only currently visible, unread rows for the current recipient and project. Recheck current `project.read` authority inside the write transaction before querying or mutating notification rows. Stale or revoked-source rows remain inaccessible and do not gain any visibility from being marked read.
 3. Reads are explicit POST commands with same-origin and CSRF checks at the web boundary. GET list/open stay side-effect free.
 4. The Design review inbox has localized per-item and mark-all controls, preserves safe internal notification targets, and reports mutation failures without optimistic loss of server state.
 5. OpenAPI, route inventory, API regression sources, and Web regression sources describe the same commands.

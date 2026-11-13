@@ -199,6 +199,9 @@ final readonly class ProjectNotifications
             if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
                 return ['status' => 'inaccessible'];
             }
+            if (! $this->authority->canReadProject($user, $projectId)) {
+                return ['status' => 'inaccessible'];
+            }
 
             $changedCount = 0;
             $afterId = null;
