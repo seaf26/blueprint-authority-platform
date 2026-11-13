@@ -59,6 +59,16 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /\{correctionId \? <div/);
   assert.match(workspaceSource, /correctionCandidates\.length > 0 && !correctionId/);
   assert.match(workspaceSource, /if \(kind === "weekly"\) \{\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);\s*setActualDrafts\(actualDraftsFor\(workspace\)\);\s*\}/);
+  assert.match(workspaceSource, /const weeklyCommandIds = useRef<Partial<Record<"report" \| "correction", \{ payload: string; id: string \}>>>\(\{\}\)/);
+  const weeklySubmitSource = workspaceSource.slice(workspaceSource.indexOf("async function submitWeekly("), workspaceSource.indexOf("function updateActualDraft("));
+  assert.match(weeklySubmitSource, /const identity = correctionId \? "correction" : "report"/);
+  assert.match(weeklySubmitSource, /const payload = JSON\.stringify\(body\)[\s\S]*previous\?\.payload === payload \? previous\.id : crypto\.randomUUID\(\)/);
+  assert.match(weeklySubmitSource, /await command\("weekly", body, undefined, commandId\)/);
+  assert.match(workspaceSource, /weeklyCommandIds\.current = \{\};\s*clearDirty\("programme:weekly"\)/);
+  assert.match(workspaceSource, /function updateActualDraft\(index: number, changes: Partial<ActualDraft>\) \{\s*weeklyCommandIds\.current = \{\};/);
+  assert.match(workspaceSource, /onChange=\{\(event\) => \{ weeklyCommandIds\.current = \{\}; markDirty\("programme:weekly"\); setWeekEnding/);
+  assert.match(workspaceSource, /onChange=\{\(event\) => \{ weeklyCommandIds\.current = \{\}; markDirty\("programme:weekly"\); setCorrectionId/);
+  assert.match(workspaceSource, /onChange=\{\(event\) => \{ weeklyCommandIds\.current = \{\}; markDirty\("programme:weekly"\); setCorrectionReason/);
   assert.match(workspaceSource, /const actuals = selected\.map\(\(actual\) => \(\{[\s\S]*percent_complete: Number\(actual\.percent_complete\)/);
   assert.doesNotMatch(workspaceSource, /actualJson|weekly-actuals/);
   assert.match(copySource, /includeActivity: "Include this activity in the report"/);

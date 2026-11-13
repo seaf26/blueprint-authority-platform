@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -79,6 +79,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   const [actualDrafts, setActualDrafts] = useState<ActualDraft[]>(() => actualDraftsFor(initial));
   const [correctionId, setCorrectionId] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
+  const weeklyCommandIds = useRef<Partial<Record<"report" | "correction", { payload: string; id: string }>>>({});
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -109,14 +110,14 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
     }
   }
 
-  async function command(kind: "draft" | "submit" | "review" | "weekly", body: Record<string, unknown>, targetProgrammeId?: string) {
+  async function command(kind: "draft" | "submit" | "review" | "weekly", body: Record<string, unknown>, targetProgrammeId?: string, commandId = crypto.randomUUID()) {
     const csrf = csrfToken();
     if (!csrf) { setMessage(copy.failed); return; }
     setWorking(true); setMessage("");
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme/command`, {
         method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({ commandId: crypto.randomUUID(), kind, ...(targetProgrammeId ? { programmeId: targetProgrammeId } : {}), body }),
+        body: JSON.stringify({ commandId, kind, ...(targetProgrammeId ? { programmeId: targetProgrammeId } : {}), body }),
       });
       const result = await response.json();
       if (!response.ok) { setMessage(response.status === 409 ? copy.conflict : response.status === 403 ? copy.unavailableAction : copy.failed); return; }
@@ -129,6 +130,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
         setReviewDecision("approve");
       }
       if (kind === "weekly") {
+        weeklyCommandIds.current = {};
         clearDirty("programme:weekly");
         setWeekEnding("");
         setCorrectionId("");
@@ -233,10 +235,17 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
       actual_end: actual.actual_end || null,
     }));
     if (correctionId && !correctionReason.trim()) { setMessage(copy.correctionReasonRequired); return; }
-    await command("weekly", { expected_contract_business_version: workspace.contract_business_version, week_ending: weekEnding, actuals, correction_of_report_id: correctionId || null, correction_reason: correctionReason || null });
+    const body = { expected_contract_business_version: workspace.contract_business_version, week_ending: weekEnding, actuals, correction_of_report_id: correctionId || null, correction_reason: correctionReason || null };
+    const identity = correctionId ? "correction" : "report";
+    const payload = JSON.stringify(body);
+    const previous = weeklyCommandIds.current[identity];
+    const commandId = previous?.payload === payload ? previous.id : crypto.randomUUID();
+    weeklyCommandIds.current[identity] = { payload, id: commandId };
+    await command("weekly", body, undefined, commandId);
   }
 
   function updateActualDraft(index: number, changes: Partial<ActualDraft>) {
+    weeklyCommandIds.current = {};
     markDirty("programme:weekly");
     setActualDrafts((rows) => rows.map((actual, row) => row === index ? { ...actual, ...changes } : actual));
   }
@@ -371,7 +380,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
       </form></CardContent></Card> : null}
 
       {workspace.capabilities.can_report && workspace.programme_status === "BaselineLocked" ? <Card><CardHeader><CardTitle>{copy.progressTitle}</CardTitle><CardDescription>{copy.baseline}: <bdi dir="ltr">{baselineVersion ? `v${baselineVersion}` : "—"}</bdi></CardDescription></CardHeader><CardContent className="space-y-4"><form onSubmit={submitWeekly} className="space-y-4">
-        <div className="space-y-2"><Label htmlFor="week-ending">{copy.weekEnding}</Label><Input id="week-ending" type="date" required value={weekEnding} onChange={(event) => { markDirty("programme:weekly"); setWeekEnding(event.target.value); setCorrectionId(""); setCorrectionReason(""); }} /></div>
+        <div className="space-y-2"><Label htmlFor="week-ending">{copy.weekEnding}</Label><Input id="week-ending" type="date" required value={weekEnding} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setWeekEnding(event.target.value); setCorrectionId(""); setCorrectionReason(""); }} /></div>
         {baselineRevision ? <fieldset className="space-y-3"><legend className="text-sm font-medium">{copy.actuals}</legend>{baselineRevision.activities.map((activity, index) => {
           const actual = actualDrafts[index];
           if (!actual || actual.activity_id !== activity.activity_id) return null;
@@ -386,8 +395,8 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
             </div> : null}
           </fieldset>;
         })}</fieldset> : <p className="text-sm text-muted-foreground">{copy.noBaselineActivities}</p>}
-        <div className="space-y-2"><Label htmlFor="correction-id">{copy.correctionOf}</Label><select id="correction-id" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" dir="ltr" value={correctionId} onChange={(event) => { markDirty("programme:weekly"); setCorrectionId(event.target.value); if (!event.target.value) setCorrectionReason(""); }}><option value="">{copy.newReport}</option>{correctionCandidates.map((report) => <option key={report.report_id} value={report.report_id}>{report.week_ending} · {formatDateTime(report.recorded_at)} · {report.report_id.slice(0, 8)}</option>)}</select>{correctionCandidates.length > 0 ? <p className="text-xs text-muted-foreground">{copy.chooseCorrection}</p> : null}</div>
-        {correctionId ? <div className="space-y-2"><Label htmlFor="correction-reason">{copy.correctionReason}</Label><Input id="correction-reason" dir="auto" value={correctionReason} onChange={(event) => { markDirty("programme:weekly"); setCorrectionReason(event.target.value); }} required /></div> : null}
+        <div className="space-y-2"><Label htmlFor="correction-id">{copy.correctionOf}</Label><select id="correction-id" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" dir="ltr" value={correctionId} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setCorrectionId(event.target.value); if (!event.target.value) setCorrectionReason(""); }}><option value="">{copy.newReport}</option>{correctionCandidates.map((report) => <option key={report.report_id} value={report.report_id}>{report.week_ending} · {formatDateTime(report.recorded_at)} · {report.report_id.slice(0, 8)}</option>)}</select>{correctionCandidates.length > 0 ? <p className="text-xs text-muted-foreground">{copy.chooseCorrection}</p> : null}</div>
+        {correctionId ? <div className="space-y-2"><Label htmlFor="correction-reason">{copy.correctionReason}</Label><Input id="correction-reason" dir="auto" value={correctionReason} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setCorrectionReason(event.target.value); }} required /></div> : null}
         <Button type="submit" disabled={working || !baselineRevision || baselineRevision.activities.length === 0}>{working ? copy.working : copy.report}</Button>
       </form>{baselineRevision ? <div className="rounded-lg border p-4"><h3 className="font-medium">{copy.baseline} · {copy.version} {baselineRevision.business_version}</h3><ul className="mt-2 space-y-1 text-sm">{baselineRevision.activities.map((activity) => <li key={activity.activity_id}><bdi dir="auto">{activity.activity_id}</bdi> · <bdi dir="ltr">{activity.planned_start} → {activity.planned_end}</bdi></li>)}</ul></div> : null}</CardContent></Card> : null}
 
