@@ -42,7 +42,7 @@ final readonly class DesignConceptDecisionNoticeResolver implements ProjectNotif
             'code' => $decision['decision'] === 'approved'
                 ? 'design-concept-approved'
                 : 'design-concept-returned-for-revision',
-            'targetPath' => '/dashboard/projects/'.rawurlencode($projectId).'#design-concept-approvals',
+            'targetPath' => '/dashboard/projects/'.rawurlencode($projectId).'/design#design-concept-approvals',
         ];
     }
 }

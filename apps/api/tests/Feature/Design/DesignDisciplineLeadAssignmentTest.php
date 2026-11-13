@@ -333,7 +333,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         Passport::actingAs($submitter);
         $notifications = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
             ->assertJsonPath('data.items.0.code', 'design-concept-approved')
-            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design#design-concept-approvals')
             ->assertJsonPath('data.items.0.readAt', null)
             ->assertJsonMissingPath('data.items.0.fileVersionId');
         $notificationId = $notifications->json('data.items.0.id');
@@ -412,7 +412,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         Passport::actingAs($submitter);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
             ->assertJsonPath('data.items.0.code', 'design-concept-returned-for-revision')
-            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals');
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design#design-concept-approvals');
     }
 
     public function test_concept_decision_commits_without_a_notice_when_submitter_authority_is_revoked(): void

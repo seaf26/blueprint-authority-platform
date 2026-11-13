@@ -3933,7 +3933,7 @@ test("project notification projection accepts fixed module codes and safe same-p
         items: [{
           id: notificationId,
           code: "design-concept-approved",
-          targetPath: `/dashboard/projects/${projectId}#design-concept-approvals`,
+          targetPath: `/dashboard/projects/${projectId}/design#design-concept-approvals`,
           readAt: null,
           occurredAt: "2026-11-12T10:00:00Z",
         }],
@@ -3944,11 +3944,26 @@ test("project notification projection accepts fixed module codes and safe same-p
     items: [{
       id: notificationId,
       code: "design-concept-approved",
-      targetPath: `/dashboard/projects/${projectId}#design-concept-approvals`,
+      targetPath: `/dashboard/projects/${projectId}/design#design-concept-approvals`,
       readAt: null,
       occurredAt: "2026-11-12T10:00:00Z",
     }],
   });
+  for (const code of ["design-concept-approved", "design-concept-returned-for-revision"]) {
+    for (const targetPath of [
+      `/dashboard/projects/${projectId}#design-concept-approvals`,
+      `/dashboard/projects/00000000-0000-0000-0000-000000000099/design#design-concept-approvals`,
+      `/dashboard/projects/not-a-uuid/design#design-concept-approvals`,
+      `/dashboard/projects/${projectId}/design?next=/dashboard/site#design-concept-approvals`,
+    ]) {
+      assert.deepEqual(await loadProjectNotifications("opaque-session", {
+        ...base,
+        requestNotifications: async () => projectsResponse(200, {
+          data: { projectId, items: [{ id: notificationId, code, targetPath, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+        }),
+      }, projectId), { status: "unavailable" });
+    }
+  }
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

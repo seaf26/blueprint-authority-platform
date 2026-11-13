@@ -147,7 +147,7 @@ final class ProjectReadRuntimeTest extends TestCase
                 return ['status' => 'ready', 'items' => [[
                     'id' => '65000000-0000-0000-0000-000000000019',
                     'code' => 'design-concept-approved',
-                    'targetPath' => '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals',
+                    'targetPath' => '/dashboard/projects/'.self::PROJECT_ID.'/design#design-concept-approvals',
                     'readAt' => null,
                     'occurredAt' => '2026-11-13T10:00:00Z',
                 ]]];

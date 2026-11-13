@@ -5692,8 +5692,12 @@ function parseProjectNotificationsResponse(body, projectId) {
       && reviewTransmittalId !== null
       && UUID_PATTERN.test(reviewTransmittalId)
       && item.targetPath === `/dashboard/projects/${projectId}/design/review?transmittalId=${reviewTransmittalId}`;
+    const conceptTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design#design-concept-approvals$/i)
+      : null;
     const conceptTarget = ["design-concept-approved", "design-concept-returned-for-revision"].includes(item?.code)
-      && item.targetPath === `/dashboard/projects/${projectId}#design-concept-approvals`;
+      && conceptTargetParts?.[1] === projectId
+      && conceptTargetParts[0] === item.targetPath;
     const commentTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design\/comments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;

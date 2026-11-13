@@ -71,6 +71,9 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(panelSource, /router\.refresh\(\)/);
   assert.match(bffSource, /design-concept-approved/);
   assert.match(bffSource, /design-concept-returned-for-revision/);
+  assert.match(bffSource, /item\.targetPath\.match\(\/\^\\\/dashboard\\\/projects\\\/\(\[0-9a-f\]\{8\}.*\\\/design#design-concept-approvals\$\/i\)/);
+  assert.match(bffSource, /conceptTargetParts\?\.\[1\] === projectId/);
+  assert.match(bffSource, /conceptTargetParts\[0\] === item\.targetPath/);
   assert.match(bffSource, /tender-bid-deadline-extended/);
   assert.match(bffSource, /tender-addendum-issued/);
   assert.match(bffSource, /tender-clarification-answered/);

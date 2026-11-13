@@ -13,7 +13,7 @@
 
 1. A committed `approved` or `revise` decision emits one persistent notification in the same transaction as its immutable decision, audit, and outbox transition, keyed by the exact transition event ID.
 2. The source resolver binds the exact project, concept submission, business version, decision, and FileVersion, and only the active original submitting account may see it while current Architectural Design read authority remains.
-3. A stale version, altered decision/source tuple, wrong recipient, revoked grant, or expired appointment suppresses list/open visibility. The notification contains only a fixed code and same-project Design anchor; no reason, authored text, or file data is exposed.
+3. A stale version, altered decision/source tuple, wrong recipient, revoked grant, or expired appointment suppresses list/open visibility. The notification contains only a fixed code and the exact same-project target `/dashboard/projects/{projectId}/design#design-concept-approvals`; no reason, authored text, or file data is exposed. List and open adapters reject malformed or different project IDs and every other target path for these notice codes.
 4. The Design workspace displays approved/returned notices with English and Arabic copy and lets the recipient open the exact concept history anchor.
 5. Existing transmittal assignment notices and project notification read commands remain compatible; OpenAPI and typed Web parsing accept only the new fixed codes and targets.
 
