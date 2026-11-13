@@ -3,12 +3,25 @@
 namespace Tests\Feature\Site;
 
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class ContractorDrawingSeriesMigrationTest extends TestCase
 {
     use DatabaseMigrations;
+
+    protected function tearDown(): void
+    {
+        try {
+            parent::tearDown();
+        } finally {
+            // DatabaseMigrations rolls its schema back after this test. Force
+            // later RefreshDatabase tests to rebuild instead of trusting the
+            // stale process-wide migrated flag.
+            RefreshDatabaseState::$migrated = false;
+        }
+    }
 
     public function test_series_migration_backfills_duplicate_legacy_drawing_numbers_as_one_ordered_series(): void
     {
