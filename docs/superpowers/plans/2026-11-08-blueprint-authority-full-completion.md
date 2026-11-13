@@ -1,5 +1,16 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — Contractor IPC history read fixture
+
+The Contractor claim-history regression was returning 404 because its shared
+synthetic lifecycle fixture created the awarded Contractor account but omitted
+the required contract-scoped `contract.read` grant. Added that grant for the
+fixture's Contractor Site Manager, limited to the exact project and contract,
+Contracts phase, and active contract records. The endpoint's authorization and
+redaction behavior are unchanged. PHP syntax and `git diff --check` passed;
+the lifecycle tests remain deferred to the agreed bulk pass. Commit `e9710fc`
+is pushed to `github/dev`; `tmp/` remains untouched.
+
 ## Coding checkpoint — 2026-11-13 — Payments account-reader seam
 
 The previous API report showed Payments tests attempting to mock the final
