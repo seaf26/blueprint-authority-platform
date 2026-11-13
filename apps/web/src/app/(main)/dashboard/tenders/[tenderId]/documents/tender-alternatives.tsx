@@ -27,7 +27,7 @@ function csrfToken() {
 }
 
 export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZone, mode, alternativesAllowed = false,
-  configurationVersion, alternativeMinimumAssessments, alternativeDecisionAuthorityConfigured = false }: Props) {
+  configurationVersion }: Props) {
   const copy = dashboardMessages[locale].tenderAlternatives;
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [list, setList] = useState<TenderAlternativeList | null>(null);
@@ -112,9 +112,6 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
     const finalReason = finalReasonById[item.alternativeId] ?? "";
     const reviewDecision = decisionById[item.alternativeId] ?? "compliant";
     const finalDecision = finalDecisionById[item.alternativeId] ?? "admissible";
-    const canDecide = item.referral !== null && alternativeDecisionAuthorityConfigured && alternativeMinimumAssessments !== null &&
-      alternativeMinimumAssessments !== undefined && item.assessments.length >= alternativeMinimumAssessments &&
-      configurationVersion !== undefined && item.referral.configurationVersion === configurationVersion;
     const statusLabels: Record<TenderAlternative["status"], string> = {
       draft: copy.statusDraft,
       submitted: copy.statusSubmitted,
@@ -146,11 +143,11 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
           <Button disabled={busy || item.evidence.length === 0} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:submit`, versionedPayload)}>{copy.submit}</Button>
         </div> : null}
         {item.referral ? <p className="text-sm">{copy.referred} · {copy.configurationVersion} <bdi dir="ltr">{item.referral.configurationVersion}</bdi> · {formatProjectDateTime(item.referral.requestedAt, locale, timeZone)}</p> : null}
-        {mode === "review" && !item.referral && configurationVersion ? <Button variant="outline" disabled={busy} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:request-committee-review`, { ...versionedPayload, expected_configuration_version: configurationVersion })}>{copy.refer}</Button> : null}
+        {mode === "review" && item.permissions.canRefer && configurationVersion ? <Button variant="outline" disabled={busy} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:request-committee-review`, { ...versionedPayload, expected_configuration_version: configurationVersion })}>{copy.refer}</Button> : null}
         {item.assessments.length ? <section className="space-y-2"><h3 className="text-sm font-medium">{copy.assessmentHistory}</h3>{item.assessments.map((assessment) => <article key={assessment.assessmentVersion} className="rounded-md border p-3 text-sm">
           <p>{copy.assessmentVersion} <bdi dir="ltr">{assessment.assessmentVersion}</bdi> · {roleLabels[assessment.assessorRole] ?? copy.otherReviewerRole} · {assessment.decision === "compliant" ? copy.compliant : copy.nonCompliant}</p><p className="mt-1" dir="auto">{assessment.reason}</p><p className="mt-1 text-xs text-muted-foreground">{formatProjectDateTime(assessment.recordedAt, locale, timeZone)}</p>
         </article>)}</section> : <p className="text-sm text-muted-foreground">{copy.noAssessments}</p>}
-        {mode === "review" && item.referral && !item.decision ? <div className="grid max-w-2xl gap-2 rounded-md border p-3">
+        {mode === "review" && item.permissions.canAssess && !item.decision ? <div className="grid max-w-2xl gap-2 rounded-md border p-3">
           <Label htmlFor={`assessment-${item.alternativeId}`}>{copy.assessment}</Label>
           <select id={`assessment-${item.alternativeId}`} className="bg-background h-10 rounded-md border px-3" value={reviewDecision} disabled={busy} onChange={(event) => { markDirty(assessmentDraftKey(item.alternativeId)); setDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }}>
             <option value="compliant">{copy.compliant}</option><option value="non_compliant">{copy.nonCompliant}</option>
@@ -162,21 +159,22 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
             setDecisionById((current) => ({ ...current, [item.alternativeId]: "compliant" }));
             clearDirty(assessmentDraftKey(item.alternativeId));
           } })}>{copy.recordAssessment}</Button>
-            {canDecide ? <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_auto]">
-              <Label className="grid gap-2 text-sm sm:col-span-2" htmlFor={`final-reason-${item.alternativeId}`}>{copy.finalDecisionReason}
-                <textarea id={`final-reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
-              </Label>
-              <select aria-label={copy.finalDecision} className="bg-background h-10 rounded-md border px-3" value={finalDecision} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value as "admissible" | "not_admissible" })); }}>
-                <option value="admissible">{copy.admissible}</option><option value="not_admissible">{copy.notAdmissible}</option>
-              </select>
-              <Button disabled={busy || !finalReason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:decide`, { ...versionedPayload, expected_configuration_version: configurationVersion, decision: finalDecision, reason: finalReason.trim() }).then((saved) => { if (saved) {
-                setFinalReasonById((current) => ({ ...current, [item.alternativeId]: "" }));
-                setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: "admissible" }));
-                clearDirty(finalDecisionDraftKey(item.alternativeId));
-              } })}>{copy.recordFinalDecision}</Button>
-            </div> : null}</div>
-          {canDecide ? null : <p className="text-xs text-muted-foreground">{copy.decisionGate}</p>}
+          </div>
         </div> : null}
+        {mode === "review" && item.permissions.canDecide && !item.decision ? <div className="grid max-w-2xl gap-2 rounded-md border p-3 sm:grid-cols-[minmax(12rem,1fr)_auto]">
+          <Label className="grid gap-2 text-sm sm:col-span-2" htmlFor={`final-reason-${item.alternativeId}`}>{copy.finalDecisionReason}
+            <textarea id={`final-reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
+          </Label>
+          <select aria-label={copy.finalDecision} className="bg-background h-10 rounded-md border px-3" value={finalDecision} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value as "admissible" | "not_admissible" })); }}>
+            <option value="admissible">{copy.admissible}</option><option value="not_admissible">{copy.notAdmissible}</option>
+          </select>
+          <Button disabled={busy || !finalReason.trim() || configurationVersion === undefined} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:decide`, { ...versionedPayload, expected_configuration_version: configurationVersion, decision: finalDecision, reason: finalReason.trim() }).then((saved) => { if (saved) {
+            setFinalReasonById((current) => ({ ...current, [item.alternativeId]: "" }));
+            setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: "admissible" }));
+            clearDirty(finalDecisionDraftKey(item.alternativeId));
+          } })}>{copy.recordFinalDecision}</Button>
+        </div> : null}
+        {mode === "review" && item.referral && !item.decision && (item.permissions.canAssess || item.permissions.canDecide) && !item.permissions.canDecide ? <p className="text-xs text-muted-foreground">{copy.decisionGate}</p> : null}
         {item.decision ? <div className="rounded-md border p-3 text-sm"><p className="font-medium">{copy.finalDecision}: {item.decision.decision === "admissible" ? copy.admissible : copy.notAdmissible}</p><p className="mt-1" dir="auto">{item.decision.reason}</p><p className="mt-1 text-xs text-muted-foreground">{formatProjectDateTime(item.decision.decidedAt, locale, timeZone)}</p>{item.decision.eligibleForFutureRecommendation ? <p className="mt-2">{copy.futureRecommendationCandidate}</p> : null}</div> : null}
       </CardContent>
     </Card>;

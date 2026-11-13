@@ -693,6 +693,7 @@ export type TenderAlternative = {
   referral: null | { configurationVersion: number; requestedAt: string };
   assessments: TenderAlternativeAssessment[];
   decision: null | { decision: "admissible" | "not_admissible"; reason: string; decidedAt: string; eligibleForFutureRecommendation: boolean };
+  permissions: { canRefer: boolean; canAssess: boolean; canDecide: boolean };
 };
 export type TenderAlternativeList = { tenderId: string; packageVersion: number; bidId: string; bidVersion: number; alternatives: TenderAlternative[] };
 export function loadTenderAlternatives(sessionHandle: string | null | undefined, dependencies: TenderCommandSessionDependencies & {

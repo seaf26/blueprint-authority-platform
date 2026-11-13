@@ -1730,7 +1730,7 @@ components:
       additionalProperties: false
     TenderAlternativeRead:
       type: object
-      required: [alternative_id, title, rationale, status, business_version, package_version, bid_version, evidence, referral, assessments, decision]
+      required: [alternative_id, title, rationale, status, business_version, package_version, bid_version, evidence, referral, assessments, decision, permissions]
       properties:
         alternative_id: { type: string, format: uuid }
         title: { type: string }
@@ -1743,6 +1743,14 @@ components:
         referral: { oneOf: [{ $ref: '#/components/schemas/TenderAlternativeReferralRead' }, { type: 'null' }] }
         assessments: { type: array, items: { $ref: '#/components/schemas/TenderAlternativeAssessmentRead' } }
         decision: { oneOf: [{ $ref: '#/components/schemas/TenderAlternativeDecisionRead' }, { type: 'null' }] }
+        permissions:
+          type: object
+          required: [can_refer, can_assess, can_decide]
+          properties:
+            can_refer: { type: boolean }
+            can_assess: { type: boolean }
+            can_decide: { type: boolean }
+          additionalProperties: false
       additionalProperties: false
     TenderAlternativeListEnvelope:
       type: object

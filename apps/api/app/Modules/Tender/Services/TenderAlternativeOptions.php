@@ -196,6 +196,7 @@ final readonly class TenderAlternativeOptions
         if (in_array('Contractor', $actor->company->company_types, true) && (string) $bid->company_id === $actor->company_id
             && $this->roles($actor->id, 'tender.bid.submit', $scope, AppointmentRequirement::None, ['contractor-estimator']) !== []) {
             $role = 'contractor';
+            $configuration = null;
         } else {
             $configuration = $this->currentConfiguration($tenderId, (int) $package->business_version);
             $member = $configuration !== null && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists();
@@ -213,9 +214,29 @@ final readonly class TenderAlternativeOptions
         $rows = DB::table('tender_alternatives')->where('tender_package_id', $tenderId)->where('sealed_bid_id', $bidId)
             ->where('package_business_version', (int) $package->business_version)->where('bid_business_version', (int) $bid->business_version)
             ->orderBy('created_at')->orderBy('id')->get(['id']);
-        $alternatives = $rows->map(fn (object $row): array => $this->projection((string) $row->id, $role))->all();
-        if (in_array($role, ['committee-member', 'project-director'], true)) {
-            $alternatives = array_values(array_filter($alternatives, static fn (array $row): bool => $row['referral'] !== null));
+        $alternatives = $rows->map(function (object $row) use ($role, $actor, $configuration): array {
+            $alternative = $this->projection((string) $row->id, $role);
+            $status = $alternative['status'];
+            $referralMatches = $configuration !== null && $this->referralMatches((string) $row->id, $configuration);
+            $assessmentCount = $configuration === null ? 0 : DB::table('tender_alternative_assessments')->where('alternative_id', $row->id)->where('configuration_id', $configuration->id)->count();
+            $alreadyAssessed = $configuration !== null && DB::table('tender_alternative_assessments')->where('alternative_id', $row->id)
+                ->where('configuration_id', $configuration->id)->where('assessor_customer_account_id', $actor->id)->exists();
+            $alternative['permissions'] = [
+                'can_refer' => $role === 'project-director' && in_array($status, ['submitted', 'review_requested'], true) && ! $referralMatches,
+                'can_assess' => $role === 'committee-member' && $status === 'review_requested' && $referralMatches && ! $alreadyAssessed,
+                'can_decide' => $role === 'committee-member' && $status === 'review_requested' && $referralMatches
+                    && $configuration !== null && (string) $configuration->alternative_decision_authority_account_id === (string) $actor->id
+                    && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists()
+                    && $configuration->alternative_minimum_assessments !== null && $assessmentCount >= (int) $configuration->alternative_minimum_assessments,
+            ];
+            return $alternative;
+        })->all();
+        if ($role === 'committee-member') {
+            $currentConfigurationVersion = (int) ($configuration->business_version ?? 0);
+            $alternatives = array_values(array_filter($alternatives, static fn (array $row): bool =>
+                $row['referral'] !== null && $row['referral']['configuration_version'] === $currentConfigurationVersion));
+        } elseif ($role === 'project-director') {
+            $alternatives = array_values(array_filter($alternatives, static fn (array $row): bool => $row['status'] !== 'draft'));
         }
 
         return ['status' => 'ready', 'data' => [
@@ -314,7 +335,8 @@ final readonly class TenderAlternativeOptions
                     }
                     $role = $roles[0];
                 } else {
-                    $roles = $actor->id === $configuration->alternative_decision_authority_account_id
+                    $authorityIsCurrentMember = DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists();
+                    $roles = $actor->id === $configuration->alternative_decision_authority_account_id && $authorityIsCurrentMember
                         ? $this->roles($actor->id, 'tender.evaluation.score', $scope, AppointmentRequirement::None, self::EVALUATOR_ROLES) : [];
                     if ($roles === []) {
                         return ['status' => 'denied'];
@@ -326,7 +348,7 @@ final readonly class TenderAlternativeOptions
             $prior = $this->eventForCommand($commandId);
             if ($prior !== null) {
                 return hash_equals($prior->command_fingerprint, $fingerprint)
-                    ? ['status' => 'replayed', 'data' => $this->projection($alternativeId, $this->readRole($actor->id, $actor->company_id, $actor->company->company_types, $alternative, $package))]
+                    ? ['status' => 'replayed', 'data' => $this->projectionForCommandActor($alternativeId, $type, $actor->id, $configuration)]
                     : ['status' => 'retry-conflict'];
             }
             if ($this->commandExists($commandId)) {
@@ -391,7 +413,7 @@ final readonly class TenderAlternativeOptions
             $this->appendEvent($alternativeId, $nextVersion, $eventType, $newStatus, $configuration?->id, $configuration === null ? null : (int) $configuration->business_version, $actor->id, $role, $commandId, $fingerprint, $at);
             $this->audit($actor->id, $actor->company_id, (string) $package->project_id, $tenderId, 'tender.alternative.'.$eventType, ['alternativeId' => $alternativeId, 'alternativeVersion' => $nextVersion, 'configurationVersion' => $configuration === null ? null : (int) $configuration->business_version, 'commandId' => $commandId]);
 
-            return ['status' => 'accepted', 'data' => $this->projection($alternativeId, $this->readRole($actor->id, $actor->company_id, $actor->company->company_types, $alternative, $package))];
+            return ['status' => 'accepted', 'data' => $this->projectionForCommandActor($alternativeId, $type, $actor->id, $configuration)];
         }, 3);
     }
 
@@ -412,7 +434,34 @@ final readonly class TenderAlternativeOptions
             'referral' => $referral === null ? null : ['configuration_version' => (int) $referral->configuration_business_version, 'requested_at' => $referral->created_at],
             'assessments' => $assessments->map(static fn (object $row): array => ['assessment_version' => (int) $row->assessment_version, 'assessor_role' => (string) $row->assessor_role_reference, 'decision' => (string) $row->decision, 'reason' => (string) $row->reason, 'recorded_at' => $row->created_at])->all(),
             'decision' => $decision === null ? null : ['decision' => (string) $decision->decision, 'reason' => (string) $decision->reason, 'decided_at' => $decision->created_at, 'eligible_for_future_recommendation' => $decision->decision === 'admissible'],
+            'permissions' => ['can_refer' => false, 'can_assess' => false, 'can_decide' => false],
         ];
+    }
+
+    /** @return array<string,mixed> */
+    private function projectionForCommandActor(string $alternativeId, string $type, string $accountId, ?object $configuration): array
+    {
+        $role = match ($type) {
+            'refer' => 'project-director',
+            'assess', 'decide' => 'committee-member',
+            default => 'contractor',
+        };
+        $projection = $this->projection($alternativeId, $role);
+        $status = $projection['status'];
+        $referralMatches = $configuration !== null && $this->referralMatches($alternativeId, $configuration);
+        $assessmentCount = $configuration === null ? 0 : DB::table('tender_alternative_assessments')->where('alternative_id', $alternativeId)->where('configuration_id', $configuration->id)->count();
+        $alreadyAssessed = $configuration !== null && DB::table('tender_alternative_assessments')->where('alternative_id', $alternativeId)
+            ->where('configuration_id', $configuration->id)->where('assessor_customer_account_id', $accountId)->exists();
+        $isCurrentMember = $configuration !== null && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $accountId)->exists();
+        $projection['permissions'] = [
+            'can_refer' => $role === 'project-director' && in_array($status, ['submitted', 'review_requested'], true) && ! $referralMatches,
+            'can_assess' => $role === 'committee-member' && $isCurrentMember && $status === 'review_requested' && $referralMatches && ! $alreadyAssessed,
+            'can_decide' => $role === 'committee-member' && $isCurrentMember && $status === 'review_requested' && $referralMatches
+                && $configuration !== null && (string) $configuration->alternative_decision_authority_account_id === $accountId
+                && $configuration->alternative_minimum_assessments !== null && $assessmentCount >= (int) $configuration->alternative_minimum_assessments,
+        ];
+
+        return $projection;
     }
 
     private function package(string $tenderId, bool $lock): ?object
@@ -504,12 +553,6 @@ final readonly class TenderAlternativeOptions
             && $this->roles($accountId, 'tender.evaluation.score', $scope, AppointmentRequirement::None, self::EVALUATOR_ROLES) !== [];
         $director = in_array('Consultant', $companyTypes, true) && $this->roles($accountId, 'tender.evaluation.score', $scope, AppointmentRequirement::Design, ['design-project-director']) !== [];
         return $director || ($committee && $this->referralMatches($alternative->id, $configuration ?? (object) ['id' => '', 'business_version' => 0]));
-    }
-
-    /** @param list<string> $companyTypes */
-    private function readRole(string $accountId, string $companyId, array $companyTypes, object $alternative, object $package): string
-    {
-        return $companyId === (string) $alternative->company_id && in_array('Contractor', $companyTypes, true) ? 'contractor' : 'committee-member';
     }
 
     /** @param list<string> $roles */

@@ -46,7 +46,8 @@
             "reason": "The configured assessment threshold was met and the option is technically admissible.",
             "decided_at": "2026-11-13T11:00:00+02:00",
             "eligible_for_future_recommendation": true
-          }
+          },
+          "permissions": { "can_refer": false, "can_assess": false, "can_decide": false }
         }
       ]
     }

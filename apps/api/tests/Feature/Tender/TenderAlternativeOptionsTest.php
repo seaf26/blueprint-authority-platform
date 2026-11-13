@@ -163,16 +163,23 @@ final class TenderAlternativeOptionsTest extends TestCase
         Passport::actingAs($this->consultant);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
             ->assertOk()->assertJsonPath('data.alternatives.0.alternative_id', $alternativeId)
+            ->assertJsonPath('data.alternatives.0.permissions.can_refer', true)
             ->assertJsonPath('data.alternatives.0.status', 'submitted')
             ->assertJsonMissingPath('data.alternatives.0.financial_envelope_id')
             ->assertJsonMissingPath('data.alternatives.0.ciphertext');
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/committee-assessments', [
+            'expected_alternative_version' => 2, 'decision' => 'compliant', 'reason' => 'A Director cannot record a committee assessment.',
+        ], ['Idempotency-Key' => 'alternative-lifecycle-director-assessment'])->assertForbidden();
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:request-committee-review', [
             'expected_alternative_version' => 2, 'expected_configuration_version' => 1,
         ], ['Idempotency-Key' => 'alternative-lifecycle-refer'])->assertCreated()->assertJsonPath('data.status', 'review_requested');
 
         Passport::actingAs($this->member);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
-            ->assertOk()->assertJsonPath('data.alternatives.0.alternative_id', $alternativeId);
+            ->assertOk()->assertJsonPath('data.alternatives.0.alternative_id', $alternativeId)
+            ->assertJsonPath('data.alternatives.0.permissions.can_refer', false)
+            ->assertJsonPath('data.alternatives.0.permissions.can_assess', true)
+            ->assertJsonPath('data.alternatives.0.permissions.can_decide', false);
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:decide', [
             'expected_alternative_version' => 3, 'expected_configuration_version' => 1,
             'decision' => 'admissible', 'reason' => 'This decision must wait for the configured committee assessment.',
@@ -181,6 +188,9 @@ final class TenderAlternativeOptionsTest extends TestCase
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/committee-assessments', [
             'expected_alternative_version' => 3, 'decision' => 'compliant', 'reason' => 'The submitted technical evidence meets the published requirements.',
         ], ['Idempotency-Key' => 'alternative-lifecycle-assessment'])->assertCreated()->assertJsonPath('data.business_version', 4);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
+            ->assertOk()->assertJsonPath('data.alternatives.0.permissions.can_assess', false)
+            ->assertJsonPath('data.alternatives.0.permissions.can_decide', true);
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:decide', [
             'expected_alternative_version' => 4, 'expected_configuration_version' => 1,
             'decision' => 'admissible', 'reason' => 'The required committee assessment is complete and the alternative conforms.',
@@ -193,6 +203,15 @@ final class TenderAlternativeOptionsTest extends TestCase
         $this->assertDatabaseCount('tender_alternative_assessments', 1);
         $this->assertDatabaseCount('tender_alternative_decisions', 1);
         $this->assertDatabaseHas('tender_alternative_events', ['alternative_id' => $alternativeId, 'event_type' => 'decision-recorded']);
+
+        DB::table('tender_evaluation_configurations')->where('tender_package_id', self::TENDER)->update(['business_version' => 2]);
+        Passport::actingAs($this->member);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
+            ->assertOk()->assertJsonPath('data.alternatives', []);
+        Passport::actingAs($this->consultant);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
+            ->assertOk()->assertJsonPath('data.alternatives.0.alternative_id', $alternativeId)
+            ->assertJsonPath('data.alternatives.0.permissions.can_refer', false);
     }
 
     /** @return array<string,mixed> */

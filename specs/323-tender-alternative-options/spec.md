@@ -56,6 +56,13 @@ LOA, or hand a Tender to Contracts.
   permission, conceal guessed or cross-company IDs, preserve denial and stale
   version responses, and keep financial-envelope identifiers and contents out
   of alternative read models.
+- The Project Director's read model includes submitted alternatives awaiting
+  referral and already referred alternatives, but omits Contractor drafts.
+  Committee members see only alternatives referred to their current committee
+  configuration. The read model supplies current, server-derived `can_refer`,
+  `can_assess`, and `can_decide` action flags; the UI uses these flags to hide
+  actions the current account cannot perform. Final-decision authority must
+  still be a member of the exact current committee configuration.
 - English and Arabic Contractor, Consultant, and committee screens show the
   option, exact versions, status, evidence preview, reasoned assessment history,
   and clear loading/empty/denied/unavailable states.
@@ -102,6 +109,10 @@ LOA, or hand a Tender to Contracts.
    records successful full-byte delivery; no storage locator leaks.
 10. English/Arabic browser paths cover Contractor submission, Consultant
     referral, committee review, accepted/rejected status, and denied/empty states.
+11. A Project Director can discover and refer a submitted alternative; cannot
+    see or assess Contractor drafts; a committee member cannot assess twice;
+    only the configured current committee decision authority sees the final
+    decision action after the configured assessment threshold is reached.
 
 ## Implementation sequence
 

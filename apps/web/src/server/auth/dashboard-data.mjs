@@ -3234,7 +3234,9 @@ function parseTenderAlternativeList(body, tenderId, bidId) {
       !Number.isSafeInteger(item.business_version) || item.business_version < 1 ||
       !Number.isSafeInteger(item.package_version) || item.package_version < 1 ||
       !Number.isSafeInteger(item.bid_version) || item.bid_version < 1 ||
-      !Array.isArray(item.evidence) || !Array.isArray(item.assessments)) return null;
+      !Array.isArray(item.evidence) || !Array.isArray(item.assessments) || !item.permissions ||
+      typeof item.permissions.can_refer !== "boolean" || typeof item.permissions.can_assess !== "boolean" ||
+      typeof item.permissions.can_decide !== "boolean") return null;
     const evidence = item.evidence.map((file) => {
       if (!file || !UUID_PATTERN.test(file.file_version_id ?? "") || typeof file.content_url !== "string") return null;
       let url;
@@ -3270,7 +3272,8 @@ function parseTenderAlternativeList(body, tenderId, bidId) {
     }
     alternatives.push({ alternativeId: item.alternative_id, title: item.title, rationale: item.rationale, status: item.status,
       businessVersion: item.business_version, packageVersion: item.package_version, bidVersion: item.bid_version,
-      evidence, referral, assessments, decision });
+      evidence, referral, assessments, decision,
+      permissions: { canRefer: item.permissions.can_refer, canAssess: item.permissions.can_assess, canDecide: item.permissions.can_decide } });
   }
   if (new Set(alternatives.map((item) => item.alternativeId)).size !== alternatives.length) return null;
   return { tenderId, packageVersion: data.package_version, bidId, bidVersion: data.bid_version, alternatives };

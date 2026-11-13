@@ -10,6 +10,8 @@ test("alternative BFF list decoder whitelists the versioned technical-only GET s
   assert.match(source, /data\.tender_id !== tenderId \|\| data\.bid_id !== bidId/);
   assert.match(source, /item\.referral !== null/);
   assert.match(source, /item\.assessments\.map/);
+  assert.match(source, /item\.permissions\.can_refer/);
+  assert.match(source, /canAssess: item\.permissions\.can_assess, canDecide: item\.permissions\.can_decide/);
   assert.match(source, /eligible_for_future_recommendation/);
   assert.match(source, /const expected = `\/api\/v1\/tenders/);
   assert.doesNotMatch(source.slice(source.indexOf("function parseTenderAlternativeList"), source.indexOf("export async function loadTenderAlternatives")), /financial_envelope_id|amount_minor|ciphertext|storage_locator/);
@@ -38,6 +40,11 @@ test("contractor and technical-review surfaces stay separate from price and awar
   const configuration = await read("../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/configure/configure-evaluation.tsx");
   assert.match(workspace, /mode === "contractor"/);
   assert.match(workspace, /mode === "review"/);
+  assert.match(workspace, /item\.permissions\.canRefer/);
+  assert.match(workspace, /item\.permissions\.canAssess/);
+  assert.match(workspace, /item\.permissions\.canDecide/);
+  assert.match(workspace, /mode === "review" && item\.permissions\.canAssess/);
+  assert.match(workspace, /mode === "review" && item\.permissions\.canDecide/);
   assert.match(workspace, /eligibleForFutureRecommendation/);
   assert.doesNotMatch(workspace, /financialEnvelopeId|financial_envelope_id|amountMinor|priceComparison/);
   assert.match(configuration, /alternative_minimum_assessments/);
