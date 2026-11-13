@@ -1,5 +1,14 @@
 # T-04 — current deadline for sealed-bid draft uploads
 
+## Follow-up task brief — revision financial exact-cutoff regression
+
+- **Task ID:** T-04 / TENDER-REVISION-FINANCIAL-DEADLINE-01.
+- **Owned files:** this spec, `apps/api/tests/Feature/Tender/TenderIssuedDocumentsReadTest.php`, and the full-completion plan.
+- **Contract boundary:** the latest effective bid deadline is exclusive for evidence upload; preserve encrypted, opaque financial-envelope handling and all opening/amount/award boundaries.
+- **Deferred checks:** no tests, database commands, lint, static analysis, contract validation, typecheck/build, or browser walkthrough; only whitespace/source inspection is allowed.
+- **Base revision:** `fa6a295` on `dev`.
+- **Next dependency:** include the regression in the coordinated Tender/MySQL bulk verification and independent review.
+
 ## Local synthetic preview checkpoint — 2026-11-09
 
 - **Status:** implementation/source-regression checkpoint only. No seed, test, browser, lint, typecheck, migration, or validation command was run.
@@ -28,6 +37,10 @@
 
 - The exact-latest-deadline regression already rejects technical, encrypted-financial, and named-team CV uploads. It now compares pre/post Controlled FileVersion and upload-receipt counts and private object-store contents, in addition to the existing draft, encrypted-envelope, and team-member assertions.
 - This closes a regression-source gap only; upload/deadline behavior and the sealed financial boundary did not change. The test remains deferred to the coordinated API batch; no tests were run for this checkpoint.
+
+## T-04 revision-financial exact-cutoff regression — 2026-11-13
+
+Added a source regression for `revision_financial`, the remaining Tender evidence-upload path without an exact-latest-deadline assertion. With a synthetic submitted bid, the test posts a replacement envelope at the exact effective cutoff and requires the existing `TENDER_WINDOW_CLOSED` outcome with no new Controlled FileVersion, upload receipt, encrypted envelope, bid revision, or stored object. The service already enforces this cutoff; no runtime or financial behavior changed. Tests and quality suites remain deferred to the coordinated Tender/MySQL pass.
 
 ## T-04 / BA-T09 sealed receipt immutability regression — 2026-11-12
 

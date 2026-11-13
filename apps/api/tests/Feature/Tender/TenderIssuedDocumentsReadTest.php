@@ -1574,6 +1574,58 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         self::assertSame($storedObjectsBeforeUpload, $storedObjectsAfterUpload);
     }
 
+    public function test_revision_financial_upload_is_closed_at_the_exact_latest_deadline_without_writes(): void
+    {
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->update(['permission_ids' => ['tender.documents.read', 'tender.bid.submit']]);
+        $technical = $this->uploadBidEvidence('technical', 'revision-financial-cutoff-technical');
+        $financial = $this->uploadBidEvidence('financial', 'revision-financial-cutoff-financial');
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', [
+            'expected_concurrency_version' => 1, 'business_version' => 1, 'package_version' => 1,
+            'technical_file_version_id' => $technical, 'financial_envelope_id' => $financial,
+        ], ['Idempotency-Key' => 'revision-financial-cutoff-base-submit'])->assertAccepted();
+        $bid = DB::table('tender_sealed_bids')->where('tender_package_id', self::TENDER)
+            ->where('company_id', self::CONTRACTOR)->first();
+        self::assertNotNull($bid);
+
+        $originalDeadline = Carbon::parse((string) DB::table('tender_prequalification_configurations')
+            ->where('tender_package_id', self::TENDER)->value('bid_deadline'));
+        $deadline = $originalDeadline->copy()->addDay();
+        DB::table('tender_bid_deadline_versions')->insert([
+            'id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT,
+            'business_version' => 2, 'deadline_at' => $deadline, 'reason' => 'Synthetic extended bid window.',
+            'actor_customer_account_id' => self::OWNER_ACCOUNT, 'role_reference' => 'owner-procurement-manager',
+            'command_id' => 'revision-financial-cutoff-extension',
+            'command_fingerprint' => hash('sha256', 'revision-financial-cutoff-extension'), 'created_at' => now(),
+        ]);
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->update(['effective_until' => $deadline->copy()->addHour()]);
+        $fileVersionCount = DB::table('controlled_file_versions')->count();
+        $uploadReceiptCount = DB::table('controlled_file_upload_receipts')->count();
+        $envelopeCount = DB::table('tender_bid_draft_financial_envelopes')->count();
+        $storedObjectsBeforeUpload = Storage::disk('local')->allFiles('controlled-evidence/originals');
+        sort($storedObjectsBeforeUpload);
+
+        Carbon::setTestNow($deadline);
+        try {
+            $this->post('/api/v1/tenders/'.self::TENDER.'/bids/draft/evidence', [
+                'envelope' => 'revision_financial', 'bid_id' => $bid->id,
+                'file' => UploadedFile::fake()->createWithContent('revision-financial.bin', 'synthetic sealed replacement'),
+            ], ['Idempotency-Key' => 'revision-financial-cutoff-upload'])
+                ->assertUnprocessable()->assertJsonPath('error.code', 'TENDER_WINDOW_CLOSED');
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        self::assertSame($fileVersionCount, DB::table('controlled_file_versions')->count());
+        self::assertSame($uploadReceiptCount, DB::table('controlled_file_upload_receipts')->count());
+        self::assertSame($envelopeCount, DB::table('tender_bid_draft_financial_envelopes')->count());
+        $storedObjectsAfterUpload = Storage::disk('local')->allFiles('controlled-evidence/originals');
+        sort($storedObjectsAfterUpload);
+        self::assertSame($storedObjectsBeforeUpload, $storedObjectsAfterUpload);
+        $this->assertDatabaseCount('tender_bid_revisions', 0);
+    }
+
     public function test_submission_replay_after_the_exact_deadline_returns_the_original_immutable_receipt(): void
     {
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
