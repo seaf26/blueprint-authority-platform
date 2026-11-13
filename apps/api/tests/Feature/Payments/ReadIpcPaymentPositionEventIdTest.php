@@ -8,7 +8,7 @@ use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
-use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\ReadIpcPaymentPosition;
 use Tests\TestCase;
@@ -18,7 +18,7 @@ final class ReadIpcPaymentPositionEventIdTest extends TestCase
     public function test_payment_position_exposes_event_id_separately_from_verified_transfer_id(): void
     {
         $account = new CustomerAccount(['id' => 'account-contractor', 'company_id' => 'company-contractor']);
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->method('customerAccountFor')->willReturn($account);
 
         $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);

@@ -7,6 +7,7 @@ use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use App\Modules\ProjectNotifications\Http\Controllers\StreamProjectNotificationsController;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
@@ -137,7 +138,7 @@ final class ProjectReadRuntimeTest extends TestCase
         $this->createProjectReadGrant();
         $calls = 0;
         $actualNotifications = app(ProjectNotifications::class);
-        $notifications = \Mockery::mock(ProjectNotifications::class);
+        $notifications = \Mockery::mock(ProjectNotificationLister::class);
         $notifications->shouldReceive('list')->times(3)->andReturnUsing(function () use (&$calls, $actualNotifications, $user): array {
             $calls++;
             if ($calls === 1) {

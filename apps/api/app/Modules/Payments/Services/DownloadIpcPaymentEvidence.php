@@ -13,7 +13,7 @@ use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
-use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use Illuminate\Support\Str;
@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 final readonly class DownloadIpcPaymentEvidence
 {
     public function __construct(
-        private CurrentCustomerAuthority $authority,
+        private CurrentCustomerAccountReader $authority,
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private IpcClaimRepository $claims,

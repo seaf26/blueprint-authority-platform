@@ -138,10 +138,12 @@ final class RecordShopDrawingPenaltyCandidateSourceTest extends TestCase
                 'eventId' => '123e4567-e89b-42d3-a456-426614174305',
                 'eventType' => 'site.drawing.negative-review-candidate.recorded',
                 'schemaVersion' => 1,
+                'producer' => ['module' => 'site-contract', 'version' => '1.0.0'],
                 'source' => ['recordType' => 'site-contractor-drawing-review', 'recordId' => $reviewId, 'businessVersion' => 1],
                 'scope' => ['projectId' => $projectId, 'companyId' => $companyId, 'contractId' => $contractId],
                 'occurredAt' => $occurredAt,
                 'recordedAt' => $occurredAt,
+                'causationId' => '123e4567-e89b-42d3-a456-426614174308',
                 'payload' => [
                     'kind' => 'shop-drawing-negative-review-candidate',
                     'reviewRef' => ['recordType' => 'site-contractor-drawing-review', 'recordId' => $reviewId, 'businessVersion' => 1],

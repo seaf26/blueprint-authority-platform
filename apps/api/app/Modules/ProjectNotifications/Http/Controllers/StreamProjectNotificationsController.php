@@ -4,7 +4,7 @@ namespace App\Modules\ProjectNotifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Modules\ProjectNotifications\Services\ProjectNotifications;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Streams only currently resolvable project notices; browsers reconnect after each bounded stream. */
 final class StreamProjectNotificationsController extends Controller
 {
-    public function __invoke(Request $request, string $projectId, ProjectNotifications $notifications): JsonResponse|StreamedResponse
+    public function __invoke(Request $request, string $projectId, ProjectNotificationLister $notifications): JsonResponse|StreamedResponse
     {
         $user = $request->user();
         if (! $user instanceof User || $notifications->list($user, $projectId)['status'] !== 'ready') {

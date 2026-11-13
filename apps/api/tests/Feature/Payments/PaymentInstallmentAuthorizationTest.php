@@ -11,7 +11,7 @@ use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
-use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\RecordIpcPaymentInstallment;
@@ -25,7 +25,7 @@ final class PaymentInstallmentAuthorizationTest extends TestCase
         $account = new CustomerAccount(['id' => 'account-finance', 'company_id' => 'company-owner']);
         $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
         $claim = (object) ['id' => 'claim-1', 'contract_id' => 'contract-1', 'project_id' => 'project-1', 'contract_business_version' => 1, 'business_version' => 2, 'record_version' => 4, 'state' => 'submitted'];
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->expects(self::exactly(2))->method('customerAccountFor')->willReturn($account);
         $contracts = $this->createMock(SiteContractSourceReader::class);
         $contracts->method('contractForSiteForUpdate')->with('contract-1')->willReturn($contract);
@@ -57,7 +57,7 @@ final class PaymentInstallmentAuthorizationTest extends TestCase
     public function test_exact_installment_replay_returns_its_stored_partial_result_after_later_settlement(): void
     {
         $account = new CustomerAccount(['id' => 'account-finance', 'company_id' => 'company-owner']);
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->expects(self::exactly(2))->method('customerAccountFor')->willReturn($account);
         $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
         $contracts = $this->createMock(SiteContractSourceReader::class);

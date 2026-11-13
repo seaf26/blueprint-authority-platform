@@ -4,6 +4,7 @@ namespace App\Modules\IdentityAccess\Services;
 
 use App\Models\User;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -12,7 +13,7 @@ use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdenti
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 
-final readonly class CurrentCustomerAuthority
+final readonly class CurrentCustomerAuthority implements CurrentCustomerAccountReader
 {
     /** @var list<string> */
     private const PROJECT_CREATOR_ROLE_IDS = ['owner-ceo', 'owner-project-manager'];

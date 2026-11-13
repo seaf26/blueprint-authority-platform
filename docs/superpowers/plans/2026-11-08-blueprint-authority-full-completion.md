@@ -1,5 +1,29 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — Payments account-reader seam
+
+The previous API report showed Payments tests attempting to mock the final
+`CurrentCustomerAuthority` implementation. Added the narrow
+`CurrentCustomerAccountReader` contract, bound it to the existing authority
+service, and moved four payment readers/commands to depend on that contract.
+Updated the affected regression sources to mock the interface. Authorization
+logic and payment behavior are unchanged. PHP syntax and diff checks passed;
+the focused and full suites remain deferred to the coding-complete bulk pass.
+No task status or Notion evidence was updated.
+
+The same testability defect in the Project notification stream is addressed by
+a narrow `ProjectNotificationLister` interface. The stream controller depends
+on that read contract, while the existing `ProjectNotifications` implementation
+and polling behavior remain unchanged; its regression source now mocks the
+interface rather than the final service.
+
+The same API report exposed a malformed positive Penalties fixture: it omitted
+the required producer and causation ID fields already present in the event
+schema and the Site producer. The regression fixture now includes those exact
+fields, so its candidate recording and changed-fact replay assertions exercise
+the intended contract. No Penalty business rule or charge behavior changed;
+the test remains deferred to bulk verification.
+
 ## Coding checkpoint — 2026-11-13 — Repair Site migration-test isolation
 
 The full API run exposed a Site migration regression test that manually rolled

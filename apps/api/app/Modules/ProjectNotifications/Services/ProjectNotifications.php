@@ -4,12 +4,13 @@ namespace App\Modules\ProjectNotifications\Services;
 
 use App\Models\User;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-final readonly class ProjectNotifications
+final readonly class ProjectNotifications implements ProjectNotificationLister
 {
     public function __construct(
         private CurrentCustomerAuthority $authority,

@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Appointments\ExecutionAppointmentLookup;
 use App\Modules\IdentityAccess\Authorisation\EloquentScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Console\BootstrapTenderSetupAuthorityCommand;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\IdentityAccess\Handover\ContractHandoverSignerDirectory;
 use App\Modules\IdentityAccess\Handover\EloquentContractHandoverSignerDirectory;
 use App\Modules\IdentityAccess\Projects\DenyingProjectReadReferenceReader;
@@ -28,6 +29,7 @@ use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentIdentityAccessAudit
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentScopedGrantMutationFactRepository;
 use App\Modules\IdentityAccess\Services\BffSessionStore;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Support\ServiceProvider;
 
 final class IdentityAccessServiceProvider extends ServiceProvider
@@ -35,6 +37,7 @@ final class IdentityAccessServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(BffSessionStore::class);
+        $this->app->bind(CurrentCustomerAccountReader::class, CurrentCustomerAuthority::class);
         $this->app->bind(CompanyRepository::class, EloquentCompanyRepository::class);
         $this->app->bind(CustomerAccountRepository::class, EloquentCustomerAccountRepository::class);
         $this->app->bind(CustomerAccountLoginIdentityRepository::class, EloquentCustomerAccountLoginIdentityRepository::class);

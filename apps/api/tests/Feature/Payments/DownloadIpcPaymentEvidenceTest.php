@@ -11,7 +11,7 @@ use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
-use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\DownloadIpcPaymentEvidence;
@@ -24,7 +24,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $user = new User;
         $user->id = 7;
         $account = new CustomerAccount(['id' => 'account-contractor', 'company_id' => 'company-contractor']);
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->expects(self::once())->method('customerAccountFor')->with($user)->willReturn($account);
         $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
         $contracts = $this->createMock(SiteContractSourceReader::class);
@@ -75,7 +75,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
     {
         $user = new User;
         $account = new CustomerAccount(['id' => 'account-outsider', 'company_id' => 'company-outsider']);
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->method('customerAccountFor')->willReturn($account);
         $contracts = $this->createMock(SiteContractSourceReader::class);
         $contracts->method('contractForSite')->willReturn(new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1));
@@ -101,7 +101,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
     {
         $user = new User;
         $account = new CustomerAccount(['id' => 'account-contractor', 'company_id' => 'company-contractor']);
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->method('customerAccountFor')->willReturn($account);
         $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
         $contracts = $this->createMock(SiteContractSourceReader::class);
@@ -140,7 +140,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $user = new User;
         $user->id = 9;
         $account = new CustomerAccount(['id' => 'account-owner', 'company_id' => 'company-owner']);
-        $authority = $this->createMock(CurrentCustomerAuthority::class);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->method('customerAccountFor')->willReturn($account);
         $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
         $contracts = $this->createMock(SiteContractSourceReader::class);

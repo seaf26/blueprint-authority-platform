@@ -8,7 +8,7 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
-use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Services\ReadContractorIpcClaimHistory;
 use Tests\TestCase;
@@ -24,7 +24,7 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
         $user = new User;
         $contract = new SiteContractSnapshot($contractId, $projectId, '93000000-0000-0000-0000-000000000002', $companyId, '98000000-0000-0000-0000-000000000001', 'Active', 'Available', 'PendingApproval', 2);
 
-        $this->mock(CurrentCustomerAuthority::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
+        $this->mock(CurrentCustomerAccountReader::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
         $this->mock(SiteContractSourceReader::class)->shouldReceive('contractForSite')->once()->with($contractId)->andReturn($contract);
         $this->mock(ScopedAccessPolicy::class)->shouldReceive('allows')->once()->withArgs(fn (ScopedAccessRequest $request): bool => $request->permissionId === 'contract.read'
         )->andReturnTrue();
@@ -90,7 +90,7 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
         $user = new User;
         $contract = new SiteContractSnapshot($contractId, '94000000-0000-0000-0000-000000000002', '93000000-0000-0000-0000-000000000002', '93000000-0000-0000-0000-000000000001', '98000000-0000-0000-0000-000000000002', 'Active', 'Available', 'PendingApproval', 1);
 
-        $this->mock(CurrentCustomerAuthority::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
+        $this->mock(CurrentCustomerAccountReader::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
         $this->mock(SiteContractSourceReader::class)->shouldReceive('contractForSite')->once()->with($contractId)->andReturn($contract);
         $this->mock(ScopedAccessPolicy::class)->shouldNotReceive('allows');
         $repository = $this->mock(IpcClaimRepository::class);

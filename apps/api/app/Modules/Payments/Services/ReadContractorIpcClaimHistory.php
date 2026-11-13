@@ -8,7 +8,7 @@ use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
-use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 
 final readonly class ReadContractorIpcClaimHistory
@@ -16,7 +16,7 @@ final readonly class ReadContractorIpcClaimHistory
     private const PAGE_SIZE = 50;
 
     public function __construct(
-        private CurrentCustomerAuthority $authority,
+        private CurrentCustomerAccountReader $authority,
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private IpcClaimRepository $claims,
