@@ -53,10 +53,10 @@ test("alternative drafts guard dashboard navigation and lock fields while comman
   assert.match(workspace, /if \(saved\) \{ clearDirty\(createDraftKey\);/);
   assert.match(workspace, /markDirty\(assessmentDraftKey\(item\.alternativeId\)\)/);
   assert.match(workspace, /clearDirty\(assessmentDraftKey\(item\.alternativeId\)\)/);
-  assert.match(workspace, /if \(saved\) clearDirty\(assessmentDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /if \(saved\) \{\s*setReasonById\(\(current\) => \(\{ \.\.\.current, \[item\.alternativeId\]: "" \}\)\);\s*setDecisionById\(\(current\) => \(\{ \.\.\.current, \[item\.alternativeId\]: "compliant" \}\)\);\s*clearDirty\(assessmentDraftKey\(item\.alternativeId\)\);\s*\}/);
   assert.match(workspace, /markDirty\(finalDecisionDraftKey\(item\.alternativeId\)\)/);
   assert.match(workspace, /clearDirty\(finalDecisionDraftKey\(item\.alternativeId\)\)/);
-  assert.match(workspace, /if \(saved\) clearDirty\(finalDecisionDraftKey\(item\.alternativeId\)\)/);
+  assert.match(workspace, /if \(saved\) \{\s*setFinalReasonById\(\(current\) => \(\{ \.\.\.current, \[item\.alternativeId\]: "" \}\)\);\s*setFinalDecisionById\(\(current\) => \(\{ \.\.\.current, \[item\.alternativeId\]: "admissible" \}\)\);\s*clearDirty\(finalDecisionDraftKey\(item\.alternativeId\)\);\s*\}/);
   assert.match(workspace, /hasUnsavedChanges\s*\?\s*<p role="status"[^>]*>\{copy\.unsavedChanges\}/);
   assert.match(workspace, /value=\{reviewDecision\} disabled=\{busy\}/);
   assert.match(workspace, /value=\{reason\} disabled=\{busy\}/);
@@ -70,6 +70,24 @@ test("alternative drafts guard dashboard navigation and lock fields while comman
   assert.match(english, /leaveUnsavedConfirm: "Leave this page and discard the unsaved alternative or committee assessment\/decision\?"/);
   assert.match(arabic, /unsavedChanges: "توجد تغييرات غير محفوظة في مسودة البديل أو تقييم اللجنة أو قرارها\."/);
   assert.match(arabic, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإلغاء مسودة البديل أو تقييم اللجنة أو قرارها غير المحفوظ؟"/);
+});
+
+test("alternative commands require an exact recorded response before clearing drafts or reporting success", async () => {
+  const workspace = await read("../src/app/(main)/dashboard/tenders/[tenderId]/documents/tender-alternatives.tsx");
+  const mutate = workspace.slice(workspace.indexOf("async function mutate("), workspace.indexOf("\n  async function create()"));
+  assert.match(mutate, /const result = await response\.json\(\)\.catch\(\(\) => null\);/);
+  assert.match(mutate, /if \(!response\.ok \|\| result\?\.status !== "recorded"\) \{/);
+  const failed = mutate.indexOf("if (!response.ok || result?.status !== \"recorded\") {");
+  const commandClear = mutate.indexOf("command.current = null;", failed);
+  const successMessage = mutate.indexOf("setMessage(copy.actionSaved);", failed);
+  const refreshSuccess = mutate.indexOf("await refresh();", failed);
+  assert.ok(failed >= 0 && commandClear > failed && successMessage > commandClear && refreshSuccess > successMessage);
+  const failurePath = mutate.slice(failed, commandClear);
+  assert.match(failurePath, /command\.current = response\.status === 409 \? null : command\.current;/);
+  assert.match(failurePath, /setMessage\(.*copy\.actionFailed/);
+  assert.match(failurePath, /return false;/);
+  assert.match(workspace, /if \(saved\) \{\s*setReasonById\([\s\S]*?clearDirty\(assessmentDraftKey\(item\.alternativeId\)\);\s*\}/);
+  assert.match(workspace, /if \(saved\) \{\s*setFinalReasonById\([\s\S]*?clearDirty\(finalDecisionDraftKey\(item\.alternativeId\)\);\s*\}/);
 });
 
 test("alternative copy is present in English and Arabic", async () => {

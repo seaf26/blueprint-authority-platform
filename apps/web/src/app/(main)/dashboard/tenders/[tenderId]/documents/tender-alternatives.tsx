@@ -82,8 +82,8 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
       if (file) { const form = new FormData(); form.set("file", file); body = form; }
       else { headers["Content-Type"] = "application/json"; body = JSON.stringify(payload ?? {}); }
       const response = await fetch(`${base}${path}`, { method: "POST", credentials: "same-origin", headers, body });
-      await response.json().catch(() => null);
-      if (!response.ok) {
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.status !== "recorded") {
         command.current = response.status === 409 ? null : command.current;
         setMessage(response.status === 403 ? copy.denied : response.status === 409 ? copy.conflict : response.status === 422 ? copy.invalid : copy.actionFailed);
         return false;
@@ -157,7 +157,11 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
           </select>
           <Label htmlFor={`reason-${item.alternativeId}`}>{copy.reason}</Label>
           <textarea id={`reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={reason} disabled={busy} onChange={(event) => { markDirty(assessmentDraftKey(item.alternativeId)); setReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !reason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/committee-assessments`, { ...versionedPayload, decision: reviewDecision, reason: reason.trim() }).then((saved) => { if (saved) clearDirty(assessmentDraftKey(item.alternativeId)); })}>{copy.recordAssessment}</Button>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !reason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/committee-assessments`, { ...versionedPayload, decision: reviewDecision, reason: reason.trim() }).then((saved) => { if (saved) {
+            setReasonById((current) => ({ ...current, [item.alternativeId]: "" }));
+            setDecisionById((current) => ({ ...current, [item.alternativeId]: "compliant" }));
+            clearDirty(assessmentDraftKey(item.alternativeId));
+          } })}>{copy.recordAssessment}</Button>
             {canDecide ? <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_auto]">
               <Label className="grid gap-2 text-sm sm:col-span-2" htmlFor={`final-reason-${item.alternativeId}`}>{copy.finalDecisionReason}
                 <textarea id={`final-reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
@@ -165,7 +169,11 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
               <select aria-label={copy.finalDecision} className="bg-background h-10 rounded-md border px-3" value={finalDecision} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value as "admissible" | "not_admissible" })); }}>
                 <option value="admissible">{copy.admissible}</option><option value="not_admissible">{copy.notAdmissible}</option>
               </select>
-              <Button disabled={busy || !finalReason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:decide`, { ...versionedPayload, expected_configuration_version: configurationVersion, decision: finalDecision, reason: finalReason.trim() }).then((saved) => { if (saved) clearDirty(finalDecisionDraftKey(item.alternativeId)); })}>{copy.recordFinalDecision}</Button>
+              <Button disabled={busy || !finalReason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:decide`, { ...versionedPayload, expected_configuration_version: configurationVersion, decision: finalDecision, reason: finalReason.trim() }).then((saved) => { if (saved) {
+                setFinalReasonById((current) => ({ ...current, [item.alternativeId]: "" }));
+                setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: "admissible" }));
+                clearDirty(finalDecisionDraftKey(item.alternativeId));
+              } })}>{copy.recordFinalDecision}</Button>
             </div> : null}</div>
           {canDecide ? null : <p className="text-xs text-muted-foreground">{copy.decisionGate}</p>}
         </div> : null}

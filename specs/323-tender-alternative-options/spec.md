@@ -123,7 +123,15 @@ decision draft use the shared dashboard navigation guard with separate dirty
 keys. EN/AR in-component status and leave-confirmation copy identify these
 drafts. Only the corresponding confirmed mutation clears its key, and all
 editable controls are locked during a command so an older response cannot
-clear a newer edit. API payloads, permissions, deadlines, and decision rules
-are unchanged. A focused source regression was added to the existing Tender
+clear a newer edit. On confirmed assessment success, that alternative's
+assessment reason is cleared and its selector returns to `compliant`; on
+confirmed final-decision success, its final reason is cleared and its selector
+returns to `admissible`. A mutation is confirmed only when HTTP succeeds and
+the parsed response has the exact `status: "recorded"`; malformed or
+unexpected 2xx responses preserve command identity, draft values, and dirty
+markers and do not show success or refresh the success path. Failed,
+conflicting, or ambiguous mutations preserve the draft values and dirty
+markers. API payloads, permissions, deadlines, and decision rules are
+unchanged. A focused source-level regression was added to the existing Tender
 alternative-options test file; executable checks remain deferred to the bulk
 verification pass.
