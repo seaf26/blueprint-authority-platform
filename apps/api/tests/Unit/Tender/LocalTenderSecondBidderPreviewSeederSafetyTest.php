@@ -54,6 +54,106 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('array_diff($removedPermissions, $removableGatedPermissions) !== []', $seeder);
     }
 
+    public function test_alternative_preview_package_is_additive_and_reuses_the_qualified_contractor_with_only_exact_tender_scoped_access(): void
+    {
+        $seeder = file_get_contents(dirname(__DIR__, 3).'/database/seeders/LocalTenderModulePreviewSeeder.php');
+
+        self::assertIsString($seeder);
+        self::assertStringContainsString("private const ALTERNATIVE_TENDER = 'e3000000-0000-4000-8000-000000000800'", $seeder);
+        self::assertStringContainsString("private const ALTERNATIVE_REGISTRATION = 'e3000000-0000-4000-8000-000000000801'", $seeder);
+        self::assertStringContainsString("private const ALTERNATIVE_BID_DRAFT = 'e3000000-0000-4000-8000-000000000804'", $seeder);
+        self::assertStringContainsString('private function ensureAlternativeTenderPreview(): void', $seeder);
+        self::assertStringContainsString("'package_number' => 'LOCAL-ALTERNATIVES-001'", $seeder);
+        self::assertStringContainsString("'alternatives_allowed' => true", $seeder);
+        self::assertStringContainsString("self::ALTERNATIVE_CONTRACTOR_GRANT, self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-estimator', ['tender.documents.read', 'tender.status.read', 'tender.bid.submit']", $seeder);
+        self::assertStringContainsString("private const DESIGN_PROJECT_DIRECTOR_ACCOUNT = 'c4100000-0000-4000-8000-000000000015'", $seeder);
+        self::assertStringContainsString("private const DESIGN_PROJECT_DIRECTOR_APPOINTMENT = 'c4100000-0000-4000-8000-000000000017'", $seeder);
+        self::assertStringContainsString("self::ALTERNATIVE_DIRECTOR_GRANT, self::DESIGN_PROJECT_DIRECTOR_ACCOUNT, self::DESIGN_PROJECT_DIRECTOR_COMPANY, 'design-project-director', ['tender.evaluation.score']", $seeder);
+        self::assertStringContainsString("\$registration->command_id !== \$registrationCommandId", $seeder);
+        self::assertStringContainsString("\$registration->command_fingerprint !== hash('sha256', \$registrationCommandId)", $seeder);
+        self::assertStringContainsString("\$config->resubmission_rule !== 'after_fail_until_deadline'", $seeder);
+        self::assertStringContainsString("! in_array(\$config->bid_bond_required, [false, 0, '0'], true)", $seeder);
+        self::assertStringContainsString('$config->bid_bond_requirement_text !== null', $seeder);
+        self::assertStringContainsString('$config->initial_deadline === null || $config->resubmission_deadline === null', $seeder);
+        self::assertStringContainsString('$config->clarification_deadline === null || $config->bid_deadline === null || $config->opening_at === null', $seeder);
+        self::assertStringContainsString('! $initialDeadline->isFuture()', $seeder);
+        self::assertStringContainsString('! $clarificationDeadline->isFuture()', $seeder);
+        self::assertStringContainsString('! $resubmissionDeadline->isFuture()', $seeder);
+        self::assertStringContainsString('! $bidDeadline->isFuture()', $seeder);
+        self::assertStringContainsString('! $openingAt->isFuture()', $seeder);
+        self::assertStringContainsString('! $initialDeadline->lt($clarificationDeadline)', $seeder);
+        self::assertStringContainsString('! $clarificationDeadline->lt($resubmissionDeadline)', $seeder);
+        self::assertStringContainsString('! $resubmissionDeadline->lt($bidDeadline)', $seeder);
+        self::assertStringContainsString('! $bidDeadline->lt($openingAt)', $seeder);
+        self::assertStringContainsString('private function ensureAlternativeDesignProjectDirectorAppointment(): void', $seeder);
+        self::assertStringContainsString("where('id', self::DESIGN_PROJECT_DIRECTOR_APPOINTMENT)", $seeder);
+        self::assertStringContainsString("\$designAppointment->status === 'active'", $seeder);
+        self::assertStringContainsString('! \\Illuminate\\Support\\Carbon::parse($designAppointment->effective_from)->isFuture()', $seeder);
+        self::assertStringContainsString('\\Illuminate\\Support\\Carbon::parse($designAppointment->effective_until)->isFuture()', $seeder);
+        self::assertStringContainsString("'SYNTHETIC-LOCAL-DESIGN-PREVIEW-TENDER-ROLE-APPOINTMENT'", $seeder);
+        self::assertStringContainsString("\$this->json(\$appointment->authorised_role_ids) !== ['design-project-director']", $seeder);
+        self::assertStringNotContainsString('ALTERNATIVE_DIRECTOR_APPOINTMENT', $seeder);
+        self::assertStringContainsString("self::ALTERNATIVE_COMMITTEE_GRANT, self::COMMITTEE_ACCOUNT, self::OWNER_COMPANY, 'owner-tender-committee-member', ['tender.evaluation.score']", $seeder);
+        self::assertStringContainsString("'scope_tender_id' => self::ALTERNATIVE_TENDER", $seeder);
+        self::assertStringContainsString('(int) $existing->grant_version !== 1', $seeder);
+        self::assertStringContainsString('(int) $existing->record_version !== 1', $seeder);
+        self::assertStringContainsString('$existing->revoked_at !== null', $seeder);
+        self::assertStringContainsString('Carbon::parse($existing->effective_from)->isFuture()', $seeder);
+        self::assertStringContainsString('! \\Illuminate\\Support\\Carbon::parse($existing->effective_until)->isFuture()', $seeder);
+        self::assertStringContainsString("'alternative_minimum_assessments' => 1", $seeder);
+        self::assertStringContainsString("'alternative_decision_authority_account_id' => self::COMMITTEE_ACCOUNT", $seeder);
+        self::assertStringContainsString("where('configuration_id', self::ALTERNATIVE_EVALUATION_CONFIG)->count() !== 1", $seeder);
+        self::assertStringContainsString('contains unexpected criteria.', $seeder);
+        self::assertStringContainsString("self::ALTERNATIVE_COMMITTEE_MEMBER, self::COMMITTEE_ACCOUNT, 'owner-tender-committee-member'", $seeder);
+        self::assertStringContainsString("self::ALTERNATIVE_DIRECTOR_MEMBER, self::DESIGN_PROJECT_DIRECTOR_ACCOUNT, 'design-project-director'", $seeder);
+        self::assertStringContainsString("'financial_envelope_id' => null", $seeder);
+        self::assertStringContainsString("'tender-alternative-preview-technical'", $seeder);
+        self::assertStringNotContainsString("'tender.financial.open'", $seeder);
+
+        $alternativeGrantsStart = strpos($seeder, 'private function ensureAlternativeTenderGrants');
+        $alternativeGrantsEnd = strpos($seeder, 'private function ensureAlternativeTenderGrant');
+        self::assertIsInt($alternativeGrantsStart);
+        self::assertIsInt($alternativeGrantsEnd);
+        $alternativeGrants = substr($seeder, $alternativeGrantsStart, $alternativeGrantsEnd - $alternativeGrantsStart);
+        self::assertIsString($alternativeGrants);
+        self::assertStringNotContainsString('financial', $alternativeGrants);
+        self::assertStringNotContainsString('opening', $alternativeGrants);
+        self::assertStringNotContainsString('award', $alternativeGrants);
+
+        $designSeeder = file_get_contents(dirname(__DIR__, 3).'/database/seeders/LocalDesignRevisionPreviewSeeder.php');
+        self::assertIsString($designSeeder);
+        self::assertStringContainsString("'design-project-director']", $designSeeder);
+        self::assertStringContainsString("private const TENDER_PREVIEW_APPOINTMENT_ID = 'c4100000-0000-4000-8000-000000000017'", $designSeeder);
+        self::assertStringContainsString('$priorPreviewRoles = [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID];', $designSeeder);
+        self::assertStringContainsString('$existingRoles, [[self::ROLE_ID], [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID], $priorPreviewRoles, $previewRoles]', $designSeeder);
+        self::assertStringContainsString('$this->ensureTenderPreviewAppointment();', $designSeeder);
+        self::assertStringContainsString("'authorised_role_ids' => json_encode([self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID], JSON_THROW_ON_ERROR)", $designSeeder);
+        self::assertStringContainsString('private function ensureTenderPreviewAppointment(): void', $designSeeder);
+        self::assertStringContainsString("'source_ref' => 'SYNTHETIC-LOCAL-DESIGN-PREVIEW-TENDER-ROLE-APPOINTMENT'", $designSeeder);
+        self::assertStringContainsString("'authorised_role_ids' => json_encode(['design-project-director'], JSON_THROW_ON_ERROR)", $designSeeder);
+        self::assertStringNotContainsString('cannot be upgraded safely', $designSeeder);
+        $appointmentStart = strpos($designSeeder, 'private function ensureAppointment(): void');
+        $appointmentEnd = strpos($designSeeder, 'private function ensureDisciplineAssignment(): void', $appointmentStart);
+        self::assertIsInt($appointmentStart);
+        self::assertIsInt($appointmentEnd);
+        $appointmentSeeder = substr($designSeeder, $appointmentStart, $appointmentEnd - $appointmentStart);
+        self::assertIsString($appointmentSeeder);
+        self::assertStringNotContainsString('->update([', $appointmentSeeder);
+        self::assertStringContainsString('Carbon::parse($existing->effective_from)->isFuture()', $designSeeder);
+        self::assertStringContainsString('! Carbon::parse($existing->effective_until)->isFuture()', $designSeeder);
+
+        $previewSeeder = file_get_contents(dirname(__DIR__, 3).'/database/seeders/LocalDashboardPreviewSeeder.php');
+        self::assertIsString($previewSeeder);
+        $firstTenderSeederPosition = strpos($previewSeeder, 'LocalTenderModulePreviewSeeder::class');
+        $designSeederPosition = strpos($previewSeeder, 'LocalDesignRevisionPreviewSeeder::class');
+        $secondTenderSeederPosition = strpos($previewSeeder, 'LocalTenderModulePreviewSeeder::class', $designSeederPosition + 1);
+        self::assertIsInt($firstTenderSeederPosition);
+        self::assertIsInt($designSeederPosition);
+        self::assertIsInt($secondTenderSeederPosition);
+        self::assertLessThan($designSeederPosition, $firstTenderSeederPosition);
+        self::assertLessThan($secondTenderSeederPosition, $designSeederPosition);
+    }
+
     public function test_deterministic_child_rows_accept_only_matching_reruns_and_fail_closed_on_conflicts(): void
     {
         $seeder = file_get_contents(dirname(__DIR__, 3).'/database/seeders/LocalTenderModulePreviewSeeder.php');
@@ -66,6 +166,14 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('$row->file_version_id !== $fileVersionId', $seeder);
         self::assertStringContainsString('$row->evidence_kind !== $kind', $seeder);
         self::assertStringContainsString('$this->json($row->evidence_ref) !== $evidenceRef', $seeder);
+        self::assertStringContainsString('$attempt->submitted_by_customer_account_id !== self::QUALIFIED_CONTRACTOR_ACCOUNT', $seeder);
+        self::assertStringContainsString('$attempt->command_id !== $qualificationCommandId', $seeder);
+        self::assertStringContainsString("\$attempt->command_fingerprint !== hash('sha256', \$qualificationCommandId)", $seeder);
+        self::assertStringContainsString("\$decision->reason !== 'Synthetic qualification pass for the local Tender alternatives preview.'", $seeder);
+        self::assertStringContainsString('$decision->command_id !== $decisionCommandId', $seeder);
+        self::assertStringContainsString("\$decision->command_fingerprint !== hash('sha256', \$decisionCommandId)", $seeder);
+        self::assertStringContainsString('Carbon::parse($appointment->effective_from)->isFuture()', $seeder);
+        self::assertStringContainsString('! Carbon::parse($appointment->effective_until)->isFuture()', $seeder);
         self::assertStringContainsString('private function ensureAddendumRecipient', $seeder);
         self::assertStringContainsString("where('addendum_id', \$addendumId)->where('company_id', \$companyId)", $seeder);
         self::assertStringContainsString('$row->id !== $id || $row->addendum_id !== $addendumId', $seeder);

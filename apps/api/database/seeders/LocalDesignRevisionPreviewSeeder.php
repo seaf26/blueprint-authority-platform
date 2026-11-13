@@ -55,6 +55,8 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
 
     private const APPOINTMENT_ID = 'c4100000-0000-4000-8000-000000000004';
 
+    private const TENDER_PREVIEW_APPOINTMENT_ID = 'c4100000-0000-4000-8000-000000000017';
+
     private const DRAWING_ID = 'c4100000-0000-4000-8000-000000000005';
 
     private const REVISION_ID = 'c4100000-0000-4000-8000-000000000006';
@@ -127,6 +129,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 $this->ensureOwnerDocumentControllerLogin($password);
                 $this->ensureOwnerDocumentControllerGrant();
                 $this->ensureAppointment();
+                $this->ensureTenderPreviewAppointment();
                 $this->ensureDisciplineAssignment();
                 $this->ensureDrawing();
 
@@ -512,26 +515,17 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
         $existing = DB::table('design_appointments')->where('id', self::APPOINTMENT_ID)->first();
         if ($existing !== null) {
             $existingRoles = $this->decodeJson($existing->authorised_role_ids);
-            $previewRoles = [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID];
+            $priorPreviewRoles = [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID];
+            $previewRoles = [...$priorPreviewRoles, 'design-project-director'];
             if ($existing->project_id !== self::PROJECT_ID
                 || $existing->consultant_company_id !== self::CONSULTANT_COMPANY_ID
                 || $existing->source_agreement_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW'
                 || $existing->source_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW-APPOINTMENT'
-                || ! in_array($existingRoles, [[self::ROLE_ID], [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID], $previewRoles], true)
+                || ! in_array($existingRoles, [[self::ROLE_ID], [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID], $priorPreviewRoles, $previewRoles], true)
                 || (int) $existing->record_version !== 1 || $existing->status !== 'active'
                 || Carbon::parse($existing->effective_from)->isFuture()
                 || ! Carbon::parse($existing->effective_until)->isFuture()) {
                 throw new RuntimeException('The deterministic Design preview appointment conflicts with another or stale appointment.');
-            }
-
-            if ($existingRoles !== $previewRoles) {
-                DB::table('design_appointments')
-                    ->where('id', self::APPOINTMENT_ID)
-                    ->where('record_version', 1)
-                    ->update([
-                        'authorised_role_ids' => json_encode($previewRoles, JSON_THROW_ON_ERROR),
-                        'updated_at' => now(),
-                    ]);
             }
 
             return;
@@ -547,6 +541,40 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
             'effective_until' => now()->addYears(2),
             'status' => 'active',
             'authorised_role_ids' => json_encode([self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID], JSON_THROW_ON_ERROR),
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function ensureTenderPreviewAppointment(): void
+    {
+        $existing = DB::table('design_appointments')->where('id', self::TENDER_PREVIEW_APPOINTMENT_ID)->first();
+        if ($existing !== null) {
+            if ($existing->project_id !== self::PROJECT_ID
+                || $existing->consultant_company_id !== self::CONSULTANT_COMPANY_ID
+                || $existing->source_agreement_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW'
+                || $existing->source_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW-TENDER-ROLE-APPOINTMENT'
+                || $this->decodeJson($existing->authorised_role_ids) !== ['design-project-director']
+                || (int) $existing->record_version !== 1 || $existing->status !== 'active'
+                || Carbon::parse($existing->effective_from)->isFuture()
+                || ! Carbon::parse($existing->effective_until)->isFuture()) {
+                throw new RuntimeException('The deterministic Design preview Tender-role appointment conflicts with another or stale appointment.');
+            }
+
+            return;
+        }
+
+        DB::table('design_appointments')->insert([
+            'id' => self::TENDER_PREVIEW_APPOINTMENT_ID,
+            'project_id' => self::PROJECT_ID,
+            'consultant_company_id' => self::CONSULTANT_COMPANY_ID,
+            'source_agreement_ref' => 'SYNTHETIC-LOCAL-DESIGN-PREVIEW',
+            'source_ref' => 'SYNTHETIC-LOCAL-DESIGN-PREVIEW-TENDER-ROLE-APPOINTMENT',
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addYears(2),
+            'status' => 'active',
+            'authorised_role_ids' => json_encode(['design-project-director'], JSON_THROW_ON_ERROR),
             'record_version' => 1,
             'created_at' => now(),
             'updated_at' => now(),

@@ -21,6 +21,7 @@ final class LocalDashboardPreviewSeeder extends Seeder
         $this->call([
             LocalTenderModulePreviewSeeder::class,
             LocalDesignRevisionPreviewSeeder::class,
+            LocalTenderModulePreviewSeeder::class,
             LocalSiteTeamPreviewSeeder::class,
         ]);
     }

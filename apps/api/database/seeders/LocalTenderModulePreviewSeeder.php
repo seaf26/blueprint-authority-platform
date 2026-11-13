@@ -39,6 +39,12 @@ final class LocalTenderModulePreviewSeeder extends Seeder
 
     private const CONSULTANT_EVALUATOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000712';
 
+    private const DESIGN_PROJECT_DIRECTOR_COMPANY = 'c4100000-0000-4000-8000-000000000001';
+
+    private const DESIGN_PROJECT_DIRECTOR_ACCOUNT = 'c4100000-0000-4000-8000-000000000015';
+
+    private const DESIGN_PROJECT_DIRECTOR_APPOINTMENT = 'c4100000-0000-4000-8000-000000000017';
+
     private const COMMITTEE_ACCOUNT = 'e3000000-0000-4000-8000-000000000010';
 
     private const PROJECT = 'fb2d6a10-59f9-4ed7-9e02-471d263e8877';
@@ -70,6 +76,38 @@ final class LocalTenderModulePreviewSeeder extends Seeder
     private const QUALIFIED_CV_FILE = 'e3000000-0000-4000-8000-000000000707';
 
     private const QUALIFIED_TEAM_MEMBER = 'e3000000-0000-4000-8000-000000000710';
+
+    private const ALTERNATIVE_TENDER = 'e3000000-0000-4000-8000-000000000800';
+
+    private const ALTERNATIVE_REGISTRATION = 'e3000000-0000-4000-8000-000000000801';
+
+    private const ALTERNATIVE_QUALIFICATION_ATTEMPT = 'e3000000-0000-4000-8000-000000000802';
+
+    private const ALTERNATIVE_QUALIFICATION_DECISION = 'e3000000-0000-4000-8000-000000000803';
+
+    private const ALTERNATIVE_BID_DRAFT = 'e3000000-0000-4000-8000-000000000804';
+
+    private const ALTERNATIVE_TECHNICAL_FILE = 'e3000000-0000-4000-8000-000000000805';
+
+    private const ALTERNATIVE_EVALUATION_CONFIG = 'e3000000-0000-4000-8000-000000000806';
+
+    private const ALTERNATIVE_COMMITTEE_MEMBER = 'e3000000-0000-4000-8000-000000000807';
+
+    private const ALTERNATIVE_CONTRACTOR_GRANT = 'e3000000-0000-4000-8000-000000000808';
+
+    private const ALTERNATIVE_DIRECTOR_GRANT = 'e3000000-0000-4000-8000-000000000809';
+
+    private const ALTERNATIVE_COMMITTEE_GRANT = 'e3000000-0000-4000-8000-000000000810';
+
+    private const ALTERNATIVE_QUALIFICATION_FILE = 'e3000000-0000-4000-8000-000000000812';
+
+    private const ALTERNATIVE_QUALIFICATION_EVIDENCE = 'e3000000-0000-4000-8000-000000000813';
+
+    private const ALTERNATIVE_BID_EVIDENCE = 'e3000000-0000-4000-8000-000000000814';
+
+    private const ALTERNATIVE_PREQUALIFICATION_CONFIG = 'e3000000-0000-4000-8000-000000000815';
+
+    private const ALTERNATIVE_DIRECTOR_MEMBER = 'e3000000-0000-4000-8000-000000000817';
 
     public function run(): void
     {
@@ -120,6 +158,15 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             $this->ensureQualificationStandard();
             $this->ensureSyntheticDocumentsAndBid();
             $this->ensureQualifiedBidderPreview();
+            $designAppointment = DB::table('design_appointments')->where('id', self::DESIGN_PROJECT_DIRECTOR_APPOINTMENT)->first();
+            $designAppointmentRoles = $designAppointment === null ? [] : $this->json($designAppointment->authorised_role_ids);
+            if ($designAppointment !== null && $designAppointment->status === 'active'
+                && $designAppointment->effective_from !== null && $designAppointment->effective_until !== null
+                && ! \Illuminate\Support\Carbon::parse($designAppointment->effective_from)->isFuture()
+                && \Illuminate\Support\Carbon::parse($designAppointment->effective_until)->isFuture()
+                && is_array($designAppointmentRoles) && in_array('design-project-director', $designAppointmentRoles, true)) {
+                $this->ensureAlternativeTenderPreview();
+            }
         });
     }
 
@@ -638,6 +685,432 @@ final class LocalTenderModulePreviewSeeder extends Seeder
         $this->ensureSealedBidTeamMember(self::QUALIFIED_TEAM_MEMBER, self::QUALIFIED_BID_DRAFT, self::QUALIFIED_CONTRACTOR_COMPANY, 'Mariam Adel', 'Technical Lead', self::QUALIFIED_CV_FILE);
     }
 
+    /**
+     * Isolated local-only route for the Tender alternative-options workflow.
+     * It deliberately does not alter the published technical-review package.
+     */
+    private function ensureAlternativeTenderPreview(): void
+    {
+        $this->ensureAlternativeTenderPackage();
+        $this->ensureAlternativeTenderGrants();
+        $this->ensureAlternativeDesignProjectDirectorAppointment();
+        $this->ensureAlternativeTenderIssuedDocuments();
+        $this->ensureAlternativeTenderEvaluationConfiguration();
+
+        $registration = DB::table('tender_registrations')->where('id', self::ALTERNATIVE_REGISTRATION)->first();
+        $registrationCommandId = 'local-preview-alternative-registration-001';
+        if ($registration === null) {
+            DB::table('tender_registrations')->insert([
+                'id' => self::ALTERNATIVE_REGISTRATION, 'tender_package_id' => self::ALTERNATIVE_TENDER, 'project_id' => self::PROJECT,
+                'company_id' => self::QUALIFIED_CONTRACTOR_COMPANY, 'representative_customer_account_id' => self::QUALIFIED_CONTRACTOR_ACCOUNT,
+                'state' => 'registered', 'business_version' => 1, 'record_version' => 1,
+                'command_id' => $registrationCommandId, 'command_fingerprint' => hash('sha256', $registrationCommandId),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        } elseif ($registration->tender_package_id !== self::ALTERNATIVE_TENDER || $registration->project_id !== self::PROJECT
+            || $registration->company_id !== self::QUALIFIED_CONTRACTOR_COMPANY
+            || $registration->representative_customer_account_id !== self::QUALIFIED_CONTRACTOR_ACCOUNT
+            || $registration->state !== 'registered' || (int) $registration->business_version !== 1
+            || (int) $registration->record_version !== 1 || $registration->command_id !== $registrationCommandId
+            || $registration->command_fingerprint !== hash('sha256', $registrationCommandId)) {
+            throw new RuntimeException('The deterministic Tender alternative preview registration conflicts with another record.');
+        }
+
+        $qualificationReference = ['recordType' => 'controlled.file-version', 'recordId' => self::ALTERNATIVE_QUALIFICATION_FILE, 'businessVersion' => 1];
+        $qualificationPins = [[
+            'fileVersionId' => self::ALTERNATIVE_QUALIFICATION_FILE, 'evidenceKind' => 'companyRegistration',
+            'mediaType' => 'application/pdf', 'expiresAt' => null, 'evidenceRef' => $qualificationReference,
+        ]];
+        $this->ensureFileVersion(
+            self::ALTERNATIVE_QUALIFICATION_FILE,
+            'Alternative preview company registration.pdf',
+            self::QUALIFIED_CONTRACTOR_COMPANY,
+            self::QUALIFIED_CONTRACTOR_ACCOUNT,
+            self::ALTERNATIVE_REGISTRATION,
+            'tender.prequalification-evidence',
+            'companyRegistration',
+            false,
+            self::ALTERNATIVE_TENDER,
+        );
+
+        $attempt = DB::table('tender_prequalification_attempts')->where('id', self::ALTERNATIVE_QUALIFICATION_ATTEMPT)->first();
+        $qualificationCommandId = 'local-preview-alternative-qualification-001';
+        if ($attempt === null) {
+            DB::table('tender_prequalification_attempts')->insert([
+                'id' => self::ALTERNATIVE_QUALIFICATION_ATTEMPT, 'tender_package_id' => self::ALTERNATIVE_TENDER,
+                'registration_id' => self::ALTERNATIVE_REGISTRATION, 'company_id' => self::QUALIFIED_CONTRACTOR_COMPANY,
+                'attempt_number' => 1, 'status' => 'submitted', 'package_business_version' => 1,
+                'requirements_version_id' => self::ALTERNATIVE_PREQUALIFICATION_CONFIG, 'registration_business_version' => 1,
+                'submitted_by_customer_account_id' => self::QUALIFIED_CONTRACTOR_ACCOUNT,
+                'evidence_pins' => json_encode($qualificationPins, JSON_THROW_ON_ERROR), 'submitted_at' => now()->subMinute(),
+                'command_id' => $qualificationCommandId, 'command_fingerprint' => hash('sha256', $qualificationCommandId),
+                'created_at' => now()->subMinute(), 'updated_at' => now()->subMinute(),
+            ]);
+        } elseif ($attempt->tender_package_id !== self::ALTERNATIVE_TENDER || $attempt->registration_id !== self::ALTERNATIVE_REGISTRATION
+            || $attempt->company_id !== self::QUALIFIED_CONTRACTOR_COMPANY || (int) $attempt->attempt_number !== 1
+            || $attempt->status !== 'submitted' || (int) $attempt->package_business_version !== 1
+            || $attempt->requirements_version_id !== self::ALTERNATIVE_PREQUALIFICATION_CONFIG
+            || (int) $attempt->registration_business_version !== 1
+            || $attempt->submitted_by_customer_account_id !== self::QUALIFIED_CONTRACTOR_ACCOUNT
+            || ! $this->sameJson($attempt->evidence_pins, $qualificationPins)
+            || $attempt->submitted_at === null || $attempt->command_id !== $qualificationCommandId
+            || $attempt->command_fingerprint !== hash('sha256', $qualificationCommandId)) {
+            throw new RuntimeException('The deterministic Tender alternative preview qualification attempt conflicts with another record.');
+        }
+        $this->ensureQualificationEvidence(
+            self::ALTERNATIVE_QUALIFICATION_EVIDENCE,
+            self::ALTERNATIVE_QUALIFICATION_ATTEMPT,
+            self::ALTERNATIVE_QUALIFICATION_FILE,
+            'companyRegistration',
+            $qualificationReference,
+        );
+
+        $decisionRefs = [[
+            'fileVersionId' => self::ALTERNATIVE_QUALIFICATION_FILE, 'evidenceKind' => 'companyRegistration', 'reference' => $qualificationReference,
+        ]];
+        $decision = DB::table('tender_prequalification_decisions')->where('attempt_id', self::ALTERNATIVE_QUALIFICATION_ATTEMPT)->first();
+        $decisionCommandId = 'local-preview-alternative-qualification-pass-001';
+        if ($decision === null) {
+            DB::table('tender_prequalification_decisions')->insert([
+                'id' => self::ALTERNATIVE_QUALIFICATION_DECISION, 'attempt_id' => self::ALTERNATIVE_QUALIFICATION_ATTEMPT,
+                'criteria_id' => null, 'criteria_version' => null, 'requirements_version_id' => self::ALTERNATIVE_PREQUALIFICATION_CONFIG,
+                'decision' => 'Pass', 'score' => null, 'evidence_refs' => json_encode($decisionRefs, JSON_THROW_ON_ERROR),
+                'reason' => 'Synthetic qualification pass for the local Tender alternatives preview.',
+                'evaluator_customer_account_id' => self::OWNER_ACCOUNT, 'evaluated_at' => now()->subSeconds(45),
+                'command_id' => $decisionCommandId, 'command_fingerprint' => hash('sha256', $decisionCommandId),
+                'created_at' => now()->subSeconds(45), 'updated_at' => now()->subSeconds(45),
+            ]);
+        } elseif ($decision->id !== self::ALTERNATIVE_QUALIFICATION_DECISION || $decision->attempt_id !== self::ALTERNATIVE_QUALIFICATION_ATTEMPT
+            || $decision->criteria_id !== null || $decision->criteria_version !== null
+            || $decision->requirements_version_id !== self::ALTERNATIVE_PREQUALIFICATION_CONFIG
+            || $decision->decision !== 'Pass' || $decision->score !== null
+            || ! $this->sameJson($decision->evidence_refs, $decisionRefs)
+            || $decision->reason !== 'Synthetic qualification pass for the local Tender alternatives preview.'
+            || $decision->evaluator_customer_account_id !== self::OWNER_ACCOUNT || $decision->evaluated_at === null
+            || $decision->command_id !== $decisionCommandId || $decision->command_fingerprint !== hash('sha256', $decisionCommandId)) {
+            throw new RuntimeException('The deterministic Tender alternative preview qualification decision conflicts with another record.');
+        }
+
+        $draft = DB::table('tender_bid_drafts')->where('id', self::ALTERNATIVE_BID_DRAFT)->first();
+        if ($draft === null) {
+            DB::table('tender_bid_drafts')->insert([
+                'id' => self::ALTERNATIVE_BID_DRAFT, 'tender_package_id' => self::ALTERNATIVE_TENDER, 'project_id' => self::PROJECT,
+                'company_id' => self::QUALIFIED_CONTRACTOR_COMPANY, 'registration_id' => self::ALTERNATIVE_REGISTRATION,
+                'created_by_customer_account_id' => self::QUALIFIED_CONTRACTOR_ACCOUNT, 'package_business_version' => 1,
+                'status' => 'submitted', 'submitted_at' => now()->subSecond(), 'created_at' => now()->subMinute(), 'updated_at' => now()->subSecond(),
+            ]);
+        } elseif ($draft->tender_package_id !== self::ALTERNATIVE_TENDER || $draft->project_id !== self::PROJECT
+            || $draft->company_id !== self::QUALIFIED_CONTRACTOR_COMPANY || $draft->registration_id !== self::ALTERNATIVE_REGISTRATION
+            || (int) $draft->package_business_version !== 1 || $draft->status !== 'submitted' || $draft->submitted_at === null) {
+            throw new RuntimeException('The deterministic Tender alternative preview bid draft conflicts with another record.');
+        }
+        $this->ensureFileVersion(
+            self::ALTERNATIVE_TECHNICAL_FILE,
+            'Alternative preview base technical submission.pdf',
+            self::QUALIFIED_CONTRACTOR_COMPANY,
+            self::QUALIFIED_CONTRACTOR_ACCOUNT,
+            self::ALTERNATIVE_BID_DRAFT,
+            'tender.bid-draft',
+            'sealed-bid-technical',
+            false,
+            self::ALTERNATIVE_TENDER,
+        );
+        $this->ensureDraftEvidence(self::ALTERNATIVE_BID_EVIDENCE, self::ALTERNATIVE_BID_DRAFT, self::ALTERNATIVE_TECHNICAL_FILE, 'technical', 'local-preview-tender-alternative-preview-technical-001');
+
+        $bid = DB::table('tender_sealed_bids')->where('id', self::ALTERNATIVE_BID_DRAFT)->first();
+        if ($bid === null) {
+            DB::table('tender_sealed_bids')->insert([
+                'id' => self::ALTERNATIVE_BID_DRAFT, 'tender_package_id' => self::ALTERNATIVE_TENDER, 'project_id' => self::PROJECT,
+                'company_id' => self::QUALIFIED_CONTRACTOR_COMPANY, 'registration_id' => self::ALTERNATIVE_REGISTRATION,
+                'financial_envelope_id' => null, 'submitted_by_customer_account_id' => self::QUALIFIED_CONTRACTOR_ACCOUNT,
+                'package_business_version' => 1, 'business_version' => 1, 'record_version' => 1, 'server_received_at' => now()->subSecond(),
+                'command_id' => 'local-preview-alternative-base-technical-receipt-001', 'command_fingerprint' => hash('sha256', 'local-preview-alternative-base-technical-receipt-001'),
+                'created_at' => now()->subSecond(), 'updated_at' => now()->subSecond(),
+            ]);
+        } elseif ($bid->tender_package_id !== self::ALTERNATIVE_TENDER || $bid->project_id !== self::PROJECT
+            || $bid->company_id !== self::QUALIFIED_CONTRACTOR_COMPANY || $bid->registration_id !== self::ALTERNATIVE_REGISTRATION
+            || $bid->financial_envelope_id !== null || $bid->submitted_by_customer_account_id !== self::QUALIFIED_CONTRACTOR_ACCOUNT
+            || (int) $bid->package_business_version !== 1 || (int) $bid->business_version !== 1
+            || (int) $bid->record_version !== 1 || $bid->server_received_at === null
+            || $bid->command_id !== 'local-preview-alternative-base-technical-receipt-001'
+            || $bid->command_fingerprint !== hash('sha256', 'local-preview-alternative-base-technical-receipt-001')) {
+            throw new RuntimeException('The deterministic Tender alternative preview technical receipt conflicts with another record.');
+        }
+        $this->ensureSealedBidEvidence('e3000000-0000-4000-8000-000000000816', self::ALTERNATIVE_BID_DRAFT, self::ALTERNATIVE_TECHNICAL_FILE, 'technical');
+    }
+
+    private function ensureAlternativeTenderPackage(): void
+    {
+        $package = DB::table('tender_packages')->where('id', self::ALTERNATIVE_TENDER)->first();
+        if ($package === null) {
+            DB::table('tender_packages')->insert([
+                'id' => self::ALTERNATIVE_TENDER, 'project_id' => self::PROJECT, 'work_field_id' => self::WORK_FIELD,
+                'owner_company_id' => self::OWNER_COMPANY, 'package_number' => 'LOCAL-ALTERNATIVES-001',
+                'scope_kind' => 'full_project', 'section_refs' => '[]', 'state' => 'published', 'alternatives_allowed' => true,
+                'business_version' => 1, 'record_version' => 1, 'published_by_customer_account_id' => self::OWNER_ACCOUNT,
+                'publisher_role_reference' => 'owner-procurement-manager', 'command_id' => 'local-preview-alternative-tender-issue-001',
+                'command_fingerprint' => hash('sha256', 'local-preview-alternative-tender-issue-001'),
+                'issued_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        } elseif ($package->project_id !== self::PROJECT || $package->work_field_id !== self::WORK_FIELD
+            || $package->owner_company_id !== self::OWNER_COMPANY || $package->package_number !== 'LOCAL-ALTERNATIVES-001'
+            || $package->scope_kind !== 'full_project' || ! $this->sameJson($package->section_refs, [])
+            || $package->state !== 'published' || ! (bool) $package->alternatives_allowed
+            || (int) $package->business_version !== 1 || (int) $package->record_version !== 1
+            || $package->published_by_customer_account_id !== self::OWNER_ACCOUNT
+            || $package->publisher_role_reference !== 'owner-procurement-manager'
+            || $package->command_id !== 'local-preview-alternative-tender-issue-001'
+            || $package->command_fingerprint !== hash('sha256', 'local-preview-alternative-tender-issue-001')) {
+            throw new RuntimeException('The deterministic Tender alternative preview package conflicts with another record.');
+        }
+
+        $config = DB::table('tender_prequalification_configurations')->where('tender_package_id', self::ALTERNATIVE_TENDER)->first();
+        $requiredKinds = ['companyRegistration'];
+        $formats = ['companyRegistration' => ['application/pdf']];
+        $expiry = ['companyRegistration' => false];
+        if ($config === null) {
+            DB::table('tender_prequalification_configurations')->insert([
+                'id' => self::ALTERNATIVE_PREQUALIFICATION_CONFIG, 'tender_package_id' => self::ALTERNATIVE_TENDER,
+                'initial_deadline' => now()->addDays(7), 'resubmission_deadline' => now()->addDays(10),
+                'resubmission_rule' => 'after_fail_until_deadline', 'clarification_deadline' => now()->addDays(8),
+                'bid_deadline' => now()->addDays(21), 'opening_at' => now()->addDays(22), 'bid_bond_required' => false,
+                'bid_bond_requirement_text' => null, 'required_evidence_kinds' => json_encode($requiredKinds, JSON_THROW_ON_ERROR),
+                'required_evidence_formats' => json_encode($formats, JSON_THROW_ON_ERROR), 'required_evidence_expiry' => json_encode($expiry, JSON_THROW_ON_ERROR),
+                'configured_by_customer_account_id' => self::OWNER_ACCOUNT, 'created_at' => now(),
+            ]);
+        } else {
+            if ($config->id !== self::ALTERNATIVE_PREQUALIFICATION_CONFIG
+                || $config->resubmission_rule !== 'after_fail_until_deadline'
+                || ! in_array($config->bid_bond_required, [false, 0, '0'], true)
+                || $config->bid_bond_requirement_text !== null
+                || ! $this->sameJson($config->required_evidence_kinds, $requiredKinds)
+                || ! $this->sameJson($config->required_evidence_formats, $formats)
+                || ! $this->sameJson($config->required_evidence_expiry, $expiry)
+                || $config->configured_by_customer_account_id !== self::OWNER_ACCOUNT
+                || $config->initial_deadline === null || $config->resubmission_deadline === null
+                || $config->clarification_deadline === null || $config->bid_deadline === null || $config->opening_at === null) {
+                throw new RuntimeException('The deterministic Tender alternative preview prequalification configuration conflicts with another record.');
+            }
+
+            $initialDeadline = \Illuminate\Support\Carbon::parse($config->initial_deadline);
+            $clarificationDeadline = \Illuminate\Support\Carbon::parse($config->clarification_deadline);
+            $resubmissionDeadline = \Illuminate\Support\Carbon::parse($config->resubmission_deadline);
+            $bidDeadline = \Illuminate\Support\Carbon::parse($config->bid_deadline);
+            $openingAt = \Illuminate\Support\Carbon::parse($config->opening_at);
+            if (! $initialDeadline->isFuture() || ! $clarificationDeadline->isFuture()
+                || ! $resubmissionDeadline->isFuture() || ! $bidDeadline->isFuture() || ! $openingAt->isFuture()
+                || ! $initialDeadline->lt($clarificationDeadline) || ! $clarificationDeadline->lt($resubmissionDeadline)
+                || ! $resubmissionDeadline->lt($bidDeadline) || ! $bidDeadline->lt($openingAt)) {
+                throw new RuntimeException('The deterministic Tender alternative preview prequalification deadlines are stale or out of order.');
+            }
+        }
+    }
+
+    private function ensureAlternativeTenderGrants(): void
+    {
+        $this->ensureAlternativeTenderGrant(self::ALTERNATIVE_CONTRACTOR_GRANT, self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-estimator', ['tender.documents.read', 'tender.status.read', 'tender.bid.submit']);
+        $this->ensureAlternativeTenderGrant(self::ALTERNATIVE_DIRECTOR_GRANT, self::DESIGN_PROJECT_DIRECTOR_ACCOUNT, self::DESIGN_PROJECT_DIRECTOR_COMPANY, 'design-project-director', ['tender.evaluation.score']);
+        $this->ensureAlternativeTenderGrant(self::ALTERNATIVE_COMMITTEE_GRANT, self::COMMITTEE_ACCOUNT, self::OWNER_COMPANY, 'owner-tender-committee-member', ['tender.evaluation.score']);
+    }
+
+    private function ensureAlternativeTenderGrant(string $id, string $accountId, string $companyId, string $role, array $permissions): void
+    {
+        $scope = ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']];
+        $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
+        if ($existing !== null) {
+            if ($existing->customer_account_id !== $accountId || $existing->company_id !== $companyId || $existing->role_id !== $role
+                || ! $this->sameJson($existing->permission_ids, $permissions) || $existing->scope_kind !== 'tender'
+                || $existing->scope_company_id !== null || $existing->scope_project_id !== self::PROJECT
+                || $existing->scope_tender_id !== self::ALTERNATIVE_TENDER || $existing->scope_contract_id !== null
+                || $existing->grantor_customer_account_id !== self::OWNER_ACCOUNT || $existing->status !== 'active'
+                || (int) $existing->grant_version !== 1 || (int) $existing->record_version !== 1
+                || $existing->revoked_at !== null || $existing->effective_from === null || $existing->effective_until === null
+                || \Illuminate\Support\Carbon::parse($existing->effective_from)->isFuture()
+                || ! \Illuminate\Support\Carbon::parse($existing->effective_until)->isFuture()
+                || (Schema::hasColumn('scoped_access_grants', 'context') && ! $this->sameJson($existing->context, []))
+                || (Schema::hasColumn('scoped_access_grants', 'restrictions') && ! $this->sameJson($existing->restrictions, $scope))) {
+                throw new RuntimeException('A deterministic Tender alternative preview access grant conflicts with another record.');
+            }
+
+            return;
+        }
+        $now = now();
+        $row = [
+            'id' => $id, 'customer_account_id' => $accountId, 'company_id' => $companyId, 'role_id' => $role,
+            'permission_ids' => json_encode($permissions, JSON_THROW_ON_ERROR), 'scope_kind' => 'tender', 'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::ALTERNATIVE_TENDER, 'scope_contract_id' => null,
+            'effective_from' => $now->copy()->subMinute(), 'effective_until' => $now->copy()->addYears(2),
+            'grantor_customer_account_id' => self::OWNER_ACCOUNT, 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null, 'created_at' => $now, 'updated_at' => $now,
+        ];
+        if (Schema::hasColumn('scoped_access_grants', 'context')) {
+            $row['context'] = json_encode([], JSON_THROW_ON_ERROR);
+        }
+        if (Schema::hasColumn('scoped_access_grants', 'restrictions')) {
+            $row['restrictions'] = json_encode($scope, JSON_THROW_ON_ERROR);
+        }
+        DB::table('scoped_access_grants')->insert($row);
+    }
+
+    private function ensureAlternativeDesignProjectDirectorAppointment(): void
+    {
+        $appointment = DB::table('design_appointments')->where('id', self::DESIGN_PROJECT_DIRECTOR_APPOINTMENT)->first();
+        if ($appointment === null || $appointment->project_id !== self::PROJECT
+            || $appointment->consultant_company_id !== self::DESIGN_PROJECT_DIRECTOR_COMPANY
+            || $appointment->source_agreement_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW'
+            || $appointment->source_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW-TENDER-ROLE-APPOINTMENT'
+            || $this->json($appointment->authorised_role_ids) !== ['design-project-director']
+            || $appointment->status !== 'active' || (int) $appointment->record_version !== 1
+            || $appointment->effective_from === null || $appointment->effective_until === null
+            || \Illuminate\Support\Carbon::parse($appointment->effective_from)->isFuture()
+            || ! \Illuminate\Support\Carbon::parse($appointment->effective_until)->isFuture()) {
+            throw new RuntimeException('The current Design Project Director appointment is missing, stale, or conflicts with the Tender alternatives preview.');
+        }
+    }
+
+    private function ensureAlternativeTenderIssuedDocuments(): void
+    {
+        foreach ([
+            ['e3000000-0000-4000-8000-000000000820', 'e3000000-0000-4000-8000-000000000300', 'boq', 'e3000000-0000-4000-8000-000000000310'],
+            ['e3000000-0000-4000-8000-000000000821', 'e3000000-0000-4000-8000-000000000301', 'conditions', 'e3000000-0000-4000-8000-000000000311'],
+            ['e3000000-0000-4000-8000-000000000822', 'e3000000-0000-4000-8000-000000000302', 'specifications', 'e3000000-0000-4000-8000-000000000312'],
+        ] as [$id, $fileVersionId, $kind, $recordId]) {
+            $this->ensureAlternativeTenderPackageFileVersion($id, $fileVersionId, $kind, ['recordType' => 'project-document', 'recordId' => $recordId, 'businessVersion' => 1]);
+        }
+        foreach (['architectural', 'structural', 'mep', 'low-current', 'civil'] as $index => $discipline) {
+            $drawingId = sprintf('e3000000-0000-4000-8000-%012d', 400 + $index);
+            $revisionId = sprintf('e3000000-0000-4000-8000-%012d', 410 + $index);
+            $fileVersionId = sprintf('e3000000-0000-4000-8000-%012d', 420 + $index);
+            $this->ensureAlternativeTenderDesignFreeze(
+                sprintf('e3000000-0000-4000-8000-%012d', 823 + $index),
+                $discipline,
+                sprintf('e3000000-0000-4000-8000-%012d', 440 + $index),
+                [['drawingId' => $drawingId, 'revisionId' => $revisionId, 'businessVersion' => 1, 'fileVersionId' => $fileVersionId]],
+            );
+            $this->ensureAlternativeTenderPackageFileVersion(
+                sprintf('e3000000-0000-4000-8000-%012d', 828 + $index),
+                $fileVersionId,
+                'drawings',
+                ['recordType' => 'design-drawing-revision', 'recordId' => $revisionId, 'businessVersion' => 1],
+            );
+        }
+    }
+
+    private function ensureAlternativeTenderEvaluationConfiguration(): void
+    {
+        $configuration = DB::table('tender_evaluation_configurations')->where('id', self::ALTERNATIVE_EVALUATION_CONFIG)->first();
+        if ($configuration === null) {
+            DB::table('tender_evaluation_configurations')->insert([
+                'id' => self::ALTERNATIVE_EVALUATION_CONFIG, 'tender_package_id' => self::ALTERNATIVE_TENDER,
+                'business_version' => 1, 'package_business_version' => 1, 'amendment_allowed' => false,
+                'alternative_minimum_assessments' => 1, 'alternative_decision_authority_account_id' => self::COMMITTEE_ACCOUNT,
+                'criteria_addendum_id' => null, 'command_id' => 'local-preview-alternative-evaluation-config-001',
+                'command_fingerprint' => hash('sha256', 'local-preview-alternative-evaluation-config-001'),
+                'configured_by_customer_account_id' => self::OWNER_ACCOUNT, 'configured_by_role_reference' => 'owner-procurement-manager', 'created_at' => now(),
+            ]);
+        } elseif ($configuration->tender_package_id !== self::ALTERNATIVE_TENDER || (int) $configuration->business_version !== 1
+            || (int) $configuration->package_business_version !== 1 || (bool) $configuration->amendment_allowed
+            || (int) $configuration->alternative_minimum_assessments !== 1
+            || $configuration->alternative_decision_authority_account_id !== self::COMMITTEE_ACCOUNT
+            || $configuration->criteria_addendum_id !== null || $configuration->configured_by_customer_account_id !== self::OWNER_ACCOUNT
+            || $configuration->configured_by_role_reference !== 'owner-procurement-manager'
+            || $configuration->command_id !== 'local-preview-alternative-evaluation-config-001'
+            || $configuration->command_fingerprint !== hash('sha256', 'local-preview-alternative-evaluation-config-001')) {
+            throw new RuntimeException('The deterministic Tender alternative preview evaluation configuration conflicts with another record.');
+        }
+
+        $criterion = DB::table('tender_evaluation_criteria')->where('configuration_id', self::ALTERNATIVE_EVALUATION_CONFIG)->where('criterion_key', 'technical-compliance')->first();
+        if ($criterion === null) {
+            DB::table('tender_evaluation_criteria')->insert([
+                'id' => 'e3000000-0000-4000-8000-000000000834', 'configuration_id' => self::ALTERNATIVE_EVALUATION_CONFIG,
+                'criterion_key' => 'technical-compliance', 'category' => 'technical', 'label' => 'Technical compliance',
+                'weight' => 100.0, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true, 'created_at' => now(),
+            ]);
+        } elseif ($criterion->id !== 'e3000000-0000-4000-8000-000000000834' || $criterion->category !== 'technical'
+            || $criterion->label !== 'Technical compliance' || (float) $criterion->weight !== 100.0
+            || (float) $criterion->minimum_score !== 0.0 || (float) $criterion->maximum_score !== 5.0 || ! (bool) $criterion->evidence_required) {
+            throw new RuntimeException('The deterministic Tender alternative preview evaluation criterion conflicts with another record.');
+        }
+        if (DB::table('tender_evaluation_criteria')->where('configuration_id', self::ALTERNATIVE_EVALUATION_CONFIG)->count() !== 1) {
+            throw new RuntimeException('The deterministic Tender alternative preview evaluation configuration contains unexpected criteria.');
+        }
+
+        $this->ensureAlternativeTenderCommitteeMember(self::ALTERNATIVE_COMMITTEE_MEMBER, self::COMMITTEE_ACCOUNT, 'owner-tender-committee-member');
+        $this->ensureAlternativeTenderCommitteeMember(self::ALTERNATIVE_DIRECTOR_MEMBER, self::DESIGN_PROJECT_DIRECTOR_ACCOUNT, 'design-project-director');
+        if (DB::table('tender_evaluation_committee_members')->where('configuration_id', self::ALTERNATIVE_EVALUATION_CONFIG)->count() !== 2) {
+            throw new RuntimeException('The deterministic Tender alternative preview committee roster contains unexpected members.');
+        }
+    }
+
+    private function ensureAlternativeTenderCommitteeMember(string $id, string $accountId, string $role): void
+    {
+        $byId = DB::table('tender_evaluation_committee_members')->where('id', $id)->first();
+        $member = DB::table('tender_evaluation_committee_members')->where('configuration_id', self::ALTERNATIVE_EVALUATION_CONFIG)->where('customer_account_id', $accountId)->first();
+        if ($member === null) {
+            if ($byId !== null) {
+                throw new RuntimeException('The deterministic Tender alternative preview committee roster conflicts with another record.');
+            }
+            DB::table('tender_evaluation_committee_members')->insert([
+                'id' => $id, 'configuration_id' => self::ALTERNATIVE_EVALUATION_CONFIG,
+                'customer_account_id' => $accountId, 'role_reference' => $role, 'created_at' => now(),
+            ]);
+
+            return;
+        }
+        if ($member->id !== $id || $member->role_reference !== $role) {
+            throw new RuntimeException('The deterministic Tender alternative preview committee roster conflicts with another record.');
+        }
+    }
+
+    /** @param array<string,mixed> $sourceRef */
+    private function ensureAlternativeTenderPackageFileVersion(string $id, string $fileVersionId, string $kind, array $sourceRef): void
+    {
+        if (! DB::table('controlled_file_versions')->where('file_version_id', $fileVersionId)->exists()) {
+            throw new RuntimeException('The deterministic Tender alternative preview requires its referenced issued FileVersion.');
+        }
+        $byId = DB::table('tender_package_file_versions')->where('id', $id)->first();
+        $row = DB::table('tender_package_file_versions')->where('tender_package_id', self::ALTERNATIVE_TENDER)->where('file_version_id', $fileVersionId)->first();
+        if ($row === null) {
+            if ($byId !== null || ($kind !== 'drawings' && DB::table('tender_package_file_versions')->where('tender_package_id', self::ALTERNATIVE_TENDER)->where('kind', $kind)->where('file_version_id', '!=', $fileVersionId)->exists())) {
+                throw new RuntimeException('The deterministic Tender alternative preview issued document conflicts with another record.');
+            }
+            DB::table('tender_package_file_versions')->insert([
+                'id' => $id, 'tender_package_id' => self::ALTERNATIVE_TENDER, 'file_version_id' => $fileVersionId,
+                'kind' => $kind, 'source_ref' => json_encode($sourceRef, JSON_THROW_ON_ERROR), 'created_at' => now(),
+            ]);
+
+            return;
+        }
+        if ($row->id !== $id || $row->tender_package_id !== self::ALTERNATIVE_TENDER || $row->file_version_id !== $fileVersionId
+            || $row->kind !== $kind || ! $this->sameJson($row->source_ref, $sourceRef)) {
+            throw new RuntimeException('The deterministic Tender alternative preview issued document conflicts with another record.');
+        }
+    }
+
+    /** @param list<array{drawingId:string,revisionId:string,businessVersion:int,fileVersionId:string}> $revisions */
+    private function ensureAlternativeTenderDesignFreeze(string $id, string $discipline, string $designPackageId, array $revisions): void
+    {
+        $byId = DB::table('tender_package_design_freezes')->where('id', $id)->first();
+        $row = DB::table('tender_package_design_freezes')->where('tender_package_id', self::ALTERNATIVE_TENDER)->where('discipline', $discipline)->first();
+        if ($row === null) {
+            if ($byId !== null) {
+                throw new RuntimeException('The deterministic Tender alternative preview design freeze conflicts with another record.');
+            }
+            DB::table('tender_package_design_freezes')->insert([
+                'id' => $id, 'tender_package_id' => self::ALTERNATIVE_TENDER, 'discipline' => $discipline,
+                'design_package_id' => $designPackageId, 'design_business_version' => 1,
+                'included_revisions' => json_encode($revisions, JSON_THROW_ON_ERROR), 'created_at' => now(),
+            ]);
+
+            return;
+        }
+        if ($row->id !== $id || $row->tender_package_id !== self::ALTERNATIVE_TENDER || $row->discipline !== $discipline
+            || $row->design_package_id !== $designPackageId || (int) $row->design_business_version !== 1
+            || ! $this->sameJson($row->included_revisions, $revisions)) {
+            throw new RuntimeException('The deterministic Tender alternative preview design freeze conflicts with another record.');
+        }
+    }
+
     private function ensureQualificationStandard(): void
     {
         $standard = DB::table('tender_qualification_criteria_standards')->where('id', self::QUALIFICATION_STANDARD)->where('version', 1)->first();
@@ -1018,7 +1491,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
         }
     }
 
-    private function ensureFileVersion(string $id, string $filename, string $companyId, string $actorId, string $recordId, string $owningRecordType, ?string $evidenceKind, bool $expires): void
+    private function ensureFileVersion(string $id, string $filename, string $companyId, string $actorId, string $recordId, string $owningRecordType, ?string $evidenceKind, bool $expires, string $tenderId = self::TENDER): void
     {
         $file = DB::table('controlled_file_versions')->where('file_version_id', $id)->first();
         $objectVersionId = 'local-tender-preview-'.$id;
@@ -1037,7 +1510,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
                 'uploader_company_id' => $companyId, 'server_recorded_at' => now(), 'object_version_id' => $objectVersionId,
                 'checksum_sha256' => $checksum, 'project_id' => self::PROJECT,
                 'scope_company_id' => $companyId === self::OWNER_COMPANY ? null : $companyId, 'scope_contract_id' => null,
-                'scope_tender_id' => $companyId === self::OWNER_COMPANY ? null : self::TENDER,
+                'scope_tender_id' => $companyId === self::OWNER_COMPANY ? null : $tenderId,
                 'owning_record_type' => $owningRecordType,
                 'owning_record_id' => $recordId, 'owning_business_version' => 1, 'lifecycle' => 'original',
                 'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null,
@@ -1048,7 +1521,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
                 || $file->object_version_id !== $objectVersionId || $file->media_type !== 'application/pdf' || $file->lifecycle !== 'original'
                 || $file->uploader_company_id !== $companyId || $file->uploader_actor_id !== $actorId
                 || $file->scope_company_id !== ($companyId === self::OWNER_COMPANY ? null : $companyId)
-                || $file->scope_tender_id !== ($companyId === self::OWNER_COMPANY ? null : self::TENDER)
+                || $file->scope_tender_id !== ($companyId === self::OWNER_COMPANY ? null : $tenderId)
                 || $file->scope_contract_id !== null || (int) $file->owning_business_version !== 1
                 || $file->owning_record_type !== $owningRecordType || $file->owning_record_id !== $recordId
                 || $file->replaces_file_version_id !== null || $file->evidence_kind !== $evidenceKind) {

@@ -35,3 +35,10 @@
 - [ ] Independent source review passes.
 - [ ] Run the coordinated API/MySQL, contracts/OpenAPI/route, Web lint/typecheck/build, and authenticated EN/AR walkthrough after coding.
 - [ ] Keep T-04/T-06/W-05 open pending full acceptance and Owner review; push the coherent checkpoint to `dev`.
+
+## Local synthetic-preview note
+
+- The local-only `LOCAL-ALTERNATIVES-001` package (`e3000000-0000-4000-8000-000000000800`) is additive; the existing published Tender remains immutable and continues to have alternatives disabled.
+- Reuse the `qualified-contractor` preview identity with a separate Tender-scoped registration, passed qualification, submitted technical-only base bid, exact Contractor/Project Director/committee grants, and a current configuration whose one-assessment threshold and authority are the seeded committee member. The Director grant and roster reuse the current Design Project Director identity; Tender uses a separate deterministic Design appointment that authorizes only the `design-project-director` Tender role alias.
+- The Contractor preview route is `/dashboard/tenders/e3000000-0000-4000-8000-000000000800/documents`. Its deterministic records include only private qualification/base-technical evidence; no financial envelope contents, price data, opening permission, award, or LOA are seeded.
+- The local dashboard preview runs Tender, Design, then Tender again: the first Tender pass creates the project prerequisite and seeds alternatives only if the separate Tender-role appointment is active and current. Design preserves any recognized existing synthetic Design appointment unchanged and adds the deterministic Tender-role appointment; this works on clean seeds and reruns with the prior three-role appointment. The second idempotent Tender pass then seeds alternatives against that exact appointment. Source regressions cover this order, additive appointment seeding, the reused identity, and deterministic qualification rerun conflicts; executable verification remains deferred to the Tender bulk pass.
