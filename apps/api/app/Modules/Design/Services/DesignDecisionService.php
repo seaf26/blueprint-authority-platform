@@ -11,6 +11,7 @@ use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Support\Facades\DB;
 
 final readonly class DesignDecisionService
@@ -25,6 +26,7 @@ final readonly class DesignDecisionService
         private ProjectReadReferenceReader $projects,
         private DesignCommentRepository $comments,
         private DesignDecisionRepository $decisions,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array{command_id:string,revision_id:string,target_business_version:int,expected_record_version:int} $input
@@ -201,19 +203,34 @@ final readonly class DesignDecisionService
                         return ['status' => 'already-decided', 'record' => null];
                     }
 
+                    $submission = $this->decisions->submissionForRevision($projectId, $drawingId, $revision['id'], true);
+                    if (! $this->submittedExactRevision($submission, $revision, $input['target_business_version'])) {
+                        return ['status' => 'submission-required', 'record' => null];
+                    }
+
+                    $record = $this->decisions->recordCeoDecision([
+                        'revision' => $revision,
+                        'project_id' => $projectId,
+                        'company_id' => $project->ownerCompanyId,
+                        'actor_id' => $actor->id,
+                        'technical_signer_id' => $signoff['signed_by_customer_account_id'],
+                        'command_id' => $input['command_id'],
+                        'fingerprint' => $fingerprint,
+                        'decision' => $input['decision'],
+                        'reason' => $input['reason'],
+                    ]);
+                    $this->projectNotifications->record(
+                        $record['result']['eventId'],
+                        $projectId,
+                        $submission['submitted_by_customer_account_id'],
+                        DesignRevisionCeoDecisionNoticeResolver::SOURCE_TYPE,
+                        $revision['id'],
+                        $input['target_business_version'],
+                    );
+
                     return [
                         'status' => 'decided',
-                        'record' => $this->decisions->recordCeoDecision([
-                            'revision' => $revision,
-                            'project_id' => $projectId,
-                            'company_id' => $project->ownerCompanyId,
-                            'actor_id' => $actor->id,
-                            'technical_signer_id' => $signoff['signed_by_customer_account_id'],
-                            'command_id' => $input['command_id'],
-                            'fingerprint' => $fingerprint,
-                            'decision' => $input['decision'],
-                            'reason' => $input['reason'],
-                        ]),
+                        'record' => $record,
                     ];
                 });
             },

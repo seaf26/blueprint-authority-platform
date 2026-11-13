@@ -2936,6 +2936,12 @@ export async function openProjectNotification(handle: string, projectId: string,
   const conceptTarget = ["design-concept-approved", "design-concept-returned-for-revision"].includes(String(item?.code))
     && conceptTargetParts?.[1] === projectId
     && conceptTargetParts[0] === item.targetPath;
+  const revisionDecisionTargetParts = typeof item?.targetPath === "string"
+    ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design\/drawings\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/revisions#revision-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+    : null;
+  const revisionDecisionTarget = ["design-revision-ceo-approved", "design-revision-ceo-rejected"].includes(String(item?.code))
+    && revisionDecisionTargetParts?.[1] === projectId
+    && revisionDecisionTargetParts[0] === item.targetPath;
   const commentTargetParts = typeof item?.targetPath === "string"
     ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design\/comments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
     : null;
@@ -2956,7 +2962,7 @@ export async function openProjectNotification(handle: string, projectId: string,
     && paymentTargetParts[0] === item.targetPath;
   const tenderClarificationTargetPath = validatedTenderClarificationNotificationTarget(item, projectId, notificationId);
   const tenderAddendumTargetPath = validatedTenderAddendumNotificationTarget(item, projectId, notificationId);
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null)) {
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null)) {
     return { status: "unavailable" as const };
   }
   return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? item.targetPath as string } };

@@ -28,6 +28,9 @@ interface DesignDecisionRepository
 
     public function ceoDecisionExists(string $revisionId): bool;
 
+    /** @return array<string,mixed>|null */
+    public function ceoDecisionNoticeSource(string $projectId, string $revisionId): ?array;
+
     /** @param list<string> $revisionIds
      * @return array<string,array{technical_signoff:array<string,mixed>|null,ceo_decision:array<string,mixed>|null}>
      */

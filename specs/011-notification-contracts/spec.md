@@ -63,6 +63,21 @@ accepted Site producer event, including its evidence pin.
 | BA-C05 AC5 | Stable event/progress vocabulary only; no atomic outbox or rollback test | Uncovered |
 | BA-C05 AC6 | One logical in-app notice, numbered channel retry, failed/uncertain/accepted/delivered states | Partial |
 | BA-C05 AC7 | Current scope at modeled send/open and empty denied attachment projection; no live retrieval/race | Partial |
+
+## PL-16 Design CEO drawing decisions — 2026-11-13
+
+The exact CEO approve/reject transaction now persists one project notification
+for the original drawing-revision submitter. It stores the committed decision
+event ID, exact project/revision/business version, recipient, and dedupe key.
+The resolver rechecks the immutable decision result, revision/submission/FileVersion
+binding, active original submitter account/company, and current Design read
+authority for the exact discipline. The projection contains a fixed approved or
+rejected code and the same-project exact revision-history anchor; it excludes
+decision reasons, file details, and provider data. EN/AR inbox labels and API/Web
+regression sources cover approval, rejection, exact event targeting, and grant
+revocation. No tests, contract validation, lint, typecheck, build, or browser
+walkthrough were run; include them in the coordinated bulk pass. D-05, PL-16,
+and W-05 remain open.
 | BA-E08 AC1 | Site on-time/overdue binding and assigned Consultant Site Engineer notice; required Owner delivery unresolved | Partial |
 | BA-E08 AC3 | Site breach and Consultant responsibility bound; required Owner delivery unresolved | Partial |
 

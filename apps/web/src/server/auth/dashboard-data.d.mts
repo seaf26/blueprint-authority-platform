@@ -2339,7 +2339,7 @@ export type DesignReviewQueueResult =
   | { status: "unavailable" };
 
 export type ProjectNotificationsResult =
-  | { status: "ready"; items: Array<{ id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded"; targetPath: string; readAt: string | null; occurredAt: string }> }
+  | { status: "ready"; items: Array<{ id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded"; targetPath: string; readAt: string | null; occurredAt: string }> }
   | { status: "unauthenticated" }
   | { status: "inaccessible" }
   | { status: "unavailable" };

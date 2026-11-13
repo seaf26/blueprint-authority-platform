@@ -7,13 +7,15 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered"; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered"; targetPath: string; readAt: string | null; occurredAt: string };
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
   reviewAssignedNotice: string;
   conceptApprovedNotice: string;
   conceptReturnedNotice: string;
+  revisionCeoApprovedNotice: string;
+  revisionCeoRejectedNotice: string;
   commentAssignedNotice: string;
   commentReadyForReviewNotice: string;
   commentReturnedNotice: string;
@@ -51,6 +53,8 @@ function parseInboxEvent(raw: string, projectId: string, allowedCodes?: readonly
         ? new RegExp(`^/dashboard/projects/${projectId}/design/review\\?transmittalId=${UUID_BODY}$`, "i").test(item.targetPath ?? "")
         : item.code === "design-concept-approved" || item.code === "design-concept-returned-for-revision"
           ? item.targetPath === `/dashboard/projects/${projectId}/design#design-concept-approvals`
+          : item.code === "design-revision-ceo-approved" || item.code === "design-revision-ceo-rejected"
+            ? new RegExp(`^/dashboard/projects/${projectId}/design/drawings/${UUID_BODY}/revisions#revision-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
           : item.code === "design-comment-assigned" || item.code === "design-comment-ready-for-review" || item.code === "design-comment-returned"
             ? new RegExp(`^/dashboard/projects/${projectId}/design/comments/${UUID_BODY}$`, "i").test(item.targetPath ?? "")
             : item.code === "contract-programme-approved" || item.code === "contract-programme-returned"
@@ -191,6 +195,8 @@ export function ProjectNotificationsPanel({
                       ? copy.reviewAssignedNotice
                       : notice.code === "design-concept-approved" ? copy.conceptApprovedNotice
                         : notice.code === "design-concept-returned-for-revision" ? copy.conceptReturnedNotice
+                        : notice.code === "design-revision-ceo-approved" ? copy.revisionCeoApprovedNotice
+                          : notice.code === "design-revision-ceo-rejected" ? copy.revisionCeoRejectedNotice
                           : notice.code === "design-comment-assigned" ? copy.commentAssignedNotice
                             : notice.code === "design-comment-ready-for-review" ? copy.commentReadyForReviewNotice
                               : notice.code === "design-comment-returned" ? copy.commentReturnedNotice

@@ -1,5 +1,21 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — Design CEO decision notices
+
+Added persistent PL-16 project notices for both Owner CEO approval and
+rejection of an exact submitted Design drawing revision. The decision record,
+project-notification row, and existing transition event commit in the same
+transaction. A source resolver rechecks the immutable CEO decision/event,
+submission and FileVersion pin, exact revision version, active original
+submitter identity, and current Design read permission for that discipline.
+The in-app projection exposes only a fixed localized notice code and the exact
+revision-history path; the rejection reason and file data stay out. Extended
+the EN/AR panel, live-stream and BFF target allowlists, OpenAPI, and API/Web
+regression sources. Tests, lint, typecheck, build, OpenAPI validation, and
+browser checks remain deferred to bulk verification; PHP/JavaScript syntax
+checks and `git diff --check` pass. A separate source review reported no
+actionable findings. D-05, PL-16, and W-05 remain open.
+
 ## Coding checkpoint — 2026-11-13 — M-05/W-05 contract completion evidence preview
 
 The Contract completion screen now previews certificate, defect, and correction

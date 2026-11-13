@@ -74,6 +74,13 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(panelSource, /if \(!expectedTarget\) return null/);
   assert.match(bffSource, /design-concept-approved/);
   assert.match(bffSource, /design-concept-returned-for-revision/);
+  assert.match(bffSource, /design-revision-ceo-approved/);
+  assert.match(bffSource, /design-revision-ceo-rejected/);
+  assert.match(bffSource, /revisionDecisionTargetParts\?\.\[1\] === projectId/);
+  assert.match(bffSource, /revisionDecisionTargetParts\[0\] === item\.targetPath/);
+  assert.match(bffSource, /!revisionDecisionTarget/);
+  assert.match(panelSource, /revisionCeoApprovedNotice/);
+  assert.match(panelSource, /revisionCeoRejectedNotice/);
   assert.match(bffSource, /item\.targetPath\.match\(\/\^\\\/dashboard\\\/projects\\\/\(\[0-9a-f\]\{8\}.*\\\/design#design-concept-approvals\$\/i\)/);
   assert.match(bffSource, /conceptTargetParts\?\.\[1\] === projectId/);
   assert.match(bffSource, /conceptTargetParts\[0\] === item\.targetPath/);
@@ -87,6 +94,10 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(localeSource, /markAllNotificationsRead: "تعليم الكل كمقروء"/);
   assert.match(localeSource, /conceptReturnedNotice: "Your Architectural concept was returned for revision\."/);
   assert.match(localeSource, /conceptReturnedNotice: "أُعيد المفهوم المعماري الذي قدمته للمراجعة والتعديل\."/);
+  assert.match(localeSource, /revisionCeoApprovedNotice: "Your drawing revision was approved by the Owner CEO\."/);
+  assert.match(localeSource, /revisionCeoRejectedNotice: "Your drawing revision was rejected by the Owner CEO\. Open its history for the recorded reason\."/);
+  assert.match(localeSource, /revisionCeoApprovedNotice: "وافق الرئيس التنفيذي للمالك على مراجعة الرسم التي قدمتها\."/);
+  assert.match(localeSource, /revisionCeoRejectedNotice: "رفض الرئيس التنفيذي للمالك مراجعة الرسم\. افتح سجلها للاطلاع على السبب المسجل\."/);
   assert.match(localeSource, /commentAssignedNotice: "A Design comment was assigned to you\."/);
   assert.match(localeSource, /commentAssignedNotice: "تم إسناد تعليق تصميم إليك\."/);
   assert.match(localeSource, /commentReadyForReviewNotice: "A Consultant correction is ready for your review\."/);

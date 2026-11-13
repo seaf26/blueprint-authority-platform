@@ -3851,6 +3851,8 @@ test("project notification projection accepts fixed module codes and safe same-p
   const projectId = "00000000-0000-0000-0000-000000000001";
   const notificationId = "00000000-0000-0000-0000-000000000002";
   const transmittalId = "00000000-0000-0000-0000-000000000003";
+  const drawingId = "00000000-0000-0000-0000-000000000004";
+  const drawingRevisionId = "00000000-0000-0000-0000-000000000005";
   const base = {
     getSessionCredentials: async () => session(),
     refreshTokens: async () => null,
@@ -3950,6 +3952,29 @@ test("project notification projection accepts fixed module codes and safe same-p
       occurredAt: "2026-11-12T10:00:00Z",
     }],
   });
+  for (const code of ["design-revision-ceo-approved", "design-revision-ceo-rejected"]) {
+    const targetPath = `/dashboard/projects/${projectId}/design/drawings/${drawingId}/revisions#revision-${drawingRevisionId}`;
+    assert.deepEqual(await loadProjectNotifications("opaque-session", {
+      ...base,
+      requestNotifications: async () => projectsResponse(200, {
+        data: { projectId, items: [{ id: notificationId, code, targetPath, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+      }),
+    }, projectId), {
+      status: "ready",
+      items: [{ id: notificationId, code, targetPath, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+    });
+    for (const invalidTarget of [
+      `/dashboard/projects/00000000-0000-0000-0000-000000000099/design/drawings/${drawingId}/revisions#revision-${drawingRevisionId}`,
+      `/dashboard/projects/${projectId}/design/drawings/${drawingId}/revisions?next=/dashboard/site#revision-${drawingRevisionId}`,
+    ]) {
+      assert.deepEqual(await loadProjectNotifications("opaque-session", {
+        ...base,
+        requestNotifications: async () => projectsResponse(200, {
+          data: { projectId, items: [{ id: notificationId, code, targetPath: invalidTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+        }),
+      }, projectId), { status: "unavailable" });
+    }
+  }
   for (const code of ["design-concept-approved", "design-concept-returned-for-revision"]) {
     for (const targetPath of [
       `/dashboard/projects/${projectId}#design-concept-approvals`,

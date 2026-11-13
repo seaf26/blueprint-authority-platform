@@ -767,7 +767,58 @@ final class DesignTransmittalTest extends TestCase
             'revision_id' => self::REVISION_ID,
             'signed_by_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
         ]);
+        $submission = DB::table('design_drawing_submissions')->where('revision_id', self::REVISION_ID)->first();
+        self::assertNotNull($submission);
+        $submitterUserId = DB::table('customer_account_login_identities')
+            ->where('customer_account_id', $submission->submitted_by_customer_account_id)->value('user_id');
+        self::assertIsNumeric($submitterUserId);
+        Passport::actingAs(User::query()->findOrFail((int) $submitterUserId));
+        $notice = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.code', 'design-revision-ceo-approved')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions#revision-'.self::REVISION_ID);
+        self::assertArrayNotHasKey('reason', $notice->json('data.items.0'));
+        $notificationId = $notice->json('data.items.0.id');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$notificationId)
+            ->assertOk()
+            ->assertJsonPath('data.item.code', 'design-revision-ceo-approved');
+        Passport::actingAs($this->ownerCeo);
         $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.record.businessVersion', 2);
+    }
+
+    public function test_ceo_rejection_notice_uses_the_exact_revision_event_and_current_submitter_authority(): void
+    {
+        $this->createSignedOffRevisionForCeoDecision();
+        Passport::actingAs($this->ownerCeo);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/ceo-reject', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000174',
+            'commandType' => 'design.ceo.reject',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+            'reason' => 'Synthetic rejection reason that must stay out of the notice.',
+        ])->assertCreated()->assertJsonPath('data.outcome', 'committed');
+
+        $submission = DB::table('design_drawing_submissions')->where('revision_id', self::REVISION_ID)->first();
+        self::assertNotNull($submission);
+        $submitterUserId = DB::table('customer_account_login_identities')
+            ->where('customer_account_id', $submission->submitted_by_customer_account_id)->value('user_id');
+        self::assertIsNumeric($submitterUserId);
+        Passport::actingAs(User::query()->findOrFail((int) $submitterUserId));
+        $notice = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.code', 'design-revision-ceo-rejected')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions#revision-'.self::REVISION_ID);
+        self::assertStringNotContainsString('Synthetic rejection reason', json_encode($notice->json(), JSON_THROW_ON_ERROR));
+
+        DB::table('scoped_access_grants')
+            ->where('id', '95000000-0000-0000-0000-000000000040')
+            ->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')
+            ->assertNotFound();
     }
 
     public function test_owner_ceo_pending_revision_queue_is_project_scoped_and_contains_only_exact_read_facts(): void
@@ -3479,7 +3530,7 @@ final class DesignTransmittalTest extends TestCase
             $accountId,
             self::CONSULTANT_COMPANY_ID,
             'consultant-discipline-engineer',
-            ['design.drawing.submit', 'design.workspace.read'],
+            ['project.read', 'design.drawing.submit', 'design.workspace.read'],
         );
         DB::table('design_discipline_assignments')->insert([
             'id' => '95000000-0000-0000-0000-000000000041',

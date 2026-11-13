@@ -138,6 +138,56 @@ final readonly class EloquentDesignDecisionRepository implements DesignDecisionR
         return DB::table('design_revision_ceo_decisions')->where('revision_id', $revisionId)->exists();
     }
 
+    public function ceoDecisionNoticeSource(string $projectId, string $revisionId): ?array
+    {
+        $row = DB::table('design_revision_ceo_decisions as decisions')
+            ->join('design_drawing_revisions as revisions', function ($join): void {
+                $join->on('revisions.id', '=', 'decisions.revision_id')
+                    ->on('revisions.project_id', '=', 'decisions.project_id')
+                    ->on('revisions.drawing_id', '=', 'decisions.drawing_id');
+            })
+            ->join('design_drawing_submissions as submissions', function ($join): void {
+                $join->on('submissions.revision_id', '=', 'revisions.id')
+                    ->on('submissions.project_id', '=', 'revisions.project_id')
+                    ->on('submissions.drawing_id', '=', 'revisions.drawing_id');
+            })
+            ->where('decisions.project_id', $projectId)
+            ->where('decisions.revision_id', $revisionId)
+            ->first([
+                'decisions.id as decision_id', 'decisions.decision', 'decisions.source_business_version',
+                'decisions.result_record_version', 'decisions.result', 'revisions.drawing_id',
+                'revisions.discipline', 'revisions.business_revision', 'revisions.record_version',
+                'revisions.file_version_id', 'submissions.business_version as submitted_business_version',
+                'submissions.file_version_id as submitted_file_version_id',
+                'submissions.submitted_by_customer_account_id', 'submissions.company_id as submitted_by_company_id',
+            ]);
+
+        if ($row === null) {
+            return null;
+        }
+
+        $result = json_decode($row->result, true);
+
+        return [
+            'decision_id' => $row->decision_id,
+            'decision' => $row->decision,
+            'source_business_version' => (int) $row->source_business_version,
+            'result_record_version' => (int) $row->result_record_version,
+            'event_id' => is_array($result) && is_array($result['result'] ?? null) && is_string($result['result']['eventId'] ?? null)
+                ? $result['result']['eventId']
+                : null,
+            'drawing_id' => $row->drawing_id,
+            'discipline' => $row->discipline,
+            'business_revision' => (int) $row->business_revision,
+            'record_version' => (int) $row->record_version,
+            'file_version_id' => $row->file_version_id,
+            'submitted_business_version' => (int) $row->submitted_business_version,
+            'submitted_file_version_id' => $row->submitted_file_version_id,
+            'submitted_by_customer_account_id' => $row->submitted_by_customer_account_id,
+            'submitted_by_company_id' => $row->submitted_by_company_id,
+        ];
+    }
+
     public function decisionHistoriesForRevisions(string $projectId, string $drawingId, array $revisionIds): array
     {
         $history = [];

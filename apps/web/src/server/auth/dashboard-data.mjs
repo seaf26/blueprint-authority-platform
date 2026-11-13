@@ -5698,6 +5698,12 @@ function parseProjectNotificationsResponse(body, projectId) {
     const conceptTarget = ["design-concept-approved", "design-concept-returned-for-revision"].includes(item?.code)
       && conceptTargetParts?.[1] === projectId
       && conceptTargetParts[0] === item.targetPath;
+    const revisionDecisionTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design\/drawings\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/revisions#revision-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+      : null;
+    const revisionDecisionTarget = ["design-revision-ceo-approved", "design-revision-ceo-rejected"].includes(item?.code)
+      && revisionDecisionTargetParts?.[1] === projectId
+      && revisionDecisionTargetParts[0] === item.targetPath;
     const commentTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design\/comments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;
@@ -5733,7 +5739,7 @@ function parseProjectNotificationsResponse(body, projectId) {
       && tenderClarificationTargetParts?.[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;
