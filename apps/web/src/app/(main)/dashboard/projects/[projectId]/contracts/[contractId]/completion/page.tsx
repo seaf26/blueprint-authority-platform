@@ -42,6 +42,8 @@ export default async function Page({ params }: Props) {
 
   const copy = completionCopy[locale];
   const workspace = result.workspace;
+  const defectStatusLabels: Record<string, string> = { open: copy.defectStatusOpen, closed: copy.defectStatusClosed };
+  const closureDecisionLabels: Record<string, string> = { accept: copy.closureDecisionAccept, reject: copy.closureDecisionReject };
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
   return (
     <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -65,16 +67,21 @@ export default async function Page({ params }: Props) {
       </CardContent></Card>
       <Card><CardHeader><CardTitle>{copy.defectsTitle}</CardTitle></CardHeader><CardContent className="space-y-4">
         {workspace.defects.length === 0 ? <p>{copy.noDefects}</p> : workspace.defects.map((defect) => <article className="border-b pb-4 last:border-0" key={defect.defect_id}>
-          <div className="flex flex-wrap justify-between gap-2"><h3 className="font-medium"><bdi dir="auto">{defect.description}</bdi></h3><span>{defect.status}</span></div>
+          <div className="flex flex-wrap justify-between gap-2"><h3 className="font-medium"><bdi dir="auto">{defect.description}</bdi></h3><span><EnumLabel value={defect.status} labels={defectStatusLabels} unknownLabel={copy.unknownEnumValue} /></span></div>
           <p>{copy.responsibleParty}: <bdi dir="ltr">{defect.responsible_party_reference}</bdi></p>
           {defect.corrections.map((entry) => <p key={entry.correction_id}>{copy.correctionEvidence}: <bdi dir="auto">{entry.correction}</bdi></p>)}
-          {defect.closure_decisions.map((entry) => <p key={entry.decision_id}>{copy.closureDecision}: {entry.decision} · <bdi dir="auto">{entry.reason}</bdi></p>)}
+          {defect.closure_decisions.map((entry) => <p key={entry.decision_id}>{copy.closureDecision}: <EnumLabel value={entry.decision} labels={closureDecisionLabels} unknownLabel={copy.unknownEnumValue} /> · <bdi dir="auto">{entry.reason}</bdi></p>)}
         </article>)}
       </CardContent></Card>
       <CompletionActions contractId={contractId} locale={locale} workspace={workspace} />
       <p className="text-sm text-muted-foreground">{copy.readOnlyBoundary}</p>
     </main>
   );
+}
+
+function EnumLabel({ value, labels, unknownLabel }: { value: string; labels: Record<string, string>; unknownLabel: string }) {
+  const label = labels[value];
+  return label ?? <>{unknownLabel}: <bdi dir="ltr">{value}</bdi></>;
 }
 
 function Unavailable({ locale }: { locale: "en" | "ar" }) {

@@ -35,6 +35,30 @@ test("completion workspace loading and error states remain bilingual and accessi
   assert.match(copy, /readOnlyBoundary: "تسجل إجراءات الإنجاز والعيوب الأدلة فقط/);
 });
 
+test("defect statuses and closure decisions use bilingual presentation labels with an explicit unknown fallback", async () => {
+  const [page, copy] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/page.tsx", import.meta.url), "utf8"),
+    readFile(completionCopy, "utf8"),
+  ]);
+
+  assert.match(copy, /defectStatusOpen: "Open"/);
+  assert.match(copy, /defectStatusClosed: "Closed"/);
+  assert.match(copy, /closureDecisionAccept: "Correction accepted"/);
+  assert.match(copy, /closureDecisionReject: "Correction rejected"/);
+  assert.match(copy, /unknownEnumValue: "Unrecognized value"/);
+  assert.match(copy, /defectStatusOpen: "مفتوح"/);
+  assert.match(copy, /defectStatusClosed: "مغلق"/);
+  assert.match(copy, /closureDecisionAccept: "قُبل التصحيح"/);
+  assert.match(copy, /closureDecisionReject: "رُفض التصحيح"/);
+  assert.match(copy, /unknownEnumValue: "قيمة غير معروفة"/);
+  assert.match(page, /defectStatusLabels: Record<string, string> = \{ open: copy\.defectStatusOpen, closed: copy\.defectStatusClosed \}/);
+  assert.match(page, /closureDecisionLabels: Record<string, string> = \{ accept: copy\.closureDecisionAccept, reject: copy\.closureDecisionReject \}/);
+  assert.match(page, /function EnumLabel\([\s\S]*?return label \?\? <>\{unknownLabel\}: <bdi dir="ltr">\{value\}<\/bdi><\/>/);
+  assert.match(page, /value=\{defect\.status\} labels=\{defectStatusLabels\} unknownLabel=\{copy\.unknownEnumValue\}/);
+  assert.match(page, /value=\{entry\.decision\} labels=\{closureDecisionLabels\} unknownLabel=\{copy\.unknownEnumValue\}/);
+  assert.doesNotMatch(page, /<span>\{defect\.status\}<\/span>/);
+});
+
 test("completion actions use current versions, capability gates, CSRF, and idempotent command keys", async () => {
   const [actions, route, page] = await Promise.all([
     readFile(completionActions, "utf8"),
