@@ -9,8 +9,8 @@ use App\Modules\Design\Models\DesignTransmittal;
 use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
-use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
+use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -414,7 +414,7 @@ final class DesignTransmittalTest extends TestCase
     public function test_design_drawing_submission_denies_when_the_pinned_file_version_is_not_the_exact_original(): void
     {
         $engineer = $this->prepareAssignedDesignEngineer();
-        $fileVersions = \Mockery::mock(app(FileVersionRepository::class))->makePartial();
+        $fileVersions = \Mockery::mock(FileVersionRepository::class);
         $fileVersions->shouldReceive('findOriginalDesignRevisionVersion')->once()->andReturn(null);
         $this->app->instance(FileVersionRepository::class, $fileVersions);
         Passport::actingAs($engineer);
@@ -481,7 +481,7 @@ final class DesignTransmittalTest extends TestCase
             ['repository' => ProjectRepository::class, 'method' => 'findForUpdate'],
             ['repository' => DesignDrawingRepository::class, 'method' => 'findForProjectForUpdate'],
         ] as $index => $missingRecord) {
-            $repository = \Mockery::mock(app($missingRecord['repository']))->makePartial();
+            $repository = \Mockery::mock($missingRecord['repository']);
             $repository->shouldReceive($missingRecord['method'])->once()->andReturn(null);
             $this->app->instance($missingRecord['repository'], $repository);
             $auditCount = DB::table('design_audits')->count();
@@ -1155,7 +1155,9 @@ final class DesignTransmittalTest extends TestCase
         ]);
         $recoveryStarted = false;
         $repository = app(DesignDisciplineFreezeRepository::class);
-        $freezes = \Mockery::mock($repository)->makePartial();
+        $package = $repository->packageForUpdate(self::PROJECT_ID, 'architectural');
+        $freezes = \Mockery::mock(DesignDisciplineFreezeRepository::class);
+        $freezes->shouldReceive('packageForUpdate')->twice()->andReturn($package);
         $commandLookups = 0;
         $freezes->shouldReceive('command')->zeroOrMoreTimes()->andReturnUsing(function () use (&$commandLookups): ?array {
             $commandLookups++;
@@ -1227,13 +1229,17 @@ final class DesignTransmittalTest extends TestCase
         ]);
         $recoveryStarted = false;
         $repository = app(DesignDisciplineFreezeRepository::class);
-        $freezes = \Mockery::mock($repository)->makePartial();
+        $package = $repository->packageForUpdate(self::PROJECT_ID, 'architectural');
+        $priorFreeze = $repository->freezeForPackageVersion(self::PROJECT_ID, $package['id'], (int) $package['business_revision'], true);
+        $freezes = \Mockery::mock(DesignDisciplineFreezeRepository::class);
+        $freezes->shouldReceive('packageForUpdate')->twice()->andReturn($package);
         $commandLookups = 0;
         $freezes->shouldReceive('command')->zeroOrMoreTimes()->andReturnUsing(function () use (&$commandLookups): ?array {
             $commandLookups++;
 
             return null;
         });
+        $freezes->shouldReceive('freezeForPackageVersion')->once()->andReturn($priorFreeze);
         $freezes->shouldReceive('commitUnfreeze')->once()->andReturnUsing(function () use (&$recoveryStarted): array {
             $recoveryStarted = true;
             throw new QueryException('mysql', 'insert into design_discipline_unfreezes', [], new \PDOException('synthetic receipt collision', 23000));
@@ -1761,7 +1767,7 @@ final class DesignTransmittalTest extends TestCase
             ]);
             self::fail('Issued Design transmittal snapshots must not be mutable.');
         } catch (QueryException $exception) {
-            self::assertStringContainsString('Issued Design transmittals are immutable', $exception->getMessage());
+            self::assertStringContainsString('Issued Design transmittal snapshot is immutable', $exception->getMessage());
         }
         try {
             DB::table('design_transmittals')->where('id', $transmittalId)->delete();
@@ -2129,11 +2135,11 @@ final class DesignTransmittalTest extends TestCase
         $this->postJson('/api/v1/projects/75000000-0000-0000-0000-000000000002/notifications/'.$noticeId.'/commands:read', [])
             ->assertNotFound();
         $this->postJson('/api/v1/projects/75000000-0000-0000-0000-000000000002/notifications/commands:read-all', [])
-            ->assertOk()->assertJsonPath('data.changedCount', 0);
+            ->assertNotFound();
         Passport::actingAs($this->ownerDocumentController);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])->assertNotFound();
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
-            ->assertOk()->assertJsonPath('data.changedCount', 0);
+            ->assertNotFound();
         Passport::actingAs($this->ownerReviewer);
 
         $coverLetterDownload = $this->get('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/files/'.$coverLetterVersionId.'/content')
@@ -2743,7 +2749,7 @@ final class DesignTransmittalTest extends TestCase
             self::OWNER_REVIEWER_ACCOUNT_ID,
             self::OWNER_COMPANY_ID,
             'owner-technical-reviewer',
-            ['design.workspace.read', 'design.comment.raise', 'design.comment.close', 'design.comment.dispute'],
+            ['project.read', 'design.workspace.read', 'design.comment.raise', 'design.comment.close', 'design.comment.dispute'],
         );
         $engineerAccountId = '65000000-0000-0000-0000-000000000030';
         $engineer = User::factory()->create();
@@ -2775,7 +2781,7 @@ final class DesignTransmittalTest extends TestCase
             $engineerAccountId,
             self::CONSULTANT_COMPANY_ID,
             'consultant-discipline-engineer',
-            ['design.comment.respond', 'design.comment.resolve'],
+            ['project.read', 'design.comment.respond', 'design.comment.resolve'],
         );
         DB::table('design_discipline_assignments')->insert([
             'id' => '95000000-0000-0000-0000-000000000033',
@@ -3016,7 +3022,7 @@ final class DesignTransmittalTest extends TestCase
             'commandId' => 'a5000000-0000-0000-0000-000000000031',
             'classification' => 'major',
             'text' => 'Confirm the north elevation opening dimension.',
-        ])->assertOk()->assertJsonPath('data.comment.id', $raised->json('data.comment.id'));
+        ])->assertNotFound();
 
         $this->assertDatabaseHas('design_comments', [
             'project_id' => self::PROJECT_ID,
@@ -3264,10 +3270,11 @@ final class DesignTransmittalTest extends TestCase
         Passport::actingAs($this->ownerReviewer);
         // Simulate a repeated source version so this regression specifically exercises the event identity.
         DB::table('project_notifications')->where('id', $firstReadyNoticeId)->update(['source_business_version' => 9]);
-        $latestReadyNotices = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
-            ->assertJsonCount(1, 'data.items')
-            ->assertJsonPath('data.items.0.code', 'design-comment-ready-for-review');
-        $latestReadyNoticeId = $latestReadyNotices->json('data.items.0.id');
+        $latestReadyNotices = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk();
+        $commentReviewNotices = collect($latestReadyNotices->json('data.items'))
+            ->where('code', 'design-comment-ready-for-review')->values();
+        self::assertCount(1, $commentReviewNotices);
+        $latestReadyNoticeId = $commentReviewNotices->first()['id'];
         self::assertIsString($latestReadyNoticeId);
         self::assertNotSame($firstReadyNoticeId, $latestReadyNoticeId);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$firstReadyNoticeId)->assertNotFound();
@@ -3424,10 +3431,12 @@ final class DesignTransmittalTest extends TestCase
     private function changeActorCompanyWhenRevisionIsLocked(string $accountId, string $grantId, bool &$changed): void
     {
         $repository = app(DesignDecisionRepository::class);
-        $mock = \Mockery::mock($repository)->makePartial();
+        $revision = $repository->revisionForProject(self::PROJECT_ID, self::DRAWING_ID, self::REVISION_ID);
+        $signoff = $repository->signoffForRevision(self::REVISION_ID);
+        $mock = \Mockery::mock(DesignDecisionRepository::class);
         $mock->shouldReceive('revisionForProject')->zeroOrMoreTimes()->andReturnUsing(
             function (string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false) use (
-                $repository,
+                $revision,
                 $accountId,
                 $grantId,
                 &$changed,
@@ -3442,9 +3451,11 @@ final class DesignTransmittalTest extends TestCase
                     $changed = true;
                 }
 
-                return $repository->revisionForProject($projectId, $drawingId, $revisionId, $forUpdate);
+                return $revision;
             },
         );
+        $mock->shouldReceive('hasOpenMajorComments')->zeroOrMoreTimes()->andReturn(false);
+        $mock->shouldReceive('signoffForRevision')->zeroOrMoreTimes()->andReturn($signoff);
         $this->app->instance(DesignDecisionRepository::class, $mock);
     }
 

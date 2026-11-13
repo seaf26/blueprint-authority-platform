@@ -192,25 +192,52 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             && ($event['eventId'] ?? null) === $submission['event_id']
             && ($event['eventType'] ?? null) === 'workflow.transition.committed'
             && (int) ($event['schemaVersion'] ?? 0) === 2
-            && ($event['producer'] ?? null) === ['name' => 'blueprint-authority-api', 'version' => '0.1.0']
-            && ($event['source'] ?? null) === $record
-            && ($event['scope'] ?? null) === ['projectId' => $expected['project_id']]
+            && $this->sameJsonObject($event['producer'] ?? null, ['name' => 'blueprint-authority-api', 'version' => '0.1.0'])
+            && $this->sameJsonObject($event['source'] ?? null, $record)
+            && $this->sameJsonObject($event['scope'] ?? null, ['projectId' => $expected['project_id']])
             && is_string($event['occurredAt'] ?? null)
             && $event['occurredAt'] === ($event['recordedAt'] ?? null)
-            && ($event['attribution'] ?? null) === [
+            && $this->sameJsonObject($event['attribution'] ?? null, [
                 'actorId' => $expected['actor_id'],
                 'organisationId' => $expected['company_id'],
                 'roleReference' => $expected['role_reference'],
-            ]
+            ])
             && is_string($event['correlationId'] ?? null)
             && Str::isUuid($event['correlationId'])
             && ($event['causationId'] ?? null) === $expected['command_id']
-            && ($event['payload'] ?? null) === [
+            && $this->sameJsonObject($event['payload'] ?? null, [
                 'kind' => 'workflow-transition',
                 'transition' => 'design.drawing.submit',
                 'result' => $record,
                 'evidenceRefs' => [$expected['evidence_ref']],
-            ];
+            ]);
+    }
+
+    private function sameJsonObject(mixed $actual, array $expected): bool
+    {
+        if (! is_array($actual)) {
+            return false;
+        }
+
+        return $this->normalizeJsonArray($actual) === $this->normalizeJsonArray($expected);
+    }
+
+    /** @param array<array-key, mixed> $value
+     * @return array<array-key, mixed>
+     */
+    private function normalizeJsonArray(array $value): array
+    {
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->normalizeJsonArray($item);
+            }
+        }
+
+        return $value;
     }
 
     /**

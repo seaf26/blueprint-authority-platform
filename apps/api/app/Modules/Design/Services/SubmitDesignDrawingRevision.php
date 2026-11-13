@@ -72,9 +72,11 @@ final readonly class SubmitDesignDrawingRevision
                 }
 
                 $currentRole = $this->currentRole($user, $projectId, $drawing->discipline, $account->id, $account->company_id);
-                if ($currentRole === null
-                    || ! $this->assignments->isActiveForUpdate($projectId, $account->id, $drawing->discipline)) {
+                if ($currentRole === null) {
                     return ['status' => 'denied'];
+                }
+                if (! $this->assignments->isActiveForUpdate($projectId, $account->id, $drawing->discipline)) {
+                    return ['status' => 'unassigned'];
                 }
                 if ($this->freezes->isFrozenForUpdate($projectId, $drawing->discipline)) {
                     return ['status' => 'frozen'];
@@ -188,9 +190,11 @@ final readonly class SubmitDesignDrawingRevision
                 return ['status' => 'inaccessible'];
             }
             $currentRole = $this->currentRole($user, $projectId, $drawing->discipline, $account->id, $account->company_id);
-            if ($currentRole === null
-                || ! $this->assignments->isActiveFor($projectId, $account->id, $drawing->discipline)) {
+            if ($currentRole === null) {
                 return ['status' => 'denied'];
+            }
+            if (! $this->assignments->isActiveFor($projectId, $account->id, $drawing->discipline)) {
+                return ['status' => 'unassigned'];
             }
             $prior = $this->revisions->findSubmissionByCommand($input['command_id']);
             if ($prior !== null) {
