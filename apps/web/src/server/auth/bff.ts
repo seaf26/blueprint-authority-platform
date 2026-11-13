@@ -1584,8 +1584,8 @@ export async function configureTenderEvaluation(handle: string, input: {
           commandId: command.commandId, expectedVersion: command.expectedVersion, packageVersion: command.packageVersion,
           amendmentAllowed: command.amendmentAllowed, criteria: command.criteria,
           committeeAccountIds: command.committeeAccountIds, approvalAccountIds: command.approvalAccountIds,
-          alternative_minimum_assessments: command.alternativeMinimumAssessments ?? null,
-          alternative_decision_authority_account_id: command.alternativeDecisionAuthorityAccountId ?? null,
+          alternativeMinimumAssessments: command.alternativeMinimumAssessments ?? null,
+          alternativeDecisionAuthorityAccountId: command.alternativeDecisionAuthorityAccountId ?? null,
         }),
       }),
   }, input);

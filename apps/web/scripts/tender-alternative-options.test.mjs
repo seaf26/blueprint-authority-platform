@@ -27,6 +27,19 @@ test("same-origin alternative routes protect writes with origin, CSRF, session, 
   assert.match(action, /multipart\/form-data/);
 });
 
+test("evaluation configuration BFF serializes alternative fields with the API's camelCase names", async () => {
+  const bff = await read("../src/server/auth/bff.ts");
+  const start = bff.indexOf("export async function configureTenderEvaluation(");
+  const end = bff.indexOf("\nexport async function amendTenderEvaluationCriteria(", start);
+  assert.ok(start >= 0 && end > start);
+  const serializationStart = bff.indexOf("body: JSON.stringify({", start);
+  assert.ok(serializationStart >= start && serializationStart < end);
+  const serialization = bff.slice(serializationStart, end);
+  assert.match(serialization, /alternativeMinimumAssessments: command\.alternativeMinimumAssessments \?\? null/);
+  assert.match(serialization, /alternativeDecisionAuthorityAccountId: command\.alternativeDecisionAuthorityAccountId \?\? null/);
+  assert.doesNotMatch(serialization, /alternative_minimum_assessments|alternative_decision_authority_account_id/);
+});
+
 test("alternative content previews stream through an exact same-origin FileVersion route", async () => {
   const route = await read("../src/app/api/tenders/[tenderId]/bids/[bidId]/alternatives/[alternativeId]/evidence/[fileVersionId]/content/route.ts");
   const preview = await read("../src/app/(main)/dashboard/tenders/[tenderId]/documents/private-file-preview.tsx");
