@@ -1,5 +1,22 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — M-05/W-05 contract completion evidence preview
+
+The Contract completion screen now previews certificate, defect, and correction
+evidence in place through the shared bounded PDF/image preview. Added a
+contract-read-authorized exact FileVersion stream that requires a current
+completion/defect pin and exact Project/Contract FileVersion scope, verifies
+the private object checksum, and records immutable start/completion delivery
+events. The BFF and same-origin route preserve private no-store headers; EN/AR
+labels cover loading, unsupported, and failed preview states. Added API and Web
+regression sources, OpenAPI, and route inventory updates. Independent review
+found and the implementation fixed HEAD audit semantics, PostgreSQL trigger
+support, and the OpenAPI denied-scope response. PHP and JavaScript syntax,
+route-inventory JSON parsing, and `git diff --check` passed. No tests, lint,
+typecheck, build, or browser checks ran; those remain in the coordinated bulk
+pass. Commit `8e41aaa` is pushed to `github/dev`; `tmp/` remains untouched.
+M-05/W-05 remain open pending bulk verification and owner review.
+
 ## Coding checkpoint — 2026-11-13 — Contractor IPC history read fixture
 
 The Contractor claim-history regression was returning 404 because its shared
