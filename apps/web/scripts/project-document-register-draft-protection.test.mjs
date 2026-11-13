@@ -33,3 +33,10 @@ test("Document drafts clear only after the existing upload command confirms an e
   assert.match(register, /<fieldset disabled=\{busy \|\| uncertainUpload\} className="contents">/);
   assert.match(register, /\/versions\/\$\{document\.version\}\/files\/\$\{encodeURIComponent\(document\.fileVersionId\)\}\/content/);
 });
+
+test("Project Document Register BFF accepts and forwards penalty rules documents", () => {
+  const route = read("../src/app/api/projects/[projectId]/documents/route.ts");
+
+  assert.match(route, /\["boq", "conditions", "specifications", "penaltyRules"\]\.includes\(kind\)/);
+  assert.match(route, /uploadProjectDocument\(handle, projectId, \{[\s\S]*?kind,[\s\S]*?\}\)/);
+});

@@ -55,7 +55,7 @@ export async function POST(request: Request, { params }: Context) {
     typeof documentId !== "string" ||
     !UUID.test(documentId) ||
     typeof kind !== "string" ||
-    !["boq", "conditions", "specifications"].includes(kind) ||
+    !["boq", "conditions", "specifications", "penaltyRules"].includes(kind) ||
     typeof title !== "string" ||
     !title.trim() ||
     title.length > 255 ||
