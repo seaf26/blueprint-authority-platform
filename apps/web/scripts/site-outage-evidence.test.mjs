@@ -155,8 +155,14 @@ test("Site command center exposes the bilingual Owner outage workflow in its Con
   assert.match(form, /clearDirty\(draftKey\)/);
   assert.match(form, /copy\.unsavedChanges/);
   assert.match(form, /window\.confirm\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(form, /if \(!complete && hasUnsavedChanges && !window\.confirm\(copy\.leaveUnsavedConfirm\)\) return;[\s\S]*?clearDirty\(draftKey\);[\s\S]*?setPending\(null\);/);
   assert.match(form, /key=\{fileInputVersion\}/);
   assert.match(form, /copy\.evidenceFile/);
+  assert.match(form, /const uploadAttemptLocked = Boolean\(pending && !pending\.fileVersionId\)/);
+  assert.match(form, /const intervalLocked = uploadAttemptLocked \|\| Boolean\(pending\?\.fileVersionId && !canAdjustInterval\)/);
+  assert.match(form, /disabled=\{busy \|\| complete \|\| intervalLocked\}/);
+  assert.match(form, /disabled=\{busy \|\| complete \|\| uploadAttemptLocked \|\| Boolean\(pending\?\.fileVersionId\)\}/);
+  assert.match(form, /<Button type="submit" disabled=\{busy \|\| complete\}>/);
   assert.match(form, /projectDateTimeInputToIso\(startValue, timeZone\)/);
   assert.match(form, /projectDateTimeInputToIso\(endValue, timeZone\)/);
   assert.match(form, /<ProjectTimeZoneNote locale=\{locale\} timeZone=\{timeZone\}/);

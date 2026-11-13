@@ -13,7 +13,7 @@ Prevent loss of a Site system-outage report or its uploaded-but-unverified evide
 ## Acceptance
 
 1. Editing the interval or selecting evidence marks the form as unsaved and displays localized English/Arabic status.
-2. A verified outage clears the form's guard; failed, denied, invalid, or uncertain results retain its attempt and draft.
+2. A verified outage clears the form's guard; failed, denied, invalid, or uncertain results retain its attempt and draft. While an upload attempt has no confirmed FileVersion ID, interval and file inputs stay locked so retry uses the same upload command ID and file; retry remains available.
 3. Navigation away with a dirty form asks before discarding it. Restarting a partial attempt also asks before clearing the attempt.
 4. Confirmed restart clears the draft and resets the native file input so the next attempt visibly starts empty.
 5. The guard is registered separately from other dashboard forms.

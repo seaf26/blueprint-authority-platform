@@ -187,7 +187,8 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
     setMessage(null);
   };
 
-  const intervalLocked = Boolean(pending?.fileVersionId && !canAdjustInterval);
+  const uploadAttemptLocked = Boolean(pending && !pending.fileVersionId);
+  const intervalLocked = uploadAttemptLocked || Boolean(pending?.fileVersionId && !canAdjustInterval);
   let submitLabel: string = copy.submit;
   if (busy) submitLabel = pending?.fileVersionId ? copy.verifying : copy.uploading;
 
@@ -237,7 +238,7 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
               id="site-outage-evidence-file"
               type="file"
               onChange={(event) => updateDraft(event.target.files?.[0] ?? null, startValue, endValue)}
-              disabled={busy || complete || Boolean(pending?.fileVersionId)}
+              disabled={busy || complete || uploadAttemptLocked || Boolean(pending?.fileVersionId)}
               aria-describedby="site-outage-file-help"
             />
             <p id="site-outage-file-help" className="text-muted-foreground text-xs">
