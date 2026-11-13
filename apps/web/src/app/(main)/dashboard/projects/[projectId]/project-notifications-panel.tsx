@@ -50,7 +50,7 @@ function parseInboxEvent(raw: string, projectId: string, allowedCodes?: readonly
       const expectedTarget = item.code === "design-transmittal-review-assigned"
         ? new RegExp(`^/dashboard/projects/${projectId}/design/review\\?transmittalId=${UUID_BODY}$`, "i").test(item.targetPath ?? "")
         : item.code === "design-concept-approved" || item.code === "design-concept-returned-for-revision"
-          ? item.targetPath === `/dashboard/projects/${projectId}#design-concept-approvals`
+          ? item.targetPath === `/dashboard/projects/${projectId}/design#design-concept-approvals`
           : item.code === "design-comment-assigned" || item.code === "design-comment-ready-for-review" || item.code === "design-comment-returned"
             ? new RegExp(`^/dashboard/projects/${projectId}/design/comments/${UUID_BODY}$`, "i").test(item.targetPath ?? "")
             : item.code === "contract-programme-approved" || item.code === "contract-programme-returned"

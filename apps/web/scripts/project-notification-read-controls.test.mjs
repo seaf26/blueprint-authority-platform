@@ -69,6 +69,9 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(panelSource, /X-CSRF-Token/);
   assert.match(panelSource, /if \(!response\.ok[^]*setFailed\(true\)/);
   assert.match(panelSource, /router\.refresh\(\)/);
+  assert.match(panelSource, /item\.targetPath === `\/dashboard\/projects\/\$\{projectId\}\/design#design-concept-approvals`/);
+  assert.doesNotMatch(panelSource, /item\.targetPath === `\/dashboard\/projects\/\$\{projectId\}#design-concept-approvals`/);
+  assert.match(panelSource, /if \(!expectedTarget\) return null/);
   assert.match(bffSource, /design-concept-approved/);
   assert.match(bffSource, /design-concept-returned-for-revision/);
   assert.match(bffSource, /item\.targetPath\.match\(\/\^\\\/dashboard\\\/projects\\\/\(\[0-9a-f\]\{8\}.*\\\/design#design-concept-approvals\$\/i\)/);
