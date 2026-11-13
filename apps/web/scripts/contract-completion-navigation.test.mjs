@@ -113,11 +113,15 @@ test("completion and defect drafts use the shared guard and clear only after con
   const [actions, copy] = await Promise.all([readFile(completionActions, "utf8"), readFile(completionCopy, "utf8")]);
 
   assert.match(actions, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
-  assert.match(actions, /onChange=\{\(\) => markDirty\("configure:contract"\)\}/);
-  assert.match(actions, /onChange=\{\(\) => markDirty\("issue:contract"\)\}/);
-  assert.match(actions, /markDirty\("report:contract"\)/);
-  assert.match(actions, /onChange=\{\(\) => markDirty\("correct:form"\)\}/);
-  assert.match(actions, /markDirty\(`close:\$\{defect\.defect_id\}`\)/);
+  assert.match(actions, /function formDiffersFromDefaults\(form: HTMLFormElement\)/);
+  assert.match(actions, /control\.value !== control\.defaultValue/);
+  assert.match(actions, /control\.value !== defaultValue/);
+  assert.match(actions, /if \(formDiffersFromDefaults\(event\.currentTarget\)\) markDirty\(key\);\s*else clearDirty\(key\)/);
+  assert.match(actions, /trackFormDraft\(event, "configure:contract"\)/);
+  assert.match(actions, /trackFormDraft\(event, "issue:contract"\)/);
+  assert.match(actions, /trackFormDraft\(event, "report:contract"\)/);
+  assert.match(actions, /trackFormDraft\(event, "correct:form"\)/);
+  assert.match(actions, /trackFormDraft\(event, `close:\$\{defect\.defect_id\}`\)/);
   assert.match(actions, /result\?\.status !== "created" && result\?\.status !== "replayed"/);
   assert.match(actions, /clearDirty\(action === "correct" \? "correct:form" : `\$\{action\}:\$\{resourceId \?\? "contract"\}`\)/);
   assert.match(actions, /role="status">\{copy\.unsavedStatus\}/);

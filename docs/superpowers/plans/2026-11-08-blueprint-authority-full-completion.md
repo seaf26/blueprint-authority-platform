@@ -1,5 +1,10 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — M-05/W-05 completion draft reversion
+
+- **Brief:** Task M-05/W-05 completion form draft reversion. Owned files: Contract completion actions, its existing Web regression source, spec 256, and this plan. Contract boundary: synchronize only the shared unsaved-navigation marker with rendered form defaults; keep API commands, capabilities, exact-version history, and activation/signature/payment gates unchanged. Checks deferred: tests, lint, typecheck, build, browser, MySQL, and contract validation. Base: `dev` at `0aa727c`; preserve the existing untracked `tmp/`. Next dependency: coordinated Web/Contracts bulk verification and independent review.
+- **Outcome:** completion configuration, certificate, defect report, correction, and closure forms now clear their own dirty marker when all controls return to their initial values; changed values continue to trigger the shared navigation guard. The existing regression source covers default comparison and all five form paths. No executable checks were run. M-05/W-05 remain open.
+
 ## Coding checkpoint — 2026-11-13 — Tender alternative options (active)
 
 - **Brief:** implement the previously owner-approved distinct alternative option workflow. Design/spec: [spec 323](../../specs/323-tender-alternative-options/spec.md). Preserve the base bid and sealed financial envelope; add per-Tender enablement, Consultant referral, committee assessments, and explicitly configured admissibility authority/quorum. Do not expose prices or activate recommendation/award/LOA/Contracts handoff.

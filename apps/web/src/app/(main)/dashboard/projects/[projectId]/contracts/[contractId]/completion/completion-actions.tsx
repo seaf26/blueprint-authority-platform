@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -27,6 +27,20 @@ function uuidList(value: FormDataEntryValue | null): string[] {
   return typeof value === "string" ? value.split(",").map((part) => part.trim()).filter(Boolean) : [];
 }
 
+function formDiffersFromDefaults(form: HTMLFormElement): boolean {
+  for (const control of Array.from(form.elements)) {
+    if (control instanceof HTMLInputElement) {
+      if (control.value !== control.defaultValue || control.checked !== control.defaultChecked) return true;
+    } else if (control instanceof HTMLTextAreaElement) {
+      if (control.value !== control.defaultValue) return true;
+    } else if (control instanceof HTMLSelectElement) {
+      const defaultValue = Array.from(control.options).find((option) => option.defaultSelected)?.value ?? control.options[0]?.value ?? "";
+      if (control.value !== defaultValue) return true;
+    }
+  }
+  return false;
+}
+
 export function CompletionActions({ contractId, locale, workspace }: Props) {
   const copy = completionCopy[locale];
   const router = useRouter();
@@ -36,6 +50,10 @@ export function CompletionActions({ contractId, locale, workspace }: Props) {
   const [message, setMessage] = useState("");
   const openDefects = workspace.defects.filter((defect) => defect.status === "open");
   const correctableDefects = workspace.defects.filter((defect) => defect.can_record_correction);
+  const trackFormDraft = (event: ChangeEvent<HTMLFormElement>, key: string) => {
+    if (formDiffersFromDefaults(event.currentTarget)) markDirty(key);
+    else clearDirty(key);
+  };
 
   async function submit(action: Action, body: Record<string, unknown>, resourceId?: string) {
     const csrf = csrfToken();
@@ -125,13 +143,13 @@ export function CompletionActions({ contractId, locale, workspace }: Props) {
   return <Card><CardHeader><CardTitle>{copy.actionsTitle}</CardTitle></CardHeader><CardContent className="space-y-6">
     {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
     {message ? <Alert aria-live="polite"><AlertDescription>{message}</AlertDescription></Alert> : null}
-    {workspace.capabilities.can_configure ? <form className="space-y-3 rounded-md border p-4" onChange={() => markDirty("configure:contract")} onSubmit={configure}>
+    {workspace.capabilities.can_configure ? <form className="space-y-3 rounded-md border p-4" onChange={(event) => trackFormDraft(event, "configure:contract")} onSubmit={configure}>
       <h3 className="font-medium">{copy.configure}</h3>
       {field(copy.durationLabel, "duration", "number", workspace.configuration?.defects_liability_duration_days?.toString())}
       {field(`${copy.closureRoleLabel} (${copy.clearValue})`, "role", "text", workspace.configuration?.defect_closure_authority_role_id ?? "")}
       <Button disabled={working} type="submit">{working ? copy.working : copy.configure}</Button>
     </form> : null}
-    {workspace.capabilities.can_issue_certificate ? <form className="space-y-3 rounded-md border p-4" onChange={() => markDirty("issue:contract")} onSubmit={issue}>
+    {workspace.capabilities.can_issue_certificate ? <form className="space-y-3 rounded-md border p-4" onChange={(event) => trackFormDraft(event, "issue:contract")} onSubmit={issue}>
       <h3 className="font-medium">{copy.issueAction}</h3>
       {field(copy.effectiveDateInput, "effective_date", "date")}
       <div className="space-y-2"><Label htmlFor="outstanding">{copy.outstandingInput}</Label><Textarea id="outstanding" name="outstanding" disabled={working} /></div>
@@ -142,18 +160,18 @@ export function CompletionActions({ contractId, locale, workspace }: Props) {
       <h3 className="font-medium">{copy.countersignAction} <bdi dir="ltr">v{workspace.certificate.certificate_version}</bdi></h3>
       <Button disabled={working} type="submit">{working ? copy.working : copy.countersignAction}</Button>
     </form> : null}
-    {workspace.capabilities.can_report_defect && workspace.certificate?.effective ? <form className="space-y-3 rounded-md border p-4" onChange={() => markDirty("report:contract")} onSubmit={report}>
+    {workspace.capabilities.can_report_defect && workspace.certificate?.effective ? <form className="space-y-3 rounded-md border p-4" onChange={(event) => trackFormDraft(event, "report:contract")} onSubmit={report}>
       <h3 className="font-medium">{copy.reportAction}</h3>
       <div className="space-y-2"><Label htmlFor="description">{copy.descriptionInput}</Label><Textarea id="description" name="description" required disabled={working} /></div>
       {field(copy.responsiblePartyInput, "party")}{evidenceField()}
       <Button disabled={working} type="submit">{working ? copy.working : copy.reportAction}</Button>
     </form> : null}
-    {workspace.capabilities.can_record_correction ? correctableDefects.length > 0 ? <form className="space-y-3 rounded-md border p-4" onChange={() => markDirty("correct:form")} onSubmit={correction}>
+    {workspace.capabilities.can_record_correction ? correctableDefects.length > 0 ? <form className="space-y-3 rounded-md border p-4" onChange={(event) => trackFormDraft(event, "correct:form")} onSubmit={correction}>
       <h3 className="font-medium">{copy.saveCorrection}</h3>{defectSelect("correction-defect", correctableDefects)}
       <div className="space-y-2"><Label htmlFor="correction">{copy.correctionInput}</Label><Textarea id="correction" name="correction" required disabled={working} /></div>
       {evidenceField("correction-evidence")}<Button disabled={working} type="submit">{working ? copy.working : copy.saveCorrection}</Button>
     </form> : <p className="text-muted-foreground text-sm" role="status">{copy.noEligibleCorrectionDefects}</p> : null}
-    {workspace.capabilities.can_decide_closure ? openDefects.map((defect) => <form className="space-y-3 rounded-md border p-4" key={defect.defect_id} onChange={() => markDirty(`close:${defect.defect_id}`)} onSubmit={closure}>
+    {workspace.capabilities.can_decide_closure ? openDefects.map((defect) => <form className="space-y-3 rounded-md border p-4" key={defect.defect_id} onChange={(event) => trackFormDraft(event, `close:${defect.defect_id}`)} onSubmit={closure}>
       <h3 className="font-medium">{copy.decide}: <bdi dir="auto">{defect.description}</bdi></h3>
       <input type="hidden" name="defect_id" value={defect.defect_id} />
       <div className="space-y-2"><Label htmlFor={`decision-${defect.defect_id}`}>{copy.decisionInput}</Label><select id={`decision-${defect.defect_id}`} name="decision" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={working}><option value="reject">{copy.reject}</option>{defect.corrections.length > 0 ? <option value="accept">{copy.accept}</option> : null}</select></div>

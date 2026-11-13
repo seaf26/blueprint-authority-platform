@@ -1,5 +1,14 @@
 # BA-F16 Contracts API: practical completion and defects
 
+## Follow-up brief — completion draft reversion (2026-11-13)
+
+- **Task ID:** M-05/W-05 completion form draft reversion.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/completion-actions.tsx`, `apps/web/scripts/contract-completion-navigation.test.mjs`, this spec, and the full-completion plan.
+- **Contract boundary:** only synchronize the shared unsaved-navigation marker with whether each form differs from its rendered defaults. Preserve API payloads, capability checks, idempotency, exact-version history, and all activation/signature/payment gates.
+- **Deferred checks:** no tests, lint, typecheck, build, browser, MySQL, or contract validation during this coding batch.
+- **Base:** `0aa727c` on `dev`; pre-existing untracked `tmp/` is preserved.
+- **Next dependency:** include the regression source in the coordinated Web/Contracts bulk verification and independent review; M-05/W-05 remain open.
+
 ## Brief
 
 - Task: BA-F16 — Certify practical completion and track defects.
