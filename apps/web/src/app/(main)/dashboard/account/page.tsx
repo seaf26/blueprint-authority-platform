@@ -11,6 +11,7 @@ import { currentAccessGrants, currentCustomer, SESSION_COOKIE } from "@/server/a
 import { LayoutControls } from "../_components/header/layout-controls";
 import { LocaleSwitcher } from "../_components/header/locale-switcher";
 import { LogoutButton } from "./_components/logout-button";
+import { PasswordChangeForm } from "./_components/password-change-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
@@ -175,12 +176,10 @@ export default async function AccountSettingsPage() {
           <div className="flex flex-col gap-2 py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
               <h2 className="text-sm font-medium">{copy.password}</h2>
-              <p className="max-w-2xl text-muted-foreground text-sm">{copy.passwordUnavailableDescription}</p>
+              <p className="max-w-2xl text-muted-foreground text-sm">{copy.passwordDescription}</p>
             </div>
-            <Badge className="w-fit shrink-0" variant="outline">
-              {copy.unavailableLabel}
-            </Badge>
           </div>
+          <div className="py-4"><PasswordChangeForm locale={locale} /></div>
           <div className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <h2 className="text-sm font-medium">{copy.signOut}</h2>

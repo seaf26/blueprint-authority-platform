@@ -402,6 +402,58 @@ export async function rotateSession(
 export async function deleteSession(handle: string): Promise<boolean> {
   return (await api(`sessions/${encodeURIComponent(handle)}`, { method: "DELETE" })).ok;
 }
+
+export async function changeCurrentUserPassword(
+  handle: string,
+  input: { current_password: string; password: string; password_confirmation: string },
+): Promise<"changed" | "unauthenticated" | "invalid" | "rate_limited" | "unavailable"> {
+  let credentialsResponse: Response;
+  try {
+    credentialsResponse = await api(`sessions/${encodeURIComponent(handle)}/credentials`);
+  } catch {
+    return "unavailable";
+  }
+  if (credentialsResponse.status === 404) return "unauthenticated";
+  if (!credentialsResponse.ok) return "unavailable";
+
+  let credentials: StoredSession;
+  try {
+    credentials = await credentialsResponse.json() as StoredSession;
+  } catch {
+    return "unavailable";
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(new URL("/api/v1/me/password", required("IDENTITY_API_BASE_URL")), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${credentials.access_token}`,
+      },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    return "unavailable";
+  }
+
+  if (response.status === 204) {
+    try {
+      await deleteSession(handle);
+    } catch {
+      // OAuth tokens have already been revoked; the route also clears this browser's handle.
+    }
+    return "changed";
+  }
+  if (response.status === 401) return "unauthenticated";
+  if (response.status === 422) return "invalid";
+  if (response.status === 429) return "rate_limited";
+  return "unavailable";
+}
+
 export async function hasSession(handle: string): Promise<boolean> {
   return (await api(`sessions/${encodeURIComponent(handle)}`)).ok;
 }

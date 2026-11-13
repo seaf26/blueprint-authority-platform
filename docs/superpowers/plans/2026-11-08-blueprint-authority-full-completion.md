@@ -1,5 +1,12 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-14 — W-05 account password change
+
+- **Brief:** reconcile the requested Account password-change UI with the existing Identity API contract. Base: `dev` at `4a36668`. Preserve `tmp/`; do not change API semantics or add broader profile/identity behavior.
+- **Implemented:** the Account page now uses the existing `POST /api/v1/me/password` contract through a same-origin trusted-origin/CSRF-protected route and the session BFF. The form is bilingual, limits itself to the contract's current-password, confirmed 12-character-minimum/different-password rules, and prompts a new sign-in after the API revokes OAuth tokens. Source regression coverage was updated.
+- **Review:** an independent source review found no actionable security defects in the implementation. It identified that spec 181 still required the feature to be unavailable; the spec is now aligned to the existing API contract and user-requested flow. A fresh review of this spec alignment remains pending.
+- **Verification:** tests, lint, typecheck, build, contract validation, database checks, and browser walkthroughs remain deferred to the coordinated bulk pass. W-05 remains open pending that pass and owner review.
+
 ## Coding checkpoint — 2026-11-13 — M-05/W-05 completion draft reversion
 
 - **Brief:** Task M-05/W-05 completion form draft reversion. Owned files: Contract completion actions, its existing Web regression source, spec 256, and this plan. Contract boundary: synchronize only the shared unsaved-navigation marker with rendered form defaults; keep API commands, capabilities, exact-version history, and activation/signature/payment gates unchanged. Checks deferred: tests, lint, typecheck, build, browser, MySQL, and contract validation. Base: `dev` at `0aa727c`; preserve the existing untracked `tmp/`. Next dependency: coordinated Web/Contracts bulk verification and independent review.
