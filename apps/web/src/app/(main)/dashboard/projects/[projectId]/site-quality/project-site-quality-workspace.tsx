@@ -117,7 +117,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { p
   function addSeverityLabel() {
     const label = severityDraft.trim();
     if (!label) return;
-    if (label.length > 32 || severityLabels.length >= 20) {
+    if (Array.from(label).length > 32 || severityLabels.length >= 20) {
       setRuleMessage(copy.severityLimit);
       return;
     }

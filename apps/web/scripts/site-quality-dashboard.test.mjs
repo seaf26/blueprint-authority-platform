@@ -125,3 +125,23 @@ test("critical NCR alerts stay disabled by default and require a scoped Owner ru
   assert.match(dashboardData, /new Set\(normalizedLabels\)\.size === normalizedLabels\.length/);
   assert.match(apiRoutes, /site\.quality-alert-rules\.configure/);
 });
+
+test("Site quality severity label limits use Unicode code points across web validation layers", async () => {
+  const [workspace, route, dashboardData, bff] = await Promise.all([
+    read("../src/app/(main)/dashboard/projects/[projectId]/site-quality/project-site-quality-workspace.tsx"),
+    read("../src/app/api/projects/[projectId]/site/quality-alert-rule/route.ts"),
+    read("../src/server/auth/dashboard-data.mjs"),
+    read("../src/server/auth/bff.ts"),
+  ]);
+  const validLabel = "😀".repeat(32);
+  const invalidLabel = "😀".repeat(33);
+
+  assert.equal(Array.from(validLabel).length, 32);
+  assert.equal(Array.from(invalidLabel).length, 33);
+  assert.equal(validLabel.length, 64);
+  assert.equal(invalidLabel.length, 66);
+  assert.match(workspace, /Array\.from\(label\)\.length > 32/);
+  assert.match(route, /Array\.from\(label\)\.length <= 32/);
+  assert.match(dashboardData, /Array\.from\(label\)\.length <= 32/);
+  assert.match(bff, /Array\.from\(label\)\.length <= 32/);
+});

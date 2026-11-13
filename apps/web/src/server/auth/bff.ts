@@ -4328,7 +4328,7 @@ function isProjectSiteQualityAlertRule(value: unknown): boolean {
   const labels = rule.criticalSeverityLabels;
   const normalizedLabels = Array.isArray(labels) ? labels.map((label) => typeof label === 'string' ? label.toLocaleLowerCase('en-US') : '') : [];
   const labelsValid = labels === null || (Array.isArray(labels) && labels.length > 0 && labels.length <= 20
-    && labels.every((label) => typeof label === 'string' && label.trim() !== '' && label === label.trim() && label.length <= 32)
+    && labels.every((label) => typeof label === 'string' && label.trim() !== '' && label === label.trim() && Array.from(label).length <= 32)
     && new Set(normalizedLabels).size === normalizedLabels.length);
   return Object.keys(rule).sort().join(',') === 'alertAboveCount,businessVersion,canManage,criticalSeverityLabels'
     && Number.isSafeInteger(rule.businessVersion) && Number(rule.businessVersion) >= 0

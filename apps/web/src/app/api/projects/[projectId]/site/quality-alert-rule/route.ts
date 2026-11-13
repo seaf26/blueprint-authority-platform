@@ -29,7 +29,7 @@ export async function POST(request: Request, { params }: Context) {
   if (Object.keys(input).sort().join(",") !== "alertAboveCount,commandId,criticalSeverityLabels,expectedBusinessVersion"
     || typeof input.commandId !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId)
     || !Number.isSafeInteger(input.expectedBusinessVersion) || Number(input.expectedBusinessVersion) < 0 || Number(input.expectedBusinessVersion) > 4_294_967_294
-    || !(labels === null || (Array.isArray(labels) && labels.length > 0 && labels.length <= 20 && labels.every((label) => typeof label === "string" && label.trim() === label && label.length > 0 && label.length <= 32)
+    || !(labels === null || (Array.isArray(labels) && labels.length > 0 && labels.length <= 20 && labels.every((label) => typeof label === "string" && label.trim() === label && Array.from(label).length > 0 && Array.from(label).length <= 32)
       && new Set(normalizedLabels).size === normalizedLabels.length))
     || !(threshold === null || (Number.isSafeInteger(threshold) && Number(threshold) >= 0 && Number(threshold) <= 1000000))
     || ((labels === null) !== (threshold === null))) return NextResponse.json({ status: "invalid" }, { status: 422, headers: PRIVATE_HEADERS });
