@@ -175,10 +175,10 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
     if (!match || focusedChangeTarget.current === match[1]) return;
     const target = document.getElementById(`site-team-change-${match[1]}`);
     if (!target) return;
-    focusedChangeTarget.current = match[1];
     const frame = window.requestAnimationFrame(() => {
       target.scrollIntoView({ behavior: "auto", block: "center" });
       target.focus({ preventScroll: true });
+      focusedChangeTarget.current = match[1];
     });
     return () => window.cancelAnimationFrame(frame);
   }, [items, state]);

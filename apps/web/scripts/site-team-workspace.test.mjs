@@ -54,9 +54,21 @@ test("Site team UI reports proposal and decision states accessibly", async () =>
   assert.match(workspace, /copy\.statePending/);
   assert.match(workspace, /copy\.stateApproved/);
   assert.match(workspace, /copy\.stateRejected/);
-  assert.match(workspace, /focusedChangeTarget\.current = match\[1\]/);
-  assert.match(workspace, /target\.scrollIntoView\(\{ behavior: "auto", block: "center" \}\)/);
-  assert.match(workspace, /target\.focus\(\{ preventScroll: true \}\)/);
+  const focusEffect = workspace.match(
+    /useEffect\(\(\) => \{\s*if \(state !== "ready"\) return;[\s\S]*?\}, \[items, state\]\);/,
+  )?.[0];
+  assert.ok(focusEffect, "fragment focus effect remains tied to the loaded queue");
+  const focusCallback = focusEffect.match(/requestAnimationFrame\(\(\) => \{([\s\S]*?)\}\)/)?.[1];
+  assert.ok(focusCallback, "fragment focus is deferred to an animation frame");
+  assert.match(focusEffect, /if \(!match \|\| focusedChangeTarget\.current === match\[1\]\) return;/);
+  assert.match(focusEffect, /return \(\) => window\.cancelAnimationFrame\(frame\);/);
+  assert.match(focusCallback, /target\.scrollIntoView\(\{ behavior: "auto", block: "center" \}\)/);
+  assert.match(focusCallback, /target\.focus\(\{ preventScroll: true \}\)/);
+  assert.ok(
+    focusCallback.indexOf("target.focus({ preventScroll: true })") <
+      focusCallback.indexOf("focusedChangeTarget.current = match[1]"),
+    "a canceled frame does not consume the target, and a completed focus is handled once",
+  );
   assert.match(workspace, /id=\{`site-team-change-\$\{item\.id\}`\} tabIndex=\{-1\}/);
 });
 
