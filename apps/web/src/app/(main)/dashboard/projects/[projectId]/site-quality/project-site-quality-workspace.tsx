@@ -48,15 +48,21 @@ const isoDate = (date: Date, timeZone: string) => {
   return `${values.year}-${values.month}-${values.day}`;
 };
 
-export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { projectId: string; locale: DashboardLocale; timeZone: string }) {
+export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, reportPeriod }: {
+  projectId: string;
+  locale: DashboardLocale;
+  timeZone: string;
+  reportPeriod: { from: string; to: string } | null;
+}) {
   const copy = dashboardMessages[locale].siteCommandCenter.qualityDashboard;
-  const initialPeriod = useMemo(() => {
+  const fallbackPeriod = useMemo(() => {
     const end = new Date();
     const localEnd = isoDate(end, timeZone);
     const start = new Date(`${localEnd}T00:00:00Z`);
     start.setUTCDate(start.getUTCDate() - 29);
     return { from: isoDate(start, "UTC"), to: localEnd };
   }, [timeZone]);
+  const initialPeriod = reportPeriod ?? fallbackPeriod;
   const [from, setFrom] = useState(initialPeriod.from);
   const [to, setTo] = useState(initialPeriod.to);
   const [report, setReport] = useState<Report | null>(null);
@@ -87,6 +93,15 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { p
   }, [projectId]);
 
   useEffect(() => { void load(initialPeriod.from, initialPeriod.to); }, [initialPeriod, load]);
+  useEffect(() => {
+    if (!report || !window.location.hash) return;
+    let id: string;
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.closest("details")?.setAttribute("open", "");
+    target.scrollIntoView({ block: "start" });
+  }, [report]);
   const formatDate = (value: string | null) => value ? formatProjectDateTime(value, locale, timeZone) : copy.slaUnconfigured;
   const number = (value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 }).format(value);
   const statusLabel = (value: Inspection["slaOutcome"]) => ({
@@ -310,6 +325,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { p
           </CardContent>
         </Card>
 
+        <section aria-label={copy.ncrTitle} id="site-quality-open-ncr-records">
         <Card>
           <CardHeader><CardTitle>{copy.ncrTitle}</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
@@ -333,6 +349,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { p
             }) : <p className="text-muted-foreground text-sm">{copy.noNcrs}</p>}
           </CardContent>
         </Card>
+        </section>
 
         <Card>
           <CardHeader><CardTitle>{copy.inspectionsTitle}</CardTitle><CardDescription>{copy.description}</CardDescription></CardHeader>

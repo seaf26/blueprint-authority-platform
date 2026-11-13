@@ -4333,7 +4333,11 @@ export async function projectSiteQualityDashboard(handle: string, projectId: str
   );
   if (result.status !== 'ready') return result;
   const data = result.body?.data as Record<string, unknown> | undefined;
+  const meta = result.body?.meta as Record<string, unknown> | undefined;
   if (!data || Object.keys(data).sort().join(',') !== 'alertRule,alerts,consultantSla,counts,inspections,openNcrs,openNcrsBySeverity,period,projectId'
+    || !meta || Object.keys(meta).sort().join(',') !== 'correlation_id,data_as_of'
+    || typeof meta.correlation_id !== 'string' || !SITE_TEAM_UUID.test(meta.correlation_id)
+    || !isProjectSiteQualityDataAsOf(meta.data_as_of)
     || data.projectId !== projectId || !isProjectSiteQualityPeriod(data.period)
     || !isProjectSiteQualityAlertRule(data.alertRule)
     || !Array.isArray(data.inspections) || !data.inspections.every(isProjectSiteQualityInspection)
@@ -4343,7 +4347,14 @@ export async function projectSiteQualityDashboard(handle: string, projectId: str
     || !isProjectSiteOpenNcrCounts(data.openNcrsBySeverity, data.openNcrs)
     || !isProjectSiteQualityAlerts(data.alerts, data.inspections, data.alertRule, data.openNcrs))
     return { status: 'unavailable' as const };
-  return { status: 'ready' as const, data };
+  return { status: 'ready' as const, data: { ...data, dataAsOf: meta.data_as_of } };
+}
+
+function isProjectSiteQualityDataAsOf(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false;
+  const date = value.slice(0, 10);
+  const midnight = Date.parse(`${date}T00:00:00.000Z`);
+  return Number.isFinite(midnight) && new Date(midnight).toISOString().slice(0, 10) === date && Number.isFinite(Date.parse(value));
 }
 
 function isProjectSiteQualityAlertRule(value: unknown): boolean {

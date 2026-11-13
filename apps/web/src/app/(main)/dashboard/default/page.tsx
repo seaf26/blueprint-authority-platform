@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
+import { PermittedProjectSiteQualitySummaries } from "../projects/permitted-project-site-quality-summaries";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
@@ -108,6 +109,12 @@ export default async function Page({ searchParams }: PageProps) {
           </Button>
         ))}
       </nav>
+
+      <PermittedProjectSiteQualitySummaries
+        key={JSON.stringify(result.projects.map(({ id, label }) => [id, label]))}
+        locale={locale}
+        projects={result.projects.map(({ id, label }) => ({ id, label }))}
+      />
 
       <Card>
         <CardHeader>
