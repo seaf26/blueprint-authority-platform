@@ -53,6 +53,7 @@ test("defect statuses and closure decisions use bilingual presentation labels wi
   assert.match(copy, /unknownEnumValue: "قيمة غير معروفة"/);
   assert.match(page, /defectStatusLabels: Record<string, string> = \{ open: copy\.defectStatusOpen, closed: copy\.defectStatusClosed \}/);
   assert.match(page, /closureDecisionLabels: Record<string, string> = \{ accept: copy\.closureDecisionAccept, reject: copy\.closureDecisionReject \}/);
+  assert.match(page, /Object\.hasOwn\(labels, value\)/);
   assert.match(page, /function EnumLabel\([\s\S]*?return label \?\? <>\{unknownLabel\}: <bdi dir="ltr">\{value\}<\/bdi><\/>/);
   assert.match(page, /value=\{defect\.status\} labels=\{defectStatusLabels\} unknownLabel=\{copy\.unknownEnumValue\}/);
   assert.match(page, /value=\{entry\.decision\} labels=\{closureDecisionLabels\} unknownLabel=\{copy\.unknownEnumValue\}/);

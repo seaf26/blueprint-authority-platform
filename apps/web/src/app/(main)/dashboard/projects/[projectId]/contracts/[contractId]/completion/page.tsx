@@ -80,7 +80,7 @@ export default async function Page({ params }: Props) {
 }
 
 function EnumLabel({ value, labels, unknownLabel }: { value: string; labels: Record<string, string>; unknownLabel: string }) {
-  const label = labels[value];
+  const label = Object.hasOwn(labels, value) ? labels[value] : undefined;
   return label ?? <>{unknownLabel}: <bdi dir="ltr">{value}</bdi></>;
 }
 
