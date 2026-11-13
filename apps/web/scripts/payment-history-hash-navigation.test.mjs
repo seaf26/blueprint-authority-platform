@@ -79,6 +79,32 @@ test("payment notice fragments resolve and focus history cards added after initi
   }
 });
 
+test("contractor claim fragments advance bounded history pages until the exact card resolves, then focus it", async () => {
+  const claimHistory = await readFile(new URL("contractor-ipc-claim-history.tsx", payments), "utf8");
+  const resolver = await readFile(new URL("payment-history-hash-navigation.mjs", payments), "utf8");
+
+  assert.match(claimHistory, /window\.location\.hash\.match\(\/\^#ipc-claim-/);
+  assert.match(claimHistory, /!targetClaimId \|\| state !== "ready"/);
+  assert.match(claimHistory, /state !== "ready"/);
+  assert.match(claimHistory, /document\.getElementById\(`ipc-claim-\$\{targetClaimId\}`\)/);
+  assert.match(claimHistory, /!hasNext \|\| page >= MAX_HISTORY_PAGE/);
+  assert.match(claimHistory, /setPage\(\(current\) => Math\.min\(MAX_HISTORY_PAGE, current \+ 1\)\)/);
+  assert.match(claimHistory, /requestedPage === MAX_HISTORY_PAGE && body\.hasNext/);
+  assert.match(claimHistory, /body\.hasNext && body\.items\.length !== 50/);
+  assert.match(claimHistory, /catch \{[\s\S]*?setState\("unavailable"\)/);
+
+  const targetGuard = claimHistory.indexOf('state !== "ready"');
+  const unresolvedTarget = claimHistory.indexOf("document.getElementById", targetGuard);
+  const advanceGuard = claimHistory.indexOf("!hasNext || page >= MAX_HISTORY_PAGE", unresolvedTarget);
+  const advancePage = claimHistory.indexOf("setPage((current) => Math.min(MAX_HISTORY_PAGE, current + 1))", advanceGuard);
+  assert.ok(targetGuard >= 0 && unresolvedTarget > targetGuard && advanceGuard > unresolvedTarget && advancePage > advanceGuard);
+
+  const targetLookup = resolver.indexOf("const target = targetDocument.getElementById(targetId)");
+  const focus = resolver.indexOf("target.focus({ preventScroll: true })", targetLookup);
+  const scroll = resolver.indexOf('target.scrollIntoView({ block: "start" })', focus);
+  assert.ok(targetLookup >= 0 && focus > targetLookup && scroll > focus);
+});
+
 test("payment history resolver ignores fragments outside the fixed notice target forms", () => {
   const browser = fakeBrowser("#anything-you-want");
   observePaymentHistoryHash(browser.window, browser.document);

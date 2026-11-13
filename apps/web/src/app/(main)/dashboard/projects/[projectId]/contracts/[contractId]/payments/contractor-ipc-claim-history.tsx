@@ -9,8 +9,9 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { ContractorIpcClaimHistoryItem } from "@/server/auth/dashboard-data.mjs";
 
-type Response = { status: string; items?: ContractorIpcClaimHistoryItem[]; hasNext?: boolean };
+type Response = { status: string; items?: ContractorIpcClaimHistoryItem[]; page?: number; pageSize?: number; hasNext?: boolean };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_HISTORY_PAGE = 1_000_000;
 
 export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
   const copy = dashboardMessages[locale].workspace.payments.claimHistory;
@@ -29,9 +30,9 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
       const body = (await response.json().catch(() => null)) as Response | null;
       if (alive && !alive()) return;
       if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
-      if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
+      if (!response.ok || !Array.isArray(body?.items) || body.items.length > 50 || body.page !== requestedPage || body.pageSize !== 50 || typeof body.hasNext !== "boolean" || (body.hasNext && body.items.length !== 50) || (requestedPage === MAX_HISTORY_PAGE && body.hasNext)) return setState("unavailable");
       setItems(body.items);
-      setHasNext(body.hasNext === true);
+      setHasNext(body.hasNext);
       setState("ready");
     } catch {
       if (!alive || alive()) setState("unavailable");
@@ -55,6 +56,14 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
       window.removeEventListener("payment-ipc-claim-history:refresh", onClaimChange);
     };
   }, [contractId, page, refresh]);
+
+  useEffect(() => {
+    const targetClaimId = window.location.hash.match(/^#ipc-claim-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1].toLowerCase();
+    if (!targetClaimId || state !== "ready" || document.getElementById(`ipc-claim-${targetClaimId}`)) return;
+    if (!hasNext || page >= MAX_HISTORY_PAGE) return;
+
+    setPage((current) => Math.min(MAX_HISTORY_PAGE, current + 1));
+  }, [hasNext, page, state]);
 
   const direction = locale === "ar" ? "rtl" : "ltr";
   if (state === "hidden") return <p lang={locale} dir={direction} role="status">{copy.inaccessible}</p>;
@@ -137,7 +146,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
         <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
           {copy.previous}
         </Button>
-        <Button type="button" variant="outline" disabled={!hasNext} onClick={() => setPage((current) => current + 1)}>
+        <Button type="button" variant="outline" disabled={!hasNext || page >= MAX_HISTORY_PAGE} onClick={() => setPage((current) => Math.min(MAX_HISTORY_PAGE, current + 1))}>
           {copy.next}
         </Button>
       </nav>

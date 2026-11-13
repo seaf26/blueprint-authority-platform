@@ -70,6 +70,37 @@ Notices use the existing durable project notification store and live stream.
 No checks have been run for this implementation checkpoint. PL-16, F-02, and
 W-05 remain open until the coordinated verification and review pass.
 
+## W-05/PL-16 older claim notice deep link — 2026-11-13
+
+Task brief: the fixed `#ipc-claim-{id}` resolver can only focus cards that the
+Contractor's currently loaded 50-item history page has rendered. Owned files
+are the Contractor claim-history component, its existing deferred hash
+navigation regression source, and this spec. Preserve the current
+Contractor-history endpoint, page-size/authority checks, list rendering, and
+notice target allowlist. Follow sequential pages only while the exact target
+claim remains absent and `hasNext` permits another bounded page; stop on a
+match, exhaustion, or request/response error. Allowed checks: source syntax
+parsing and `git diff --check`; do not run the regression or other tests.
+Starting revision: `254ecf6428616b73a7f8db95181f52ab56490858` on `dev`, matching
+`github/dev`. Preserve untracked `tmp/`. Next dependency: coordinated Web
+verification, browser walkthrough, and independent review.
+
+Implementation checkpoint: the Contractor history now recognizes only the
+fixed UUID claim fragment and requests the next existing 50-item page while
+that exact card is absent and the response says `hasNext`. It stops when the
+card renders, pagination is exhausted or bounded, or a page/size/continuation
+response is malformed. Authorization denial retains the existing hidden state;
+HTTP and network failures retain the existing unavailable state. The existing
+resolver then focuses and scrolls the rendered card once. Added a
+deferred source regression for target validation, page advancement and stop
+guards, error/exhaustion handling, and focus ordering. Authorization, list
+content, endpoint, and notification target validation are unchanged. The
+source regression and application tests were not run. `node --check
+apps/web/scripts/payment-history-hash-navigation.test.mjs`, TypeScript TSX
+syntax parsing of `contractor-ipc-claim-history.tsx`, and `git diff --check`
+passed. Browser walkthrough and independent review are deferred; W-05, PL-16,
+and F-02 remain open pending the coordinated pass.
+
 ## W-05 / PL-16 delayed payment history fragment — 2026-11-13
 
 Task brief: W-05/PL-16 UI gap; owned files are the payment route, its three
