@@ -601,10 +601,28 @@ test("Site Contractor drawing submit enables recovery only for the explicit stal
     }),
     input,
   );
+  const contractChanged = await submitSiteContractorDrawing(
+    "session",
+    dependencies({
+      requestSiteContractorDrawingSubmit: async () =>
+        response({ error: { code: "VERSION_CONFLICT", conflict_reason: "contract-or-handover-changed" } }, 409),
+    }),
+    input,
+  );
+  const targetSeriesChanged = await submitSiteContractorDrawing(
+    "session",
+    dependencies({
+      requestSiteContractorDrawingSubmit: async () =>
+        response({ error: { code: "VERSION_CONFLICT", conflict_reason: "target-series-changed" } }, 409),
+    }),
+    input,
+  );
 
   assert.deepEqual(staleSource, { status: "source-changed" });
   assert.deepEqual(idempotencyConflict, { status: "conflict", conflictReason: "idempotency-key-reused" });
   assert.deepEqual(existingTarget, { status: "conflict", conflictReason: "target-already-exists" });
+  assert.deepEqual(contractChanged, { status: "conflict", conflictReason: "contract-or-handover-changed" });
+  assert.deepEqual(targetSeriesChanged, { status: "conflict", conflictReason: "target-series-changed" });
 
   const [controller, openapi, adapter, route, form] = await Promise.all([
     readFile(new URL("../../api/app/Modules/Site/Http/Controllers/SubmitSiteContractorDrawingController.php", import.meta.url), "utf8"),
@@ -616,13 +634,24 @@ test("Site Contractor drawing submit enables recovery only for the explicit stal
   assert.match(controller, /'selected-source-changed'\s*=>\s*\$this->conflict\('VERSION_CONFLICT',[\s\S]*'stale-selected-source'\)/);
   assert.match(controller, /'retry-conflict'\s*=>\s*\$this->conflict\('IDEMPOTENCY_CONFLICT',[\s\S]*'idempotency-key-reused'\)/);
   assert.match(controller, /'target-exists'\s*=>\s*\$this->conflict\('TARGET_EXISTS',[\s\S]*'target-already-exists'\)/);
+  assert.match(controller, /'contract-or-handover-changed'\s*=>\s*\$this->conflict\('VERSION_CONFLICT',[\s\S]*'contract-or-handover-changed'\)/);
+  assert.match(controller, /'target-series-changed'\s*=>\s*\$this->conflict\('VERSION_CONFLICT',[\s\S]*'target-series-changed'\)/);
   assert.match(openapi, /conflict_reason:[\s\S]*enum: \[stale-selected-source, idempotency-key-reused, target-already-exists, contract-or-handover-changed, target-series-changed\]/);
   assert.match(openapi, /'409': \{ \$ref: '#\/components\/responses\/ContractorDrawingConflict' \}/);
   assert.match(openapi, /required: \[code, message, retryable, conflict_reason\]/);
   assert.match(adapter, /conflictReason === "stale-selected-source"\) return \{ status: "source-changed" \}/);
+  assert.match(adapter, /conflictReason === "contract-or-handover-changed"/);
+  assert.match(adapter, /conflictReason === "target-series-changed"/);
   assert.match(route, /"source-changed": 409/);
+  assert.match(route, /conflict: 409/);
+  assert.match(route, /return NextResponse\.json\(result, \{ status, headers: \{ "Cache-Control": "private, no-store" \} \}\)/);
   assert.match(form, /response\.status === 409 && result\?\.status === "source-changed"/);
+  assert.match(form, /result\?\.conflictReason === "contract-or-handover-changed"[\s\S]*copy\.contractChanged/);
+  assert.match(form, /result\?\.conflictReason === "target-series-changed"[\s\S]*copy\.targetSeriesChanged/);
+  assert.match(form, /if \(response\.status === 409 && result\?\.status === "source-changed"\) \{[\s\S]*?await refreshSourcesAfterConflict\(\);\s*\} else if \(response\.status === 409\)/);
   assert.doesNotMatch(form, /response\.status === 409\) \{\s*setSourceRecoveryRequired\(true\)/);
+  assert.match(form, /contractChanged: "The active Contract or handover changed\. Reload the Contract before submitting\."/);
+  assert.match(form, /targetSeriesChanged: "The drawing series or resubmission target changed\. Reload drawing history before submitting\."/);
 });
 
 test("Site Contractor drawing history dashboard uses scoped evidence preview, dispute BFF, and locale copy", async () => {
