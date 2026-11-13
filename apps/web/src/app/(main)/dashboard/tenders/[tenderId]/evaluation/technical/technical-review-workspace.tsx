@@ -1006,8 +1006,6 @@ export function TenderTechnicalReviewWorkspace({
               timeZone={timeZone}
               mode="review"
               configurationVersion={workspace.configurationVersion}
-              alternativeMinimumAssessments={workspace.alternativeMinimumAssessments}
-              alternativeDecisionAuthorityConfigured={workspace.alternativeDecisionAuthorityAccountId !== null}
             />
           </>
         )

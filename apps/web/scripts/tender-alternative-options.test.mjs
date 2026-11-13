@@ -45,6 +45,9 @@ test("contractor and technical-review surfaces stay separate from price and awar
   assert.match(workspace, /item\.permissions\.canDecide/);
   assert.match(workspace, /mode === "review" && item\.permissions\.canAssess/);
   assert.match(workspace, /mode === "review" && item\.permissions\.canDecide/);
+  assert.doesNotMatch(workspace, /alternativeMinimumAssessments|alternativeDecisionAuthorityConfigured/);
+  const technicalReview = await read("../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/technical-review-workspace.tsx");
+  assert.doesNotMatch(technicalReview, /alternativeMinimumAssessments=|alternativeDecisionAuthorityConfigured=/);
   assert.match(workspace, /eligibleForFutureRecommendation/);
   assert.doesNotMatch(workspace, /financialEnvelopeId|financial_envelope_id|amountMinor|priceComparison/);
   assert.match(configuration, /alternative_minimum_assessments/);

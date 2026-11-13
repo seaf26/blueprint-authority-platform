@@ -17,7 +17,6 @@ type Copy = (typeof dashboardMessages)[DashboardLocale]["tenderAlternatives"];
 type Props = {
   tenderId: string; bidId: string; bidVersion: number; locale: DashboardLocale; timeZone: string;
   mode: "contractor" | "review"; alternativesAllowed?: boolean; configurationVersion?: number;
-  alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityConfigured?: boolean;
 };
 
 function csrfToken() {
