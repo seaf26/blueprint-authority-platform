@@ -90,6 +90,7 @@ final readonly class EloquentTenderPackageRepository implements TenderPackageRep
             'scope_kind' => $facts['scope']['kind'],
             'section_refs' => json_encode($facts['scope']['section_refs'], JSON_THROW_ON_ERROR),
             'state' => 'published',
+            'alternatives_allowed' => $facts['alternatives_allowed'] ?? false,
             'business_version' => 1,
             'record_version' => 1,
             'published_by_customer_account_id' => $facts['actor_id'],

@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/tender-alternative-options/v1",
+  "title": "Tender alternative option API contracts",
+  "$defs": {
+    "Uuid": { "type": "string", "format": "uuid" },
+    "CreateCommand": {
+      "type": "object",
+      "required": ["title", "rationale", "expected_package_version", "expected_bid_version"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "expected_package_version": { "type": "integer", "minimum": 1 },
+        "expected_bid_version": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "EvidenceCommand": {
+      "type": "object",
+      "required": ["file"],
+      "properties": { "file": { "type": "string", "contentEncoding": "binary" } },
+      "additionalProperties": false
+    },
+    "SubmitCommand": {
+      "type": "object",
+      "required": ["expected_alternative_version"],
+      "properties": { "expected_alternative_version": { "type": "integer", "minimum": 1 } },
+      "additionalProperties": false
+    },
+    "ReferralCommand": {
+      "type": "object",
+      "required": ["expected_alternative_version", "expected_configuration_version"],
+      "properties": {
+        "expected_alternative_version": { "type": "integer", "minimum": 1 },
+        "expected_configuration_version": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "AssessmentCommand": {
+      "type": "object",
+      "required": ["expected_alternative_version", "decision", "reason"],
+      "properties": {
+        "expected_alternative_version": { "type": "integer", "minimum": 1 },
+        "decision": { "enum": ["compliant", "non_compliant"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 10000 }
+      },
+      "additionalProperties": false
+    },
+    "DecisionCommand": {
+      "type": "object",
+      "required": ["expected_alternative_version", "expected_configuration_version", "decision", "reason"],
+      "properties": {
+        "expected_alternative_version": { "type": "integer", "minimum": 1 },
+        "expected_configuration_version": { "type": "integer", "minimum": 1 },
+        "decision": { "enum": ["admissible", "not_admissible"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 10000 }
+      },
+      "additionalProperties": false
+    },
+    "Evidence": {
+      "type": "object",
+      "required": ["file_version_id", "content_url"],
+      "properties": {
+        "file_version_id": { "$ref": "#/$defs/Uuid" },
+        "content_url": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "Referral": {
+      "type": "object",
+      "required": ["configuration_version", "requested_at"],
+      "properties": {
+        "configuration_version": { "type": "integer", "minimum": 1 },
+        "requested_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "Assessment": {
+      "type": "object",
+      "required": ["assessment_version", "assessor_role", "decision", "reason", "recorded_at"],
+      "properties": {
+        "assessment_version": { "type": "integer", "minimum": 1 },
+        "assessor_role": { "type": "string", "minLength": 1 },
+        "decision": { "enum": ["compliant", "non_compliant"] },
+        "reason": { "type": "string" },
+        "recorded_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "Decision": {
+      "type": "object",
+      "required": ["decision", "reason", "decided_at", "eligible_for_future_recommendation"],
+      "properties": {
+        "decision": { "enum": ["admissible", "not_admissible"] },
+        "reason": { "type": "string" },
+        "decided_at": { "type": "string", "format": "date-time" },
+        "eligible_for_future_recommendation": { "type": "boolean", "description": "Eligibility for a future recommendation only; it is never an actual recommendation." }
+      },
+      "allOf": [
+        { "if": { "properties": { "decision": { "const": "admissible" } }, "required": ["decision"] }, "then": { "properties": { "eligible_for_future_recommendation": { "const": true } } } },
+        { "if": { "properties": { "decision": { "const": "not_admissible" } }, "required": ["decision"] }, "then": { "properties": { "eligible_for_future_recommendation": { "const": false } } } }
+      ],
+      "additionalProperties": false
+    },
+    "Alternative": {
+      "type": "object",
+      "required": ["alternative_id", "title", "rationale", "status", "business_version", "package_version", "bid_version", "evidence", "referral", "assessments", "decision"],
+      "properties": {
+        "alternative_id": { "$ref": "#/$defs/Uuid" },
+        "title": { "type": "string" },
+        "rationale": { "type": "string" },
+        "status": { "enum": ["draft", "submitted", "review_requested", "decided"] },
+        "business_version": { "type": "integer", "minimum": 1 },
+        "package_version": { "type": "integer", "minimum": 1 },
+        "bid_version": { "type": "integer", "minimum": 1 },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/Evidence" } },
+        "referral": { "anyOf": [{ "$ref": "#/$defs/Referral" }, { "type": "null" }] },
+        "assessments": { "type": "array", "items": { "$ref": "#/$defs/Assessment" } },
+        "decision": { "anyOf": [{ "$ref": "#/$defs/Decision" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "EvidenceMutationEnvelope": {
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": ["status", "business_version", "file_version_id"],
+          "properties": {
+            "status": { "const": "draft" },
+            "business_version": { "type": "integer", "minimum": 1 },
+            "file_version_id": { "$ref": "#/$defs/Uuid" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ListEnvelope": {
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": ["tender_id", "package_version", "bid_id", "bid_version", "alternatives"],
+          "properties": {
+            "tender_id": { "$ref": "#/$defs/Uuid" },
+            "package_version": { "type": "integer", "minimum": 1 },
+            "bid_id": { "$ref": "#/$defs/Uuid" },
+            "bid_version": { "type": "integer", "minimum": 1 },
+            "alternatives": { "type": "array", "items": { "$ref": "#/$defs/Alternative" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

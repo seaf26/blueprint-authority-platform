@@ -88,6 +88,7 @@ export function TenderPrivateFilePreview({
         new RegExp(`^/api/tenders/${uuid}/documents/${uuid}/download$`, "i"),
         new RegExp(`^/api/tenders/${uuid}/prequalification/evidence/${uuid}/download$`, "i"),
         new RegExp(`^/api/tenders/${uuid}/bids/${uuid}/technical-document$`, "i"),
+        new RegExp(`^/api/tenders/${uuid}/bids/${uuid}/alternatives/${uuid}/evidence/${uuid}/content$`, "i"),
         new RegExp(`^/api/tenders/${uuid}/bids/my/evidence/${uuid}/download$`, "i"),
         new RegExp(`^/api/projects/${uuid}/documents/${uuid}/versions/[1-9]\\d*/files/${uuid}/content$`, "i"),
       ];

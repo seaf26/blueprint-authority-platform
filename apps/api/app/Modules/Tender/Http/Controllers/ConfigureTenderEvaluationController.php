@@ -30,8 +30,10 @@ final class ConfigureTenderEvaluationController extends Controller
             'committeeAccountIds.*' => ['required', 'uuid', 'distinct'],
             'approvalAccountIds' => ['required', 'array', 'min:1', 'max:100'],
             'approvalAccountIds.*' => ['required', 'uuid', 'distinct'],
+            'alternativeMinimumAssessments' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
+            'alternativeDecisionAuthorityAccountId' => ['sometimes', 'nullable', 'uuid'],
         ]);
-        if (array_diff(array_keys($request->all()), ['commandId', 'expectedVersion', 'packageVersion', 'amendmentAllowed', 'criteria', 'committeeAccountIds', 'approvalAccountIds']) !== []) {
+        if (array_diff(array_keys($request->all()), ['commandId', 'expectedVersion', 'packageVersion', 'amendmentAllowed', 'criteria', 'committeeAccountIds', 'approvalAccountIds', 'alternativeMinimumAssessments', 'alternativeDecisionAuthorityAccountId']) !== []) {
             return $this->error('INVALID_REQUEST', 422);
         }
         foreach ($input['criteria'] as $criterion) {
@@ -55,6 +57,8 @@ final class ConfigureTenderEvaluationController extends Controller
             'package_version' => (int) $input['packageVersion'], 'criteria' => $criteria,
             'amendment_allowed' => (bool) $input['amendmentAllowed'],
             'committee_account_ids' => $input['committeeAccountIds'], 'approval_account_ids' => $input['approvalAccountIds'],
+            'alternative_minimum_assessments' => isset($input['alternativeMinimumAssessments']) ? (int) $input['alternativeMinimumAssessments'] : null,
+            'alternative_decision_authority_account_id' => $input['alternativeDecisionAuthorityAccountId'] ?? null,
         ]);
 
         return match ($result['status']) {

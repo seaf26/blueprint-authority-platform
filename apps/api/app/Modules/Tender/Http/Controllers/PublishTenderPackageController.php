@@ -39,12 +39,13 @@ final class PublishTenderPackageController extends Controller
             'prequalification.clarification_deadline' => ['nullable', 'date_format:Y-m-d\\TH:i:sP'],
             'bid_deadline' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
             'opening_at' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
+            'alternatives_allowed' => ['sometimes', 'boolean'],
         ]);
         $allowedRootKeys = [
             'work_field_id', 'scope', 'boq_file_version_id', 'penalty_rules_file_version_id', 'condition_file_version_ids',
             'specification_file_version_ids', 'proposed_penalty_text', 'bid_bond_required',
             'bid_bond_requirement_text', 'required_evidence_formats', 'required_evidence_expiry',
-            'prequalification', 'bid_deadline', 'opening_at',
+            'prequalification', 'bid_deadline', 'opening_at', 'alternatives_allowed',
         ];
         $unknownRootKeys = array_values(array_diff(array_keys($request->all()), $allowedRootKeys));
         if ($unknownRootKeys !== []) {
@@ -85,6 +86,7 @@ final class PublishTenderPackageController extends Controller
             'prequalification' => $input['prequalification'] + ['clarification_deadline' => null],
             'bid_deadline' => $input['bid_deadline'],
             'opening_at' => $input['opening_at'],
+            'alternatives_allowed' => (bool) ($input['alternatives_allowed'] ?? false),
         ]);
 
         return match ($outcome['status']) {

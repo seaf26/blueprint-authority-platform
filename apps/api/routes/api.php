@@ -271,6 +271,7 @@ use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderCommitteeClarificationResponseController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\TenderAlternativeOptionsController;
 use App\Modules\Tender\Http\Controllers\UpdateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\UploadSealedTenderBidEvidenceController;
 use App\Modules\Tender\Http\Controllers\UploadTenderPrequalificationEvidenceController;
@@ -1077,6 +1078,22 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.bids.mine');
         Route::get('tenders/{tenderId}/bids/my/evidence/{fileVersionId}/download', DownloadOwnTenderBidDraftEvidenceController::class)
             ->whereUuid('tenderId')->whereUuid('fileVersionId')->name('tender.bids.mine.evidence.download');
+        Route::get('tenders/{tenderId}/bids/{bidId}/alternatives', [TenderAlternativeOptionsController::class, 'index'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.alternatives.index');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives', [TenderAlternativeOptionsController::class, 'store'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.alternatives.store');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence', [TenderAlternativeOptionsController::class, 'evidence'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.evidence.upload');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit', [TenderAlternativeOptionsController::class, 'submit'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.submit');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review', [TenderAlternativeOptionsController::class, 'requestCommitteeReview'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.request-review');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments', [TenderAlternativeOptionsController::class, 'assess'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.assessments.store');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:decide', [TenderAlternativeOptionsController::class, 'decide'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.decide');
+        Route::get('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence/{fileVersionId}/content', [TenderAlternativeOptionsController::class, 'content'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->whereUuid('fileVersionId')->name('tender.alternatives.evidence.content');
     });
 });
 

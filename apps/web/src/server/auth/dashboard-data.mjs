@@ -449,6 +449,7 @@ function parseIssuedTenderDocumentsResponse(body, tenderId) {
     item.package_business_version < 1 ||
     !Number.isSafeInteger(item.package_record_version) ||
     item.package_record_version < 1 ||
+    !(item.alternatives_allowed === undefined || typeof item.alternatives_allowed === "boolean") ||
     typeof item.issued_at !== "string" ||
     !Number.isFinite(Date.parse(item.issued_at)) ||
     !Array.isArray(item.documents) ||
@@ -541,6 +542,7 @@ function parseIssuedTenderDocumentsResponse(body, tenderId) {
     projectId: item.project_id,
     packageBusinessVersion: item.package_business_version,
     packageRecordVersion: item.package_record_version,
+    alternativesAllowed: item.alternatives_allowed === true,
     issuedAt: item.issued_at,
     documents,
     addenda,
@@ -616,6 +618,7 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     "prequalification",
     "bidDeadline",
     "openingAt",
+    "alternativesAllowed",
   ].sort();
   if (
     !UUID_PATTERN.test(projectId ?? "") ||
@@ -624,6 +627,8 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     ![
       JSON.stringify(Object.keys(input).sort()) === JSON.stringify(allowedKeys.filter((key) => key !== "penaltyRulesFileVersionId")),
       JSON.stringify(Object.keys(input).sort()) === JSON.stringify(allowedKeys),
+      JSON.stringify(Object.keys(input).sort()) === JSON.stringify(allowedKeys.filter((key) => key !== "penaltyRulesFileVersionId" && key !== "alternativesAllowed")),
+      JSON.stringify(Object.keys(input).sort()) === JSON.stringify(allowedKeys.filter((key) => key !== "alternativesAllowed")),
     ].some(Boolean) ||
     typeof input.commandId !== "string" ||
     !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
@@ -662,6 +667,7 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     input.proposedPenaltyText.trim().length === 0 ||
     input.proposedPenaltyText.length > 10000 ||
     typeof input.bidBondRequired !== "boolean" ||
+    !(input.alternativesAllowed === undefined || typeof input.alternativesAllowed === "boolean") ||
     (input.bidBondRequired
       ? typeof input.bidBondRequirementText !== "string" ||
         input.bidBondRequirementText.trim().length === 0 ||
@@ -2709,6 +2715,7 @@ export async function publishTenderPackage(sessionHandle, dependencies, projectI
         },
         bid_deadline: input.bidDeadline,
         opening_at: input.openingAt,
+        alternatives_allowed: input.alternativesAllowed === true,
       },
       input.commandId,
     ),
@@ -3148,6 +3155,8 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
       !Number.isSafeInteger(data.package_version) ||
       !Number.isSafeInteger(data.package_record_version) ||
       !Number.isSafeInteger(data.configuration_version) ||
+      !(data.alternative_minimum_assessments === undefined || data.alternative_minimum_assessments === null || (Number.isSafeInteger(data.alternative_minimum_assessments) && data.alternative_minimum_assessments > 0)) ||
+      !(data.alternative_decision_authority_account_id === undefined || data.alternative_decision_authority_account_id === null || UUID_PATTERN.test(data.alternative_decision_authority_account_id)) ||
       !Array.isArray(data.criteria) ||
       !Array.isArray(data.bids)
     )
@@ -3202,6 +3211,8 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
         packageVersion: data.package_version,
         packageRecordVersion: data.package_record_version,
         configurationVersion: data.configuration_version,
+        alternativeMinimumAssessments: data.alternative_minimum_assessments ?? null,
+        alternativeDecisionAuthorityAccountId: data.alternative_decision_authority_account_id ?? null,
         criteria,
         bids,
       },
@@ -3209,6 +3220,132 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
   } catch {
     return { status: "unavailable" };
   }
+}
+
+function parseTenderAlternativeList(body, tenderId, bidId) {
+  const data = body?.data;
+  if (!data || data.tender_id !== tenderId || data.bid_id !== bidId ||
+    !Number.isSafeInteger(data.package_version) || data.package_version < 1 ||
+    !Number.isSafeInteger(data.bid_version) || data.bid_version < 1 || !Array.isArray(data.alternatives)) return null;
+  const alternatives = [];
+  for (const item of data.alternatives) {
+    if (!item || !UUID_PATTERN.test(item.alternative_id ?? "") || typeof item.title !== "string" || !item.title.trim() ||
+      typeof item.rationale !== "string" || !item.rationale.trim() || !["draft", "submitted", "review_requested", "decided"].includes(item.status) ||
+      !Number.isSafeInteger(item.business_version) || item.business_version < 1 ||
+      !Number.isSafeInteger(item.package_version) || item.package_version < 1 ||
+      !Number.isSafeInteger(item.bid_version) || item.bid_version < 1 ||
+      !Array.isArray(item.evidence) || !Array.isArray(item.assessments)) return null;
+    const evidence = item.evidence.map((file) => {
+      if (!file || !UUID_PATTERN.test(file.file_version_id ?? "") || typeof file.content_url !== "string") return null;
+      let url;
+      try { url = new URL(file.content_url, "https://api.invalid"); } catch { return null; }
+      const expected = `/api/v1/tenders/${tenderId}/bids/${bidId}/alternatives/${item.alternative_id}/evidence/${file.file_version_id}/content`;
+      if (!file.content_url.startsWith("/") || url.origin !== "https://api.invalid" || url.pathname !== expected || url.search || url.hash) return null;
+      return { fileVersionId: file.file_version_id };
+    });
+    if (evidence.some((file) => file === null) || new Set(evidence.map((file) => file.fileVersionId)).size !== evidence.length) return null;
+    let referral = null;
+    if (item.referral !== null) {
+      if (!item.referral || !Number.isSafeInteger(item.referral.configuration_version) || item.referral.configuration_version < 1 ||
+        typeof item.referral.requested_at !== "string" || !Number.isFinite(Date.parse(item.referral.requested_at))) return null;
+      referral = { configurationVersion: item.referral.configuration_version, requestedAt: item.referral.requested_at };
+    }
+    const assessments = item.assessments.map((assessment) => {
+      if (!assessment || !Number.isSafeInteger(assessment.assessment_version) || assessment.assessment_version < 1 ||
+        typeof assessment.assessor_role !== "string" || !["compliant", "non_compliant"].includes(assessment.decision) ||
+        typeof assessment.reason !== "string" || !assessment.reason.trim() || typeof assessment.recorded_at !== "string" ||
+        !Number.isFinite(Date.parse(assessment.recorded_at))) return null;
+      return { assessmentVersion: assessment.assessment_version, assessorRole: assessment.assessor_role,
+        decision: assessment.decision, reason: assessment.reason, recordedAt: assessment.recorded_at };
+    });
+    if (assessments.some((assessment) => assessment === null)) return null;
+    let decision = null;
+    if (item.decision !== null) {
+      if (!item.decision || !["admissible", "not_admissible"].includes(item.decision.decision) ||
+        typeof item.decision.reason !== "string" || !item.decision.reason.trim() || typeof item.decision.decided_at !== "string" ||
+        !Number.isFinite(Date.parse(item.decision.decided_at)) || typeof item.decision.eligible_for_future_recommendation !== "boolean" ||
+        item.decision.eligible_for_future_recommendation !== (item.decision.decision === "admissible")) return null;
+      decision = { decision: item.decision.decision, reason: item.decision.reason, decidedAt: item.decision.decided_at,
+        eligibleForFutureRecommendation: item.decision.eligible_for_future_recommendation };
+    }
+    alternatives.push({ alternativeId: item.alternative_id, title: item.title, rationale: item.rationale, status: item.status,
+      businessVersion: item.business_version, packageVersion: item.package_version, bidVersion: item.bid_version,
+      evidence, referral, assessments, decision });
+  }
+  if (new Set(alternatives.map((item) => item.alternativeId)).size !== alternatives.length) return null;
+  return { tenderId, packageVersion: data.package_version, bidId, bidVersion: data.bid_version, alternatives };
+}
+
+export async function loadTenderAlternatives(sessionHandle, dependencies, tenderId, bidId) {
+  if (!UUID_PATTERN.test(tenderId ?? "") || !UUID_PATTERN.test(bidId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestTenderAlternatives(token, tenderId, bidId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const list = parseTenderAlternativeList(await result.response.json(), tenderId, bidId);
+    return list ? { status: "ready", list } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function commandTenderAlternative(sessionHandle, dependencies, input) {
+  if (!UUID_PATTERN.test(input?.tenderId ?? "") || !UUID_PATTERN.test(input?.bidId ?? "") ||
+    (input.alternativeId !== undefined && !UUID_PATTERN.test(input.alternativeId ?? "")) ||
+    typeof input.commandId !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    typeof input.path !== "string" || !(input.path === "" || /^\/(?:evidence|commands:submit|commands:request-committee-review|committee-assessments|commands:decide)$/.test(input.path)) ||
+    !(input.file instanceof Blob || (input.payload && typeof input.payload === "object" && !Array.isArray(input.payload)))) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestTenderAlternativeCommand(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    if (!body?.data || typeof body.data !== "object" || Array.isArray(body.data)) return { status: "unavailable" };
+    const data = {};
+    if (body.data.alternative_id !== undefined) {
+      if (!UUID_PATTERN.test(body.data.alternative_id)) return { status: "unavailable" };
+      data.alternativeId = body.data.alternative_id;
+    }
+    if (body.data.business_version !== undefined) {
+      if (!Number.isSafeInteger(body.data.business_version) || body.data.business_version < 1) return { status: "unavailable" };
+      data.businessVersion = body.data.business_version;
+    }
+    if (body.data.status !== undefined) {
+      if (typeof body.data.status !== "string") return { status: "unavailable" };
+      data.alternativeStatus = body.data.status;
+    }
+    if (body.data.file_version_id !== undefined) {
+      if (!UUID_PATTERN.test(body.data.file_version_id)) return { status: "unavailable" };
+      data.fileVersionId = body.data.file_version_id;
+    }
+    if (body.data.assessment_version !== undefined) {
+      if (!Number.isSafeInteger(body.data.assessment_version) || body.data.assessment_version < 1) return { status: "unavailable" };
+      data.assessmentVersion = body.data.assessment_version;
+    }
+    if (body.data.decision !== undefined) {
+      if (!["admissible", "not_admissible"].includes(body.data.decision)) return { status: "unavailable" };
+      data.decision = body.data.decision;
+    }
+    return { status: "recorded", ...data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function downloadTenderAlternativeEvidence(sessionHandle, dependencies, input) {
+  if (![input?.tenderId, input?.bidId, input?.alternativeId, input?.fileVersionId].every((id) => UUID_PATTERN.test(id ?? "")))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestTenderAlternativeEvidence(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
 }
 
 export async function loadTenderEvaluationConfigurationWorkspace(sessionHandle, dependencies, tenderId) {
@@ -3265,11 +3402,16 @@ export async function loadTenderEvaluationConfigurationWorkspace(sessionHandle, 
         typeof item.evidenceRequired !== "boolean") || new Set(criteria.map((item) => item.criterionId)).size !== criteria.length) return { status: "unavailable" };
       const accountIdsValid = (ids) => ids.every((id) => UUID_PATTERN.test(id)) && new Set(ids).size === ids.length;
       if (!accountIdsValid(source.committee_account_ids) || !accountIdsValid(source.approval_account_ids)) return { status: "unavailable" };
+      const alternativeMinimumAssessments = source.alternative_minimum_assessments ?? null;
+      const alternativeDecisionAuthorityAccountId = source.alternative_decision_authority_account_id ?? null;
+      if ((alternativeMinimumAssessments !== null && (!Number.isSafeInteger(alternativeMinimumAssessments) || alternativeMinimumAssessments < 1 || alternativeMinimumAssessments > source.committee_account_ids.length)) ||
+        (alternativeDecisionAuthorityAccountId !== null && (!UUID_PATTERN.test(alternativeDecisionAuthorityAccountId) || !source.committee_account_ids.includes(alternativeDecisionAuthorityAccountId)))) return { status: "unavailable" };
       configuration = {
         id: source.id, version: source.version, amendmentAllowed: source.amendment_allowed,
         criteriaAddendumId: source.criteria_addendum_id ?? null, criteria,
         committeeAccountIds: source.committee_account_ids,
         approvalAccountIds: source.approval_account_ids,
+        alternativeMinimumAssessments, alternativeDecisionAuthorityAccountId,
       };
     }
     return { status: "ready", workspace: {

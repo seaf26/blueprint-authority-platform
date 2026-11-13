@@ -227,6 +227,7 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
       conditionFileVersionIds: conditions,
       proposedPenaltyText: proposedPenaltyText.trim(),
       bidBondRequired: requiresBidBond,
+      alternativesAllowed: data.get("alternativesAllowed") === "on",
       bidBondRequirementText: requiresBidBond && typeof bondText === "string" ? bondText.trim() : null,
       requiredEvidenceFormats: formats,
       requiredEvidenceExpiry: expiryRequirements,
@@ -316,6 +317,10 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
                 </option>
               ))}
             </select>
+          </label>
+          <label className="flex items-start gap-3 rounded-lg border p-4 text-sm">
+            <input name="alternativesAllowed" type="checkbox" className="mt-1 accent-primary size-4" />
+            <span>{copy.alternativesAllowed}<span className="text-muted-foreground mt-1 block font-normal">{copy.alternativesAllowedHelp}</span></span>
           </label>
           <label className="grid gap-2 text-sm font-medium" htmlFor="tender-scope-kind">
             {copy.scope}

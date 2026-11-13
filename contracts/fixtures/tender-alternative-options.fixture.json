@@ -1,0 +1,63 @@
+{
+  "fixtureId": "FX-TENDER-ALTERNATIVES-001",
+  "synthetic": true,
+  "scopeCases": {
+    "contractorBidId": "41000000-0000-4000-8000-000000000001",
+    "evaluatorBidId": "41000000-0000-4000-8000-000000000002",
+    "rivalBidId": "41000000-0000-4000-8000-000000000003",
+    "contractorAlternativeId": "42000000-0000-4000-8000-000000000001"
+  },
+  "contractorView": {
+    "data": {
+      "tender_id": "40000000-0000-4000-8000-000000000001",
+      "package_version": 2,
+      "bid_id": "41000000-0000-4000-8000-000000000001",
+      "bid_version": 3,
+      "alternatives": [
+        {
+          "alternative_id": "42000000-0000-4000-8000-000000000001",
+          "title": "Low-noise ventilation alternative",
+          "rationale": "Meets the published technical requirements with reduced operating noise.",
+          "status": "decided",
+          "business_version": 4,
+          "package_version": 2,
+          "bid_version": 3,
+          "evidence": [
+            {
+              "file_version_id": "43000000-0000-4000-8000-000000000001",
+              "content_url": "/api/v1/tenders/40000000-0000-4000-8000-000000000001/bids/41000000-0000-4000-8000-000000000001/alternatives/42000000-0000-4000-8000-000000000001/evidence/43000000-0000-4000-8000-000000000001/content"
+            }
+          ],
+          "referral": {
+            "configuration_version": 5,
+            "requested_at": "2026-11-13T09:15:00+02:00"
+          },
+          "assessments": [
+            {
+              "assessment_version": 1,
+              "assessor_role": "tender-evaluation-committee-member",
+              "decision": "compliant",
+              "reason": "Submitted technical evidence satisfies the published ventilation requirements.",
+              "recorded_at": "2026-11-13T10:00:00+02:00"
+            }
+          ],
+          "decision": {
+            "decision": "admissible",
+            "reason": "The configured assessment threshold was met and the option is technically admissible.",
+            "decided_at": "2026-11-13T11:00:00+02:00",
+            "eligible_for_future_recommendation": true
+          }
+        }
+      ]
+    }
+  },
+  "evaluatorView": {
+    "data": {
+      "tender_id": "40000000-0000-4000-8000-000000000001",
+      "package_version": 2,
+      "bid_id": "41000000-0000-4000-8000-000000000002",
+      "bid_version": 1,
+      "alternatives": []
+    }
+  }
+}

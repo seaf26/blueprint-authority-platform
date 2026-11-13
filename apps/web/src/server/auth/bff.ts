@@ -168,6 +168,9 @@ import {
   loadTenderStatus,
   loadTenderTechnicalReview,
   loadTenderEvaluationConfigurationWorkspace,
+  loadTenderAlternatives,
+  commandTenderAlternative as commandTenderAlternativeResult,
+  downloadTenderAlternativeEvidence as downloadTenderAlternativeEvidenceResult,
   markAllSiteNotificationsRead as markAllSiteNotificationsReadResult,
   markSiteNotificationRead as markSiteNotificationReadResult,
   markAllProjectNotificationsRead as markAllProjectNotificationsReadResult,
@@ -1472,10 +1475,53 @@ export async function tenderEvaluationConfigurationWorkspace(handle: string, ten
   }, tenderId);
 }
 
+export async function tenderAlternatives(handle: string, tenderId: string, bidId: string) {
+  return loadTenderAlternatives(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestTenderAlternatives: async (accessToken, id, bid) => fetch(new URL(
+      `/api/v1/tenders/${encodeURIComponent(id)}/bids/${encodeURIComponent(bid)}/alternatives`, required("IDENTITY_API_BASE_URL")), {
+      method: "GET", cache: "no-store", redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+    }),
+  }, tenderId, bidId);
+}
+
+export async function commandTenderAlternative(handle: string, input: {
+  tenderId: string; bidId: string; alternativeId?: string; commandId: string; path: string;
+  payload?: Record<string, unknown>; file?: Blob;
+}) {
+  return commandTenderAlternativeResult(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestTenderAlternativeCommand: async (accessToken, command) => {
+      const base = `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/${encodeURIComponent(command.bidId)}/alternatives`;
+      const url = new URL(`${base}${command.alternativeId ? `/${encodeURIComponent(command.alternativeId)}` : ""}${command.path}`, required("IDENTITY_API_BASE_URL"));
+      const headers: Record<string, string> = { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Idempotency-Key": command.commandId };
+      let body: BodyInit;
+      if (command.file) {
+        const form = new FormData(); form.set("file", command.file); body = form;
+      } else {
+        headers["Content-Type"] = "application/json"; body = JSON.stringify(command.payload);
+      }
+      return fetch(url, { method: "POST", cache: "no-store", redirect: "error", headers, body });
+    },
+  }, input);
+}
+
+export async function downloadTenderAlternativeEvidence(handle: string, tenderId: string, bidId: string, alternativeId: string, fileVersionId: string) {
+  return downloadTenderAlternativeEvidenceResult(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestTenderAlternativeEvidence: async (accessToken) => fetch(new URL(
+      `/api/v1/tenders/${encodeURIComponent(tenderId)}/bids/${encodeURIComponent(bidId)}/alternatives/${encodeURIComponent(alternativeId)}/evidence/${encodeURIComponent(fileVersionId)}/content`, required("IDENTITY_API_BASE_URL")), {
+      method: "GET", cache: "no-store", redirect: "error",
+      headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+    }),
+  }, { tenderId, bidId, alternativeId, fileVersionId });
+}
+
 export async function configureTenderEvaluation(handle: string, input: {
   tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
   criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
-  committeeAccountIds: string[]; approvalAccountIds: string[];
+  committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null;
 }) {
   return configureTenderEvaluationCommand(handle, {
     getSessionCredentials,
@@ -1489,6 +1535,8 @@ export async function configureTenderEvaluation(handle: string, input: {
           commandId: command.commandId, expectedVersion: command.expectedVersion, packageVersion: command.packageVersion,
           amendmentAllowed: command.amendmentAllowed, criteria: command.criteria,
           committeeAccountIds: command.committeeAccountIds, approvalAccountIds: command.approvalAccountIds,
+          alternative_minimum_assessments: command.alternativeMinimumAssessments ?? null,
+          alternative_decision_authority_account_id: command.alternativeDecisionAuthorityAccountId ?? null,
         }),
       }),
   }, input);

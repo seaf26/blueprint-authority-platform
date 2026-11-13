@@ -1183,6 +1183,46 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives",
+      "name": "tender.alternatives.create"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives",
+      "name": "tender.alternatives.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence",
+      "name": "tender.alternatives.evidence.attach"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence/{fileVersionId}/content",
+      "name": "tender.alternatives.evidence.content"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:decide",
+      "name": "tender.alternatives.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review",
+      "name": "tender.alternatives.request-committee-review"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit",
+      "name": "tender.alternatives.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments",
+      "name": "tender.alternatives.assessments.create"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/bid-revisions",
       "name": "tender.bids.revise"
     },

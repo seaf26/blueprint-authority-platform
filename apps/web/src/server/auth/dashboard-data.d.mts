@@ -245,6 +245,7 @@ export type IssuedTenderDocumentPackage = {
   projectId: string;
   packageBusinessVersion: number;
   packageRecordVersion: number;
+  alternativesAllowed: boolean;
   issuedAt: string;
   documents: Array<{
     kind: string;
@@ -610,6 +611,8 @@ export type TenderTechnicalReview = {
   packageRecordVersion: number;
   expectedVersion: number;
   configurationVersion: number;
+  alternativeMinimumAssessments: number | null;
+  alternativeDecisionAuthorityAccountId: string | null;
   criteria: Array<{
     criterionId: string;
     label: string;
@@ -668,6 +671,8 @@ export type TenderEvaluationConfigurationWorkspace = {
     criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
     committeeAccountIds: string[];
     approvalAccountIds: string[];
+    alternativeMinimumAssessments: number | null;
+    alternativeDecisionAuthorityAccountId: string | null;
   };
   committeeCandidates: Array<{ accountId: string; label: string; roleReference: string }>;
   approvalCandidates: Array<{ accountId: string; label: string; roleReference: string }>;
@@ -680,19 +685,41 @@ export function loadTenderEvaluationConfigurationWorkspace(
   },
   tenderId: string,
 ): Promise<{ status: "ready"; workspace: TenderEvaluationConfigurationWorkspace } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
+
+export type TenderAlternativeAssessment = { assessmentVersion: number; assessorRole: string; decision: "compliant" | "non_compliant"; reason: string; recordedAt: string };
+export type TenderAlternative = {
+  alternativeId: string; title: string; rationale: string; status: string; businessVersion: number; packageVersion: number; bidVersion: number;
+  evidence: Array<{ fileVersionId: string }>;
+  referral: null | { configurationVersion: number; requestedAt: string };
+  assessments: TenderAlternativeAssessment[];
+  decision: null | { decision: "admissible" | "not_admissible"; reason: string; decidedAt: string; eligibleForFutureRecommendation: boolean };
+};
+export type TenderAlternativeList = { tenderId: string; packageVersion: number; bidId: string; bidVersion: number; alternatives: TenderAlternative[] };
+export function loadTenderAlternatives(sessionHandle: string | null | undefined, dependencies: TenderCommandSessionDependencies & {
+  requestTenderAlternatives: (accessToken: string, tenderId: string, bidId: string) => Promise<Response>;
+}, tenderId: string, bidId: string): Promise<{ status: "ready"; list: TenderAlternativeList } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
+export function commandTenderAlternative(sessionHandle: string | null | undefined, dependencies: TenderCommandSessionDependencies & {
+  requestTenderAlternativeCommand: (accessToken: string, input: object) => Promise<Response>;
+}, input: { tenderId: string; bidId: string; alternativeId?: string; commandId: string; path: string; payload?: Record<string, unknown>; file?: Blob }): Promise<
+  { status: "recorded"; alternativeId?: string; businessVersion?: number; alternativeStatus?: string; fileVersionId?: string; assessmentVersion?: number; decision?: "admissible" | "not_admissible" } |
+  { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }>;
+export function downloadTenderAlternativeEvidence(sessionHandle: string | null | undefined, dependencies: TenderCommandSessionDependencies & {
+  requestTenderAlternativeEvidence: (accessToken: string, input: { tenderId: string; bidId: string; alternativeId: string; fileVersionId: string }) => Promise<Response>;
+}, input: { tenderId: string; bidId: string; alternativeId: string; fileVersionId: string }): Promise<
+  { status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
 export function configureTenderEvaluationCommand(
   sessionHandle: string | null | undefined,
   dependencies: TenderCommandSessionDependencies & {
     requestConfigureTenderEvaluation: (accessToken: string, input: {
       tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
       criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
-      committeeAccountIds: string[]; approvalAccountIds: string[];
+      committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null;
     }) => Promise<Response>;
   },
   input: {
     tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
     criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
-    committeeAccountIds: string[]; approvalAccountIds: string[];
+    committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null;
   },
 ): Promise<{ status: "submitted" } | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }>;
 export function amendTenderEvaluationCriteriaCommand(
@@ -1160,6 +1187,7 @@ export type TenderPublicationInput = {
   };
   bidDeadline: string;
   openingAt: string;
+  alternativesAllowed?: boolean;
 };
 export type TenderPublicationResult =
   | { status: "published"; tenderId: string; packageNumber: string }

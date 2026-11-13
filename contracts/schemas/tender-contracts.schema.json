@@ -95,6 +95,18 @@
             }
           ]
         },
+        "alternative_minimum_assessments": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "default": null
+        },
+        "alternative_decision_authority_account_id": {
+          "anyOf": [
+            { "$ref": "#/$defs/Uuid" },
+            { "type": "null" }
+          ],
+          "default": null
+        },
         "criteria": {
           "type": "array",
           "minItems": 1,
@@ -645,6 +657,11 @@
         "technicalCriteriaVersion": {
           "type": "integer",
           "minimum": 1
+        },
+        "alternativesAllowed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether this published package accepts technical alternative options."
         }
       },
       "additionalProperties": false
@@ -808,6 +825,11 @@
         "opening_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "alternatives_allowed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Omitted means technical alternative options are disabled."
         }
       },
       "allOf": [

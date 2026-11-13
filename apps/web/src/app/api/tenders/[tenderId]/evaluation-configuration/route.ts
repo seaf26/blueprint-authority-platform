@@ -40,16 +40,23 @@ export async function POST(request: Request, { params }: Context) {
     input = body as Record<string, unknown>;
   } catch { return NextResponse.json({ status: "invalid" }, { status: 422 }); }
   const commandId = request.headers.get("Idempotency-Key");
-  const allowed = ["commandId", "expectedVersion", "packageVersion", "amendmentAllowed", "criteria", "committeeAccountIds", "approvalAccountIds"];
+  const allowed = ["commandId", "expectedVersion", "packageVersion", "amendmentAllowed", "criteria", "committeeAccountIds", "approvalAccountIds", "alternative_minimum_assessments", "alternative_decision_authority_account_id"];
   if (Object.keys(input).some((key) => !allowed.includes(key)) || input.commandId !== commandId || !commandId || !COMMAND.test(commandId) ||
     !Number.isSafeInteger(input.expectedVersion) || (input.expectedVersion as number) < 0 ||
     !Number.isSafeInteger(input.packageVersion) || (input.packageVersion as number) < 1 || typeof input.amendmentAllowed !== "boolean" ||
-    !Array.isArray(input.criteria) || !Array.isArray(input.committeeAccountIds) || !Array.isArray(input.approvalAccountIds))
+    !Array.isArray(input.criteria) || !Array.isArray(input.committeeAccountIds) || !Array.isArray(input.approvalAccountIds) ||
+    !(input.alternative_minimum_assessments === undefined || input.alternative_minimum_assessments === null || (Number.isSafeInteger(input.alternative_minimum_assessments) && (input.alternative_minimum_assessments as number) > 0)) ||
+    !(input.alternative_decision_authority_account_id === undefined || input.alternative_decision_authority_account_id === null || (typeof input.alternative_decision_authority_account_id === "string" && UUID.test(input.alternative_decision_authority_account_id))))
+    return NextResponse.json({ status: "invalid" }, { status: 422 });
+  if ((input.alternative_minimum_assessments !== null && input.alternative_minimum_assessments !== undefined && (input.alternative_minimum_assessments as number) > input.committeeAccountIds.length) ||
+    (input.alternative_decision_authority_account_id !== null && input.alternative_decision_authority_account_id !== undefined && !(input.committeeAccountIds as string[]).includes(input.alternative_decision_authority_account_id as string)))
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const result = await configureTenderEvaluation(handle, {
     tenderId, commandId, expectedVersion: input.expectedVersion as number, packageVersion: input.packageVersion as number,
     amendmentAllowed: input.amendmentAllowed, criteria: input.criteria as never[],
     committeeAccountIds: input.committeeAccountIds as string[], approvalAccountIds: input.approvalAccountIds as string[],
+    alternativeMinimumAssessments: (input.alternative_minimum_assessments ?? null) as number | null,
+    alternativeDecisionAuthorityAccountId: (input.alternative_decision_authority_account_id ?? null) as string | null,
   });
   return NextResponse.json(result, { status: statusCode(result.status) });
 }

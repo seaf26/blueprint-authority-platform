@@ -30,7 +30,7 @@ final readonly class TenderPackagePublicationService
     ) {}
 
     /**
-     * @param  array{command_id:string,work_field_id:string,scope:array{kind:string,section_refs:list<string>},boq_file_version_id:?string,penalty_rules_file_version_id?:string|null,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>,proposed_penalty_text:string,bid_bond_required:bool,bid_bond_requirement_text:?string,required_evidence_formats:array<string,list<string>>,required_evidence_expiry:array<string,bool>,prequalification:array{initial_deadline:string,resubmission_deadline:string,resubmission_rule:string},bid_deadline:string,opening_at:string}  $input
+     * @param  array{command_id:string,work_field_id:string,scope:array{kind:string,section_refs:list<string>},boq_file_version_id:?string,penalty_rules_file_version_id?:string|null,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>,proposed_penalty_text:string,bid_bond_required:bool,bid_bond_requirement_text:?string,required_evidence_formats:array<string,list<string>>,required_evidence_expiry:array<string,bool>,prequalification:array{initial_deadline:string,resubmission_deadline:string,resubmission_rule:string},bid_deadline:string,opening_at:string,alternatives_allowed?:bool}  $input
      * @return array{status:string,record:array<string,mixed>|null,blockers?:list<array<string,mixed>>}
      */
     public function publish(User $user, string $projectId, array $input): array
@@ -60,6 +60,7 @@ final readonly class TenderPackagePublicationService
             'prequalification' => $input['prequalification'],
             'bid_deadline' => $input['bid_deadline'],
             'opening_at' => $input['opening_at'],
+            'alternatives_allowed' => $input['alternatives_allowed'] ?? false,
         ], JSON_THROW_ON_ERROR));
         $outcome = null;
         $authorization = $this->actionGuard->execute(
@@ -134,6 +135,7 @@ final readonly class TenderPackagePublicationService
                         'prequalification' => $input['prequalification'] + ['clarification_deadline' => null],
                         'bid_deadline' => $input['bid_deadline'],
                         'opening_at' => $input['opening_at'],
+                        'alternatives_allowed' => $input['alternatives_allowed'] ?? false,
                     ])];
                 });
             },

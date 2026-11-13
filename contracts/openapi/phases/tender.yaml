@@ -453,6 +453,119 @@ paths:
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PublishTenderCommand' } } } }
       responses: { '202': { $ref: '#/components/responses/CommandAccepted' }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/PublicationGuardFailed' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives:
+    get:
+      operationId: listTenderBidAlternatives
+      summary: List alternative options for the exact authorized bid.
+      description: >-
+        The current Contractor company sees only its own bid; an evaluator sees
+        only bids assigned to its current committee scope and only after referral;
+        the appointed Design Project Director can see submitted alternatives on
+        an authorized exact bid before referring one for committee review. Every response is
+        technical-only and excludes financial-envelope identifiers, amounts,
+        ciphertext, and storage locators.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }]
+      responses:
+        '200': { description: Exact bid and its alternative option history., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+    post:
+      operationId: createTenderBidAlternative
+      summary: Create a technical alternative draft beside an immutable submitted bid.
+      description: Requires current Contractor authority for its own submitted bid and an enabled package. The option pins exact package and bid versions and contains no price or financial-envelope data.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeCreateCommand' } } } }
+      responses:
+        '201': { description: Alternative draft created., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }
+        '200': { description: Idempotent replay of the original draft., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/GuardFailed' }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence:
+    post:
+      operationId: attachTenderAlternativeEvidence
+      summary: Attach one exact private technical FileVersion to an alternative.
+      description: The server stores the uploaded file as a private technical FileVersion for this exact company and Tender; no storage locator is returned.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/AlternativeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+              additionalProperties: false
+      responses:
+        '201': { description: Exact private FileVersion attached., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeEvidenceMutationEnvelope' } } } }
+        '200': { description: Idempotent replay of the original upload., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeEvidenceMutationEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/GuardFailed' }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit:
+    post:
+      operationId: submitTenderAlternative
+      summary: Submit the separately identified technical alternative.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/AlternativeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeSubmitCommand' } } } }
+      responses: { '201': { description: Alternative submitted., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/GuardFailed' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review:
+    post:
+      operationId: requestTenderAlternativeCommitteeReview
+      summary: Refer the exact alternative to the current configured Tender committee.
+      description: Requires the current appointed Design Project Director. The referral pins the current committee configuration version and sends no email.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/AlternativeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeReferralCommand' } } } }
+      responses: { '201': { description: Alternative referred to committee review., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/GuardFailed' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments:
+    post:
+      operationId: assessTenderAlternativeCompliance
+      summary: Append a reasoned committee technical compliance assessment.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/AlternativeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeAssessmentCommand' } } } }
+      responses: { '201': { description: Assessment appended., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/GuardFailed' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:decide:
+    post:
+      operationId: decideTenderAlternativeAdmissibility
+      summary: Record the configured authority's reasoned admissibility decision.
+      description: eligible_for_future_recommendation is true only for an admissible option; it never records or implies a recommendation, award, or financial evaluation.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/AlternativeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeDecisionCommand' } } } }
+      responses: { '201': { description: Immutable admissibility decision recorded., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/TenderAlternativeMutationEnvelope' } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/GuardFailed' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence/{fileVersionId}/content:
+    get:
+      operationId: streamTenderAlternativeEvidenceContent
+      summary: Stream one exact private alternative evidence FileVersion.
+      description: Streams only the exact FileVersion attached to this alternative after current scope and membership checks. Storage locators are never exposed.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/BidId' }, { $ref: '#/components/parameters/AlternativeId' }, { $ref: '#/components/parameters/FileVersionId' }]
+      responses:
+        '200':
+          description: Exact private byte stream; successful completion is audited only after all bytes are delivered.
+          headers:
+            Content-Length: { description: Exact byte count of the pinned FileVersion., schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Content-Disposition: { description: Sanitized attachment filename., schema: { type: string, pattern: '^attachment;' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            Pragma: { schema: { type: string, const: no-cache } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { description: Alternative or exact FileVersion is outside the current caller's scope or is not attached to the option. }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/tenders/{tenderId}/commands:register:
     post:
       operationId: registerTenderInterest
@@ -828,6 +941,8 @@ components:
     BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: Boundary-only scheme; identity/session design remains unresolved. }
   parameters:
     TenderId: { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+    BidId: { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }
+    AlternativeId: { name: alternativeId, in: path, required: true, schema: { type: string, format: uuid } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
     WorkFieldId: { name: workFieldId, in: path, required: true, schema: { type: string, format: uuid } }
     FileVersionId: { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1165,6 +1280,7 @@ components:
           additionalProperties: false
         bid_deadline: { type: string, format: date-time }
         opening_at: { type: string, format: date-time }
+        alternatives_allowed: { type: boolean, default: false, description: Explicitly enables technical alternative options; omitted means disabled. }
       allOf:
         - if: { properties: { bid_bond_required: { const: true } }, required: [bid_bond_required] }
           then:
@@ -1491,7 +1607,7 @@ components:
       additionalProperties: false
     TenderEvaluationConfigurationWorkspaceRecord:
       type: object
-      required: [id, version, package_version, amendment_allowed, criteria, committee_account_ids, approval_account_ids]
+      required: [id, version, package_version, amendment_allowed, criteria, committee_account_ids, approval_account_ids, alternative_minimum_assessments, alternative_decision_authority_account_id]
       properties:
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
@@ -1501,6 +1617,8 @@ components:
         criteria: { type: array, minItems: 2, items: { $ref: '#/components/schemas/TenderEvaluationCriterion' } }
         committee_account_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
         approval_account_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        alternative_minimum_assessments: { type: [integer, 'null'], minimum: 1 }
+        alternative_decision_authority_account_id: { type: [string, 'null'], format: uuid }
       additionalProperties: false
     TenderEvaluationConfigurationCommand:
       type: object
@@ -1530,6 +1648,136 @@ components:
             additionalProperties: false
         committeeAccountIds: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
         approvalAccountIds: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+        alternativeMinimumAssessments: { type: [integer, 'null'], minimum: 1, default: null, description: Null leaves final alternative decisions disabled. }
+        alternativeDecisionAuthorityAccountId: { type: [string, 'null'], format: uuid, default: null, description: Must be a member of the current configured committee; null leaves final alternative decisions disabled. }
+      additionalProperties: false
+    TenderAlternativeCreateCommand:
+      type: object
+      required: [title, rationale, expected_package_version, expected_bid_version]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 240 }
+        rationale: { type: string, minLength: 1, maxLength: 10000 }
+        expected_package_version: { type: integer, minimum: 1 }
+        expected_bid_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    TenderAlternativeEvidenceCommand:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+      additionalProperties: false
+    TenderAlternativeSubmitCommand:
+      type: object
+      required: [expected_alternative_version]
+      properties: { expected_alternative_version: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    TenderAlternativeReferralCommand:
+      type: object
+      required: [expected_alternative_version, expected_configuration_version]
+      properties:
+        expected_alternative_version: { type: integer, minimum: 1 }
+        expected_configuration_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    TenderAlternativeAssessmentCommand:
+      type: object
+      required: [expected_alternative_version, decision, reason]
+      properties:
+        expected_alternative_version: { type: integer, minimum: 1 }
+        decision: { enum: [compliant, non_compliant] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+      additionalProperties: false
+    TenderAlternativeDecisionCommand:
+      type: object
+      required: [expected_alternative_version, expected_configuration_version, decision, reason]
+      properties:
+        expected_alternative_version: { type: integer, minimum: 1 }
+        expected_configuration_version: { type: integer, minimum: 1 }
+        decision: { enum: [admissible, not_admissible] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+      additionalProperties: false
+    TenderAlternativeEvidenceRead:
+      type: object
+      required: [file_version_id, content_url]
+      properties:
+        file_version_id: { type: string, format: uuid }
+        content_url: { type: string, minLength: 1, description: Exact same-origin API path to the private content stream; contains no storage locator. }
+      additionalProperties: false
+    TenderAlternativeAssessmentRead:
+      type: object
+      required: [assessment_version, assessor_role, decision, reason, recorded_at]
+      properties:
+        assessment_version: { type: integer, minimum: 1 }
+        assessor_role: { type: string, minLength: 1 }
+        decision: { enum: [compliant, non_compliant] }
+        reason: { type: string }
+        recorded_at: { type: string, format: date-time }
+      additionalProperties: false
+    TenderAlternativeReferralRead:
+      type: object
+      required: [configuration_version, requested_at]
+      properties:
+        configuration_version: { type: integer, minimum: 1 }
+        requested_at: { type: string, format: date-time }
+      additionalProperties: false
+    TenderAlternativeDecisionRead:
+      type: object
+      required: [decision, reason, decided_at, eligible_for_future_recommendation]
+      properties:
+        decision: { enum: [admissible, not_admissible] }
+        reason: { type: string }
+        decided_at: { type: string, format: date-time }
+        eligible_for_future_recommendation: { type: boolean, description: True only when decision is admissible; this is eligibility status, never an actual recommendation. }
+      additionalProperties: false
+    TenderAlternativeRead:
+      type: object
+      required: [alternative_id, title, rationale, status, business_version, package_version, bid_version, evidence, referral, assessments, decision]
+      properties:
+        alternative_id: { type: string, format: uuid }
+        title: { type: string }
+        rationale: { type: string }
+        status: { enum: [draft, submitted, review_requested, decided] }
+        business_version: { type: integer, minimum: 1 }
+        package_version: { type: integer, minimum: 1 }
+        bid_version: { type: integer, minimum: 1 }
+        evidence: { type: array, items: { $ref: '#/components/schemas/TenderAlternativeEvidenceRead' } }
+        referral: { oneOf: [{ $ref: '#/components/schemas/TenderAlternativeReferralRead' }, { type: 'null' }] }
+        assessments: { type: array, items: { $ref: '#/components/schemas/TenderAlternativeAssessmentRead' } }
+        decision: { oneOf: [{ $ref: '#/components/schemas/TenderAlternativeDecisionRead' }, { type: 'null' }] }
+      additionalProperties: false
+    TenderAlternativeListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [tender_id, package_version, bid_id, bid_version, alternatives]
+          properties:
+            tender_id: { type: string, format: uuid }
+            package_version: { type: integer, minimum: 1 }
+            bid_id: { type: string, format: uuid }
+            bid_version: { type: integer, minimum: 1 }
+            alternatives: { type: array, items: { $ref: '#/components/schemas/TenderAlternativeRead' } }
+          additionalProperties: false
+      additionalProperties: false
+    TenderAlternativeMutationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/TenderAlternativeRead'
+      additionalProperties: false
+    TenderAlternativeEvidenceMutationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status, business_version, file_version_id]
+          properties:
+            status: { enum: [draft] }
+            business_version: { type: integer, minimum: 1 }
+            file_version_id: { type: string, format: uuid }
+          additionalProperties: false
       additionalProperties: false
     TenderCriteriaAmendmentCommand:
       type: object

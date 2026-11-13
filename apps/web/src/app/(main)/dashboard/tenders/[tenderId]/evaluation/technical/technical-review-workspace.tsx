@@ -19,6 +19,7 @@ import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-previe
 import type { TenderTechnicalReview } from "@/server/auth/dashboard-data.mjs";
 
 import { TenderPrivateFilePreview } from "../../documents/private-file-preview";
+import { TenderAlternatives } from "../../documents/tender-alternatives";
 
 type Clarification = {
   requestId: string;
@@ -997,6 +998,17 @@ export function TenderTechnicalReviewWorkspace({
                 </details>
               </CardContent>
             </Card>
+            <TenderAlternatives
+              tenderId={workspace.tenderId}
+              bidId={selectedBid.bidId}
+              bidVersion={selectedBid.bidVersion}
+              locale={locale}
+              timeZone={timeZone}
+              mode="review"
+              configurationVersion={workspace.configurationVersion}
+              alternativeMinimumAssessments={workspace.alternativeMinimumAssessments}
+              alternativeDecisionAuthorityConfigured={workspace.alternativeDecisionAuthorityAccountId !== null}
+            />
           </>
         )
       )}

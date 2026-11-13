@@ -9,6 +9,7 @@ import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { MySealedTenderBid } from "@/server/auth/dashboard-data.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { TenderAlternatives } from "./tender-alternatives";
 
 import { TenderPrivateFilePreview } from "./private-file-preview";
 
@@ -49,6 +50,7 @@ export function TenderBidActions({
   locale,
   timeZone,
   outstandingAddenda,
+  alternativesAllowed,
   previewCopy,
 }: {
   tenderId: string;
@@ -56,6 +58,7 @@ export function TenderBidActions({
   locale: DashboardLocale;
   timeZone: string;
   outstandingAddenda: number[];
+  alternativesAllowed: boolean;
   previewCopy: {
     closePreview: string;
     download: string;
@@ -399,6 +402,7 @@ export function TenderBidActions({
   }
 
   return (
+    <div className="space-y-5">
     <Card>
       <CardHeader>
         <CardTitle>{copy.title}</CardTitle>
@@ -623,5 +627,10 @@ export function TenderBidActions({
         ) : null}
       </CardContent>
     </Card>
+    {initialBid.status === "submitted" && initialBid.receipt && initialBid.revision ? <TenderAlternatives
+      tenderId={tenderId} bidId={initialBid.revision.currentBidId} bidVersion={initialBid.revision.currentBidVersion}
+      locale={locale} timeZone={timeZone} mode="contractor" alternativesAllowed={alternativesAllowed}
+    /> : null}
+    </div>
   );
 }

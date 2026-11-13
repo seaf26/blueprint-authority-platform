@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/tender-alternative-options-fixture/v1",
+  "title": "Synthetic Tender alternative option API fixture",
+  "type": "object",
+  "required": ["fixtureId", "synthetic", "scopeCases", "contractorView", "evaluatorView"],
+  "properties": {
+    "fixtureId": { "const": "FX-TENDER-ALTERNATIVES-001" },
+    "synthetic": { "const": true },
+    "scopeCases": {
+      "type": "object",
+      "required": ["contractorBidId", "evaluatorBidId", "rivalBidId", "contractorAlternativeId"],
+      "properties": {
+        "contractorBidId": { "type": "string", "format": "uuid" },
+        "evaluatorBidId": { "type": "string", "format": "uuid" },
+        "rivalBidId": { "type": "string", "format": "uuid" },
+        "contractorAlternativeId": { "type": "string", "format": "uuid" }
+      },
+      "additionalProperties": false
+    },
+    "contractorView": { "$ref": "https://blueprint-authority.local/contracts/tender-alternative-options/v1#/$defs/ListEnvelope" },
+    "evaluatorView": { "$ref": "https://blueprint-authority.local/contracts/tender-alternative-options/v1#/$defs/ListEnvelope" }
+  },
+  "additionalProperties": false
+}

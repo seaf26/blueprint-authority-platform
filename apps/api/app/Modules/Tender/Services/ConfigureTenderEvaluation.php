@@ -25,17 +25,21 @@ final readonly class ConfigureTenderEvaluation
         if ($actor === null) {
             return ['status' => 'denied'];
         }
-        if (array_diff(array_keys($input), ['command_id', 'expected_version', 'package_version', 'criteria', 'amendment_allowed', 'committee_account_ids', 'approval_account_ids']) !== []) {
+        if (array_diff(array_keys($input), ['command_id', 'expected_version', 'package_version', 'criteria', 'amendment_allowed', 'committee_account_ids', 'approval_account_ids', 'alternative_minimum_assessments', 'alternative_decision_authority_account_id']) !== []) {
             return ['status' => 'invalid-configuration'];
         }
         $criteria = $this->normalizeCriteria($input['criteria'] ?? []);
         $committeeIds = $input['committee_account_ids'] ?? [];
         $approverIds = $input['approval_account_ids'] ?? [];
-        if ($criteria === null || ! $this->validAccounts($committeeIds, $approverIds)) {
+        $alternativeMinimum = $input['alternative_minimum_assessments'] ?? null;
+        $alternativeAuthority = $input['alternative_decision_authority_account_id'] ?? null;
+        if ($criteria === null || ! $this->validAccounts($committeeIds, $approverIds)
+            || ($alternativeMinimum !== null && (! is_int($alternativeMinimum) || $alternativeMinimum < 1 || $alternativeMinimum > count($committeeIds)))
+            || ($alternativeAuthority !== null && (! is_string($alternativeAuthority) || ! in_array($alternativeAuthority, $committeeIds, true)))) {
             return ['status' => 'invalid-configuration'];
         }
 
-        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $criteria, $committeeIds, $approverIds): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $criteria, $committeeIds, $approverIds, $alternativeMinimum, $alternativeAuthority): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
                 return ['status' => 'denied'];
@@ -62,11 +66,11 @@ final readonly class ConfigureTenderEvaluation
             }
             $current = $this->evaluations->latestConfigurationForUpdate($tenderId);
             $version = $current === null ? 0 : (int) $current['business_version'];
-            $fingerprint = hash('sha256', json_encode(['tender_id' => $tenderId, 'expected_version' => $input['expected_version'], 'package_version' => $input['package_version'], 'amendment_allowed' => $input['amendment_allowed'], 'criteria' => $criteria, 'committee' => $committee, 'approvers' => $approvers], JSON_THROW_ON_ERROR));
+            $fingerprint = hash('sha256', json_encode(['tender_id' => $tenderId, 'expected_version' => $input['expected_version'], 'package_version' => $input['package_version'], 'amendment_allowed' => $input['amendment_allowed'], 'criteria' => $criteria, 'committee' => $committee, 'approvers' => $approvers, 'alternative_minimum_assessments' => $alternativeMinimum, 'alternative_decision_authority_account_id' => $alternativeAuthority], JSON_THROW_ON_ERROR));
             $prior = $this->evaluations->configurationForCommandForUpdate($input['command_id']);
             if ($prior !== null) {
                 return hash_equals($prior['command_fingerprint'], $fingerprint)
-                    ? ['status' => 'replayed', 'data' => ['id' => $prior['id'], 'version' => (int) $prior['business_version'], 'package_version' => (int) $prior['package_business_version'], 'amendment_allowed' => (bool) $prior['amendment_allowed'], 'criteria' => $prior['criteria'], 'committee_account_ids' => $prior['committee_account_ids'], 'approval_account_ids' => $prior['approval_account_ids']]]
+                    ? ['status' => 'replayed', 'data' => ['id' => $prior['id'], 'version' => (int) $prior['business_version'], 'package_version' => (int) $prior['package_business_version'], 'amendment_allowed' => (bool) $prior['amendment_allowed'], 'criteria' => $prior['criteria'], 'committee_account_ids' => $prior['committee_account_ids'], 'approval_account_ids' => $prior['approval_account_ids'], 'alternative_minimum_assessments' => $prior['alternative_minimum_assessments'] === null ? null : (int) $prior['alternative_minimum_assessments'], 'alternative_decision_authority_account_id' => $prior['alternative_decision_authority_account_id']]]
                     : ['status' => 'retry-conflict'];
             }
             if ($input['expected_version'] !== $version) {
@@ -77,6 +81,8 @@ final readonly class ConfigureTenderEvaluation
                 'tender_id' => $tenderId, 'project_id' => $package['project_id'], 'company_id' => $package['owner_company_id'],
                 'package_version' => (int) $package['business_version'], 'version' => $version + 1, 'command_id' => $input['command_id'],
                 'amendment_allowed' => $input['amendment_allowed'],
+                'alternative_minimum_assessments' => $alternativeMinimum,
+                'alternative_decision_authority_account_id' => $alternativeAuthority,
                 'fingerprint' => $fingerprint, 'actor_id' => $actor->id, 'role_reference' => $roles[0],
             ], $criteria, $committee, $approvers)];
         }, 3);

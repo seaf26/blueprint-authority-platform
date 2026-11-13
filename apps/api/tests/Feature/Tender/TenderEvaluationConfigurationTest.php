@@ -399,6 +399,47 @@ final class TenderEvaluationConfigurationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
     }
 
+    public function test_alternative_policy_is_versioned_with_the_committee_configuration(): void
+    {
+        $payload = $this->payload('evaluation-config-alternative-policy');
+        $payload['alternativeMinimumAssessments'] = 1;
+        $payload['alternativeDecisionAuthorityAccountId'] = self::MEMBER;
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.alternative_minimum_assessments', 1)
+            ->assertJsonPath('data.alternative_decision_authority_account_id', self::MEMBER);
+
+        $this->assertDatabaseHas('tender_evaluation_configurations', [
+            'tender_package_id' => self::TENDER,
+            'alternative_minimum_assessments' => 1,
+            'alternative_decision_authority_account_id' => self::MEMBER,
+        ]);
+    }
+
+    public function test_alternative_submission_is_disabled_by_default_without_bid_or_audit_side_effects(): void
+    {
+        Company::query()->create(['id' => self::BIDDER, 'label' => 'Synthetic Bidder', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        $bidder = User::factory()->create();
+        CustomerAccount::query()->create(['id' => self::BIDDER_ACCOUNT, 'company_id' => self::BIDDER, 'label' => 'Synthetic Estimator', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::BIDDER_ACCOUNT, 'user_id' => $bidder->id]);
+        $this->grantForCompany(self::BIDDER_ACCOUNT, self::BIDDER, 'contractor-estimator', ['tender.bid.submit']);
+        Passport::actingAs($bidder);
+        $bidId = (string) Str::uuid();
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$bidId.'/alternatives', [
+            'title' => 'Synthetic technical option', 'rationale' => 'Regression fixture.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-disabled-regression'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'ALTERNATIVES_DISABLED');
+
+        $this->assertDatabaseCount('tender_alternatives', 0);
+        $this->assertDatabaseCount('tender_alternative_events', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_enabled_criteria_amendment_requires_published_addendum_and_notifies_registered_bidders(): void
     {
         $initial = $this->payload('evaluation-config-amendable');

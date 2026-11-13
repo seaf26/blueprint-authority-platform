@@ -262,6 +262,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               outstandingAddenda={result.package.addenda
                 .filter((addendum) => !addendum.acknowledged)
                 .map((addendum) => addendum.number)}
+              alternativesAllowed={result.package.alternativesAllowed}
             />
           ) : (
             <Card>
