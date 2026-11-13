@@ -1,5 +1,15 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — Contract completion event timestamps
+
+The Contract completion history now displays locale-formatted UTC timestamps
+for defect reports, corrections, and closure decisions, using the exact
+`reported_at`, `recorded_at`, and `decided_at` API facts. Added English/Arabic
+labels and a deferred source regression. An independent source review passed;
+`git diff --check` passed. No tests, lint, typecheck, build, or browser checks
+were run; those remain in the coordinated bulk pass. Commit `ccc1667` is pushed
+to `github/dev`. M-05/W-05 and the broader closeout tasks remain open.
+
 ## Coding checkpoint — 2026-11-13 — Design CEO decision notices
 
 Added persistent PL-16 project notices for both Owner CEO approval and
