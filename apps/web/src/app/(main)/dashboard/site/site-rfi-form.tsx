@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
@@ -30,6 +30,7 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
   const [drawingId, setDrawingId] = useState("");
   const [subject, setSubject] = useState("");
   const [question, setQuestion] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [rfiId, setRfiId] = useState("");
   const [uploadCommandId, setUploadCommandId] = useState("");
@@ -73,6 +74,7 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
     navigation.clearDirty("site-rfi-compose");
     setSubject("");
     setQuestion("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setFile(null);
     setRfiId("");
     setUploadCommandId("");
@@ -218,6 +220,7 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
             <div className="flex flex-col gap-2">
               <Label htmlFor="site-rfi-attachment">{copy.supportingFile}</Label>
               <Input
+                ref={fileInputRef}
                 id="site-rfi-attachment"
                 type="file"
                 disabled={locked || busy || submitted}

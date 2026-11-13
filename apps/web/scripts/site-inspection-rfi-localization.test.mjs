@@ -411,6 +411,10 @@ test("RFI composer guards drafts and clears only after explicit reset or a confi
   assert.match(rfiComposeSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(rfiComposeSource, /onChange=\{\(\) => navigation\.markDirty\("site-rfi-compose"\)\}/);
   assert.match(rfiComposeSource, /navigation\.clearDirty\("site-rfi-compose"\)/);
+  assert.match(rfiComposeSource, /const fileInputRef = useRef<HTMLInputElement \| null>\(null\)/);
+  assert.match(rfiComposeSource, /function reset\(\) \{[\s\S]*?fileInputRef\.current\.value = "";[\s\S]*?setFile\(null\);/);
+  assert.match(rfiComposeSource, /<Input\s+ref=\{fileInputRef\}\s+id="site-rfi-attachment"\s+type="file"/);
+  assert.match(rfiComposeSource, /if \(!evidenceId && file\) \{\s*const body = new FormData\(\);\s*body\.append\("file", file, file\.name\);/);
   assert.match(rfiComposeSource, /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*setMessage\(copy\.messages\.submitted\);\s*navigation\.clearDirty\("site-rfi-compose"\)/);
   assert.match(rfiComposeSource, /navigation\.hasUnsavedChanges \? \([\s\S]*?<p role="status"/);
   assert.ok(messages.en.siteInspection.rfiCompose.unsavedChanges);
