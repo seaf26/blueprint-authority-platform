@@ -35,6 +35,22 @@ test("Contract handover drafts clear only after a confirmed matching server resu
   assert.match(revise, /revisionCommandId\.current = ""/);
 });
 
+test("Contract handover attachment input clears only after a confirmed upload", () => {
+  const panel = read("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/handover/site-handover-panel.tsx");
+  const upload = panel.slice(panel.indexOf("async function uploadAttachment("), panel.indexOf("async function revise("));
+
+  assert.match(panel, /const attachmentFileInputRef = useRef<HTMLInputElement>\(null\)/);
+  assert.match(panel, /id="handover-attachment"\s+ref=\{attachmentFileInputRef\}/);
+  assert.ok(upload.indexOf('body?.status !== "uploaded"') < upload.indexOf('attachmentFileInputRef.current.value = ""'));
+  assert.match(upload, /setAttachmentFile\(null\);\s*if \(attachmentFileInputRef\.current\) attachmentFileInputRef\.current\.value = "";/);
+  const failedResponse = upload.slice(
+    upload.indexOf('if (!response.ok || body?.status !== "uploaded")'),
+    upload.indexOf("attachmentCommandId.current = \"\";"),
+  );
+  assert.doesNotMatch(failedResponse, /attachmentFileInputRef\.current\.value = ""/);
+  assert.doesNotMatch(upload.slice(upload.indexOf("} catch {")), /attachmentFileInputRef\.current\.value = ""/);
+});
+
 test("editing each handover draft rotates only its matching command identity", () => {
   const panel = read("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/handover/site-handover-panel.tsx");
 

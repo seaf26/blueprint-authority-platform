@@ -82,6 +82,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     "execution-resident-engineer": copy.residentEngineer,
   };
   const attachmentCommandId = useRef("");
+  const attachmentFileInputRef = useRef<HTMLInputElement>(null);
   const revisionCommandId = useRef("");
   const createCommandId = useRef("");
   const [attachmentPending, setAttachmentPending] = useState(false);
@@ -207,6 +208,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       }
       attachmentCommandId.current = "";
       setAttachmentFile(null);
+      if (attachmentFileInputRef.current) attachmentFileInputRef.current.value = "";
       clearDirty("handover:attachment");
       setMessage(copy.attachmentSuccess);
       router.refresh();
@@ -385,6 +387,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                   </label>
                   <input
                     id="handover-attachment"
+                    ref={attachmentFileInputRef}
                     className="block w-full text-sm"
                     type="file"
                     onChange={(event) => {
