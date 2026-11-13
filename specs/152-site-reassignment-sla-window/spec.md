@@ -59,3 +59,16 @@ An unclaimed submitted inspection retains the existing consultant response windo
 
 - Reassignment replay now locks the immutable reassignment record and requires a matching workflow outbox event for the same command and inspection. It verifies the event's source/result versions, assignment reference, target account, actor/organization/role, project/Contract scope, causation, and transition before returning the stored result.
 - Extended the existing lifecycle regression source to corrupt the matching event transition, confirm that replay conflicts without creating a second assignment, then restore the fixture event for the remaining scenario. This is regression source only; execution remains deferred to the bulk verification pass.
+
+## Reassignment version lookup correction — 2026-11-13
+
+Independent source discovery found that the response-window projection matched
+the reassignment's inspection `result_record_version` against the claim
+projection's separate `record_version`. Those sequences advance independently,
+so a valid reassignment could be missed and the original claimant's timestamp
+used for the replacement's four-hour window. The lookup now matches the
+reassignment to the current inspection record version and still requires the
+current claim assignee. The existing fresh-window lifecycle regression now
+asserts those versions diverge in the fixture before checking the replacement's
+start, end, exact boundary, and breach attribution. Tests remain deferred to
+the coordinated bulk pass.

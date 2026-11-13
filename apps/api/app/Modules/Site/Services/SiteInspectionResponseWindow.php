@@ -39,7 +39,7 @@ final readonly class SiteInspectionResponseWindow
 
         $reassignment = DB::table('site_inspection_reassignments')
             ->where('inspection_request_id', $inspection->id)
-            ->where('result_record_version', $claim->record_version)
+            ->where('result_record_version', $inspection->record_version)
             ->where('to_customer_account_id', $claim->customer_account_id)
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')

@@ -621,6 +621,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->where('to_customer_account_id', $targetAccountId)
             ->first();
         self::assertNotNull($reassignment);
+        $currentClaim = DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->first();
+        self::assertNotSame((int) $currentClaim->record_version, (int) $reassignment->result_record_version);
 
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
             ->assertOk()
