@@ -519,6 +519,13 @@ test("Site Contractor dashboard exposes all review outcomes, exact-parent submis
   assert.match(form, /clearDirty\(draftKey\)/);
   assert.match(form, /copy\.unsavedChanges/);
   assert.match(form, /markDirty\(draftKey\)/);
+  assert.match(form, /response\.status === 409\) \{\s*setSourceRecoveryRequired\(true\);\s*setMessage\(copy\.sourceChanged\);\s*await refreshSourcesAfterConflict\(\);/);
+  assert.doesNotMatch(form, /else if \(response\.status === 409\)[\s\S]{0,180}clearDirty\(draftKey\)/);
+  assert.match(form, /disabled=\{busy \|\| \(Boolean\(drawingId\) && !sourceRecoveryRequired\)\}/);
+  assert.match(form, /setDrawingId\(""\);\s*setUploadCommandId\(""\);\s*setSubmitCommandId\(""\);\s*setFileVersionId\(""\);/);
+  assert.match(form, /setSourceRecoveryRequired\(false\);\s*setMessage\(""\);\s*markDirty\(draftKey\);/);
+  assert.doesNotMatch(form, /function resetStagedUpload[\s\S]*?setFile\(null\)/);
+  assert.doesNotMatch(form, /function resetStagedUpload[\s\S]*?setDrawingNumber\(""\)|function resetStagedUpload[\s\S]*?setTitle\(""\)/);
   assert.match(form, /accept="application\/pdf"/);
   assert.match(form, /blueprint-csrf/);
   assert.match(form, /parentReviewRef/);

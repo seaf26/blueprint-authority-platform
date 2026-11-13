@@ -79,6 +79,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
   const [fileVersionId, setFileVersionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [sourceRecoveryRequired, setSourceRecoveryRequired] = useState(false);
   const [message, setMessage] = useState("");
   const selected = sources.find((source) => sourceKey(source) === selectedKey) ?? null;
   const availableParents = resubmissionOptions.filter((option) => option.discipline === selected?.discipline);
@@ -122,6 +123,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
   }, [contractId]);
 
   function resetStagedUpload(nextKey: string) {
+    if (nextKey === selectedKey) return;
     setSelectedKey(nextKey);
     setSelectedParentReviewId("");
     setDrawingId("");
@@ -129,8 +131,25 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
     setSubmitCommandId("");
     setFileVersionId("");
     setSubmitted(false);
+    setSourceRecoveryRequired(false);
     setMessage("");
     markDirty(draftKey);
+  }
+
+  async function refreshSourcesAfterConflict() {
+    if (!contractId) return;
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-contractor-drawing-options`, {
+        cache: "no-store",
+      });
+      const body = (await response.json().catch(() => null)) as OptionsResponse | null;
+      if (!response.ok || !Array.isArray(body?.items) || !Array.isArray(body.resubmissionOptions)) return;
+      setSources(body.items);
+      setResubmissionOptions(body.resubmissionOptions);
+      if (!body.items.some((source) => sourceKey(source) === selectedKey)) setSelectedKey("");
+    } catch {
+      // Keep the guarded draft and let the user retry by refreshing the page.
+    }
   }
 
   function selectParentReview(nextId: string) {
@@ -207,7 +226,9 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
         clearDirty(draftKey);
         setMessage(copy.submittedForReview);
       } else if (response.status === 409) {
+        setSourceRecoveryRequired(true);
         setMessage(copy.sourceChanged);
+        await refreshSourcesAfterConflict();
       } else if (response.status === 403 || response.status === 404) {
         setMessage(copy.accessChanged);
       } else {
@@ -229,7 +250,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
   if (state === "unavailable") {
     return <DrawingCard title={copy.title} description={copy.unavailable} />;
   }
-  if (sources.length === 0) {
+  if (sources.length === 0 && !sourceRecoveryRequired) {
     return <DrawingCard title={copy.title} description={copy.noSources} />;
   }
 
@@ -244,10 +265,11 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
           <Label>
             {copy.currentSource}
             <NativeSelect
-              disabled={busy || Boolean(drawingId)}
+              disabled={busy || (Boolean(drawingId) && !sourceRecoveryRequired)}
               value={selectedKey}
               onChange={(event) => resetStagedUpload(event.target.value)}
             >
+              {sources.length === 0 ? <option value="">{copy.noSources}</option> : null}
               {sources.map((source) => (
                 <option key={sourceKey(source)} value={sourceKey(source)}>
                   {copy.disciplines[source.discipline]} · {copy.designRevision}{" "}
