@@ -155,6 +155,12 @@ export default async function Page({ params }: PageProps) {
                             <div className="text-sm">
                               <span dir="auto">{copy.disciplines[revision.discipline as keyof typeof copy.disciplines] ?? revision.discipline}</span> · <span dir="auto">{revision.revisionCode}</span>
                             </div>
+                            <Link
+                              className="w-fit text-primary text-sm underline underline-offset-4"
+                              href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/drawings/${encodeURIComponent(revision.drawingId)}/revisions#revision-${encodeURIComponent(revision.revisionId)}`}
+                            >
+                              {copy.openRevisionHistory}
+                            </Link>
                             <details className="text-muted-foreground text-xs">
                               <summary className="cursor-pointer">{copy.fileReference}</summary>
                               <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: revision.fileVersionId })}</code>

@@ -1586,6 +1586,15 @@ The standing authorization approves process and development work; it does not ap
 - **Regression source:** extended `apps/web/scripts/design-transmittal-localization.test.mjs` for relative-time rendering, Arabic locale formatting, and the non-SLA boundary.
 - **Verification deferred:** no test, lint, typecheck, build, or authenticated browser walkthrough was run. D-06/W-05 remain open for bulk verification and full queue/digest acceptance.
 
+## D-04/W-05 assigned Design review queue exact-revision navigation — 2026-11-13
+
+- **Brief:** let an assigned Owner Technical Reviewer open the exact revision history corresponding to each revision in the received package.
+- **Base:** `f54edc3` on `dev`.
+- **Scope:** Design transmittal review page, English/Arabic labels, existing transmittal localization regression source, [spec 236](../../../specs/236-design-comment-raise-workspace/spec.md), and this plan.
+- **Implemented:** added a per-revision link from the assigned package queue using the immutable snapshot drawing and revision IDs. It opens the corresponding revision-history anchor where current comment/decision capabilities are loaded. The link does not grant access or make a decision; API authority and exact-revision checks remain unchanged.
+- **Regression source:** extended `apps/web/scripts/design-transmittal-localization.test.mjs` for exact drawing/revision route construction, both locale labels, and the matching exact `revision-${revision.revisionId}` anchor rendered by the destination page (independent-review follow-up; runtime behavior unchanged).
+- **Verification deferred:** no tests, lint, typecheck, build, contract validation, database, or browser checks were run. Include direct queue navigation, exact anchor resolution, current authorization, and EN/AR rendering in the final Design/Web bulk pass. D-02/D-04/W-05 remain open.
+
 ## Standing authorization and Design concept-approval continuation — 2026-11-11
 
 - **Authorization:** Seaf reaffirmed full authority to edit project instructions and Markdown and continue all module implementation without per-task approval pauses. See the dated owner record in the root `AGENTS.md`. Process and foundation approvals are granted; unresolved domain, security, legal, commercial, signature, and financial decisions remain unset and only their dependent actions stay gated.

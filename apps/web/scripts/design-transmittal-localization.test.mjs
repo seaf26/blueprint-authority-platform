@@ -8,20 +8,25 @@ import { submitDesignTransmittalDraft } from "../src/server/auth/dashboard-data.
 const composerPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/transmittal-composer.tsx", import.meta.url);
 const localePath = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const pagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/page.tsx", import.meta.url);
+const revisionHistoryPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", import.meta.url);
 const routePath = new URL("../src/app/api/design/projects/[projectId]/transmittals/route.ts", import.meta.url);
 const reviewPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx", import.meta.url);
 const receiptFormPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/receipt-form.tsx", import.meta.url);
 
 test("Design transmittal review displays sent and received times in project locale and timezone", async () => {
-  const [source, receiptForm, locale] = await Promise.all([
+  const [source, receiptForm, revisionHistoryPage, locale] = await Promise.all([
     readFile(reviewPagePath, "utf8"),
     readFile(receiptFormPath, "utf8"),
+    readFile(revisionHistoryPagePath, "utf8"),
     readFile(localePath, "utf8"),
   ]);
   assert.match(source, /permittedProjectDetails\(handle, projectId\)/);
   assert.match(source, /project\.project\.settings\.timezone/);
   assert.match(source, /formatDate\(item\.sentAt, locale, timeZone\)/);
   assert.match(source, /formatDate\(item\.receivedAt, locale, timeZone\)/);
+  assert.match(source, /href=\{`\/dashboard\/projects\/\$\{encodeURIComponent\(projectId\)\}\/design\/drawings\/\$\{encodeURIComponent\(revision\.drawingId\)\}\/revisions#revision-\$\{encodeURIComponent\(revision\.revisionId\)\}`\}/);
+  assert.match(revisionHistoryPage, /<tr id=\{`revision-\$\{revision\.revisionId\}`\}/);
+  assert.match(source, /\{copy\.openRevisionHistory\}/);
   assert.match(source, /formatRelativeAge\(item\.receivedAt, locale\)/);
   assert.match(source, /Intl\.RelativeTimeFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
   assert.match(source, /independently from the configured review SLA/);
@@ -45,6 +50,7 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(locale, /reviewDueNow: "Due now"/);
   assert.match(locale, /reviewLessThanMinuteRemaining: "Less than a minute remaining"/);
   assert.match(locale, /reviewLessThanMinuteOverdue: "Overdue by less than a minute"/);
+  assert.match(locale, /openRevisionHistory: "Open exact revision history and review actions"/);
   assert.match(locale, /reviewSlaNotConfigured: "لم تُضبط مهلة المراجعة"/);
   assert.match(locale, /reviewWithinSla: "ضمن مهلة المراجعة"/);
   assert.match(locale, /reviewOverdue: "تجاوزت المراجعة المهلة"/);
@@ -53,6 +59,7 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(locale, /reviewDueNow: "مستحقة الآن"/);
   assert.match(locale, /reviewLessThanMinuteRemaining: "متبقٍ أقل من دقيقة"/);
   assert.match(locale, /reviewLessThanMinuteOverdue: "متأخرة بأقل من دقيقة"/);
+  assert.match(locale, /openRevisionHistory: "فتح سجل الإصدار المحدد وإجراءات مراجعته"/);
   const now = Date.parse("2026-11-12T12:00:00.000Z");
   assert.deepEqual(formatReviewDuration(new Date(now + 60_000).toISOString(), "en", now), {
     value: "1 minute", overdue: false, dueNow: false, lessThanMinute: false,

@@ -611,6 +611,7 @@ export const dashboardMessages = {
           coverLetter: "Cover letter",
           fileVersion: "File version {id}",
           fileReference: "File reference",
+          openRevisionHistory: "Open exact revision history and review actions",
           noAssignedPackages: "No packages are assigned to your review queue.",
           reviewerDenied:
             "The review queue is unavailable to this account. Owner Technical Reviewer access is required.",
@@ -4620,6 +4621,7 @@ export const dashboardMessages = {
           coverLetter: "خطاب التغطية",
           fileVersion: "إصدار الملف {id}",
           fileReference: "مرجع الملف",
+          openRevisionHistory: "فتح سجل الإصدار المحدد وإجراءات مراجعته",
           noAssignedPackages: "لا توجد حزم مسندة إلى قائمة مراجعتك.",
           reviewerDenied: "قائمة المراجعة غير متاحة لهذا الحساب. يلزم الوصول بصفة مراجع فني للمالك.",
           preview: "معاينة الملف",
