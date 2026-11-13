@@ -1,5 +1,20 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-13 — Repair Site migration-test isolation
+
+The full API run exposed a Site migration regression test that manually rolled
+back the drawing-review migration while the later drawing-dispute migration
+still referenced it. Its `DatabaseMigrations` teardown also left Laravel's
+process-wide `RefreshDatabaseState::$migrated` flag set after removing the
+schema, so later tests could trust missing tables. The test now rolls back and
+restores migrations in dependency order inside `try/finally` and resets the
+shared migration state after teardown. PHP syntax and `git diff --check` passed;
+the API suite remains deferred to the coordinated coding-complete bulk pass.
+Commits `b824cb7` and `3804fee` are pushed to `github/dev`; `tmp/` remains
+untouched. The original full-suite result was 796 passed, 168 failures, 72
+errors, and 3 risky tests; this checkpoint does not claim the fix has passed
+its regression test.
+
 ## Coding checkpoint — 2026-11-12 — M-04 programme activity-count validation
 
 Kept programme revisions at the existing 5,000-activity maximum. The shared
