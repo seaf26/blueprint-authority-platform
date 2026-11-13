@@ -13,6 +13,9 @@ final class CloseDesignDependencyController extends Controller
 {
     public function __invoke(Request $request, string $projectId, string $dependencyId, DesignDependencyService $dependencies): JsonResponse
     {
+        if (array_diff(array_keys($request->all()), ['command_id', 'expected_record_version', 'resolution']) !== []) {
+            return $this->error('INVALID_DEPENDENCY_CLOSURE', 422);
+        }
         $input = $request->validate([
             'command_id' => ['required', 'uuid'],
             'expected_record_version' => ['required', 'integer', 'min:1'],

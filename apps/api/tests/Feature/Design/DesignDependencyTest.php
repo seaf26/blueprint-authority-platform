@@ -197,6 +197,13 @@ final class DesignDependencyTest extends TestCase
         Passport::actingAs($director);
         $dependencyId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())->assertCreated()->json('data.id');
 
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', [
+            'command_id' => 'a4000000-0000-0000-0000-000000000006',
+            'expected_record_version' => 1,
+            'resolution' => 'Unknown request properties are rejected.',
+            'ignored_property' => true,
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'INVALID_DEPENDENCY_CLOSURE');
+
         Passport::actingAs($engineer);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/'.$dependencyId.'/commands/close', [
             'command_id' => 'a4000000-0000-0000-0000-000000000004',
