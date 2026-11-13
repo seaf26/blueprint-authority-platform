@@ -552,7 +552,10 @@ final readonly class TenderAlternativeOptions
         $committee = $configuration !== null && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $accountId)->exists()
             && $this->roles($accountId, 'tender.evaluation.score', $scope, AppointmentRequirement::None, self::EVALUATOR_ROLES) !== [];
         $director = in_array('Consultant', $companyTypes, true) && $this->roles($accountId, 'tender.evaluation.score', $scope, AppointmentRequirement::Design, ['design-project-director']) !== [];
-        return $director || ($committee && $this->referralMatches($alternative->id, $configuration ?? (object) ['id' => '', 'business_version' => 0]));
+        if ($director) {
+            return $this->currentStatus((string) $alternative->id) !== 'draft';
+        }
+        return $committee && $this->referralMatches($alternative->id, $configuration ?? (object) ['id' => '', 'business_version' => 0]);
     }
 
     /** @param list<string> $roles */

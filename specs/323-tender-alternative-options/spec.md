@@ -63,6 +63,10 @@ LOA, or hand a Tender to Contracts.
   `can_assess`, and `can_decide` action flags; the UI uses these flags to hide
   actions the current account cannot perform. Final-decision authority must
   still be a member of the exact current committee configuration.
+- Exact evidence delivery follows the same visibility boundary: the Project
+  Director cannot fetch an alternative's private evidence until the Contractor
+  has submitted it, and committee members cannot fetch evidence for an
+  alternative referred under a different or superseded committee configuration.
 - English and Arabic Contractor, Consultant, and committee screens show the
   option, exact versions, status, evidence preview, reasoned assessment history,
   and clear loading/empty/denied/unavailable states.
@@ -113,6 +117,9 @@ LOA, or hand a Tender to Contracts.
     see or assess Contractor drafts; a committee member cannot assess twice;
     only the configured current committee decision authority sees the final
     decision action after the configured assessment threshold is reached.
+12. A Project Director's guessed draft-evidence URL returns inaccessible before
+    storage access or download audit creation; current committee evidence reads
+    remain pinned to the current referral configuration.
 
 ## Implementation sequence
 

@@ -151,6 +151,11 @@ final class TenderAlternativeOptionsTest extends TestCase
         $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
             'file' => UploadedFile::fake()->create('technical-alternative.pdf', 40, 'application/pdf'),
         ], ['Idempotency-Key' => 'alternative-lifecycle-evidence'])->assertCreated();
+        $fileVersionId = (string) DB::table('tender_alternative_evidence')->where('alternative_id', $alternativeId)->value('file_version_id');
+        Passport::actingAs($this->consultant);
+        $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence/'.$fileVersionId.'/content')->assertNotFound();
+        $this->assertDatabaseCount('controlled_file_download_audits', 0);
+        Passport::actingAs($this->contractor);
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:submit', [
             'expected_alternative_version' => 1,
         ], ['Idempotency-Key' => 'alternative-lifecycle-submit'])->assertCreated()->assertJsonPath('data.status', 'submitted');
@@ -204,10 +209,23 @@ final class TenderAlternativeOptionsTest extends TestCase
         $this->assertDatabaseCount('tender_alternative_decisions', 1);
         $this->assertDatabaseHas('tender_alternative_events', ['alternative_id' => $alternativeId, 'event_type' => 'decision-recorded']);
 
-        DB::table('tender_evaluation_configurations')->where('tender_package_id', self::TENDER)->update(['business_version' => 2]);
+        $successorConfigurationId = (string) Str::uuid();
+        DB::table('tender_evaluation_configurations')->insert([
+            'id' => $successorConfigurationId, 'tender_package_id' => self::TENDER, 'business_version' => 2,
+            'package_business_version' => 2, 'amendment_allowed' => false, 'criteria_addendum_id' => null,
+            'alternative_minimum_assessments' => 1, 'alternative_decision_authority_account_id' => self::MEMBER,
+            'command_id' => 'alternative-lifecycle-config-successor', 'command_fingerprint' => hash('sha256', 'alternative-lifecycle-config-successor'),
+            'configured_by_customer_account_id' => self::PROCUREMENT, 'configured_by_role_reference' => 'owner-procurement-manager', 'created_at' => now(),
+        ]);
+        DB::table('tender_evaluation_committee_members')->insert([
+            'id' => (string) Str::uuid(), 'configuration_id' => $successorConfigurationId,
+            'customer_account_id' => self::MEMBER, 'role_reference' => 'owner-technical-evaluator', 'created_at' => now(),
+        ]);
         Passport::actingAs($this->member);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
             ->assertOk()->assertJsonPath('data.alternatives', []);
+        $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence/'.$fileVersionId.'/content')->assertNotFound();
+        $this->assertDatabaseCount('controlled_file_download_audits', 0);
         Passport::actingAs($this->consultant);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
             ->assertOk()->assertJsonPath('data.alternatives.0.alternative_id', $alternativeId)
