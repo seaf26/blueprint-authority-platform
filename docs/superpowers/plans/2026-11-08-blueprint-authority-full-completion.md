@@ -7,9 +7,14 @@ synthetic lifecycle fixture created the awarded Contractor account but omitted
 the required contract-scoped `contract.read` grant. Added that grant for the
 fixture's Contractor Site Manager, limited to the exact project and contract,
 Contracts phase, and active contract records. The endpoint's authorization and
-redaction behavior are unchanged. PHP syntax and `git diff --check` passed;
-the lifecycle tests remain deferred to the agreed bulk pass. Commit `e9710fc`
-is pushed to `github/dev`; `tmp/` remains untouched.
+redaction behavior are unchanged. Independent review caught a fixture grant-ID
+collision with two existing tests and an overly broad record-state restriction;
+the grant now uses an unused ID and is limited to `Active`. The review also
+confirmed the project/contract scope. PHP syntax and `git diff --check` passed
+for the initial patch; rerun those source checks after this review repair. The
+lifecycle tests remain deferred to the agreed bulk pass. Commit `e9710fc` is
+pushed to `github/dev`; this repair is pending its own checkpoint. `tmp/`
+remains untouched.
 
 ## Coding checkpoint — 2026-11-13 — Payments account-reader seam
 
