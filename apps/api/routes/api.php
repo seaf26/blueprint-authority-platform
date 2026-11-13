@@ -48,6 +48,7 @@ use App\Modules\Design\Http\Controllers\DownloadDesignDrawingRevisionEvidenceCon
 use App\Modules\Design\Http\Controllers\FreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\IssueDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
+use App\Modules\Design\Http\Controllers\ListDesignDependencyResponsiblesController;
 use App\Modules\Design\Http\Controllers\CloseDesignDependencyController;
 use App\Modules\Design\Http\Controllers\ListDesignCeoDecisionQueueController;
 use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
@@ -878,6 +879,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/dependencies', ListDesignDependenciesController::class)
             ->whereUuid('projectId')
             ->name('design.dependencies.index');
+        Route::get('projects/{projectId}/design/dependencies/eligible-responsibles', ListDesignDependencyResponsiblesController::class)
+            ->whereUuid('projectId')
+            ->name('design.dependencies.eligible-responsibles');
         Route::post('projects/{projectId}/design/dependencies', RecordDesignDependencyController::class)
             ->whereUuid('projectId')
             ->name('design.dependencies.store');

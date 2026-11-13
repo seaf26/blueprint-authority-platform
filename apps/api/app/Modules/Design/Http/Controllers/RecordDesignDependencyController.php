@@ -16,6 +16,11 @@ final class RecordDesignDependencyController extends Controller
 
     public function __invoke(Request $request, string $projectId, DesignDependencyService $dependencies): JsonResponse
     {
+        if (array_diff(array_keys($request->all()), [
+            'command_id', 'upstream_discipline', 'blocked_discipline', 'reason', 'responsible_customer_account_id',
+        ]) !== []) {
+            return $this->error('INVALID_DEPENDENCY', 422);
+        }
         $input = $request->validate([
             'command_id' => ['required', 'uuid'],
             'upstream_discipline' => ['required', 'string', Rule::in(self::DISCIPLINES)],

@@ -1,5 +1,7 @@
 # D-06 — Design coordination dependency visibility
 
+> Historical read-only dashboard checkpoint. Its original acceptance and boundaries describe the 2026-11-11 visibility slice. The current recording and closure workflow is governed by [spec 324](../324-design-dependency-closure/spec.md); do not treat this checkpoint's former no-mutation boundary as current.
+
 **Task:** Present the existing, scoped Design coordination-dependency read model in the Design workspace without extending the lifecycle or authority model.
 
 **Authority:** [Design coordination dependency records](../028-design-dependency-records/brief.md), `GET /api/v1/projects/{projectId}/design/dependencies` in the Design OpenAPI contract, and the D-06 boundaries in [Design contract verification](../005-design-contracts/verification.md). The existing API and its current access checks remain authoritative.
@@ -10,7 +12,7 @@ The existing API exposes only open coordination dependencies that pass the curre
 
 The Design dashboard now has a server-side loader and read-only project panel for these records. It validates the existing closed API shape, limits disciplines and status to the published vocabulary, and renders localized discipline names, source-authored reason, technical account identifiers, project-localized recorded time, and immutable versions. Loading, empty, inaccessible, and unavailable states are distinct. The guarded Design preview still seeds no dependency record, so its supported local preview is the empty state.
 
-## Acceptance for this implementation checkpoint
+## Acceptance for the original read-only implementation checkpoint
 
 1. The server-only dashboard loader calls only the existing project-scoped dependency `GET` route with the authenticated current session. It validates the closed public response shape, accepts only the approved five-discipline vocabulary and `open` status, and drops any uncontracted fields.
 2. The Design page renders the returned records read-only in English and Arabic, including localized discipline labels, reason, account identifiers as left-to-right technical values, recorded time formatted with the active locale, and the immutable record version.
@@ -37,7 +39,7 @@ Owned files:
 - `apps/web/src/lib/i18n/dashboard-locale.ts`
 - `apps/web/scripts/dashboard-data.test.mjs`
 
-## Explicit boundaries and unresolved decisions
+## Boundaries recorded at the original checkpoint
 
 - BA-D12 lifecycle completion is unresolved: no closer, resolution text, close time, freeze effect, or reinspection/release rule has been approved.
 - BA-D15 review queues, ages, calendars, overdue status, recipient selection, email/in-app digest, and auto-approval remain out of scope. This panel must not calculate or imply any of them.

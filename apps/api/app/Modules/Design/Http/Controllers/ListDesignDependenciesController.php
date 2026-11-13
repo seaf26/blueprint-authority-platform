@@ -28,7 +28,11 @@ final class ListDesignDependenciesController extends Controller
         }
 
         return response()->json([
-            'data' => ['project_id' => $projectId, 'dependencies' => $dependencies->listForProject($user, $projectId, $visibleDisciplines)],
+            'data' => [
+                'project_id' => $projectId,
+                'dependencies' => $dependencies->listForProject($user, $projectId, $visibleDisciplines),
+                'recordable_pairs' => $dependencies->recordablePairs($user, $projectId),
+            ],
             'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String(), 'source_version' => 1],
         ]);
     }

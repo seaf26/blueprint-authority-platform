@@ -34,6 +34,7 @@ import { DrawingPrefixSettings } from "./drawing-prefix-settings";
 import { DisciplineReadiness } from "./discipline-readiness";
 import { TransmittalComposer } from "./transmittal-composer";
 import { DesignDependencyCloseForm } from "./dependency-close-form";
+import { DesignDependencyRecordForm } from "./dependency-record-form";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -314,6 +315,15 @@ function DesignDependencyPanel({
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {result?.status === "ready" && result.recordablePairs.length > 0 ? (
+          <DesignDependencyRecordForm
+            projectId={projectId}
+            locale={locale}
+            pairs={result.recordablePairs}
+            copy={copy}
+            disciplines={designCopy.disciplines}
+          />
+        ) : null}
         {content}
         <p className="text-muted-foreground text-xs">{copy.readOnlyNote}</p>
       </CardContent>

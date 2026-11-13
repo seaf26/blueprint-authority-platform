@@ -17,7 +17,7 @@ const fixturePath = join(contractRoot, "fixtures", "access-delegation.fixture.js
 const designFixturePath = join(contractRoot, "fixtures", "grant-discipline.fixture.json");
 const fixtureSchemaId = "https://blueprint-authority.local/contracts/access-delegation-fixture/v1";
 const redocly = join(contractRoot, "node_modules", "@redocly", "cli", "bin", "cli.js");
-// PL-01.4C v1's 26 target-role/context rows. This is a catalogue, not an
+// PL-01.4C v1's 27 target-role/context rows. This is a catalogue, not an
 // action-permission table or an implicit authority inheritance rule.
 const roleCatalogue = new Map([
   ["owner-administrator", ["owner", "company", "project", "tender", "contract"]],
@@ -31,6 +31,7 @@ const roleCatalogue = new Map([
   ["owner-tender-committee-chair", ["owner", "tender"]],
   ["owner-tender-committee-member", ["owner", "tender"]],
   ["owner-auditor", ["owner", "project", "tender", "contract"]],
+  ["consultant-project-director", ["design-consultant", "project"]],
   ["design-project-director", ["design-consultant", "project", "tender"]],
   ["design-lead-architect", ["design-consultant", "project"]],
   ["design-discipline-engineer", ["design-consultant", "project"]],
@@ -301,10 +302,10 @@ function checkReferences(fixture, ajv) {
   const accountIds = new Set(fixture.accounts.map((item) => item.id));
   const roleIds = new Set(fixture.roles.map((item) => item.id));
   if (companyIds.size !== fixture.companies.length || !["owner", "design-consultant", "contractor", "execution-consultant"].every((id) => fixture.companies.some((item) => item.functionIds.includes(id)))) errors.push("companies: require distinct identities covering four construction functions");
-  if (roleIds.size !== 26 || fixture.roles.length !== 26) errors.push("roles: require all 26 distinct construction roles");
+  if (roleIds.size !== 27 || fixture.roles.length !== 27) errors.push("roles: require all 27 distinct construction roles");
   for (const role of fixture.roles) {
     const approved = roleCatalogue.get(role.id);
-    if (!approved || role.companyFunctionId !== approved[0] || !Array.isArray(role.contexts) || !isDeepStrictEqual([...role.contexts].sort(), approved.slice(1).sort())) errors.push(`roles/${role.id}: differs from approved 26-role company/context matrix`);
+    if (!approved || role.companyFunctionId !== approved[0] || !Array.isArray(role.contexts) || !isDeepStrictEqual([...role.contexts].sort(), approved.slice(1).sort())) errors.push(`roles/${role.id}: differs from approved 27-role company/context matrix`);
   }
   for (const invitation of fixture.invitations) if (!companyIds.has(invitation.companyId) || !accountIds.has(invitation.inviterAccountId)) errors.push(`invitations/${invitation.id}: unknown company or inviter`);
   for (const authority of fixture.authorities) {

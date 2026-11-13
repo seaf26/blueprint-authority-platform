@@ -13,7 +13,7 @@ Foundation compatibility is explicit: `foundation-scope-grant-v1.schema.json` pr
 `access-delegation/v1` is additive. It models named own-company invitations,
 external nominations, a supplied explicit Owner role/company/scope delegation
 allowlist, scoped grant issue/narrow/revoke commands and a company-capable
-domain event. It records the complete 26-role company/function catalogue and
+domain event. It records the complete 27-role company/function catalogue and
 allowed contexts, not a permission catalogue. Invitations create/reuse only one
 company membership and no business grant; different-company identities conflict
 without being moved. Current target eligibility and consent do not block an

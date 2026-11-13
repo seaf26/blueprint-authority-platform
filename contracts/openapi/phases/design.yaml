@@ -397,6 +397,38 @@ paths:
           $ref: '#/components/responses/VersionConflict'
         '422':
           $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/dependencies/eligible-responsibles:
+    get:
+      operationId: listDesignDependencyResponsibles
+      summary: List current project accounts eligible to be assigned a Design coordination dependency.
+      description: Requires current `design.dependency.record`, Consultant Project Director role, Design appointment, and scope for both selected disciplines. Results include only current Owner or appointed Design Consultant accounts with exact `design.workspace.read` authority for both disciplines. Names and identifiers are project-scoped and advisory; record submission rechecks eligibility.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: upstream_discipline
+        in: query
+        required: true
+        schema:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+      - name: blocked_discipline
+        in: query
+        required: true
+        schema:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+      responses:
+        '200':
+          description: Current eligible responsible accounts for this exact discipline pair.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDependencyResponsiblesEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
   /api/v1/projects/{projectId}/design/drawings:
     get:
       operationId: listProjectDesignDrawings
@@ -3139,13 +3171,59 @@ components:
       properties:
         data:
           type: object
-          required: [project_id, dependencies]
+          required: [project_id, dependencies, recordable_pairs]
           properties:
             project_id: *id001
             dependencies:
               type: array
               items:
                 $ref: '#/components/schemas/DesignDependencyWire'
+            recordable_pairs:
+              type: array
+              items:
+                type: object
+                required: [upstream_discipline, blocked_discipline]
+                properties:
+                  upstream_discipline:
+                    $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+                  blocked_discipline:
+                    $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: *id001
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    DesignDependencyResponsiblesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, items]
+          properties:
+            project_id: *id001
+            items:
+              type: array
+              items:
+                type: object
+                required: [customer_account_id, label]
+                properties:
+                  customer_account_id: *id001
+                  label:
+                    type: string
+                    minLength: 1
+                    maxLength: 255
+                additionalProperties: false
           additionalProperties: false
         meta:
           type: object

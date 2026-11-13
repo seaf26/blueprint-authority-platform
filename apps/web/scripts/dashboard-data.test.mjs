@@ -5,6 +5,7 @@ import {
   assignSiteRfi,
   certifyPaymentIpcClaimQuantity,
   closeDesignDependency,
+  loadDesignDependencyResponsibles,
   checkInTenderOpening,
   configureTenderOpening,
   createContractSiteHandover,
@@ -46,6 +47,7 @@ import {
   submitDesignDrawingRevision,
   loadProjectDesignDrawings,
   loadProjectDesignDependencies,
+  recordDesignDependency,
   loadProjectDesignEligibleReviewers,
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
@@ -4641,6 +4643,9 @@ test("loads only the scoped, open Design dependency projection using the current
                 internal_audit_id: "private",
               },
             ],
+            recordable_pairs: [
+              { upstream_discipline: "architectural", blocked_discipline: "structural" },
+            ],
           },
           meta: {
             correlation_id: "00000000-0000-0000-0000-000000000005",
@@ -4675,6 +4680,9 @@ test("loads only the scoped, open Design dependency projection using the current
         canClose: false,
       },
     ],
+    recordablePairs: [
+      { upstreamDiscipline: "architectural", blockedDiscipline: "structural" },
+    ],
   });
   assert.equal(JSON.stringify(result).includes("internal_audit_id"), false);
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
@@ -4705,6 +4713,7 @@ test("keeps the exact closure actor, time, and resolution in a Design dependency
           closed_at: "2026-11-07T10:00:00+03:00",
           can_close: false,
         }],
+        recordable_pairs: [],
       },
       meta: {
         correlation_id: "00000000-0000-0000-0000-000000000006",
@@ -4731,6 +4740,102 @@ test("keeps the exact closure actor, time, and resolution in a Design dependency
     closedAt: "2026-11-07T10:00:00+03:00",
     canClose: false,
   });
+  assert.deepEqual(result.recordablePairs, []);
+});
+
+test("loads current eligible Design dependency responsibles for only the requested pair", async () => {
+  let request;
+  const result = await loadDesignDependencyResponsibles("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestResponsibles: async (token, input) => {
+      request = { token, input };
+      return projectsResponse(200, {
+        data: {
+          project_id: input.projectId,
+          items: [{ customer_account_id: "00000000-0000-0000-0000-000000000003", label: "Synthetic Design Engineer" }],
+        },
+        meta: {
+          correlation_id: "00000000-0000-0000-0000-000000000008",
+          data_as_of: "2026-11-07T10:00:00+03:00",
+          source_version: 1,
+        },
+      });
+    },
+  }, {
+    projectId: "00000000-0000-0000-0000-000000000001",
+    upstreamDiscipline: "architectural",
+    blockedDiscipline: "mep",
+  });
+
+  assert.deepEqual(request, {
+    token: "server-access-token",
+    input: {
+      projectId: "00000000-0000-0000-0000-000000000001",
+      upstreamDiscipline: "architectural",
+      blockedDiscipline: "mep",
+    },
+  });
+  assert.deepEqual(result, {
+    status: "ready",
+    items: [{ customerAccountId: "00000000-0000-0000-0000-000000000003", label: "Synthetic Design Engineer" }],
+  });
+});
+
+test("records a Design dependency through the current server session and recognizes an ineligible account", async () => {
+  let request;
+  const input = {
+    projectId: "00000000-0000-0000-0000-000000000001",
+    commandId: "00000000-0000-0000-0000-000000000009",
+    upstreamDiscipline: "architectural",
+    blockedDiscipline: "mep",
+    reason: "Coordinate the ceiling layout before MEP routing.",
+    responsibleCustomerAccountId: "00000000-0000-0000-0000-000000000003",
+  };
+  const result = await recordDesignDependency("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestRecord: async (token, command) => {
+      request = { token, command };
+      return projectsResponse(201, {
+        data: {
+          id: "00000000-0000-0000-0000-000000000010",
+          project_id: command.projectId,
+          upstream_discipline: command.upstreamDiscipline,
+          blocked_discipline: command.blockedDiscipline,
+          reason: command.reason,
+          responsible_customer_account_id: command.responsibleCustomerAccountId,
+          status: "open",
+          record_version: 1,
+          business_revision: 1,
+          recorded_by_customer_account_id: "00000000-0000-0000-0000-000000000011",
+          recorded_at: "2026-11-07T10:00:00+03:00",
+          resolution: null,
+          closed_by_customer_account_id: null,
+          closed_at: null,
+          can_close: false,
+        },
+        meta: {
+          correlation_id: "00000000-0000-0000-0000-000000000012",
+          data_as_of: "2026-11-07T10:00:00+03:00",
+          source_version: 1,
+        },
+      });
+    },
+  }, input);
+
+  assert.deepEqual(request, { token: "server-access-token", command: input });
+  assert.deepEqual(result, { status: "recorded" });
+
+  const ineligible = await recordDesignDependency("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestRecord: async () => projectsResponse(403, { error: { code: "DEPENDENCY_OWNER_NOT_ELIGIBLE" } }),
+  }, input);
+  assert.deepEqual(ineligible, { status: "ineligible" });
 });
 
 test("closes a Design dependency through the current server session and accepts only the exact closed result", async () => {

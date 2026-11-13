@@ -65,6 +65,18 @@ test("Design decision preview identities remain distinct and seed only the exist
   assert.doesNotMatch(seederSource, /design_revision_signoffs|design_revision_ceo_decisions/);
 });
 
+test("Design dependency preview exposes a synthetic Project Director account with narrowly scoped workflow rights", () => {
+  const seederSource = readFileSync(
+    new URL("../../api/database/seeders/LocalDesignRevisionPreviewSeeder.php", import.meta.url),
+    "utf8",
+  );
+  const previewLoginSource = readFileSync(new URL("../src/server/auth/preview-login.mjs", import.meta.url), "utf8");
+
+  assert.match(seederSource, /PROJECT_DIRECTOR_EMAIL = 'preview\.design-project-director@example\.test'/);
+  assert.match(seederSource, /'design\.dependency\.record', 'design\.dependency\.close', 'design\.workspace\.read'/);
+  assert.match(previewLoginSource, /"design-project-director": "preview\.design-project-director@example\.test"/);
+});
+
 test("Design preview identities receive only the existing comment actions and seed no comment workflow records", () => {
   const seederSource = readFileSync(
     new URL("../../api/database/seeders/LocalDesignRevisionPreviewSeeder.php", import.meta.url),
@@ -108,6 +120,7 @@ test("Design comment preview grant upgrades lock and accept only their known leg
 test("only configured local preview roles expose the Design comment actors alongside Tender actors", () => {
   assert.deepEqual(previewLoginRoles(enabledEnvironment, "localhost:3000"), [
     "design-consultant",
+    "design-project-director",
     "design-document-controller",
     "design-owner-reviewer",
     "design-owner-ceo",
@@ -129,6 +142,10 @@ test("only configured local preview roles expose the Design comment actors along
   });
   assert.deepEqual(previewLoginCredentials("design-document-controller", enabledEnvironment, "127.0.0.1"), {
     email: "preview.design-document-controller@example.test",
+    password: enabledEnvironment.LOCAL_PREVIEW_LOGIN_PASSWORD,
+  });
+  assert.deepEqual(previewLoginCredentials("design-project-director", enabledEnvironment, "127.0.0.1"), {
+    email: "preview.design-project-director@example.test",
     password: enabledEnvironment.LOCAL_PREVIEW_LOGIN_PASSWORD,
   });
   assert.deepEqual(previewLoginCredentials("design-owner-reviewer", enabledEnvironment, "127.0.0.1"), {
@@ -203,6 +220,7 @@ test("Owner preview login appears only for a configured synthetic .test email", 
   assert.deepEqual(previewLoginRoles(environment, "localhost"), [
     "owner",
     "design-consultant",
+    "design-project-director",
     "design-document-controller",
     "design-owner-reviewer",
     "design-owner-ceo",
@@ -248,6 +266,7 @@ test("every configured preview role has English and Arabic button copy and one s
   const roles = [
     "owner",
     "design-consultant",
+    "design-project-director",
     "design-document-controller",
     "design-owner-reviewer",
     "design-owner-ceo",
@@ -300,6 +319,7 @@ test("every exposed preview role resolves to an identity provisioned by its exis
   );
   const seederByRole = {
     "design-consultant": designSeeder,
+    "design-project-director": designSeeder,
     "design-document-controller": designSeeder,
     "design-owner-reviewer": designSeeder,
     "design-owner-ceo": designSeeder,
@@ -317,7 +337,7 @@ test("every exposed preview role resolves to an identity provisioned by its exis
   };
 
   const roles = previewLoginRoles(environment, "localhost");
-  assert.equal(roles.length, 16);
+  assert.equal(roles.length, 17);
   for (const role of roles) {
     const credentials = previewLoginCredentials(role, environment, "localhost");
     assert.ok(credentials, `Missing local credentials for ${role}`);

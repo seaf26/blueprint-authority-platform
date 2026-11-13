@@ -21,6 +21,7 @@ final class ScopedGrantRoleCatalogue
         'owner-tender-committee-chair' => ['company_type' => 'Owner', 'contexts' => ['tender']],
         'owner-tender-committee-member' => ['company_type' => 'Owner', 'contexts' => ['tender']],
         'owner-auditor' => ['company_type' => 'Owner', 'contexts' => ['project', 'tender', 'contract']],
+        'consultant-project-director' => ['company_type' => 'Consultant', 'contexts' => ['project']],
         'design-project-director' => ['company_type' => 'Consultant', 'contexts' => ['project', 'tender']],
         'design-lead-architect' => ['company_type' => 'Consultant', 'contexts' => ['project']],
         'design-discipline-engineer' => ['company_type' => 'Consultant', 'contexts' => ['project']],
@@ -55,7 +56,7 @@ final class ScopedGrantRoleCatalogue
 
     public function requiresDesignAppointment(string $roleId): bool
     {
-        return str_starts_with($roleId, 'design-');
+        return str_starts_with($roleId, 'design-') || $roleId === 'consultant-project-director';
     }
 
     public function requiresExecutionAppointment(string $roleId): bool

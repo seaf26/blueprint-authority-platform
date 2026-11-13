@@ -4250,9 +4250,20 @@ function parseDesignDependenciesResponse(body, projectId) {
     !Number.isSafeInteger(body.meta.source_version) ||
     body.meta.source_version < 1 ||
     body.data.project_id !== projectId ||
-    !Array.isArray(body.data.dependencies)
+    !Array.isArray(body.data.dependencies) ||
+    !Array.isArray(body.data.recordable_pairs)
   )
     return null;
+
+  const recordablePairs = [];
+  for (const pair of body.data.recordable_pairs) {
+    if (
+      !pair || typeof pair !== "object" ||
+      !DISCIPLINES.has(pair.upstream_discipline) || !DISCIPLINES.has(pair.blocked_discipline) ||
+      pair.upstream_discipline === pair.blocked_discipline
+    ) return null;
+    recordablePairs.push({ upstreamDiscipline: pair.upstream_discipline, blockedDiscipline: pair.blocked_discipline });
+  }
 
   const dependencies = [];
   for (const item of body.data.dependencies) {
@@ -4307,7 +4318,7 @@ function parseDesignDependenciesResponse(body, projectId) {
     });
   }
 
-  return { dependencies };
+  return { dependencies, recordablePairs };
 }
 
 async function decodeDesignDependencies(response, projectId) {
@@ -4334,6 +4345,105 @@ export async function loadProjectDesignDependencies(sessionHandle, dependencies,
     dependencies.requestDependencies(token, projectId),
   );
   return result.status === "response" ? decodeDesignDependencies(result.response, projectId) : result;
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestResponsibles:(accessToken:string,input:{projectId:string,upstreamDiscipline:string,blockedDiscipline:string})=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {{projectId:string,upstreamDiscipline:string,blockedDiscipline:string}} input
+ */
+export async function loadDesignDependencyResponsibles(sessionHandle, dependencies, input) {
+  if (
+    typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+    !DISCIPLINES.has(input.upstreamDiscipline) || !DISCIPLINES.has(input.blockedDiscipline) ||
+    input.upstreamDiscipline === input.blockedDiscipline
+  ) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestResponsibles(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+
+  try {
+    const body = await result.response.json();
+    if (
+      !body?.meta || typeof body.meta !== "object" || !UUID_PATTERN.test(body.meta.correlation_id ?? "") ||
+      typeof body.meta.data_as_of !== "string" || !Number.isFinite(Date.parse(body.meta.data_as_of)) ||
+      !Number.isSafeInteger(body.meta.source_version) || body.meta.source_version < 1 ||
+      body?.data?.project_id !== input.projectId || !Array.isArray(body.data.items)
+    ) return { status: "unavailable" };
+    const ids = new Set();
+    const items = [];
+    for (const item of body.data.items) {
+      if (
+        !item || typeof item !== "object" || typeof item.customer_account_id !== "string" ||
+        !UUID_PATTERN.test(item.customer_account_id) || ids.has(item.customer_account_id) ||
+        typeof item.label !== "string" || !item.label.trim() || item.label.length > 255
+      ) return { status: "unavailable" };
+      ids.add(item.customer_account_id);
+      items.push({ customerAccountId: item.customer_account_id, label: item.label });
+    }
+    return { status: "ready", items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestRecord:(accessToken:string,input:{projectId:string,commandId:string,upstreamDiscipline:string,blockedDiscipline:string,reason:string,responsibleCustomerAccountId:string})=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {{projectId:string,commandId:string,upstreamDiscipline:string,blockedDiscipline:string,reason:string,responsibleCustomerAccountId:string}} input
+ */
+export async function recordDesignDependency(sessionHandle, dependencies, input) {
+  const reason = typeof input?.reason === "string" ? input.reason.trim() : "";
+  if (
+    typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+    typeof input?.commandId !== "string" || !UUID_PATTERN.test(input.commandId) ||
+    !DISCIPLINES.has(input.upstreamDiscipline) || !DISCIPLINES.has(input.blockedDiscipline) ||
+    input.upstreamDiscipline === input.blockedDiscipline || reason.length === 0 || reason.length > 2000 ||
+    typeof input.responsibleCustomerAccountId !== "string" || !UUID_PATTERN.test(input.responsibleCustomerAccountId)
+  ) return { status: "invalid" };
+
+  const command = { ...input, reason };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestRecord(token, command),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) {
+    try {
+      const code = (await result.response.json())?.error?.code;
+      return { status: code === "DEPENDENCY_OWNER_NOT_ELIGIBLE" ? "ineligible" : "forbidden" };
+    } catch {
+      return { status: "forbidden" };
+    }
+  }
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+
+  try {
+    const body = await result.response.json();
+    const item = body?.data;
+    if (
+      !body?.meta || !UUID_PATTERN.test(body.meta.correlation_id ?? "") ||
+      typeof body.meta.data_as_of !== "string" || !Number.isFinite(Date.parse(body.meta.data_as_of)) ||
+      !Number.isSafeInteger(body.meta.source_version) || body.meta.source_version < 1 ||
+      !item || item.project_id !== command.projectId || !UUID_PATTERN.test(item.id ?? "") ||
+      item.upstream_discipline !== command.upstreamDiscipline || item.blocked_discipline !== command.blockedDiscipline ||
+      item.reason !== command.reason || item.responsible_customer_account_id !== command.responsibleCustomerAccountId ||
+      item.status !== "open" || item.record_version !== 1 || item.business_revision !== 1 ||
+      !UUID_PATTERN.test(item.recorded_by_customer_account_id ?? "") ||
+      typeof item.recorded_at !== "string" || !Number.isFinite(Date.parse(item.recorded_at)) ||
+      item.resolution !== null || item.closed_by_customer_account_id !== null || item.closed_at !== null || item.can_close !== false
+    ) return { status: "unavailable" };
+    return { status: "recorded" };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 /**

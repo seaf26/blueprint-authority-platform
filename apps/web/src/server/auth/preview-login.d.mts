@@ -1,6 +1,7 @@
 export type PreviewLoginRole =
   | "owner"
   | "design-consultant"
+  | "design-project-director"
   | "design-document-controller"
   | "design-owner-reviewer"
   | "design-owner-ceo"

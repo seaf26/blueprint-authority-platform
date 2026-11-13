@@ -727,6 +727,11 @@
       "name": "design.dependencies.index"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/dependencies/eligible-responsibles",
+      "name": "design.dependencies.eligible-responsibles"
+    },
+    {
       "method": "POST",
       "uri": "api/v1/projects/{projectId}/design/dependencies",
       "name": "design.dependencies.store"

@@ -219,6 +219,13 @@
       ]
     },
     {
+      "id": "consultant-project-director",
+      "companyFunctionId": "design-consultant",
+      "contexts": [
+        "project"
+      ]
+    },
+    {
       "id": "design-lead-architect",
       "companyFunctionId": "design-consultant",
       "contexts": [

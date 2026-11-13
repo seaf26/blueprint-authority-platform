@@ -3,12 +3,14 @@
 namespace App\Modules\Design\Services;
 
 use App\Models\User;
+use App\Modules\Design\Models\DesignAppointment;
 use App\Modules\Design\Repositories\Contracts\DesignDependencyRepository;
 use App\Modules\Foundation\Authorization\ActionAuthorizationRequest;
 use App\Modules\Foundation\Authorization\ActionScope;
 use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +31,7 @@ final readonly class DesignDependencyService
         private CurrentActionExecutionGuard $actionGuard,
         private DesignWorkspaceAccess $workspaceAccess,
         private DesignDependencyRepository $dependencies,
+        private ProjectReadReferenceReader $projects,
     ) {}
 
     /** @param array{command_id: string, upstream_discipline: string, blocked_discipline: string, reason: string, responsible_customer_account_id: string} $input
@@ -302,6 +305,87 @@ final readonly class DesignDependencyService
                 return $this->toResult($record, $this->canClose($accountId, $projectId, $record));
             })
             ->all();
+    }
+
+    /** @return list<array{upstream_discipline:string,blocked_discipline:string}> */
+    public function recordablePairs(User $user, string $projectId): array
+    {
+        $pairs = [];
+        foreach (self::DISCIPLINES as $upstream) {
+            foreach (self::DISCIPLINES as $blocked) {
+                if ($upstream === $blocked) {
+                    continue;
+                }
+                if ($this->authority->canPerformProjectAction(
+                    $user,
+                    self::PERMISSION,
+                    $projectId,
+                    AppointmentRequirement::Design,
+                    [self::ACTOR_ROLE],
+                    phase: 'Design',
+                    designDisciplines: [$upstream, $blocked],
+                )) {
+                    $pairs[] = ['upstream_discipline' => $upstream, 'blocked_discipline' => $blocked];
+                }
+            }
+        }
+
+        return $pairs;
+    }
+
+    /** @return array{status:string,items:list<array{customer_account_id:string,label:string}>} */
+    public function eligibleResponsibles(User $user, string $projectId, string $upstreamDiscipline, string $blockedDiscipline): array
+    {
+        if ($upstreamDiscipline === $blockedDiscipline
+            || ! in_array($upstreamDiscipline, self::DISCIPLINES, true)
+            || ! in_array($blockedDiscipline, self::DISCIPLINES, true)
+            || ! $this->authority->canPerformProjectAction(
+                $user,
+                self::PERMISSION,
+                $projectId,
+                AppointmentRequirement::Design,
+                [self::ACTOR_ROLE],
+                phase: 'Design',
+                designDisciplines: [$upstreamDiscipline, $blockedDiscipline],
+            )) {
+            return ['status' => 'denied', 'items' => []];
+        }
+
+        $project = $this->projects->find($projectId);
+        if ($project === null || $project->ownerCompanyId === null) {
+            return ['status' => 'denied', 'items' => []];
+        }
+
+        $companies = [$project->ownerCompanyId => AppointmentRequirement::None];
+        foreach (DesignAppointment::query()
+            ->where('project_id', $projectId)
+            ->where('status', 'active')
+            ->where('effective_from', '<=', now())
+            ->where('effective_until', '>', now())
+            ->distinct()
+            ->pluck('consultant_company_id') as $companyId) {
+            $companies[$companyId] = AppointmentRequirement::Design;
+        }
+
+        $eligible = [];
+        foreach ($companies as $companyId => $appointmentRequirement) {
+            foreach ($this->authority->activeCustomerAccountsForProjectAction(
+                $companyId,
+                'design.workspace.read',
+                $projectId,
+                $appointmentRequirement,
+                allowedRoleIds: null,
+                phase: 'Design',
+                designDisciplines: [$upstreamDiscipline, $blockedDiscipline],
+            ) as $account) {
+                $eligible[$account->id] = ['customer_account_id' => $account->id, 'label' => $account->label];
+            }
+        }
+
+        $items = array_values($eligible);
+        usort($items, static fn (array $left, array $right): int => [$left['label'], $left['customer_account_id']] <=> [$right['label'], $right['customer_account_id']]);
+
+        return ['status' => 'available', 'items' => $items];
     }
 
     /** @param array<string, mixed> $record */

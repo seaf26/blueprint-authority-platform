@@ -90,7 +90,52 @@ final class DesignDependencyTest extends TestCase
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies')
             ->assertOk()
             ->assertJsonPath('data.dependencies.0.id', $dependencyId)
-            ->assertJsonPath('data.dependencies.0.status', 'open');
+            ->assertJsonPath('data.dependencies.0.status', 'open')
+            ->assertJsonFragment(['upstream_discipline' => 'architectural', 'blocked_discipline' => 'mep']);
+    }
+
+    public function test_project_director_can_list_only_currently_eligible_responsibles_for_the_selected_discipline_pair(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.dependency.record', 'design.workspace.read',
+        ]);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->grant(self::OWNER_READER_ACCOUNT_ID, 'owner-technical-reviewer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/eligible-responsibles?upstream_discipline=architectural&blocked_discipline=mep')
+            ->assertOk()
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonFragment(['customer_account_id' => self::RESPONSIBLE_ACCOUNT_ID, 'label' => 'Responsible Engineer'])
+            ->assertJsonFragment(['customer_account_id' => self::OWNER_READER_ACCOUNT_ID, 'label' => 'Owner Technical Reviewer']);
+
+        $revokedId = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::RESPONSIBLE_ACCOUNT_ID)
+            ->value('id');
+        self::assertNotNull($revokedId);
+        DB::table('scoped_access_grants')->where('id', $revokedId)->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/eligible-responsibles?upstream_discipline=architectural&blocked_discipline=mep')
+            ->assertOk()
+            ->assertJsonMissing(['customer_account_id' => self::RESPONSIBLE_ACCOUNT_ID, 'label' => 'Responsible Engineer']);
+    }
+
+    public function test_responsible_candidates_require_a_valid_authorized_discipline_pair_and_strict_query(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.dependency.record', 'design.workspace.read',
+        ]);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/eligible-responsibles?upstream_discipline=mep&blocked_discipline=mep')
+            ->assertUnprocessable();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/eligible-responsibles?upstream_discipline=mep&blocked_discipline=unknown')
+            ->assertUnprocessable();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies/eligible-responsibles?upstream_discipline=mep&blocked_discipline=civil&extra=ignored')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'INVALID_DEPENDENCY_QUERY');
     }
 
     public function test_current_project_director_closes_dependency_without_rewriting_original_issue_and_records_atomic_history(): void

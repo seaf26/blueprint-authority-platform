@@ -27,14 +27,14 @@ final readonly class ScopedAccessPolicy
         return $this->authorizedRoleIds($request) !== [];
     }
 
-    /** @param list<string> $roleIds
+    /** @param list<string>|null $roleIds
      * @return list<string>
      */
     public function candidateCustomerAccountIdsForProjectAction(
         string $companyId,
         string $projectId,
         string $permissionId,
-        array $roleIds,
+        ?array $roleIds,
         Carbon $at,
     ): array {
         return $this->grants->activeCandidateCustomerAccountIdsForProjectAction(

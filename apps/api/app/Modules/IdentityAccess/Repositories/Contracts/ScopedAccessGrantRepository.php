@@ -22,14 +22,14 @@ interface ScopedAccessGrantRepository
     /** @return Collection<int, ScopedAccessGrant> */
     public function candidateForActiveDelegatedTupleAfter(string $customerAccountId, ?string $afterId, Carbon $at, int $limit): Collection;
 
-    /** @param list<string> $roleIds
+    /** @param list<string>|null $roleIds
      * @return list<string>
      */
     public function activeCandidateCustomerAccountIdsForProjectAction(
         string $companyId,
         string $projectId,
         string $permissionId,
-        array $roleIds,
+        ?array $roleIds,
         Carbon $at,
     ): array;
 

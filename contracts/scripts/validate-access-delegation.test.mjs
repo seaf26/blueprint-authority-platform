@@ -79,7 +79,7 @@ test("revocation cannot change the target identity of an existing grant", () => 
 test("the approved catalogue rejects a changed role context", () => {
   const data = fixture();
   data.roles.find((item) => item.id === "execution-resident-engineer").contexts.push("project");
-  assert.match(validateAccessDelegation({ overrideFixture: { roles: data.roles } }).join("\n"), /approved 26-role/);
+  assert.match(validateAccessDelegation({ overrideFixture: { roles: data.roles } }).join("\n"), /approved 27-role/);
 });
 
 test("ordinary invitation issuance requires own-company account authority", () => {

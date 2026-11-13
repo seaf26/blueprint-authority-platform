@@ -210,7 +210,7 @@ final readonly class CurrentCustomerAuthority implements CurrentCustomerAccountR
      * Find active accounts with the requested current project action. Candidate IDs come from scoped grants,
      * then every candidate is rechecked through the same policy used for ordinary authorization.
      *
-     * @param  list<string>  $allowedRoleIds
+     * @param  list<string>|null  $allowedRoleIds
      * @return list<CustomerAccount>
      */
     public function activeCustomerAccountsForProjectAction(
@@ -218,8 +218,9 @@ final readonly class CurrentCustomerAuthority implements CurrentCustomerAccountR
         string $permissionId,
         string $projectId,
         AppointmentRequirement $appointmentRequirement,
-        array $allowedRoleIds,
+        ?array $allowedRoleIds = null,
         ?string $phase = null,
+        ?array $designDisciplines = null,
     ): array {
         $project = $this->projects->find($projectId);
         if ($project === null || $allowedRoleIds === []) {
@@ -243,6 +244,7 @@ final readonly class CurrentCustomerAuthority implements CurrentCustomerAccountR
                     $appointmentRequirement,
                     $allowedRoleIds,
                     phase: $phase,
+                    designDisciplines: $designDisciplines,
                 )) {
                 continue;
             }

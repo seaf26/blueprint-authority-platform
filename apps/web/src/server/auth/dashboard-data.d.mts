@@ -1667,9 +1667,32 @@ export type ProjectDesignDependency = {
 };
 
 export type ProjectDesignDependenciesResult =
-  | { status: "ready"; dependencies: ProjectDesignDependency[] }
+  | {
+      status: "ready";
+      dependencies: ProjectDesignDependency[];
+      recordablePairs: Array<{
+        upstreamDiscipline: ProjectDesignDependency["upstreamDiscipline"];
+        blockedDiscipline: ProjectDesignDependency["blockedDiscipline"];
+      }>;
+    }
   | { status: "unauthenticated" }
   | { status: "inaccessible" }
+  | { status: "unavailable" };
+
+export type ProjectDesignDependencyResponsiblesResult =
+  | { status: "ready"; items: Array<{ customerAccountId: string; label: string }> }
+  | { status: "unauthenticated" }
+  | { status: "inaccessible" }
+  | { status: "unavailable" };
+
+export type RecordDesignDependencyResult =
+  | { status: "recorded" }
+  | { status: "unauthenticated" }
+  | { status: "forbidden" }
+  | { status: "inaccessible" }
+  | { status: "ineligible" }
+  | { status: "conflict" }
+  | { status: "invalid" }
   | { status: "unavailable" };
 
 export type CloseDesignDependencyResult =
@@ -2637,6 +2660,30 @@ export function loadProjectDesignDependencies(
   },
   projectId: string,
 ): Promise<ProjectDesignDependenciesResult>;
+
+export function loadDesignDependencyResponsibles(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
+    requestResponsibles: (accessToken: string, input: { projectId: string; upstreamDiscipline: string; blockedDiscipline: string }) => Promise<Response>;
+    now?: () => number;
+  },
+  input: { projectId: string; upstreamDiscipline: string; blockedDiscipline: string },
+): Promise<ProjectDesignDependencyResponsiblesResult>;
+
+export function recordDesignDependency(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
+    requestRecord: (accessToken: string, input: { projectId: string; commandId: string; upstreamDiscipline: string; blockedDiscipline: string; reason: string; responsibleCustomerAccountId: string }) => Promise<Response>;
+    now?: () => number;
+  },
+  input: { projectId: string; commandId: string; upstreamDiscipline: string; blockedDiscipline: string; reason: string; responsibleCustomerAccountId: string },
+): Promise<RecordDesignDependencyResult>;
 
 export function closeDesignDependency(
   sessionHandle: string | null | undefined,

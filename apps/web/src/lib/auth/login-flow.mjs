@@ -30,7 +30,7 @@ export async function submitLoginCredentials(fetcher, email, password) {
  * Role identifiers are the only identity data sent by the browser.
  *
  * @param {(url: string, options: RequestInit) => Promise<Response>} fetcher
- * @param {"contractor" | "qualified-contractor" | "committee" | "owner" | "design-consultant" | "design-document-controller" | "design-owner-reviewer" | "design-owner-ceo" | "design-owner-document-controller" | "site-consultant"} role
+ * @param {"contractor" | "qualified-contractor" | "committee" | "owner" | "design-consultant" | "design-project-director" | "design-document-controller" | "design-owner-reviewer" | "design-owner-ceo" | "design-owner-document-controller" | "site-consultant"} role
  * @returns {Promise<{ok: true} | {ok: false, reason: "credentials" | "unavailable"}>}
  */
 export async function submitPreviewRoleLogin(fetcher, role) {

@@ -110,28 +110,32 @@ final class EloquentScopedAccessGrantRepository implements ScopedAccessGrantRepo
             ->get();
     }
 
-    /** @param list<string> $roleIds
+    /** @param list<string>|null $roleIds
      * @return list<string>
      */
     public function activeCandidateCustomerAccountIdsForProjectAction(
         string $companyId,
         string $projectId,
         string $permissionId,
-        array $roleIds,
+        ?array $roleIds,
         Carbon $at,
     ): array {
         if ($roleIds === []) {
             return [];
         }
 
-        return ScopedAccessGrant::query()
+        $query = ScopedAccessGrant::query()
             ->where('company_id', $companyId)
             ->where('scope_kind', 'project')
             ->where('scope_project_id', $projectId)
             ->where('status', 'active')
             ->where('effective_from', '<=', $at)
-            ->where('effective_until', '>', $at)
-            ->whereIn('role_id', $roleIds)
+            ->where('effective_until', '>', $at);
+        if ($roleIds !== null) {
+            $query->whereIn('role_id', $roleIds);
+        }
+
+        return $query
             ->whereJsonContains('permission_ids', $permissionId)
             ->distinct()
             ->orderBy('customer_account_id')

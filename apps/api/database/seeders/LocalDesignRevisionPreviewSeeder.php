@@ -33,6 +33,8 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
 
     private const OWNER_CEO_ACCOUNT_ID = 'c4100000-0000-4000-8000-000000000013';
 
+    private const PROJECT_DIRECTOR_ACCOUNT_ID = 'c4100000-0000-4000-8000-000000000015';
+
     private const PROJECT_ID = 'fb2d6a10-59f9-4ed7-9e02-471d263e8877';
 
     private const GRANT_ID = 'c4100000-0000-4000-8000-000000000003';
@@ -48,6 +50,8 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
     private const OWNER_DOCUMENT_CONTROLLER_GRANT_ID = 'c4100000-0000-4000-8000-00000000000f';
 
     private const OWNER_CEO_GRANT_ID = 'c4100000-0000-4000-8000-000000000014';
+
+    private const PROJECT_DIRECTOR_GRANT_ID = 'c4100000-0000-4000-8000-000000000016';
 
     private const APPOINTMENT_ID = 'c4100000-0000-4000-8000-000000000004';
 
@@ -71,9 +75,13 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
 
     private const OWNER_CEO_EMAIL = 'preview.design-owner-ceo@example.test';
 
+    private const PROJECT_DIRECTOR_EMAIL = 'preview.design-project-director@example.test';
+
     private const ROLE_ID = 'consultant-discipline-engineer';
 
     private const DOCUMENT_CONTROLLER_ROLE_ID = 'consultant-document-controller';
+
+    private const PROJECT_DIRECTOR_ROLE_ID = 'consultant-project-director';
 
     private const OBJECT_PATH = 'controlled-evidence/originals/'.self::OBJECT_VERSION_ID;
 
@@ -103,6 +111,9 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 $this->ensureLogin($password);
                 $this->ensureGrant();
                 $this->ensureActionGrant();
+                $this->ensureProjectDirectorAccount();
+                $this->ensureProjectDirectorLogin($password);
+                $this->ensureProjectDirectorGrant();
                 $this->ensureDocumentControllerAccount();
                 $this->ensureDocumentControllerLogin($password);
                 $this->ensureDocumentControllerGrant();
@@ -394,28 +405,131 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
         ]);
     }
 
+    private function ensureProjectDirectorAccount(): void
+    {
+        $existing = DB::table('customer_accounts')->where('id', self::PROJECT_DIRECTOR_ACCOUNT_ID)->first();
+        if ($existing !== null) {
+            if ($existing->company_id !== self::CONSULTANT_COMPANY_ID
+                || $existing->label !== 'Synthetic Local Design Project Director'
+                || $existing->status !== 'active' || (int) $existing->record_version !== 1) {
+                throw new RuntimeException('The deterministic Design Project Director preview account conflicts with another account.');
+            }
+
+            return;
+        }
+
+        DB::table('customer_accounts')->insert([
+            'id' => self::PROJECT_DIRECTOR_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Local Design Project Director',
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function ensureProjectDirectorLogin(string $password): void
+    {
+        $identity = DB::table('customer_account_login_identities')->where('customer_account_id', self::PROJECT_DIRECTOR_ACCOUNT_ID)->first();
+        $user = User::query()->where('email', self::PROJECT_DIRECTOR_EMAIL)->first();
+        if ($identity !== null) {
+            if ($user === null || (int) $identity->user_id !== (int) $user->id
+                || $user->name !== 'Synthetic Local Design Project Director') {
+                throw new RuntimeException('The deterministic Design Project Director login is linked to a different identity.');
+            }
+            $user->forceFill(['password' => Hash::make($password)])->save();
+
+            return;
+        }
+        if ($user !== null) {
+            throw new RuntimeException('The Design Project Director preview email exists without its expected account link.');
+        }
+        $user = User::query()->create([
+            'name' => 'Synthetic Local Design Project Director',
+            'email' => self::PROJECT_DIRECTOR_EMAIL,
+            'password' => Hash::make($password),
+        ]);
+        DB::table('customer_account_login_identities')->insert([
+            'customer_account_id' => self::PROJECT_DIRECTOR_ACCOUNT_ID,
+            'user_id' => $user->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function ensureProjectDirectorGrant(): void
+    {
+        $permissions = ['design.dependency.record', 'design.dependency.close', 'design.workspace.read'];
+        $existing = DB::table('scoped_access_grants')->where('id', self::PROJECT_DIRECTOR_GRANT_ID)->first();
+        if ($existing !== null) {
+            if ($existing->customer_account_id !== self::PROJECT_DIRECTOR_ACCOUNT_ID
+                || $existing->company_id !== self::CONSULTANT_COMPANY_ID
+                || $existing->role_id !== self::PROJECT_DIRECTOR_ROLE_ID
+                || $this->decodeJson($existing->permission_ids) !== $permissions
+                || $this->decodeJson($existing->context) !== []
+                || $this->decodeJson($existing->restrictions) !== ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']]
+                || $existing->scope_kind !== 'project' || $existing->scope_project_id !== self::PROJECT_ID
+                || $existing->scope_company_id !== null || $existing->scope_tender_id !== null || $existing->scope_contract_id !== null
+                || $existing->grantor_customer_account_id !== self::OWNER_ACCOUNT_ID
+                || (int) $existing->grant_version !== 1 || (int) $existing->record_version !== 1
+                || $existing->status !== 'active' || $existing->revoked_at !== null
+                || Carbon::parse($existing->effective_from)->isFuture() || ! Carbon::parse($existing->effective_until)->isFuture()) {
+                throw new RuntimeException('The deterministic Design Project Director preview grant conflicts with another or stale grant.');
+            }
+
+            return;
+        }
+
+        $now = now();
+        DB::table('scoped_access_grants')->insert([
+            'id' => self::PROJECT_DIRECTOR_GRANT_ID,
+            'customer_account_id' => self::PROJECT_DIRECTOR_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => self::PROJECT_DIRECTOR_ROLE_ID,
+            'permission_ids' => json_encode($permissions, JSON_THROW_ON_ERROR),
+            'context' => json_encode([], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode(['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], JSON_THROW_ON_ERROR),
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => $now->copy()->subMinute(),
+            'effective_until' => $now->copy()->addYears(2),
+            'grantor_customer_account_id' => self::OWNER_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
     private function ensureAppointment(): void
     {
         $existing = DB::table('design_appointments')->where('id', self::APPOINTMENT_ID)->first();
         if ($existing !== null) {
             $existingRoles = $this->decodeJson($existing->authorised_role_ids);
+            $previewRoles = [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID];
             if ($existing->project_id !== self::PROJECT_ID
                 || $existing->consultant_company_id !== self::CONSULTANT_COMPANY_ID
                 || $existing->source_agreement_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW'
                 || $existing->source_ref !== 'SYNTHETIC-LOCAL-DESIGN-PREVIEW-APPOINTMENT'
-                || ! in_array($existingRoles, [[self::ROLE_ID], [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID]], true)
+                || ! in_array($existingRoles, [[self::ROLE_ID], [self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID], $previewRoles], true)
                 || (int) $existing->record_version !== 1 || $existing->status !== 'active'
                 || Carbon::parse($existing->effective_from)->isFuture()
                 || ! Carbon::parse($existing->effective_until)->isFuture()) {
                 throw new RuntimeException('The deterministic Design preview appointment conflicts with another or stale appointment.');
             }
 
-            if ($existingRoles === [self::ROLE_ID]) {
+            if ($existingRoles !== $previewRoles) {
                 DB::table('design_appointments')
                     ->where('id', self::APPOINTMENT_ID)
                     ->where('record_version', 1)
                     ->update([
-                        'authorised_role_ids' => json_encode([self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID], JSON_THROW_ON_ERROR),
+                        'authorised_role_ids' => json_encode($previewRoles, JSON_THROW_ON_ERROR),
                         'updated_at' => now(),
                     ]);
             }
@@ -432,7 +546,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
             'effective_from' => now()->subMinute(),
             'effective_until' => now()->addYears(2),
             'status' => 'active',
-            'authorised_role_ids' => json_encode([self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID], JSON_THROW_ON_ERROR),
+            'authorised_role_ids' => json_encode([self::ROLE_ID, self::DOCUMENT_CONTROLLER_ROLE_ID, self::PROJECT_DIRECTOR_ROLE_ID], JSON_THROW_ON_ERROR),
             'record_version' => 1,
             'created_at' => now(),
             'updated_at' => now(),

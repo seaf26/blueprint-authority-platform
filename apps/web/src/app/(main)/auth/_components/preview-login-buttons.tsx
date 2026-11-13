@@ -15,6 +15,7 @@ type PreviewLoginCopy = Record<PreviewLoginRole, string> & {
 const PREVIEW_DESTINATIONS: Record<PreviewLoginRole, string> = {
   owner: "/dashboard/projects",
   "design-consultant": "/dashboard/projects",
+  "design-project-director": "/dashboard/projects",
   "design-document-controller": "/dashboard/projects",
   "design-owner-reviewer": "/dashboard/projects",
   "design-owner-ceo": "/dashboard/projects",

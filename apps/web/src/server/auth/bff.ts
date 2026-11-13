@@ -115,6 +115,8 @@ import {
   loadProjectDesignComment,
   loadProjectDesignComments,
   loadProjectDesignDependencies,
+  loadDesignDependencyResponsibles,
+  recordDesignDependency as recordDesignDependencyCommand,
   closeDesignDependency as closeDesignDependencyCommand,
   loadProjectDesignDrawingRevisions,
   loadProjectDesignCeoDecisionQueue,
@@ -651,6 +653,65 @@ export async function projectDesignDependencies(handle: string, projectId: strin
     },
     projectId,
   );
+}
+
+export async function projectDesignDependencyResponsibles(
+  handle: string,
+  input: { projectId: string; upstreamDiscipline: string; blockedDiscipline: string },
+) {
+  return loadDesignDependencyResponsibles(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestResponsibles: (accessToken, request) => {
+      const query = new URLSearchParams({
+        upstream_discipline: request.upstreamDiscipline,
+        blocked_discipline: request.blockedDiscipline,
+      });
+      const url = projectDesignPath(request.projectId, `dependencies/eligible-responsibles?${query.toString()}`);
+      return fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      });
+    },
+  }, input);
+}
+
+export async function recordProjectDesignDependency(
+  handle: string,
+  input: {
+    projectId: string;
+    commandId: string;
+    upstreamDiscipline: string;
+    blockedDiscipline: string;
+    reason: string;
+    responsibleCustomerAccountId: string;
+  },
+) {
+  return recordDesignDependencyCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestRecord: (accessToken, command) => fetch(projectDesignPath(command.projectId, "dependencies"), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        command_id: command.commandId,
+        upstream_discipline: command.upstreamDiscipline,
+        blocked_discipline: command.blockedDiscipline,
+        reason: command.reason,
+        responsible_customer_account_id: command.responsibleCustomerAccountId,
+      }),
+    }),
+  }, input);
 }
 
 export async function closeProjectDesignDependency(

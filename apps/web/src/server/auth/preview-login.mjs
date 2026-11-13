@@ -1,6 +1,7 @@
 // TEMPORARY: Remove this local-only preview sign-in path when development previews end.
 const PREVIEW_LOGIN_EMAILS = Object.freeze({
   "design-consultant": "preview.design-consultant@example.test",
+  "design-project-director": "preview.design-project-director@example.test",
   "design-document-controller": "preview.design-document-controller@example.test",
   "design-owner-reviewer": "preview.design-owner-reviewer@example.test",
   "design-owner-ceo": "preview.design-owner-ceo@example.test",
