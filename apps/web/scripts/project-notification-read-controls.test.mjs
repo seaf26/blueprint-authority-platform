@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validatedTenderAddendumNotificationTarget, validatedTenderClarificationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
+import { validatedTenderAddendumNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -65,6 +65,22 @@ test("Tender addendum open targets require the exact event, UUIDs, and fixed doc
   assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? item\.targetPath/);
 });
 
+test("Tender prequalification notices open only the exact workspace path", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const targetPath = "/dashboard/tenders/00000000-0000-0000-0000-000000000003/prequalification";
+  const item = { id: notificationId, code: "tender-prequalification-decision-recorded", targetPath };
+
+  assert.equal(validatedTenderPrequalificationNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedTenderPrequalificationNotificationTarget({ ...item, targetPath: `${targetPath}?next=/dashboard/site` }, projectId, notificationId), null);
+  assert.equal(validatedTenderPrequalificationNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/prequalification" }, projectId, notificationId), null);
+  assert.equal(validatedTenderPrequalificationNotificationTarget({ ...item, code: "tender-addendum-issued" }, projectId, notificationId), null);
+  assert.equal(validatedTenderPrequalificationNotificationTarget({ ...item, id: "not-a-uuid" }, projectId, notificationId), null);
+  const bffSource = await readFile(bff, "utf8");
+  assert.match(bffSource, /validatedTenderPrequalificationNotificationTarget\(item, projectId, notificationId\)/);
+  assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? tenderPrequalificationTargetPath/);
+});
+
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {
   const [panelSource, bffSource, dashboardDataSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(bff, "utf8"), readFile(dashboardData, "utf8"), readFile(locale, "utf8")]);
   assert.match(panelSource, /X-CSRF-Token/);
@@ -88,6 +104,7 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(dashboardDataSource, /tender-bid-deadline-extended/);
   assert.match(dashboardDataSource, /tender-addendum-issued/);
   assert.match(dashboardDataSource, /tender-clarification-answered/);
+  assert.match(dashboardDataSource, /tender-prequalification-decision-recorded/);
   assert.match(bffSource, /design-comment-assigned/);
   assert.match(bffSource, /design-comment-ready-for-review/);
   assert.match(bffSource, /design-comment-returned/);
@@ -111,6 +128,8 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(localeSource, /tenderAddendumIssuedNotice: "صدر ملحق جديد للمناقصة\. راجعه وأكّد استلام الإصدار المحدد\."/);
   assert.match(localeSource, /tenderClarificationAnsweredNotice: "Your Tender clarification received a response\. Review the response in your documents workspace\."/);
   assert.match(localeSource, /tenderClarificationAnsweredNotice: "تم الرد على استفسارك بشأن المناقصة\. راجع الرد في مساحة مستنداتك\."/);
+  assert.match(localeSource, /tenderPrequalificationDecisionNotice: "The Owner recorded a prequalification decision\./);
+  assert.match(localeSource, /tenderPrequalificationDecisionNotice: "سجّل المالك قرارًا بشأن التأهيل المسبق\./);
   assert.match(localeSource, /notificationReadFailed:/);
 });
 
@@ -149,6 +168,7 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(panelSource, /tender-bid-deadline-extended/);
   assert.match(panelSource, /tender-addendum-issued/);
   assert.match(panelSource, /tender-clarification-answered/);
+  assert.match(panelSource, /tender-prequalification-decision-recorded/);
   assert.match(panelSource, /allowedCodes/);
   assert.match(tenderStatusSource, /projectNotifications\(handle, workspace\.projectId\)/);
   assert.match(tenderStatusSource, /allowedCodes=\{TENDER_NOTICE_CODES\}/);
@@ -159,6 +179,7 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(contractSource, /code: \{ const: tender-bid-deadline-extended \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/status\$'/);
   assert.match(contractSource, /code: \{ const: tender-addendum-issued \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/documents\$'/);
   assert.match(contractSource, /code: \{ const: tender-clarification-answered \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/documents#clarification-\[0-9a-f-\]\{36\}\$'/);
+  assert.match(contractSource, /code: \{ const: tender-prequalification-decision-recorded \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/prequalification\$'/);
   assert.match(panelSource, /paymentQuantityReviewedNotice/);
   assert.match(panelSource, /payments#ipc-claim-/);
   assert.match(programmePanelSource, /new EventSource\(`/);
@@ -202,6 +223,7 @@ test("project notification category preferences are local, scoped, bilingual, an
     ["tender-bid-deadline-extended", "Tender"],
     ["tender-addendum-issued", "Tender"],
     ["tender-clarification-answered", "Tender"],
+    ["tender-prequalification-decision-recorded", "Tender"],
   ]) assert.match(panelSource, new RegExp(`"${code}": "${category}"`));
   assert.match(panelSource, /blueprint:project-notifications:v1:\$\{projectId\}/);
   assert.match(panelSource, /localStorage\.getItem\(notificationPreferencesKey\(projectId\)\)/);

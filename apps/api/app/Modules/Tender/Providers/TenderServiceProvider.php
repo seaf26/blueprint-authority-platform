@@ -34,6 +34,7 @@ use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
 use App\Modules\Tender\Services\TenderDeadlineExtensionNoticeResolver;
 use App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver;
 use App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver;
+use App\Modules\Tender\Services\TenderPrequalificationDecisionNoticeResolver;
 use Illuminate\Support\ServiceProvider;
 
 final class TenderServiceProvider extends ServiceProvider
@@ -43,6 +44,7 @@ final class TenderServiceProvider extends ServiceProvider
         $this->app->tag(TenderDeadlineExtensionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(TenderAddendumIssueNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(TenderClarificationAnswerNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(TenderPrequalificationDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(TenderPackageRepository::class, EloquentTenderPackageRepository::class);
         $this->app->bind(TenderOpeningRepository::class, EloquentTenderOpeningRepository::class);
         $this->app->bind(TenderAddendumRepository::class, EloquentTenderAddendumRepository::class);

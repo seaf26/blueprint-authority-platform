@@ -14,7 +14,7 @@ import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project
 import { DeadlineExtensionForm } from "./deadline-extension-form";
 
 type Locale = "en" | "ar";
-const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended"] as const;
+const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended", "tender-prequalification-decision-recorded"] as const;
 
 function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(value);
@@ -138,7 +138,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             locale={locale}
             timeZone={timeZone}
             status={notifications?.status === "ready" ? "ready" : notifications?.status === "inaccessible" ? "inaccessible" : "unavailable"}
-            initialItems={notifications?.status === "ready" ? notifications.items.filter((item) => item.code === "tender-bid-deadline-extended") : []}
+            initialItems={notifications?.status === "ready" ? notifications.items.filter((item) => TENDER_NOTICE_CODES.includes(item.code as (typeof TENDER_NOTICE_CODES)[number])) : []}
             allowedCodes={TENDER_NOTICE_CODES}
             copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
           />

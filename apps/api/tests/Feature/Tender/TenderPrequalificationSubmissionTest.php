@@ -7,6 +7,8 @@ use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -458,6 +460,10 @@ final class TenderPrequalificationSubmissionTest extends TestCase
 
     public function test_evaluator_records_pass_fail_against_the_exact_published_package_requirements_version(): void
     {
+        $emptyInbox = app(ProjectNotifications::class)->list($this->contractor, self::PROJECT_ID);
+        self::assertSame('ready', $emptyInbox['status']);
+        self::assertSame([], $emptyInbox['items']);
+
         $attemptId = '8c000000-0000-0000-0000-000000000090';
         $evidenceRef = ['recordType' => 'controlled.file-version', 'recordId' => self::FILE_IDS[0], 'businessVersion' => 3];
         DB::table('tender_prequalification_attempts')->insert([
@@ -520,6 +526,33 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             'evidenceKind' => self::EVIDENCE_KINDS[0],
             'reference' => $evidenceRef,
         ]], json_decode((string) $decision->evidence_refs, true, 512, JSON_THROW_ON_ERROR));
+
+        $eventId = (string) $firstEvaluation->json('data.event_id');
+        $this->assertDatabaseHas('project_notifications', [
+            'project_id' => self::PROJECT_ID,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'source_type' => 'tender.prequalification.decision',
+            'source_record_id' => $decision->id,
+            'source_business_version' => 1,
+            'source_event_id' => $eventId,
+        ]);
+        $inbox = app(ProjectNotifications::class)->list($this->contractor, self::PROJECT_ID);
+        self::assertSame('ready', $inbox['status']);
+        self::assertContains([
+            'id' => DB::table('project_notifications')->where('source_event_id', $eventId)->value('id'),
+            'code' => 'tender-prequalification-decision-recorded',
+            'targetPath' => '/dashboard/tenders/'.self::TENDER_ID.'/prequalification',
+            'readAt' => null,
+            'occurredAt' => DB::table('project_notifications')->where('source_event_id', $eventId)->value('occurred_at'),
+        ], $inbox['items']);
+        self::assertArrayNotHasKey('reason', $inbox['items'][0]);
+        self::assertFalse(app(CurrentCustomerAuthority::class)->canReadProject($this->contractor, self::PROJECT_ID));
+
+        ScopedAccessGrant::query()->whereKey('97000000-0000-0000-0000-000000000002')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->list($this->contractor, self::PROJECT_ID)['status']);
     }
 
     public function test_evaluation_denies_if_owner_login_identity_disappears_inside_transaction(): void

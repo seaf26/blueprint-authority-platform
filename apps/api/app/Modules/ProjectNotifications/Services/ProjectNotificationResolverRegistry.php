@@ -3,6 +3,7 @@
 namespace App\Modules\ProjectNotifications\Services;
 
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationInboxAccessResolver;
 
 final readonly class ProjectNotificationResolverRegistry
 {
@@ -18,5 +19,17 @@ final readonly class ProjectNotificationResolverRegistry
         }
 
         return null;
+    }
+
+    public function canReadInbox(string $projectId, string $recipientAccountId): bool
+    {
+        foreach ($this->resolvers as $resolver) {
+            if ($resolver instanceof ProjectNotificationInboxAccessResolver
+                && $resolver->canReadInbox($projectId, $recipientAccountId)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -257,6 +257,12 @@ Use synthetic data only. Test allowed and denied scope paths, versions, transact
 
 ## Current coding checkpoint — 2026-11-14
 
+### Follow-up — PL-16/T-02 Tender prequalification notices
+
+- Added an event-bound, transactional in-app notice to the exact registered Contractor representative after an Owner qualification decision. The source resolver rechecks the published Tender version, decision/outbox event, registered representative, active account, and current tender-scoped submission grant. The projection includes only fixed code/path and timestamps; it never exposes decision reason or evidence.
+- Extended ProjectNotifications access narrowly: without general `project.read`, a current registered Tender representative with the current `tender.prequalification.submit` grant can list/stream an empty or populated inbox. Each listed notice still resolves against its own current source/authority; open/read and read-all revalidate each notice.
+- Added bilingual status-page copy, strict list/SSE/BFF open-target validation, OpenAPI/type updates, and API/Web regression sources. Full verification remains deferred to the coordinated bulk pass. PL-16/T-02/W-05 remain open; `tmp/` is untouched.
+
 - **Static-analysis remediation:** on `dev` at base `efd7294`, corrected PHPStan findings in Contract completion, Design drawing submission/revision, Project Notifications, Site notification materialization, and Tender alternative projections. The Design submission now persists the exact approved-concept link through `DesignConceptApprovalRepository`; notification listing is explicitly impure because authorization may change between SSE polls; Tender's current business-version lookup uses an explicit alias. Also corrected narrow PHPDoc/guard findings and removed unsupported `aria-label` attributes from three semantic `<time>` elements while retaining readable dates and screen-reader context.
 - **Checks:** `composer analyse` passed with 0 errors; full web Biome lint passed at error severity; `npm run typecheck` passed; Pint `--test` passed for the 16 touched PHP files; `git diff --check` passed. No lifecycle/API tests, contract validation, production build, or browser walkthrough were run in this checkpoint; retain them for the coordinated bulk verification after coding.
 - **Independent review:** the separate read-only review found no issues in this diff. The review confirmed Design exact-version transaction linkage, revocation-aware notification polling, preserved Contract authorization, Tender lookup semantics, and the accessible date context.

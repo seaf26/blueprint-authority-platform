@@ -6094,9 +6094,14 @@ function parseProjectNotificationsResponse(body, projectId) {
       : null;
     const tenderClarificationTarget = item?.code === "tender-clarification-answered"
       && tenderClarificationTargetParts?.[0] === item.targetPath;
+    const tenderPrequalificationTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/prequalification$/i)
+      : null;
+    const tenderPrequalificationTarget = item?.code === "tender-prequalification-decision-recorded"
+      && tenderPrequalificationTargetParts?.[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget && !tenderPrequalificationTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;
@@ -6126,6 +6131,18 @@ export function validatedTenderAddendumNotificationTarget(item, projectId, notif
   ) return null;
 
   const match = item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/documents$/i);
+  return match?.[0] === item.targetPath ? item.targetPath : null;
+}
+
+export function validatedTenderPrequalificationNotificationTarget(item, projectId, notificationId) {
+  if (
+    typeof projectId !== "string" || !UUID_PATTERN.test(projectId) ||
+    typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
+    !item || typeof item !== "object" || item.id !== notificationId || item.code !== "tender-prequalification-decision-recorded" ||
+    typeof item.targetPath !== "string"
+  ) return null;
+
+  const match = item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/prequalification$/i);
   return match?.[0] === item.targetPath ? item.targetPath : null;
 }
 

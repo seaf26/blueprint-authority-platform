@@ -68,11 +68,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
     public function list(User $user, string $projectId): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null || ! $this->authority->canReadProject($user, $projectId)) {
-            return ['status' => 'inaccessible', 'items' => []];
-        }
-        $currentAccount = $this->authority->customerAccountFor($user);
-        if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+        if ($account === null || ! $this->canReadProjectOrAuthorizedInbox($user, $account, $projectId)) {
             return ['status' => 'inaccessible', 'items' => []];
         }
 
@@ -201,7 +197,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
             if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
                 return ['status' => 'inaccessible'];
             }
-            if (! $this->authority->canReadProject($user, $projectId)) {
+            if (! $this->canReadProjectOrAuthorizedInbox($user, $current, $projectId)) {
                 return ['status' => 'inaccessible'];
             }
 
@@ -270,5 +266,37 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
         }
 
         return $resolver->resolve($projectId, $sourceId, $businessVersion, $recipientAccountId);
+    }
+
+    private function canReadProjectOrAuthorizedInbox(User $user, object $account, string $projectId): bool
+    {
+        $current = $this->authority->customerAccountFor($user);
+        if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+            return false;
+        }
+        if ($this->authority->canReadProject($user, $projectId)) {
+            return true;
+        }
+        if ($this->resolvers->canReadInbox($projectId, $account->id)) {
+            return true;
+        }
+
+        foreach (DB::table('project_notifications')->where('project_id', $projectId)
+            ->where('recipient_customer_account_id', $account->id)
+            ->orderByDesc('occurred_at')->orderByDesc('id')->cursor() as $row) {
+            $resolver = $this->resolvers->forSource($row->source_type);
+            if ($resolver !== null && $this->resolveSource(
+                $resolver,
+                $projectId,
+                $row->source_record_id,
+                (int) $row->source_business_version,
+                $account->id,
+                $row->source_event_id,
+            ) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

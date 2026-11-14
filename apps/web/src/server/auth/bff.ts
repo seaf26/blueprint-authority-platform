@@ -127,6 +127,7 @@ import {
   loadProjectNotifications,
   validatedTenderAddendumNotificationTarget,
   validatedTenderClarificationNotificationTarget,
+  validatedTenderPrequalificationNotificationTarget,
   openProjectNotificationStream,
   loadProjectDesignTenderReadiness,
   loadProjectDesignConceptGate,
@@ -3114,10 +3115,11 @@ export async function openProjectNotification(handle: string, projectId: string,
     && paymentTargetParts[0] === item.targetPath;
   const tenderClarificationTargetPath = validatedTenderClarificationNotificationTarget(item, projectId, notificationId);
   const tenderAddendumTargetPath = validatedTenderAddendumNotificationTarget(item, projectId, notificationId);
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null)) {
+  const tenderPrequalificationTargetPath = validatedTenderPrequalificationNotificationTarget(item, projectId, notificationId);
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderPrequalificationTargetPath === null)) {
     return { status: "unavailable" as const };
   }
-  return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? item.targetPath as string } };
+  return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? tenderPrequalificationTargetPath ?? item.targetPath as string } };
 }
 
 export async function projectDesignComments(

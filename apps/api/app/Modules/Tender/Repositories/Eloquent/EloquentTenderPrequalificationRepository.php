@@ -282,6 +282,7 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'registration.record_version as registration_record_version',
                 'registration.business_version as registration_business_version',
                 'registration.state as registration_state',
+                'registration.representative_customer_account_id',
             ]);
 
         return $row === null ? null : (array) $row;

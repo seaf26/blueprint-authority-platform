@@ -1,5 +1,12 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-14 — PL-16/T-02 bidder decision notice
+
+- **Brief:** Notify the registered Contractor representative after the Owner records a prequalification outcome. Base: `dev` at `d9f8c0d`. Preserve `tmp/`; keep decision reasons, evidence, scores, competitor data, and financial data out of notice payloads.
+- **Owned files:** Tender evaluation service/repository/provider and event resolver; ProjectNotifications inbox access; Tender status notification panel and bilingual copy; BFF response/type/open-target validators; ProjectNotifications OpenAPI; API/Web regression sources; [spec 326](../../specs/326-tender-prequalification-decision-notices/spec.md); this plan and repository checkpoint.
+- **Implemented:** the decision command records an event-bound notice transactionally for the exact registration representative. The resolver verifies the committed outbox source, current published package, registration and account, and current scoped Contractor grant. The bidder can list/stream an empty or populated notification inbox without general `project.read` only while its registered Tender representative and scoped grant remain current; each listed item still passes its source resolver. The English/Arabic status view links to the qualification workspace and emits only fixed notification text. The same-origin open action validates the exact Tender qualification destination.
+- **Verification:** regression sources added; tests, lint, static analysis, OpenAPI/route validation, build, DB, and browser walkthrough remain deferred to the coordinated bulk pass. PL-16, T-02, and W-05 remain open.
+
 ## Coding checkpoint — 2026-11-14 — W-05 account password change
 
 - **Brief:** reconcile the requested Account password-change UI with the existing Identity API contract. Base: `dev` at `4a36668`. Preserve `tmp/`; do not change API semantics or add broader profile/identity behavior.
