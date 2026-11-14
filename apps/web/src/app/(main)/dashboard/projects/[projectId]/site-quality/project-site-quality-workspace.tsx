@@ -103,6 +103,17 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
     target.scrollIntoView({ block: "start" });
   }, [report]);
   const formatDate = (value: string | null) => value ? formatProjectDateTime(value, locale, timeZone) : copy.slaUnconfigured;
+  const formatOpenNcrAge = (value: string) => {
+    const issuedAt = new Date(value).getTime();
+    const elapsedSeconds = (Date.now() - issuedAt) / 1000;
+    if (!Number.isFinite(issuedAt) || elapsedSeconds < 0) return null;
+
+    const unit = elapsedSeconds < 60 ? "second" : elapsedSeconds < 3600 ? "minute" : elapsedSeconds < 86400 ? "hour" : "day";
+    const divisor = unit === "second" ? 1 : unit === "minute" ? 60 : unit === "hour" ? 3600 : 86400;
+    const amount = unit === "second" ? Math.floor(elapsedSeconds) : Math.floor(elapsedSeconds / divisor);
+    const age = new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { numeric: "auto" }).format(-amount, unit);
+    return <> · <time dateTime={value} aria-label={`${copy.issued}: ${formatDate(value)} · ${age}`}>{age}</time></>;
+  };
   const number = (value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 }).format(value);
   const statusLabel = (value: Inspection["slaOutcome"]) => ({
     "on-time": copy.slaOnTime, overdue: copy.slaOverdueStatus, pending: copy.slaPending, unconfigured: copy.slaUnconfigured,
@@ -371,7 +382,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
           <CardHeader><CardTitle>{copy.ncrRecordsTitle}</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {report.openNcrs.length ? report.openNcrs.map((item) => <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3" key={item.ref.recordId}>
-              <div className="space-y-1"><p className="text-sm font-medium">{copy.ncrSeverity}: <bdi dir="auto">{item.severity ?? copy.severityUnassigned}</bdi></p><p className="text-muted-foreground text-xs">{copy.issued}: {formatDate(item.issuedAt)}</p></div>
+              <div className="space-y-1"><p className="text-sm font-medium">{copy.ncrSeverity}: <bdi dir="auto">{item.severity ?? copy.severityUnassigned}</bdi></p><p className="text-muted-foreground text-xs">{copy.issued}: <time dateTime={item.issuedAt}>{formatDate(item.issuedAt)}</time>{formatOpenNcrAge(item.issuedAt)}</p></div>
               <Button asChild size="sm" variant="outline"><Link href={ncrHref(item)}>{copy.openRecord}</Link></Button>
             </div>) : <p className="text-muted-foreground text-sm">{copy.noNcrs}</p>}
           </CardContent>

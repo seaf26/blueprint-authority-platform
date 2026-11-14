@@ -62,6 +62,10 @@ test("project Site quality report is private, project scoped, and keeps SLA sepa
   assert.match(workspace, /href=\{inspectionHref\(item\)\}/);
   assert.match(workspace, /report\.openNcrs\.filter\(\(item\) => \(item\.severity \?\? "unassigned"\) === severity\)/);
   assert.match(workspace, /href=\{ncrHref\(item\)\}/);
+  assert.match(workspace, /Intl\.RelativeTimeFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
+  assert.match(workspace, /copy\.issued}: <time dateTime=\{item\.issuedAt\}/);
+  assert.match(workspace, /formatOpenNcrAge\(item\.issuedAt\)/);
+  assert.match(workspace, /Number\.isFinite\(issuedAt\) \|\| elapsedSeconds < 0\) return null/);
   assert.match(workspace, /item\.source === "manual"[\s\S]*?&section=review#site-ncr-\$\{encodeURIComponent\(item\.ref\.recordId\)\}/);
   assert.match(workspace, /<details/);
   assert.match(workspace, /report\.counts\.gradeD/);

@@ -2652,3 +2652,10 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Regression source:** extended `apps/web/scripts/design-ceo-decision-queue.test.mjs` to assert use of Arabic/English relative-time formatting and the immutable sign-off timestamp.
 - **Verification:** executable checks remain deferred to the coordinated Web/Design bulk pass; the API PHPUnit suite is concurrently active and was not restarted. D-06/W-05 remain open pending bulk verification, independent review, and owner acceptance.
 - **Follow-up:** the Design overview also shows a relative age for open coordination dependencies, alongside the exact recorded timestamp. Closed dependencies retain their historical timestamp without being labeled as active blockers. The deferred Design dependency regression source now covers locale-aware age formatting and the open-only condition; checks remain in the same bulk pass.
+
+## Coding checkpoint — 2026-11-14 — E-07 open NCR ageing
+
+- **Brief:** improve the scoped Site quality dashboard's open NCR view using the existing immutable issue timestamp. Keep NCR age separate from Consultant inspection response SLA, severity, grade, and payment eligibility.
+- **Implemented:** open NCR rows now show a project-locale date plus relative age in English or Arabic. Invalid or future issue timestamps do not receive a fabricated elapsed duration. Exact record links, severities, report periods, and all grade/SLA counts are unchanged.
+- **Regression source:** extended `apps/web/scripts/site-quality-dashboard.test.mjs` to preserve localized relative-time formatting and invalid/future timestamp handling.
+- **Verification:** executable checks remain deferred to the agreed bulk pass. E-07/W-05 remain open pending verification, independent review, and owner acceptance.
