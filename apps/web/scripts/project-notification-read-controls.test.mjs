@@ -241,6 +241,7 @@ test("project notification category preferences are local, scoped, bilingual, an
     ["tender-addendum-issued", "Tender"],
     ["tender-clarification-answered", "Tender"],
     ["tender-prequalification-decision-recorded", "Tender"],
+    ["tender-evaluation-committee-assigned", "Tender"],
   ]) assert.match(panelSource, new RegExp(`"${code}": "${category}"`));
   assert.match(panelSource, /blueprint:project-notifications:v1:\$\{projectId\}/);
   assert.match(panelSource, /localStorage\.getItem\(notificationPreferencesKey\(projectId\)\)/);

@@ -257,6 +257,14 @@ Use synthetic data only. Test allowed and denied scope paths, versions, transact
 
 ## Current coding checkpoint — 2026-11-14
 
+### PL-16/W-01 Tender notification category acceptance alignment
+
+- **Brief:** align category-control acceptance coverage with Tender notices added in specs 326/327. Base `caaeaf7` on `dev`; preserve `tmp/`.
+- **Owned files:** `apps/web/scripts/project-notification-read-controls.test.mjs`, spec 321, full-completion plan, this checkpoint.
+- **Change:** pinned `tender-evaluation-committee-assigned` to the existing Tender category regression and updated spec 321 to include both the already-supported prequalification-decision and committee-assignment codes. No app behavior, API, authorization, or delivery changed.
+- **Verification:** tests, lint, typecheck, build, contract checks, and browser walkthrough remain deferred to the coordinated bulk pass; run `git diff --check` before checkpoint review.
+- **Next dependency:** independent source review, then push the coherent documentation/regression checkpoint to `github/dev`.
+
 ### Follow-up — PL-16/T-02 Tender prequalification notices
 
 - Added an event-bound, transactional in-app notice to the exact registered Contractor representative after an Owner qualification decision. The source resolver rechecks the published Tender version, decision/outbox event, registered representative, active account, and current tender-scoped submission grant. The projection includes only fixed code/path and timestamps; it never exposes decision reason or evidence.
