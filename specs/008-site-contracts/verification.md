@@ -63,7 +63,7 @@
 - English and Arabic strings use the dashboard locale dictionaries. No API contract, authorization rule, or protected route changed.
 - `node --test scripts/site-evidence-preview.test.mjs` — 4 passed. Changed-file Biome, `npm run typecheck`, `npm run build`, and `git diff --check` passed.
 - A fresh independent verification worker reviewed the diff and focused checks; PASS with no confirmed issues or fixes. No authenticated runtime/browser walkthrough was performed.
-- Seaf review and aggregate Site acceptance remain open. Existing Grade C/D decision evidence remains ID-only because this slice found no protected download route for those decision-photo pins. No story is marked Done.
+- Source status (2026-11-14): Grade D Contractor response history renders each response's evidence FileVersion IDs through the existing bounded `SiteEvidencePreview` and the exact protected Contract/NCR/response/FileVersion BFF route. The route and UI source are present; runtime behavior and historical-record walkthroughs remain unverified. Historical evidence stays protected by current Contract, NCR, response, FileVersion, and actor-scope checks. Grade D redo/closure policy and linked-redo acceptance remain open; no payment eligibility or hold policy is inferred. No story is marked Done.
 
 ## 2026-10-28 Site records coverage refresh (local; owner review pending)
 
