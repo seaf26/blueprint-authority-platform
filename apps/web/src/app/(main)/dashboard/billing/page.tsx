@@ -2,9 +2,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatBillingNumber } from "@/lib/billing-format.mjs";
 import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocaleCopy } from "@/lib/i18n/dashboard-locale";
 import { companySubscription, SESSION_COOKIE } from "@/server/auth/bff";
 
@@ -35,6 +37,42 @@ function stateLabel(state: string, labels: Record<string, string>) {
 function dateMessage(message: string, date: string) {
   const [before, after = ""] = message.split("{date}");
   return <>{before}<bdi dir="auto">{date}</bdi>{after}</>;
+}
+
+function entitlementValue(
+  value: unknown,
+  locale: "en" | "ar",
+  labels: { yes: string; no: string; notSet: string; emptyArray: string; emptyObject: string },
+): ReactNode {
+  if (value === null) return <span className="text-muted-foreground">{labels.notSet}</span>;
+  if (typeof value === "boolean") return labels[value ? "yes" : "no"];
+  if (typeof value === "number") {
+    return <bdi dir="auto">{formatBillingNumber(value, locale)}</bdi>;
+  }
+  if (typeof value === "string") return <bdi dir="auto">{value}</bdi>;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span className="text-muted-foreground">{labels.emptyArray}</span>;
+    return (
+      <ul className="list-inside list-disc space-y-1 text-end">
+        {value.map((item, index) => <li key={index}>{entitlementValue(item, locale, labels)}</li>)}
+      </ul>
+    );
+  }
+  if (typeof value === "object") {
+    const entries = Object.entries(value);
+    if (entries.length === 0) return <span className="text-muted-foreground">{labels.emptyObject}</span>;
+    return (
+      <dl className="grid gap-2">
+        {entries.map(([name, item]) => (
+          <div className="grid gap-1 sm:grid-cols-[minmax(8rem,1fr)_2fr]" key={name}>
+            <dt className="text-muted-foreground text-start"><bdi dir="auto">{name}</bdi></dt>
+            <dd className="text-end">{entitlementValue(item, locale, labels)}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return <span className="text-muted-foreground">{labels.notSet}</span>;
 }
 
 function intervalLabel(
@@ -73,6 +111,7 @@ export default async function Page() {
   const unavailable = unavailableCopy(result.status, copy);
   const localeIntervalUnits = copy.intervalUnits as Record<string, { one: string; two?: string; other: string }>;
   const statusLabels = copy.states as Record<string, string>;
+  const entitlementLabels = copy.entitlementValues;
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -155,9 +194,9 @@ export default async function Page() {
                   <p className="text-muted-foreground mb-2">{copy.planTerms}</p>
                   <dl className="grid gap-2">
                     {Object.entries(result.subscription.acceptedPlan.entitlements).map(([name, value]) => (
-                      <div className="flex justify-between gap-4" key={name}>
+                      <div className="grid gap-1 sm:grid-cols-[minmax(8rem,1fr)_2fr]" key={name}>
                         <dt className="text-muted-foreground"><bdi dir="auto">{name}</bdi></dt>
-                        <dd className="text-end"><bdi dir="auto">{typeof value === "string" ? value : JSON.stringify(value)}</bdi></dd>
+                        <dd className="text-end">{entitlementValue(value, locale, entitlementLabels)}</dd>
                       </div>
                     ))}
                   </dl>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { formatBillingNumber } from "../src/lib/billing-format.mjs";
 
 const page = new URL("../src/app/(main)/dashboard/billing/page.tsx", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
@@ -8,7 +9,8 @@ const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 test("Company Billing copy covers English and Arabic with matching interval and status values", async () => {
   const source = await readFile(locale, "utf8");
   const keys = [
-    "title", "description", "acceptedVersion", "subscriptionState", "price", "minorUnits", "interval",
+    "title", "description", "acceptedVersion", "subscriptionState", "price", "minorUnits", "entitlementValues",
+    "yes", "no", "notSet", "emptyArray", "emptyObject", "interval",
     "intervalUnits", "accepted", "planTerms", "currentPeriod", "periodDescription", "noPeriod",
     "operationalAccess", "accessStates", "accessAllowed", "accessRecovery", "accessUnavailable", "accessScopeNote", "readOnly",
     "states", "deniedTitle", "deniedDescription", "inaccessibleTitle", "inaccessibleDescription",
@@ -60,7 +62,20 @@ test("Company Billing page follows locale, preserves the existing read-only API 
   assert.match(source, /result\.subscription\.mutationAccess\.allowsContractSiteMutation/);
   assert.match(source, /result\.subscription\.mutationAccess\.status === "grace"/);
   assert.match(source, /dateLabel\(result\.subscription\.mutationAccess\.accessUntil, locale\)/);
+  assert.match(source, /function entitlementValue\(/);
+  assert.match(source, /formatBillingNumber\(value, locale\)/);
+  assert.match(source, /labels\.emptyArray/);
+  assert.match(source, /labels\.emptyObject/);
+  assert.match(source, /entitlementValue\(value, locale, entitlementLabels\)/);
+  assert.doesNotMatch(source, /JSON\.stringify\(value\)/);
   assert.match(source, /<bdi dir="auto">/);
   assert.match(source, /copy\.readOnly/);
   assert.doesNotMatch(source, /checkout\(|createCheckout|paymentProvider/);
+});
+
+test("billing number formatting preserves fractional values and uses scientific notation below display precision", () => {
+  assert.equal(formatBillingNumber(12.3456789, "en"), "12.3456789");
+  assert.equal(formatBillingNumber(1e-21, "en"), "0.000000000000000000001");
+  assert.match(formatBillingNumber(12.3456789, "ar"), /١٢/);
+  assert.match(formatBillingNumber(Number.MIN_VALUE, "en"), /E-324/i);
 });

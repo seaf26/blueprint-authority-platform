@@ -201,6 +201,12 @@ function parseCompanySubscriptionResponse(body) {
   const mutationAccess = item?.mutation_access;
   const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
   const validRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const validEntitlementValue = (value) => {
+    if (typeof value === "number") return Number.isFinite(value);
+    if (Array.isArray(value)) return value.every(validEntitlementValue);
+    if (validRecord(value)) return Object.values(value).every(validEntitlementValue);
+    return value === null || typeof value === "string" || typeof value === "boolean";
+  };
   const mutationAccessAllowed = mutationAccess && ["active", "grace"].includes(mutationAccess.status);
   const validMutationAccess =
     validRecord(mutationAccess) &&
@@ -234,6 +240,7 @@ function parseCompanySubscriptionResponse(body) {
     typeof plan.interval_unit !== "string" ||
     plan.interval_unit.trim().length === 0 ||
     !validRecord(plan.entitlements) ||
+    !validEntitlementValue(plan.entitlements) ||
     !validDateTime(plan.accepted_at) ||
     !(
       period === null ||

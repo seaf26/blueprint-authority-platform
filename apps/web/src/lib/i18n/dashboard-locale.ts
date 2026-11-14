@@ -62,6 +62,7 @@ export const dashboardMessages = {
       subscriptionState: "Subscription status",
       price: "Price",
       minorUnits: "minor units",
+      entitlementValues: { yes: "Yes", no: "No", notSet: "Not specified", emptyArray: "None", emptyObject: "No entries" },
       interval: "Billing interval",
       intervalUnits: {
         day: { one: "day", other: "days" },
@@ -4137,6 +4138,7 @@ export const dashboardMessages = {
       subscriptionState: "حالة الاشتراك",
       price: "السعر",
       minorUnits: "وحدة نقدية صغرى",
+      entitlementValues: { yes: "نعم", no: "لا", notSet: "غير محدد", emptyArray: "لا توجد عناصر", emptyObject: "لا توجد حقول" },
       interval: "دورة الفوترة",
       intervalUnits: {
         day: { one: "يوم", two: "يومان", other: "أيام" },

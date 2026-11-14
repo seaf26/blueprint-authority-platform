@@ -2994,7 +2994,16 @@ test("loads only the current company's accepted plan and current period through 
             currency: "EGP",
             interval_count: 1,
             interval_unit: "month",
-            entitlements: { projects: 10 },
+            entitlements: {
+              projects: 10,
+              fractionalLimit: 12.3456789,
+              tinyLimit: 1e-21,
+              enabled: true,
+              disabled: false,
+              configuredEmptyList: [],
+              configuredEmptyObject: {},
+              unsetValue: null,
+            },
             accepted_at: "2029-01-01T00:00:00Z",
           },
           current_period: {
@@ -3013,6 +3022,16 @@ test("loads only the current company's accepted plan and current period through 
   assert.equal(result.status, "ready");
   assert.equal(result.subscription.acceptedPlan.version, 2);
   assert.equal(result.subscription.currentPeriod.state, "pending");
+  assert.deepEqual(result.subscription.acceptedPlan.entitlements, {
+    projects: 10,
+    fractionalLimit: 12.3456789,
+    tinyLimit: 1e-21,
+    enabled: true,
+    disabled: false,
+    configuredEmptyList: [],
+    configuredEmptyObject: {},
+    unsetValue: null,
+  });
   assert.deepEqual(result.subscription.mutationAccess, {
     status: "grace",
     allowsContractSiteMutation: true,
