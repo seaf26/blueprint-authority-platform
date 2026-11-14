@@ -3327,6 +3327,29 @@ test("loads only current-grant Tender evaluator entries and removes unexpected a
   assert.equal(JSON.stringify(result).includes("must-not-leak"), false);
 });
 
+test("loads technical-review Tender rows with the API's intentionally project-free projection", async () => {
+  const tenderId = "00000000-0000-0000-0000-000000000061";
+  const result = await loadMyTenderEvaluations("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestMyTenderEvaluations: async () => projectsResponse(200, {
+      data: [{
+        tender_id: tenderId,
+        package_number: "TND-2026-007",
+        package_business_version: 2,
+        initial_deadline: "2030-01-01T00:00:00Z",
+      }],
+    }),
+    now: () => Date.parse("2029-01-01T00:00:00Z"),
+  }, { requireProjectId: false });
+
+  assert.deepEqual(result, {
+    status: "ready",
+    tenders: [{ tenderId, packageNumber: "TND-2026-007", packageBusinessVersion: 2, initialDeadline: "2030-01-01T00:00:00Z" }],
+  });
+});
+
 test("loads only current-grant Tender openings through the server session and rejects malformed records", async () => {
   const result = await loadMyTenderOpenings("opaque-session", {
     getSessionCredentials: async () => session(),

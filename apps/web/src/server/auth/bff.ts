@@ -2508,7 +2508,7 @@ export async function myTenderTechnicalReviews(handle: string) {
         redirect: "error",
         headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
       }),
-  });
+  }, { requireProjectId: false });
 }
 
 export async function myTenderOpenings(handle: string) {

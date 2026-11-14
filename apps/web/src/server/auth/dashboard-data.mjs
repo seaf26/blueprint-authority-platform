@@ -750,17 +750,19 @@ function tenderPublicationPayloadIsValid(projectId, input) {
   );
 }
 
-function parseMyTenderEvaluationsResponse(body) {
+function parseMyTenderEvaluationsResponse(body, { requireProjectId = true } = {}) {
   if (!body || typeof body !== "object" || !Array.isArray(body.data)) return null;
   const items = [];
   const tenderIds = new Set();
   for (const item of body.data) {
+    const hasProjectId = typeof item?.project_id === "string" && UUID_PATTERN.test(item.project_id);
     if (
       !item ||
       typeof item !== "object" ||
       typeof item.tender_id !== "string" ||
       !UUID_PATTERN.test(item.tender_id) ||
-      !UUID_PATTERN.test(item.project_id ?? "") ||
+      (requireProjectId && !hasProjectId) ||
+      (item.project_id !== undefined && !hasProjectId) ||
       typeof item.package_number !== "string" ||
       item.package_number.trim() === "" ||
       !Number.isSafeInteger(item.package_business_version) ||
@@ -771,13 +773,14 @@ function parseMyTenderEvaluationsResponse(body) {
     )
       return null;
     tenderIds.add(item.tender_id);
-    items.push({
+    const tender = {
       tenderId: item.tender_id,
-      projectId: item.project_id,
       packageNumber: item.package_number.trim(),
       packageBusinessVersion: item.package_business_version,
       initialDeadline: item.initial_deadline,
-    });
+    };
+    if (hasProjectId) tender.projectId = item.project_id;
+    items.push(tender);
   }
   return items;
 }
@@ -2490,7 +2493,12 @@ export async function downloadOwnTenderBidDraftEvidence(sessionHandle, dependenc
     : { status: "unavailable" };
 }
 
-export async function loadMyTenderEvaluations(sessionHandle, dependencies) {
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {object} dependencies
+ * @param {{requireProjectId?:boolean}} [options]
+ */
+export async function loadMyTenderEvaluations(sessionHandle, dependencies, { requireProjectId = true } = {}) {
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
     dependencies.requestMyTenderEvaluations(token),
   );
@@ -2499,7 +2507,7 @@ export async function loadMyTenderEvaluations(sessionHandle, dependencies) {
   if (result.response.status === 403) return { status: "denied" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const items = parseMyTenderEvaluationsResponse(await result.response.json());
+    const items = parseMyTenderEvaluationsResponse(await result.response.json(), { requireProjectId });
     return items === null ? { status: "unavailable" } : { status: "ready", tenders: items };
   } catch {
     return { status: "unavailable" };

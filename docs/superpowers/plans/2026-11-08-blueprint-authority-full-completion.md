@@ -15,6 +15,10 @@ The shared notification panel already assigns Tender prequalification-decision a
 
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-14 — T-06/W-05 technical-review list contract parity
+
+The technical-review list parser now accepts the exact current API projection, which intentionally omits `project_id`; the prequalification evaluator list still requires its project ID. The technical review route no longer receives an unavailable result for valid populated lists. Added a deferred Web regression and [spec 328](../../specs/328-tender-technical-review-list-contract-parity/spec.md). No API contract or authority behavior changed; tests and broader Web checks remain in the coordinated bulk pass.
+
 ## Coding checkpoint — 2026-11-14 — PL-16/T-02 bidder decision notice
 
 - **Brief:** Notify the registered Contractor representative after the Owner records a prequalification outcome. Base: `dev` at `d9f8c0d`. Preserve `tmp/`; keep decision reasons, evidence, scores, competitor data, and financial data out of notice payloads.

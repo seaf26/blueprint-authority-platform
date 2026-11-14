@@ -257,6 +257,15 @@ Use synthetic data only. Test allowed and denied scope paths, versions, transact
 
 ## Current coding checkpoint — 2026-11-14
 
+### T-06/W-05 technical-review list API/Web parity
+
+- **Brief:** fix the nonempty committee list decoder to match the endpoint response. Base `23bfe14` on `dev`; preserve `tmp/`.
+- **Evidence:** API service and feature assertions intentionally omit `project_id`; the Web shared decoder required it and marked the valid list unavailable. The prequalification endpoint has a separate project-settings requirement and continues to require the field.
+- **Owned files:** Web dashboard-data decoder and BFF call, deferred Web regression, spec 328, full-completion plan, this checkpoint.
+- **Change:** technical-review calls decode rows without `project_id`; malformed provided values still fail closed. Prequalification calls retain the required-project-ID default.
+- **Verification:** regression source added; defer executable tests, lint, typecheck, build, browser and contract checks to the coordinated bulk pass; run `git diff --check` before independent review.
+- **Next dependency:** independent source review, then push to `github/dev`.
+
 ### PL-16/T-06 committee notice destination UI
 
 - **Brief:** render the existing committee-assignment notice in its Technical Bid Review destination. Base `d83d2dc` on `dev`; preserve `tmp/`.
