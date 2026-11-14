@@ -8,12 +8,13 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Tender\Repositories\Contracts\TenderEvaluationRepository;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ConfigureTenderEvaluation
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private TenderEvaluationRepository $evaluations) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private TenderEvaluationRepository $evaluations, private ProjectNotifications $notifications) {}
 
     /**
      * @param  array<string,mixed>  $input
@@ -77,14 +78,21 @@ final readonly class ConfigureTenderEvaluation
                 return ['status' => 'version-conflict'];
             }
 
-            return ['status' => 'created', 'data' => $this->evaluations->appendConfiguration([
+            $eventId = (string) \Illuminate\Support\Str::uuid();
+            $data = $this->evaluations->appendConfiguration([
                 'tender_id' => $tenderId, 'project_id' => $package['project_id'], 'company_id' => $package['owner_company_id'],
                 'package_version' => (int) $package['business_version'], 'version' => $version + 1, 'command_id' => $input['command_id'],
+                'event_id' => $eventId,
                 'amendment_allowed' => $input['amendment_allowed'],
                 'alternative_minimum_assessments' => $alternativeMinimum,
                 'alternative_decision_authority_account_id' => $alternativeAuthority,
                 'fingerprint' => $fingerprint, 'actor_id' => $actor->id, 'role_reference' => $roles[0],
-            ], $criteria, $committee, $approvers)];
+            ], $criteria, $committee, $approvers);
+            foreach ($committee as $member) {
+                $this->notifications->recordIfCurrent($eventId, $package['project_id'], $member['customer_account_id'], TenderEvaluationConfigurationNoticeResolver::SOURCE_TYPE, $data['id'], $version + 1);
+            }
+
+            return ['status' => 'created', 'data' => $data];
         }, 3);
     }
 

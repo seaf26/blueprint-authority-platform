@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validatedTenderAddendumNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
+import { validatedTenderAddendumNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -79,6 +79,23 @@ test("Tender prequalification notices open only the exact workspace path", async
   const bffSource = await readFile(bff, "utf8");
   assert.match(bffSource, /validatedTenderPrequalificationNotificationTarget\(item, projectId, notificationId\)/);
   assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? tenderPrequalificationTargetPath/);
+});
+
+test("Tender technical evaluation notices accept only the exact technical workspace", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const targetPath = "/dashboard/tenders/00000000-0000-0000-0000-000000000003/evaluation/technical";
+  const item = { id: notificationId, code: "tender-evaluation-committee-assigned", targetPath };
+  assert.equal(validatedTenderEvaluationNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, targetPath: `${targetPath}?next=/dashboard/site` }, projectId, notificationId), null);
+  assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/evaluation/technical" }, projectId, notificationId), null);
+  assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, code: "tender-prequalification-decision-recorded" }, projectId, notificationId), null);
+  const [bffSource, panelSource, localeSource, contractSource] = await Promise.all([readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(notificationContract, "utf8")]);
+  assert.match(bffSource, /validatedTenderEvaluationNotificationTarget\(item, projectId, notificationId\)/);
+  assert.match(panelSource, /tender-evaluation-committee-assigned/);
+  assert.match(localeSource, /tenderEvaluationCommitteeAssignedNotice:[\s\S]*?تم تكليفك بالتقييم الفني/);
+  assert.match(contractSource, /code: \{ const: tender-evaluation-committee-assigned \}[\s\S]*?evaluation\/technical/);
+  assert.match(contractSource, /tender-evaluation-committee-assigned \}[\s\S]*?\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/evaluation\/technical/);
 });
 
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {

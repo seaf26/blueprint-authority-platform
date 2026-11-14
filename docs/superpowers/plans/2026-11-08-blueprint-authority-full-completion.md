@@ -1,3 +1,10 @@
+## Coding checkpoint — 2026-11-14 — PL-16/T-06 technical evaluator assignment notice
+
+- **Brief:** persist a safe in-app notice when initial Tender evaluation configuration assigns the technical committee. Base: `dev`; preserve the existing untracked `tmp/`. No email, bid/financial disclosure, opening, award, or LOA behavior.
+- **Implemented:** the versioned Tender configuration and existing transition event now write Project Notification rows in the same transaction, only for its explicitly assigned committee accounts. Resolution requires the exact event/configuration version, current Tender package version and latest roster, active recipient account, and current `tender.evaluation.score` grant. EN/AR inbox copy displays the fixed code and stored occurrence timestamp; the strict BFF/UI/OpenAPI destination is the technical evaluation workspace. Criteria-only amendment does not notify again.
+- **Regression sources:** extended `TenderEvaluationConfigurationTest` and `project-notification-read-controls.test.mjs`; added [spec 327](../../specs/327-tender-evaluation-committee-notices/spec.md).
+- **Verification:** `git diff --check` required; tests, lint, typecheck, build, browser, database, and contract validators are deferred to the coordinated bulk pass. PL-16, T-06, and W-05 remain open.
+
 # Blueprint Authority Full Project Completion Plan
 
 ## Coding checkpoint — 2026-11-14 — PL-16/T-02 bidder decision notice

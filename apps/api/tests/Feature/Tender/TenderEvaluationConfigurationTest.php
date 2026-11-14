@@ -87,6 +87,32 @@ final class TenderEvaluationConfigurationTest extends TestCase
         $this->assertDatabaseHas('tender_evaluation_configurations', ['tender_package_id' => self::TENDER, 'amendment_allowed' => true]);
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.evaluation.configure', 'tender_package_id' => self::TENDER]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.evaluation-configuration']);
+        $this->assertDatabaseHas('project_notifications', [
+            'project_id' => self::PROJECT, 'recipient_customer_account_id' => self::MEMBER,
+            'source_type' => \App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver::SOURCE_TYPE,
+            'source_business_version' => 1,
+        ]);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)->assertOk();
+        $this->assertDatabaseCount('project_notifications', 1);
+    }
+
+    public function test_evaluation_assignment_notice_is_bound_to_current_committee_grant_and_configuration_version(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-notice-current-authority'))
+            ->assertCreated();
+        $notice = DB::table('project_notifications')->where('recipient_customer_account_id', self::MEMBER)->first();
+        self::assertNotNull($notice);
+        self::assertSame('tender.evaluation.configuration-assigned', $notice->source_type);
+        $resolver = app(\App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver::class);
+        self::assertSame('tender-evaluation-committee-assigned', $resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER)['code'] ?? null);
+        self::assertTrue($resolver->canReadInbox(self::PROJECT, self::MEMBER));
+
+        DB::table('tender_packages')->where('id', self::TENDER)->update(['business_version' => 3]);
+        self::assertFalse($resolver->canReadInbox(self::PROJECT, self::MEMBER));
+        self::assertNull($resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER));
+
+        DB::table('scoped_access_grants')->where('customer_account_id', self::MEMBER)->update(['status' => 'revoked']);
+        self::assertNull($resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER));
     }
 
     public function test_owner_procurement_workspace_reads_current_criteria_and_only_scoped_authority_candidates(): void

@@ -73,7 +73,7 @@ final readonly class EloquentTenderEvaluationRepository implements TenderEvaluat
             'metadata' => json_encode(['configurationId' => $id, 'businessVersion' => $configuration['version'], 'packageVersion' => $configuration['package_version'], 'amendmentAllowed' => $configuration['amendment_allowed'], 'criteriaAddendumId' => $configuration['criteria_addendum_id'] ?? null, 'audienceCompanyIds' => $audience, 'criterionIds' => array_column($criteria, 'criterion_id'), 'committeeAccountIds' => array_column($committee, 'customer_account_id'), 'approvalAccountIds' => array_column($approvers, 'customer_account_id'), 'alternativeMinimumAssessments' => $configuration['alternative_minimum_assessments'], 'alternativeDecisionAuthorityAccountId' => $configuration['alternative_decision_authority_account_id']], JSON_THROW_ON_ERROR),
             'occurred_at' => $now, 'created_at' => $now,
         ]);
-        $eventId = (string) Str::uuid();
+        $eventId = $configuration['event_id'] ?? (string) Str::uuid();
         $event = [
             'eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2,
             'producer' => ['name' => 'tender', 'version' => '1.0.0'],
