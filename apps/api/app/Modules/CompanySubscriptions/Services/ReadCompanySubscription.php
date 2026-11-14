@@ -11,6 +11,7 @@ final readonly class ReadCompanySubscription
         private CompanyBillingAccess $access,
         private CompanySubscriptionReadRepository $subscriptions,
         private CompanySubscriptionReadProjectionCache $projectionCache,
+        private CompanyMutationEntitlement $mutationEntitlement,
     ) {}
 
     /** @return array{status:string,data?:array<string,mixed>} */
@@ -31,7 +32,7 @@ final readonly class ReadCompanySubscription
         }
         $subscription = $this->projectionCache->get($account->id, $account->company_id, $accountVersion, $sourceVersion, $capabilities);
         if ($subscription !== null) {
-            return ['status' => 'ready', 'data' => $subscription];
+            return ['status' => 'ready', 'data' => $this->withMutationAccess($subscription, $account->company_id)];
         }
 
         $subscription = $this->subscriptions->currentAcceptedForCompany($account->company_id);
@@ -41,6 +42,21 @@ final readonly class ReadCompanySubscription
 
         return $subscription === null
             ? ['status' => 'not-found']
-            : ['status' => 'ready', 'data' => $subscription];
+            : ['status' => 'ready', 'data' => $this->withMutationAccess($subscription, $account->company_id)];
+    }
+
+    /** @param array<string,mixed> $subscription
+     * @return array<string,mixed>
+     */
+    private function withMutationAccess(array $subscription, string $companyId): array
+    {
+        $entitlement = $this->mutationEntitlement->forCompany($companyId);
+        $subscription['mutation_access'] = [
+            'status' => $entitlement->status,
+            'allows_contract_site_mutation' => $entitlement->allowsContractSiteMutation,
+            'access_until' => $entitlement->accessUntil?->toIso8601String(),
+        ];
+
+        return $subscription;
     }
 }

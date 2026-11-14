@@ -3,12 +3,15 @@
 namespace Tests\Feature\CompanySubscriptions;
 
 use App\Models\User;
+use App\Modules\CompanySubscriptions\Repositories\Contracts\CompanySubscriptionReadRepository;
+use App\Modules\CompanySubscriptions\Services\CompanySubscriptionReadProjectionCache;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
@@ -129,8 +132,63 @@ final class ReadCompanySubscriptionTest extends TestCase
             ->assertJsonPath('data.accepted_plan.amount_minor', 900000)
             ->assertJsonPath('data.accepted_plan.entitlements.projects', 12)
             ->assertJsonPath('data.current_period.id', self::PERIOD_ID)
+            ->assertJsonPath('data.mutation_access.status', 'unentitled')
+            ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', false)
+            ->assertJsonPath('data.mutation_access.access_until', null)
             ->assertJsonMissingPath('data.company_id')
             ->assertJsonMissingPath('data.storage_locator');
+    }
+
+    public function test_mutation_access_is_current_and_is_not_part_of_the_cached_subscription_projection(): void
+    {
+        config([
+            'cache.stores.redis' => ['driver' => 'array', 'serialize' => false],
+            'company-subscriptions.grace_days' => 7,
+        ]);
+        Cache::forgetDriver('redis');
+        $observedAt = now();
+        $periodEndsAt = $observedAt->copy()->addDay();
+        DB::table('company_subscriptions')->where('id', self::SUBSCRIPTION_ID)->update(['state' => 'active']);
+        DB::table('company_subscription_periods')->where('id', self::PERIOD_ID)->update([
+            'state' => 'verified',
+            'starts_at' => $observedAt->copy()->subDay(),
+            'ends_at' => $periodEndsAt,
+        ]);
+        Passport::actingAs($this->billingUser);
+
+        try {
+            $this->getJson('/api/v1/billing/subscription')
+                ->assertOk()
+                ->assertJsonPath('data.mutation_access.status', 'active')
+                ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', true)
+                ->assertJsonPath('data.mutation_access.access_until', $periodEndsAt->toIso8601String());
+
+            $cache = app(CompanySubscriptionReadProjectionCache::class);
+            $sourceVersion = app(CompanySubscriptionReadRepository::class)
+                ->currentAcceptedProjectionVersionForCompany(self::COMPANY_A);
+            self::assertIsString($sourceVersion);
+            $cachedProjection = $cache->get(self::ACCOUNT_A, self::COMPANY_A, 1, $sourceVersion, ['COMPANY_BILLING_ADMINISTRATOR']);
+            self::assertIsArray($cachedProjection);
+            self::assertArrayNotHasKey('mutation_access', $cachedProjection);
+
+            Carbon::setTestNow($observedAt->copy()->addDays(2));
+
+            $this->getJson('/api/v1/billing/subscription')
+                ->assertOk()
+                ->assertJsonPath('data.mutation_access.status', 'grace')
+                ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', true)
+                ->assertJsonPath('data.mutation_access.access_until', $periodEndsAt->copy()->addDays(7)->toIso8601String());
+
+            Carbon::setTestNow($observedAt->copy()->addDays(9));
+
+            $this->getJson('/api/v1/billing/subscription')
+                ->assertOk()
+                ->assertJsonPath('data.mutation_access.status', 'expired')
+                ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', false)
+                ->assertJsonPath('data.mutation_access.access_until', null);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_billing_read_falls_back_to_mysql_when_redis_is_unavailable(): void

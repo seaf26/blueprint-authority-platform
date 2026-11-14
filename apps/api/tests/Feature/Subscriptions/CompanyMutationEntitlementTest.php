@@ -46,6 +46,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('grace', $result->status);
         self::assertTrue($result->allowsContractSiteMutation);
+        self::assertSame('2026-11-04T00:00:00+00:00', $result->accessUntil?->toIso8601String());
     }
 
     public function test_current_verified_period_allows_mutation(): void
@@ -57,6 +58,7 @@ final class CompanyMutationEntitlementTest extends TestCase
         self::assertSame('active', $result->status);
         self::assertTrue($result->allowsContractSiteMutation);
         self::assertSame(self::PLAN_VERSION, $result->planVersionId);
+        self::assertSame('2026-10-29T00:00:00+00:00', $result->accessUntil?->toIso8601String());
     }
 
     public function test_verified_period_does_not_allow_mutation_before_its_start(): void
@@ -68,6 +70,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('not-started', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
+        self::assertNull($result->accessUntil);
     }
 
     public function test_grace_allows_mutations_for_seven_calendar_days_after_verified_expiry(): void
@@ -80,6 +83,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('grace', $result->status);
         self::assertTrue($result->allowsContractSiteMutation);
+        self::assertSame('2026-11-04T00:00:00+00:00', $result->accessUntil?->toIso8601String());
     }
 
     public function test_grace_excludes_its_exact_end_boundary(): void
@@ -92,6 +96,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('expired', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
+        self::assertNull($result->accessUntil);
     }
 
     public function test_unconfigured_grace_expires_at_the_verified_period_end(): void
@@ -102,6 +107,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('expired', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
+        self::assertNull($result->accessUntil);
     }
 
     public function test_invalid_grace_configuration_fails_closed(): void
@@ -113,6 +119,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('expired', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
+        self::assertNull($result->accessUntil);
     }
 
     public function test_pending_period_and_pending_subscription_do_not_grant_mutation(): void
@@ -124,6 +131,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('unentitled', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
+        self::assertNull($result->accessUntil);
     }
 
     public function test_missing_subscription_fails_closed(): void
@@ -133,6 +141,7 @@ final class CompanyMutationEntitlementTest extends TestCase
         self::assertSame('unentitled', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
         self::assertNull($result->planVersionId);
+        self::assertNull($result->accessUntil);
     }
 
     public function test_company_cannot_use_another_company_verified_period(): void
@@ -143,6 +152,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
         self::assertSame('unentitled', $result->status);
         self::assertFalse($result->allowsContractSiteMutation);
+        self::assertNull($result->accessUntil);
     }
 
     private function seedSubscription(): void

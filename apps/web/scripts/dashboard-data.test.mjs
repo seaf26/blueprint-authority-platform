@@ -2981,6 +2981,11 @@ test("loads only the current company's accepted plan and current period through 
         data: {
           subscription_id: "00000000-0000-0000-0000-000000000071",
           state: "active",
+          mutation_access: {
+            status: "grace",
+            allows_contract_site_mutation: true,
+            access_until: "2029-02-08T00:00:00Z",
+          },
           accepted_plan: {
             id: "00000000-0000-0000-0000-000000000072",
             code: "business",
@@ -3008,6 +3013,11 @@ test("loads only the current company's accepted plan and current period through 
   assert.equal(result.status, "ready");
   assert.equal(result.subscription.acceptedPlan.version, 2);
   assert.equal(result.subscription.currentPeriod.state, "pending");
+  assert.deepEqual(result.subscription.mutationAccess, {
+    status: "grace",
+    allowsContractSiteMutation: true,
+    accessUntil: "2029-02-08T00:00:00Z",
+  });
   assert.equal(JSON.stringify(result).includes("must-not-leak"), false);
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
 });

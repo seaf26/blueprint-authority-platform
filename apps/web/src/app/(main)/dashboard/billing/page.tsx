@@ -18,13 +18,23 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function dateLabel(value: string, locale: "en" | "ar") {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    dateStyle: "medium",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
     timeZone: "UTC",
   }).format(new Date(value));
 }
 
 function stateLabel(state: string, labels: Record<string, string>) {
   return labels[state] ?? state;
+}
+
+function dateMessage(message: string, date: string) {
+  const [before, after = ""] = message.split("{date}");
+  return <>{before}<bdi dir="auto">{date}</bdi>{after}</>;
 }
 
 function intervalLabel(
@@ -70,6 +80,37 @@ export default async function Page() {
         <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
+
+      {result.status === "ready" ? (
+        <Card aria-live="polite">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardTitle className="text-base">{copy.operationalAccess}</CardTitle>
+              <Badge variant={result.subscription.mutationAccess.allowsContractSiteMutation ? "secondary" : "outline"}>
+                <bdi dir="auto">{stateLabel(result.subscription.mutationAccess.status, copy.accessStates)}</bdi>
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="text-sm">
+            {result.subscription.mutationAccess.allowsContractSiteMutation && result.subscription.mutationAccess.accessUntil ? (
+              <div className="space-y-2">
+                <p>
+                  {dateMessage(
+                    result.subscription.mutationAccess.status === "grace" ? copy.accessRecovery : copy.accessAllowed,
+                    dateLabel(result.subscription.mutationAccess.accessUntil, locale),
+                  )}
+                </p>
+                <p className="text-muted-foreground text-xs">{copy.accessScopeNote}</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-muted-foreground">{copy.accessUnavailable}</p>
+                <p className="text-muted-foreground text-xs">{copy.accessScopeNote}</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {result.status === "ready" ? (
         <div className="grid gap-4 lg:grid-cols-2">

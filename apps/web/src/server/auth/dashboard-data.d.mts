@@ -126,6 +126,11 @@ export function mutateScopedAccessGrant(
 export type CompanySubscription = {
   subscriptionId: string;
   state: "draft" | "pending" | "active" | "expired" | "cancelled";
+  mutationAccess: {
+    status: "unentitled" | "not-started" | "active" | "grace" | "expired";
+    allowsContractSiteMutation: boolean;
+    accessUntil: string | null;
+  };
   acceptedPlan: {
     id: string;
     code: string;

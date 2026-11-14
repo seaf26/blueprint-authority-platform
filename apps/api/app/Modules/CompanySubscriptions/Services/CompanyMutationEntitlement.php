@@ -23,7 +23,7 @@ final readonly class CompanyMutationEntitlement
         $endsAt = CarbonImmutable::parse($subscription['ends_at'], 'UTC')->utc();
 
         if ($now->lt($startsAt)) {
-            return new CompanyMutationEntitlementResult('not-started', false, $subscription['plan_version_id'], $endsAt);
+            return new CompanyMutationEntitlementResult('not-started', false, $subscription['plan_version_id'], null);
         }
 
         if ($now->lt($endsAt)) {
@@ -32,9 +32,9 @@ final readonly class CompanyMutationEntitlement
 
         $graceDays = filter_var(config('company-subscriptions.grace_days'), FILTER_VALIDATE_INT);
         if (is_int($graceDays) && $graceDays > 0 && $now->lt($endsAt->addDays($graceDays))) {
-            return new CompanyMutationEntitlementResult('grace', true, $subscription['plan_version_id'], $endsAt);
+            return new CompanyMutationEntitlementResult('grace', true, $subscription['plan_version_id'], $endsAt->addDays($graceDays));
         }
 
-        return new CompanyMutationEntitlementResult('expired', false, $subscription['plan_version_id'], $endsAt);
+        return new CompanyMutationEntitlementResult('expired', false, $subscription['plan_version_id'], null);
     }
 }

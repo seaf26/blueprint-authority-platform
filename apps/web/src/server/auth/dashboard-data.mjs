@@ -198,14 +198,25 @@ function parseCompanySubscriptionResponse(body) {
   const item = body?.data;
   const plan = item?.accepted_plan;
   const period = item?.current_period;
+  const mutationAccess = item?.mutation_access;
   const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
   const validRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const mutationAccessAllowed = mutationAccess && ["active", "grace"].includes(mutationAccess.status);
+  const validMutationAccess =
+    validRecord(mutationAccess) &&
+    ["unentitled", "not-started", "active", "grace", "expired"].includes(mutationAccess.status) &&
+    typeof mutationAccess.allows_contract_site_mutation === "boolean" &&
+    mutationAccess.allows_contract_site_mutation === mutationAccessAllowed &&
+    (mutationAccessAllowed
+      ? validDateTime(mutationAccess.access_until)
+      : mutationAccess.access_until === null);
   if (
     !item ||
     typeof item !== "object" ||
     typeof item.subscription_id !== "string" ||
     !UUID_PATTERN.test(item.subscription_id) ||
     !["draft", "pending", "active", "expired", "cancelled"].includes(item.state) ||
+    !validMutationAccess ||
     !plan ||
     typeof plan !== "object" ||
     typeof plan.id !== "string" ||
@@ -241,6 +252,11 @@ function parseCompanySubscriptionResponse(body) {
   return {
     subscriptionId: item.subscription_id,
     state: item.state,
+    mutationAccess: {
+      status: item.mutation_access.status,
+      allowsContractSiteMutation: item.mutation_access.allows_contract_site_mutation,
+      accessUntil: item.mutation_access.access_until,
+    },
     acceptedPlan: {
       id: plan.id,
       code: plan.code.trim(),

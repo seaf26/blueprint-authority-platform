@@ -10,6 +10,6 @@ final readonly class CompanyMutationEntitlementResult
         public string $status,
         public bool $allowsContractSiteMutation,
         public ?string $planVersionId,
-        public ?CarbonImmutable $periodEndsAt,
+        public ?CarbonImmutable $accessUntil,
     ) {}
 }

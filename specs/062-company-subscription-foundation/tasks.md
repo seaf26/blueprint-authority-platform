@@ -5,6 +5,7 @@
 - [x] Add Eloquent entities and relationships for the new module.
 - [x] Verify no plan values are seeded and append-only rows cannot be edited.
 - [x] Add company Billing Admin policy and a current-company subscription read; do not return another company's data.
+- [ ] Expose the current server-derived Contract/Site mutation entitlement in the authenticated read response, outside the cached subscription projection; source implementation and regression/contract changes are present (2026-11-14), but executable checks remain deferred to the coordinated bulk pass.
 - [x] Add immutable, company/plan-version-bound checkout records and provider callback inbox; process verified success atomically and deduplicate exact provider transaction retries.
 - [x] Create a paid period only from a verified success callback; anchor renewals to the prior verified period end and store period boundaries in UTC.
 - [ ] Create Paymob checkout intentions and expose a user checkout flow after plan pricing and provider setup are validated; no live checkout is configured.

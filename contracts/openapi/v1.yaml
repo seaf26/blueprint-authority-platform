@@ -1548,12 +1548,21 @@ components:
       additionalProperties: false
     CompanySubscriptionRead:
       type: object
-      required: [subscription_id, state, accepted_plan, current_period]
+      required: [subscription_id, state, accepted_plan, current_period, mutation_access]
       properties:
         subscription_id: { type: string, format: uuid }
         state: { enum: [draft, pending, active, expired, cancelled] }
         accepted_plan: { $ref: '#/components/schemas/CompanySubscriptionPlan' }
         current_period: { oneOf: [{ $ref: '#/components/schemas/CompanySubscriptionPeriod' }, { type: 'null' }] }
+        mutation_access: { $ref: '#/components/schemas/CompanyMutationAccess' }
+      additionalProperties: false
+    CompanyMutationAccess:
+      type: object
+      required: [status, allows_contract_site_mutation, access_until]
+      properties:
+        status: { type: string, enum: [unentitled, not-started, active, grace, expired] }
+        allows_contract_site_mutation: { type: boolean }
+        access_until: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
       additionalProperties: false
     CompanySubscriptionEnvelope:
       type: object
