@@ -5,6 +5,7 @@ namespace App\Modules\Penalties\Services;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\Foundation\Services\WorkflowEventInbox;
 use App\Modules\Foundation\Services\WorkflowOutboxConsumer;
+use App\Modules\Site\Repositories\Contracts\ManualNcrDeadlineSourceReader;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,7 +16,10 @@ final readonly class RecordNcrDeadlinePenaltyCandidateSource implements Workflow
 {
     private const CONSUMER_ID = 'penalties.manual-ncr-deadline-source.v1';
 
-    public function __construct(private WorkflowEventInbox $inbox) {}
+    public function __construct(
+        private WorkflowEventInbox $inbox,
+        private ManualNcrDeadlineSourceReader $siteSources,
+    ) {}
 
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
@@ -28,7 +32,7 @@ final readonly class RecordNcrDeadlinePenaltyCandidateSource implements Workflow
             return;
         }
         $source = $this->parse($event);
-        if ($source === null) {
+        if ($source === null || ! $this->siteSources->matchesManualNcrDeadlineSource($source)) {
             throw new \UnexpectedValueException('NCR deadline candidate source event does not match its v1 contract.');
         }
 
@@ -113,6 +117,7 @@ final readonly class RecordNcrDeadlinePenaltyCandidateSource implements Workflow
 
         return [
             'project_id' => $scope['projectId'],
+            'company_id' => $scope['companyId'],
             'contract_id' => $scope['contractId'],
             'ncr_record_id' => $ncrRef['recordId'],
             'ncr_business_version' => $ncrRef['businessVersion'],
