@@ -31,14 +31,14 @@ final readonly class DesignCommentReviewActionNoticeResolver implements ProjectN
         return null;
     }
 
+    /** @return array{code:string,targetPath:string}|null */
     public function resolveForEvent(
         string $projectId,
         string $sourceId,
         int $businessVersion,
         string $recipientAccountId,
         string $sourceEventId,
-    ): ?array
-    {
+    ): ?array {
         $account = $this->authority->activeCustomerAccountForId($recipientAccountId);
         $comment = $this->comments->findCommentForProject($projectId, $sourceId);
         $discipline = $comment['discipline'] ?? null;

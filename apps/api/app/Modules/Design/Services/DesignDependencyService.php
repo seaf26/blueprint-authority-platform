@@ -295,13 +295,14 @@ final readonly class DesignDependencyService
             return [];
         }
 
-        $accountId = $this->authority->customerAccountFor($user)?->id ?? '';
+        $accountId = $this->authority->customerAccountFor($user)->id ?? '';
 
         return $this->dependencies->listForProject($projectId)
             ->filter(static fn (object $row): bool => in_array($row->upstream_discipline, $visibleDisciplines, true)
                 && in_array($row->blocked_discipline, $visibleDisciplines, true))
             ->map(function (object $row) use ($accountId, $projectId): array {
                 $record = (array) $row;
+
                 return $this->toResult($record, $this->canClose($accountId, $projectId, $record));
             })
             ->all();

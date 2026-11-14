@@ -46,7 +46,11 @@ interface ContractCompletionRepository
     /** True only when the FileVersion is pinned to the current certificate or recorded defect history. */
     public function completionEvidenceIsPinned(string $contractId, string $fileVersionId): bool;
 
-    /** Append one immutable exact-file delivery audit event. @param array<string,mixed> $facts */
+    /**
+     * Append one immutable exact-file delivery audit event.
+     *
+     * @param  array<string, mixed>  $facts
+     */
     public function recordEvidenceDelivery(array $facts): void;
 
     /** @return array<string,mixed>|null */

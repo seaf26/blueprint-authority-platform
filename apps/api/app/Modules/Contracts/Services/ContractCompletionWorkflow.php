@@ -165,7 +165,7 @@ final readonly class ContractCompletionWorkflow
                 'issue' => $this->issue($contract, $actor, $roles[0], $input, $id, $now),
                 'countersign' => $this->countersign($contract, $actor, $roles[0], $input, $now),
                 'report' => $this->report($contract, $actor, $input, $id, $now),
-                'correct' => $this->correct($contract, $actor, $roles !== [], $input, $id, $now),
+                'correct' => $this->correct($contract, $actor, true, $input, $id, $now),
                 'close' => $this->close($contract, $actor, $roles[0], $input, $id, $now),
             };
             if (isset($data['status'])) {

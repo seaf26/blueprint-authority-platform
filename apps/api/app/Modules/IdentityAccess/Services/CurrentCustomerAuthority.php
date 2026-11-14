@@ -211,6 +211,7 @@ final readonly class CurrentCustomerAuthority implements CurrentCustomerAccountR
      * then every candidate is rechecked through the same policy used for ordinary authorization.
      *
      * @param  list<string>|null  $allowedRoleIds
+     * @param  list<string>|null  $designDisciplines
      * @return list<CustomerAccount>
      */
     public function activeCustomerAccountsForProjectAction(

@@ -109,11 +109,11 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
             $expectedDecision = $approved ? 'approved' : 'rejected';
             $expectedCategory = $approved ? 'approved' : 'returned';
             $targetPath = '/dashboard/projects/'.$intent['project_id'].'/contracts/'.$intent['contract_id'].'/team#site-team-change-'.$intent['source']['record_id'];
-            if (! $this->hasExpectedKeys($intent) || ! in_array($intent['system_notice_code'] ?? null, ['site-team-change-approved', 'site-team-change-rejected'], true)
+            if (! in_array($intent['system_notice_code'] ?? null, ['site-team-change-approved', 'site-team-change-rejected'], true)
                 || $intent['recipient_role'] !== 'contractor-site-manager' || $intent['required_permission_id'] !== 'site.team.change.request'
                 || $intent['requires_execution_appointment'] !== false || $intent['discipline'] !== null || $intent['record_state'] !== 'Active'
                 || $intent['category'] !== $expectedCategory || $intent['target_path'] !== $targetPath
-                || ! is_string($intent['title']) || $intent['title'] !== self::SYSTEM_NOTICE_TITLES[$intent['system_notice_code']]) {
+                || $intent['title'] !== self::SYSTEM_NOTICE_TITLES[$intent['system_notice_code']]) {
                 return null;
             }
             $intent['expected_decision'] = $expectedDecision;

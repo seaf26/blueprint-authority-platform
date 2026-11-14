@@ -110,6 +110,7 @@ final readonly class EloquentContractCompletionRepository implements ContractCom
         return false;
     }
 
+    /** @param array<string, mixed> $facts */
     public function recordEvidenceDelivery(array $facts): void
     {
         DB::table('contract_completion_evidence_download_audits')->insert($facts);

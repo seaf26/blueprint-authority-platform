@@ -6,6 +6,10 @@ use App\Models\User;
 
 interface ProjectNotificationLister
 {
-    /** @return array{status:string,items:list<array{id:string,code:string,targetPath:string,readAt:mixed,occurredAt:mixed}>} */
+    /**
+     * @phpstan-impure The result depends on current access and may change between polls.
+     *
+     * @return array{status:'ready'|'inaccessible',items:list<array{id:string,code:string,targetPath:string,readAt:mixed,occurredAt:mixed}>}
+     */
     public function list(User $user, string $projectId): array;
 }

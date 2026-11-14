@@ -3,8 +3,8 @@
 namespace App\Modules\Design\Services;
 
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 
 final readonly class DesignRevisionCeoDecisionNoticeResolver implements ProjectNotificationEventSourceResolver
 {
@@ -27,6 +27,7 @@ final readonly class DesignRevisionCeoDecisionNoticeResolver implements ProjectN
         return null;
     }
 
+    /** @return array{code:string,targetPath:string}|null */
     public function resolveForEvent(
         string $projectId,
         string $sourceId,

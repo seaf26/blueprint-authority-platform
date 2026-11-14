@@ -123,6 +123,7 @@ final readonly class TenderAlternativeOptions
                 $package = $this->package($tenderId, false);
                 $bid = $this->currentBid($tenderId, $bidId, $actor->company_id, false);
                 $already = DB::table('tender_alternative_evidence')->where('alternative_id', $alternativeId)->where('command_id', $commandId)->exists();
+
                 return $current?->id === $actor->id && $current->company_id === $actor->company_id
                     && in_array('Contractor', $current->company->company_types, true) && $record !== null && $package !== null
                     && $package->state === 'published' && (bool) $package->alternatives_allowed
@@ -207,7 +208,7 @@ final readonly class TenderAlternativeOptions
                 return ['status' => 'inaccessible'];
             }
             $role = $director ? 'project-director' : 'committee-member';
-            if (! $director && ! $this->hasReferralForCurrentConfiguration($bidId, $configuration?->id)) {
+            if (! $director && ! $this->hasReferralForCurrentConfiguration($bidId, $configuration->id)) {
                 return ['status' => 'ready', 'data' => ['tender_id' => $tenderId, 'package_version' => (int) $package->business_version, 'bid_id' => $bidId, 'bid_version' => (int) $bid->business_version, 'alternatives' => []]];
             }
         }
@@ -225,16 +226,16 @@ final readonly class TenderAlternativeOptions
                 'can_refer' => $role === 'project-director' && in_array($status, ['submitted', 'review_requested'], true) && ! $referralMatches,
                 'can_assess' => $role === 'committee-member' && $status === 'review_requested' && $referralMatches && ! $alreadyAssessed,
                 'can_decide' => $role === 'committee-member' && $status === 'review_requested' && $referralMatches
-                    && $configuration !== null && (string) $configuration->alternative_decision_authority_account_id === (string) $actor->id
+                    && (string) $configuration->alternative_decision_authority_account_id === (string) $actor->id
                     && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists()
                     && $configuration->alternative_minimum_assessments !== null && $assessmentCount >= (int) $configuration->alternative_minimum_assessments,
             ];
+
             return $alternative;
         })->all();
         if ($role === 'committee-member') {
             $currentConfigurationVersion = (int) ($configuration->business_version ?? 0);
-            $alternatives = array_values(array_filter($alternatives, static fn (array $row): bool =>
-                $row['referral'] !== null && $row['referral']['configuration_version'] === $currentConfigurationVersion));
+            $alternatives = array_values(array_filter($alternatives, static fn (array $row): bool => $row['referral'] !== null && $row['referral']['configuration_version'] === $currentConfigurationVersion));
         } elseif ($role === 'project-director') {
             $alternatives = array_values(array_filter($alternatives, static fn (array $row): bool => $row['status'] !== 'draft'));
         }
@@ -263,7 +264,7 @@ final readonly class TenderAlternativeOptions
         $metadata = $this->versions->findOriginalVersionForExactTenderOwner($fileVersionId, (string) $alternative->project_id, (string) $alternative->company_id, $tenderId, 'tender.alternative', $alternativeId, 1, 'tender-alternative-technical');
         $file = $metadata === null ? null : $this->files->findOriginal($fileVersionId, (string) $alternative->project_id);
         $stream = $file === null ? false : $this->objects->open($file['object_version_id'], $file['checksum_sha256']);
-        if (! is_resource($stream) || $file === null) {
+        if (! is_resource($stream)) {
             return ['status' => 'unavailable'];
         }
         $context = ['project_id' => (string) $alternative->project_id, 'tender_package_id' => $tenderId, 'package_business_version' => (int) $package->business_version, 'actor_user_id' => $user->id, 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id];
@@ -426,6 +427,7 @@ final readonly class TenderAlternativeOptions
         $evidence = DB::table('tender_alternative_evidence')->where('alternative_id', $alternativeId)->orderBy('created_at')->orderBy('id')->get(['file_version_id']);
         $assessments = DB::table('tender_alternative_assessments')->where('alternative_id', $alternativeId)->orderBy('assessment_version')->get();
         $decision = DB::table('tender_alternative_decisions')->where('alternative_id', $alternativeId)->first();
+
         return [
             'alternative_id' => (string) $alternative->id, 'title' => $alternative->title, 'rationale' => $alternative->rationale,
             'status' => (string) ($latest->status ?? 'draft'), 'business_version' => (int) ($latest->alternative_version ?? 1),
@@ -457,7 +459,7 @@ final readonly class TenderAlternativeOptions
             'can_refer' => $role === 'project-director' && in_array($status, ['submitted', 'review_requested'], true) && ! $referralMatches,
             'can_assess' => $role === 'committee-member' && $isCurrentMember && $status === 'review_requested' && $referralMatches && ! $alreadyAssessed,
             'can_decide' => $role === 'committee-member' && $isCurrentMember && $status === 'review_requested' && $referralMatches
-                && $configuration !== null && (string) $configuration->alternative_decision_authority_account_id === $accountId
+                && (string) $configuration->alternative_decision_authority_account_id === $accountId
                 && $configuration->alternative_minimum_assessments !== null && $assessmentCount >= (int) $configuration->alternative_minimum_assessments,
         ];
 
@@ -470,6 +472,7 @@ final readonly class TenderAlternativeOptions
         if ($lock) {
             $query->lockForUpdate();
         }
+
         return $query->first(['id', 'project_id', 'owner_company_id', 'state', 'business_version', 'alternatives_allowed']);
     }
 
@@ -484,6 +487,7 @@ final readonly class TenderAlternativeOptions
         if ($lock) {
             $query->lockForUpdate();
         }
+
         return $query->first(['bid.id', 'bid.company_id', 'bid.registration_id', 'bid.package_business_version', 'bid.business_version as base_business_version', DB::raw('COALESCE(head.current_business_version, bid.business_version) as business_version')]);
     }
 
@@ -499,18 +503,21 @@ final readonly class TenderAlternativeOptions
     {
         return (int) (DB::table('tender_sealed_bids as bid')->leftJoin('tender_bid_revision_heads as head', 'head.base_bid_id', '=', 'bid.id')
             ->where('bid.id', $bidId)->where('bid.tender_package_id', $tenderId)->where('bid.company_id', $companyId)
-            ->value(DB::raw('COALESCE(head.current_business_version, bid.business_version)')) ?? 0);
+            ->selectRaw('COALESCE(head.current_business_version, bid.business_version) as current_business_version')
+            ->value('current_business_version') ?? 0);
     }
 
     private function deadline(string $tenderId): ?string
     {
         $extended = DB::table('tender_bid_deadline_versions')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->value('deadline_at');
+
         return is_string($extended) ? $extended : DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->value('bid_deadline');
     }
 
     private function beforeDeadline(string $tenderId): bool
     {
         $deadline = $this->deadline($tenderId);
+
         return is_string($deadline) && now()->lessThan($deadline);
     }
 
@@ -555,10 +562,14 @@ final readonly class TenderAlternativeOptions
         if ($director) {
             return $this->currentStatus((string) $alternative->id) !== 'draft';
         }
-        return $committee && $this->referralMatches($alternative->id, $configuration ?? (object) ['id' => '', 'business_version' => 0]);
+
+        return $committee && $this->referralMatches($alternative->id, $configuration);
     }
 
-    /** @param list<string> $roles */
+    /**
+     * @param  list<string>  $roles
+     * @return list<string>
+     */
     private function roles(string $accountId, string $permission, ScopedGrantScope $scope, AppointmentRequirement $appointment, array $roles): array
     {
         return $this->access->authorizedRoleIds(new ScopedAccessRequest($accountId, $permission, $scope, $appointment, now(), $roles, phase: 'Tender', recordState: 'published'));
@@ -591,6 +602,7 @@ final readonly class TenderAlternativeOptions
             || DB::table('tender_alternative_decisions')->where('command_id', $commandId)->exists();
     }
 
+    /** @param array<string, mixed> $data */
     private function fingerprint(array $data): string
     {
         return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));

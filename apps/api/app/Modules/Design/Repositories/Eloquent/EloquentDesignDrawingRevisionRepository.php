@@ -213,6 +213,7 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             ]);
     }
 
+    /** @param array<string, mixed> $expected */
     private function sameJsonObject(mixed $actual, array $expected): bool
     {
         if (! is_array($actual)) {

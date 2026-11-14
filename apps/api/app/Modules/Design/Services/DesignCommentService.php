@@ -378,8 +378,8 @@ final readonly class DesignCommentService
                             return ['status' => 'denied', 'comment' => null];
                         }
                         if ($this->correctionForComment(
-                                $projectId, $current, $input['correcting_revision_id'], $actor->id, $actor->company_id,
-                            ) === null) {
+                            $projectId, $current, $input['correcting_revision_id'], $actor->id, $actor->company_id,
+                        ) === null) {
                             return ['status' => 'correction-ineligible', 'comment' => null];
                         }
                         $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
@@ -798,7 +798,7 @@ final readonly class DesignCommentService
                             'command_id' => $input['command_id'],
                             'fingerprint' => $fingerprint,
                         ]);
-                        if ($eventId !== null && $ownerNotificationAccount !== null) {
+                        if ($eventId !== null) {
                             $this->projectNotifications->recordIfCurrent(
                                 $eventId,
                                 $projectId,

@@ -72,7 +72,7 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
                 <p className="mt-3 text-xs" dir="auto">{copy.signedBy}: <code dir="ltr">{item.technicalSignoff.signedByCustomerAccountId}</code> · {copy.signedAt}: {date(item.technicalSignoff.recordedAt)}</p>
                 {age ? (
                   <Badge variant="outline" className="mt-2">
-                    <time dateTime={item.technicalSignoff.recordedAt} title={date(item.technicalSignoff.recordedAt)} aria-label={`${copy.signedAt}: ${date(item.technicalSignoff.recordedAt)} · ${age}`}>
+                    <time dateTime={item.technicalSignoff.recordedAt} title={date(item.technicalSignoff.recordedAt)}>
                       {age}
                     </time>
                   </Badge>

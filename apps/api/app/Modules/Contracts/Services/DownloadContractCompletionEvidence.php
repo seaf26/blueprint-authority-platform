@@ -36,7 +36,7 @@ final readonly class DownloadContractCompletionEvidence
         }
         $actor = $currentActor;
         $contract = $this->completion->contract($contractId);
-        if ($actor === null || $contract === null) {
+        if ($contract === null) {
             return ['status' => 'inaccessible'];
         }
 

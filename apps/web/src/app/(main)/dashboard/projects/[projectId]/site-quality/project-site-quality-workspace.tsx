@@ -112,7 +112,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
     const divisor = unit === "second" ? 1 : unit === "minute" ? 60 : unit === "hour" ? 3600 : 86400;
     const amount = unit === "second" ? Math.floor(elapsedSeconds) : Math.floor(elapsedSeconds / divisor);
     const age = new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { numeric: "auto" }).format(-amount, unit);
-    return <> · <time dateTime={value} aria-label={`${copy.issued}: ${formatDate(value)} · ${age}`}>{age}</time></>;
+    return <> · <span className="sr-only">{copy.issued}: {formatDate(value)}. </span><time dateTime={value}>{age}</time></>;
   };
   const number = (value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 }).format(value);
   const statusLabel = (value: Inspection["slaOutcome"]) => ({

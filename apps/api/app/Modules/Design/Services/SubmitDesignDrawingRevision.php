@@ -5,6 +5,7 @@ namespace App\Modules\Design\Services;
 use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Design\Models\DesignDrawingRevision;
+use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
@@ -32,6 +33,7 @@ final readonly class SubmitDesignDrawingRevision
         private DesignDrawingRevisionRepository $revisions,
         private FileVersionRepository $fileVersions,
         private DesignProjectConceptGateRepository $conceptGates,
+        private DesignConceptApprovalRepository $conceptRecords,
         private DesignConceptApprovalService $conceptApprovals,
     ) {}
 
@@ -175,7 +177,7 @@ final readonly class SubmitDesignDrawingRevision
                 if ($approvedConcept !== null) {
                     $conceptSubmission = $approvedConcept['submission'];
                     $conceptDecision = $approvedConcept['decision'];
-                    $this->conceptApprovals->linkDrawingSubmission([
+                    $this->conceptRecords->linkDrawingSubmission([
                         'drawing_submission_id' => $record['id'],
                         'project_id' => $projectId,
                         'concept_submission_id' => $conceptSubmission['id'],

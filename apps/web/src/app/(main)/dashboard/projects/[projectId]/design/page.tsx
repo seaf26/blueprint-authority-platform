@@ -228,7 +228,7 @@ function DesignDependencyPanel({
     const divisor = unit === "second" ? 1 : unit === "minute" ? 60 : unit === "hour" ? 3600 : 86400;
     const amount = unit === "second" ? Math.floor(elapsedSeconds) : Math.floor(elapsedSeconds / divisor);
     const age = new Intl.RelativeTimeFormat(numberLocale, { numeric: "auto" }).format(-amount, unit);
-    return <> · <time dateTime={value} aria-label={age}>{age}</time></>;
+    return <> · <time dateTime={value}>{age}</time></>;
   };
   const disciplineLabel = (discipline: string) =>
     designCopy.disciplines[discipline as keyof typeof designCopy.disciplines] ?? discipline;

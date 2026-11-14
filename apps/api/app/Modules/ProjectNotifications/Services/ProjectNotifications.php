@@ -4,8 +4,8 @@ namespace App\Modules\ProjectNotifications\Services;
 
 use App\Models\User;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -64,7 +64,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
         return true;
     }
 
-    /** @return array{status:string,items:list<array{id:string,code:string,targetPath:string,readAt:mixed,occurredAt:mixed}>} */
+    /** @return array{status:'ready'|'inaccessible',items:list<array{id:string,code:string,targetPath:string,readAt:mixed,occurredAt:mixed}>} */
     public function list(User $user, string $projectId): array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -140,6 +140,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
             if ($notice === null) {
                 return ['status' => 'inaccessible'];
             }
+
             return ['status' => 'ready', 'item' => [
                 'id' => $row->id,
                 'code' => $notice['code'],
@@ -219,9 +220,6 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
                     break;
                 }
                 $lastRow = $rows->last();
-                if ($lastRow === null) {
-                    break;
-                }
                 $afterId = (string) $lastRow->id;
 
                 foreach ($rows as $row) {
@@ -258,6 +256,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
         );
     }
 
+    /** @return array{code:string,targetPath:string}|null */
     private function resolveSource(
         object $resolver,
         string $projectId,
