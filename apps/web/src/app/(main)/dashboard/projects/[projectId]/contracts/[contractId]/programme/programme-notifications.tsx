@@ -166,7 +166,7 @@ export function ProgrammeNotifications({
             <CardTitle>{copy.title}</CardTitle>
             <CardDescription>{copy.description}</CardDescription>
           </div>
-          {available && visibleItems.some((item) => item.readAt === null) ? (
+          {available && items.some((item) => item.readAt === null) ? (
             <Button type="button" size="sm" variant="outline" disabled={pending !== null} onClick={() => void markAllRead()}>
               {pending === "all" ? copy.updating : copy.markAllRead}
             </Button>

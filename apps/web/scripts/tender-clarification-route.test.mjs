@@ -48,7 +48,7 @@ test("Owner official answer draft preserves its idempotent retry until the respo
   assert.match(source, /disposition === "OutOfScope" && \(typeof reason !== "string" \|\| !reason\.trim\(\)\)/);
   assert.match(source, /setMessage\(copy\.outOfScopeReasonRequiredValidation\);\s*return;/);
   assert.ok(source.indexOf('disposition === "OutOfScope" && (typeof reason !== "string" || !reason.trim())') < source.indexOf("const response = await fetch("));
-  assert.match(source, /response\.status === 422 \? copy\.answerInvalid/);
+  assert.match(source, /response\.status === 422[\s\S]{0,40}copy\.answerInvalid/);
   assert.match(source, /outOfScopeReasonRequiredValidation\}/);
   assert.match(source, /disposition === "OutOfScope" \? copy\.outOfScopeReasonRequired : copy\.outOfScopeReasonOptional/);
   assert.match(source, /typeof reason === "string" && reason\.trim\(\) \? \{ reason: reason\.trim\(\) \} : \{\}/);

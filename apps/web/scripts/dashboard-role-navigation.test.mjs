@@ -22,7 +22,7 @@ test("sidebar and command search share company-type and current role-permission 
 
   assert.match(items, /accessGrants: readonly NavAccessGrant\[\] = \[\]/);
   assert.match(items, /visibleForCompanyTypes\.some\(\(type\) => companyTypes\.includes\(type\)\)/);
-  assert.match(items, /visibleForGrants\?\.some\(\(requirement\)/);
+  assert.match(items, /item\.visibleForGrants\.some\(\(requirement\)/);
   assert.match(items, /grant\.roleId === requirement\.roleId/);
   assert.match(items, /grant\.permissionIds\.includes\(requirement\.permissionId\)/);
   assert.match(items, /"tenders"[\s\S]*?visibleForCompanyTypes: \["Contractor"\]/);
@@ -40,7 +40,7 @@ test("sidebar and command search share company-type and current role-permission 
   assert.match(layout, /companyTypes=\{account\.customer\.companyTypes\}/);
   assert.match(layout, /currentAccessGrants\(sessionHandle\)/);
   assert.match(layout, /accessGrants=\{accessGrants\}/);
-  assert.match(layout, /access\.status === "ready"[\s\S]*?grant\.roleId[\s\S]*?grant\.permissionIds[\s\S]*?: \[\]/);
+  assert.match(layout, /const accessGrants = access\.status === "ready"\s*\? access\.grants\.map\(\(\{ roleId, permissionIds \}\) => \(\{ roleId, permissionIds \}\)\)\s*: \[\]/);
   assert.match(parser, /permissionIds: \[\.\.\.item\.permissionIds\]/);
   assert.match(parser, /roleId: item\.roleId/);
   assert.match(parser, /companyTypes: \[\.\.\.new Set\(item\.company_types\)\]/);

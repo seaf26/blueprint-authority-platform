@@ -57,7 +57,7 @@ export default async function Page({ params }: Props) {
         locale={locale}
         timeZone={timeZone}
         available={notifications.status === "ready"}
-        items={notifications.status === "ready" ? notifications.items.filter((item) => (item.code === "contract-programme-approved" || item.code === "contract-programme-returned") && item.targetPath.startsWith(`/dashboard/projects/${projectId}/contracts/${contractId}/programme#programme-revision-`)) : []}
+        items={notifications.status === "ready" ? notifications.items.filter((item): item is typeof item & { code: "contract-programme-approved" | "contract-programme-returned" } => (item.code === "contract-programme-approved" || item.code === "contract-programme-returned") && item.targetPath.startsWith(`/dashboard/projects/${projectId}/contracts/${contractId}/programme#programme-revision-`)) : []}
         copy={programmeCopy[locale].notifications}
       />
       <ProgrammeWorkspace contractId={contractId} projectId={projectId} locale={locale} timeZone={timeZone} initial={result.workspace as unknown as ProgrammeWorkspaceData} />

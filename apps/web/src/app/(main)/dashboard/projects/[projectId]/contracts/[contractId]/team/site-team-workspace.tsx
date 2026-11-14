@@ -170,7 +170,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
   }, [refresh]);
 
   useEffect(() => {
-    if (state !== "ready") return;
+    if (state !== "ready" || items.length === 0) return;
     const match = /^#site-team-change-([0-9a-f-]{36})$/i.exec(window.location.hash);
     if (!match || focusedChangeTarget.current === match[1]) return;
     const target = document.getElementById(`site-team-change-${match[1]}`);

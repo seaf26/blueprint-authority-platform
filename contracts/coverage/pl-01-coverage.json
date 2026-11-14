@@ -258,11 +258,11 @@
       "fixture": {
         "path": "contracts/fixtures/access-delegation.fixture.json",
         "identifier": "GRANT-ISSUE-DESIGN-VALID",
-        "sha256": "db00a72395bbc26af98ad6c077f4e7ccceb8bf7149869e6c27eb633876ee97ac"
+        "sha256": "5d5e0927e5db7a5f8d5b6c2e5c3867d38b65bb08269b66a0ddb5b2d2e3f85691"
       },
       "test": {
         "path": "contracts/scripts/validate-access-delegation.test.mjs",
-        "acceptedFileSha256": "fca885f0ac3af96ddca7393a4608d5a94ecbc8cb54b51d310256de3080d9f19e"
+        "acceptedFileSha256": "537350815c6b371186864cbec2dee047bced15db5025648c4c9e6083d72d2150"
       },
       "assertions": [
         {
@@ -494,7 +494,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "3b0212824dac8db3a08952aca7b4110b3a9ac0f2edba857e9291524fb5396909"
+            "sha256": "b5901d0b09ac432c9e3f94779c884ac699253010a3805f19a65e6eb5f7e3c841"
           }
         },
         {
@@ -508,7 +508,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "3b0212824dac8db3a08952aca7b4110b3a9ac0f2edba857e9291524fb5396909"
+            "sha256": "b5901d0b09ac432c9e3f94779c884ac699253010a3805f19a65e6eb5f7e3c841"
           }
         },
         {
@@ -522,7 +522,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "3b0212824dac8db3a08952aca7b4110b3a9ac0f2edba857e9291524fb5396909"
+            "sha256": "b5901d0b09ac432c9e3f94779c884ac699253010a3805f19a65e6eb5f7e3c841"
           }
         },
         {

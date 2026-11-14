@@ -624,12 +624,13 @@ test("Site Contractor drawing submit enables recovery only for the explicit stal
   assert.deepEqual(contractChanged, { status: "conflict", conflictReason: "contract-or-handover-changed" });
   assert.deepEqual(targetSeriesChanged, { status: "conflict", conflictReason: "target-series-changed" });
 
-  const [controller, openapi, adapter, route, form] = await Promise.all([
+  const [controller, openapi, adapter, route, form, locale] = await Promise.all([
     readFile(new URL("../../api/app/Modules/Site/Http/Controllers/SubmitSiteContractorDrawingController.php", import.meta.url), "utf8"),
     readFile(new URL("../../../contracts/openapi/phases/site.yaml", import.meta.url), "utf8"),
     readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8"),
     readFile(new URL("../src/app/api/contracts/[contractId]/site-contractor-drawings/submit/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-form.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
   ]);
   assert.match(controller, /'selected-source-changed'\s*=>\s*\$this->conflict\('VERSION_CONFLICT',[\s\S]*'stale-selected-source'\)/);
   assert.match(controller, /'retry-conflict'\s*=>\s*\$this->conflict\('IDEMPOTENCY_CONFLICT',[\s\S]*'idempotency-key-reused'\)/);
@@ -650,8 +651,8 @@ test("Site Contractor drawing submit enables recovery only for the explicit stal
   assert.match(form, /result\?\.conflictReason === "target-series-changed"[\s\S]*copy\.targetSeriesChanged/);
   assert.match(form, /if \(response\.status === 409 && result\?\.status === "source-changed"\) \{[\s\S]*?await refreshSourcesAfterConflict\(\);\s*\} else if \(response\.status === 409\)/);
   assert.doesNotMatch(form, /response\.status === 409\) \{\s*setSourceRecoveryRequired\(true\)/);
-  assert.match(form, /contractChanged: "The active Contract or handover changed\. Reload the Contract before submitting\."/);
-  assert.match(form, /targetSeriesChanged: "The drawing series or resubmission target changed\. Reload drawing history before submitting\."/);
+  assert.match(locale, /contractChanged: "The active Contract or handover changed\. Reload the Contract before submitting\."/);
+  assert.match(locale, /targetSeriesChanged: "The drawing series or resubmission target changed\. Reload drawing history before submitting\."/);
 });
 
 test("Site Contractor drawing history dashboard uses scoped evidence preview, dispute BFF, and locale copy", async () => {

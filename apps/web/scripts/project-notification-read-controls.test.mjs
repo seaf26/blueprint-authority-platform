@@ -8,6 +8,7 @@ const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/comm
 const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/project-notifications-panel.tsx", import.meta.url);
 const programmePanel = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-notifications.tsx", import.meta.url);
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
+const dashboardData = new URL("../src/server/auth/dashboard-data.mjs", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const programmeCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-copy.ts", import.meta.url);
 const tenderStatus = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/status/page.tsx", import.meta.url);
@@ -65,9 +66,9 @@ test("Tender addendum open targets require the exact event, UUIDs, and fixed doc
 });
 
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {
-  const [panelSource, bffSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(bff, "utf8"), readFile(locale, "utf8")]);
+  const [panelSource, bffSource, dashboardDataSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(bff, "utf8"), readFile(dashboardData, "utf8"), readFile(locale, "utf8")]);
   assert.match(panelSource, /X-CSRF-Token/);
-  assert.match(panelSource, /if \(!response\.ok[^]*setFailed\(true\)/);
+  assert.match(panelSource, /if \(!response\.ok[\s\S]*setFailed\(true\)/);
   assert.match(panelSource, /router\.refresh\(\)/);
   assert.match(panelSource, /item\.targetPath === `\/dashboard\/projects\/\$\{projectId\}\/design#design-concept-approvals`/);
   assert.doesNotMatch(panelSource, /item\.targetPath === `\/dashboard\/projects\/\$\{projectId\}#design-concept-approvals`/);
@@ -84,9 +85,9 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(bffSource, /item\.targetPath\.match\(\/\^\\\/dashboard\\\/projects\\\/\(\[0-9a-f\]\{8\}.*\\\/design#design-concept-approvals\$\/i\)/);
   assert.match(bffSource, /conceptTargetParts\?\.\[1\] === projectId/);
   assert.match(bffSource, /conceptTargetParts\[0\] === item\.targetPath/);
-  assert.match(bffSource, /tender-bid-deadline-extended/);
-  assert.match(bffSource, /tender-addendum-issued/);
-  assert.match(bffSource, /tender-clarification-answered/);
+  assert.match(dashboardDataSource, /tender-bid-deadline-extended/);
+  assert.match(dashboardDataSource, /tender-addendum-issued/);
+  assert.match(dashboardDataSource, /tender-clarification-answered/);
   assert.match(bffSource, /design-comment-assigned/);
   assert.match(bffSource, /design-comment-ready-for-review/);
   assert.match(bffSource, /design-comment-returned/);
@@ -115,7 +116,7 @@ test("Design notification read actions wait for confirmed results and include En
 
 test("project notification live stream is bounded, private, current-session, and validates module event targets", async () => {
   const streamRoute = new URL("../src/app/api/projects/[projectId]/notifications/stream/route.ts", import.meta.url);
-  const [routeSource, apiSource, bffSource, panelSource, programmePanelSource, tenderStatusSource, tenderDocumentsSource, contractSource] = await Promise.all([
+  const [routeSource, apiSource, bffSource, panelSource, programmePanelSource, tenderStatusSource, tenderDocumentsSource, contractSource, localeSource] = await Promise.all([
     readFile(streamRoute, "utf8"),
     readFile(new URL("../../api/app/Modules/ProjectNotifications/Http/Controllers/StreamProjectNotificationsController.php", import.meta.url), "utf8"),
     readFile(bff, "utf8"),
@@ -124,11 +125,12 @@ test("project notification live stream is bounded, private, current-session, and
     readFile(tenderStatus, "utf8"),
     readFile(tenderDocuments, "utf8"),
     readFile(notificationContract, "utf8"),
+    readFile(locale, "utf8"),
   ]);
   const serviceSource = await readFile(new URL("../../api/app/Modules/ProjectNotifications/Services/ProjectNotifications.php", import.meta.url), "utf8");
   assert.match(serviceSource, /customerAccountFor\(\$user\)[\s\S]*?canReadProject\(\$user, \$projectId\)/);
   assert.match(apiSource, /notifications->list\(\$user, \$projectId\)/);
-  assert.match(apiSource, /if \(!\$user instanceof User \|\| \$notifications->list\(\$user, \$projectId\)\['status'\] !== 'ready'\)/);
+  assert.match(apiSource, /if \(!\s*\$user instanceof User \|\| \$notifications->list\(\$user, \$projectId\)\['status'\] !== 'ready'\)/);
   assert.match(apiSource, /for \(\$tick = 0; \$tick < 25; \$tick\+\+\)/);
   assert.match(apiSource, /\$result = \$notifications->list\(\$user, \$projectId\);[\s\S]*?\$result\['status'\] !== 'ready'[\s\S]*?access-revoked/);
   assert.match(apiSource, /access-revoked/);
@@ -172,7 +174,7 @@ test("Contract programme notification inbox can mark all read in English and Ara
   const [panelSource, copySource] = await Promise.all([readFile(programmePanel, "utf8"), readFile(programmeCopy, "utf8")]);
   assert.match(panelSource, /notifications\/commands:read-all/);
   assert.match(panelSource, /X-CSRF-Token/);
-  assert.match(panelSource, /if \(!response\.ok[^]*setFailed\(true\)/);
+  assert.match(panelSource, /if \(!response\.ok[\s\S]*setFailed\(true\)/);
   assert.match(panelSource, /router\.refresh\(\)/);
   assert.match(panelSource, /items\.some\(\(item\) => item\.readAt === null\)/);
   assert.match(copySource, /markAllRead: "Mark all read"/);

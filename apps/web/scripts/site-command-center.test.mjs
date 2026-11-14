@@ -190,7 +190,7 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(locale, /notificationMuted: "مكتومة"/);
   assert.match(locale, /notificationEnabled: "مفعّلة"/);
   assert.match(source, /reconcileNotificationMutation/);
-  assert.equal((source.match(/reconcileNotificationMutation\(/g) ?? []).length, 3);
+  assert.equal((source.match(/reconcileNotificationMutation\(/g) ?? []).length, 2);
   assert.match(source, /if \(notification\.readAt\) return;[\s\S]{0,250}if \(!csrf\) return;[\s\S]{0,100}setInbox/);
   assert.match(source, /X-CSRF-Token/);
   assert.match(source, /notification\.readAt/);

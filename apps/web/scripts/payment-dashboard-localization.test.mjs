@@ -100,7 +100,7 @@ test("Contract payment page resolves project-localized metadata and passes local
   assert.match(source, /const \[\{ projectId \}, cookieStore\] = await Promise\.all\(\[params, cookies\(\)\]\)/);
   assert.match(source, /projectDashboardLocale\(cookieStore\.get\(SESSION_COOKIE\)\?\.value, projectId, resolveDashboardLocale\(cookieStore\.get\("ba_locale"\)\?\.value\)\)/);
   assert.match(source, /return \{ title: copy\.metadataTitle, description: copy\.metadataDescription \}/);
-  assert.match(source, /<ContractorIpcClaims contractId=\{contractId\} locale=\{locale\}\s*\/>/);
+  assert.match(source, /<ContractorIpcClaims contractId=\{contractId\} locale=\{locale\} projectId=\{projectId\}\s*\/>/);
   assert.match(source, /<QsIpcCertificationQueue contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
   assert.match(source, /<QsIpcDecisionHistory contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
   assert.match(source, /<ReIpcCertificationQueue contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
@@ -144,7 +144,7 @@ test("payment dispute and history sections expose their localized heading as an 
 test("Contractor claim panel keeps localized render boundaries and the existing request and retry contract", async () => {
   const source = await readFile(contractorPanel, "utf8");
 
-  assert.match(source, /export function ContractorIpcClaims\(\{ contractId, locale \}: \{ contractId: string; locale: DashboardLocale \}\)/);
+  assert.match(source, /export function ContractorIpcClaims\(\{ contractId, locale, projectId \}: \{ contractId: string; locale: DashboardLocale; projectId: string \}\)/);
   assert.match(source, /dashboardMessages\[locale\]\.workspace\.payments\.contractor/);
   assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /dir="auto" role="status"/);

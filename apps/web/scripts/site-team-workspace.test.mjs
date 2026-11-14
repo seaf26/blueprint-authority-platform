@@ -55,10 +55,13 @@ test("Site team UI reports proposal and decision states accessibly", async () =>
   assert.match(workspace, /copy\.stateApproved/);
   assert.match(workspace, /copy\.stateRejected/);
   const focusEffect = workspace.match(
-    /useEffect\(\(\) => \{\s*if \(state !== "ready"\) return;[\s\S]*?\}, \[items, state\]\);/,
+    /useEffect\(\(\) => \{\s*if \(state !== "ready" \|\| items\.length === 0\) return;[\s\S]*?\}, \[items, state\]\);/,
   )?.[0];
   assert.ok(focusEffect, "fragment focus effect remains tied to the loaded queue");
-  const focusCallback = focusEffect.match(/requestAnimationFrame\(\(\) => \{([\s\S]*?)\}\)/)?.[1];
+  const focusCallback = focusEffect.slice(
+    focusEffect.indexOf("requestAnimationFrame"),
+    focusEffect.indexOf("return () =>"),
+  );
   assert.ok(focusCallback, "fragment focus is deferred to an animation frame");
   assert.match(focusEffect, /if \(!match \|\| focusedChangeTarget\.current === match\[1\]\) return;/);
   assert.match(focusEffect, /return \(\) => window\.cancelAnimationFrame\(frame\);/);

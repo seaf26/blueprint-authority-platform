@@ -329,7 +329,7 @@ paths:
     post:
       operationId: recordDesignDependency
       summary: Record an open coordination dependency between two disciplines.
-      description: `design.dependency.record` is restricted to a current project-scoped Consultant Project Director grant and active Design appointment. The responsible account must already have current Design workspace read access. This operation does not grant access, apply graph-cycle rules, or make dependencies block freeze.
+      description: '`design.dependency.record` is restricted to a current project-scoped Consultant Project Director grant and active Design appointment. The responsible account must already have current Design workspace read access. This operation does not grant access, apply graph-cycle rules, or make dependencies block freeze.'
       security:
       - BearerAuth: []
       parameters:

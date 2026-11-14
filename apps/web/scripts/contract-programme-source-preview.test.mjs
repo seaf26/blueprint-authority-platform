@@ -44,7 +44,7 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /setCashFlowDrafts\(reindex\)/);
   assert.match(workspaceSource, /setCashFlowErrors\(reindex\)/);
   assert.match(workspaceSource, /aria-invalid=\{Boolean\(cashFlowErrors\[index\]\)\}/);
-  assert.match(workspaceSource, /disabled=\{working \|\| hasCashFlowErrors\}/);
+  assert.match(workspaceSource, /disabled=\{working \|\| hasCashFlowErrors \|\| activities\.length > PROGRAMME_CSV_MAX_ACTIVITIES\}/);
   assert.match(copySource, /cashFlowInvalid: "Enter a JSON array of cash-flow entries/);
   assert.match(copySource, /cashFlowInvalid: "أدخل مصفوفة JSON لبنود التدفق النقدي/);
   assert.match(workspaceSource, /const correctionCandidates = workspace\.weekly_reports\.filter/);
@@ -58,11 +58,11 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /correctionCandidates\.map\(\(report\)/);
   assert.match(workspaceSource, /\{correctionId \? <div/);
   assert.match(workspaceSource, /correctionCandidates\.length > 0 && !correctionId/);
-  assert.match(workspaceSource, /if \(kind === "weekly"\) \{\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);\s*setActualDrafts\(actualDraftsFor\(workspace\)\);\s*\}/);
+  assert.match(workspaceSource, /if \(kind === "weekly"\) \{\s*weeklyCommandIds\.current = \{\};\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);\s*setActualDrafts\(actualDraftsFor\(workspace\)\);\s*\}/);
   assert.match(workspaceSource, /const weeklyCommandIds = useRef<Partial<Record<"report" \| "correction", \{ payload: string; id: string \}>>>\(\{\}\)/);
   const weeklySubmitSource = workspaceSource.slice(workspaceSource.indexOf("async function submitWeekly("), workspaceSource.indexOf("function updateActualDraft("));
   assert.match(weeklySubmitSource, /const identity = correctionId \? "correction" : "report"/);
-  assert.match(weeklySubmitSource, /const payload = JSON\.stringify\(body\)[\s\S]*previous\?\.payload === payload \? previous\.id : crypto\.randomUUID\(\)/);
+  assert.match(weeklySubmitSource, /const payload = JSON\.stringify\(body\)[\s\S]*const previous = weeklyCommandIds\.current\[identity\][\s\S]*const commandId = previous\?\.payload === payload \? previous\.id : crypto\.randomUUID\(\)[\s\S]*weeklyCommandIds\.current\[identity\] = \{ payload, id: commandId \}/);
   assert.match(weeklySubmitSource, /await command\("weekly", body, undefined, commandId\)/);
   assert.match(workspaceSource, /weeklyCommandIds\.current = \{\};\s*clearDirty\("programme:weekly"\)/);
   assert.match(workspaceSource, /function updateActualDraft\(index: number, changes: Partial<ActualDraft>\) \{\s*weeklyCommandIds\.current = \{\};/);
@@ -105,7 +105,7 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /if \(kind === "draft" && !sourceFile\) clearDirty/);
   const commandSource = workspaceSource.slice(workspaceSource.indexOf("async function command("), workspaceSource.indexOf("async function saveDraft("));
   assert.match(commandSource, /if \(!response\.ok\) \{[\s\S]*?return; \}\s*if \(kind === "draft" && !sourceFile\) clearDirty/);
-  assert.match(commandSource, /if \(kind === "weekly"\) \{\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);/);
+  assert.match(commandSource, /if \(kind === "weekly"\) \{\s*weeklyCommandIds\.current = \{\};\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);/);
   assert.match(workspaceSource, /setSourceFileInputKey\(\(key\) => key \+ 1\)/);
   assert.match(workspaceSource, /\{hasUnsavedChanges \? <Alert role="status">/);
   assert.match(copySource, /unsavedChanges: "You have unsaved programme work\./);
@@ -120,7 +120,7 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /setActivities\(imported\.activities\)/);
   assert.match(workspaceSource, /source_file_version_id: sourceId \|\| null/);
   assert.match(workspaceSource, /draftNeedsSave \|\| sourceFile \|\| !sourceId \|\| activityImportIssues\.length > 0/);
-  assert.match(workspaceSource, /disabled=\{working \|\| hasCashFlowErrors \|\| draftNeedsSave \|\| Boolean\(sourceFile\) \|\| activityImportIssues\.length > 0\}/);
+  assert.match(workspaceSource, /disabled=\{working \|\| hasCashFlowErrors \|\| activities\.length > PROGRAMME_CSV_MAX_ACTIVITIES \|\| draftNeedsSave \|\| Boolean\(sourceFile\) \|\| activityImportIssues\.length > 0\}/);
   assert.match(workspaceSource, /setDraftNeedsSave\(false\)/);
   assert.match(copySource, /csvFormat: "Structured CSV only\./);
   assert.match(copySource, /csvFormat: "ملفات CSV منظمة فقط/);
@@ -147,7 +147,7 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /activities\.length > PROGRAMME_CSV_MAX_ACTIVITIES\}\s*>\{working \? copy\.working : copy\.draft\}/);
   assert.match(workspaceSource, /activities\.length > PROGRAMME_CSV_MAX_ACTIVITIES \|\| draftNeedsSave/);
   assert.match(workspaceSource, /activities\.length > PROGRAMME_CSV_MAX_ACTIVITIES \? <Alert role="alert"><AlertDescription>\{copy\.activityLimitExceeded\}/);
-  assert.match(workspaceSource, /activityLimitReached: "Maximum of 5,000 activities reached/);
+  assert.match(copySource, /activityLimitReached: "Maximum of 5,000 activities reached/);
   assert.match(copySource, /activityLimitReached: "تم بلوغ الحد الأقصى البالغ ٥٬٠٠٠ نشاط/);
   assert.match(copySource, /activityLimitExceeded: "A programme version can contain at most 5,000 activities/);
   assert.match(copySource, /activityLimitExceeded: "لا يمكن أن يتجاوز إصدار البرنامج ٥٬٠٠٠ نشاط/);

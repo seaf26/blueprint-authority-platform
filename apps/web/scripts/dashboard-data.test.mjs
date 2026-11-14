@@ -1961,6 +1961,7 @@ test("loads only exact issued Tender document references and excludes private ev
       packageBusinessVersion: 3,
       packageRecordVersion: 2,
       issuedAt: "2029-01-01T00:00:00Z",
+      alternativesAllowed: false,
       documents: [
         { kind: "boq", fileVersionId },
         { kind: "conditions", fileVersionId: "00000000-0000-4000-8000-000000000103" },
@@ -4087,7 +4088,7 @@ test("project notification projection accepts fixed module codes and safe same-p
     status: "ready",
     items: [{ id: notificationId, code: "payment-ipc-quantity-reviewed", targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
-  for (const code of ["payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-instruction-recorded"]) {
+  for (const code of ["payment-ipc-re-certified", "payment-ipc-returned-to-qs"]) {
     assert.deepEqual(await loadProjectNotifications("opaque-session", {
       ...base,
       requestNotifications: async () => projectsResponse(200, {
@@ -4100,6 +4101,15 @@ test("project notification projection accepts fixed module codes and safe same-p
   }
   const ownerDisputeId = "00000000-0000-0000-0000-000000000010";
   const ownerDisputeTarget = `/dashboard/projects/${projectId}/contracts/${contractId}/payments#ipc-owner-dispute-${ownerDisputeId}`;
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-owner-instruction-recorded", targetPath: ownerDisputeTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "payment-ipc-owner-instruction-recorded", targetPath: ownerDisputeTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {
@@ -4148,7 +4158,7 @@ test("project notification stream requires a UUID and uses the current authentic
   assert.deepEqual(await openProjectNotificationStream("opaque-session", dependencies, "invalid"), { status: "inaccessible" });
   assert.equal(requested, null);
   assert.deepEqual(await openProjectNotificationStream("opaque-session", dependencies, projectId), { status: "response", response });
-  assert.deepEqual(requested, { token: "access-token", id: projectId });
+  assert.deepEqual(requested, { token: "server-access-token", id: projectId });
 });
 
 test("project notification read commands validate identifiers and response envelopes", async () => {
@@ -5491,6 +5501,8 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
         submissionId: null,
         submittedAt: null,
         canRaiseComment: true,
+        canApproveCeo: false,
+        canRejectCeo: false,
         recordVersion: 2,
         businessVersion: 1,
         decisionHistory: { technicalSignoff: null, ceoDecision: null },
@@ -5508,6 +5520,8 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
         submissionId: null,
         submittedAt: null,
         canRaiseComment: false,
+        canApproveCeo: false,
+        canRejectCeo: false,
         recordVersion: 1,
         businessVersion: 1,
         decisionHistory: { technicalSignoff: null, ceoDecision: null },
@@ -5725,6 +5739,8 @@ test("projects only a complete immutable Design submission receipt with its exac
     submissionId: "00000000-0000-0000-0000-000000000009",
     submittedAt: "2026-10-25T10:00:00Z",
     canRaiseComment: false,
+    canApproveCeo: false,
+    canRejectCeo: false,
     recordVersion: 2,
     businessVersion: 1,
     decisionHistory: { technicalSignoff: null, ceoDecision: null },

@@ -355,7 +355,11 @@ test("every exposed preview role resolves to an identity provisioned by its exis
   assert.match(tenderSeeder, /PLATFORM_ACCOUNT[\s\S]{0,260}platform-tender-operations[\s\S]{0,100}tender\.setup\.manage/s);
   assert.match(tenderSeeder, /ensurePlatformGrantorAccount[\s\S]{0,220}PLATFORM_GRANTOR_ACCOUNT/s);
   assert.match(tenderSeeder, /grantor_customer_account_id' => self::PLATFORM_GRANTOR_ACCOUNT/);
-  assert.match(tenderSeeder, /scope_kind' => 'company'[\s\S]{0,160}scope_company_id' => self::PLATFORM_COMPANY[\s\S]{0,180}issuance_kind' => 'platform-protected-admin'/s);
+  const platformGrant = tenderSeeder.match(/private function ensurePlatformTenderOperationsGrant\(\): void([\s\S]*?)(?=\n {4}private function )/)?.[1] ?? "";
+  assert.ok(platformGrant);
+  assert.match(platformGrant, /'scope_kind' => 'company'/);
+  assert.match(platformGrant, /'scope_company_id' => self::PLATFORM_COMPANY/);
+  assert.match(platformGrant, /'issuance_kind' => 'platform-protected-admin'/);
   assert.match(tenderSeeder, /preview\.tender-consultant@example\.test/);
   assert.match(tenderSeeder, /CONSULTANT_EVALUATOR_ACCOUNT[\s\S]{0,220}design-project-director[\s\S]{0,80}tender\.evaluation\.score/s);
   assert.match(tenderSeeder, /customer_account_id' => self::CONSULTANT_EVALUATOR_ACCOUNT[\s\S]{0,100}design-project-director/s);

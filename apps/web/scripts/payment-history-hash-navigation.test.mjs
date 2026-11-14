@@ -82,7 +82,7 @@ test("payment notice fragments resolve and focus history cards added after initi
 test("contractor claim fragments advance bounded history pages until the exact card resolves, then focus it", async () => {
   const claimHistory = await readFile(new URL("contractor-ipc-claim-history.tsx", payments), "utf8");
   const resolver = await readFile(new URL("payment-history-hash-navigation.mjs", payments), "utf8");
-  const locale = await readFile(new URL("../../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
+  const locale = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
 
   assert.match(claimHistory, /window\.location\.hash\.match\(\/\^#ipc-claim-/);
   assert.match(claimHistory, /!targetClaimId \|\| state !== "ready"/);

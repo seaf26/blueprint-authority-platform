@@ -519,13 +519,6 @@ export const dashboardMessages = {
           unavailable:
             "The drawing registration could not be confirmed. Retry the same submission or refresh the page.",
           network: "The request could not reach the server. You can retry the same submission safely.",
-          disciplines: {
-            architectural: "Architectural",
-            structural: "Structural",
-            mep: "MEP",
-            "low-current": "Low Current",
-            civil: "Civil",
-          },
         },
         projectReference: "Project {projectId}",
         registeredDrawings: "Registered drawings",
@@ -3284,6 +3277,7 @@ export const dashboardMessages = {
       notAdmissible: "Not admissible",
       decisionGate: "Final admissibility requires the configured authority, minimum assessment count, and current committee configuration.",
       finalDecision: "Final admissibility",
+      finalDecisionReason: "Reason for the final admissibility decision",
       futureRecommendationCandidate: "Eligible as a distinct candidate for a future recommendation. No recommendation has been made.",
       preview: {
         closePreview: "Close preview", download: "Download file", previewFailed: "The private file could not be opened. Check access and try again.",
@@ -4577,13 +4571,6 @@ export const dashboardMessages = {
           sessionExpired: "انتهت جلستك. سجّل الدخول مجددًا قبل تسجيل الرسم.",
           unavailable: "تعذر تأكيد تسجيل الرسم. أعد إرسال الطلب نفسه أو حدّث الصفحة.",
           network: "تعذر وصول الطلب إلى الخادم. يمكنك إعادة المحاولة بالطلب نفسه بأمان.",
-          disciplines: {
-            architectural: "معماري",
-            structural: "إنشائي",
-            mep: "كهروميكانيكي",
-            "low-current": "تيار خفيف",
-            civil: "مدني",
-          },
         },
         projectReference: "المشروع {projectId}",
         registeredDrawings: "الرسومات المسجلة",
@@ -7305,6 +7292,7 @@ export const dashboardMessages = {
       notAdmissible: "غير مقبول",
       decisionGate: "يتطلب القرار النهائي سلطة معتمدة وحدًا أدنى من التقييمات وإعداد اللجنة الحالي.",
       finalDecision: "قرار المقبولية النهائي",
+      finalDecisionReason: "سبب قرار المقبولية النهائي",
       futureRecommendationCandidate: "مؤهل كخيار منفصل لتوصية مستقبلية. لم تصدر أي توصية.",
       preview: {
         closePreview: "إغلاق المعاينة", download: "تنزيل الملف", previewFailed: "تعذر فتح الملف الخاص. تحقق من الصلاحية ثم حاول مجددًا.",

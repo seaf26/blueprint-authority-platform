@@ -51,7 +51,7 @@ test("production build retries the matching font parse failure once and preserve
   calls = 0;
   const repeated = await runProductionBuildWithFontRetry(
     () => { calls += 1; return matchingFailure; },
-    async () => {},
+    async () => undefined,
   );
   assert.equal(repeated, 1);
   assert.equal(calls, 2);

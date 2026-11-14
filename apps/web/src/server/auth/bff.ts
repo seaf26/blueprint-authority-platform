@@ -3070,6 +3070,7 @@ export async function openProjectNotification(handle: string, projectId: string,
   if (!response.ok) return { status: "inaccessible" as const };
   const body = await response.json().catch(() => null) as { data?: { item?: Record<string, unknown> } } | null;
   const item = body?.data?.item;
+  if (!item || typeof item !== "object" || Array.isArray(item)) return { status: "unavailable" as const };
   const transmittalIdFromTarget = typeof item?.targetPath === "string"
     ? new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId")
     : null;
@@ -3104,10 +3105,12 @@ export async function openProjectNotification(handle: string, projectId: string,
     && programmeTargetParts?.[1] === projectId
     && programmeTargetParts[0] === item.targetPath;
   const paymentTargetParts = typeof item?.targetPath === "string"
-    ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(?:claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+    ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
     : null;
+  const ownerDisputeNotice = item?.code === "payment-ipc-owner-dispute-reviewed" || item?.code === "payment-ipc-owner-instruction-recorded";
   const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-dispute-reviewed", "payment-ipc-owner-instruction-recorded"].includes(String(item?.code))
     && paymentTargetParts?.[1] === projectId
+    && (paymentTargetParts?.[3] === "owner-dispute") === ownerDisputeNotice
     && paymentTargetParts[0] === item.targetPath;
   const tenderClarificationTargetPath = validatedTenderClarificationNotificationTarget(item, projectId, notificationId);
   const tenderAddendumTargetPath = validatedTenderAddendumNotificationTarget(item, projectId, notificationId);

@@ -31,6 +31,7 @@ const testReact = {
   useCallback: (callback) => callback,
   useEffect: () => undefined,
   useMemo: (callback) => callback(),
+  useRef: (initialValue) => ({ current: initialValue }),
   useState: (initialValue) => {
     const index = hookStateIndex++;
     return [index in hookStateValues ? hookStateValues[index] : initialValue, () => undefined];

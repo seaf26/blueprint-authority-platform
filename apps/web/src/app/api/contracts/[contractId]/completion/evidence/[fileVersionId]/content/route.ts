@@ -14,7 +14,8 @@ export async function GET(request: Request, { params }: RouteContext) {
 
   const result = await downloadContractCompletionEvidence(handle, contractId, fileVersionId);
   if (result.status !== "ready") {
-    const status = { unauthenticated: 401, denied: 403, inaccessible: 404, unavailable: 502 }[result.status] ?? 502;
+    const statusByResult = { unauthenticated: 401, denied: 403, inaccessible: 404, unavailable: 502 } as const;
+    const status = statusByResult[result.status] ?? 502;
     return NextResponse.json({ status: result.status }, { status });
   }
   const disposition = result.response.headers.get("content-disposition");

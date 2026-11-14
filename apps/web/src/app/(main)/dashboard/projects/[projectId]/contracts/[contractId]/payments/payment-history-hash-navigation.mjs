@@ -8,7 +8,7 @@ const PAYMENT_HISTORY_TARGET = new RegExp(`^ipc-(?:claim|owner-dispute)-${UUID}$
  */
 export function observePaymentHistoryHash(targetWindow = window, targetDocument = document) {
   const targetId = targetWindow.location.hash.slice(1);
-  if (!PAYMENT_HISTORY_TARGET.test(targetId)) return () => {};
+  if (!PAYMENT_HISTORY_TARGET.test(targetId)) return () => undefined;
 
   let observer;
   const resolve = () => {

@@ -36,7 +36,7 @@ test("permitted-project Site quality summaries stay date-selected, authorized, a
   assert.match(summaries, /state === "denied"/);
   assert.match(summaries, /state === "unavailable"/);
   assert.match(summaries, /formatProjectDateTime\(report\.dataAsOf, locale, report\.period\.timeZone\)/);
-  assert.match(summaries, /site-quality\?from=\$\{encodeURIComponent\(from\)\}&to=\$\{encodeURIComponent\(to\)\}/);
+  assert.match(summaries, /site-quality\?from=\$\{encodeURIComponent\(period\.from\)\}&to=\$\{encodeURIComponent\(period\.to\)\}/);
   assert.match(summaries, /period: \{ from, to \}/);
   assert.match(summaries, /site-quality\?from=\$\{encodeURIComponent\(period\.from\)\}&to=\$\{encodeURIComponent\(period\.to\)\}/);
   assert.match(summaries, /site-quality-open-records/);

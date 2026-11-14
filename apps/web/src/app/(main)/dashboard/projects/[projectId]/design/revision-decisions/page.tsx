@@ -49,8 +49,8 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
                 <div className="space-y-1">
                   <h2 className="font-semibold" dir="auto">{item.drawingNumber} · {item.revisionCode}</h2>
                   <p className="text-muted-foreground text-sm" dir="auto">{item.drawingTitle}</p>
-                  <p className="text-muted-foreground text-xs">{copy.discipline}: {copy.disciplines[item.discipline]}</p>
-                  <Badge variant="secondary">{copy.pending}</Badge>
+                  <p className="text-muted-foreground text-xs">{copy.discipline}: {dashboardMessages[locale].workspace.design.disciplines[item.discipline]}</p>
+                  <Badge variant="secondary">{dashboardMessages[locale].workspace.design.revisionHistory.pendingApproval}</Badge>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {item.canApprove ? <Badge variant="secondary">{copy.approve}</Badge> : null}

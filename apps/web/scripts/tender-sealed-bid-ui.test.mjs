@@ -45,6 +45,7 @@ const component = loadTypescript(componentPath, {
   },
   "@/lib/i18n/project-date": { formatProjectDateTime: (value) => value },
   "./private-file-preview": { TenderPrivateFilePreview: () => null },
+  "./tender-alternatives": { TenderAlternatives: () => null },
 });
 let submittedBidCommand = null;
 const submitRoute = loadTypescript(submitRoutePath, {

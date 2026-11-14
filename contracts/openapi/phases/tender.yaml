@@ -1726,7 +1726,7 @@ components:
         decision: { enum: [admissible, not_admissible] }
         reason: { type: string }
         decided_at: { type: string, format: date-time }
-        eligible_for_future_recommendation: { type: boolean, description: True only when decision is admissible; this is eligibility status, never an actual recommendation. }
+        eligible_for_future_recommendation: { type: boolean, description: "True only when decision is admissible; this is eligibility status, never an actual recommendation." }
       additionalProperties: false
     TenderAlternativeRead:
       type: object

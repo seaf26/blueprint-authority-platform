@@ -6049,10 +6049,12 @@ function parseProjectNotificationsResponse(body, projectId) {
       && programmeTargetParts?.[1] === projectId
       && programmeTargetParts[0] === item.targetPath;
     const paymentTargetParts = typeof item?.targetPath === "string"
-      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(?:claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;
+    const ownerDisputeNotice = item?.code === "payment-ipc-owner-dispute-reviewed" || item?.code === "payment-ipc-owner-instruction-recorded";
     const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-dispute-reviewed", "payment-ipc-owner-instruction-recorded"].includes(item?.code)
       && paymentTargetParts?.[1] === projectId
+      && (paymentTargetParts?.[3] === "owner-dispute") === ownerDisputeNotice
       && paymentTargetParts[0] === item.targetPath;
     const tenderDeadlineTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i)
@@ -12663,7 +12665,9 @@ export async function signContractSiteHandover(sessionHandle, dependencies, inpu
     try {
       const error = (await result.response.clone().json())?.error;
       if (error?.code === "HANDOVER_ATTACHMENT_REQUIRED") return { status: "attachment-required" };
-    } catch {}
+    } catch {
+      return { status: "blocked" };
+    }
     return { status: "blocked" };
   }
   if (!result.response.ok) return { status: "unavailable" };
