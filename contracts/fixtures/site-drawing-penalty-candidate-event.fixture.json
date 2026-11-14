@@ -15,7 +15,7 @@
   "payload": {
     "kind": "shop-drawing-negative-review-candidate",
     "reviewRef": { "recordType": "site-contractor-drawing-review", "recordId": "123e4567-e89b-42d3-a456-426614174301", "businessVersion": 1 },
-    "drawingRef": { "recordType": "shop-drawing", "recordId": "123e4567-e89b-42d3-a456-426614174306", "businessVersion": 3 },
+    "drawingRef": { "recordType": "shop-drawing", "recordId": "123e4567-e89b-42d3-a456-426614174306", "businessVersion": 1 },
     "seriesId": "123e4567-e89b-42d3-a456-426614174307",
     "seriesRevision": 3,
     "contractBusinessVersion": 1,

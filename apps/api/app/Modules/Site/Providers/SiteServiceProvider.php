@@ -16,6 +16,7 @@ use App\Modules\Site\Repositories\Contracts\SiteRfiAttachmentAuditRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use App\Modules\Site\Repositories\Contracts\SiteTeamApprovalRepository;
 use App\Modules\Site\Repositories\Contracts\ManualNcrDeadlineSourceReader;
+use App\Modules\Site\Repositories\Contracts\NegativeDrawingReviewSourceReader;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteDailyReportRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteGradeDNcrRepository;
@@ -26,6 +27,7 @@ use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiAttachmentAuditReposit
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteTeamApprovalRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentManualNcrDeadlineSourceReader;
+use App\Modules\Site\Repositories\Eloquent\EloquentNegativeDrawingReviewSourceReader;
 use App\Modules\Site\Services\MaterializeInAppNotification;
 use Illuminate\Support\ServiceProvider;
 
@@ -43,6 +45,7 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(SiteGradeDNcrRepository::class, EloquentSiteGradeDNcrRepository::class);
         $this->app->bind(SiteManualNcrRepository::class, EloquentSiteManualNcrRepository::class);
         $this->app->bind(ManualNcrDeadlineSourceReader::class, EloquentManualNcrDeadlineSourceReader::class);
+        $this->app->bind(NegativeDrawingReviewSourceReader::class, EloquentNegativeDrawingReviewSourceReader::class);
         $this->app->bind(SiteRfiRepository::class, EloquentSiteRfiRepository::class);
         $this->app->bind(SiteRfiAttachmentAuditRepository::class, EloquentSiteRfiAttachmentAuditRepository::class);
         $this->app->bind(SiteTeamApprovalRepository::class, EloquentSiteTeamApprovalRepository::class);

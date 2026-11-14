@@ -5,6 +5,7 @@ namespace App\Modules\Penalties\Services;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\Foundation\Services\WorkflowEventInbox;
 use App\Modules\Foundation\Services\WorkflowOutboxConsumer;
+use App\Modules\Site\Repositories\Contracts\NegativeDrawingReviewSourceReader;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,7 +16,10 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
 {
     private const CONSUMER_ID = 'penalties.shop-drawing-source.v1';
 
-    public function __construct(private WorkflowEventInbox $inbox) {}
+    public function __construct(
+        private WorkflowEventInbox $inbox,
+        private NegativeDrawingReviewSourceReader $siteSources,
+    ) {}
 
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
@@ -29,7 +33,7 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
         }
 
         $source = $this->parse($event);
-        if ($source === null) {
+        if ($source === null || ! $this->siteSources->matchesNegativeDrawingReviewSource($source, $event->payload['causationId'])) {
             throw new \UnexpectedValueException('Shop-drawing candidate source event does not match its v1 contract.');
         }
 
@@ -91,6 +95,7 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
             || ($facts['kind'] ?? null) !== 'shop-drawing-negative-review-candidate'
             || ! $this->hasReference($sourceRef, 'site-contractor-drawing-review')
             || ! $this->hasReference($reviewRef, 'site-contractor-drawing-review')
+            || ($reviewRef['businessVersion'] ?? null) !== 1
             || ! $this->hasReference($drawingRef, 'shop-drawing')
             || $sourceRef !== $reviewRef
             || $event->aggregateId !== $sourceRef['recordId']
@@ -117,6 +122,7 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
 
         return [
             'project_id' => $scope['projectId'],
+            'company_id' => $scope['companyId'],
             'contract_id' => $scope['contractId'],
             'review_record_id' => $reviewRef['recordId'],
             'review_business_version' => $reviewRef['businessVersion'],
