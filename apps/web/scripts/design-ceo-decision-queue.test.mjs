@@ -21,6 +21,10 @@ test("Owner CEO Design queue stays project scoped and opens exact revision histo
   assert.match(page, /projectDesignCeoDecisionQueue\(handle, projectId\)/);
   assert.match(page, /item\.businessVersion/);
   assert.match(page, /item\.concurrencyVersion/);
+  assert.match(page, /Intl\.RelativeTimeFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
+  assert.match(page, /!Number\.isFinite\(signedOffAt\) \|\| elapsedSeconds < 0\) return null/);
+  assert.match(page, /elapsedAge\(item\.technicalSignoff\.recordedAt\)/);
+  assert.match(page, /<time dateTime=\{item\.technicalSignoff\.recordedAt\}/);
   assert.match(page, /design\/drawings\/\$\{encodeURIComponent\(item\.drawingId\)\}\/revisions#revision-\$\{encodeURIComponent\(item\.revisionId\)\}/);
   assert.match(dashboard, /ceoDecisionQueue\.status === "ready"/);
   assert.match(bff, /design\/revision-decision-queue/);
