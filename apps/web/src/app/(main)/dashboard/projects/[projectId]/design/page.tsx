@@ -219,6 +219,17 @@ function DesignDependencyPanel({
       return new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
     }
   };
+  const formatOpenAge = (value: string) => {
+    const recordedAt = new Date(value).getTime();
+    const elapsedSeconds = (Date.now() - recordedAt) / 1000;
+    if (!Number.isFinite(recordedAt) || elapsedSeconds < 0) return null;
+
+    const unit = elapsedSeconds < 60 ? "second" : elapsedSeconds < 3600 ? "minute" : elapsedSeconds < 86400 ? "hour" : "day";
+    const divisor = unit === "second" ? 1 : unit === "minute" ? 60 : unit === "hour" ? 3600 : 86400;
+    const amount = unit === "second" ? Math.floor(elapsedSeconds) : Math.floor(elapsedSeconds / divisor);
+    const age = new Intl.RelativeTimeFormat(numberLocale, { numeric: "auto" }).format(-amount, unit);
+    return <> · <time dateTime={value} aria-label={age}>{age}</time></>;
+  };
   const disciplineLabel = (discipline: string) =>
     designCopy.disciplines[discipline as keyof typeof designCopy.disciplines] ?? discipline;
 
@@ -270,7 +281,10 @@ function DesignDependencyPanel({
               </div>
               <div className="flex min-w-0 justify-between gap-3">
                 <dt>{copy.recordedAt}</dt>
-                <dd><time dateTime={dependency.recordedAt}>{formatDateTime(dependency.recordedAt)}</time></dd>
+                <dd>
+                  <time dateTime={dependency.recordedAt}>{formatDateTime(dependency.recordedAt)}</time>
+                  {dependency.status === "open" ? formatOpenAge(dependency.recordedAt) : null}
+                </dd>
               </div>
               <div className="flex min-w-0 justify-between gap-3">
                 <dt>{copy.recordId}</dt>

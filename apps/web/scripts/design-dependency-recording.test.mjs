@@ -25,6 +25,10 @@ test("Project Director dependency entry uses only current discipline-pair and re
   const locale = source("../src/lib/i18n/dashboard-locale.ts");
 
   assert.match(page, /result\.recordablePairs\.length > 0/);
+  assert.match(page, /const numberLocale = locale === "ar" \? "ar-EG" : "en-GB"/);
+  assert.match(page, /Intl\.RelativeTimeFormat\(numberLocale, \{ numeric: "auto" \}\)/);
+  assert.match(page, /dependency\.status === "open" \? formatOpenAge\(dependency\.recordedAt\) : null/);
+  assert.match(page, /Number\.isFinite\(recordedAt\) \|\| elapsedSeconds < 0\) return null/);
   assert.match(form, /eligible-responsibles\?/);
   assert.match(form, /responsible_customer_account_id: responsibleId/);
   assert.match(form, /noResponsibles/);
