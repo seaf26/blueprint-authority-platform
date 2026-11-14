@@ -168,6 +168,7 @@ export function ProjectNotificationsPanel({
   status,
   copy,
   allowedCodes,
+  allowMarkAll = true,
 }: {
   projectId: string;
   locale: string;
@@ -176,6 +177,7 @@ export function ProjectNotificationsPanel({
   status: "ready" | "inaccessible" | "unavailable";
   copy: Copy;
   allowedCodes?: readonly Notice["code"][];
+  allowMarkAll?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(() => allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code)));
@@ -273,7 +275,7 @@ export function ProjectNotificationsPanel({
             <CardTitle>{copy.notificationsTitle}</CardTitle>
             <CardDescription>{copy.notificationsDescription}</CardDescription>
           </div>
-          {status === "ready" && unreadCount > 0 ? (
+          {allowMarkAll && status === "ready" && unreadCount > 0 ? (
             <Button type="button" variant="outline" size="sm" disabled={pending !== null} onClick={() => void markRead(null)}>
               {pending === "all" ? copy.notificationsUpdating : copy.markAllNotificationsRead}
             </Button>

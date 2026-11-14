@@ -257,6 +257,14 @@ Use synthetic data only. Test allowed and denied scope paths, versions, transact
 
 ## Current coding checkpoint — 2026-11-14
 
+### PL-16/T-06 committee notice destination UI
+
+- **Brief:** render the existing committee-assignment notice in its Technical Bid Review destination. Base `d83d2dc` on `dev`; preserve `tmp/`.
+- **Owned files:** Tender technical evaluation page, shared Project Notifications panel optional mark-all control, shared notification regression source, spec 327, full-completion plan, this checkpoint.
+- **Required contracts:** exact `tender-evaluation-committee-assigned` code and `/dashboard/tenders/{tenderId}/evaluation/technical` target; current Project Notifications inbox access already rechecks the exact current committee grant. Keep the view code-filtered and prevent Tender-page “mark all” from mutating other project notices.
+- **Verification:** add source regression; defer executable tests, lint, typecheck, build, and browser walkthrough to the coordinated bulk pass; run `git diff --check` before independent review.
+- **Next dependency:** independent source review, then push to `github/dev`.
+
 ### PL-16/W-01 Tender notification category acceptance alignment
 
 - **Brief:** align category-control acceptance coverage with Tender notices added in specs 326/327. Base `caaeaf7` on `dev`; preserve `tmp/`.

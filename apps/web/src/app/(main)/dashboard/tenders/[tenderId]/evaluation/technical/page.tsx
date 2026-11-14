@@ -4,9 +4,12 @@ import type { Metadata } from "next";
 
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { permittedProjectDetails, SESSION_COOKIE, tenderCommitteeClarificationHistory, tenderTechnicalReview } from "@/server/auth/bff";
+import { permittedProjectDetails, projectNotifications, SESSION_COOKIE, tenderCommitteeClarificationHistory, tenderTechnicalReview } from "@/server/auth/bff";
 
+import { ProjectNotificationsPanel } from "../../../../projects/[projectId]/project-notifications-panel";
 import { TenderTechnicalReviewWorkspace } from "./technical-review-workspace";
+
+const EVALUATION_NOTICE_CODES = ["tender-evaluation-committee-assigned"] as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
   const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -55,12 +58,30 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     ? resolveDashboardLocale(project.project.settings.uiLocale ?? locale)
     : locale;
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
+  const notifications = await projectNotifications(handle, review.workspace.projectId);
+  if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   return (
-    <TenderTechnicalReviewWorkspace
-      workspace={review.workspace}
-      history={history.status === "ready" ? history.requests : []}
-      locale={projectLocale}
-      timeZone={timeZone}
-    />
+    <div lang={projectLocale} dir={projectLocale === "ar" ? "rtl" : "ltr"} className="flex flex-col gap-6">
+      {notifications.status !== "inaccessible" ? (
+        <div className="mx-auto w-full max-w-7xl">
+          <ProjectNotificationsPanel
+            projectId={review.workspace.projectId}
+            locale={projectLocale}
+            timeZone={timeZone}
+            status={notifications.status === "ready" ? "ready" : "unavailable"}
+            initialItems={notifications.status === "ready" ? notifications.items : []}
+            allowedCodes={EVALUATION_NOTICE_CODES}
+            allowMarkAll={false}
+            copy={dashboardMessages[projectLocale].workspace.design.transmittalReviewPage}
+          />
+        </div>
+      ) : null}
+      <TenderTechnicalReviewWorkspace
+        workspace={review.workspace}
+        history={history.status === "ready" ? history.requests : []}
+        locale={projectLocale}
+        timeZone={timeZone}
+      />
+    </div>
   );
 }

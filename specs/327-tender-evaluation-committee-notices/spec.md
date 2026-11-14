@@ -6,4 +6,6 @@ The notice is written in the same database transaction as the versioned configur
 
 English and Arabic inbox copy is fixed. The projection carries no prices, bid evidence, scores, criteria, reasons, bidder or competitor details. No email, opening, award, or LOA behavior is introduced.
 
-Regression sources cover transactional creation, explicit recipient and current-grant suppression, strict destination validation, API/BFF/OpenAPI alignment, and bilingual panel copy. Tests and validators are deferred to the coordinated bulk pass; T-06, PL-16, and W-05 remain open.
+The technical review destination renders the assignment notice from the scoped Project Notifications inbox. It filters to the committee-assignment code and offers per-notice read control only; it does not expose a project-wide “mark all read” action from this Tender-scoped view. Accounts without current inbox authority do not see an inaccessible inbox panel.
+
+Regression sources cover transactional creation, explicit recipient and current-grant suppression, strict destination validation, API/BFF/OpenAPI alignment, bilingual panel copy, and display in the assigned committee's technical review workspace. Tests and validators are deferred to the coordinated bulk pass; T-06, PL-16, and W-05 remain open.

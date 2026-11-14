@@ -13,6 +13,7 @@ const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const programmeCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-copy.ts", import.meta.url);
 const tenderStatus = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/status/page.tsx", import.meta.url);
 const tenderDocuments = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/page.tsx", import.meta.url);
+const tenderTechnical = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/page.tsx", import.meta.url);
 const notificationContract = new URL("../../../contracts/openapi/phases/design.yaml", import.meta.url);
 
 test("project notification commands enforce same-origin CSRF and use exact project-scoped paths", async () => {
@@ -96,6 +97,16 @@ test("Tender technical evaluation notices accept only the exact technical worksp
   assert.match(localeSource, /tenderEvaluationCommitteeAssignedNotice:[\s\S]*?تم تكليفك بالتقييم الفني/);
   assert.match(contractSource, /code: \{ const: tender-evaluation-committee-assigned \}[\s\S]*?evaluation\/technical/);
   assert.match(contractSource, /tender-evaluation-committee-assigned \}[\s\S]*?\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/evaluation\/technical/);
+});
+
+test("Tender committee assignment notices appear in technical review without project-wide mark-all", async () => {
+  const [pageSource, panelSource] = await Promise.all([readFile(tenderTechnical, "utf8"), readFile(panel, "utf8")]);
+  assert.match(pageSource, /projectNotifications\(handle, review\.workspace\.projectId\)/);
+  assert.match(pageSource, /allowedCodes=\{EVALUATION_NOTICE_CODES\}/);
+  assert.match(pageSource, /allowMarkAll=\{false\}/);
+  assert.match(pageSource, /notifications\.status !== "inaccessible"/);
+  assert.match(panelSource, /allowMarkAll && status === "ready" && unreadCount > 0/);
+  assert.match(panelSource, /notificationId === null/);
 });
 
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {

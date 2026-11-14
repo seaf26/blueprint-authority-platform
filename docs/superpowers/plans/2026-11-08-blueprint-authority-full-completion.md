@@ -1,5 +1,9 @@
 ## Coding checkpoint — 2026-11-14 — PL-16/T-06 technical evaluator assignment notice
 
+### Follow-up — deliver committee assignment notice at its workflow destination
+
+The technical evaluation page now loads the current Project Notifications inbox and displays only `tender-evaluation-committee-assigned`, with localized panel copy and its per-notice read control. It suppresses the panel when the current evaluator lacks inbox authority and disables project-wide mark-all from the Tender-scoped page. Added deferred web source regression and updated spec 327. API authorization and notification contracts are unchanged; bulk checks remain deferred.
+
 ### PL-16/W-01 current Tender notice category coverage
 
 The shared notification panel already assigns Tender prequalification-decision and evaluation-committee notices to the Tender category. Updated spec 321 and its regression source to include both current notice codes, closing stale acceptance coverage without changing panel behavior, access, or delivery. `git diff --check` only; execution remains deferred to the coordinated bulk pass.
