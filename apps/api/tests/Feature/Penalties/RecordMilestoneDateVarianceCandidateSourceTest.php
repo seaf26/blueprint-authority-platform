@@ -2,15 +2,80 @@
 
 namespace Tests\Feature\Penalties;
 
+use App\Models\User;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\Projects\Models\Project;
 use App\Modules\Penalties\Services\RecordMilestoneDateVarianceCandidateSource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class RecordMilestoneDateVarianceCandidateSourceTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const OWNER = '123e4567-e89b-42d3-a456-426614174510';
+
+    private const CONTRACTOR = '123e4567-e89b-42d3-a456-426614174511';
+
+    private const PROJECT = '123e4567-e89b-42d3-a456-426614174504';
+
+    private const CONTRACT = '123e4567-e89b-42d3-a456-426614174506';
+
+    private const ACCOUNT = '123e4567-e89b-42d3-a456-426614174512';
+
+    private const PROGRAMME = '123e4567-e89b-42d3-a456-426614174503';
+
+    private const REVISION = '123e4567-e89b-42d3-a456-426614174513';
+
+    private const REPORT = '123e4567-e89b-42d3-a456-426614174502';
+
+    private const REPORT_EVENT = '123e4567-e89b-42d3-a456-426614174507';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $user = User::factory()->create();
+        Company::query()->create(['id' => self::OWNER, 'label' => 'Synthetic owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
+        Company::query()->create(['id' => self::CONTRACTOR, 'label' => 'Synthetic contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => self::ACCOUNT, 'company_id' => self::CONTRACTOR, 'label' => 'Synthetic contractor account', 'status' => 'active', 'record_version' => 1]);
+        Project::query()->create([
+            'id' => self::PROJECT, 'label' => 'Synthetic milestone project', 'owner_company_id' => self::OWNER,
+            'creator_customer_user_id' => $user->id, 'status' => 'active', 'record_version' => 1,
+            'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'UTC', 'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:milestone-source:v1'],
+        ]);
+        DB::table('contracts')->insert([
+            'id' => self::CONTRACT, 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER,
+            'awarded_company_id' => self::CONTRACTOR, 'tender_package_id' => '123e4567-e89b-42d3-a456-426614174514',
+            'tender_business_version' => 1, 'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => '123e4567-e89b-42d3-a456-426614174515', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'terms_file_version_id' => '123e4567-e89b-42d3-a456-426614174516', 'state' => 'Active',
+            'programme_status' => 'BaselineLocked', 'site_activation' => 'Available', 'business_version' => 1,
+            'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('contract_programme_revisions')->insert([
+            'id' => self::REVISION, 'programme_id' => self::PROGRAMME, 'contract_id' => self::CONTRACT,
+            'project_id' => self::PROJECT, 'awarded_company_id' => self::CONTRACTOR,
+            'contract_business_version' => 1, 'business_version' => 1, 'record_version' => 1,
+            'status' => 'Approved', 'source_file_version_id' => null,
+            'activities' => json_encode([['activity_id' => 'A-1', 'milestone_ref' => 'Synthetic milestone A-1', 'planned_end' => '2026-11-02']], JSON_THROW_ON_ERROR),
+            'planned_completion_date' => '2026-12-01', 'created_by_customer_account_id' => self::ACCOUNT,
+            'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('contract_weekly_progress_reports')->insert([
+            'id' => self::REPORT, 'contract_id' => self::CONTRACT, 'project_id' => self::PROJECT,
+            'awarded_company_id' => self::CONTRACTOR, 'baseline_programme_id' => self::PROGRAMME,
+            'baseline_business_version' => 1, 'week_ending' => '2026-11-15',
+            'actuals' => json_encode([['activity_id' => 'A-1', 'actual_end' => '2026-11-05']], JSON_THROW_ON_ERROR),
+            'correction_of_report_id' => null, 'correction_reason' => null,
+            'submitted_by_customer_account_id' => self::ACCOUNT, 'recorded_at' => '2026-11-15 10:00:00',
+            'event_id' => self::REPORT_EVENT,
+        ]);
+    }
 
     public function test_it_records_an_explicit_late_milestone_report_once_without_financial_state(): void
     {
@@ -52,6 +117,19 @@ final class RecordMilestoneDateVarianceCandidateSourceTest extends TestCase
                 $envelope['source']['recordId'] = '123e4567-e89b-42d3-a456-426614174299';
             },
             static function (array &$envelope): void {
+                $envelope['causationId'] = '123e4567-e89b-42d3-a456-426614174299';
+            },
+            static function (array &$envelope): void {
+                $envelope['scope']['contractId'] = '123e4567-e89b-42d3-a456-426614174299';
+            },
+            static function (array &$envelope): void {
+                $envelope['payload']['reportedActualEnd'] = '2026-11-06';
+            },
+            static function (array &$envelope): void {
+                $envelope['source']['businessVersion'] = 2;
+                $envelope['payload']['reportRef']['businessVersion'] = 2;
+            },
+            static function (array &$envelope): void {
                 $envelope['payload']['amount'] = 100;
             },
         ] as $mutate) {
@@ -83,10 +161,10 @@ final class RecordMilestoneDateVarianceCandidateSourceTest extends TestCase
     private function event(): WorkflowOutboxMessagePublished
     {
         $eventId = '123e4567-e89b-42d3-a456-426614174501';
-        $reportId = '123e4567-e89b-42d3-a456-426614174502';
+        $reportId = self::REPORT;
         $programmeId = '123e4567-e89b-42d3-a456-426614174503';
         $projectId = '123e4567-e89b-42d3-a456-426614174504';
-        $companyId = '123e4567-e89b-42d3-a456-426614174505';
+        $companyId = self::CONTRACTOR;
         $contractId = '123e4567-e89b-42d3-a456-426614174506';
         $occurredAt = '2026-11-15T10:00:00+00:00';
 
@@ -107,7 +185,7 @@ final class RecordMilestoneDateVarianceCandidateSourceTest extends TestCase
                 'scope' => ['projectId' => $projectId, 'companyId' => $companyId, 'contractId' => $contractId],
                 'occurredAt' => $occurredAt,
                 'recordedAt' => $occurredAt,
-                'causationId' => '123e4567-e89b-42d3-a456-426614174507',
+                'causationId' => self::REPORT_EVENT,
                 'payload' => [
                     'kind' => 'reported-milestone-date-variance-source',
                     'programmeRef' => ['recordType' => 'contract-programme', 'recordId' => $programmeId, 'businessVersion' => 1],

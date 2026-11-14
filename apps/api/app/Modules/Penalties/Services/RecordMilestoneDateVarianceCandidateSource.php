@@ -2,6 +2,7 @@
 
 namespace App\Modules\Penalties\Services;
 
+use App\Modules\Contracts\Repositories\Contracts\ReportedMilestoneVarianceSourceReader;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\Foundation\Services\WorkflowEventInbox;
 use App\Modules\Foundation\Services\WorkflowOutboxConsumer;
@@ -15,7 +16,10 @@ final readonly class RecordMilestoneDateVarianceCandidateSource implements Workf
 {
     private const CONSUMER_ID = 'penalties.programme-milestone-date-variance-source.v1';
 
-    public function __construct(private WorkflowEventInbox $inbox) {}
+    public function __construct(
+        private WorkflowEventInbox $inbox,
+        private ReportedMilestoneVarianceSourceReader $contractSources,
+    ) {}
 
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
@@ -29,7 +33,7 @@ final readonly class RecordMilestoneDateVarianceCandidateSource implements Workf
         }
 
         $source = $this->parse($event);
-        if ($source === null) {
+        if ($source === null || ! $this->contractSources->matchesReportedMilestoneVariance($source, $event->payload['causationId'])) {
             throw new \UnexpectedValueException('Programme milestone date variance event does not match its v1 contract.');
         }
 
@@ -92,6 +96,7 @@ final readonly class RecordMilestoneDateVarianceCandidateSource implements Workf
             || ($facts['kind'] ?? null) !== 'reported-milestone-date-variance-source'
             || ! is_array($sourceRef) || ! $this->hasReference($sourceRef, 'contract-weekly-progress-report')
             || ! is_array($reportRef) || ! $this->hasReference($reportRef, 'contract-weekly-progress-report')
+            || ($reportRef['businessVersion'] ?? null) !== 1
             || ! is_array($programmeRef) || ! $this->hasReference($programmeRef, 'contract-programme')
             || $sourceRef !== $reportRef || $event->aggregateId !== $reportRef['recordId']
             || ! is_string($facts['activityId'] ?? null) || $facts['activityId'] === '' || mb_strlen($facts['activityId']) > 120
