@@ -91,6 +91,40 @@ final class ContractTermsPreviewTest extends TestCase
         self::assertSame(2, DB::table('controlled_scoped_file_delivery_audits')->where('file_version_id', self::TERMS)->count());
     }
 
+    public function test_head_contract_terms_stream_closes_private_stream_without_recording_completion(): void
+    {
+        $store = new class implements PrivateEvidenceObjectStore
+        {
+            public mixed $openedStream = null;
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion { throw new \LogicException('Not used.'); }
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                $this->openedStream = fopen('php://temp', 'r+');
+                fwrite($this->openedStream, 'synthetic terms');
+                rewind($this->openedStream);
+
+                return $this->openedStream;
+            }
+            public function discardUncommitted(string $objectVersionId): void {}
+        };
+        $this->app->instance(PrivateEvidenceObjectStore::class, $store);
+        Passport::actingAs($this->user);
+
+        $response = $this->head('/api/v1/contracts/'.self::CONTRACT.'/terms/content');
+
+        $response->assertOk()
+            ->assertHeader('Content-Length', (string) strlen('synthetic terms'))
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertSame('', $response->getContent());
+        self::assertFalse(is_resource($store->openedStream));
+        self::assertSame(1, DB::table('controlled_scoped_file_delivery_audits')
+            ->where('file_version_id', self::TERMS)->where('event_type', 'started')->count());
+        self::assertSame(0, DB::table('controlled_scoped_file_delivery_audits')
+            ->where('file_version_id', self::TERMS)->where('event_type', 'completed')->count());
+    }
+
     public function test_private_object_open_failure_returns_retryable_unavailable_without_delivery_audit(): void
     {
         $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore

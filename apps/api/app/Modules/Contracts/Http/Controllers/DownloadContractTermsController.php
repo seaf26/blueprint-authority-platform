@@ -32,7 +32,19 @@ final class DownloadContractTermsController extends Controller
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $filename) ?? 'contract-terms');
         $filename = $filename === '' ? 'contract-terms' : mb_substr($filename, 0, 180);
 
-        return response()->streamDownload(function () use ($delivery, $terms): void {
+        $headRequest = $request->isMethod('HEAD');
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
+        return response()->streamDownload(function () use ($delivery, $terms, $headRequest): void {
+            if ($headRequest) {
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
+                return;
+            }
             try {
                 $bytesSent = fpassthru($delivery->stream);
                 $terms->recordCompleted($delivery, $bytesSent, connection_aborted() !== 0);
