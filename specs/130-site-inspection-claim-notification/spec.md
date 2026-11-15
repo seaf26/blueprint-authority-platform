@@ -3,9 +3,9 @@
 ## Status and sources
 
 - **Parent:** E-02 / BA-E02 claimable Site inspection queue. This is a notification slice, not completion of E-02.
-- **Authority:** current Site contract and grant interfaces, `RecordSiteNotification`, and the approved in-app notification categories. The existing task matrix records that an inspector notification is missing.
-- **Current implementation:** Contractor submission creates an immutable `submitted` inspection, audit, receipt and outbox event. Eligible appointed Site Engineers can later claim it from the FIFO queue. The queue is visible, but submission does not notify eligible inspectors.
-- **Current revision:** local worktree `codex/site-grade-d-arabic`; preserve unrelated edits.
+- **Authority:** current Site contract and grant interfaces, `RecordSiteNotification`, and the approved in-app notification categories. This slice addresses the earlier gap in the inspector notification flow.
+- **Current implementation:** Contractor submission creates an immutable `submitted` inspection, audit, receipt, outbox event, and scoped in-app `assigned` notices for current eligible appointed Site Engineers. The inbox resolver rechecks the exact source version, Contract, appointment, role, grant, permission, discipline, and current recipient before projection. The regression source covers eligible and excluded recipients, command replay, and transactional rollback on notification-write failure.
+- **Current revision:** implemented on `dev`; executable checks and authenticated browser acceptance remain deferred to the coordinated bulk-verification phase.
 
 ## Goal
 
@@ -30,6 +30,12 @@ When a Contractor successfully submits an inspection request, create one in-app 
 ## Implementation boundary
 
 The Site module must not read Contracts-owned `execution_appointments` directly. Extend the published `SiteContractSourceReader` with a read-only active Execution appointment company projection, then use `ScopedAccessGrantRepository::activeCandidateCustomerAccountIdsForContractAction` plus `ScopedAccessPolicy` to resolve current role, permission, scope, appointment and discipline. Store notifications through the existing `RecordSiteNotification` service.
+
+## Implementation checkpoint
+
+`SubmitSiteInspection` now resolves current execution-appointed Consultant companies through `SiteContractSourceReader`, filters active account candidates by the exact Contract `site.ir.claim` grant and `execution-site-engineer` role, then applies current appointment and discipline policy before recording the notice. Each row is pinned to the submitted inspection at business version 1 and uses the exact Project/Contract detail path. The notification shares the inspection, receipt, audit, and outbox transaction; an idempotent replay returns the prior result without writing another notice. `ListSiteNotifications` validates that the pinned inspection remains submitted and in the same current Project/Contract, then rechecks the current scoped authority before returning it.
+
+The focused regression source is in `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php`, including successful eligibility and exclusions, one-notice replay behavior, and a MySQL trigger failure proving transaction rollback. This records implementation and source coverage only; it does not claim the deferred checks have passed. E-02 remains In Progress while its remaining lifecycle, SLA, preview, and Owner acceptance work is open.
 
 ## Expected files
 
