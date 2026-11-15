@@ -12,6 +12,14 @@ const dashboardData = new URL("../src/server/auth/dashboard-data.mjs", import.me
 
 test("technical review shows one criterion at a time with accessible progress navigation", async () => {
   const source = await readFile(workspace, "utf8");
+  assert.match(source, /const \[bidSearch, setBidSearch\] = useState\(""\)/);
+  assert.match(source, /const \[bidListFilter, setBidListFilter\] = useState<"all" \| "pending" \| "reviewed">\("all"\)/);
+  assert.match(source, /const visibleBids = workspace\.bids\.filter/);
+  assert.match(source, /const matchesSearch = normalizedBidSearch === "" \|\| bidLabel\.includes\(normalizedBidSearch\)/);
+  assert.match(source, /bidListFilter === "reviewed" \? reviewed : !reviewed/);
+  assert.match(source, /aria-controls="technical-bid-list"/);
+  assert.match(source, /visibleBids\.map\(\(bid\) =>/);
+  assert.match(source, /copy\.noMatchingBids/);
   assert.match(source, /aria-current=\{active \? "step" : undefined\}/);
   assert.match(source, /setActiveCriterionId\(criterion\.criterionId\)/);
   assert.match(source, /const activeCriterion = workspace\.criteria\[activeCriterionIndex\]/);
@@ -105,6 +113,10 @@ test("criterion progress and navigation are localized in English and Arabic", as
   assert.match(english, /optionalEvidenceSelected: "Supporting evidence added \(optional\)"/);
   assert.match(english, /criteriaNavigation: "Assessment criteria"/);
   assert.match(english, /selectBid: "Choose a bid to review"/);
+  assert.match(english, /filterBids: "Find and filter bids"/);
+  assert.match(english, /searchBidsPlaceholder: "Search by bid number"/);
+  assert.match(english, /showingBids: "Showing \{visible\} of \{total\} bids"/);
+  assert.match(english, /noMatchingBids: "No bids match these filters"/);
   assert.match(english, /criterionPending: "Pending"/);
   assert.match(arabic, /criteriaProgress: "اكتمل \{complete\} من أصل \{total\} من المعايير"/);
   assert.match(arabic, /unsavedChanges: "لديك تغييرات تقييم غير محفوظة/);
@@ -121,6 +133,10 @@ test("criterion progress and navigation are localized in English and Arabic", as
   assert.match(arabic, /optionalEvidenceSelected: "تمت إضافة مستند مؤيد \(اختياري\)"/);
   assert.match(arabic, /criteriaNavigation: "معايير التقييم"/);
   assert.match(arabic, /selectBid: "اختر عرضًا فنيًا لمراجعته"/);
+  assert.match(arabic, /filterBids: "البحث في العروض وتصفيتها"/);
+  assert.match(arabic, /searchBidsPlaceholder: "ابحث برقم العرض"/);
+  assert.match(arabic, /showingBids: "عرض \{visible\} من أصل \{total\} من العروض"/);
+  assert.match(arabic, /noMatchingBids: "لا توجد عروض تطابق عوامل التصفية"/);
   assert.match(arabic, /criterionPending: "بانتظار الإدخال"/);
 });
 

@@ -15,6 +15,13 @@ The shared notification panel already assigns Tender prequalification-decision a
 
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-15 — T-06/W-05 technical bid list filters
+
+- **Gap:** the technical reviewer could assess only by opening a bid card in the full grid. On longer Tender lists, locating unassessed or previously reviewed bids required scanning every card.
+- **Implemented:** added localized bid-number search, assessment-status filtering (all, needs assessment, reviewed), a live visible-count summary, and an empty-result state. The filter operates only over the current authorized list; it exposes no Contractor identity or raw bid ID and does not change assessment content, ranking, or financial access.
+- **Regression/spec:** extended the existing deferred `tender-technical-review-progress.test.mjs` source and added [spec 330](../../specs/330-tender-technical-bid-list-filtering/spec.md).
+- **Verification:** no tests, lint, typecheck, build, or browser checks were run. Include filter combinations, empty results, current bid switching with unsaved scores, keyboard/mobile behavior, and Arabic RTL in the coordinated Tender/Web bulk pass. T-06/W-05 remain open.
+
 ## Coding checkpoint — 2026-11-14 — T-06/W-05 technical-review list contract parity
 
 The technical-review list parser now accepts the exact current API projection, which intentionally omits `project_id`; the prequalification evaluator list still requires its project ID. The technical review route no longer receives an unavailable result for valid populated lists. Added a deferred Web regression and [spec 328](../../specs/328-tender-technical-review-list-contract-parity/spec.md). No API contract or authority behavior changed; tests and broader Web checks remain in the coordinated bulk pass.

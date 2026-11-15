@@ -102,6 +102,8 @@ export function TenderTechnicalReviewWorkspace({
   const [pendingBid, setPendingBid] = useState<string | null>(null);
   const [pendingClarificationBid, setPendingClarificationBid] = useState<string | null>(null);
   const [selectedBidId, setSelectedBidId] = useState(workspace.bids[0]?.bidId ?? "");
+  const [bidSearch, setBidSearch] = useState("");
+  const [bidListFilter, setBidListFilter] = useState<"all" | "pending" | "reviewed">("all");
   const [cvPreview, setCvPreview] = useState<CvPreview | null>(null);
   const [scores, setScores] = useState<Record<string, Record<string, ScoreDraft>>>(() => initialScoreDrafts(workspace));
   const [savedScores, setSavedScores] = useState<Record<string, Record<string, ScoreDraft>>>(() =>
@@ -127,7 +129,16 @@ export function TenderTechnicalReviewWorkspace({
   const cvPreviewUrl = useRef<string | null>(null);
   const cvPreviewRequest = useRef(0);
   const cvPreviewAbort = useRef<AbortController | null>(null);
-  const selectedBid = workspace.bids.find((bid) => bid.bidId === selectedBidId) ?? workspace.bids[0];
+  const bidListLocale = locale === "ar" ? "ar-EG" : "en-US";
+  const normalizedBidSearch = bidSearch.trim().toLocaleLowerCase(bidListLocale);
+  const visibleBids = workspace.bids.filter((bid, index) => {
+    const bidLabel = interpolate(copy.bid, { number: index + 1 }).toLocaleLowerCase(bidListLocale);
+    const matchesSearch = normalizedBidSearch === "" || bidLabel.includes(normalizedBidSearch);
+    const reviewed = bid.weightedScorePercentage !== null;
+    const matchesStatus = bidListFilter === "all" || (bidListFilter === "reviewed" ? reviewed : !reviewed);
+    return matchesSearch && matchesStatus;
+  });
+  const selectedBid = visibleBids.find((bid) => bid.bidId === selectedBidId) ?? visibleBids[0];
   const selectedBidScores = selectedBid ? scores[selectedBid.bidId] ?? {} : {};
   const completeCriterionCount = workspace.criteria.filter((criterion) => {
     const draft = selectedBidScores[criterion.criterionId];
@@ -449,49 +460,92 @@ export function TenderTechnicalReviewWorkspace({
           </CardHeader>
         </Card>
       ) : (
-        selectedBid && (
-          <>
-            <section aria-label={copy.selectBid} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {workspace.bids.map((bid, index) => {
-                const selected = bid.bidId === selectedBid.bidId;
-                const status =
-                  bid.weightedScorePercentage === null
-                    ? copy.notAssessed
-                    : formatPercentage(bid.weightedScorePercentage);
-                return (
-                  <Button
-                    key={bid.bidId}
-                    aria-pressed={selected}
-                    className="h-auto justify-between gap-3 px-4 py-3 text-start"
-                    onClick={() => {
-                      clearCvPreview();
-                      setSelectedBidId(bid.bidId);
-                      const bidScores = scores[bid.bidId] ?? {};
-                      const nextCriterion = workspace.criteria.find((criterion) => {
-                        const draft = bidScores[criterion.criterionId];
-                        const score = Number(draft?.value);
-                        return (
-                          !draft?.value.trim() ||
-                          !Number.isFinite(score) ||
-                          score < criterion.minimumScore ||
-                          score > criterion.maximumScore ||
-                          (criterion.evidenceRequired && !draft.evidence)
-                        );
-                      });
-                      setActiveCriterionId(nextCriterion?.criterionId ?? workspace.criteria[0]?.criterionId ?? "");
-                      setMessage("");
-                    }}
-                    type="button"
-                    variant={selected ? "default" : "outline"}
-                  >
-                    <span className="grid min-w-0 gap-1">
-                      <span className="font-medium">{interpolate(copy.bid, { number: index + 1 })}</span>
-                    </span>
-                    <span className="text-xs opacity-85">{status}</span>
-                  </Button>
-                );
+        <>
+          <section aria-label={copy.filterBids} className="grid gap-3 rounded-xl border bg-muted/20 p-4 md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.55fr)_auto] md:items-end">
+            <Label className="grid gap-1.5 text-sm">
+              {copy.searchBids}
+              <Input
+                aria-controls="technical-bid-list"
+                autoComplete="off"
+                onChange={(event) => setBidSearch(event.target.value)}
+                placeholder={copy.searchBidsPlaceholder}
+                type="search"
+                value={bidSearch}
+              />
+            </Label>
+            <Label className="grid gap-1.5 text-sm">
+              {copy.filterByAssessment}
+              <select
+                aria-controls="technical-bid-list"
+                className="bg-background h-9 rounded-md border px-3 text-sm"
+                onChange={(event) => setBidListFilter(event.target.value as typeof bidListFilter)}
+                value={bidListFilter}
+              >
+                <option value="all">{copy.allBids}</option>
+                <option value="pending">{copy.needsAssessment}</option>
+                <option value="reviewed">{copy.reviewedBids}</option>
+              </select>
+            </Label>
+            <p aria-live="polite" className="text-muted-foreground pb-2 text-xs tabular-nums">
+              {interpolate(copy.showingBids, {
+                visible: formatCount(visibleBids.length),
+                total: formatCount(workspace.bids.length),
               })}
-            </section>
+            </p>
+          </section>
+
+          <div id="technical-bid-list">
+            {visibleBids.length === 0 ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{copy.noMatchingBids}</CardTitle>
+                  <CardDescription>{copy.noMatchingBidsDescription}</CardDescription>
+                </CardHeader>
+              </Card>
+            ) : selectedBid ? (
+              <>
+                <section aria-label={copy.selectBid} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {visibleBids.map((bid) => {
+                    const index = workspace.bids.findIndex((candidate) => candidate.bidId === bid.bidId);
+                    const selected = bid.bidId === selectedBid.bidId;
+                    const status =
+                      bid.weightedScorePercentage === null
+                        ? copy.notAssessed
+                        : formatPercentage(bid.weightedScorePercentage);
+                    return (
+                      <Button
+                        key={bid.bidId}
+                        aria-pressed={selected}
+                        className="h-auto justify-between gap-3 px-4 py-3 text-start"
+                        onClick={() => {
+                          clearCvPreview();
+                          setSelectedBidId(bid.bidId);
+                          const bidScores = scores[bid.bidId] ?? {};
+                          const nextCriterion = workspace.criteria.find((criterion) => {
+                            const draft = bidScores[criterion.criterionId];
+                            const score = Number(draft?.value);
+                            return (
+                              !draft?.value.trim() ||
+                              !Number.isFinite(score) ||
+                              score < criterion.minimumScore ||
+                              score > criterion.maximumScore ||
+                              (criterion.evidenceRequired && !draft.evidence)
+                            );
+                          });
+                          setActiveCriterionId(nextCriterion?.criterionId ?? workspace.criteria[0]?.criterionId ?? "");
+                          setMessage("");
+                        }}
+                        type="button"
+                        variant={selected ? "default" : "outline"}
+                      >
+                        <span className="grid min-w-0 gap-1">
+                          <span className="font-medium">{interpolate(copy.bid, { number: index + 1 })}</span>
+                        </span>
+                        <span className="text-xs opacity-85">{status}</span>
+                      </Button>
+                    );
+                  })}
+                </section>
 
             <Card>
               <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -1008,7 +1062,9 @@ export function TenderTechnicalReviewWorkspace({
               configurationVersion={workspace.configurationVersion}
             />
           </>
-        )
+            ) : null}
+          </div>
+        </>
       )}
 
       {message ? (
