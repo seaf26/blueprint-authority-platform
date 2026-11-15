@@ -2927,6 +2927,33 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertNotSame('', $gradeDEvidenceBytes);
         self::assertSame((string) strlen($gradeDEvidenceBytes), $downloadedGradeDEvidence->headers->get('Content-Length'));
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.completed')->where('record_id', $ncrId)->count());
+
+        $rivalCompanyId = '65000000-0000-0000-0000-000000000076';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000077';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Rival Site Manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000076', 'customer_account_id' => $rivalAccountId, 'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager', 'permission_ids' => ['site.ncr.respond'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($rivalUser);
+        $rivalEvidence = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/grade-d-ncrs/'.$ncrId.'/responses/'.$responseId.'/evidence/'.$fileVersionId);
+        $rivalEvidence->assertNotFound();
+        self::assertNull($rivalEvidence->headers->get('Content-Disposition'));
+        self::assertNull($rivalEvidence->headers->get('Content-Length'));
+        foreach ([$ncrId, $responseId, $fileVersionId, $gradeDEvidenceBytes] as $privateValue) {
+            self::assertStringNotContainsString($privateValue, $rivalEvidence->getContent());
+        }
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.started')->where('record_id', $ncrId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.completed')->where('record_id', $ncrId)->count());
+
+        Passport::actingAs($managerUser);
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/grade-d-ncrs/'.$ncrId.'/responses/'.$responseId.'/evidence/79000000-0000-0000-0000-000000000002')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.started')->where('record_id', $ncrId)->count());
         self::assertSame(1, DB::table('site_ncrs')->where('id', $ncrId)->count());

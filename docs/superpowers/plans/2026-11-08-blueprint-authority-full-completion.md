@@ -2801,3 +2801,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Gap:** PL-04's Site file matrix covered an unappointed Consultant guessing an issued daily-report photo, but had no distinct rival Contractor with an otherwise valid exact-Contract read grant.
 - **Implemented:** extended `DailyProgressReportTest` with a synthetic rival Contractor account and `contractor-site-manager` `site.daily-report.read` grant. The rival guesses the awarded Contractor's exact pinned photo. The regression source requires opaque 404 concealment, no file identifiers/name/bytes or download headers, and no started/completed delivery audit. No runtime behavior changed.
 - **Evidence and verification:** updated the PL-04 route-to-regression map. No tests or validators were run; include this source in the coordinated Site/API two-organisation bulk pass. Preserve `tmp/`.
+
+## Coding checkpoint — 2026-11-15 — PL-04 Grade D NCR response rival-company denial
+
+- **Gap:** the Grade D NCR response evidence stream had successful awarded-Contractor coverage and unaffiliated denial, but no guessed-FileVersion case from a rival Contractor holding a current exact-Contract response grant.
+- **Implemented:** extended the existing Grade D response lifecycle regression with a synthetic rival company/account and live `site.ncr.respond` grant. The rival guesses the awarded Contractor's exact evidence; the regression checks opaque 404, no response/file IDs or bytes/headers, and no additional delivery audit after the authorized stream.
+- **Evidence and verification:** updated the PL-04 route map. No tests or validators were run; include the source in the coordinated Site/API two-organisation bulk pass. Preserve `tmp/`.
