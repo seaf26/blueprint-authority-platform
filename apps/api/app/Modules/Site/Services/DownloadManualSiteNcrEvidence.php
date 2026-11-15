@@ -137,7 +137,7 @@ final readonly class DownloadManualSiteNcrEvidence
     {
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
         $ownerCanRead = $companyId === $contract->ownerCompanyId
-            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state));
+            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['owner-administrator', 'owner-ceo', 'owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state));
         if ($ownerCanRead) {
             return true;
         }

@@ -501,6 +501,11 @@ final class SiteRfiTest extends TestCase
             ->assertJsonPath('data.items.0.ageHours', 0)
             ->assertJsonPath('data.items.0.deadlineAt', Carbon::parse($deadlineAt)->toISOString())
             ->assertJsonPath('data.items.0.responsibleCompanyId', self::CONTRACTOR_COMPANY_ID);
+        foreach (['owner-project-manager', 'owner-administrator', 'owner-ceo'] as $ownerRole) {
+            DB::table('scoped_access_grants')->where('id', '80000000-0000-0000-0000-000000000020')->update(['role_id' => $ownerRole]);
+            $ownerEvidenceDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/ncr/'.$manualEvidence);
+            $ownerEvidenceDownload->assertOk();
+        }
         Passport::actingAs($contractorManagerUser);
         $responseId = '81000000-0000-0000-0000-000000000014';
         $responseFileId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/response/'.$responseId, ['file' => UploadedFile::fake()->create('repair-evidence.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-response-evidence-001'])->assertCreated()->json('data.file_version_id');

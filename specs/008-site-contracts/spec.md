@@ -16,7 +16,7 @@ After the Contractor finishes work on a specific item in the signed contract, a 
 
 Every grade has a separate immutable `inspection-grade` ref, actor, inspection time, reason where required, drawing and evidence pins. A/B publish separate decision and verified-quantity refs; B retains an open condition and warning. C retains the failed decision and linked correction IR without automatic NCR or quantity. D retains one linked NCR, and a completed retry returns the prior result/event while a new key for the same graded target is denied. A separately observed manual NCR and Contractor response permit an explicit consultant closure without producing quantity. A dependent IR can receive its **own** grade only after an exact accepted predecessor decision releases it; its claim must also pass that release check.
 
-Manual NCR history and exact evidence reads bind role to company as well as Contract scope: Contractor access requires the awarded Company, Owner access requires the Contract's Owner Company, and Consultant access requires a current Execution appointment. A grant for the same Contract held by an unrelated company is not sufficient to read the NCR projection or its private files.
+Manual NCR history and exact evidence reads bind role to company as well as Contract scope: Contractor access requires the awarded Company, Owner access requires the Contract's Owner Company and an authorized Owner role (`owner-administrator`, `owner-ceo`, or `owner-project-manager`), and Consultant access requires a current Execution appointment. A grant for the same Contract held by an unrelated company is not sufficient to read the NCR projection or its private files.
 
 ### Manual NCR corrective-deadline revisions
 
