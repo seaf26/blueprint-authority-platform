@@ -303,6 +303,75 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/files/a2000000-0000-0000-0000-000000000099/content')
             ->assertNotFound();
 
+        $rivalCompanyId = '52000000-0000-0000-0000-000000000003';
+        $rivalAccountId = '62000000-0000-0000-0000-000000000005';
+        Company::query()->create([
+            'id' => $rivalCompanyId,
+            'label' => 'Synthetic Unappointed Design Consultant',
+            'company_types' => ['Consultant'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccount::query()->create([
+            'id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'label' => 'Synthetic Unappointed Design Document Controller',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $rival = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $rivalAccountId,
+            'user_id' => $rival->id,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '83000000-0000-0000-0000-000000000099',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'design-document-controller',
+            'permission_ids' => ['design.workspace.read'],
+            'context' => ['phase' => 'Design', 'designDisciplines' => ['architectural']],
+            'restrictions' => ['recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::DIRECTOR_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $auditCount = DB::table('design_audits')->count();
+        $conceptCount = DB::table('design_concept_submissions')->count();
+        $fileVersionCount = DB::table('controlled_file_versions')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+
+        Passport::actingAs($rival);
+        $rivalPreview = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/files/'.$fileVersionId.'/content');
+        $rivalPreview->assertNotFound()
+            ->assertJsonPath('error.code', 'CONCEPT_FILE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.storage_locator');
+        $rivalPreview->assertDontSee('%PDF synthetic concept bytes', false)
+            ->assertDontSee('architectural-concept.pdf', false)
+            ->assertDontSee($fileVersionId, false)
+            ->assertDontSee('controlled-evidence/originals', false);
+        self::assertNull($rivalPreview->headers->get('Content-Disposition'));
+        self::assertNull($rivalPreview->headers->get('Content-Length'));
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($conceptCount, DB::table('design_concept_submissions')->count());
+        self::assertSame($fileVersionCount, DB::table('controlled_file_versions')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+
+        Passport::actingAs($submitter);
+
         $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts', [
             'command_id' => $commandId,
             'file' => $upload(),

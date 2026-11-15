@@ -2285,6 +2285,58 @@ final class DesignTransmittalTest extends TestCase
             'record_id' => $transmittalId,
         ]);
 
+        $rivalCompanyId = '55000000-0000-0000-0000-000000000003';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000013';
+        Company::query()->create([
+            'id' => $rivalCompanyId,
+            'label' => 'Synthetic Rival Owner',
+            'company_types' => ['Owner'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $rival = $this->createMappedAccount($rivalAccountId, $rivalCompanyId, 'Synthetic Rival Owner Technical Reviewer');
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000024',
+            $rivalAccountId,
+            $rivalCompanyId,
+            'owner-technical-reviewer',
+            ['design.workspace.read'],
+        );
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $receiptCount = DB::table('design_transmittal_receipts')->count();
+        $assignmentCount = DB::table('design_transmittal_review_assignments')->count();
+        $transmittalBefore = (array) DB::table('design_transmittals')
+            ->where('id', $transmittalId)
+            ->first(['status', 'record_version', 'business_version', 'sent_at']);
+
+        Passport::actingAs($rival);
+        foreach ([$coverLetterVersionId, self::REVISION_FILE_VERSION_ID] as $guessedFileVersionId) {
+            $rivalDownload = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/files/'.$guessedFileVersionId.'/content');
+            $rivalDownload->assertNotFound()
+                ->assertJsonPath('error.code', 'TRANSMITTAL_FILE_NOT_FOUND')
+                ->assertJsonMissingPath('data')
+                ->assertJsonMissingPath('error.file_version_id')
+                ->assertJsonMissingPath('error.filename')
+                ->assertJsonMissingPath('error.object_version_id')
+                ->assertJsonMissingPath('error.storage_locator');
+            $rivalDownload->assertDontSee('synthetic cover letter', false)
+                ->assertDontSee('cover-letter.pdf', false)
+                ->assertDontSee('ARC-101-A.dwg', false)
+                ->assertDontSee($guessedFileVersionId, false)
+                ->assertDontSee('object-arc-101-a', false)
+                ->assertDontSee('controlled-evidence/originals', false);
+            self::assertNull($rivalDownload->headers->get('Content-Disposition'));
+            self::assertNull($rivalDownload->headers->get('Content-Length'));
+        }
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+        self::assertSame($receiptCount, DB::table('design_transmittal_receipts')->count());
+        self::assertSame($assignmentCount, DB::table('design_transmittal_review_assignments')->count());
+        self::assertSame($transmittalBefore, (array) DB::table('design_transmittals')
+            ->where('id', $transmittalId)
+            ->first(['status', 'record_version', 'business_version', 'sent_at']));
+
         Passport::actingAs($this->ownerDocumentController);
         $this->postJson($receiveUrl, $receivePayload)->assertOk()
             ->assertJsonPath('data.receipt.receivedAt', $received->json('data.receipt.receivedAt'));
