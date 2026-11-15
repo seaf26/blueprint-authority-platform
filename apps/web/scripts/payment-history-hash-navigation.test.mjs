@@ -42,14 +42,16 @@ test("payment notice fragments resolve and focus history cards added after initi
   const claimHistory = await readFile(new URL("contractor-ipc-claim-history.tsx", payments), "utf8");
   const qsHistory = await readFile(new URL("qs-ipc-decision-history.tsx", payments), "utf8");
   const ownerHistory = await readFile(new URL("owner-ipc-dispute-history.tsx", payments), "utf8");
+  const variationOrders = await readFile(new URL("variation-orders.tsx", payments), "utf8");
   const id = "11111111-1111-4111-8111-111111111111";
 
   assert.match(claimHistory, /lang=\{locale\} dir=\{direction\}/);
   assert.match(qsHistory, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(ownerHistory, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(variationOrders, /id=\{`variation-order-\$\{item\.variationOrderId\}`\} key=\{item\.variationOrderId\} tabIndex=\{-1\}/);
 
   for (const locale of ["en", "ar"]) {
-    for (const prefix of ["ipc-claim", "ipc-owner-dispute"]) {
+    for (const prefix of ["ipc-claim", "ipc-owner-dispute", "variation-order"]) {
       const browser = fakeBrowser(`#${prefix}-${id}`);
       const cleanup = observePaymentHistoryHash(browser.window, browser.document);
       let focused = false;

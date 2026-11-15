@@ -6087,6 +6087,12 @@ function parseProjectNotificationsResponse(body, projectId) {
       && paymentTargetParts?.[1] === projectId
       && (paymentTargetParts?.[3] === "owner-dispute") === ownerDisputeNotice
       && paymentTargetParts[0] === item.targetPath;
+    const variationOrderTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#variation-order-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+      : null;
+    const variationOrderTarget = item?.code === "payment-variation-order-decision-recorded"
+      && variationOrderTargetParts?.[1] === projectId
+      && variationOrderTargetParts[0] === item.targetPath;
     const tenderDeadlineTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i)
       : null;
@@ -6113,7 +6119,7 @@ function parseProjectNotificationsResponse(body, projectId) {
     const tenderEvaluationTarget = item?.code === "tender-evaluation-committee-assigned" && tenderEvaluationTargetParts?.[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;

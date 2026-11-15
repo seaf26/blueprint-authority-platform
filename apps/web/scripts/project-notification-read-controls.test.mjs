@@ -94,6 +94,10 @@ test("Tender technical evaluation notices accept only the exact technical worksp
   const [bffSource, panelSource, localeSource, contractSource] = await Promise.all([readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(notificationContract, "utf8")]);
   assert.match(bffSource, /validatedTenderEvaluationNotificationTarget\(item, projectId, notificationId\)/);
   assert.match(panelSource, /tender-evaluation-committee-assigned/);
+  assert.match(panelSource, /payment-variation-order-decision-recorded/);
+  assert.match(bffSource, /variationOrderTarget/);
+  assert.match(bffSource, /payment-variation-order-decision-recorded/);
+  assert.match(localeSource, /paymentVariationOrderDecisionNotice:/);
   assert.match(localeSource, /tenderEvaluationCommitteeAssignedNotice:[\s\S]*?تم تكليفك بالتقييم الفني/);
   assert.match(contractSource, /code: \{ const: tender-evaluation-committee-assigned \}[\s\S]*?evaluation\/technical/);
   assert.match(contractSource, /tender-evaluation-committee-assigned \}[\s\S]*?\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/evaluation\/technical/);
@@ -175,7 +179,15 @@ test("project notification live stream is bounded, private, current-session, and
     readFile(locale, "utf8"),
   ]);
   const serviceSource = await readFile(new URL("../../api/app/Modules/ProjectNotifications/Services/ProjectNotifications.php", import.meta.url), "utf8");
+  const paymentDecisionResolver = await readFile(new URL("../../api/app/Modules/Payments/Services/PaymentVariationOrderDecisionNoticeResolver.php", import.meta.url), "utf8");
+  const paymentLifecycle = await readFile(new URL("../../api/app/Modules/Payments/Services/VariationOrderLifecycle.php", import.meta.url), "utf8");
   assert.match(serviceSource, /customerAccountFor\(\$user\)[\s\S]*?canReadProject\(\$user, \$projectId\)/);
+  assert.match(paymentLifecycle, /recordIfCurrent\([\s\S]*?PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE/);
+  assert.match(paymentDecisionResolver, /created_by_customer_account_id', \$recipientAccountId/);
+  assert.match(paymentDecisionResolver, /version\.contract_business_version', '=', 'decision\.contract_business_version'/);
+  assert.match(paymentDecisionResolver, /payment_variation_order_commands/);
+  assert.match(paymentDecisionResolver, /->where\('action', \$expectedAction\)/);
+  assert.match(paymentDecisionResolver, /canReadContract\(/);
   assert.match(apiSource, /notifications->list\(\$user, \$projectId\)/);
   assert.match(apiSource, /if \(!\s*\$user instanceof User \|\| \$notifications->list\(\$user, \$projectId\)\['status'\] !== 'ready'\)/);
   assert.match(apiSource, /for \(\$tick = 0; \$tick < 25; \$tick\+\+\)/);

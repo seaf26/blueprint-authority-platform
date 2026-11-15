@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered" | "tender-prequalification-decision-recorded" | "tender-evaluation-committee-assigned"; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "payment-variation-order-decision-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered" | "tender-prequalification-decision-recorded" | "tender-evaluation-committee-assigned"; targetPath: string; readAt: string | null; occurredAt: string };
 type NotificationCategory = "Design" | "Contract" | "Payments" | "Tender";
 type NotificationFilter = "all" | NotificationCategory;
 type NotificationPreferences = { projectId: string; filter: NotificationFilter; hiddenCategories: NotificationCategory[] };
@@ -29,6 +29,7 @@ const NOTICE_CATEGORY: Record<Notice["code"], NotificationCategory> = {
   "payment-ipc-returned-to-qs": "Payments",
   "payment-ipc-owner-dispute-reviewed": "Payments",
   "payment-ipc-owner-instruction-recorded": "Payments",
+  "payment-variation-order-decision-recorded": "Payments",
   "tender-bid-deadline-extended": "Tender",
   "tender-addendum-issued": "Tender",
   "tender-clarification-answered": "Tender",
@@ -54,6 +55,7 @@ type Copy = {
   paymentReturnedToQsNotice: string;
   paymentOwnerDisputeReviewedNotice: string;
   paymentOwnerInstructionNotice: string;
+  paymentVariationOrderDecisionNotice: string;
   tenderDeadlineExtendedNotice: string;
   tenderAddendumIssuedNotice: string;
   tenderClarificationAnsweredNotice: string;
@@ -100,6 +102,8 @@ function parseInboxEvent(raw: string, projectId: string, allowedCodes?: readonly
                 ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/payments#ipc-claim-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
                 : item.code === "payment-ipc-owner-dispute-reviewed"
                   ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/payments#ipc-owner-dispute-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
+                : item.code === "payment-variation-order-decision-recorded"
+                  ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/payments#variation-order-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
               : item.code === "tender-bid-deadline-extended"
                 ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/status$`, "i").test(item.targetPath ?? "")
               : item.code === "tender-addendum-issued"
@@ -350,7 +354,8 @@ export function ProjectNotificationsPanel({
                                               : notice.code === "tender-addendum-issued" ? copy.tenderAddendumIssuedNotice
                                                 : notice.code === "tender-clarification-answered" ? copy.tenderClarificationAnsweredNotice
                                                   : notice.code === "tender-prequalification-decision-recorded" ? copy.tenderPrequalificationDecisionNotice
-                                                    : notice.code === "tender-evaluation-committee-assigned" ? copy.tenderEvaluationCommitteeAssignedNotice : copy.paymentQuantityReviewedNotice}
+                                            : notice.code === "tender-evaluation-committee-assigned" ? copy.tenderEvaluationCommitteeAssignedNotice
+                                              : notice.code === "payment-variation-order-decision-recorded" ? copy.paymentVariationOrderDecisionNotice : copy.paymentQuantityReviewedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}

@@ -3909,6 +3909,7 @@ test("project notification projection accepts fixed module codes and safe same-p
   const transmittalId = "00000000-0000-0000-0000-000000000003";
   const drawingId = "00000000-0000-0000-0000-000000000004";
   const drawingRevisionId = "00000000-0000-0000-0000-000000000005";
+  const variationOrderId = "00000000-0000-0000-0000-000000000006";
   const base = {
     getSessionCredentials: async () => session(),
     refreshTokens: async () => null,
@@ -3936,6 +3937,22 @@ test("project notification projection accepts fixed module codes and safe same-p
     status: "ready",
     items: [{ id: notificationId, code: "tender-bid-deadline-extended", targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/status", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
+  const variationOrderTarget = `/dashboard/projects/${projectId}/contracts/00000000-0000-0000-0000-000000000007/payments#variation-order-${variationOrderId}`;
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-variation-order-decision-recorded", targetPath: variationOrderTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "payment-variation-order-decision-recorded", targetPath: variationOrderTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-variation-order-decision-recorded", targetPath: `${variationOrderTarget}?next=/dashboard/site`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), { status: "unavailable" });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

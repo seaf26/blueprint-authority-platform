@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\VariationOrderRepository;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -28,6 +29,7 @@ final readonly class VariationOrderLifecycle
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private VariationOrderRepository $variations,
+        private ProjectNotifications $notifications,
     ) {}
 
     /**
@@ -227,6 +229,14 @@ final readonly class VariationOrderLifecycle
             ];
             $this->commitCommandAndEvent($input['command_id'], $action, $variation->id, $current->id, $current->company_id,
                 $contract, $reference, $result, $fingerprint, $role, 'variation-order.'.$decisionRole.'.'.$input['decision'], $at, $input);
+            $this->notifications->recordIfCurrent(
+                $result['eventId'],
+                $contract->projectId,
+                $variation->created_by_customer_account_id,
+                PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE,
+                $decisionId,
+                1,
+            );
 
             return ['status' => 'decided', 'result' => $result];
         }, 3);

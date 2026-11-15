@@ -2012,6 +2012,20 @@ final class CertifyIpcQuantityTest extends TestCase
         ]];
         Passport::actingAs($context['ownerUser']);
         $this->postJson($path.'/'.$variationId.'/commands:owner-value', $ownerValueCommand)->assertStatus(202)->assertJsonPath('data.state', 'approvals-recorded-work-start-unverified');
+        $decisionNotice = DB::table('project_notifications')->where('source_type', \App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE)
+            ->where('recipient_customer_account_id', $context['contractorAccountId'])->first();
+        self::assertNotNull($decisionNotice);
+        $contractorInbox = app(\App\Modules\ProjectNotifications\Services\ProjectNotifications::class)->list($context['contractorUser'], $context['projectId']);
+        self::assertSame('ready', $contractorInbox['status']);
+        self::assertContains([
+            'id' => $decisionNotice->id,
+            'code' => 'payment-variation-order-decision-recorded',
+            'targetPath' => '/dashboard/projects/'.$context['projectId'].'/contracts/'.$context['contractId'].'/payments#variation-order-'.$variationId,
+            'readAt' => null,
+            'occurredAt' => $decisionNotice->occurred_at,
+        ], $contractorInbox['items']);
+        self::assertSame(2, DB::table('project_notifications')->where('source_type', \App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE)
+            ->where('recipient_customer_account_id', $context['contractorAccountId'])->count());
         $this->getJson($path)->assertOk()
             ->assertJsonStructure(['data' => ['workItems' => [['id', 'itemCode', 'description']]]])
             ->assertJsonPath('data.items.0.versions.1.estimatedValue', '12600.00')
@@ -2033,6 +2047,21 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['ownerUser']);
         $this->postJson($path.'/'.$variationId.'/commands:owner-value', $ownerValueCommand)
             ->assertStatus(202)->assertJsonPath('data.outcome', 'historical-result');
+        $eventPayload = json_decode((string) DB::table('outbox_messages')->where('event_id', $decisionNotice->source_event_id)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        $eventPayload['payload']['transition'] = 'variation-order.owner-value.rejected';
+        DB::table('outbox_messages')->where('event_id', $decisionNotice->source_event_id)->update([
+            'payload' => json_encode($eventPayload, JSON_THROW_ON_ERROR),
+        ]);
+        $integrityInbox = app(\App\Modules\ProjectNotifications\Services\ProjectNotifications::class)
+            ->list($context['contractorUser'], $context['projectId']);
+        self::assertNotContains($decisionNotice->id, array_column($integrityInbox['items'] ?? [], 'id'));
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000020')->update([
+            'status' => 'revoked', 'revoked_at' => now(),
+        ]);
+        $revokedInbox = app(\App\Modules\ProjectNotifications\Services\ProjectNotifications::class)
+            ->list($context['contractorUser'], $context['projectId']);
+        self::assertContains($revokedInbox['status'], ['ready', 'inaccessible']);
+        self::assertNotContains('payment-variation-order-decision-recorded', array_column($revokedInbox['items'] ?? [], 'code'));
         self::assertSame(1, DB::table('payment_ipc_claims')->count());
         self::assertSame(2, DB::table('payment_variation_order_versions')->count());
         self::assertSame(2, DB::table('payment_variation_order_decisions')->count());

@@ -226,7 +226,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
         {failed || denied ? <p role="status" className="text-sm text-muted-foreground">{denied ? copy.denied : copy.unavailable}</p> : null}
         {history.status === "ready" && history.items.length === 0 ? <p className="text-sm text-muted-foreground">{copy.empty}</p> : null}
         {history.status === "ready" ? history.items.map((item) => (
-          <section key={item.variationOrderId} className="space-y-3 border-t pt-5">
+          <section id={`variation-order-${item.variationOrderId}`} key={item.variationOrderId} tabIndex={-1} className="space-y-3 border-t pt-5">
             {item.contractBusinessVersion !== contractBusinessVersion ? <p className="text-sm text-muted-foreground">{copy.priorContractVersion}</p> : null}
             {item.versions.map((version) => {
               const current = item.contractBusinessVersion === contractBusinessVersion

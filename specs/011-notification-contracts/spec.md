@@ -393,3 +393,15 @@ exact clarification card in the Contractor documents workspace. The notice
 contains no question or answer text and does not send email. See
 [`spec 319`](../../specs/319-tender-clarification-response-notifications/spec.md);
 regression sources remain deferred to bulk verification.
+
+### F-04 / PL-16 Variation Order decision notices — 2026-11-15
+
+An RE scope decision or Owner CEO value decision now creates an in-app project
+notice for the original proposal author in the same transaction as its
+immutable decision and transition event. The event resolver verifies the exact
+decision, variation order, Contract/project, outbox event, causation command,
+recipient identity, and current scoped Contract read access. The notice exposes
+no decision rationale or value and links to the Variation Order history card.
+It reuses the existing EN/AR inbox, live stream, and read controls; no email or
+payment eligibility is implied. Regression sources are deferred to the bulk
+Payments/notification verification pass.
