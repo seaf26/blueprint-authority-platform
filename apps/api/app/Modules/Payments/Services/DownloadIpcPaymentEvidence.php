@@ -52,6 +52,14 @@ final readonly class DownloadIpcPaymentEvidence
         if ($businessVersion < 1) {
             return ['status' => 'inaccessible'];
         }
+        if (! $this->canRead($actor->id, $actor->company_id, $contract, $kind)) {
+            return ['status' => 'inaccessible'];
+        }
+        $isPinned = $this->isPinned($kind, $claimId, $businessVersion, $fileVersionId);
+        if (! $isPinned) {
+            return ['status' => 'inaccessible'];
+        }
+
         $metadata = $this->versions->findOriginalVersionForOwnerScope(
             $fileVersionId, $contract->projectId, $contractId, 'ipc-version', $claimId, $businessVersion,
         );
@@ -70,11 +78,6 @@ final readonly class DownloadIpcPaymentEvidence
             || ($metadata->evidenceRef['owningBusinessVersion']['businessVersion'] ?? null) !== $businessVersion) {
             return ['status' => 'inaccessible'];
         }
-        $isPinned = $this->isPinned($kind, $claimId, $businessVersion, $fileVersionId);
-        if (! $this->canRead($actor->id, $actor->company_id, $contract, $kind, $isPinned)) {
-            return ['status' => 'inaccessible'];
-        }
-
         $stream = $this->objects->open($metadata->evidenceRef['objectVersionId'], $metadata->evidenceRef['checksumSha256']);
         if (! is_resource($stream)) {
             return ['status' => 'unavailable'];
@@ -119,7 +122,7 @@ final readonly class DownloadIpcPaymentEvidence
         return false;
     }
 
-    private function canRead(string $accountId, string $companyId, SiteContractSnapshot $contract, string $kind, bool $isPinned): bool
+    private function canRead(string $accountId, string $companyId, SiteContractSnapshot $contract, string $kind): bool
     {
         $isOwner = $companyId === $contract->ownerCompanyId;
         $isAwardedContractor = $companyId === $contract->awardedCompanyId;
@@ -130,18 +133,14 @@ final readonly class DownloadIpcPaymentEvidence
             return false;
         }
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
-        $canReadContract = $this->access->allows(new ScopedAccessRequest(
-            $accountId, 'contract.read', $scope, AppointmentRequirement::None, now(),
-            phase: 'Contracts', recordState: $contract->state,
-        ));
         if ($kind === 'approved-payable') {
-            return $isPinned && $this->access->allows(new ScopedAccessRequest(
+            return $this->access->allows(new ScopedAccessRequest(
                 $accountId, 'ipc.owner-approve', $scope, AppointmentRequirement::None, now(),
                 ['owner-ceo', 'owner-finance'], phase: 'Payment', recordState: 're-certified',
-            )) || ($isPinned && $this->access->allows(new ScopedAccessRequest(
+            )) || $this->access->allows(new ScopedAccessRequest(
                 $accountId, 'payment.installment.verify', $scope, AppointmentRequirement::None, now(),
                 ['owner-finance'], phase: 'Payment', recordState: 'OwnerApproved',
-            )));
+            ));
         }
         if ($isOwner && $this->access->allows(new ScopedAccessRequest(
             $accountId, 'payment.installment.verify', $scope, AppointmentRequirement::None, now(),
@@ -150,7 +149,10 @@ final readonly class DownloadIpcPaymentEvidence
             return true;
         }
 
-        return $isPinned && $canReadContract;
+        return $this->access->allows(new ScopedAccessRequest(
+            $accountId, 'contract.read', $scope, AppointmentRequirement::None, now(),
+            phase: 'Contracts', recordState: $contract->state,
+        ));
     }
 
     private function available(?SiteContractSnapshot $contract): bool

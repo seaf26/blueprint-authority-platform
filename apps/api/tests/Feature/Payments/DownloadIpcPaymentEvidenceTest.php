@@ -15,6 +15,7 @@ use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\DownloadIpcPaymentEvidence;
+use Laravel\Passport\Passport;
 use Tests\TestCase;
 
 final class DownloadIpcPaymentEvidenceTest extends TestCase
@@ -97,6 +98,84 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         self::assertSame('inaccessible', $result['status']);
     }
 
+    public function test_payment_evidence_http_route_conceals_an_unrelated_company_denial(): void
+    {
+        $user = new User;
+        $user->id = 11;
+        $contractId = 'c0000000-0000-4000-8000-000000000001';
+        $claimId = 'c0000000-0000-4000-8000-000000000002';
+        $fileVersionId = 'c0000000-0000-4000-8000-000000000003';
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
+        $authority->expects(self::once())->method('customerAccountFor')->with($user)
+            ->willReturn(new CustomerAccount(['id' => 'account-outsider', 'company_id' => 'company-outsider']));
+        $contract = new SiteContractSnapshot($contractId, 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
+        $contracts = $this->createMock(SiteContractSourceReader::class);
+        $contracts->expects(self::once())->method('contractForSite')->with($contractId)->willReturn($contract);
+        $contracts->expects(self::once())->method('completedCurrentHandoverForSite')->with($contractId, 1)
+            ->willReturn(new CompletedSiteHandoverSnapshot('handover-1', 'revision-1', 1, 1, []));
+        $claims = $this->createMock(IpcClaimRepository::class);
+        $claims->expects(self::once())->method('claimForUpdate')->with($claimId)->willReturn((object) [
+            'id' => $claimId, 'contract_id' => $contractId, 'project_id' => 'project-1', 'contract_business_version' => 1,
+            'business_version' => 2, 'state' => 'submitted',
+        ]);
+        $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
+        $ledger->expects(self::never())->method('installmentsForClaim');
+        $ledger->expects(self::never())->method('appendAudit');
+        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access->expects(self::never())->method('allows');
+        $versions = $this->createMock(FileVersionRepository::class);
+        $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
+        $objects = $this->createMock(PrivateEvidenceObjectStore::class);
+        $objects->expects(self::never())->method('open');
+        app()->instance(DownloadIpcPaymentEvidence::class, new DownloadIpcPaymentEvidence(
+            $authority, $access, $contracts, $claims, $ledger, $versions, $objects,
+        ));
+
+        Passport::actingAs($user);
+        $response = $this->getJson('/api/v1/contracts/'.$contractId.'/ipc-versions/'.$claimId.'/evidence/payment-transfer/'.$fileVersionId);
+
+        $response->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_PAYMENT_EVIDENCE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertDontSee($fileVersionId, false);
+        self::assertNull($response->headers->get('Content-Disposition'));
+        self::assertNull($response->headers->get('Content-Length'));
+    }
+
+    public function test_owner_finance_cannot_preview_an_unpinned_payment_transfer_or_read_its_metadata(): void
+    {
+        $user = new User;
+        $user->id = 10;
+        $account = new CustomerAccount(['id' => 'account-owner', 'company_id' => 'company-owner']);
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
+        $authority->expects(self::once())->method('customerAccountFor')->with($user)->willReturn($account);
+        $contract = new SiteContractSnapshot('contract-1', 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
+        $contracts = $this->createMock(SiteContractSourceReader::class);
+        $contracts->method('contractForSite')->with('contract-1')->willReturn($contract);
+        $contracts->method('completedCurrentHandoverForSite')->with('contract-1', 1)->willReturn(new CompletedSiteHandoverSnapshot('handover-1', 'revision-1', 1, 1, []));
+        $claims = $this->createMock(IpcClaimRepository::class);
+        $claims->method('claimForUpdate')->with('claim-1')->willReturn((object) [
+            'id' => 'claim-1', 'contract_id' => 'contract-1', 'project_id' => 'project-1', 'contract_business_version' => 1,
+            'business_version' => 2, 'state' => 'submitted',
+        ]);
+        $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
+        $ledger->expects(self::once())->method('installmentsForClaim')->with('claim-1', 2)->willReturn([]);
+        $ledger->expects(self::never())->method('appendAudit');
+        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access->method('allows')->willReturn(true);
+        $versions = $this->createMock(FileVersionRepository::class);
+        $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
+        $objects = $this->createMock(PrivateEvidenceObjectStore::class);
+        $objects->expects(self::never())->method('open');
+
+        $service = new DownloadIpcPaymentEvidence($authority, $access, $contracts, $claims, $ledger, $versions, $objects);
+        $result = $service->execute($user, 'contract-1', 'claim-1', 'payment-transfer', 'file-version-unpinned');
+
+        self::assertSame('inaccessible', $result['status']);
+    }
+
     public function test_awarded_contractor_cannot_preview_an_uploaded_transfer_until_an_installment_pins_it(): void
     {
         $user = new User;
@@ -118,14 +197,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $access = $this->createMock(ScopedAccessPolicy::class);
         $access->method('allows')->willReturn(true);
         $versions = $this->createMock(FileVersionRepository::class);
-        $versions->expects(self::once())->method('findOriginalVersionForOwnerScope')->willReturn(new FileVersionMetadata(
-            'metadata-1', 'file-version-1', 'file-1', 'transfer.pdf', 'application/pdf', 'account-finance', 'company-owner',
-            '2026-11-11T10:00:00Z', [
-                'fileVersionId' => 'file-version-1', 'objectVersionId' => 'object-1', 'checksumSha256' => str_repeat('a', 64),
-                'scope' => ['projectId' => 'project-1', 'companyId' => 'company-owner', 'contractId' => 'contract-1'],
-                'owningBusinessVersion' => ['recordType' => 'ipc-version', 'recordId' => 'claim-1', 'businessVersion' => 2],
-            ], 'original', null, null, null, 'payment-transfer',
-        ));
+        $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
         $objects = $this->createMock(PrivateEvidenceObjectStore::class);
         $objects->expects(self::never())->method('open');
 
