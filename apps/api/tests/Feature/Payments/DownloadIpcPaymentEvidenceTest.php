@@ -9,18 +9,26 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
-use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\DownloadIpcPaymentEvidence;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
 final class DownloadIpcPaymentEvidenceTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_awarded_contractor_can_preview_only_a_file_pinned_to_a_verified_installment(): void
     {
         $user = new User;
@@ -161,6 +169,120 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
             ->assertDontSee($fileVersionId, false);
         self::assertNull($response->headers->get('Content-Disposition'));
         self::assertNull($response->headers->get('Content-Length'));
+    }
+
+    public function test_payment_evidence_http_route_denies_rival_with_persisted_exact_contract_read_grant_before_file_or_audit_access(): void
+    {
+        $user = new User;
+        $user->id = 12;
+        $contractId = 'd0000000-0000-4000-8000-000000000001';
+        $projectId = 'd1000000-0000-4000-8000-000000000001';
+        $claimId = 'd2000000-0000-4000-8000-000000000001';
+        $fileVersionId = 'd3000000-0000-4000-8000-000000000001';
+        $ownerCompanyId = 'd4000000-0000-4000-8000-000000000001';
+        $rivalCompanyId = 'd4000000-0000-4000-8000-000000000002';
+        $ownerAccountId = 'd5000000-0000-4000-8000-000000000001';
+        $rivalAccountId = 'd5000000-0000-4000-8000-000000000002';
+        $grantId = 'd6000000-0000-4000-8000-000000000001';
+
+        Company::query()->create([
+            'id' => $ownerCompanyId, 'label' => 'Synthetic contract owner', 'company_types' => ['Owner'],
+            'status' => 'active', 'record_version' => 1,
+        ]);
+        Company::query()->create([
+            'id' => $rivalCompanyId, 'label' => 'Synthetic rival contractor', 'company_types' => ['Contractor'],
+            'status' => 'active', 'record_version' => 1,
+        ]);
+        CustomerAccount::query()->create([
+            'id' => $ownerAccountId, 'company_id' => $ownerCompanyId, 'label' => 'Synthetic owner account',
+            'status' => 'active', 'record_version' => 1,
+        ]);
+        $rivalAccount = CustomerAccount::query()->create([
+            'id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic rival account',
+            'status' => 'active', 'record_version' => 1,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => $grantId,
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $contractId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ownerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        self::assertDatabaseHas('scoped_access_grants', [
+            'id' => $grantId,
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'scope_kind' => 'contract',
+            'scope_project_id' => $projectId,
+            'scope_contract_id' => $contractId,
+            'status' => 'active',
+        ]);
+        self::assertTrue(app(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
+            $rivalAccountId,
+            'contract.read',
+            ScopedGrantScope::contract($projectId, $contractId),
+            AppointmentRequirement::None,
+            now(),
+            phase: 'Contracts',
+            recordState: 'Active',
+        )));
+
+        $authority = $this->createMock(CurrentCustomerAccountReader::class);
+        $authority->expects(self::once())->method('customerAccountFor')->with($user)->willReturn($rivalAccount);
+        $contract = new SiteContractSnapshot($contractId, $projectId, $ownerCompanyId, 'd4000000-0000-4000-8000-000000000003', 'terms-1', 'Active', 'Available', 'current', 1);
+        $contracts = $this->createMock(SiteContractSourceReader::class);
+        $contracts->expects(self::once())->method('contractForSite')->with($contractId)->willReturn($contract);
+        $contracts->expects(self::once())->method('completedCurrentHandoverForSite')->with($contractId, 1)
+            ->willReturn(new CompletedSiteHandoverSnapshot('handover-1', 'revision-1', 1, 1, []));
+        $claims = $this->createMock(IpcClaimRepository::class);
+        $claims->expects(self::once())->method('claimForUpdate')->with($claimId)->willReturn((object) [
+            'id' => $claimId, 'contract_id' => $contractId, 'project_id' => $projectId,
+            'contract_business_version' => 1, 'business_version' => 2, 'state' => 'submitted',
+        ]);
+        $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
+        $ledger->expects(self::never())->method('installmentsForClaim');
+        $ledger->expects(self::never())->method('appendAudit');
+        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access->expects(self::never())->method('allows');
+        $versions = $this->createMock(FileVersionRepository::class);
+        $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
+        $objects = $this->createMock(PrivateEvidenceObjectStore::class);
+        $objects->expects(self::never())->method('open');
+        app()->instance(DownloadIpcPaymentEvidence::class, new DownloadIpcPaymentEvidence(
+            $authority, $access, $contracts, $claims, $ledger, $versions, $objects,
+        ));
+
+        Passport::actingAs($user);
+        $response = $this->getJson('/api/v1/contracts/'.$contractId.'/ipc-versions/'.$claimId.'/evidence/payment-transfer/'.$fileVersionId);
+
+        $response->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_PAYMENT_EVIDENCE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.file_id')
+            ->assertJsonMissingPath('error.media_type')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.checksum_sha256')
+            ->assertJsonMissingPath('error.storage_locator')
+            ->assertDontSee($fileVersionId, false);
+        self::assertNull($response->headers->get('Content-Disposition'));
+        self::assertNull($response->headers->get('Content-Length'));
+        self::assertSame(0, DB::table('payment_ipc_audits')->count());
     }
 
     public function test_owner_finance_cannot_preview_an_unpinned_payment_transfer_or_read_its_metadata(): void
