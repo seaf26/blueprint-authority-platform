@@ -1317,8 +1317,10 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.sourceFileVersionId', '88000000-0000-0000-0000-000000000006');
 
         $sourceBytes = '%PDF-1.4 synthetic submitted shop drawing';
-        $this->app->instance(PrivateEvidenceObjectStore::class, new class($sourceBytes) implements PrivateEvidenceObjectStore
+        $objectStore = new class($sourceBytes) implements PrivateEvidenceObjectStore
         {
+            public int $openCalls = 0;
+
             public function __construct(private string $bytes) {}
 
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
@@ -1328,6 +1330,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
             public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
             {
+                $this->openCalls++;
                 if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) {
                     return false;
                 }
@@ -1342,17 +1345,59 @@ final class ExecutionAppointmentLookupTest extends TestCase
             {
                 throw new \RuntimeException('Unexpected object cleanup.');
             }
-        });
+        };
+        $this->app->instance(PrivateEvidenceObjectStore::class, $objectStore);
         $sourcePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId.'/source/88000000-0000-0000-0000-000000000006/content';
         $this->get($sourcePath)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Content-Length', (string) strlen($sourceBytes))->assertStreamedContent($sourceBytes);
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.completed')->where('record_id', $drawingId)->count());
+        self::assertSame(1, $objectStore->openCalls);
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId.'/source/88000000-0000-0000-0000-000000000999/content')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
         Passport::actingAs($contractorUser);
         $this->get($sourcePath)->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
+        Passport::actingAs($this->consultantUser);
+
+        $rivalCompanyId = '65000000-0000-0000-0000-000000000071';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000072';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Rival Site Manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000071',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.drawing.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00',
+            'effective_until' => '2026-10-26 11:00:00',
+            'grantor_customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($rivalUser);
+        $rivalResponse = $this->get($sourcePath)->assertNotFound();
+        self::assertStringNotContainsString($drawingId, $rivalResponse->getContent());
+        self::assertStringNotContainsString('88000000-0000-0000-0000-000000000006', $rivalResponse->getContent());
+        self::assertStringNotContainsString('site-drawing-v1', $rivalResponse->getContent());
+        self::assertStringNotContainsString($sourceBytes, $rivalResponse->getContent());
+        self::assertFalse($rivalResponse->headers->has('Content-Disposition'));
+        self::assertFalse($rivalResponse->headers->has('Content-Length'));
+        self::assertSame(1, $objectStore->openCalls);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.completed')->where('record_id', $drawingId)->count());
         Passport::actingAs($this->consultantUser);
 
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
