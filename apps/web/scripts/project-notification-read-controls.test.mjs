@@ -114,10 +114,11 @@ test("Tender technical evaluation notices accept only the exact technical worksp
   assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, targetPath: `${targetPath}?next=/dashboard/site` }, projectId, notificationId), null);
   assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/evaluation/technical" }, projectId, notificationId), null);
   assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, code: "tender-prequalification-decision-recorded" }, projectId, notificationId), null);
-  const [bffSource, panelSource, localeSource, contractSource] = await Promise.all([readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(notificationContract, "utf8")]);
+  const [bffSource, panelSource, localeSource, contractSource, declarationSource] = await Promise.all([readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(notificationContract, "utf8"), readFile(dashboardDataTypes, "utf8")]);
   assert.match(bffSource, /validatedTenderEvaluationNotificationTarget\(item, projectId, notificationId\)/);
   assert.match(panelSource, /tender-evaluation-committee-assigned/);
   assert.match(panelSource, /payment-variation-order-decision-recorded/);
+  assert.match(declarationSource, /ProjectNotificationsResult[\s\S]*?payment-variation-order-decision-recorded/);
   assert.match(bffSource, /variationOrderTarget/);
   assert.match(bffSource, /payment-variation-order-decision-recorded/);
   assert.match(localeSource, /paymentVariationOrderDecisionNotice:/);
