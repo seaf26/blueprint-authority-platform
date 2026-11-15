@@ -4,6 +4,8 @@ namespace Tests\Feature\Contracts;
 
 use App\Models\User;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
@@ -1564,6 +1566,56 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertStringContainsString('private', (string) $download->headers->get('Cache-Control'));
         self::assertStringContainsString('no-store', (string) $download->headers->get('Cache-Control'));
         self::assertSame($expectedBytes, $download->streamedContent());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.correction-evidence.download.started')->where('record_id', $correctionId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.correction-evidence.download.completed')->where('record_id', $correctionId)->count());
+
+        $rivalCompanyId = '65000000-0000-0000-0000-000000000075';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000076';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Rival Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000075',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-engineer',
+            'permission_ids' => ['site.ir.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['correction-required']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $fileVersions = \Mockery::mock(FileVersionRepository::class)->shouldIgnoreMissing();
+        $fileVersions->shouldNotReceive('findOriginalVersionForOwner');
+        $fileVersions->shouldNotReceive('findOriginalVersionForExactOwnerScope');
+        $fileVersions->shouldNotReceive('findOriginalVersionForOwnerScope');
+        $this->app->instance(FileVersionRepository::class, $fileVersions);
+        $privateFiles = \Mockery::mock(PrivateEvidenceDeliveryRepository::class)->shouldIgnoreMissing();
+        $privateFiles->shouldNotReceive('findOriginal');
+        $this->app->instance(PrivateEvidenceDeliveryRepository::class, $privateFiles);
+        $privateObjects = \Mockery::mock(PrivateEvidenceObjectStore::class)->shouldIgnoreMissing();
+        $privateObjects->shouldNotReceive('open');
+        $this->app->instance(PrivateEvidenceObjectStore::class, $privateObjects);
+        Passport::actingAs($rivalUser);
+        $rivalCorrectionEvidence = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$parentId.'/correction-follow-ups/'.$correctionId.'/evidence/'.$fileVersionId)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'INSPECTION_EVIDENCE_NOT_FOUND');
+        self::assertStringNotContainsString($correctionId, $rivalCorrectionEvidence->getContent());
+        self::assertStringNotContainsString($fileVersionId, $rivalCorrectionEvidence->getContent());
+        self::assertStringNotContainsString('corrected-work.jpg', $rivalCorrectionEvidence->getContent());
+        self::assertFalse($rivalCorrectionEvidence->headers->has('Content-Disposition'));
+        self::assertFalse($rivalCorrectionEvidence->headers->has('Content-Length'));
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.correction-evidence.download.started')->where('record_id', $correctionId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.correction-evidence.download.completed')->where('record_id', $correctionId)->count());
 
