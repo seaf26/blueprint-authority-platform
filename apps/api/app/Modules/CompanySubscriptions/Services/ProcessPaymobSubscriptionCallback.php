@@ -5,6 +5,7 @@ namespace App\Modules\CompanySubscriptions\Services;
 use App\Modules\CompanySubscriptions\Repositories\Contracts\CompanySubscriptionProviderCallbackRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final readonly class ProcessPaymobSubscriptionCallback
@@ -134,7 +135,7 @@ final readonly class ProcessPaymobSubscriptionCallback
         }
 
         if ($result['status'] === 'activated' && $activatedCompanyId !== null) {
-            $this->readProjections->invalidateCompany((string) $activatedCompanyId);
+            DB::afterCommit(fn () => $this->readProjections->invalidateCompany((string) $activatedCompanyId));
         }
 
         return $result;
