@@ -11,6 +11,7 @@ final readonly class EloquentCompanySubscriptionReadRepository implements Compan
 {
     public function currentAcceptedProjectionVersionForCompany(string $companyId): ?string
     {
+        $at = now();
         $subscription = DB::table('company_subscriptions as subscription')
             ->join('company_subscription_acceptances as acceptance', static function ($join): void {
                 $join->on('acceptance.company_subscription_id', '=', 'subscription.id')
@@ -18,11 +19,33 @@ final readonly class EloquentCompanySubscriptionReadRepository implements Compan
             })
             ->where('subscription.company_id', $companyId)
             ->orderByDesc('subscription.created_at')
-            ->first(['subscription.id', 'subscription.record_version', 'subscription.current_plan_version_id']);
+            ->select([
+                'subscription.id',
+                'subscription.record_version',
+                'subscription.current_plan_version_id',
+            ])
+            ->selectSub(
+                DB::table('company_subscription_periods as current_period')
+                    ->select('current_period.id')
+                    ->whereColumn('current_period.company_subscription_id', 'subscription.id')
+                    ->whereColumn('current_period.platform_plan_version_id', 'subscription.current_plan_version_id')
+                    ->whereIn('current_period.state', ['pending', 'verified'])
+                    ->where('current_period.starts_at', '<=', $at)
+                    ->where('current_period.ends_at', '>', $at)
+                    ->orderByDesc('current_period.starts_at')
+                    ->limit(1),
+                'current_period_id',
+            )
+            ->first();
 
         return $subscription === null
             ? null
-            : implode(':', [$subscription->id, (string) $subscription->record_version, $subscription->current_plan_version_id]);
+            : implode(':', [
+                $subscription->id,
+                (string) $subscription->record_version,
+                $subscription->current_plan_version_id,
+                $subscription->current_period_id ?? 'no-current-period',
+            ]);
     }
 
     /** @return array<string,mixed>|null */

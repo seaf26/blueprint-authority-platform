@@ -159,6 +159,7 @@ final class ReadCompanySubscriptionTest extends TestCase
         try {
             $this->getJson('/api/v1/billing/subscription')
                 ->assertOk()
+                ->assertJsonPath('data.current_period.id', self::PERIOD_ID)
                 ->assertJsonPath('data.mutation_access.status', 'active')
                 ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', true)
                 ->assertJsonPath('data.mutation_access.access_until', $periodEndsAt->toIso8601String());
@@ -172,9 +173,14 @@ final class ReadCompanySubscriptionTest extends TestCase
             self::assertArrayNotHasKey('mutation_access', $cachedProjection);
 
             Carbon::setTestNow($observedAt->copy()->addDays(2));
+            $graceSourceVersion = app(CompanySubscriptionReadRepository::class)
+                ->currentAcceptedProjectionVersionForCompany(self::COMPANY_A);
+            self::assertIsString($graceSourceVersion);
+            self::assertNotSame($sourceVersion, $graceSourceVersion);
 
             $this->getJson('/api/v1/billing/subscription')
                 ->assertOk()
+                ->assertJsonPath('data.current_period', null)
                 ->assertJsonPath('data.mutation_access.status', 'grace')
                 ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', true)
                 ->assertJsonPath('data.mutation_access.access_until', $periodEndsAt->copy()->addDays(7)->toIso8601String());
@@ -183,9 +189,46 @@ final class ReadCompanySubscriptionTest extends TestCase
 
             $this->getJson('/api/v1/billing/subscription')
                 ->assertOk()
+                ->assertJsonPath('data.current_period', null)
                 ->assertJsonPath('data.mutation_access.status', 'expired')
                 ->assertJsonPath('data.mutation_access.allows_contract_site_mutation', false)
                 ->assertJsonPath('data.mutation_access.access_until', null);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_projection_version_tracks_a_period_start_without_a_subscription_row_write(): void
+    {
+        config(['cache.stores.redis' => ['driver' => 'array', 'serialize' => false]]);
+        Cache::forgetDriver('redis');
+        $observedAt = now();
+        $periodStartsAt = $observedAt->copy()->addDay();
+        DB::table('company_subscriptions')->where('id', self::SUBSCRIPTION_ID)->update(['state' => 'active']);
+        DB::table('company_subscription_periods')->where('id', self::PERIOD_ID)->update([
+            'state' => 'verified',
+            'starts_at' => $periodStartsAt,
+            'ends_at' => $periodStartsAt->copy()->addMonth(),
+        ]);
+        Passport::actingAs($this->billingUser);
+
+        try {
+            $beforeStartVersion = app(CompanySubscriptionReadRepository::class)
+                ->currentAcceptedProjectionVersionForCompany(self::COMPANY_A);
+            self::assertIsString($beforeStartVersion);
+            $this->getJson('/api/v1/billing/subscription')
+                ->assertOk()
+                ->assertJsonPath('data.current_period', null);
+
+            Carbon::setTestNow($periodStartsAt->copy()->addMinute());
+            $afterStartVersion = app(CompanySubscriptionReadRepository::class)
+                ->currentAcceptedProjectionVersionForCompany(self::COMPANY_A);
+            self::assertIsString($afterStartVersion);
+            self::assertNotSame($beforeStartVersion, $afterStartVersion);
+
+            $this->getJson('/api/v1/billing/subscription')
+                ->assertOk()
+                ->assertJsonPath('data.current_period.id', self::PERIOD_ID);
         } finally {
             Carbon::setTestNow();
         }
