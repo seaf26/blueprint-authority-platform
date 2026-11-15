@@ -208,3 +208,14 @@ The source-only part of P-03 now has an Owner Administrator-scoped Penalties pro
 - Added locale-dictionary labels and locale-formatted UTC date/time display for defect reports (`reported_at`), corrections (`recorded_at`), and closure decisions (`decided_at`) in the English/Arabic completion workspace. Each timestamp remains tied to its existing event and uses `dir="auto"`; workflow and API semantics are unchanged.
 - Exact files: `apps/web/src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/page.tsx`, `apps/web/src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/completion-copy.ts`, `apps/web/scripts/contract-completion-event-timestamps.test.mjs`, and `specs/009-payments-closeout-contracts/verification.md`.
 - Added the focused regression source; checks are deferred to the requested batch verification. This checkpoint does not mark any parent task complete.
+
+## Coding checkpoint — Payments Contract completion and defect history (2026-11-15)
+
+- Added a read-only EN/AR completion, defects-liability, defect, correction, and closure history panel to the existing Contract Payments closeout workspace. It uses the existing authorized Contract Completion BFF/API projection and renders only when returned project and Contract scope exactly match the route.
+- Reused the existing exact-file completion preview path/component. The UI distinguishes populated history, an empty defect list, and unavailable/mismatched scope. Empty history explicitly does not establish payment, retention, or release eligibility.
+- No Completion or Payments API, IPC, payment, retention, release, or calculation behavior changed. The focused source regression is deferred with the full Web/Contracts/Payments verification pass; no test, lint, typecheck, build, API/DB, migration, or browser check was run for this slice.
+- See [spec 333](../../333-payments-completion-defect-history/spec.md). BA-F16 and parent Payments tasks remain open.
+
+### Independent review correction — approval versus DLP effectiveness
+
+The Completion projection's `effective` field is true only when both a matching Owner CEO approval exists and DLP duration is configured. The Payments panel now displays `owner_ceo_approval` presence independently, shows DLP duration independently, and explains when approval, duration, or both are missing from the combined effective state. EN/AR source regression assertions cover both approval-missing and duration-missing scenarios. No API/payment behavior changed; regression and runtime verification remain deferred.

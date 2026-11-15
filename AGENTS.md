@@ -266,6 +266,15 @@ Use synthetic data only. Test allowed and denied scope paths, versions, transact
 - **Verification:** regression source added; defer executable tests, lint, typecheck, build, browser and contract checks to the coordinated bulk pass; run `git diff --check` before independent review.
 - **Next dependency:** independent source review, then push to `github/dev`.
 
+### Follow-up — Payments Contract completion and defect history
+
+- **Brief:** add read-only EN/AR defect, correction, closure, and defects-liability-period history to the existing project-scoped Payments closeout workspace. Base: local `dev`; preserve untracked `tmp/`.
+- **Owned files:** Payments page/history panel, dashboard locale dictionary, focused Web source regression, spec 333, full-completion plan, Payments verification checkpoint, and this checkpoint.
+- **Implemented:** reused the current Contract Completion BFF/API and exact-file preview routes/components; rendering requires exact returned project and Contract scope. Empty, populated, and unavailable states are distinct. Empty history explicitly does not imply release eligibility. No payment, IPC, retention, release, calculation, or API semantics changed.
+- **Review correction:** the API's `effective` flag requires both matching Owner CEO approval and a configured DLP duration. Approval presence now displays independently from duration and combined effectiveness; non-effective copy identifies the missing prerequisite(s) instead of assuming countersignature is pending. Deferred source assertions cover approval-missing and duration-missing cases in EN/AR.
+- **Checks:** regression source added but not run. Tests, lint, typecheck, build, browser, API/DB checks, and migrations remain deferred to the coordinated bulk pass. `git diff --check` is the only local check requested. Do not update task status or Notion; do not touch `tmp/`.
+- **Next dependency:** independent fresh source review, then coordinated bulk verification and authenticated EN/AR walkthrough.
+
 ### PL-16/T-06 committee notice destination UI
 
 - **Brief:** render the existing committee-assignment notice in its Technical Bid Review destination. Base `d83d2dc` on `dev`; preserve `tmp/`.
