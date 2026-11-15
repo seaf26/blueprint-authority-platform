@@ -30,8 +30,11 @@ final readonly class DownloadSiteMeetingActionEvidence
     {
         $account = $this->authority->customerAccountFor($user);
         $read = $this->read->read($user, $minutesId);
+        $currentAccount = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
-        if ($account === null || $read['status'] !== 'ready' || ! $this->available($contract)
+        if ($account === null || $currentAccount === null || $currentAccount->id !== $account->id
+            || $currentAccount->company_id !== $account->company_id
+            || $read['status'] !== 'ready' || ! $this->available($contract)
             || ($read['data']['contractId'] ?? null) !== $contractId
             || $this->contracts->completedCurrentHandoverForSite($contractId, $contract->businessVersion) === null) {
             return ['status' => 'inaccessible'];

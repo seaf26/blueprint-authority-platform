@@ -3,6 +3,8 @@
 namespace Tests\Feature\Site;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
@@ -15,6 +17,7 @@ use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Services\CompleteSiteMeetingAction;
 use App\Modules\Site\Services\ListSiteNotifications;
 use App\Modules\Site\Services\MaterializeInAppNotification;
+use App\Modules\Site\Services\ReadScopedSiteMeetingMinutes;
 use App\Modules\Site\Services\RecordSiteNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -605,6 +608,38 @@ final class MeetingMinutesWorkflowTest extends TestCase
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId)->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.started')->count());
+    }
+
+    public function test_completed_action_evidence_download_rechecks_the_login_account_after_the_scoped_read(): void
+    {
+        [$minutesId, $actionId] = $this->issueMinutes();
+        $this->fakePrivateEvidenceStore();
+        Passport::actingAs($this->contractorUser);
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('identity-race-evidence.pdf', 'synthetic private evidence'),
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000041'])->assertCreated()->json('data.fileVersionId');
+        self::assertIsString($fileVersionId);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', [
+            'commandType' => 'site.meeting.action.complete', 'commandId' => '82000000-0000-0000-0000-000000000042',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'actionRef' => ['recordType' => 'site-meeting-action', 'recordId' => $actionId, 'businessVersion' => 1],
+            'completionEvidenceFileVersionIds' => [$fileVersionId],
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000042'])->assertCreated();
+
+        self::assertSame('ready', app(ReadScopedSiteMeetingMinutes::class)->read($this->contractorUser, $minutesId)['status']);
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $this->contractorUser->getAuthIdentifier())
+            ->andReturn(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_ACCOUNT, self::RE_ACCOUNT);
+        $this->mock(FileVersionRepository::class)->shouldNotReceive('findOriginalVersionForExactOwnerScope');
+        $this->mock(PrivateEvidenceDeliveryRepository::class)->shouldNotReceive('findOriginal');
+        $this->mock(PrivateEvidenceObjectStore::class)->shouldNotReceive('open');
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId)
+            ->assertNotFound();
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.started')->count());
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.completed')->count());
     }
 
     public function test_action_completion_rejects_an_otherwise_matching_evidence_version_without_the_current_contract_scope(): void
