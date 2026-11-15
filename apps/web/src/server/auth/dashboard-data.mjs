@@ -13107,7 +13107,16 @@ export async function loadVariationOrderHistory(sessionHandle, dependencies, con
   try {
     const data = (await result.response.json())?.data;
     if (!isRecord(data) || data.contractId !== contractId || !UUID_PATTERN.test(data.projectId ?? "") ||
-        data.paymentEligibility !== "unavailable-work-start-source-not-configured" || !Array.isArray(data.items)) return { status: "unavailable" };
+        data.paymentEligibility !== "unavailable-work-start-source-not-configured" || !Array.isArray(data.workItems) || !Array.isArray(data.items)) return { status: "unavailable" };
+    const workItems = [];
+    const seenWorkItems = new Set();
+    for (const workItem of data.workItems) {
+      if (!isRecord(workItem) || !UUID_PATTERN.test(workItem.id ?? "") || seenWorkItems.has(workItem.id) ||
+          typeof workItem.itemCode !== "string" || workItem.itemCode.trim() === "" ||
+          typeof workItem.description !== "string") return { status: "unavailable" };
+      seenWorkItems.add(workItem.id);
+      workItems.push({ id: workItem.id, itemCode: workItem.itemCode, description: workItem.description });
+    }
     const items = [];
     for (const item of data.items) {
       if (!isRecord(item) || !UUID_PATTERN.test(item.variationOrderId ?? "") ||
@@ -13149,7 +13158,7 @@ export async function loadVariationOrderHistory(sessionHandle, dependencies, con
       if (lastVersion !== item.currentBusinessVersion || !versions.some((version) => version.state === item.state)) return { status: "unavailable" };
       items.push({ ...item, versions });
     }
-    return { status: "ready", projectId: data.projectId, contractId: data.contractId, paymentEligibility: data.paymentEligibility, items };
+    return { status: "ready", projectId: data.projectId, contractId: data.contractId, paymentEligibility: data.paymentEligibility, workItems, items };
   } catch { return { status: "unavailable" }; }
 }
 

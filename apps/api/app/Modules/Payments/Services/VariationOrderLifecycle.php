@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
 
-/** @phpstan-type VariationOrderReadTransactionResult array{status:'not-found'}|array{status:'ready',data:array{contractId:string,projectId:string,items:list<array{variationOrderId:mixed,contractBusinessVersion:int,currentBusinessVersion:int,state:mixed,versions:list<array<string,mixed>>}>,paymentEligibility:'unavailable-work-start-source-not-configured'}} */
+/** @phpstan-type VariationOrderReadTransactionResult array{status:'not-found'}|array{status:'ready',data:array{contractId:string,projectId:string,workItems:list<array{id:string,itemCode:string,description:string}>,items:list<array{variationOrderId:mixed,contractBusinessVersion:int,currentBusinessVersion:int,state:mixed,versions:list<array<string,mixed>>}>,paymentEligibility:'unavailable-work-start-source-not-configured'}} */
 final readonly class VariationOrderLifecycle
 {
     private const RE_ROLES = ['execution-resident-engineer'];
@@ -265,7 +265,13 @@ final readonly class VariationOrderLifecycle
                 ];
             }
 
-            return ['status' => 'ready', 'data' => ['contractId' => $contract->id, 'projectId' => $contract->projectId, 'items' => $items,
+            $workItems = array_map(static fn ($workItem): array => [
+                'id' => $workItem->id,
+                'itemCode' => $workItem->itemCode,
+                'description' => $workItem->description,
+            ], $this->contracts->workItemsForSite($contract->id, $contract->businessVersion));
+
+            return ['status' => 'ready', 'data' => ['contractId' => $contract->id, 'projectId' => $contract->projectId, 'workItems' => $workItems, 'items' => $items,
                 'paymentEligibility' => 'unavailable-work-start-source-not-configured']];
         };
 

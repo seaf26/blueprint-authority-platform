@@ -19,7 +19,7 @@ paths:
     get:
       operationId: listContractVariationOrderHistory
       summary: Read scoped, immutable variation proposal versions and separate decisions.
-      description: Requires current contract.read authority for an Owner, awarded Contractor, or currently appointed execution company. Returns proposal facts, exact Contract/work-item pins, and RE/Owner decisions bound to each exact variation-order version. Submitted evidence file IDs are opaque references only; this slice does not deliver file bytes. A pair of approvals produces approvals-recorded-work-start-unverified because no authoritative changed-work start source exists. It never produces payment eligibility, a monetary result, or an IPC inclusion.
+      description: Requires current contract.read authority for an Owner, awarded Contractor, or currently appointed execution company. Returns current exact-version Contract work-item choices (IDs, codes, and descriptions only), proposal facts, exact Contract/work-item pins, and RE/Owner decisions bound to each exact variation-order version. Submitted evidence file IDs are opaque references only; this slice does not deliver file bytes. A pair of approvals produces approvals-recorded-work-start-unverified because no authoritative changed-work start source exists. It never produces payment eligibility, a monetary result, or an IPC inclusion.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
@@ -990,11 +990,22 @@ components:
       properties:
         data:
           type: object
-          required: [contractId, projectId, items, paymentEligibility]
+          required: [contractId, projectId, workItems, items, paymentEligibility]
           properties:
             contractId: { type: string, format: uuid }
             projectId: { type: string, format: uuid }
             paymentEligibility: { const: unavailable-work-start-source-not-configured }
+            workItems:
+              type: array
+              description: Current exact-version Contract work items available to select when creating a proposal; contains no quantities or rates.
+              items:
+                type: object
+                required: [id, itemCode, description]
+                properties:
+                  id: { type: string, format: uuid }
+                  itemCode: { type: string, minLength: 1 }
+                  description: { type: string }
+                additionalProperties: false
             items:
               type: array
               items:

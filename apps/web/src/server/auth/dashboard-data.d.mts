@@ -5980,7 +5980,7 @@ export function loadVariationOrderHistory(
   },
   contractId: string,
 ): Promise<
-  | { status: "ready"; projectId: string; contractId: string; paymentEligibility: "unavailable-work-start-source-not-configured"; items: { variationOrderId: string; contractBusinessVersion: number; currentBusinessVersion: number; state: VariationOrderVersion["state"]; versions: VariationOrderVersion[] }[] }
+  | { status: "ready"; projectId: string; contractId: string; paymentEligibility: "unavailable-work-start-source-not-configured"; workItems: { id: string; itemCode: string; description: string }[]; items: { variationOrderId: string; contractBusinessVersion: number; currentBusinessVersion: number; state: VariationOrderVersion["state"]; versions: VariationOrderVersion[] }[] }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
 >;
 export function submitVariationOrderCommand(

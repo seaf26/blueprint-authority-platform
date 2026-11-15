@@ -2013,12 +2013,14 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['ownerUser']);
         $this->postJson($path.'/'.$variationId.'/commands:owner-value', $ownerValueCommand)->assertStatus(202)->assertJsonPath('data.state', 'approvals-recorded-work-start-unverified');
         $this->getJson($path)->assertOk()
+            ->assertJsonStructure(['data' => ['workItems' => [['id', 'itemCode', 'description']]]])
             ->assertJsonPath('data.items.0.versions.1.estimatedValue', '12600.00')
             ->assertJsonPath('data.items.0.versions.1.paymentEligibility', 'unavailable-work-start-source-not-configured')
             ->assertJsonMissingPath('data.items.0.versions.1.approvedValue')
             ->assertJsonMissingPath('data.items.0.versions.1.actorCustomerAccountId');
         Passport::actingAs($context['reUser']);
-        $this->getJson($path)->assertOk()->assertJsonPath('data.items.0.variationOrderId', $variationId);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.items.0.variationOrderId', $variationId)
+            ->assertJsonStructure(['data' => ['workItems' => [['id', 'itemCode', 'description']]]]);
         DB::table('contracts')->where('id', $context['contractId'])->update(['business_version' => 2]);
         $this->getJson($path)->assertOk()
             ->assertJsonPath('data.items.0.contractBusinessVersion', 1)

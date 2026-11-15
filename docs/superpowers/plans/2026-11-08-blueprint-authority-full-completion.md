@@ -2723,3 +2723,10 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** reconcile the Site evidence-preview inventory with the already-present Grade D Contractor response history UI and exact-file stream. No API or business behavior changes.
 - **Source status:** each historical response maps its evidence FileVersion IDs into the shared bounded `SiteEvidencePreview`, using the exact protected Contract/NCR/response/FileVersion route. The source regression pins both that mapping and the route tuple. This is source-present and runtime-unverified; historical evidence remains protected by current Contract, NCR, response, FileVersion, and actor-scope checks.
 - **Verification:** all executable tests, lint, typecheck, build, browser walkthroughs, and contract validators remain deferred to the full coding batch. Only `git diff --check` is permitted for this checkpoint. Keep W-05/PL-04 open pending bulk verification and owner review. Grade D redo/closure acceptance and linked-redo requirements remain unresolved; do not infer payment eligibility, hold, or payment policy.
+
+## Coding checkpoint — 2026-11-14 — F-04 work-item selection UX
+
+- **Gap:** variation proposals required users to paste an opaque Contract work-item UUID despite the API already owning a current-version, scope-checked work-item reader.
+- **Implemented:** the existing scoped variation-history response now includes only each current work item's ID, code, and description. The Web decoder validates unique UUIDs and required fields; the bilingual proposal form selects a work item by its human-readable code and description and disables submission when no current work items are available. Quantities, rates, and financial fields are omitted.
+- **Contracts/regressions:** aligned Payments OpenAPI, API feature assertions, Web source regression, and the F-04 detailed acceptance record.
+- **Boundary/verification:** proposal facts, eligibility, approval, and IPC behavior are unchanged. No tests, validators, lint, typecheck, or build were run; they remain for the coordinated bulk pass. F-04 remains open.

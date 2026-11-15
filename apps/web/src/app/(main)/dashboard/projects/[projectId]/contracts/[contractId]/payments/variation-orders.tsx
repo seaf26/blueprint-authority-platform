@@ -53,6 +53,7 @@ type History = {
   projectId: string;
   contractId: string;
   paymentEligibility: "unavailable-work-start-source-not-configured";
+  workItems: { id: string; itemCode: string; description: string }[];
   items: { variationOrderId: string; contractBusinessVersion: number; currentBusinessVersion: number; state: ProposalVersion["state"]; versions: ProposalVersion[] }[];
 } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" };
 
@@ -312,7 +313,15 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
           <form className="space-y-4 border-t pt-5" onSubmit={proposalPayload}>
             <h3 className="font-semibold">{editing ? copy.revise : copy.proposalTitle}</h3>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={copy.workItemId} value={draft.workItemId} onChange={(workItemId) => updateDraft({ workItemId })} required disabled={working} />
+              <div className="space-y-2">
+                <Label htmlFor="variation-work-item">{copy.workItemId}</Label>
+                <select id="variation-work-item" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.workItemId} onChange={(event) => updateDraft({ workItemId: event.target.value })} required disabled={working || editing !== null || history.workItems.length === 0}>
+                  <option value="">{history.workItems.length === 0 ? copy.noWorkItems : copy.selectWorkItem}</option>
+                  {history.workItems.map((workItem) => <option key={workItem.id} value={workItem.id}>{workItem.itemCode} · {workItem.description}</option>)}
+                </select>
+                {editing ? <p className="text-xs text-muted-foreground">{copy.workItemPinned}</p> : null}
+                {history.workItems.length === 0 ? <p className="text-xs text-muted-foreground">{copy.noWorkItems}</p> : null}
+              </div>
               <Field label={copy.origin} value={draft.origin} onChange={(origin) => updateDraft({ origin })} required disabled={working} />
               <Field label={copy.estimatedValue} value={draft.estimatedValue} onChange={(estimatedValue) => updateDraft({ estimatedValue })} required inputMode="decimal" disabled={working} />
               <Field label={copy.currency} value={draft.currency} onChange={(currency) => updateDraft({ currency })} required disabled={working} />
@@ -329,7 +338,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={working}>{working ? copy.saving : editing ? copy.revise : copy.submit}</Button>
+              <Button type="submit" disabled={working || history.workItems.length === 0}>{working ? copy.saving : editing ? copy.revise : copy.submit}</Button>
               {editing ? <Button type="button" variant="outline" disabled={working} onClick={requestCancelRevision}>{copy.cancel}</Button> : null}
             </div>
           </form>

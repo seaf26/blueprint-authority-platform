@@ -63,6 +63,19 @@ rules. Until then those dependent operations remain unavailable.
 
 ## Regression and verification state
 
+The authorized variation-order history now includes a minimal list of current,
+exact-version Contract work items (`id`, `itemCode`, `description`) for the
+proposal form. The UI selects by code and description instead of asking users
+to paste an opaque UUID. The projection omits quantities, rates, and other
+commercial values; it uses the existing scoped Contract read and version-pinned
+work-item reader. A missing/empty source list disables proposal submission.
+The API schema, Web decoder, English/Arabic labels, and regression sources are
+aligned. Tests, validators, lint, typecheck, and build remain deferred to the
+coordinated bulk pass; this UI improvement does not close F-04.
+During a revision, the selected work item is disabled and the form explains
+that revisions remain linked to the original item, matching the API's
+immutable work-item pin.
+
 `CertifyIpcQuantityTest::test_variation_proposal_and_separate_approvals_remain_outside_ipc_until_work_start_source_exists`
 is added as a synthetic API regression source. It covers proposal creation and
 retry, revision and exact revision replay, denial of replay after grant

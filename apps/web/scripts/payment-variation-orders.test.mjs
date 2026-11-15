@@ -14,7 +14,7 @@ test("Variation Order workspace has parallel English and Arabic copy for the saf
   assert.ok(englishStart >= 0 && englishEnd > englishStart && arabicStart > englishEnd && arabicEnd > arabicStart);
   const english = source.slice(englishStart, englishEnd);
   const arabic = source.slice(arabicStart, arabicEnd);
-  for (const key of ["title", "description", "paymentGate", "proposalTitle", "workItemId", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceIds", "scopeDecision", "valueDecision", "workStartUnverified", "deniedAction", "unsavedChanges", "leaveUnsavedConfirm", "replaceUnsavedConfirm", "discardUnsavedConfirm", "discardUnsavedTitle", "discardUnsavedAction", "keepEditing"]) {
+  for (const key of ["title", "description", "paymentGate", "proposalTitle", "workItemId", "selectWorkItem", "workItemPinned", "noWorkItems", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceIds", "scopeDecision", "valueDecision", "workStartUnverified", "deniedAction", "unsavedChanges", "leaveUnsavedConfirm", "replaceUnsavedConfirm", "discardUnsavedConfirm", "discardUnsavedTitle", "discardUnsavedAction", "keepEditing"]) {
     assert.match(english, new RegExp(`\\b${key}:`));
     assert.match(arabic, new RegExp(`\\b${key}:`));
   }
@@ -65,6 +65,12 @@ test("Contract Payments screen renders version history and keeps the IPC eligibi
   assert.match(panel, /clearDirty\(dirtyKey\)/);
   assert.match(panel, /<bdi dir="ltr">/);
   assert.match(data, /data\.paymentEligibility !== "unavailable-work-start-source-not-configured"/);
+  assert.match(data, /!Array\.isArray\(data\.workItems\)/);
+  assert.match(data, /workItems\.push\(\{ id: workItem\.id, itemCode: workItem\.itemCode, description: workItem\.description \}\)/);
+  assert.match(panel, /history\.workItems\.map\(\(workItem\) => <option/);
+  assert.match(panel, /disabled=\{working \|\| editing !== null \|\| history\.workItems\.length === 0\}/);
+  assert.match(panel, /copy\.workItemPinned/);
+  assert.match(panel, /history\.workItems\.length === 0/);
   assert.match(data, /version\.state !== expectedState/);
   assert.match(data, /data\.outcome === "historical-result" \? "replayed" : "committed"/);
   assert.doesNotMatch(panel, /approvedValue|includeVariationValueInIpc|calculateVariationAmount/i);
