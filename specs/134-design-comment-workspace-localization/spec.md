@@ -16,7 +16,7 @@ The project-scoped inbox and comment detail/actions are already implemented at t
 ## Detailed acceptance criteria
 
 1. All interface-owned visible copy on the inbox, detail/history, and action forms is supplied by `dashboardMessages` in English and Arabic. This includes page/card titles and descriptions; back/next links; inaccessible, failed, and empty states; classification/status labels; response/history labels; exact-revision explanation; permitted action headings, helper text, field labels, button states, validation, API outcome and network error messages.
-2. Each page sets `lang="en"` or `lang="ar"` and matching `dir="ltr"` or `dir="rtl"` from the existing `ba_locale` cookie, using `resolveDashboardLocale`.
+2. Each page sets `lang="en"` or `lang="ar"` and matching `dir="ltr"` or `dir="rtl"` from the effective project locale: use the project's configured `uiLocale` when set, otherwise the existing `ba_locale` cookie resolved with `resolveDashboardLocale`.
 3. Layout uses logical spacing/alignment where changed. Technical identifiers (project, comment, revision, record and business version references) render in an explicit LTR/bidi-safe element; user-authored comment text, responses and explanations remain unchanged and use automatic text direction.
 4. Known Design classifications, states, viewer-side labels, and history transitions have localized display labels. Unknown server values remain legible through a safe humanized fallback; server values and enum strings sent to APIs remain unchanged.
 5. Recorded response/history times use an explicit locale (`en-GB` for English and `ar-EG` for Arabic) and stable date/time options. Version/cycle numerals follow the page locale where displayed, while opaque IDs stay LTR.

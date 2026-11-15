@@ -27,7 +27,9 @@ test("Design comment workspace has parallel English and Arabic copy", () => {
   }
 });
 
-test("inbox and detail pages set the selected language and direction", () => {
+test("inbox and detail pages use project language with account-cookie fallback", () => {
+  assert.match(inboxSource, /projectDashboardLocale\(handle, projectId, locale\)/);
+  assert.match(detailSource, /project\.project\.settings\.uiLocale \?\? locale/);
   for (const source of [inboxSource, detailSource]) {
     assert.match(source, /resolveDashboardLocale\(cookieStore\.get\("ba_locale"\)/);
     assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
@@ -36,6 +38,30 @@ test("inbox and detail pages set the selected language and direction", () => {
   assert.match(inboxSource, /role="status"/);
   assert.match(detailSource, /dir="auto"/);
   assert.match(actionSource, /dir="auto"/);
+});
+
+test("unknown server labels stay readable through the safe display fallback", () => {
+  for (const source of [inboxSource, detailSource]) {
+    assert.match(source, /function humanize\(value: string\)/);
+    assert.match(source, /return value\.replaceAll\("-", " "\)\.replaceAll\("_", " "\)/);
+    assert.match(source, /return map\[value\] \?\? humanize\(value\)/);
+  }
+  assert.match(localeSource, /classification: \{ major: "Major", minor: "Minor" \}/);
+  assert.match(localeSource, /classification: \{ major: "رئيسية", minor: "ثانوية" \}/);
+  assert.match(localeSource, /states:\s*\{\s*open: "Open",\s*"in-progress": "In progress",\s*resolved: "Resolved",\s*closed: "Closed",\s*disputed: "Disputed",\s*"on-hold": "On hold"\s*\}/);
+  assert.match(localeSource, /states:\s*\{\s*open: "مفتوحة",\s*"in-progress": "قيد التنفيذ",\s*resolved: "تمت المعالجة",\s*closed: "مغلقة",\s*disputed: "متنازع عليها",\s*"on-hold": "معلقة"\s*\}/);
+  assert.match(inboxSource, /localizedValue\(copy\.classification, comment\.classification\)/);
+  assert.match(inboxSource, /localizedValue\(copy\.states, comment\.state\)/);
+  assert.match(detailSource, /localizedValue\(copy\.classification, comment\.classification\)/);
+  assert.match(detailSource, /localizedValue\(copy\.states, comment\.state\)/);
+  assert.match(inboxSource, /localizedValue\(copy\.disciplines, comment\.discipline\)/);
+  assert.match(inboxSource, /localizedValue\(copy\.viewerSides, comment\.viewerSide\)/);
+  assert.match(localeSource, /viewerSides: \{ engineer: "Consultant engineer", reviewer: "Owner reviewer" \}/);
+  assert.match(localeSource, /viewerSides: \{ engineer: "مهندس الاستشاري", reviewer: "مراجع المالك" \}/);
+  assert.match(detailSource, /copy\.transitions\[transition as keyof typeof copy\.transitions\] \?\? humanize\(transition\)/);
+  assert.match(detailSource, /localizedValue\(copy\.states, event\.toState\)/);
+  assert.match(localeSource, /transitions:\s*\{[\s\S]*?raised: "Raised"[\s\S]*?respond: "Response submitted"[\s\S]*?resolve: "Resolved"[\s\S]*?close: "Closed"[\s\S]*?dispute: "Disputed"/);
+  assert.match(localeSource, /transitions:\s*\{[\s\S]*?raised: "تم تسجيلها"[\s\S]*?respond: "تم إرسال الرد"[\s\S]*?resolve: "تمت المعالجة"[\s\S]*?close: "تم الإغلاق"[\s\S]*?dispute: "تم الاعتراض"/);
 });
 
 test("recorded Design comment times use explicit locale formatting", () => {
@@ -75,10 +101,15 @@ test("action localization leaves the scoped request contract and permission gate
   assert.match(actionSource, /credentials:\s*"same-origin"/);
   assert.match(actionSource, /"X-CSRF-Token":\s*csrf/);
   assert.match(actionSource, /actions\.has\(actionName\(action\)\)/);
+  assert.match(actionSource, /return `design\.comment\.\$\{action\}` as DesignCommentAction/);
   assert.match(actionSource, /const expectedRecordVersion = reusableReceipt\?\.expectedRecordVersion \?\? props\.recordVersion/);
   assert.match(actionSource, /const expectedBusinessVersion = reusableReceipt\?\.expectedBusinessVersion \?\? props\.businessVersion/);
   assert.match(actionSource, /expected_record_version:\s*expectedRecordVersion/);
   assert.match(actionSource, /expected_business_version:\s*expectedBusinessVersion/);
+  assert.match(actionSource, /body\.text = text/);
+  assert.match(actionSource, /body\.correcting_revision_id = correctingRevisionId \|\| null/);
+  assert.match(actionSource, /body\.file_version_ids = \[props\.resolveFileVersionId\]/);
+  assert.match(actionSource, /body\.explanation = explanation/);
   assert.match(actionSource, /useUnsavedDashboardNavigation\(props\.copy\.leaveUnsavedConfirm\)/);
   assert.match(actionSource, /markDirty\(`design-comment-\$\{props\.commentId\}-\$\{action\}`\)/);
   assert.match(actionSource, /clearDirty\(`design-comment-\$\{props\.commentId\}-\$\{action\}`\)/);

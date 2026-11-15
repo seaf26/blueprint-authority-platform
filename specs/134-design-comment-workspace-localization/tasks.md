@@ -14,7 +14,7 @@
 
 **Files:** the two comment `page.tsx` files listed in `spec.md`.
 
-- [x] Resolve locale from `ba_locale`, set page `lang`/`dir`, and localize all page-owned copy.
+- [x] Resolve the configured project locale with `ba_locale` fallback, set page `lang`/`dir`, and localize all page-owned copy.
 - [x] Add localized display mapping with safe fallback for classifications, states, viewer-side values, and transitions.
 - [x] Use explicit locale date/time and localized version/cycle numerals.
 - [x] Keep opaque identifiers LTR/bidi-safe and user-authored text `dir="auto"`.
@@ -32,13 +32,13 @@
 
 **Files:** new `apps/web/scripts/design-comment-localization.test.mjs`; this spec; `specs/048-design-review-comment-loop/verification.md`.
 
-- [x] Add source-level regression assertions for both locale messages, RTL/LTR attributes, date locale, identifier bidi handling, state fallbacks, and action copy injection. Do not execute it now.
+- [x] Add source-level regression assertions for both locale messages, project-locale precedence, RTL/LTR attributes, date locale, identifier bidi handling, known labels and safe fallbacks, and action copy injection. Do not execute it now.
 - [x] Record implementation checkpoint and explicitly defer all verification.
 - [x] Verify synthetic data/account/password source documentation is accurate without opening or exposing secrets.
 
 ## Deferred bulk verification — do not execute during implementation
 
-- [ ] Focused localization regression source.
+- [x] Focused localization regression source exists at `apps/web/scripts/design-comment-localization.test.mjs`; execution remains deferred to the coordinated bulk pass.
 - [ ] Web lint, typecheck, and production build.
 - [ ] Authenticated EN/AR browser walkthrough with synthetic transmittal/comment data, covering empty, inaccessible, load failure, action permissions, and history states.
 - [ ] Review exact diff and confirm API requests/security behavior is unchanged.
