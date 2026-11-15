@@ -9,6 +9,7 @@ const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/project-
 const programmePanel = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-notifications.tsx", import.meta.url);
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
 const dashboardData = new URL("../src/server/auth/dashboard-data.mjs", import.meta.url);
+const dashboardDataTypes = new URL("../src/server/auth/dashboard-data.d.mts", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const programmeCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-copy.ts", import.meta.url);
 const tenderStatus = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/status/page.tsx", import.meta.url);
@@ -75,15 +76,16 @@ test("Tender alternative decision notice opens only the Contractor documents wor
   assert.equal(validatedTenderAlternativeDecisionNotificationTarget({ ...item, targetPath: `${targetPath}?next=/dashboard/site` }, projectId, notificationId), null);
   assert.equal(validatedTenderAlternativeDecisionNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/documents" }, projectId, notificationId), null);
   assert.equal(validatedTenderAlternativeDecisionNotificationTarget({ ...item, code: "tender-addendum-issued" }, projectId, notificationId), null);
-  const [bffSource, panelSource, localeSource, contractSource, statusSource] = await Promise.all([
+  const [bffSource, panelSource, localeSource, contractSource, statusSource, declarationSource] = await Promise.all([
     readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"),
-    readFile(notificationContract, "utf8"), readFile(tenderStatus, "utf8"),
+    readFile(notificationContract, "utf8"), readFile(tenderStatus, "utf8"), readFile(dashboardDataTypes, "utf8"),
   ]);
   assert.match(bffSource, /validatedTenderAlternativeDecisionNotificationTarget\(item, projectId, notificationId\)/);
   assert.match(panelSource, /tender-alternative-decision-recorded/);
   assert.match(localeSource, /tenderAlternativeDecisionNotice:[\s\S]*?final technical decision/);
   assert.match(localeSource, /tenderAlternativeDecisionNotice:[\s\S]*?قرارًا فنيًا نهائيًا/);
   assert.match(statusSource, /tender-alternative-decision-recorded/);
+  assert.match(declarationSource, /ProjectNotificationsResult[\s\S]*?tender-alternative-decision-recorded/);
   assert.match(contractSource, /code: \{ const: tender-alternative-decision-recorded \}[\s\S]*?documents/);
 });
 
