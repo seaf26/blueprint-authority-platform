@@ -12,12 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { currentAccessGrants, currentCustomer, hasSession, SESSION_COOKIE } from "@/server/auth/bff";
+import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { getPreference } from "@/server/server-actions";
 
 import { LayoutControls } from "./_components/header/layout-controls";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
+import { ProjectContextSwitcher } from "./_components/header/project-context-switcher";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 
@@ -35,6 +36,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   if (account.status === "unavailable") return <CurrentAccountUnavailable locale={locale} />;
 
   const access = await currentAccessGrants(sessionHandle);
+  const permittedProjectList = await permittedProjects(sessionHandle);
+  if (permittedProjectList.status === "unauthenticated") redirect("/auth/v2/login");
   const accessGrants = access.status === "ready"
     ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds }))
     : [];
@@ -87,6 +90,11 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <Separator
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+              />
+              <ProjectContextSwitcher
+                locale={locale}
+                projects={permittedProjectList.status === "ready" ? permittedProjectList.projects : []}
+                hasMore={permittedProjectList.status === "ready" && permittedProjectList.nextCursor !== null}
               />
               <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
             </div>

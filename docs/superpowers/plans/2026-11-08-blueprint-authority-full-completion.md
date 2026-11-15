@@ -15,6 +15,20 @@ The shared notification panel already assigns Tender prequalification-decision a
 
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-15 — W-01 project/Contract context navigation
+
+The shared dashboard header now offers a project switcher sourced only from
+the current permitted-project API projection. Contract workspaces show a
+Contract switcher sourced only from the current project's scoped Contract list;
+switching preserves the current workflow path and query and every destination still
+performs its existing authorization. Added EN/AR copy, deferred source
+regressions, and [spec 331](../../specs/331-dashboard-project-contract-context-switcher/spec.md).
+Independent source review found a query-string loss during Contract switching;
+the selector now preserves the current workflow path and query, and a fresh
+review passed. No API or permission behavior changed. `git diff --check` passed;
+tests, lint, typecheck, build, and browser walkthrough remain deferred to the
+coordinated bulk pass. W-01 remains open pending that pass and Owner review.
+
 ## Coding checkpoint — 2026-11-15 — T-06/W-05 technical bid list filters
 
 - **Gap:** the technical reviewer could assess only by opening a bid card in the full grid. On longer Tender lists, locating unassessed or previously reviewed bids required scanning every card.
