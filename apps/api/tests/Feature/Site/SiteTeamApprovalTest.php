@@ -3,6 +3,9 @@
 namespace Tests\Feature\Site;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -215,10 +218,9 @@ final class SiteTeamApprovalTest extends TestCase
         $foreignCompanyId = 'b1000000-0000-4000-8000-000000000099';
         $foreignAccountId = 'b1000000-0000-4000-8000-000000000099';
         $foreignUser = User::factory()->create();
-        Company::query()->create(['id' => $foreignCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
-        CustomerAccount::query()->create(['id' => $foreignAccountId, 'company_id' => $foreignCompanyId, 'label' => 'Synthetic Rival Reviewer', 'status' => 'active', 'record_version' => 1]);
+        Company::query()->create(['id' => $foreignCompanyId, 'label' => 'Synthetic Foreign Consultant', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $foreignAccountId, 'company_id' => $foreignCompanyId, 'label' => 'Foreign Consultant Reviewer', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $foreignAccountId, 'user_id' => $foreignUser->id]);
-        DB::table('execution_appointments')->insert(['id' => (string) Str::uuid(), 'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT, 'company_id' => $foreignCompanyId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'status' => 'active', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         ScopedAccessGrant::query()->create([
             'id' => (string) Str::uuid(), 'customer_account_id' => $foreignAccountId, 'company_id' => $foreignCompanyId,
             'role_id' => 'execution-site-engineer', 'permission_ids' => ['site.team.change.review'], 'context' => [],
@@ -227,10 +229,24 @@ final class SiteTeamApprovalTest extends TestCase
             'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $foreignAccountId,
             'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
         ]);
+        $fileVersions = \Mockery::mock(FileVersionRepository::class)->shouldIgnoreMissing();
+        $fileVersions->shouldNotReceive('findOriginalVersionForExactOwnerScope');
+        $this->app->instance(FileVersionRepository::class, $fileVersions);
+        $privateFiles = \Mockery::mock(PrivateEvidenceDeliveryRepository::class)->shouldIgnoreMissing();
+        $privateFiles->shouldNotReceive('findOriginal');
+        $this->app->instance(PrivateEvidenceDeliveryRepository::class, $privateFiles);
+        $privateObjects = \Mockery::mock(PrivateEvidenceObjectStore::class)->shouldIgnoreMissing();
+        $privateObjects->shouldNotReceive('open');
+        $this->app->instance(PrivateEvidenceObjectStore::class, $privateObjects);
         Passport::actingAs($foreignUser);
-        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')
+        $foreignCvResponse = $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')
             ->assertNotFound()
             ->assertJsonPath('error.code', 'TEAM_CV_NOT_FOUND');
+        self::assertStringNotContainsString($changeId, $foreignCvResponse->getContent());
+        self::assertStringNotContainsString($this->cv, $foreignCvResponse->getContent());
+        self::assertStringNotContainsString('Synthetic Site CV bytes.', $foreignCvResponse->getContent());
+        self::assertFalse($foreignCvResponse->headers->has('Content-Disposition'));
+        self::assertFalse($foreignCvResponse->headers->has('Content-Length'));
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.team.cv.download.started')->where('record_id', $changeId)->count());
 
         DB::table('contracts')->where('id', self::CONTRACT)->update(['site_activation' => 'Unavailable']);
