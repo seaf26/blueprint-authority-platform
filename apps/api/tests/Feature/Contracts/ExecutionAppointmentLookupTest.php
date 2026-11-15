@@ -5730,6 +5730,20 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000999/content')->assertNotFound();
         $this->get('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000223/content')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.started')->where('record_id', $disputeId)->count());
+        Passport::actingAs($rivalUser);
+        $rivalDisputeEvidenceResponse = $this->getJson($disputeEvidencePath)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'DRAWING_DISPUTE_EVIDENCE_NOT_FOUND');
+        self::assertStringNotContainsString((string) $disputeId, $rivalDisputeEvidenceResponse->getContent());
+        self::assertStringNotContainsString('88000000-0000-0000-0000-000000000223', $rivalDisputeEvidenceResponse->getContent());
+        self::assertStringNotContainsString('site-drawing-v1', $rivalDisputeEvidenceResponse->getContent());
+        self::assertStringNotContainsString($drawingPreviewBytes, $rivalDisputeEvidenceResponse->getContent());
+        self::assertFalse($rivalDisputeEvidenceResponse->headers->has('Content-Disposition'));
+        self::assertFalse($rivalDisputeEvidenceResponse->headers->has('Content-Length'));
+        self::assertSame(2, $drawingObjectStore->openCalls);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.started')->where('record_id', $disputeId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.completed')->where('record_id', $disputeId)->count());
+        Passport::actingAs($this->consultantUser);
         $this->getJson('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-history')->assertNotFound();
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
             'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['rejected']],
