@@ -9,9 +9,9 @@ use App\Modules\CompanySubscriptions\Services\ProcessPaymobSubscriptionCallback;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Mockery;
 use PHPUnit\Framework\MockObject\MockObject;
 use Tests\TestCase;
+use Throwable;
 
 final class ProcessPaymobSubscriptionCallbackInvalidationTest extends TestCase
 {
@@ -27,41 +27,103 @@ final class ProcessPaymobSubscriptionCallbackInvalidationTest extends TestCase
         Cache::store('redis')->flush();
     }
 
-    public function test_activation_invalidates_the_company_projection_only_after_commit(): void
+    public function test_activation_invalidates_only_its_company_after_the_outermost_transaction_commits(): void
+    {
+        [$cache, $capabilities, $companyA, $companyB] = $this->seedCompanyProjections();
+
+        DB::beginTransaction();
+        try {
+            self::assertSame(['status' => 'activated'], $this->service($cache)->execute($this->signedPayload()));
+            self::assertSame($companyA, $cache->get('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities));
+            self::assertSame($companyB, $cache->get('account-b', 'company-b', 1, 'subscription-b:1:plan-version-b', $capabilities));
+
+            DB::commit();
+
+            self::assertNull($cache->get('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities));
+            self::assertSame($companyB, $cache->get('account-b', 'company-b', 1, 'subscription-b:1:plan-version-b', $capabilities));
+        } catch (Throwable $exception) {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            throw $exception;
+        } finally {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            $cache->invalidateCompany('company-a');
+            $cache->invalidateCompany('company-b');
+        }
+    }
+
+    public function test_rolled_back_activation_preserves_both_company_projections(): void
+    {
+        [$cache, $capabilities, $companyA, $companyB] = $this->seedCompanyProjections();
+
+        DB::beginTransaction();
+        try {
+            self::assertSame(['status' => 'activated'], $this->service($cache)->execute($this->signedPayload()));
+            self::assertSame($companyA, $cache->get('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities));
+            self::assertSame($companyB, $cache->get('account-b', 'company-b', 1, 'subscription-b:1:plan-version-b', $capabilities));
+
+            DB::rollBack();
+
+            self::assertSame($companyA, $cache->get('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities));
+            self::assertSame($companyB, $cache->get('account-b', 'company-b', 1, 'subscription-b:1:plan-version-b', $capabilities));
+        } catch (Throwable $exception) {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            throw $exception;
+        } finally {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            $cache->invalidateCompany('company-a');
+            $cache->invalidateCompany('company-b');
+        }
+    }
+
+    /** @return array{CompanySubscriptionReadProjectionCache, list<string>, array<string, mixed>, array<string, mixed>} */
+    private function seedCompanyProjections(): array
     {
         $cache = app(CompanySubscriptionReadProjectionCache::class);
         $capabilities = ['COMPANY_BILLING_ADMINISTRATOR'];
-        $projection = ['accepted_plan' => ['id' => 'plan-version-a'], 'current_period' => null];
-        $cache->put('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities, $projection);
+        $companyA = ['accepted_plan' => ['id' => 'plan-version-a'], 'current_period' => null];
+        $companyB = ['accepted_plan' => ['id' => 'plan-version-b'], 'current_period' => null];
+        $cache->put('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities, $companyA);
+        $cache->put('account-b', 'company-b', 1, 'subscription-b:1:plan-version-b', $capabilities, $companyB);
 
-        $repository = $this->successfulActivationRepository();
+        return [$cache, $capabilities, $companyA, $companyB];
+    }
+
+    private function service(CompanySubscriptionReadProjectionCache $cache): ProcessPaymobSubscriptionCallback
+    {
+        return new ProcessPaymobSubscriptionCallback(
+            app(PaymobTransactionHmacVerifier::class),
+            $this->successfulActivationRepository(),
+            $cache,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function signedPayload(): array
+    {
         $verifier = app(PaymobTransactionHmacVerifier::class);
         $payload = $this->successfulTransactionPayload();
         $payload['hmac'] = $verifier->sign($payload, 'synthetic-callback-secret');
-        $callback = null;
-        DB::shouldReceive('afterCommit')
-            ->once()
-            ->with(Mockery::type(Closure::class))
-            ->andReturnUsing(static function (Closure $afterCommit) use (&$callback): void {
-                $callback = $afterCommit;
-            });
 
-        $service = new ProcessPaymobSubscriptionCallback($verifier, $repository, $cache);
-
-        self::assertSame(['status' => 'activated'], $service->execute($payload));
-        self::assertNotNull($callback);
-        self::assertSame($projection, $cache->get('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities));
-
-        $callback();
-
-        self::assertNull($cache->get('account-a', 'company-a', 1, 'subscription-a:1:plan-version-a', $capabilities));
+        return $payload;
     }
 
     /** @return CompanySubscriptionProviderCallbackRepository&MockObject */
     private function successfulActivationRepository(): CompanySubscriptionProviderCallbackRepository
     {
         $repository = $this->createMock(CompanySubscriptionProviderCallbackRepository::class);
-        $repository->method('transaction')->willReturnCallback(static fn (Closure $operation): mixed => $operation());
+        $repository->method('transaction')->willReturnCallback(static fn (Closure $operation): mixed => DB::transaction($operation, attempts: 3));
         $repository->method('hasExactCallback')->willReturn(false);
         $repository->method('checkoutForOrder')->willReturn((object) [
             'id' => 'checkout-a',
