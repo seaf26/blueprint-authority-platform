@@ -704,6 +704,88 @@ final class SiteRfiTest extends TestCase
         self::assertSame(2, DB::table('outbox_messages')->where('aggregate_type', 'site.ncr')->where('aggregate_id', $ncrId)->count());
     }
 
+    public function test_rival_contractor_cannot_download_an_awarded_contractors_pinned_inspection_evidence(): void
+    {
+        $inspectionId = '81000000-0000-0000-0000-000000000121';
+        $workItemId = '81000000-0000-0000-0000-000000000122';
+        $fileVersionId = '81000000-0000-0000-0000-000000000123';
+        $rivalCompanyId = '73000000-0000-0000-0000-000000000121';
+        $rivalAccountId = '74000000-0000-0000-0000-000000000121';
+        $rivalUser = User::factory()->create();
+        $evidenceBytes = 'synthetic awarded-contractor inspection photo';
+        $objectVersionId = 'site-inspection-rival-object-v1';
+
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Rival Contractor Site Manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '80000000-0000-0000-0000-000000000121', 'customer_account_id' => $rivalAccountId, 'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager', 'permission_ids' => ['site.ir.dispute'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null,
+        ]);
+        DB::table('contract_work_items')->insert([
+            'id' => $workItemId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'source_file_version_id' => '76000000-0000-0000-0000-000000000001', 'source_locator' => 'BOQ/1',
+            'item_code' => 'SYN-INSPECTION-1', 'description' => 'Synthetic inspection work item', 'discipline' => 'Structural',
+            'unit' => 'item', 'location' => 'Grid A1', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('site_inspection_requests')->insert([
+            'id' => $inspectionId, 'predecessor_inspection_request_id' => null, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1, 'handover_id' => '79000000-0000-0000-0000-000000000004',
+            'handover_revision_id' => '79000000-0000-0000-0000-000000000005', 'handover_business_version' => 1,
+            'contract_work_item_id' => $workItemId, 'site_contractor_drawing_id' => '77000000-0000-0000-0000-000000000001',
+            'drawing_business_version' => 1, 'location_grid' => 'Grid A1', 'activity' => 'Synthetic inspection',
+            'discipline' => 'Structural', 'inspection_type' => 'standard', 'state' => 'submitted',
+            'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_at' => now(), 'due_at' => now()->addHour(),
+            'evidence_refs' => json_encode([[
+                'fileVersionId' => $fileVersionId,
+                'scope' => ['projectId' => self::PROJECT_ID, 'companyId' => self::CONTRACTOR_COMPANY_ID, 'contractId' => self::CONTRACT_ID],
+                'owningBusinessVersion' => ['recordType' => 'inspection-request', 'recordId' => $inspectionId, 'businessVersion' => 1],
+            ]], JSON_THROW_ON_ERROR),
+            'linked_rfi_answer_id' => null, 'linked_rfi_answer_business_version' => null, 'grade_d_ncr_id' => null,
+            'inspection_number' => 1, 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'site-inspection-file:'.$fileVersionId, 'file_version_id' => $fileVersionId,
+            'file_id' => '81000000-0000-0000-0000-000000000124', 'filename' => 'awarded-inspection-photo.jpg',
+            'media_type' => 'image/jpeg', 'uploader_actor_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'uploader_company_id' => self::CONTRACTOR_COMPANY_ID, 'server_recorded_at' => now(),
+            'object_version_id' => $objectVersionId, 'checksum_sha256' => hash('sha256', $evidenceBytes),
+            'project_id' => self::PROJECT_ID, 'scope_company_id' => self::CONTRACTOR_COMPANY_ID,
+            'scope_contract_id' => self::CONTRACT_ID, 'scope_tender_id' => null,
+            'owning_record_type' => 'inspection-request', 'owning_record_id' => $inspectionId,
+            'owning_business_version' => 1, 'lifecycle' => 'original', 'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null, 'correction' => null, 'created_at' => now(),
+        ]);
+        Storage::fake('local');
+        Storage::disk('local')->put('controlled-evidence/originals/'.$objectVersionId, $evidenceBytes);
+
+        Passport::actingAs($rivalUser);
+        $response = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$fileVersionId);
+
+        $response->assertNotFound()
+            ->assertJsonPath('error.code', 'INSPECTION_EVIDENCE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.storage_locator')
+            ->assertDontSee($evidenceBytes, false)
+            ->assertDontSee($fileVersionId, false)
+            ->assertDontSee('awarded-inspection-photo.jpg', false)
+            ->assertDontSee($objectVersionId, false)
+            ->assertDontSee('controlled-evidence/originals', false);
+        self::assertNull($response->headers->get('Content-Disposition'));
+        self::assertNull($response->headers->get('Content-Length'));
+        $this->assertDatabaseMissing('site_audits', ['record_id' => $inspectionId, 'action' => 'site.ir.evidence.download.started']);
+        $this->assertDatabaseMissing('site_audits', ['record_id' => $inspectionId, 'action' => 'site.ir.evidence.download.completed']);
+    }
+
     public function test_manual_ncr_evidence_download_requires_exact_record_membership_and_current_read_grant(): void
     {
         $residentUser = User::factory()->create();
