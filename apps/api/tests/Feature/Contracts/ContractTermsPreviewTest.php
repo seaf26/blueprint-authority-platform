@@ -157,6 +157,41 @@ final class ContractTermsPreviewTest extends TestCase
         self::assertSame(0, DB::table('controlled_scoped_file_delivery_audits')->count());
     }
 
+    public function test_rival_contractor_cannot_guess_the_terms_stream_with_a_grant_shaped_contract_read(): void
+    {
+        $rivalCompanyId = '55000000-0000-0000-0000-000000000193';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000193';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic rival contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic rival account', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000193', 'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId, 'role_id' => 'contractor-site-manager', 'permission_ids' => ['contract.read'], 'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::ACCOUNT, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($rivalUser);
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT.'/terms/content');
+
+        $response->assertNotFound()->assertJsonPath('error.code', 'CONTRACT_NOT_FOUND');
+        self::assertNull($response->headers->get('Content-Disposition'));
+        self::assertNull($response->headers->get('Content-Length'));
+        self::assertNotSame('application/pdf', $response->headers->get('Content-Type'));
+        self::assertStringNotContainsString('synthetic terms', $response->getContent());
+        self::assertStringNotContainsString('accepted-terms.pdf', $response->getContent());
+        self::assertStringNotContainsString(self::TERMS, $response->getContent());
+        self::assertStringNotContainsString('79000000-0000-0000-0000-000000000192', $response->getContent());
+        self::assertStringNotContainsString('terms-object-v1', $response->getContent());
+        self::assertSame(0, DB::table('controlled_scoped_file_delivery_audits')
+            ->where('file_version_id', self::TERMS)
+            ->whereIn('event_type', ['started', 'completed'])
+            ->count());
+    }
+
     private function addTermsVersion(string $fileVersionId, string $projectId, string $contractId, int $businessVersion): void
     {
         DB::table('controlled_file_versions')->insert([

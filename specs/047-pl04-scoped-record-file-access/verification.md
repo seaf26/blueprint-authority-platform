@@ -68,3 +68,31 @@ The API tests use SQLite. MySQL behavior was not verified. No migrations changed
 - No file-view/download route was added. The private Autodesk viewer adapter/provider remains unconfigured; there is no public object URL.
 - The full PL-04 criterion still requires two-organisation denial coverage across all relevant records, attachments, notifications, and exports. This partial slice does not satisfy or close that task.
 - The exact working tree remains local and uncommitted. No push, merge, deployment, or provider activation occurred.
+
+## Current route-to-regression map — source-only PL-04 acceptance slice
+
+This map records source coverage only. It is not execution evidence, does not advance task status, and leaves PL-04 In progress.
+
+| Owning surface | Existing regression source | Two-company guessed-ID result |
+|---|---|---|
+| Project Document Register exact document content | `apps/api/tests/Feature/Projects/ProjectDocumentRegisterTest.php` | Covered: foreign file ID is concealed and no delivery audit is recorded. |
+| Controlled Evidence exact stream and internal export resolver | `apps/api/tests/Feature/ControlledEvidence/ExportScopedEvidenceFileVersionTest.php` | Covered: foreign Company file/version metadata and exact-stream delivery are concealed. This is not a bulk-export endpoint. |
+| Contract terms content | `apps/api/tests/Feature/Contracts/ContractTermsPreviewTest.php` | Added: a rival Contractor with a grant-shaped exact-Contract read receives `CONTRACT_NOT_FOUND`, no delivery header/body/metadata, and no start/completion audit. |
+| Contract programme source content and submit command | `apps/api/tests/Feature/Contracts/ContractProgrammeSourceDeliveryTest.php` | Added: a rival Contractor with a grant-shaped exact-Contract programme read receives `PROGRAMME_SOURCE_NOT_FOUND`, no delivery header/body/metadata, and no start/completion audit. Existing denied submit now also asserts no command receipt, audit, or outbox write. |
+| Contract handover attachment and completion evidence | `apps/api/tests/Feature/Contracts/ContractSiteHandoverTest.php` | Covered for stale/wrong tuple, foreign project/company FileVersion, no delivery audit, and exact completion evidence. |
+| Contract field-document stream | `apps/api/tests/Feature/Contracts/ContractFieldDocumentRegisterTest.php` | Covered for current exact approved source and revoked scope; broader second-organisation delivery evidence remains open. |
+| Design drawing-revision evidence | `apps/api/tests/Feature/Design/DesignDrawingEvidenceDownloadTest.php` | Covered for foreign/rival Company, mismatched revision/file, revoked scope, no bytes, and no audit. |
+| Design concept and assigned transmittal files | `apps/api/tests/Feature/Design/DesignDisciplineLeadAssignmentTest.php`, `apps/api/tests/Feature/Design/DesignTransmittalTest.php` | Exact-member/assigned-reader delivery is covered; dedicated rival-organisation opaque-denial cases remain open. |
+| Tender issued, prequalification, technical-bid, and team-CV evidence | `apps/api/tests/Feature/Tender/TenderIssuedDocumentsReadTest.php`, `apps/api/tests/Feature/Tender/TenderPrequalificationSubmissionTest.php` | Covered for rival Contractor, exact membership, concealed response, no bytes, and no delivery audit. |
+| Selected Site evidence, photos, RFI attachments, meeting action evidence, and recipient-bound notification read | `apps/api/tests/Feature/Site/DailyProgressReportTest.php`, `SiteRfiTest.php`, `MeetingMinutesWorkflowTest.php` | Selected routes are covered; the full Site attachment/download matrix remains open. |
+| IPC payment evidence | `apps/api/tests/Feature/Payments/DownloadIpcPaymentEvidenceTest.php` | Service-level unrelated-company denial is covered before metadata or audit reads; broader HTTP two-company route coverage remains open. |
+
+### Approved delivery boundary
+
+The approved decision remains one authenticated, policy-scoped exact FileVersion stream per request. Bulk export, archive export, signed URLs, storage/provider URLs, and export payloads remain unavailable and are not added by this slice. The existing Controlled Evidence export resolver is an internal authorization seam, not a bulk-export API.
+
+### Deferred verification
+
+- [ ] Run the newly added Contract terms and programme source regressions with the coordinated API/MySQL PL-04 pass.
+- [ ] Run relevant Contracts, Controlled Evidence, Projects, Design, Tender, Payments, and Site feature suites; then the full API suite, Pint, PHPStan, OpenAPI/route validation, and `git diff --check` in the final bulk pass.
+- [ ] Close the remaining Design concept/transmittal, Contract field-document, Site, and Payments HTTP two-organisation route matrix before treating PL-04 as complete.

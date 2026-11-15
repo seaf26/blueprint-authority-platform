@@ -178,6 +178,39 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         self::assertSame(0, DB::table('contract_programme_audits')->count());
     }
 
+    public function test_rival_contractor_cannot_guess_the_exact_programme_source_with_a_grant_shaped_read(): void
+    {
+        $rivalCompanyId = '55000000-0000-0000-0000-000000000094';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000095';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic rival contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic rival account', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000095', 'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId, 'role_id' => 'contractor-site-manager', 'permission_ids' => ['contract.programme.read'], 'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::ACCOUNT, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($rivalUser);
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT.'/programme/'.self::PROGRAMME.'/versions/1/source-file/'.self::FILE_VERSION);
+
+        $response->assertNotFound()->assertJsonPath('error.code', 'PROGRAMME_SOURCE_NOT_FOUND');
+        self::assertNull($response->headers->get('Content-Disposition'));
+        self::assertNull($response->headers->get('Content-Length'));
+        self::assertNotSame('application/pdf', $response->headers->get('Content-Type'));
+        self::assertStringNotContainsString('synthetic programme bytes', $response->getContent());
+        self::assertStringNotContainsString('programme.pdf', $response->getContent());
+        self::assertStringNotContainsString(self::FILE_VERSION, $response->getContent());
+        self::assertStringNotContainsString('private-object-v1', $response->getContent());
+        self::assertSame(0, DB::table('contract_programme_audits')
+            ->whereIn('action', ['contracts.programme.source.download.started', 'contracts.programme.source.download.completed'])
+            ->count());
+    }
+
     public function test_contractor_can_submit_an_exact_saved_version_and_cannot_edit_it_after_submission(): void
     {
         $workflow = app(ContractProgrammeWorkflow::class);
@@ -344,25 +377,32 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
 
     public function test_a_company_other_than_the_awarded_contractor_cannot_submit_even_with_a_misissued_role_grant(): void
     {
-        $ownerUser = User::factory()->create();
-        CustomerAccount::query()->create(['id' => self::OWNER, 'company_id' => self::OWNER, 'label' => 'Synthetic owner account', 'status' => 'active', 'record_version' => 1]);
-        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::OWNER, 'user_id' => $ownerUser->id]);
+        $rivalCompanyId = '55000000-0000-0000-0000-000000000096';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000096';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic rival contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic rival account', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
         ScopedAccessGrant::query()->create([
-            'id' => '95000000-0000-0000-0000-000000000092', 'customer_account_id' => self::OWNER,
-            'company_id' => self::OWNER, 'role_id' => 'contractor-site-manager',
+            'id' => '95000000-0000-0000-0000-000000000096', 'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId, 'role_id' => 'contractor-site-manager',
             'permission_ids' => ['contract.programme.submit'], 'context' => [],
             'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT,
             'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT,
             'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
-            'grantor_customer_account_id' => self::OWNER, 'grant_version' => 1, 'record_version' => 1,
+            'grantor_customer_account_id' => self::ACCOUNT, 'grant_version' => 1, 'record_version' => 1,
             'status' => 'active', 'revoked_at' => null,
         ]);
 
-        $result = app(ContractProgrammeWorkflow::class)->submit($ownerUser, self::CONTRACT, self::PROGRAMME, 1, 1, 1, '88000000-0000-0000-0000-000000000094');
+        $commandId = '88000000-0000-0000-0000-000000000094';
+        $result = app(ContractProgrammeWorkflow::class)->submit($rivalUser, self::CONTRACT, self::PROGRAMME, 1, 1, 1, $commandId);
 
         self::assertSame('denied', $result['status']);
         self::assertSame('Draft', DB::table('contract_programme_revisions')->where('id', self::REVISION)->value('status'));
+        self::assertSame(0, DB::table('contract_programme_commands')->where('command_id', $commandId)->count());
+        self::assertSame(0, DB::table('contract_programme_audits')->where('action', 'contracts.submit')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'contract.programme')->count());
     }
 
     public function test_appointed_consultant_locks_the_exact_baseline_and_weekly_corrections_preserve_history(): void
