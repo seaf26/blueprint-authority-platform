@@ -229,12 +229,18 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             ->assertJsonPath('error.code', 'FIELD_DRAWING_NOT_FOUND')
             ->assertJsonMissingPath('data')
             ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.file_id')
             ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.media_type')
+            ->assertJsonMissingPath('error.checksum_sha256')
             ->assertJsonMissingPath('error.object_version_id')
             ->assertJsonMissingPath('error.storage_locator')
             ->assertDontSee($bytes, false)
+            ->assertDontSee('69000000-0000-0000-0000-000000000009', false)
             ->assertDontSee($shopFileVersionId, false)
             ->assertDontSee('S-109-approved.pdf', false)
+            ->assertDontSee('application/pdf', false)
+            ->assertDontSee(hash('sha256', $bytes), false)
             ->assertDontSee('m02-shop-object-v2', false)
             ->assertDontSee('controlled-evidence/originals', false);
         self::assertNull($otherContractorResponse->headers->get('Content-Disposition'));

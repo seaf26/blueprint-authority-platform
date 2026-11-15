@@ -9,9 +9,10 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
-use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\DownloadIpcPaymentEvidence;
@@ -98,7 +99,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         self::assertSame('inaccessible', $result['status']);
     }
 
-    public function test_payment_evidence_http_route_conceals_an_unrelated_company_denial(): void
+    public function test_payment_evidence_http_route_conceals_a_rival_company_with_grant_shaped_authority(): void
     {
         $user = new User;
         $user->id = 11;
@@ -107,7 +108,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $fileVersionId = 'c0000000-0000-4000-8000-000000000003';
         $authority = $this->createMock(CurrentCustomerAccountReader::class);
         $authority->expects(self::once())->method('customerAccountFor')->with($user)
-            ->willReturn(new CustomerAccount(['id' => 'account-outsider', 'company_id' => 'company-outsider']));
+            ->willReturn(new CustomerAccount(['id' => 'account-rival-contractor', 'company_id' => 'company-rival-contractor']));
         $contract = new SiteContractSnapshot($contractId, 'project-1', 'company-owner', 'company-contractor', 'terms-1', 'Active', 'Available', 'current', 1);
         $contracts = $this->createMock(SiteContractSourceReader::class);
         $contracts->expects(self::once())->method('contractForSite')->with($contractId)->willReturn($contract);
@@ -122,7 +123,20 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $ledger->expects(self::never())->method('installmentsForClaim');
         $ledger->expects(self::never())->method('appendAudit');
         $access = $this->createMock(ScopedAccessPolicy::class);
-        $access->expects(self::never())->method('allows');
+        // Model an exact current Contract read grant that would permit this
+        // request if the service reached the scoped policy check. Company
+        // binding must deny the rival before consulting that grant.
+        $access->expects(self::never())->method('allows')
+            ->with(self::callback(static fn (ScopedAccessRequest $request): bool =>
+                $request->customerAccountId === 'account-rival-contractor'
+                && $request->permissionId === 'contract.read'
+                && $request->scope->kind === 'contract'
+                && $request->scope->projectId === 'project-1'
+                && $request->scope->contractId === 'c0000000-0000-4000-8000-000000000001'
+                && $request->phase === 'Contracts'
+                && $request->recordState === 'Active'
+            ))
+            ->willReturn(true);
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
         $objects = $this->createMock(PrivateEvidenceObjectStore::class);
@@ -139,6 +153,11 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
             ->assertJsonMissingPath('data')
             ->assertJsonMissingPath('error.file_version_id')
             ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.file_id')
+            ->assertJsonMissingPath('error.media_type')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.checksum_sha256')
+            ->assertJsonMissingPath('error.storage_locator')
             ->assertDontSee($fileVersionId, false);
         self::assertNull($response->headers->get('Content-Disposition'));
         self::assertNull($response->headers->get('Content-Length'));
