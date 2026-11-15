@@ -3,7 +3,9 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use LogicException;
+use Tests\Support\RefreshDatabaseMigrationCache;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -25,6 +27,15 @@ abstract class TestCase extends BaseTestCase
                 || (is_string($url) && trim($url) !== '')) {
                 throw new LogicException('API tests require a local MySQL database whose name ends in _test and no DB_URL override.');
             }
+
+            $databaseIdentity = implode('|', [
+                $driver,
+                $host,
+                (string) config("database.connections.{$connection}.port"),
+                (string) $database,
+            ]);
+            $migrationsTableExists = $app['db']->connection($connection)->getSchemaBuilder()->hasTable('migrations');
+            RefreshDatabaseMigrationCache::reconcile($databaseIdentity, $migrationsTableExists);
         }
 
         return $app;

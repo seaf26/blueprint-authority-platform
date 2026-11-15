@@ -2807,3 +2807,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Gap:** the Grade D NCR response evidence stream had successful awarded-Contractor coverage and unaffiliated denial, but no guessed-FileVersion case from a rival Contractor holding a current exact-Contract response grant.
 - **Implemented:** extended the existing Grade D response lifecycle regression with a synthetic rival company/account and live `site.ncr.respond` grant. The rival guesses the awarded Contractor's exact evidence; the regression checks opaque 404, no response/file IDs or bytes/headers, and no additional delivery audit after the authorized stream.
 - **Evidence and verification:** updated the PL-04 route map. No tests or validators were run; include the source in the coordinated Site/API two-organisation bulk pass. Preserve `tmp/`.
+
+## Coding checkpoint — 2026-11-15 — isolated MySQL migration cache recovery
+
+- **Gap:** the API test base rejected unsafe database targets, but Laravel's process-wide `RefreshDatabaseState::$migrated` flag could remain true after a test database switch or when the selected `_test` database no longer had its `migrations` table. In that state, `RefreshDatabase` could skip `migrate:fresh` and fail before test assertions.
+- **Implemented:** after the existing local-MySQL and `_test` safety checks, `TestCase` now compares the full configured database identity and checks for the `migrations` table. The small test-support guard clears Laravel's migration cache when the target changes or the table is absent. Added unit regression sources for both reset conditions and same-target retention.
+- **Verification:** no test, lint, static-analysis, migration, or database command was run. Include the guard regressions and focused Site/API lifecycle suite in the final serial MySQL verification. Preserve `tmp/`.
