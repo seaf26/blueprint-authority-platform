@@ -6087,12 +6087,7 @@ function parseProjectNotificationsResponse(body, projectId) {
       && paymentTargetParts?.[1] === projectId
       && (paymentTargetParts?.[3] === "owner-dispute") === ownerDisputeNotice
       && paymentTargetParts[0] === item.targetPath;
-    const variationOrderTargetParts = typeof item?.targetPath === "string"
-      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#variation-order-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
-      : null;
-    const variationOrderTarget = item?.code === "payment-variation-order-decision-recorded"
-      && variationOrderTargetParts?.[1] === projectId
-      && variationOrderTargetParts[0] === item.targetPath;
+    const variationOrderTarget = validatedPaymentVariationOrderNotificationTarget(item, projectId, item?.id) !== null;
     const tenderDeadlineTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i)
       : null;
@@ -6183,6 +6178,19 @@ export function validatedTenderEvaluationNotificationTarget(item, projectId, not
     !item || typeof item !== "object" || item.id !== notificationId || item.code !== "tender-evaluation-committee-assigned" || typeof item.targetPath !== "string") return null;
   const match = item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/evaluation\/technical$/i);
   return match?.[0] === item.targetPath ? item.targetPath : null;
+}
+
+export function validatedPaymentVariationOrderNotificationTarget(item, projectId, notificationId) {
+  if (
+    typeof projectId !== "string" || !UUID_PATTERN.test(projectId) ||
+    typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
+    !item || typeof item !== "object" || Array.isArray(item) ||
+    item.id !== notificationId || item.code !== "payment-variation-order-decision-recorded" ||
+    typeof item.targetPath !== "string"
+  ) return null;
+
+  const match = item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#variation-order-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/);
+  return match?.[0] === item.targetPath && match[1] === projectId ? item.targetPath : null;
 }
 
 async function decodeProjectNotifications(response, projectId) {

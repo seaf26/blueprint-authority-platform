@@ -46,8 +46,20 @@ source/recipient suppresses the notice.
 - [ ] API notification code and target match the same project and exact
       Variation Order; BFF and live-stream validators reject malformed targets.
 - [ ] English/Arabic inbox copy and keyboard focus navigate to the exact card.
+- [ ] The Design OpenAPI `ProjectNotification` code enum, general target
+      allowlist, and per-code constraint include the exact project/Contract
+      Payments route and `#variation-order-{variationOrderId}` fragment.
+- [ ] The shared pure Web target validator requires the exact notification
+      code and ID, matching project ID, and canonical project/Contract/
+      Variation Order path; inbox parsing and detail-open BFF use the same
+      validator, and malformed or suffixed paths are rejected.
+- [ ] The exported declaration exposes the validator, and source regressions
+      cover positive, wrong-project, wrong-code, wrong-item-ID, malformed, and
+      suffixed target cases.
 - [ ] Bulk API/MySQL, Web, contracts and authenticated browser verification
       passes; independent and owner review accept the exact result.
 
-No executable checks have been run for this implementation. F-04, PL-16, and
-W-05 remain open pending the listed verification and review.
+The OpenAPI/schema and source-regression correction is source-only. Executable
+tests, OpenAPI validation, and the other listed checks remain deferred to the
+coordinated bulk pass. F-04, PL-16, and W-05 remain open pending the listed
+verification and review.

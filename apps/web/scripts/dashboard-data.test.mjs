@@ -52,6 +52,7 @@ import {
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
   loadProjectNotifications,
+  validatedPaymentVariationOrderNotificationTarget,
   openProjectNotificationStream,
   markAllProjectNotificationsRead,
   markProjectNotificationRead,
@@ -3938,6 +3939,13 @@ test("project notification projection accepts fixed module codes and safe same-p
     items: [{ id: notificationId, code: "tender-bid-deadline-extended", targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/status", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
   const variationOrderTarget = `/dashboard/projects/${projectId}/contracts/00000000-0000-0000-0000-000000000007/payments#variation-order-${variationOrderId}`;
+  const variationOrderNotification = { id: notificationId, code: "payment-variation-order-decision-recorded", targetPath: variationOrderTarget };
+  assert.equal(validatedPaymentVariationOrderNotificationTarget(variationOrderNotification, projectId, notificationId), variationOrderTarget);
+  assert.equal(validatedPaymentVariationOrderNotificationTarget(variationOrderNotification, "00000000-0000-0000-0000-000000000009", notificationId), null);
+  assert.equal(validatedPaymentVariationOrderNotificationTarget({ ...variationOrderNotification, code: "payment-ipc-quantity-reviewed" }, projectId, notificationId), null);
+  assert.equal(validatedPaymentVariationOrderNotificationTarget({ ...variationOrderNotification, id: "00000000-0000-0000-0000-000000000008" }, projectId, notificationId), null);
+  assert.equal(validatedPaymentVariationOrderNotificationTarget({ ...variationOrderNotification, targetPath: `/dashboard/projects/${projectId}/contracts/not-a-uuid/payments#variation-order-${variationOrderId}` }, projectId, notificationId), null);
+  assert.equal(validatedPaymentVariationOrderNotificationTarget({ ...variationOrderNotification, targetPath: `${variationOrderTarget}/suffix` }, projectId, notificationId), null);
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

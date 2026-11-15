@@ -3015,6 +3015,11 @@ export function validatedTenderEvaluationNotificationTarget(
   projectId: string,
   notificationId: string,
 ): string | null;
+export function validatedPaymentVariationOrderNotificationTarget(
+  item: Record<string, unknown> | null | undefined,
+  projectId: string,
+  notificationId: string,
+): string | null;
 
 export function openProjectNotificationStream(
   sessionHandle: string | null | undefined,

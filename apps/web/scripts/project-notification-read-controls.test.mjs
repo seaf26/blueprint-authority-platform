@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validatedTenderAddendumNotificationTarget, validatedTenderAlternativeDecisionNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
+import { validatedPaymentVariationOrderNotificationTarget, validatedTenderAddendumNotificationTarget, validatedTenderAlternativeDecisionNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -114,17 +114,23 @@ test("Tender technical evaluation notices accept only the exact technical worksp
   assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, targetPath: `${targetPath}?next=/dashboard/site` }, projectId, notificationId), null);
   assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/evaluation/technical" }, projectId, notificationId), null);
   assert.equal(validatedTenderEvaluationNotificationTarget({ ...item, code: "tender-prequalification-decision-recorded" }, projectId, notificationId), null);
-  const [bffSource, panelSource, localeSource, contractSource, declarationSource] = await Promise.all([readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(notificationContract, "utf8"), readFile(dashboardDataTypes, "utf8")]);
+  const [bffSource, panelSource, localeSource, contractSource, declarationSource, dashboardDataSource] = await Promise.all([readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(notificationContract, "utf8"), readFile(dashboardDataTypes, "utf8"), readFile(dashboardData, "utf8")]);
   assert.match(bffSource, /validatedTenderEvaluationNotificationTarget\(item, projectId, notificationId\)/);
   assert.match(panelSource, /tender-evaluation-committee-assigned/);
   assert.match(panelSource, /payment-variation-order-decision-recorded/);
   assert.match(declarationSource, /ProjectNotificationsResult[\s\S]*?payment-variation-order-decision-recorded/);
-  assert.match(bffSource, /variationOrderTarget/);
-  assert.match(bffSource, /payment-variation-order-decision-recorded/);
+  assert.match(bffSource, /validatedPaymentVariationOrderNotificationTarget\(item, projectId, notificationId\)/);
+  assert.match(bffSource, /variationOrderTargetPath/);
+  assert.match(dashboardDataSource, /validatedPaymentVariationOrderNotificationTarget\(item, projectId, item\?\.id\)/);
+  assert.match(declarationSource, /export function validatedPaymentVariationOrderNotificationTarget\([\s\S]*?\): string \| null/);
+  assert.equal(validatedPaymentVariationOrderNotificationTarget({ id: notificationId, code: "payment-variation-order-decision-recorded", targetPath: "/dashboard/projects/00000000-0000-0000-0000-000000000001/contracts/00000000-0000-0000-0000-000000000007/payments#variation-order-00000000-0000-0000-0000-000000000006" }, projectId, notificationId), "/dashboard/projects/00000000-0000-0000-0000-000000000001/contracts/00000000-0000-0000-0000-000000000007/payments#variation-order-00000000-0000-0000-0000-000000000006");
   assert.match(localeSource, /paymentVariationOrderDecisionNotice:/);
   assert.match(localeSource, /tenderEvaluationCommitteeAssignedNotice:[\s\S]*?تم تكليفك بالتقييم الفني/);
   assert.match(contractSource, /code: \{ const: tender-evaluation-committee-assigned \}[\s\S]*?evaluation\/technical/);
   assert.match(contractSource, /tender-evaluation-committee-assigned \}[\s\S]*?\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/evaluation\/technical/);
+  assert.match(contractSource, /payment-variation-order-decision-recorded/);
+  assert.match(contractSource, /code: \{ const: payment-variation-order-decision-recorded \}[\s\S]*?targetPath:[\s\S]*?pattern: '\^\/dashboard\/projects\/\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/contracts\/\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/payments#variation-order-\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\$'/);
+  assert.doesNotMatch(bffSource, /variationOrderTargetParts/);
 });
 
 test("Tender committee assignment notices appear in technical review without project-wide mark-all", async () => {
