@@ -4,6 +4,8 @@ namespace Tests\Feature\Site;
 
 use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -1509,9 +1511,27 @@ final class SiteRfiTest extends TestCase
             'grantor_customer_account_id' => $foreignAccountId, 'grant_version' => 1, 'record_version' => 1,
             'status' => 'active', 'revoked_at' => null,
         ]);
+        $fileVersions = \Mockery::mock(FileVersionRepository::class)->shouldIgnoreMissing();
+        $fileVersions->shouldNotReceive('findOriginalVersionForOwner');
+        $this->app->instance(FileVersionRepository::class, $fileVersions);
+        $privateFiles = \Mockery::mock(PrivateEvidenceDeliveryRepository::class)->shouldIgnoreMissing();
+        $privateFiles->shouldNotReceive('findOriginal');
+        $this->app->instance(PrivateEvidenceDeliveryRepository::class, $privateFiles);
+        $privateObjects = \Mockery::mock(PrivateEvidenceObjectStore::class)->shouldIgnoreMissing();
+        $privateObjects->shouldNotReceive('open');
+        $this->app->instance(PrivateEvidenceObjectStore::class, $privateObjects);
         Passport::actingAs($foreignUser);
-        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfis/'.$rfiId.'/attachments/answer/'.$fileId)->assertNotFound();
-        self::assertSame(1, DB::table('site_rfi_attachment_download_audits')->where('file_version_id', $fileId)->where('event_type', 'started')->count());
+        $foreignAttachment = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfis/'.$rfiId.'/attachments/answer/'.$fileId)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'RFI_ATTACHMENT_NOT_FOUND');
+        self::assertStringNotContainsString($rfiId, $foreignAttachment->getContent());
+        self::assertStringNotContainsString($answerId, $foreignAttachment->getContent());
+        self::assertStringNotContainsString($fileId, $foreignAttachment->getContent());
+        self::assertStringNotContainsString('answer-note.pdf', $foreignAttachment->getContent());
+        self::assertStringNotContainsString($bytes, $foreignAttachment->getContent());
+        self::assertFalse($foreignAttachment->headers->has('Content-Disposition'));
+        self::assertFalse($foreignAttachment->headers->has('Content-Length'));
+        self::assertSame(2, DB::table('site_rfi_attachment_download_audits')->where('file_version_id', $fileId)->where('event_type', 'started')->count());
         self::assertSame(1, DB::table('site_rfi_attachment_download_audits')->where('file_version_id', $fileId)->where('event_type', 'completed')->count());
     }
 
