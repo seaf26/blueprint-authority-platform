@@ -126,6 +126,7 @@ import {
   loadProjectDesignReviewQueue,
   loadProjectNotifications,
   validatedTenderAddendumNotificationTarget,
+  validatedTenderAlternativeDecisionNotificationTarget,
   validatedTenderClarificationNotificationTarget,
   validatedTenderPrequalificationNotificationTarget,
   validatedTenderEvaluationNotificationTarget,
@@ -3116,12 +3117,13 @@ export async function openProjectNotification(handle: string, projectId: string,
     && paymentTargetParts[0] === item.targetPath;
   const tenderClarificationTargetPath = validatedTenderClarificationNotificationTarget(item, projectId, notificationId);
   const tenderAddendumTargetPath = validatedTenderAddendumNotificationTarget(item, projectId, notificationId);
+  const tenderAlternativeDecisionTargetPath = validatedTenderAlternativeDecisionNotificationTarget(item, projectId, notificationId);
   const tenderPrequalificationTargetPath = validatedTenderPrequalificationNotificationTarget(item, projectId, notificationId);
   const tenderEvaluationTargetPath = validatedTenderEvaluationNotificationTarget(item, projectId, notificationId);
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderPrequalificationTargetPath === null && tenderEvaluationTargetPath === null)) {
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderAlternativeDecisionTargetPath === null && tenderPrequalificationTargetPath === null && tenderEvaluationTargetPath === null)) {
     return { status: "unavailable" as const };
   }
-  return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? tenderPrequalificationTargetPath ?? tenderEvaluationTargetPath ?? item.targetPath as string } };
+  return { status: "ready" as const, item: { targetPath: tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? tenderAlternativeDecisionTargetPath ?? tenderPrequalificationTargetPath ?? tenderEvaluationTargetPath ?? item.targetPath as string } };
 }
 
 export async function projectDesignComments(

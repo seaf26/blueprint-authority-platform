@@ -14,7 +14,7 @@ import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project
 import { DeadlineExtensionForm } from "./deadline-extension-form";
 
 type Locale = "en" | "ar";
-const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended", "tender-prequalification-decision-recorded"] as const;
+const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended", "tender-prequalification-decision-recorded", "tender-alternative-decision-recorded"] as const;
 
 function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(value);

@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,6 +29,7 @@ final readonly class TenderAlternativeOptions
         private FileVersionRepository $versions,
         private PrivateEvidenceDeliveryRepository $files,
         private PrivateEvidenceObjectStore $objects,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array{title:string,rationale:string,expected_package_version:int,expected_bid_version:int} $input
@@ -412,7 +414,26 @@ final readonly class TenderAlternativeOptions
             $eventType = ['submit' => 'submitted', 'refer' => 'committee-review-requested', 'assess' => 'assessment-recorded', 'decide' => 'decision-recorded'][$type];
             $newStatus = $type === 'submit' ? 'submitted' : ($type === 'refer' ? 'review_requested' : ($type === 'decide' ? 'decided' : $status));
             $this->appendEvent($alternativeId, $nextVersion, $eventType, $newStatus, $configuration?->id, $configuration === null ? null : (int) $configuration->business_version, $actor->id, $role, $commandId, $fingerprint, $at);
-            $this->audit($actor->id, $actor->company_id, (string) $package->project_id, $tenderId, 'tender.alternative.'.$eventType, ['alternativeId' => $alternativeId, 'alternativeVersion' => $nextVersion, 'configurationVersion' => $configuration === null ? null : (int) $configuration->business_version, 'commandId' => $commandId]);
+            $eventId = $this->audit($actor->id, $actor->company_id, (string) $package->project_id, $tenderId, 'tender.alternative.'.$eventType, [
+                'alternativeId' => $alternativeId, 'alternativeVersion' => $nextVersion,
+                'configurationVersion' => $configuration === null ? null : (int) $configuration->business_version,
+                'commandId' => $commandId, ...($type === 'decide' ? ['decision' => $facts['decision']] : []),
+            ]);
+            if ($type === 'decide') {
+                $representativeAccountId = DB::table('tender_registrations')->where('id', $currentBid->registration_id)
+                    ->where('tender_package_id', $tenderId)->where('company_id', $alternative->company_id)
+                    ->where('state', 'registered')->value('representative_customer_account_id');
+                if (is_string($representativeAccountId)) {
+                    $this->projectNotifications->recordIfCurrent(
+                        $eventId,
+                        (string) $package->project_id,
+                        $representativeAccountId,
+                        TenderAlternativeDecisionNoticeResolver::SOURCE_TYPE,
+                        $alternativeId,
+                        $nextVersion,
+                    );
+                }
+            }
 
             return ['status' => 'accepted', 'data' => $this->projectionForCommandActor($alternativeId, $type, $actor->id, $configuration)];
         }, 3);
@@ -609,12 +630,14 @@ final readonly class TenderAlternativeOptions
     }
 
     /** @param array<string,mixed> $metadata */
-    private function audit(string $actorId, string $companyId, string $projectId, string $tenderId, string $action, array $metadata): void
+    private function audit(string $actorId, string $companyId, string $projectId, string $tenderId, string $action, array $metadata): string
     {
         $at = now();
         DB::table('tender_package_audits')->insert(['id' => (string) Str::uuid(), 'action' => $action, 'actor_customer_account_id' => $actorId, 'company_id' => $companyId, 'project_id' => $projectId, 'tender_package_id' => $tenderId, 'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
         $eventId = (string) Str::uuid();
         $event = ['eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2, 'producer' => ['name' => 'tender', 'version' => '1.0.0'], 'source' => ['recordType' => 'tender.alternative', 'recordId' => $metadata['alternativeId'], 'businessVersion' => $metadata['alternativeVersion'] ?? 1], 'scope' => ['projectId' => $projectId, 'companyId' => $companyId, 'tenderId' => $tenderId], 'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(), 'attribution' => ['actorId' => $actorId, 'organisationId' => $companyId], 'correlationId' => (string) Str::uuid(), 'causationId' => $metadata['commandId'] ?? (string) Str::uuid(), 'payload' => ['kind' => 'workflow-transition', 'transition' => $action, 'result' => $metadata]];
         DB::table('outbox_messages')->insert(['id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => $event['eventType'], 'schema_version' => 2, 'aggregate_type' => 'tender.alternative', 'aggregate_id' => $metadata['alternativeId'], 'scope_company_id' => $companyId, 'scope_project_id' => $projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
+
+        return $eventId;
     }
 }

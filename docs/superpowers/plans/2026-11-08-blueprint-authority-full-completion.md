@@ -15,6 +15,21 @@ The shared notification panel already assigns Tender prequalification-decision a
 
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-15 — T-06/PL-16 alternative decision notice
+
+The final technical admissibility decision for a submitted Tender alternative
+now records an in-app notice for the exact current registered Contractor
+representative in the same transaction as the decision and outbox event. The
+resolver rechecks registration, qualification, package and bid versions, the
+current committee configuration, configured decision-authority membership,
+event causation, active identities, and both scoped grants; stale notices
+disappear. The projection contains only a fixed code,
+timestamp, and Tender documents destination. Added EN/AR copy, Contractor status
+inbox filtering, BFF target validation, OpenAPI, API/Web regression sources,
+and [spec 332](../../specs/332-tender-alternative-decision-notice/spec.md).
+No email or financial content is introduced. Checks and browser walkthrough
+remain deferred to the final bulk pass; PL-16, T-06, and W-05 remain open.
+
 ## Coding checkpoint — 2026-11-15 — W-01 project/Contract context navigation
 
 The shared dashboard header now offers a project switcher sourced only from

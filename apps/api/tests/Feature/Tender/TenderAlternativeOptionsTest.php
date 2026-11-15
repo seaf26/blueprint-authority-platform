@@ -208,6 +208,27 @@ final class TenderAlternativeOptionsTest extends TestCase
         $this->assertDatabaseCount('tender_alternative_assessments', 1);
         $this->assertDatabaseCount('tender_alternative_decisions', 1);
         $this->assertDatabaseHas('tender_alternative_events', ['alternative_id' => $alternativeId, 'event_type' => 'decision-recorded']);
+        $this->assertDatabaseHas('project_notifications', [
+            'project_id' => self::PROJECT,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'source_type' => 'tender.alternative.decision',
+            'source_record_id' => $alternativeId,
+            'source_business_version' => 5,
+        ]);
+        Passport::actingAs($this->contractor);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.code', 'tender-alternative-decision-recorded')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/tenders/'.self::TENDER.'/documents')
+            ->assertJsonMissingPath('data.items.0.reason')
+            ->assertJsonMissingPath('data.items.0.alternativeId');
+        $committeeGrantId = ScopedAccessGrant::query()->where('customer_account_id', self::MEMBER)
+            ->where('role_id', 'owner-technical-evaluator')->value('id');
+        self::assertIsString($committeeGrantId);
+        ScopedAccessGrant::query()->whereKey($committeeGrantId)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
+        ScopedAccessGrant::query()->whereKey($committeeGrantId)->update(['status' => 'active', 'revoked_at' => null]);
 
         $successorConfigurationId = (string) Str::uuid();
         DB::table('tender_evaluation_configurations')->insert([
@@ -221,6 +242,9 @@ final class TenderAlternativeOptionsTest extends TestCase
             'id' => (string) Str::uuid(), 'configuration_id' => $successorConfigurationId,
             'customer_account_id' => self::MEMBER, 'role_reference' => 'owner-technical-evaluator', 'created_at' => now(),
         ]);
+        Passport::actingAs($this->contractor);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
         Passport::actingAs($this->member);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
             ->assertOk()->assertJsonPath('data.alternatives', []);

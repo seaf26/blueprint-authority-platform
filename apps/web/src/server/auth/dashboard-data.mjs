@@ -6103,6 +6103,8 @@ function parseProjectNotificationsResponse(body, projectId) {
       : null;
     const tenderAddendumTarget = item?.code === "tender-addendum-issued"
       && tenderAddendumTargetParts?.[0] === item.targetPath;
+    const tenderAlternativeDecisionTarget = item?.code === "tender-alternative-decision-recorded"
+      && tenderAddendumTargetParts?.[0] === item.targetPath;
     const tenderClarificationTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/documents#clarification-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;
@@ -6119,7 +6121,7 @@ function parseProjectNotificationsResponse(body, projectId) {
     const tenderEvaluationTarget = item?.code === "tender-evaluation-committee-assigned" && tenderEvaluationTargetParts?.[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderAlternativeDecisionTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;
@@ -6145,6 +6147,18 @@ export function validatedTenderAddendumNotificationTarget(item, projectId, notif
     typeof projectId !== "string" || !UUID_PATTERN.test(projectId) ||
     typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
     !item || typeof item !== "object" || item.id !== notificationId || item.code !== "tender-addendum-issued" ||
+    typeof item.targetPath !== "string"
+  ) return null;
+
+  const match = item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/documents$/i);
+  return match?.[0] === item.targetPath ? item.targetPath : null;
+}
+
+export function validatedTenderAlternativeDecisionNotificationTarget(item, projectId, notificationId) {
+  if (
+    typeof projectId !== "string" || !UUID_PATTERN.test(projectId) ||
+    typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
+    !item || typeof item !== "object" || item.id !== notificationId || item.code !== "tender-alternative-decision-recorded" ||
     typeof item.targetPath !== "string"
   ) return null;
 

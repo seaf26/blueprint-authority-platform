@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validatedTenderAddendumNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
+import { validatedTenderAddendumNotificationTarget, validatedTenderAlternativeDecisionNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -66,6 +66,27 @@ test("Tender addendum open targets require the exact event, UUIDs, and fixed doc
   assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? item\.targetPath/);
 });
 
+test("Tender alternative decision notice opens only the Contractor documents workspace", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const targetPath = "/dashboard/tenders/00000000-0000-0000-0000-000000000003/documents";
+  const item = { id: notificationId, code: "tender-alternative-decision-recorded", targetPath };
+  assert.equal(validatedTenderAlternativeDecisionNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedTenderAlternativeDecisionNotificationTarget({ ...item, targetPath: `${targetPath}?next=/dashboard/site` }, projectId, notificationId), null);
+  assert.equal(validatedTenderAlternativeDecisionNotificationTarget({ ...item, targetPath: "/dashboard/tenders/not-a-uuid/documents" }, projectId, notificationId), null);
+  assert.equal(validatedTenderAlternativeDecisionNotificationTarget({ ...item, code: "tender-addendum-issued" }, projectId, notificationId), null);
+  const [bffSource, panelSource, localeSource, contractSource, statusSource] = await Promise.all([
+    readFile(bff, "utf8"), readFile(panel, "utf8"), readFile(locale, "utf8"),
+    readFile(notificationContract, "utf8"), readFile(tenderStatus, "utf8"),
+  ]);
+  assert.match(bffSource, /validatedTenderAlternativeDecisionNotificationTarget\(item, projectId, notificationId\)/);
+  assert.match(panelSource, /tender-alternative-decision-recorded/);
+  assert.match(localeSource, /tenderAlternativeDecisionNotice:[\s\S]*?final technical decision/);
+  assert.match(localeSource, /tenderAlternativeDecisionNotice:[\s\S]*?قرارًا فنيًا نهائيًا/);
+  assert.match(statusSource, /tender-alternative-decision-recorded/);
+  assert.match(contractSource, /code: \{ const: tender-alternative-decision-recorded \}[\s\S]*?documents/);
+});
+
 test("Tender prequalification notices open only the exact workspace path", async () => {
   const projectId = "00000000-0000-0000-0000-000000000001";
   const notificationId = "00000000-0000-0000-0000-000000000002";
@@ -79,7 +100,7 @@ test("Tender prequalification notices open only the exact workspace path", async
   assert.equal(validatedTenderPrequalificationNotificationTarget({ ...item, id: "not-a-uuid" }, projectId, notificationId), null);
   const bffSource = await readFile(bff, "utf8");
   assert.match(bffSource, /validatedTenderPrequalificationNotificationTarget\(item, projectId, notificationId\)/);
-  assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? tenderPrequalificationTargetPath/);
+  assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? tenderAlternativeDecisionTargetPath \?\? tenderPrequalificationTargetPath/);
 });
 
 test("Tender technical evaluation notices accept only the exact technical workspace", async () => {
@@ -265,6 +286,7 @@ test("project notification category preferences are local, scoped, bilingual, an
     ["tender-clarification-answered", "Tender"],
     ["tender-prequalification-decision-recorded", "Tender"],
     ["tender-evaluation-committee-assigned", "Tender"],
+    ["tender-alternative-decision-recorded", "Tender"],
   ]) assert.match(panelSource, new RegExp(`"${code}": "${category}"`));
   assert.match(panelSource, /blueprint:project-notifications:v1:\$\{projectId\}/);
   assert.match(panelSource, /localStorage\.getItem\(notificationPreferencesKey\(projectId\)\)/);
