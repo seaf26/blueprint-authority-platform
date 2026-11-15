@@ -29,12 +29,12 @@ final readonly class ListScopedSiteNcrs
             return ['status' => 'inaccessible'];
         }
         $rows = $this->ncrs->forContract($contract->id);
-        if ($rows === [] && ! $this->canReadAnyState($actor->id, $contract, ['open'], ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'])) {
+        if ($rows === [] && ! $this->canReadAnyState($actor->id, $actor->company_id, $contract, ['open'], ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'])) {
             return ['status' => 'inaccessible'];
         }
         $items = [];
         foreach ($rows as $ncr) {
-            if (! $this->canReadAnyState($actor->id, $contract, [$ncr->state], [$ncr->discipline])) {
+            if (! $this->canReadAnyState($actor->id, $actor->company_id, $contract, [$ncr->state], [$ncr->discipline])) {
                 continue;
             }
             $issuedAt = Carbon::parse($ncr->issued_at);
@@ -114,13 +114,17 @@ final readonly class ListScopedSiteNcrs
      * @param  list<string>  $states
      * @param  list<string>  $disciplines
      */
-    private function canReadAnyState(string $actorId, SiteContractSnapshot $contract, array $states, array $disciplines): bool
+    private function canReadAnyState(string $actorId, string $companyId, SiteContractSnapshot $contract, array $states, array $disciplines): bool
     {
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
         foreach ($states as $state) {
             foreach ($disciplines as $discipline) {
-                if ($this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager', 'owner-administrator', 'owner-ceo', 'owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state))
-                    || $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer', 'execution-site-engineer'], phase: 'Execution', discipline: $discipline, recordState: $state))) {
+                $contractorCanRead = $companyId === $contract->awardedCompanyId
+                    && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager'], phase: 'Execution', discipline: $discipline, recordState: $state));
+                $ownerCanRead = $companyId === $contract->ownerCompanyId
+                    && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['owner-administrator', 'owner-ceo', 'owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state));
+                $appointedConsultantCanRead = $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer', 'execution-site-engineer'], phase: 'Execution', discipline: $discipline, recordState: $state));
+                if ($contractorCanRead || $ownerCanRead || $appointedConsultantCanRead) {
                     return true;
                 }
             }

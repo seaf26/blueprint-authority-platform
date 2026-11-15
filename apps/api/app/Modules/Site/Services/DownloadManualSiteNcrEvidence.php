@@ -39,7 +39,7 @@ final readonly class DownloadManualSiteNcrEvidence
             || $ncr->project_id !== $contract->projectId || (int) $ncr->contract_business_version !== $contract->businessVersion) {
             return ['status' => 'inaccessible'];
         }
-        if (! $this->canRead($actor->id, $contract, $ncr->discipline, $ncr->state)) {
+        if (! $this->canRead($actor->id, $actor->company_id, $contract, $ncr->discipline, $ncr->state)) {
             return ['status' => 'inaccessible'];
         }
         $source = $this->source($ncr, $kind, $fileVersionId);
@@ -133,12 +133,23 @@ final readonly class DownloadManualSiteNcrEvidence
         return null;
     }
 
-    private function canRead(string $actorId, SiteContractSnapshot $contract, string $discipline, string $state): bool
+    private function canRead(string $actorId, string $companyId, SiteContractSnapshot $contract, string $discipline, string $state): bool
     {
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
+        $ownerCanRead = $companyId === $contract->ownerCompanyId
+            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state));
+        if ($ownerCanRead) {
+            return true;
+        }
 
-        return $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager', 'owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state))
-            || $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer', 'execution-site-engineer'], phase: 'Execution', discipline: $discipline, recordState: $state));
+        $awardedContractorCanRead = $companyId === $contract->awardedCompanyId
+            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager'], phase: 'Execution', discipline: $discipline, recordState: $state));
+        if ($awardedContractorCanRead) {
+            return true;
+        }
+
+        return $this->contracts->activeExecutionAppointmentId($companyId, $contract->projectId, $contract->id, now()) !== null
+            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer', 'execution-site-engineer'], phase: 'Execution', discipline: $discipline, recordState: $state));
     }
 
     private function active(?SiteContractSnapshot $contract): bool

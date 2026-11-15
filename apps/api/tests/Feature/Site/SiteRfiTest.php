@@ -811,6 +811,48 @@ final class SiteRfiTest extends TestCase
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.evidence.download.started')->where('record_id', $ncrId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.evidence.download.completed')->where('record_id', $ncrId)->count());
 
+        $rivalCompanyId = '73000000-0000-0000-0000-000000000122';
+        $rivalAccountId = '74000000-0000-0000-0000-000000000122';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Rival Contractor Site Manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '80000000-0000-0000-0000-000000000122',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.ncr.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($rivalUser);
+        $rivalList = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')->assertNotFound();
+        foreach ([$ncrId, $fileVersionId, $bytes] as $privateValue) {
+            self::assertStringNotContainsString($privateValue, $rivalList->getContent());
+        }
+        $rivalDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/'.$ncrId.'/evidence/ncr/'.$fileVersionId)->assertNotFound();
+        self::assertNull($rivalDownload->headers->get('Content-Disposition'));
+        self::assertNull($rivalDownload->headers->get('Content-Length'));
+        foreach ([$ncrId, $fileVersionId, $bytes] as $privateValue) {
+            self::assertStringNotContainsString($privateValue, $rivalDownload->getContent());
+        }
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.evidence.download.started')->where('record_id', $ncrId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.evidence.download.completed')->where('record_id', $ncrId)->count());
+
         $unscopedFileVersionId = '81000000-0000-0000-0000-000000000031';
         $unscopedNcrId = '81000000-0000-0000-0000-000000000032';
         $stored = DB::table('controlled_file_versions')->where('file_version_id', $fileVersionId)->first();
