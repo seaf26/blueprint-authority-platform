@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { parseTenderTechnicalScore } from "../src/lib/tenders/technical-score.mjs";
 
 const workspace = new URL(
   "../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/technical-review-workspace.tsx",
@@ -175,4 +176,27 @@ test("technical review has an account-locale loading state without bid or file d
   assert.match(messages.slice(englishStart, arabicStart), /reviewLoadingDescription: "Loading the authorized technical review workspace…"/);
   assert.match(messages.slice(arabicStart), /reviewLoadingTitle: "مراجعة العروض الفنية"/);
   assert.match(messages.slice(arabicStart), /reviewLoadingDescription: "جارٍ تحميل مساحة المراجعة الفنية المصرح بها…"/);
+});
+
+test("technical score submission rejects blank input before numeric conversion while accepting explicit zero", async () => {
+  const source = await readFile(workspace, "utf8");
+  const start = source.indexOf("  async function recordScore(");
+  const end = source.indexOf("\n  }", start);
+  const recordScore = source.slice(start, end);
+  assert.match(recordScore, /score: parseTenderTechnicalScore\(bidScores\[criterion\.criterionId\]\?\.value\)/);
+  assert.match(recordScore, /if \([\s\S]*?parsedScores\.some[\s\S]*?setMessage\(copy\.completeFields\);\s*return;\s*\}[\s\S]*?const payload = parsedScores\.map/);
+  assert.match(recordScore, /score === null/);
+  assert.match(recordScore, /score < criterion\.minimumScore/);
+  assert.match(recordScore, /score > criterion\.maximumScore/);
+  assert.match(recordScore, /criterion\.evidenceRequired && !evidenceFileVersionId/);
+  assert.match(recordScore, /scores: payload/);
+});
+
+test("technical score parser preserves explicit zero and rejects blank or non-finite input", () => {
+  assert.equal(parseTenderTechnicalScore(""), null);
+  assert.equal(parseTenderTechnicalScore(" \t\n "), null);
+  assert.equal(parseTenderTechnicalScore("0"), 0);
+  assert.equal(parseTenderTechnicalScore("12.5"), 12.5);
+  assert.equal(parseTenderTechnicalScore("Infinity"), null);
+  assert.equal(parseTenderTechnicalScore("NaN"), null);
 });

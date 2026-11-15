@@ -16,6 +16,7 @@ import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
+import { parseTenderTechnicalScore } from "@/lib/tenders/technical-score.mjs";
 import type { TenderTechnicalReview } from "@/server/auth/dashboard-data.mjs";
 
 import { TenderPrivateFilePreview } from "../../documents/private-file-preview";
@@ -306,27 +307,30 @@ export function TenderTechnicalReviewWorkspace({
       return;
     }
     const bidScores = scores[bid.bidId] ?? {};
-    const payload = workspace.criteria.map((criterion) => ({
-      criterion_id: criterion.criterionId,
-      score: Number(bidScores[criterion.criterionId]?.value),
-      evidence_file_version_id: bidScores[criterion.criterionId]?.evidence || null,
-      rationale: bidScores[criterion.criterionId]?.rationale.trim() || null,
+    const parsedScores = workspace.criteria.map((criterion) => ({
+      criterion,
+      score: parseTenderTechnicalScore(bidScores[criterion.criterionId]?.value),
+      evidenceFileVersionId: bidScores[criterion.criterionId]?.evidence || null,
     }));
     if (
-      payload.some((item) => {
-        const criterion = workspace.criteria.find((candidate) => candidate.criterionId === item.criterion_id);
+      parsedScores.some(({ criterion, score, evidenceFileVersionId }) => {
         return (
-          !criterion ||
-          !Number.isFinite(item.score) ||
-          item.score < criterion.minimumScore ||
-          item.score > criterion.maximumScore ||
-          (criterion.evidenceRequired && !item.evidence_file_version_id)
+          score === null ||
+          score < criterion.minimumScore ||
+          score > criterion.maximumScore ||
+          (criterion.evidenceRequired && !evidenceFileVersionId)
         );
       })
     ) {
       setMessage(copy.completeFields);
       return;
     }
+    const payload = parsedScores.map(({ criterion, score, evidenceFileVersionId }) => ({
+      criterion_id: criterion.criterionId,
+      score: score as number,
+      evidence_file_version_id: evidenceFileVersionId,
+      rationale: bidScores[criterion.criterionId]?.rationale.trim() || null,
+    }));
     scoreCommands.current[bid.bidId] ??= crypto.randomUUID();
     setPendingBid(bid.bidId);
     setMessage("");
