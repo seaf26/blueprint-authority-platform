@@ -5576,8 +5576,10 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         Passport::actingAs($this->contractorUser);
         $drawingPreviewBytes = '%PDF-1.4 synthetic shop drawing';
-        $this->app->instance(PrivateEvidenceObjectStore::class, new class($drawingPreviewBytes) implements PrivateEvidenceObjectStore
+        $drawingObjectStore = new class($drawingPreviewBytes) implements PrivateEvidenceObjectStore
         {
+            public int $openCalls = 0;
+
             public function __construct(private string $bytes) {}
 
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
@@ -5587,6 +5589,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
             public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
             {
+                $this->openCalls++;
                 if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) {
                     return false;
                 }
@@ -5601,7 +5604,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
             {
                 throw new \RuntimeException('Unexpected object cleanup.');
             }
-        });
+        };
+        $this->app->instance(PrivateEvidenceObjectStore::class, $drawingObjectStore);
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/evidence/88000000-0000-0000-0000-000000000223/content')
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')
@@ -5611,6 +5615,47 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$review->id.'/evidence/88000000-0000-0000-0000-000000000223/content')
             ->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.started')->where('record_id', $thirdReviewId)->count());
+
+        $rivalCompanyId = '65000000-0000-0000-0000-000000000073';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000074';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Rival Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000073',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-engineer',
+            'permission_ids' => ['site.drawing.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['draft']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00',
+            'effective_until' => '2026-10-26 11:00:00',
+            'grantor_customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($rivalUser);
+        $rivalEvidenceResponse = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/evidence/88000000-0000-0000-0000-000000000223/content')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'DRAWING_EVIDENCE_NOT_FOUND');
+        self::assertStringNotContainsString($thirdReviewId, $rivalEvidenceResponse->getContent());
+        self::assertStringNotContainsString('88000000-0000-0000-0000-000000000223', $rivalEvidenceResponse->getContent());
+        self::assertStringNotContainsString('site-drawing-v1', $rivalEvidenceResponse->getContent());
+        self::assertStringNotContainsString($drawingPreviewBytes, $rivalEvidenceResponse->getContent());
+        self::assertFalse($rivalEvidenceResponse->headers->has('Content-Disposition'));
+        self::assertFalse($rivalEvidenceResponse->headers->has('Content-Length'));
+        self::assertSame(1, $drawingObjectStore->openCalls);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.started')->where('record_id', $thirdReviewId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.completed')->where('record_id', $thirdReviewId)->count());
 
         $disputePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/disputes';
         $disputePayload = [
