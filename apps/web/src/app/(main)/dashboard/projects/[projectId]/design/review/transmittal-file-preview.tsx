@@ -13,11 +13,12 @@ type Copy = {
   download: string;
   previewLoading: string;
   previewFailed: string;
+  previewAccessChanged: string;
   previewUnsupported: string;
   previewTitle: string;
 };
 
-type Preview = { status: "loading" | "error" | "unsupported" } | { status: "ready"; url: string; mediaType: string };
+type Preview = { status: "loading" | "error" | "access-changed" | "unsupported" } | { status: "ready"; url: string; mediaType: string };
 
 async function readSupportedFile(response: Response): Promise<{ bytes: ArrayBuffer; mediaType: string } | null> {
   const declaredSize = Number(response.headers.get("content-length"));
@@ -119,6 +120,10 @@ export function TransmittalFilePreview({
     setPreview({ status: "loading" });
     try {
       const response = await fetch(url, { cache: "no-store", credentials: "same-origin", signal: controller.signal });
+      if ([401, 403, 404].includes(response.status)) {
+        if (requestId.current === currentId) setPreview({ status: "access-changed" });
+        return;
+      }
       if (!response.ok || response.headers.get("content-type") !== "application/octet-stream" || response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff") {
         throw new Error("Exact transmittal file could not be streamed");
       }
@@ -153,6 +158,7 @@ export function TransmittalFilePreview({
         <div id={panelId} lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
           {preview.status === "loading" ? <p role="status" className="text-muted-foreground rounded-lg border p-3 text-sm">{copy.previewLoading}</p> : null}
           {preview.status === "error" ? <p role="status" className="text-destructive rounded-lg border p-3 text-sm">{copy.previewFailed}</p> : null}
+          {preview.status === "access-changed" ? <p role="status" className="text-muted-foreground rounded-lg border p-3 text-sm">{copy.previewAccessChanged}</p> : null}
           {preview.status === "unsupported" ? <p role="status" className="text-muted-foreground rounded-lg border p-3 text-sm">{copy.previewUnsupported}</p> : null}
           {preview.status === "ready" && preview.mediaType === "application/pdf" ? (
             <iframe className="h-[min(72vh,860px)] w-full rounded-lg border bg-white" referrerPolicy="no-referrer" src={preview.url} title={copy.previewTitle.replace("{name}", label)} />

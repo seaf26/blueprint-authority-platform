@@ -674,6 +674,7 @@ export const dashboardMessages = {
           download: "Download exact file",
           previewLoading: "Loading a safe preview…",
           previewFailed: "The file preview could not be loaded. Refresh and retry; access is checked on every request.",
+          previewAccessChanged: "This exact package file is no longer available to your current access. Refresh the review queue before continuing.",
           previewUnsupported:
             "Only PDF and PNG, JPEG, or WebP files can be previewed here. Download the exact file to open another format.",
           previewTitle: "Issued package file: {name}",
@@ -4801,6 +4802,7 @@ export const dashboardMessages = {
           download: "تنزيل الملف المحدد",
           previewLoading: "جارٍ تحميل معاينة آمنة…",
           previewFailed: "تعذر تحميل معاينة الملف. حدّث الصفحة وأعد المحاولة؛ إذ يُتحقق من الصلاحية مع كل طلب.",
+          previewAccessChanged: "لم يعد ملف هذه الحزمة المحددة متاحًا ضمن صلاحيتك الحالية. حدّث قائمة المراجعة قبل المتابعة.",
           previewUnsupported: "يمكن معاينة ملفات PDF وPNG وJPEG وWebP فقط هنا. نزّل الملف المحدد لفتح تنسيق آخر.",
           previewTitle: "ملف من الحزمة الصادرة: {name}",
           receiptPending: "لا يزال الاستلام بانتظار التسجيل.",

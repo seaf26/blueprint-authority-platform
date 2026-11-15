@@ -13,6 +13,10 @@ Let an authorized Design reviewer open two attached drawing revisions side by si
 - Two panels in the same comparison group may remain open together; opening a preview outside the group closes prior previews as before. Abort, stale-response, bounded body, and object-URL cleanup rules remain in force.
 - No API, permission, storage, workflow, or business decision changed.
 
+## Transmittal preview access-state checkpoint — 2026-11-15
+
+The exact transmittal file preview now presents a distinct localized access-changed state for 401/403/404 responses. Those denials remain fail-closed and continue using the same exact transmittal/FileVersion route; transport or malformed-response failures retain the retryable generic error state. No file metadata or denial details are displayed. The English/Arabic source regression was added but not run; bulk checks and authenticated role walkthrough remain deferred. D-03/D-07/W-05 remain open.
+
 ## Localization and regression coverage
 
 - The selection controls, empty state, and title are localized in English and Arabic; the comparison inherits the page locale and RTL direction.

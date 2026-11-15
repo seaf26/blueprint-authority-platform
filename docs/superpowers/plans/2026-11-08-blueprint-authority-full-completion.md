@@ -2721,6 +2721,14 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Verification:** executable checks remain deferred to the coordinated Web/Design bulk pass; the API PHPUnit suite is concurrently active and was not restarted. D-06/W-05 remain open pending bulk verification, independent review, and owner acceptance.
 - **Follow-up:** the Design overview also shows a relative age for open coordination dependencies, alongside the exact recorded timestamp. Closed dependencies retain their historical timestamp without being labeled as active blockers. The deferred Design dependency regression source now covers locale-aware age formatting and the open-only condition; checks remain in the same bulk pass.
 
+## Coding checkpoint — 2026-11-15 — D-03/D-07/W-05 exact transmittal preview denial state
+
+- **Gap:** the transmittal file preview treated current 401/403/404 authorization denials like generic retryable failures, obscuring that access to the exact package file had changed.
+- **Implemented:** exact-file preview now shows a separate localized access-changed state for those denials. Other transport and malformed-response failures keep the retryable error message; the exact route and API authorization remain unchanged.
+- **Regression/spec:** extended `apps/web/scripts/design-transmittal-localization.test.mjs` with source assertions for status mapping, separate generic failure, localized EN/AR messages, and the exact transmittal/FileVersion path; checkpointed [spec 234](../../specs/234-design-revision-side-by-side-preview/spec.md).
+- **Verification:** regression source added but not run. `git diff --check` is the only permitted local check; all tests, lint, typecheck, build, browser, API/DB checks, migrations, and contract validation remain deferred. `tmp/` is untouched.
+- **Next dependency:** fresh independent source review, then coordinated bulk verification and authenticated Owner Technical Reviewer EN/AR walkthrough.
+
 ## Coding checkpoint — 2026-11-14 — E-07 open NCR ageing
 
 - **Brief:** improve the scoped Site quality dashboard's open NCR view using the existing immutable issue timestamp. Keep NCR age separate from Consultant inspection response SLA, severity, grade, and payment eligibility.

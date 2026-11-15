@@ -12,6 +12,7 @@ const revisionHistoryPagePath = new URL("../src/app/(main)/dashboard/projects/[p
 const routePath = new URL("../src/app/api/design/projects/[projectId]/transmittals/route.ts", import.meta.url);
 const reviewPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx", import.meta.url);
 const receiptFormPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/receipt-form.tsx", import.meta.url);
+const transmittalPreviewPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/transmittal-file-preview.tsx", import.meta.url);
 
 test("Design transmittal review displays sent and received times in project locale and timezone", async () => {
   const [source, receiptForm, revisionHistoryPage, locale] = await Promise.all([
@@ -97,6 +98,19 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(receiptForm, /formatDate\(item\.sentAt, locale, timeZone\)/);
   assert.match(receiptForm, /<TransmittalFilePreview[^>]*transmittalId=\{item\.transmittalId\}[^>]*fileVersionId=\{revision\.fileVersionId\}/);
   assert.match(receiptForm, /item\.coverLetterFileVersionId \? \([\s\S]*?<TransmittalFilePreview[^>]*fileVersionId=\{item\.coverLetterFileVersionId\}/);
+});
+
+test("exact transmittal preview distinguishes current access denial from a temporary failure", async () => {
+  const [preview, locale] = await Promise.all([
+    readFile(transmittalPreviewPath, "utf8"),
+    readFile(localePath, "utf8"),
+  ]);
+  assert.match(preview, /\[401, 403, 404\]\.includes\(response\.status\)[\s\S]*?status: "access-changed"/);
+  assert.match(preview, /preview\.status === "access-changed"[\s\S]*?copy\.previewAccessChanged/);
+  assert.match(preview, /status: "error"[\s\S]*?copy\.previewFailed/);
+  assert.match(locale, /previewAccessChanged: "This exact package file is no longer available to your current access\./);
+  assert.match(locale, /previewAccessChanged: "لم يعد ملف هذه الحزمة المحددة متاحًا ضمن صلاحيتك الحالية\./);
+  assert.match(preview, /const url = `\/api\/design\/projects\/\$\{encodeURIComponent\(projectId\)\}\/transmittals\/\$\{encodeURIComponent\(transmittalId\)\}\/files\/\$\{encodeURIComponent\(fileVersionId\)\}\/content`/);
 });
 
 test("Owner transmittal receipt reviewer assignments remain guarded until receipt is confirmed", async () => {
