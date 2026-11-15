@@ -1,7 +1,7 @@
 ## Coding checkpoint — 2026-11-15 — Site manual NCR Owner evidence parity
 
 - **Review finding:** an independent review found that Owner administrators and CEOs with valid Contract-scoped `site.ncr.read` grants could see manual NCR evidence references in the list but could not download the exact files; only Owner project managers passed the download role gate.
-- **Implemented:** aligned `DownloadManualSiteNcrEvidence` with the already-authorized Owner read projection for `owner-administrator`, `owner-ceo`, and `owner-project-manager`. Added source regression coverage that exercises exact evidence download for all three roles. Updated the Site contract and PL-04 evidence map to state the role/company scope.
+- **Implemented:** aligned `DownloadManualSiteNcrEvidence` with the already-authorized Owner read projection for `owner-administrator`, `owner-ceo`, and `owner-project-manager`. Added source regression coverage that exercises both NCR listing and exact evidence download for all three roles. Updated the Site contract and PL-04 evidence map to state the role/company scope.
 - **Verification:** no API tests, database checks, lint, static analysis, OpenAPI validation, Web checks, or browser walkthrough were run. Include all three Owner roles and retain the rival-company negative path in the coordinated Site/PL-04 bulk pass. Site and PL-04 remain open pending runtime verification and owner review. Preserve `tmp/`.
 
 ## Coding checkpoint — 2026-11-14 — PL-16/T-06 technical evaluator assignment notice

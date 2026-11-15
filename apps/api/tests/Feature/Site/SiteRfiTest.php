@@ -503,6 +503,9 @@ final class SiteRfiTest extends TestCase
             ->assertJsonPath('data.items.0.responsibleCompanyId', self::CONTRACTOR_COMPANY_ID);
         foreach (['owner-project-manager', 'owner-administrator', 'owner-ceo'] as $ownerRole) {
             DB::table('scoped_access_grants')->where('id', '80000000-0000-0000-0000-000000000020')->update(['role_id' => $ownerRole]);
+            $ownerNcrList = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')->assertOk();
+            $ownerNcrList->assertJsonCount(1, 'data.items')
+                ->assertJsonPath('data.items.0.ref.recordId', '81000000-0000-0000-0000-000000000010');
             $ownerEvidenceDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/ncr/'.$manualEvidence);
             $ownerEvidenceDownload->assertOk();
         }
