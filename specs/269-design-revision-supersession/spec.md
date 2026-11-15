@@ -15,6 +15,7 @@ Preserve an explicit relationship between a resubmitted drawing revision and the
 ## Regression sources and verification boundary
 
 - `apps/api/tests/Feature/Design/DesignDrawingRegistrationTest.php` covers same-drawing predecessor selection, replay, immutable attachment, history links, repeated-successor rejection, and cross-drawing guessed-ID rejection with no reservation/audit/outbox writes.
-- Database triggers now prevent direct changes to an attached revision's `supersedes_revision_id` and deletion of a revision carrying that link, while allowing ordinary lifecycle-field updates. The regression attempts both operations, checks for immutable-trigger errors, and confirms revision history retains the original predecessor.
+- Database triggers prevent direct changes to an attached revision's `supersedes_revision_id`, its exact FileVersion/evidence provenance and stable identity fields, and deletion of any completed revision, while allowing ordinary lifecycle status/version updates. Trigger creation checks each exact trigger name before creating it, so retry after a partial install adds the missing trigger; creation errors still propagate, and rollback drops either or both triggers safely.
+- Deferred migration regression source removes the second trigger to simulate a partial install, reruns `up()`, confirms both guards are restored, preserves an allowed lifecycle update, checks immutable-field/delete denials, verifies `down()` removes both, and confirms unrelated trigger-creation errors are not suppressed.
 - `apps/web/scripts/design-revision-supersession.test.mjs` covers the request, scoped repository check, read projection, OpenAPI shape, explicit UI selection, and bilingual copy.
 - Checks remain deferred to coordinated verification.

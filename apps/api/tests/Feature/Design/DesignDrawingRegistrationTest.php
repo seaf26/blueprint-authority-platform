@@ -563,6 +563,49 @@ final class DesignDrawingRegistrationTest extends TestCase
             self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
         }
         self::assertTrue($supersessionDeleteDenied, 'The database must reject deletion of an attached supersession link.');
+
+        $identityMutationDenied = false;
+        try {
+            DB::table('design_drawing_revisions')->where('id', $secondRevisionId)->update([
+                'file_version_id' => '19000000-0000-0000-0000-000000000099',
+            ]);
+        } catch (QueryException $exception) {
+            $identityMutationDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($identityMutationDenied, 'The database must reject replacing a revision’s exact FileVersion.');
+
+        $evidenceMutationDenied = false;
+        try {
+            DB::table('design_drawing_revisions')->where('id', $secondRevisionId)->update([
+                'evidence_ref' => json_encode(['recordType' => 'other-record'], JSON_THROW_ON_ERROR),
+            ]);
+        } catch (QueryException $exception) {
+            $evidenceMutationDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($evidenceMutationDenied, 'The database must reject rewriting a revision’s pinned evidence reference.');
+
+        $createdAtMutationDenied = false;
+        try {
+            DB::table('design_drawing_revisions')->where('id', $secondRevisionId)->update([
+                'created_at' => '2000-01-01 00:00:00',
+            ]);
+        } catch (QueryException $exception) {
+            $createdAtMutationDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($createdAtMutationDenied, 'The database must reject rewriting a revision’s creation timestamp.');
+
+        $standaloneDeleteDenied = false;
+        try {
+            DB::table('design_drawing_revisions')->where('id', $foreignRevisionId)->delete();
+        } catch (QueryException $exception) {
+            $standaloneDeleteDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($standaloneDeleteDenied, 'The database must reject deleting a revision even when it has no successor.');
+
         $this->assertDatabaseHas('design_drawing_revisions', [
             'id' => $secondRevisionId,
             'supersedes_revision_id' => $firstRevisionId,
