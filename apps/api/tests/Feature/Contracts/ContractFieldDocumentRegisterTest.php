@@ -222,8 +222,25 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             'updated_at' => now(),
         ]);
         Passport::actingAs($this->users[self::OTHER_APPOINTED_READER]);
-        $this->getJson($path)->assertNotFound();
-        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        $startedAuditCount = DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count();
+        $completedAuditCount = DB::table('site_audits')->where('action', 'site.field-drawing.download.completed')->where('record_id', $drawingId)->count();
+        $otherContractorResponse = $this->getJson($path);
+        $otherContractorResponse->assertNotFound()
+            ->assertJsonPath('error.code', 'FIELD_DRAWING_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.storage_locator')
+            ->assertDontSee($bytes, false)
+            ->assertDontSee($shopFileVersionId, false)
+            ->assertDontSee('S-109-approved.pdf', false)
+            ->assertDontSee('m02-shop-object-v2', false)
+            ->assertDontSee('controlled-evidence/originals', false);
+        self::assertNull($otherContractorResponse->headers->get('Content-Disposition'));
+        self::assertNull($otherContractorResponse->headers->get('Content-Length'));
+        self::assertSame($startedAuditCount, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        self::assertSame($completedAuditCount, DB::table('site_audits')->where('action', 'site.field-drawing.download.completed')->where('record_id', $drawingId)->count());
 
         DB::table('execution_appointments')->where('id', '63000000-0000-0000-0000-000000000001')->update([
             'effective_until' => now()->subSecond(),
@@ -455,6 +472,11 @@ final class ContractFieldDocumentRegisterTest extends TestCase
 
     private function createReader(string $accountId, string $companyId): void
     {
+        $roleId = match ($companyId) {
+            self::OWNER_COMPANY => 'owner-project-manager',
+            self::CONSULTANT_COMPANY => 'execution-document-controller',
+            default => 'contractor-document-controller',
+        };
         $user = User::factory()->create();
         $this->users[$accountId] = $user;
         CustomerAccount::query()->create([
@@ -469,7 +491,7 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             'id' => (string) str()->uuid(),
             'customer_account_id' => $accountId,
             'company_id' => $companyId,
-            'role_id' => 'field-register-reader',
+            'role_id' => $roleId,
             'permission_ids' => ['contract.read'],
             'context' => [],
             'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
