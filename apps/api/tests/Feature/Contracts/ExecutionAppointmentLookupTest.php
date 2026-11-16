@@ -1525,6 +1525,62 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->assertEvidenceDownloadStartedCount($inspectionId, 3);
     }
 
+    public function test_inspection_evidence_with_an_unstatable_private_stream_returns_unavailable_without_audit(): void
+    {
+        Storage::fake('local');
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000019';
+        $photo = UploadedFile::fake()->image('unstatable-inspection-evidence.jpg', 1, 1);
+        $photoBytes = file_get_contents($photo->getRealPath());
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-requests/'.$inspectionId.'/evidence', [
+            'workItemId' => '85000000-0000-0000-0000-000000000001',
+            'drawingId' => '86000000-0000-0000-0000-000000000001',
+            'drawingBusinessVersion' => 2,
+            'file' => $photo,
+        ], ['Idempotency-Key' => 'site-ir-unstatable-upload-019'])->assertCreated()->json('data.file_version_id');
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayloadForEvidence($inspectionId, $fileVersionId), $this->submissionHeaders('site-ir-unstatable-submit-019'))
+            ->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:claim', [], [
+            'Idempotency-Key' => '82000000-0000-0000-0000-000000000019',
+        ])->assertCreated();
+        $this->grantGradeCAuthority();
+
+        if (! in_array('unstatable-site-inspection-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-inspection-evidence', UnstatableSiteInspectionEvidenceStream::class);
+        }
+        UnstatableSiteInspectionEvidenceStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-inspection-evidence://inspection', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$fileVersionId);
+
+        $response->assertStatus(503)->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee($photoBytes, false)
+            ->assertDontSee('unstatable-inspection-evidence.jpg', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteInspectionEvidenceStream::$closeCount);
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $inspectionId)->whereIn('action', [
+            'site.ir.evidence.download.started',
+            'site.ir.evidence.download.completed',
+        ])->count());
+    }
+
     public function test_grade_c_correction_evidence_download_is_bound_to_the_exact_follow_up_and_current_reader(): void
     {
         Storage::fake('local');
@@ -7957,5 +8013,27 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'created_at' => '2026-10-26 10:00:00',
             'updated_at' => '2026-10-26 10:00:00',
         ]);
+    }
+}
+
+final class UnstatableSiteInspectionEvidenceStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }

@@ -956,6 +956,56 @@ final class SiteRfiTest extends TestCase
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.evidence.download.started')->where('record_id', $ncrId)->count());
     }
 
+    public function test_manual_ncr_evidence_with_an_unstatable_private_stream_returns_unavailable_without_audit(): void
+    {
+        $residentUser = User::factory()->create();
+        $residentId = '74000000-0000-0000-0000-000000000039';
+        $ncrId = '81000000-0000-0000-0000-000000000039';
+        CustomerAccount::query()->create(['id' => $residentId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Resident Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $residentId, 'user_id' => $residentUser->id]);
+        ScopedAccessGrant::query()->create(['id' => '80000000-0000-0000-0000-000000000039', 'customer_account_id' => $residentId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'role_id' => 'execution-resident-engineer', 'permission_ids' => ['site.ncr.raise', 'site.ncr.read'], 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $residentId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+        Passport::actingAs($residentUser);
+        Storage::fake('local');
+        $bytes = 'synthetic unstatable manual NCR evidence';
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/'.$ncrId.'/evidence/ncr/'.$ncrId.'?discipline=Structural', [
+            'file' => UploadedFile::fake()->createWithContent('unstatable-ncr-evidence.jpg', $bytes),
+        ], ['Idempotency-Key' => 'manual-ncr-unstatable-upload-039'])->assertCreated()->json('data.file_version_id');
+        $this->postJson('/api/v1/site/ncrs', ['target' => ['recordType' => 'ncr', 'recordId' => $ncrId, 'businessVersion' => 1], 'contractId' => self::CONTRACT_ID, 'discipline' => 'Structural', 'location' => 'Grid C-9', 'description' => 'Synthetic unstatable stream fixture.', 'severity' => 'critical', 'correctiveAction' => 'Repair the affected section.', 'deadlineAt' => now()->addDay()->format('Y-m-d\\TH:i:sP'), 'evidenceFileVersionIds' => [$fileVersionId]], ['Idempotency-Key' => 'manual-ncr-unstatable-raise-039'])
+            ->assertCreated();
+
+        if (! in_array('unstatable-manual-site-ncr-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-manual-site-ncr-evidence', UnstatableManualSiteNcrEvidenceStream::class);
+        }
+        UnstatableManualSiteNcrEvidenceStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-manual-site-ncr-evidence://ncr', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/'.$ncrId.'/evidence/ncr/'.$fileVersionId);
+
+        $response->assertStatus(503)->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee($bytes, false)
+            ->assertDontSee('unstatable-ncr-evidence.jpg', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableManualSiteNcrEvidenceStream::$closeCount);
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $ncrId)->whereIn('action', [
+            'site.ncr.evidence.download.started',
+            'site.ncr.evidence.download.completed',
+        ])->count());
+    }
+
     public function test_manual_ncr_rejects_nonexact_evidence_inactive_grant_and_bad_wire_fields(): void
     {
         $residentUser = User::factory()->create();
@@ -1658,5 +1708,27 @@ final class SiteRfiTest extends TestCase
         $this->getJson('/api/v1/site/rfis/'.$rfiId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertOk();
         DB::table('design_appointments')->where('id', '83000000-0000-0000-0000-000000000001')->update(['status' => 'revoked']);
         $this->getJson('/api/v1/site/rfis/'.$rfiId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertNotFound();
+    }
+}
+
+final class UnstatableManualSiteNcrEvidenceStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }
