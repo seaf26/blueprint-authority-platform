@@ -3954,13 +3954,31 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->actAsContractorSubmitter();
         $this->grantGradeDisputeAuthority();
 
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+        $headers = ['Idempotency-Key' => 'grade-d-dispute-receipt-history-01'];
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
-            $this->gradeDisputePayload($decisionId, 3),
-            ['Idempotency-Key' => 'grade-d-dispute-receipt-history-01'],
-        )->assertCreated();
+            $payload,
+            $headers,
+        )->assertCreated()
+            ->assertJsonPath('data.outcome', 'committed')
+            ->assertJsonPath('data.status', 'submitted');
         $disputeId = (string) DB::table('site_grade_disputes')->value('id');
-        $submittedAt = Carbon::parse((string) DB::table('site_grade_disputes')->where('id', $disputeId)->value('submitted_at'))->toISOString();
+        $persistedSubmittedAt = (string) DB::table('site_grade_disputes')->where('id', $disputeId)->value('submitted_at');
+        $submittedAt = Carbon::parse($persistedSubmittedAt)->toISOString();
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
+            $payload,
+            $headers,
+        )->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.record_ref.recordId', $disputeId);
+        self::assertSame(
+            $persistedSubmittedAt,
+            (string) DB::table('site_grade_disputes')->where('id', $disputeId)->value('submitted_at'),
+            'An idempotent Grade D replay must preserve the original persisted submission timestamp.',
+        );
 
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/dispute-receipts?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
             ->assertOk()
@@ -3976,6 +3994,9 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonMissingPath('data.items.0.reason')
             ->assertJsonMissingPath('data.items.0.evidenceRefs')
             ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->expectException(QueryException::class);
+        DB::table('site_grade_disputes')->where('id', $disputeId)->update(['submitted_at' => now()->addSecond()]);
     }
 
     public function test_grade_dispute_rejects_foreign_evidence_without_creating_a_receipt_audit_or_outbox_message(): void

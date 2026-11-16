@@ -22,6 +22,12 @@
 | Web production build | Blocked in this environment: Turbopack could not create a process because binding to a port was not permitted |
 | Tests | Not run or added, per higher-priority workspace instruction |
 
+## Grade D receipt timestamp replay regression — 2026-11-16 (source only; unrun)
+
+- The existing Grade D receipt-history API regression now replays the exact submission command, confirms the same immutable dispute reference is returned, verifies the database `submitted_at` remains byte-for-byte unchanged, and asserts the read-only receipt projection returns the exact timestamp derived from that persisted value.
+- The regression also asserts a direct attempt to update the Grade D receipt timestamp is rejected by the immutable-history database trigger. Runtime code was not changed; submission already persists `submitted_at` transactionally and the receipt tables already have update/delete immutability triggers.
+- `git diff --check` passed. No tests, lint, typecheck, build, database, browser, or contract checks were run. `tmp/` was left untouched. E-06 remains partial; no RE/Owner adjudication or dependent-inspection release policy was changed.
+
 ## Acceptance
 
 - [ ] Owner review of the exact implementation.
