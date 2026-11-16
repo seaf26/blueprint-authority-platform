@@ -25,7 +25,7 @@ An unclaimed submitted inspection retains the existing consultant response windo
 
 1. For an unclaimed submitted inspection, the response window starts at the outage-adjusted due time and its immutable breach is eligible only strictly after four continuous hours.
 2. For an inspection claimed before its adjusted due time, the first assignee's response window starts at the adjusted due time; a later initial claim starts no earlier than its claim time.
-3. A valid reassignment after the adjusted due time resets the claimed inspection's response window to the reassignment's persisted `occurred_at`; the previous assignee's pending breach is not recorded for that inspection.
+3. A valid reassignment after the adjusted due time resets the claimed inspection's response window to the reassignment's persisted `occurred_at`; the previous assignee's pending breach is not recorded for that inspection. A later unresolved replacement assignment can produce exactly one immutable breach only after its own replacement deadline.
 4. A valid reassignment before the adjusted due time does not move the response-window start earlier than the adjusted due time.
 5. At escalation, the immutable breach records the exact current assignee account when the inspection is claimed, plus the exact active execution appointment/company, original due time, outage-adjusted due time, and assignment-specific escalation time. Unclaimed breaches have no individual assignee.
 6. Reassignment continues to require the current exact Contract, a Resident Engineer's current execution appointment and exact `site.ir.claim` permission, a distinct eligible Site Engineer target in the same appointed Consultant company, current source versions, and a claimed inspection. It remains append-only, idempotent, and audited.
@@ -72,3 +72,13 @@ current claim assignee. The existing fresh-window lifecycle regression now
 asserts those versions diverge in the fixture before checking the replacement's
 start, end, exact boundary, and breach attribution. Tests remain deferred to
 the coordinated bulk pass.
+
+## Replacement breach identity checkpoint — 2026-11-16
+
+- **Task ID:** E-01 / BA-E08 reassignment response-window breach identity.
+- **Base revision:** `a70ae266642383ed49451c08702b5312862da5ec` on `dev`.
+- **Owned files:** `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php`, this specification, and `specs/128-site-inspection-reassignment/tasks.md`.
+- **Required contract:** the existing current-assignment response-window calculation, locked scanner recheck, immutable one-breach identity, current Contract business version/handover/outage-adjusted deadline, exact discipline/current appointment, RE authorization, and command idempotency all remain unchanged.
+- **Change:** extended the existing real lifecycle source regression. It already proves reassignment at 13:00 suppresses the predecessor's 14:30 breach and records the replacement at 17:00; it now scans again at 17:00:02 and asserts that the same replacement remains responsible and exactly one breach exists.
+- **Boundary:** no new API, OpenAPI, route, UI, localized copy, external notification, P-02 penalty, payment, legal, or production effect was added. The existing English/Arabic reassignment surface and typed BFF remain the authoritative presentation contract.
+- **Verification:** by instruction, no tests, lint, typecheck, build, browser, contract, or database check ran. Run only `git diff --check` for this checkpoint; include the updated lifecycle source in the coordinated Site/API/MySQL and EN/AR Web bulk pass. E-01 remains open pending that verification, independent review, and Owner review.

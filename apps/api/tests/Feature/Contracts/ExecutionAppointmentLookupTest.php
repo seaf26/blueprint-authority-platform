@@ -748,6 +748,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertNotNull($breach);
         self::assertSame($targetAccountId, $breach->responsible_customer_account_id);
         self::assertSame('2026-10-27 17:00:00', Carbon::parse($breach->escalation_due_at)->format('Y-m-d H:i:s'));
+
+        // A later scan must preserve the one breach attributed to the replacement;
+        // it must not resurrect the predecessor window or append a duplicate breach.
+        Carbon::setTestNow('2026-10-27 17:00:02');
+        $scanner->scanContract(self::CONTRACT_ID);
+        self::assertSame(1, DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame($targetAccountId, DB::table('site_consultant_sla_breaches')
+            ->where('inspection_request_id', $inspectionId)
+            ->value('responsible_customer_account_id'));
     }
 
     public function test_concurrent_site_inspection_reassignments_allow_only_one_current_record_version_to_win(): void
