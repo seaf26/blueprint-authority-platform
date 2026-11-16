@@ -3,15 +3,17 @@
 ## Replacement breach identity checkpoint — 2026-11-16
 
 - **Task ID:** E-01 / BA-E08 reassignment response-window breach identity.
-- **Current revision:** `a70ae266642383ed49451c08702b5312862da5ec` on `dev`.
+- **Reviewed source revision:** `48ae9f8d2497b801d150ee3a9e1979c97c0a7c10` on `dev`.
 - **Owned files:** `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php`, `specs/152-site-reassignment-sla-window/spec.md`, and this ledger. Preserve untracked `tmp/` and unrelated state.
 - **Required contracts:** `ReassignSiteInspection`, `SiteInspectionResponseWindow`, `ScanSiteNotificationDeadlines`, the current Contract/handover/outage-adjusted deadline, immutable breach identity, and the existing API/OpenAPI/BFF/localized reassignment surface.
 - **Change:** source regression now repeats the overdue scan after the replacement's 17:00 UTC deadline, asserting one immutable breach still belongs to the replacement; the existing 14:30 UTC scan proves the predecessor breach is not created after a valid 13:00 UTC reassignment.
-- **Checks:** do not run tests, lint, typecheck, build, browser, contract, or database checks. Run only `git diff --check` before the checkpoint. Include the lifecycle source in the coordinated Site/API/MySQL and EN/AR Web bulk verification.
-- **Next dependency:** fresh independent source review followed by the coordinated bulk verification. Keep E-01 open; no penalty, payment, legal, external-notice, or production behavior is authorized.
+- **Review:** fresh independent source review of `48ae9f8` is complete. Production source and repeated-scan regression match the approved replacement-window rule; no source or regression defect was found. Tests and all other executable checks remain unrun.
+- **Checks:** only `git diff --check` is run for this ledger correction. Include the lifecycle source in the coordinated Site/API/MySQL and EN/AR Web bulk verification.
+- **Next dependency:** coordinated bulk verification. Keep E-01 open; no penalty, payment, legal, external-notice, or production behavior is authorized.
 
 - [x] Extend the reassignment-window lifecycle source to prove a replacement breach is unique across repeated scans and remains attributed to the replacement account.
-- [ ] Include the updated lifecycle source in the coordinated bulk verification and independent review.
+- [ ] Include the updated lifecycle source in the coordinated bulk verification.
+- [x] Complete the independent source review of the current-assignment window, breach attribution, and repeated-scan regression; no tests were run.
 
 ## Approved reassignment follow-up brief — 2026-11-13
 
