@@ -3,6 +3,8 @@
 namespace Tests\Feature\Tender;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -17,6 +19,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -62,6 +65,21 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => self::CONTRACTOR_ACCOUNT, 'company_id' => self::CONTRACTOR, 'role_id' => 'contractor-estimator', 'permission_ids' => ['tender.documents.read'], 'context' => [], 'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']], 'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
         $this->seedTender();
         Passport::actingAs($this->bidder);
+    }
+
+    public function test_private_bid_evidence_downloads_return_the_documented_unauthenticated_error_envelope(): void
+    {
+        auth()->forgetGuards();
+        $paths = [
+            '/api/v1/tenders/'.self::TENDER.'/bids/my/evidence/a2000000-0000-4000-8000-000000000001/download',
+            '/api/v1/tenders/'.self::TENDER.'/bids/a2000000-0000-4000-8000-000000000002/team-members/a2000000-0000-4000-8000-000000000003/cv',
+            '/api/v1/tenders/'.self::TENDER.'/bids/a2000000-0000-4000-8000-000000000002/technical-document',
+        ];
+
+        foreach ($paths as $path) {
+            $response = $this->getJson($path)->assertUnauthorized();
+            $this->assertTenderErrorEnvelope($response, 'UNAUTHENTICATED', 'Authentication is required.', false);
+        }
     }
 
     public function test_only_a_registered_contractor_with_a_current_pass_reads_the_exact_issued_document_versions(): void
@@ -1075,6 +1093,37 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonMissingPath('data.0.correlation_token');
     }
 
+    public function test_unstatable_bid_private_streams_return_retryable_unavailable_without_bytes_or_download_audits(): void
+    {
+        $fixture = $this->seedTechnicalAssessmentBidAndOwnerCommittee();
+        $this->installUnstatableTenderObjectStore();
+        Passport::actingAs($this->bidder);
+
+        $cases = [
+            ['/api/v1/tenders/'.self::TENDER.'/bids/'.$fixture['bid'].'/technical-document', 'tender.technical-bid.download.started', 'tender.technical-bid.download.completed'],
+            ['/api/v1/tenders/'.self::TENDER.'/bids/'.$fixture['bid'].'/team-members/'.$fixture['memberId'].'/cv', 'tender.bid-team-cv.download.started', 'tender.bid-team-cv.download.completed'],
+            ['/api/v1/tenders/'.self::TENDER.'/bids/my/evidence/'.$fixture['technical'].'/download', 'tender.own-bid-evidence.download.started', 'tender.own-bid-evidence.download.completed'],
+        ];
+
+        foreach ($cases as [$path, $startedAction, $completedAction]) {
+            $startedBefore = DB::table('tender_package_audits')->where('action', $startedAction)->count();
+            $completedBefore = DB::table('tender_package_audits')->where('action', $completedAction)->count();
+            UnstatableTenderPrivateEvidenceStream::$closeCount = 0;
+
+            $response = $this->get($path)->assertStatus(503);
+            $this->assertTenderErrorEnvelope($response, 'SOURCE_UNAVAILABLE', 'Tender evidence is temporarily unavailable.', true);
+            $response->assertDontSee('private unstatable Tender evidence bytes', false)
+                ->assertDontSee('unstatable-tender-private.pdf', false)
+                ->assertHeaderMissing('Content-Disposition')
+                ->assertHeaderMissing('Content-Length')
+                ->assertHeaderMissing('X-Content-Type-Options');
+
+            self::assertSame(1, UnstatableTenderPrivateEvidenceStream::$closeCount);
+            self::assertSame($startedBefore, DB::table('tender_package_audits')->where('action', $startedAction)->count());
+            self::assertSame($completedBefore, DB::table('tender_package_audits')->where('action', $completedAction)->count());
+        }
+    }
+
     public function test_technical_assessment_denies_if_evaluator_login_identity_disappears_inside_transaction(): void
     {
         $fixture = $this->seedTechnicalAssessmentBidAndOwnerCommittee();
@@ -1125,17 +1174,34 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         // Guards against authorization that accepts an exact-Tender grant but ignores Owner role and committee membership.
         Passport::actingAs($rivalUser);
         $teamCvResponse = $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$fixture['bid'].'/team-members/'.$fixture['memberId'].'/cv')
-            ->assertNotFound()->assertJsonPath('error.code', 'TEAM_CV_NOT_FOUND');
+            ->assertNotFound();
+        $this->assertTenderErrorEnvelope($teamCvResponse, 'TENDER_NOT_FOUND', 'Tender or requested evidence is unavailable.', false);
         self::assertNull($teamCvResponse->headers->get('Content-Disposition'));
         self::assertStringNotContainsString($fixture['cvBytes'], (string) $teamCvResponse->getContent());
         $technicalResponse = $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$fixture['bid'].'/technical-document')
-            ->assertNotFound()->assertJsonPath('error.code', 'TECHNICAL_BID_NOT_FOUND');
+            ->assertNotFound();
+        $this->assertTenderErrorEnvelope($technicalResponse, 'TENDER_NOT_FOUND', 'Tender or requested evidence is unavailable.', false);
         self::assertNull($technicalResponse->headers->get('Content-Disposition'));
         self::assertStringNotContainsString($fixture['technicalBytes'], (string) $technicalResponse->getContent());
+        $ownEvidenceResponse = $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/my/evidence/'.$fixture['technical'].'/download')
+            ->assertNotFound();
+        $this->assertTenderErrorEnvelope($ownEvidenceResponse, 'TENDER_NOT_FOUND', 'Tender or requested evidence is unavailable.', false);
+        self::assertNull($ownEvidenceResponse->headers->get('Content-Disposition'));
+        self::assertStringNotContainsString($fixture['technicalBytes'], (string) $ownEvidenceResponse->getContent());
 
         foreach (['tender.bid-team-cv.download.started', 'tender.bid-team-cv.download.completed', 'tender.technical-bid.download.started', 'tender.technical-bid.download.completed'] as $action) {
             $this->assertDatabaseMissing('tender_package_audits', ['action' => $action, 'tender_package_id' => self::TENDER]);
         }
+    }
+
+    private function assertTenderErrorEnvelope(TestResponse $response, string $code, string $message, bool $retryable): void
+    {
+        self::assertEqualsCanonicalizing(['error', 'meta'], array_keys($response->json()));
+        self::assertEqualsCanonicalizing(['code', 'message', 'retryable'], array_keys($response->json('error')));
+        $response->assertJsonPath('error.code', $code)
+            ->assertJsonPath('error.message', $message)
+            ->assertJsonPath('error.retryable', $retryable)
+            ->assertJsonStructure(['meta' => ['correlation_id', 'data_as_of']]);
     }
 
     public function test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope(): void
@@ -2339,6 +2405,28 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         return $fileVersionId;
     }
 
+    private function installUnstatableTenderObjectStore(): void
+    {
+        if (! in_array('unstatable-tender-private-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-tender-private-evidence', UnstatableTenderPrivateEvidenceStream::class);
+        }
+
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-tender-private-evidence://private', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+    }
+
     private function uploadBidTeamCv(string $memberId, string $commandId): string
     {
         $bytes = 'Synthetic CV evidence.';
@@ -2360,5 +2448,54 @@ final class TenderIssuedDocumentsReadTest extends TestCase
     private function fileVersion(string $id, string $company, ?string $kind, string $project, string $recordId, ?string $tender): void
     {
         DB::table('controlled_file_versions')->insert(['id' => 'file:'.$id, 'file_version_id' => $id, 'file_id' => (string) Str::uuid(), 'filename' => 'synthetic.pdf', 'media_type' => 'application/pdf', 'uploader_actor_id' => $company === self::OWNER ? self::OWNER_ACCOUNT : self::CONTRACTOR_ACCOUNT, 'uploader_company_id' => $company, 'server_recorded_at' => now(), 'object_version_id' => 'object:'.$id, 'checksum_sha256' => hash('sha256', $id), 'project_id' => $project, 'scope_company_id' => $tender === null && $company === self::OWNER ? null : $company, 'scope_contract_id' => null, 'scope_tender_id' => $tender, 'owning_record_type' => $kind === null ? 'design-drawing-revision' : 'tender.prequalification-evidence', 'owning_record_id' => $recordId, 'owning_business_version' => 1, 'lifecycle' => 'original', 'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null, 'evidence_kind' => $kind, 'expires_at' => now()->addYear()->toDateString(), 'created_at' => now()]);
+    }
+}
+
+final class UnstatableTenderPrivateEvidenceStream
+{
+    public mixed $context;
+
+    public static int $closeCount = 0;
+
+    private int $position = 0;
+
+    private string $bytes = 'private unstatable Tender evidence bytes';
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_read(int $count): string
+    {
+        $chunk = substr($this->bytes, $this->position, $count);
+        $this->position += strlen($chunk);
+
+        return $chunk;
+    }
+
+    public function stream_eof(): bool
+    {
+        return $this->position >= strlen($this->bytes);
+    }
+
+    public function stream_tell(): int
+    {
+        return $this->position;
+    }
+
+    public function stream_stat(): array|false
+    {
+        return false;
+    }
+
+    public function url_stat(string $path, int $flags): array|false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }

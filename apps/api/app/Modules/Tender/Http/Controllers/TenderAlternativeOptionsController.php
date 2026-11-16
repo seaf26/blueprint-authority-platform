@@ -8,6 +8,7 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Tender\Services\TenderAlternativeOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Http\UploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -146,7 +147,7 @@ final class TenderAlternativeOptionsController extends Controller
         $headRequest = $request->isMethod('HEAD');
         $result = $options->download($user, $tenderId, $bidId, $alternativeId, $fileVersionId, $headRequest);
         if ($result['status'] === 'unavailable') {
-            return $this->error('EVIDENCE_UNAVAILABLE', 503);
+            return $this->sourceUnavailable();
         }
         if ($result['status'] !== 'ready') {
             return $this->error('EVIDENCE_NOT_FOUND', 404);
@@ -157,7 +158,7 @@ final class TenderAlternativeOptionsController extends Controller
             if (is_resource($delivery['stream'])) {
                 fclose($delivery['stream']);
             }
-            return $this->error('EVIDENCE_UNAVAILABLE', 503);
+            return $this->sourceUnavailable();
         }
         $basename = basename(str_replace('\\', '/', $delivery['filename']));
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'alternative-evidence');
@@ -214,6 +215,14 @@ final class TenderAlternativeOptionsController extends Controller
 
     private function error(string $code, int $status): JsonResponse
     {
-        return response()->json(['error' => ['code' => $code, 'retryable' => $status === 409]], $status);
+        return response()->json(['error' => ['code' => $code, 'retryable' => in_array($status, [409, 503], true)]], $status);
+    }
+
+    private function sourceUnavailable(): JsonResponse
+    {
+        return response()->json([
+            'error' => ['code' => 'SOURCE_UNAVAILABLE', 'message' => 'Tender evidence is temporarily unavailable.', 'retryable' => true],
+            'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String()],
+        ], 503);
     }
 }

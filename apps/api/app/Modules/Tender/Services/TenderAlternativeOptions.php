@@ -7,6 +7,7 @@ use App\Modules\ControlledEvidence\DTOs\ScopedFileUpload;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\ControlledEvidence\Services\UploadScopedEvidenceFileVersion;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
@@ -266,7 +267,12 @@ final readonly class TenderAlternativeOptions
         $metadata = $this->versions->findOriginalVersionForExactTenderOwner($fileVersionId, (string) $alternative->project_id, (string) $alternative->company_id, $tenderId, 'tender.alternative', $alternativeId, 1, 'tender-alternative-technical');
         $file = $metadata === null ? null : $this->files->findOriginal($fileVersionId, (string) $alternative->project_id);
         $stream = $file === null ? false : $this->objects->open($file['object_version_id'], $file['checksum_sha256']);
-        if (! is_resource($stream)) {
+        $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($stream);
+        if (! is_resource($stream) || $expectedBytes === null) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
             return ['status' => 'unavailable'];
         }
         $context = ['project_id' => (string) $alternative->project_id, 'tender_package_id' => $tenderId, 'package_business_version' => (int) $package->business_version, 'actor_user_id' => $user->id, 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id];

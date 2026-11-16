@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -88,7 +89,12 @@ final readonly class DownloadTenderTechnicalBidDocument
         }
         $metadata = $this->files->findOriginal($fileId, $bid->project_id);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
-        if (! is_resource($stream)) {
+        $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($stream);
+        if (! is_resource($stream) || $expectedBytes === null) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
             return ['status' => 'unavailable'];
         }
         $context = ['actor' => $actor->id, 'company' => $actor->company_id, 'project' => $bid->project_id, 'bid' => $bidId, 'file' => $fileId, 'delivery' => (string) Str::uuid(), 'user' => $user->id, 'tender' => $tenderId];

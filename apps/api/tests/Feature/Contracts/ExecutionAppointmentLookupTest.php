@@ -6499,10 +6499,37 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertStringContainsString('no-store', (string) $rulesDownload->headers->get('Cache-Control'));
         self::assertSame(1, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'started')->count());
         self::assertSame(1, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'completed')->count());
+        $startedDownloadsBeforeUnstatable = DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'started')->count();
+        $completedDownloadsBeforeUnstatable = DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'completed')->count();
+        $this->installUnstatablePenaltyRulesObjectStore();
+        UnstatablePenaltyRulesSourceStream::$closeCount = 0;
+
+        $unavailableRulesResponse = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/'.$rulesFileVersionId.'/content')
+            ->assertStatus(503);
+        self::assertEqualsCanonicalizing(['error', 'meta'], array_keys($unavailableRulesResponse->json()));
+        self::assertEqualsCanonicalizing(['code', 'message', 'retryable'], array_keys($unavailableRulesResponse->json('error')));
+        $unavailableRulesResponse->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertJsonPath('error.message', 'Required source is unavailable.')
+            ->assertJsonPath('error.retryable', true)
+            ->assertJsonStructure(['error' => ['code', 'message', 'retryable'], 'meta' => ['correlation_id', 'data_as_of']])
+            ->assertDontSee($rulesBytes, false)
+            ->assertDontSee('Private unstatable penalty rules source', false)
+            ->assertDontSee('issued-penalty-rules.pdf', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+
+        self::assertSame(1, UnstatablePenaltyRulesSourceStream::$closeCount);
+        self::assertSame($startedDownloadsBeforeUnstatable, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'started')->count());
+        self::assertSame($completedDownloadsBeforeUnstatable, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'completed')->count());
         DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['tender_business_version' => 2]);
-        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/'.$rulesFileVersionId.'/content')->assertNotFound();
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/'.$rulesFileVersionId.'/content')
+            ->assertNotFound()->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertJsonPath('error.message', 'Required source is unavailable.')->assertJsonPath('error.retryable', false);
         DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['tender_business_version' => 1]);
-        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/96000000-0000-0000-0000-000000000299/content')->assertNotFound();
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/96000000-0000-0000-0000-000000000299/content')
+            ->assertNotFound()->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertJsonPath('error.message', 'Required source is unavailable.')->assertJsonPath('error.retryable', false);
         self::assertSame(1, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'started')->count());
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/95000000-0000-0000-0000-000000000091/content')
             ->assertNotFound();
@@ -8074,6 +8101,28 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'updated_at' => '2026-10-26 10:00:00',
         ]);
     }
+
+    private function installUnstatablePenaltyRulesObjectStore(): void
+    {
+        if (! in_array('unstatable-penalty-rules-source', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-penalty-rules-source', UnstatablePenaltyRulesSourceStream::class);
+        }
+
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-penalty-rules-source://private', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+    }
 }
 
 final class UnstatableSiteInspectionEvidenceStream
@@ -8088,6 +8137,55 @@ final class UnstatableSiteInspectionEvidenceStream
     }
 
     public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
+    }
+}
+
+final class UnstatablePenaltyRulesSourceStream
+{
+    public mixed $context;
+
+    public static int $closeCount = 0;
+
+    private int $position = 0;
+
+    private string $bytes = "%PDF-1.7\nPrivate unstatable penalty rules source\n";
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_read(int $count): string
+    {
+        $chunk = substr($this->bytes, $this->position, $count);
+        $this->position += strlen($chunk);
+
+        return $chunk;
+    }
+
+    public function stream_eof(): bool
+    {
+        return $this->position >= strlen($this->bytes);
+    }
+
+    public function stream_tell(): int
+    {
+        return $this->position;
+    }
+
+    public function stream_stat(): array|false
+    {
+        return false;
+    }
+
+    public function url_stat(string $path, int $flags): array|false
     {
         return false;
     }

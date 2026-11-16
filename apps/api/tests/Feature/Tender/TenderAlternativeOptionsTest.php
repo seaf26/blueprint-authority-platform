@@ -3,6 +3,8 @@
 namespace Tests\Feature\Tender;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -125,6 +127,67 @@ final class TenderAlternativeOptionsTest extends TestCase
             'command_id' => 'alternative-lifecycle-base-bid', 'command_fingerprint' => hash('sha256', 'alternative-lifecycle-base-bid'),
             'created_at' => now()->subMinutes(10), 'updated_at' => now()->subMinutes(10),
         ]);
+    }
+
+    public function test_unstatable_alternative_evidence_returns_retryable_unavailable_without_bytes_or_delivery_audit(): void
+    {
+        Passport::actingAs($this->contractor);
+        $alternativeId = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Synthetic alternative', 'rationale' => 'Synthetic technical evidence.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'unstatable-alternative-create'])->assertCreated()->json('data.alternative_id');
+        $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('unstatable-alternative.pdf', 'private unstatable alternative evidence bytes'),
+        ], ['Idempotency-Key' => 'unstatable-alternative-evidence'])->assertCreated();
+        $fileVersionId = (string) DB::table('tender_alternative_evidence')->where('alternative_id', $alternativeId)->value('file_version_id');
+
+        if (! in_array('unstatable-tender-alternative-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-tender-alternative-evidence', UnstatableTenderAlternativeEvidenceStream::class);
+        }
+        UnstatableTenderAlternativeEvidenceStream::$closeCount = 0;
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-tender-alternative-evidence://private', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+        $auditCount = DB::table('controlled_file_download_audits')->count();
+        $path = '/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence/'.$fileVersionId.'/content';
+
+        UnstatableTenderAlternativeEvidenceStream::$closeCount = 0;
+        $this->call('HEAD', $path)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertDontSee('private unstatable Tender alternative evidence bytes', false)
+            ->assertDontSee('unstatable-alternative.pdf', false)
+            ->assertHeaderMissing('Content-Disposition')->assertHeaderMissing('Content-Length')->assertHeaderMissing('X-Content-Type-Options');
+
+        self::assertSame(1, UnstatableTenderAlternativeEvidenceStream::$closeCount);
+        self::assertSame($auditCount, DB::table('controlled_file_download_audits')->count());
+        self::assertSame(0, DB::table('controlled_file_download_audits')->where('file_version_id', $fileVersionId)->where('event_type', 'started')->count());
+        self::assertSame(0, DB::table('controlled_file_download_audits')->where('file_version_id', $fileVersionId)->where('event_type', 'completed')->count());
+
+        UnstatableTenderAlternativeEvidenceStream::$closeCount = 0;
+        $this->get($path)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertJsonPath('error.message', 'Tender evidence is temporarily unavailable.')
+            ->assertJsonPath('error.retryable', true)
+            ->assertJsonStructure(['error' => ['code', 'message', 'retryable'], 'meta' => ['correlation_id', 'data_as_of']])
+            ->assertDontSee('private unstatable Tender alternative evidence bytes', false)
+            ->assertDontSee('unstatable-alternative.pdf', false)
+            ->assertHeaderMissing('Content-Disposition')->assertHeaderMissing('Content-Length')->assertHeaderMissing('X-Content-Type-Options');
+
+        self::assertSame(1, UnstatableTenderAlternativeEvidenceStream::$closeCount);
+        self::assertSame($auditCount, DB::table('controlled_file_download_audits')->count());
     }
 
     public function test_enabled_alternative_stays_separate_and_moves_through_consultant_committee_and_authority_review(): void
@@ -289,5 +352,54 @@ final class TenderAlternativeOptionsTest extends TestCase
             'effective_from' => now()->subMinute(), 'effective_until' => now()->addDays(3),
             'grantor_customer_account_id' => self::PROCUREMENT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
+    }
+}
+
+final class UnstatableTenderAlternativeEvidenceStream
+{
+    public mixed $context;
+
+    public static int $closeCount = 0;
+
+    private int $position = 0;
+
+    private string $bytes = 'private unstatable Tender alternative evidence bytes';
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_read(int $count): string
+    {
+        $chunk = substr($this->bytes, $this->position, $count);
+        $this->position += strlen($chunk);
+
+        return $chunk;
+    }
+
+    public function stream_eof(): bool
+    {
+        return $this->position >= strlen($this->bytes);
+    }
+
+    public function stream_tell(): int
+    {
+        return $this->position;
+    }
+
+    public function stream_stat(): array|false
+    {
+        return false;
+    }
+
+    public function url_stat(string $path, int $flags): array|false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }

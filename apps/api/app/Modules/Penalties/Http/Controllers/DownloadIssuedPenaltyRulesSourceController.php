@@ -27,10 +27,10 @@ final class DownloadIssuedPenaltyRulesSourceController extends Controller
 
         $result = $source->execute($user, $contractId, $fileVersionId);
         if ($result['status'] === 'unavailable') {
-            return $this->error('SOURCE_UNAVAILABLE', 'The issued penalty-rules source is temporarily unavailable.', 503, true);
+            return $this->error('SOURCE_UNAVAILABLE', 'Required source is unavailable.', 503, true);
         }
         if ($result['status'] !== 'ready') {
-            return $this->error('CONTRACT_NOT_FOUND', 'The issued penalty-rules source is unavailable.', 404, false);
+            return $this->error('SOURCE_UNAVAILABLE', 'Required source is unavailable.', 404, false);
         }
 
         $delivery = $result['delivery'];

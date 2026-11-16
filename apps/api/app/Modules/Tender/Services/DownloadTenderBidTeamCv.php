@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -77,7 +78,12 @@ final readonly class DownloadTenderBidTeamCv
         }
         $metadata = $this->files->findOriginal($member->cv_file_version_id, $package->project_id);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
-        if (! is_resource($stream)) {
+        $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($stream);
+        if (! is_resource($stream) || $expectedBytes === null) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
             return ['status' => 'unavailable'];
         }
         $deliveryId = (string) Str::uuid();

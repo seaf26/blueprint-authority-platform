@@ -8,6 +8,7 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Tender\Services\DownloadTenderTechnicalBidDocument;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class DownloadTenderTechnicalBidDocumentController extends Controller
@@ -16,14 +17,14 @@ final class DownloadTenderTechnicalBidDocumentController extends Controller
     {
         $user = $request->user();
         if (! $user instanceof User) {
-            return response()->json(['error' => ['code' => 'UNAUTHENTICATED']], 401);
+            return $this->error('UNAUTHENTICATED', 'Authentication is required.', 401, false);
         }
         $result = $download->execute($user, $tenderId, $bidId);
         if ($result['status'] === 'unavailable') {
-            return response()->json(['error' => ['code' => 'EVIDENCE_UNAVAILABLE']], 503);
+            return $this->sourceUnavailable();
         }
         if ($result['status'] !== 'ready') {
-            return response()->json(['error' => ['code' => 'TECHNICAL_BID_NOT_FOUND']], 404);
+            return $this->error('TENDER_NOT_FOUND', 'Tender or requested evidence is unavailable.', 404, false);
         }
         $delivery = $result['delivery'];
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery['stream']);
@@ -32,7 +33,7 @@ final class DownloadTenderTechnicalBidDocumentController extends Controller
                 fclose($delivery['stream']);
             }
 
-            return response()->json(['error' => ['code' => 'EVIDENCE_UNAVAILABLE']], 503);
+            return $this->sourceUnavailable();
         }
         $basename = basename(str_replace('\\', '/', $delivery['filename']));
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'technical-bid');
@@ -61,5 +62,18 @@ final class DownloadTenderTechnicalBidDocumentController extends Controller
                 }
             }
         }, $filename === '' ? 'technical-bid' : mb_substr($filename, 0, 180), ['Content-Type' => 'application/octet-stream', 'Content-Length' => (string) $expectedBytes, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache']);
+    }
+
+    private function sourceUnavailable(): JsonResponse
+    {
+        return $this->error('SOURCE_UNAVAILABLE', 'Tender evidence is temporarily unavailable.', 503, true);
+    }
+
+    private function error(string $code, string $message, int $status, bool $retryable): JsonResponse
+    {
+        return response()->json([
+            'error' => ['code' => $code, 'message' => $message, 'retryable' => $retryable],
+            'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String()],
+        ], $status);
     }
 }
