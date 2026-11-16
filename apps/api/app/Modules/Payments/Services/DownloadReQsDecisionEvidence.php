@@ -7,6 +7,7 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use Illuminate\Support\Str;
@@ -103,6 +104,11 @@ final readonly class DownloadReQsDecisionEvidence
             ? $this->objects->open($objectVersionId, $checksum)
             : false;
         if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
+        if (PrivateEvidenceStreamCompletion::expectedBytes($stream) === null) {
+            fclose($stream);
+
             return ['status' => 'unavailable'];
         }
 

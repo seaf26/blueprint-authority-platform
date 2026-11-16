@@ -1497,6 +1497,81 @@ final class CertifyIpcQuantityTest extends TestCase
         ])->count());
     }
 
+    public function test_re_and_owner_qs_decision_evidence_do_not_audit_an_unstatable_stream(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+
+        Passport::actingAs($context['qsUser']);
+        $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('decision-evidence.pdf', 'Synthetic IPC decision evidence.'),
+        ], ['Idempotency-Key' => 'decision-evidence-unstatable-upload-001'])
+            ->assertCreated()
+            ->json('data.fileVersionId');
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+            'lineDecisions' => [[
+                'claimLineId' => $lineId,
+                'certifiedQuantity' => '9.000000000',
+                'evidenceFileVersionIds' => [$fileVersionId],
+            ]],
+        ], ['Idempotency-Key' => 'decision-evidence-unstatable-qs-decision-001'])->assertCreated();
+
+        if (! in_array('unstatable-payment-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-payment-evidence', UnstatablePaymentEvidenceStream::class);
+        }
+        UnstatablePaymentEvidenceStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-payment-evidence://decision', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+            }
+        });
+
+        $rePath = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/evidence/'.$fileVersionId;
+        Passport::actingAs($context['reUser']);
+        $reUnavailable = $this->get($rePath)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee('Synthetic IPC decision evidence.', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length');
+        self::assertNotSame('application/octet-stream', $reUnavailable->headers->get('Content-Type'));
+        self::assertSame(1, UnstatablePaymentEvidenceStream::$closeCount);
+
+        $this->postJson($this->reCommandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+        ], ['Idempotency-Key' => 'decision-evidence-unstatable-re-certification-001'])->assertCreated();
+
+        $ownerPath = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/owner-queue/'.$context['claimId'].'/lines/'.$lineId.'/evidence/'.$fileVersionId;
+        Passport::actingAs($context['ownerUser']);
+        $ownerUnavailable = $this->get($ownerPath)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee('Synthetic IPC decision evidence.', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length');
+        self::assertNotSame('application/octet-stream', $ownerUnavailable->headers->get('Content-Type'));
+        self::assertSame(2, UnstatablePaymentEvidenceStream::$closeCount);
+        self::assertSame(0, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.qs-evidence.download.started',
+            'payments.ipc.qs-evidence.download.completed',
+        ])->count());
+    }
+
     public function test_owner_can_preview_only_exact_qs_evidence_for_a_pending_claim_and_revocation_hides_it(): void
     {
         Storage::fake('local');
