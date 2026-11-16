@@ -628,13 +628,14 @@ final class SiteRfiTest extends TestCase
         $now = now();
         for ($index = 1; $index <= 151; $index++) {
             $discipline = $index <= 100 ? 'Electrical' : 'Structural';
+            $issuedAt = $index <= 100 ? $now->copy()->subSeconds($index) : $now->copy()->subSeconds(101);
             DB::table('site_manual_ncrs')->insert([
                 'id' => sprintf('81000000-0000-0001-0000-%012d', $index), 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
                 'contract_business_version' => 1, 'discipline' => $discipline, 'location' => 'Grid '.$index,
                 'description' => $discipline.' pagination fixture '.$index, 'severity' => 'major', 'required_corrective_action' => 'Synthetic repair.',
                 'deadline_at' => $now->copy()->addDay(), 'evidence_refs' => '[]', 'origin' => 'manual', 'state' => 'open',
                 'issued_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'issuer_company_id' => self::CONSULTANT_COMPANY_ID,
-                'issued_at' => $now->copy()->subSeconds($index), 'business_version' => 1, 'created_at' => $now, 'updated_at' => $now,
+                'issued_at' => $issuedAt, 'business_version' => 1, 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
 
@@ -642,6 +643,8 @@ final class SiteRfiTest extends TestCase
         $first = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')->assertOk()
             ->assertJsonCount(50, 'data.items')
             ->assertJsonPath('data.items.0.discipline', 'Structural')
+            ->assertJsonPath('data.items.0.ref.recordId', '81000000-0000-0001-0000-000000000101')
+            ->assertJsonPath('data.items.49.ref.recordId', '81000000-0000-0001-0000-000000000150')
             ->assertJsonMissing(['discipline' => 'Electrical']);
         $cursor = $first->json('data.nextCursor');
         self::assertIsString($cursor);
@@ -651,8 +654,28 @@ final class SiteRfiTest extends TestCase
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs?cursor='.urlencode($cursor))->assertOk()
             ->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.discipline', 'Structural')
+            ->assertJsonPath('data.items.0.ref.recordId', '81000000-0000-0001-0000-000000000151')
             ->assertJsonPath('data.nextCursor', null);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs?cursor=not-a-valid-cursor')->assertBadRequest();
+
+        $tamperedCursor = ($cursor[0] === 'a' ? 'b' : 'a').substr($cursor, 1);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs?cursor='.urlencode($tamperedCursor))->assertBadRequest();
+
+        $otherUser = User::factory()->create();
+        $otherAccountId = '74000000-0000-0000-0000-000000000081';
+        CustomerAccount::query()->create(['id' => $otherAccountId, 'company_id' => self::CONTRACTOR_COMPANY_ID, 'label' => 'Synthetic second Contractor reader', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $otherAccountId, 'user_id' => $otherUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '80000000-0000-0000-0000-000000000081', 'customer_account_id' => $otherAccountId,
+            'company_id' => self::CONTRACTOR_COMPANY_ID, 'role_id' => 'contractor-site-manager', 'permission_ids' => ['site.ncr.read'],
+            'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $otherAccountId, 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($otherUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs?cursor='.urlencode($cursor))->assertBadRequest();
     }
 
     public function test_ncr_deadline_change_rechecks_login_identity_before_loading_or_mutating_the_source(): void

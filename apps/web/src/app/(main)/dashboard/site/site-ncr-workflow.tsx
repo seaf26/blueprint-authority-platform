@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
@@ -95,6 +95,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<Ncr[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const seenCursors = useRef<Set<string>>(new Set());
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -127,6 +128,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         if (!response.ok || !Array.isArray(body?.items) || (body.nextCursor !== null && typeof body.nextCursor !== "string")) return setState("unavailable");
         setItems(body.items);
         setNextCursor(body.nextCursor ?? null);
+        seenCursors.current = new Set(body.nextCursor ? [body.nextCursor] : []);
         setState("ready");
       } catch {
         if (!alive || alive()) setState("unavailable");
@@ -148,9 +150,19 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         setMessage(copy.history.loadMoreFailed);
         return;
       }
+      if (body.nextCursor && seenCursors.current.has(body.nextCursor)) {
+        setNextCursor(null);
+        setMessage(copy.history.loadMoreFailed);
+        return;
+      }
+      if (body.nextCursor) seenCursors.current.add(body.nextCursor);
       setItems((current) => {
         const existing = new Set(current.map((item) => item.ref.recordId));
-        return [...current, ...body.items.filter((item) => !existing.has(item.ref.recordId))];
+        return [...current, ...body.items.filter((item) => {
+          if (existing.has(item.ref.recordId)) return false;
+          existing.add(item.ref.recordId);
+          return true;
+        })];
       });
       setNextCursor(body.nextCursor ?? null);
     } catch {

@@ -29,6 +29,8 @@ test("Site NCR workflow uses localized form, history, response, and decision cop
   assert.match(source, /copy\.history\.empty/);
   assert.match(source, /const \[nextCursor, setNextCursor\] = useState<string \| null>\(null\)/);
   assert.match(source, /new URLSearchParams\(\{ cursor: nextCursor \}\)/);
+  assert.match(source, /seenCursors\.current\.has\(body\.nextCursor\)/);
+  assert.match(source, /existing\.add\(item\.ref\.recordId\)/);
   assert.match(source, /setItems\(\(current\) =>/);
   assert.match(source, /copy\.history\.loadMore/);
   assert.match(source, /copy\.history\.loadingMore/);
