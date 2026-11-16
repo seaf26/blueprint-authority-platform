@@ -1272,6 +1272,103 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
     }
 
+    public function test_re_qs_evidence_stream_requires_the_current_evidence_company_after_queue_authorization(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+
+        Passport::actingAs($context['qsUser']);
+        $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('qs-reduction.pdf', 'Synthetic QS queue evidence.'),
+        ], ['Idempotency-Key' => 'b3100000-0000-0000-0000-000000000001'])
+            ->assertCreated()
+            ->json('data.fileVersionId');
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '8.000000000',
+            'reductionReason' => 'Measured quantity is eight.',
+            'lineDecisions' => [[
+                'claimLineId' => $lineId,
+                'certifiedQuantity' => '8.000000000',
+                'reductionReason' => 'Measured quantity is eight.',
+                'evidenceFileVersionIds' => [$fileVersionId],
+            ]],
+        ], ['Idempotency-Key' => 'b3100000-0000-0000-0000-000000000002'])->assertCreated();
+
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/evidence/'.$fileVersionId;
+        Passport::actingAs($context['reUser']);
+        $allowed = $this->get($path)
+            ->assertOk()
+            ->assertStreamed()
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('Content-Length', (string) strlen('Synthetic QS queue evidence.'))
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+        self::assertSame('Synthetic QS queue evidence.', $allowed->streamedContent());
+        self::assertSame(2, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.qs-evidence.download.started',
+            'payments.ipc.qs-evidence.download.completed',
+        ])->count());
+
+        $rivalCompanyId = 'a1000000-0000-0000-0000-000000000004';
+        $rivalAccountId = 'a5000000-0000-0000-0000-000000000007';
+        $rivalUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic rival consultant', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic rival RE account', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        $this->seedCompanyOperationalSubscription($rivalCompanyId, $rivalAccountId);
+        DB::table('execution_appointments')->insert([
+            'id' => 'a8000000-0000-0000-0000-000000000007',
+            'project_id' => $context['projectId'],
+            'contract_id' => $context['contractId'],
+            'company_id' => $rivalCompanyId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'b1100000-0000-0000-0000-000000000001',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['payments.ipc.re-certify'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['qs-certified']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $context['ownerAccountId'],
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($rivalUser);
+        $denied = $this->get($path)->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_QS_EVIDENCE_NOT_FOUND');
+        self::assertFalse($denied->headers->has('Content-Disposition'));
+        self::assertFalse($denied->headers->has('Content-Length'));
+        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
+        self::assertStringNotContainsString('Synthetic QS queue evidence.', $denied->getContent());
+        self::assertStringNotContainsString('qs-reduction.pdf', $denied->getContent());
+        self::assertStringNotContainsString($fileVersionId, $denied->getContent());
+        self::assertStringNotContainsString($context['claimId'], $denied->getContent());
+        self::assertSame(2, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.qs-evidence.download.started',
+            'payments.ipc.qs-evidence.download.completed',
+        ])->count());
+    }
+
     public function test_qs_evidence_upload_rejects_a_customer_account_switch_before_receipt_write(): void
     {
         Storage::fake('local');

@@ -35,7 +35,7 @@ final readonly class DownloadReQsDecisionEvidence
             return ['status' => 'inaccessible'];
         }
 
-        return $this->deliver($user, $account->id, $account->company_id, $contractId, $claimId, $lineId, $fileVersionId, $queue['items']);
+        return $this->deliver($user, $account->id, $account->company_id, $account->company_id, $contractId, $claimId, $lineId, $fileVersionId, $queue['items']);
     }
 
     /** @return array{status:string,delivery?:ReQsEvidenceDelivery} */
@@ -49,13 +49,13 @@ final readonly class DownloadReQsDecisionEvidence
             return ['status' => 'inaccessible'];
         }
 
-        return $this->deliver($user, $account->id, $account->company_id, $contractId, $claimId, $lineId, $fileVersionId, $queue['items']);
+        return $this->deliver($user, $account->id, $account->company_id, null, $contractId, $claimId, $lineId, $fileVersionId, $queue['items']);
     }
 
     /** @param list<array<string,mixed>> $items
      * @return array{status:string,delivery?:ReQsEvidenceDelivery}
      */
-    private function deliver(User $user, string $actorId, string $companyId, string $contractId, string $claimId, string $lineId, string $fileVersionId, array $items): array
+    private function deliver(User $user, string $actorId, string $companyId, ?string $requiredEvidenceCompanyId, string $contractId, string $claimId, string $lineId, string $fileVersionId, array $items): array
     {
         $claim = null;
         $line = null;
@@ -90,6 +90,10 @@ final readonly class DownloadReQsDecisionEvidence
             (int) $claim['businessVersion'],
         );
         if (! $metadata instanceof FileVersionMetadata || $metadata->evidenceKind !== 'ipc-qs-decision') {
+            return ['status' => 'inaccessible'];
+        }
+        if ($requiredEvidenceCompanyId !== null && ($metadata->uploaderCompanyId !== $requiredEvidenceCompanyId
+            || ($metadata->evidenceRef['scope']['companyId'] ?? null) !== $requiredEvidenceCompanyId)) {
             return ['status' => 'inaccessible'];
         }
 
