@@ -1364,6 +1364,10 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.completed')->where('record_id', $drawingId)->count());
         self::assertSame(1, $objectStore->openCalls);
+        $this->assertUnstatableSiteStreamUnavailable(
+            $sourcePath, $drawingId, 'site.drawing.submission.preview.started', 'site.drawing.submission.preview.completed',
+            'EVIDENCE_UNAVAILABLE', $sourceBytes, 'column-reinforcement-shop-drawing.pdf',
+        );
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId.'/source/88000000-0000-0000-0000-000000000999/content')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
         Passport::actingAs($contractorUser);
@@ -1633,6 +1637,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame($expectedBytes, $download->streamedContent());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.correction-evidence.download.started')->where('record_id', $correctionId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.correction-evidence.download.completed')->where('record_id', $correctionId)->count());
+        $this->assertUnstatableSiteStreamUnavailable(
+            '/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$parentId.'/correction-follow-ups/'.$correctionId.'/evidence/'.$fileVersionId,
+            $correctionId, 'site.ir.correction-evidence.download.started', 'site.ir.correction-evidence.download.completed',
+            'EVIDENCE_UNAVAILABLE', $expectedBytes, 'corrected-work.jpg',
+        );
 
         $rivalCompanyId = '65000000-0000-0000-0000-000000000075';
         $rivalAccountId = '65000000-0000-0000-0000-000000000076';
@@ -2992,6 +3001,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertNotSame('', $gradeDEvidenceBytes);
         self::assertSame((string) strlen($gradeDEvidenceBytes), $downloadedGradeDEvidence->headers->get('Content-Length'));
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.completed')->where('record_id', $ncrId)->count());
+        $this->assertUnstatableSiteStreamUnavailable(
+            '/api/v1/contracts/'.self::CONTRACT_ID.'/site/grade-d-ncrs/'.$ncrId.'/responses/'.$responseId.'/evidence/'.$fileVersionId,
+            $ncrId, 'site.grade-d-ncr.evidence.download.started', 'site.grade-d-ncr.evidence.download.completed',
+            'EVIDENCE_UNAVAILABLE', $gradeDEvidenceBytes, 'repair-proof.jpg',
+        );
 
         $rivalCompanyId = '65000000-0000-0000-0000-000000000076';
         $rivalAccountId = '65000000-0000-0000-0000-000000000077';
@@ -5756,6 +5770,12 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertHeader('Content-Length', (string) strlen($drawingPreviewBytes))
             ->assertStreamedContent($drawingPreviewBytes);
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.started')->where('record_id', $thirdReviewId)->count());
+        $this->assertUnstatableSiteStreamUnavailable(
+            '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/evidence/88000000-0000-0000-0000-000000000223/content',
+            $thirdReviewId, 'site.drawing.evidence.preview.started', 'site.drawing.evidence.preview.completed',
+            'EVIDENCE_UNAVAILABLE', $drawingPreviewBytes, 'column-reinforcement-shop-drawing.pdf',
+        );
+        $this->app->instance(PrivateEvidenceObjectStore::class, $drawingObjectStore);
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$review->id.'/evidence/88000000-0000-0000-0000-000000000223/content')
             ->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.started')->where('record_id', $thirdReviewId)->count());
@@ -5871,6 +5891,10 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertStreamedContent($drawingPreviewBytes);
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.started')->where('record_id', $disputeId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.completed')->where('record_id', $disputeId)->count());
+        $this->assertUnstatableSiteStreamUnavailable(
+            $disputeEvidencePath, $disputeId, 'site.drawing.dispute-evidence.preview.started', 'site.drawing.dispute-evidence.preview.completed',
+            'EVIDENCE_UNAVAILABLE', $drawingPreviewBytes, 'column-reinforcement-shop-drawing.pdf',
+        );
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000999/content')->assertNotFound();
         $this->get('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000223/content')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.started')->where('record_id', $disputeId)->count());
@@ -7054,6 +7078,42 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'role_id' => 'execution-site-engineer', 'permission_ids' => ['contract.read', 'site.ir.claim'],
             'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ]);
+    }
+
+    private function assertUnstatableSiteStreamUnavailable(string $path, string $recordId, string $startedAction, string $completedAction, string $errorCode, string $privateBytes, string $privateFilename): void
+    {
+        if (! in_array('unstatable-site-inspection-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-inspection-evidence', UnstatableSiteInspectionEvidenceStream::class);
+        }
+        UnstatableSiteInspectionEvidenceStream::$closeCount = 0;
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-inspection-evidence://site-private-file', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+        $startedBefore = DB::table('site_audits')->where('record_id', $recordId)->where('action', $startedAction)->count();
+        $completedBefore = DB::table('site_audits')->where('record_id', $recordId)->where('action', $completedAction)->count();
+
+        $response = $this->get($path);
+
+        $response->assertStatus(503)->assertJsonPath('error.code', $errorCode)->assertJsonPath('error.retryable', true)
+            ->assertDontSee($privateBytes, false)
+            ->assertDontSee($privateFilename, false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteInspectionEvidenceStream::$closeCount);
+        self::assertSame($startedBefore, DB::table('site_audits')->where('record_id', $recordId)->where('action', $startedAction)->count());
+        self::assertSame($completedBefore, DB::table('site_audits')->where('record_id', $recordId)->where('action', $completedAction)->count());
     }
 
     /** @return array<string,mixed> */

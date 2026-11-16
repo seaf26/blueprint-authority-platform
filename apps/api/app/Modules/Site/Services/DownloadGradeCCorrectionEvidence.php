@@ -7,6 +7,7 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use Illuminate\Support\Str;
@@ -67,6 +68,11 @@ final readonly class DownloadGradeCCorrectionEvidence
         $metadata = $this->privateFiles->findOriginal($fileVersionId, $contract->projectId);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
         if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
+        if (PrivateEvidenceStreamCompletion::expectedBytes($stream) === null) {
+            fclose($stream);
+
             return ['status' => 'unavailable'];
         }
 

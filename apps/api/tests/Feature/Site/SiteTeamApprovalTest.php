@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -211,6 +212,7 @@ final class SiteTeamApprovalTest extends TestCase
             ->assertHeader('Content-Length', (string) strlen('Synthetic Site CV bytes.'));
         self::assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertDatabaseHas('site_audits', ['action' => 'site.team.cv.download.started', 'record_id' => $changeId]);
+        $this->assertUnstatableTeamCvUnavailable($changeId);
 
         Passport::actingAs($this->contractor);
         $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')->assertNotFound();
@@ -572,6 +574,42 @@ final class SiteTeamApprovalTest extends TestCase
         return ['member_id' => self::MEMBER, 'team_version' => 1, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager', 'cv_file_version_id' => $this->cv, 'cv_version' => 1, 'change_type' => 'addition', 'replaces_member_id' => null, 'reason' => 'Synthetic post-award staffing addition.'];
     }
 
+    private function assertUnstatableTeamCvUnavailable(string $changeId): void
+    {
+        if (! in_array('unstatable-site-team-cv', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-team-cv', UnstatableSiteTeamCvStream::class);
+        }
+        UnstatableSiteTeamCvStream::$closeCount = 0;
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-team-cv://cv', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+        $startedBefore = DB::table('site_audits')->where('record_id', $changeId)->where('action', 'site.team.cv.download.started')->count();
+        $completedBefore = DB::table('site_audits')->where('record_id', $changeId)->where('action', 'site.team.cv.download.completed')->count();
+
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv');
+
+        $response->assertStatus(503)->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')->assertJsonPath('error.retryable', true)
+            ->assertDontSee('Synthetic Site CV bytes.', false)
+            ->assertDontSee('synthetic-cv.pdf', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteTeamCvStream::$closeCount);
+        self::assertSame($startedBefore, DB::table('site_audits')->where('record_id', $changeId)->where('action', 'site.team.cv.download.started')->count());
+        self::assertSame($completedBefore, DB::table('site_audits')->where('record_id', $changeId)->where('action', 'site.team.cv.download.completed')->count());
+    }
+
     private function uploadCv(string $memberId = self::MEMBER): string
     {
         $commandId = $memberId === self::MEMBER ? 'site-team-cv-upload-001' : $memberId;
@@ -680,5 +718,27 @@ final class SiteTeamApprovalTest extends TestCase
                 'updated_at' => now(),
             ]);
         }
+    }
+}
+
+final class UnstatableSiteTeamCvStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }

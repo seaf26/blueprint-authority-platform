@@ -3,12 +3,15 @@
 namespace Tests\Feature\Contracts;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -180,6 +183,7 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         self::assertStringContainsString('private', (string) $download->headers->get('Cache-Control'));
         self::assertStringContainsString('no-store', (string) $download->headers->get('Cache-Control'));
         self::assertSame($bytes, $download->streamedContent());
+        $this->assertUnstatableFieldDrawingUnavailable($path, $drawingId, $bytes, 'S-109-approved.pdf');
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/55000000-0000-0000-0000-000000000099/content')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.field-drawing.download.completed')->where('record_id', $drawingId)->count());
@@ -516,6 +520,44 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         ]);
     }
 
+    private function assertUnstatableFieldDrawingUnavailable(string $path, string $drawingId, string $privateBytes, string $privateFilename): void
+    {
+        $originalObjectStore = app(PrivateEvidenceObjectStore::class);
+        if (! in_array('unstatable-site-field-drawing', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-field-drawing', UnstatableSiteFieldDrawingStream::class);
+        }
+        UnstatableSiteFieldDrawingStream::$closeCount = 0;
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-field-drawing://drawing', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+        $startedBefore = DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.field-drawing.download.started')->count();
+        $completedBefore = DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.field-drawing.download.completed')->count();
+
+        $response = $this->get($path);
+
+        $response->assertStatus(503)->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')->assertJsonPath('error.retryable', true)
+            ->assertDontSee($privateBytes, false)
+            ->assertDontSee($privateFilename, false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteFieldDrawingStream::$closeCount);
+        self::assertSame($startedBefore, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.field-drawing.download.started')->count());
+        self::assertSame($completedBefore, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.field-drawing.download.completed')->count());
+        $this->app->instance(PrivateEvidenceObjectStore::class, $originalObjectStore);
+    }
+
     private function seedCurrentDesignSource(string $drawingId, string $revisionId, string $fileVersionId, int $businessVersion): void
     {
         DB::table('design_drawings')->insert([
@@ -602,5 +644,27 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+}
+
+final class UnstatableSiteFieldDrawingStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }
