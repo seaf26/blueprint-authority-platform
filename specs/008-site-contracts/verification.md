@@ -803,3 +803,8 @@ The notification writer's source version check also matches the persisted unsign
 - Access is bounded to Owner, awarded Contractor, or a current Consultant company with an effective appointment for the exact Contract. A regression source covers an appointed non-Consultant denial, expired Consultant appointment denial, exact cross-project Contract denial, and valid Consultant access; no shared grant or appointment semantics were changed.
 - Added an API regression source for current Owner/Contractor access, revocation, guessed IDs, exact bytes and audit counts; a BFF regression source; Site route inventory/OpenAPI entries; and spec 204. No tests, contract validators, lint/typecheck/build, database commands, or browser walkthrough were run. M-06/W-05 remain open pending bulk verification and role walkthrough.
 
+# E-05 daily report draft recovery coding checkpoint (2026-11-16)
+
+- Implemented current-author-only draft listing and read through the existing report service, bound to current CustomerAccount/company, awarded Contractor, Active/Available Contract, current Contract business version, and the exact-Contract Site Engineer `site.daily-report.submit` grant.
+- Owner/Consultant report reads now require issued state. Draft photo previews use `SiteEvidencePreview` to fetch through the existing exact-membership private stream and validate bounded same-origin response headers and detected format. Added EN/AR form restoration and deferred API/Web source regressions.
+- `git diff --check` passed. No tests, lint, typecheck, build, database, contract validation, or browser checks were run, as requested. Task remains open for coordinated bulk verification and independent review.

@@ -5887,6 +5887,24 @@ export function loadSiteDailyProgressReports(
     }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
 >;
+export function loadMyDailyProgressReportDrafts(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestMyDailyReportDrafts: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<
+  | {
+      status: "ready";
+      items: {
+        ref: { recordType: "daily-report"; recordId: string; businessVersion: number };
+        reportDate: string;
+        state: "draft";
+        projectId: string;
+      }[];
+    }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
 export function loadSiteNotifications(
   sessionHandle: string | null | undefined,
   dependencies: SiteMeetingDependencies & {

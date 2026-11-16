@@ -1767,10 +1767,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DailyProgressReportHistory' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/daily-report-drafts:
+    get:
+      operationId: listMyDailyProgressReportDrafts
+      summary: List only the current Contractor Site Engineer author's drafts in the exact active, available awarded Contract and current business version
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+      responses:
+        '200':
+          description: Draft summaries visible only to the exact current author with the current submit grant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyProgressReportDrafts' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/daily-reports/{dailyReportId}:
     get:
       operationId: getScopedDailyProgressReport
-      summary: Read one report version for its awarded Contractor company (issued reports only), current Owner, or appointed Execution Consultant grant
+      summary: Read an issued report for its authorized Owner, appointed Execution Consultant, or awarded Contractor; drafts are readable only by the exact current Site Engineer author under the current submit grant
       parameters:
         - name: dailyReportId
           in: path
@@ -1829,7 +1842,7 @@ paths:
   /contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}:
     get:
       operationId: downloadDailyProgressReportPhoto
-      summary: Stream one exact private photo attached to an authorized issued Site daily report
+      summary: Stream one exact private photo attached to an issued report or an author's currently authorized draft
       parameters:
         - $ref: '#/components/parameters/PathContractId'
         - name: reportId
@@ -3833,6 +3846,39 @@ components:
             projection_version: { type: integer, const: 1 }
             data_as_of: { type: string, format: date-time }
           additionalProperties: false
+      additionalProperties: false
+    DailyProgressReportDrafts:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/DailyProgressReportDraftSummary' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [projection_version, data_as_of]
+          properties:
+            projection_version: { type: integer, const: 1 }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    DailyProgressReportDraftSummary:
+      type: object
+      required: [ref, reportDate, state, projectId]
+      properties:
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: daily-report } }
+        reportDate: { type: string, format: date }
+        state: { const: draft }
+        projectId: { type: string, format: uuid }
       additionalProperties: false
     DailyProgressReportSummary:
       type: object

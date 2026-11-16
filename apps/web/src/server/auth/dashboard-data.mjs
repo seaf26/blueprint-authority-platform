@@ -10627,6 +10627,44 @@ export async function loadSiteDailyProgressReports(sessionHandle, dependencies, 
   }
 }
 
+export async function loadMyDailyProgressReportDrafts(sessionHandle, dependencies, contractId) {
+  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMyDailyReportDrafts(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = (await result.response.json())?.data?.items;
+    if (!Array.isArray(items)) return { status: "unavailable" };
+    const safeItems = items.map((item) => {
+      const ref = item?.ref;
+      if (
+        ref?.recordType !== "daily-report" ||
+        !UUID_PATTERN.test(ref.recordId ?? "") ||
+        !Number.isSafeInteger(ref.businessVersion) ||
+        ref.businessVersion < 1 ||
+        typeof item.reportDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(item.reportDate) ||
+        item.state !== "draft" ||
+        !UUID_PATTERN.test(item.projectId ?? "")
+      ) return null;
+      return {
+        ref: { recordType: "daily-report", recordId: ref.recordId, businessVersion: ref.businessVersion },
+        reportDate: item.reportDate,
+        state: "draft",
+        projectId: item.projectId,
+      };
+    });
+    return safeItems.every(Boolean) ? { status: "ready", items: safeItems } : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function loadSiteNotifications(sessionHandle, dependencies, contractId) {
   if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>

@@ -576,3 +576,9 @@
 - Extended `apps/web/scripts/preview-login.test.mjs` to assert the three actor/action pairings, exact Contract scope, and absence of NCR row inserts.
 - The existing preview Contract is deliberately locked and NCR commands require completed handover. Do not attempt mutations on it or seed a bypass; complete the E-04 browser journey only if a valid synthetic Active/Available Contract is available through the ordinary handover path. Keep the API lifecycle fixture in the bulk verification plan.
 - E-04 remains Review; no test, seed, browser walk, Notion update, or status change was performed.
+### E-05 daily progress report draft recovery (2026-11-16; local, bulk review open)
+
+- **Task brief:** [spec.md](../../specs/297-site-daily-report-draft-recovery/spec.md). Preserve `tmp/` and existing issued-report history; add current-author-only draft recovery under current Contract and Site Engineer submit authority.
+- **Implemented:** added a separate concealed draft list; extended exact report detail and existing protected private photo stream for the active exact author only. Owner/Consultant reads explicitly require issued state. The EN/AR report form can restore fields and saved photo FileVersion IDs and preview them through the existing private stream. OpenAPI and route inventory include the new list route. No schema, notification, outbox, or financial behavior was added.
+- **Deferred sources:** API `DailyProgressReportTest.php` and web `site-daily-report-routes.test.mjs` cover author, non-author/role, current-version, and form restoration boundaries; not run.
+- **Verification:** `git diff --check` passed. No tests, lint, typecheck, build, database, contract validation, or browser check was run. E-05 remains open for bulk verification and independent review.

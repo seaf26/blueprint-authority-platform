@@ -2527,6 +2527,11 @@ export const dashboardMessages = {
       title: "Daily progress report",
       description:
         "Record the current site day against this exact Contract. Lists may be left empty when there is nothing to report.",
+      draftsTitle: "Your saved drafts",
+      reopenDraft: "Reopen draft",
+      draftPhotographs: "Saved draft photographs",
+      draftPhotographPreview: "Saved daily report photograph preview",
+      replaceDraftPhotographConfirm: "Replace the saved draft photograph with this new file?",
       unsavedChanges: "Your daily report or correction has unsaved details or evidence.",
       leaveUnsavedConfirm: "Leave this page and discard the unsaved daily report or correction?",
       invalidScopeTitle: "Daily report unavailable",
@@ -2558,6 +2563,8 @@ export const dashboardMessages = {
         delays: "delays",
       },
       messages: {
+        draftRestored: "Draft restored. Review the saved details and photographs before issuing.",
+        draftUnavailable: "This draft is no longer available in the current Contract scope.",
         photoUploadFailed: "The photograph could not be saved. Keep this page open and retry with the same file.",
         submitSucceeded: "Daily report issued and retained as an immutable version.",
         incomplete: "Complete the required information: {missing}.",
@@ -6638,6 +6645,11 @@ export const dashboardMessages = {
       title: "تقرير التقدم اليومي",
       description:
         "سجّل يوم العمل الحالي في الموقع لهذا العقد تحديدًا. يمكن ترك القوائم فارغة عندما لا توجد بيانات للإبلاغ عنها.",
+      draftsTitle: "مسوداتك المحفوظة",
+      reopenDraft: "إعادة فتح المسودة",
+      draftPhotographs: "صور المسودة المحفوظة",
+      draftPhotographPreview: "معاينة صورة التقرير اليومي المحفوظة",
+      replaceDraftPhotographConfirm: "هل تريد استبدال صورة المسودة المحفوظة بهذا الملف الجديد؟",
       unsavedChanges: "لديك تفاصيل أو أدلة غير محفوظة في التقرير اليومي أو تصحيحه.",
       leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من التقرير اليومي أو التصحيح غير المحفوظ؟",
       invalidScopeTitle: "تقرير اليوم غير متاح",
@@ -6669,6 +6681,8 @@ export const dashboardMessages = {
         delays: "التأخيرات",
       },
       messages: {
+        draftRestored: "تمت استعادة المسودة. راجع التفاصيل والصور المحفوظة قبل الإصدار.",
+        draftUnavailable: "لم تعد هذه المسودة متاحة ضمن نطاق العقد الحالي.",
         photoUploadFailed: "تعذر حفظ الصورة. أبقِ هذه الصفحة مفتوحة وأعد المحاولة بالملف نفسه.",
         submitSucceeded: "تم إصدار التقرير اليومي والاحتفاظ به كإصدار غير قابل للتغيير.",
         incomplete: "أكمل البيانات المطلوبة: {missing}.",

@@ -17,6 +17,9 @@ interface SiteDailyReportRepository
     /** @return list<object> */
     public function reportsForContract(string $contractId): array;
 
+    /** @return list<object> */
+    public function draftsForContractAuthor(string $contractId, string $authorCustomerAccountId, string $authorCompanyId): array;
+
     /** @param array<string,mixed> $report */
     public function createReport(array $report): void;
 

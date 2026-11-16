@@ -14,14 +14,19 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
 
+import { SiteEvidencePreview } from "./site-evidence-preview";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const values = (value: string) =>
   value
     .split("\n")
     .map((item) => item.trim())
     .filter(Boolean);
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
 
 type Submission = { reportId: string; reportDate: string; submittedAt: string; businessVersion: number };
+type Draft = { ref: { recordId: string; businessVersion: number }; reportDate: string; projectId: string };
 
 function formatSubmittedAt(locale: DashboardLocale, timeZone: string) {
   return formatProjectDateTime(new Date().toISOString(), locale, timeZone);
@@ -31,6 +36,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const copy = dashboardMessages[locale].siteDailyProgressReport;
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [reportDate, setReportDate] = useState(initialReportDate);
   const [weather, setWeather] = useState("");
@@ -46,6 +52,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   const [submitCommandId, setSubmitCommandId] = useState("");
   const [photoFileVersionIds, setPhotoFileVersionIds] = useState<string[]>([]);
   const [history, setHistory] = useState<Submission[]>([]);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
   const [correctionReason, setCorrectionReason] = useState("");
   const [correctionPhoto, setCorrectionPhoto] = useState<File | null>(null);
   const [correctionReportId, setCorrectionReportId] = useState("");
@@ -60,6 +67,79 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   useEffect(() => {
     setReportDate(projectDateInputValue(timeZone));
   }, [timeZone]);
+
+  useEffect(() => {
+    if (!UUID.test(contractId)) return;
+    let active = true;
+    fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/drafts`, { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (active && result?.status === "ready" && Array.isArray(result.items)) setDrafts(result.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [contractId]);
+
+  async function reopenDraft(draft: Draft) {
+    if (busy || !UUID.test(draft.ref.recordId) || !UUID.test(draft.projectId)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const query = new URLSearchParams({ projectId: draft.projectId, contractId });
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(draft.ref.recordId)}?${query.toString()}`,
+        { cache: "no-store" },
+      );
+      const result = await response.json().catch(() => null);
+      const report = result?.report;
+      const content = report?.content;
+      if (
+        !response.ok ||
+        report?.state !== "draft" ||
+        report?.ref?.recordId !== draft.ref.recordId ||
+        typeof report.reportDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(report.reportDate) ||
+        !content ||
+        typeof content !== "object" ||
+        Array.isArray(content) ||
+        typeof content.weather !== "string" ||
+        (content.labourCount !== null && !Number.isSafeInteger(content.labourCount)) ||
+        ![
+          content.equipment,
+          content.completedActivities,
+          content.ongoingActivities,
+          content.issues,
+          content.delays,
+        ].every(isStringArray) ||
+        !Array.isArray(content.photoFileVersionIds) ||
+        !content.photoFileVersionIds.every((id: unknown) => typeof id === "string" && UUID.test(id))
+      ) {
+        setMessage(copy.messages.draftUnavailable);
+        return;
+      }
+      setReportId(draft.ref.recordId);
+      setReportDate(report.reportDate);
+      setWeather(typeof content.weather === "string" ? content.weather : "");
+      setLabourCount(content.labourCount === null ? "" : String(content.labourCount));
+      setEquipment(content.equipment.join("\n"));
+      setCompletedActivities(content.completedActivities.join("\n"));
+      setOngoingActivities(content.ongoingActivities.join("\n"));
+      setIssues(content.issues.join("\n"));
+      setDelays(content.delays.join("\n"));
+      setPhoto(null);
+      setPhotoFileVersionIds(content.photoFileVersionIds);
+      setUploadCommandId("");
+      setSubmitCommandId("");
+      navigation.markDirty("site-daily-report-draft");
+      setMessage(copy.messages.draftRestored);
+    } catch {
+      setMessage(copy.messages.draftUnavailable);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -252,6 +332,24 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
+      {drafts.length ? (
+        <div className="flex flex-col gap-2 px-6 pb-4" aria-label={copy.draftsTitle}>
+          <p className="font-medium">{copy.draftsTitle}</p>
+          {drafts.map((draft) => (
+            <div className="flex flex-wrap items-center gap-3" key={draft.ref.recordId}>
+              <span className="text-sm text-muted-foreground">{draft.reportDate}</span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || Boolean(history.length) || navigation.hasUnsavedChanges}
+                onClick={() => void reopenDraft(draft)}
+              >
+                {copy.reopenDraft}
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {navigation.hasUnsavedChanges ? (
         <p role="status" className="px-6 text-sm text-muted-foreground">
           {copy.unsavedChanges}
@@ -307,6 +405,26 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
             onChange={(event) => setCompletedActivities(event.target.value)}
           />
         </Label>
+        {photoFileVersionIds.length ? (
+          <div className="flex flex-wrap gap-3" aria-label={copy.draftPhotographs}>
+            {photoFileVersionIds.map((fileVersionId) => {
+              const photoUrl = `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(reportId)}/photos/${encodeURIComponent(fileVersionId)}`;
+              return (
+                <SiteEvidencePreview
+                  key={fileVersionId}
+                  href={photoUrl}
+                  label={copy.draftPhotographPreview}
+                  previewLabel={previewCopy.previewFile}
+                  closeLabel={previewCopy.closePreview}
+                  downloadLabel={previewCopy.openOrDownloadFile}
+                  loadingLabel={previewCopy.previewLoading}
+                  unsupportedLabel={previewCopy.previewUnsupported}
+                  failedLabel={previewCopy.previewFailed}
+                />
+              );
+            })}
+          </div>
+        ) : null}
         <Label>
           {copy.ongoingActivities}
           <Textarea
@@ -338,6 +456,10 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
             accept="image/jpeg,image/png,image/webp"
             disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => {
+              if (photoFileVersionIds.length && !window.confirm(copy.replaceDraftPhotographConfirm)) {
+                event.currentTarget.value = "";
+                return;
+              }
               setPhoto(event.target.files?.[0] ?? null);
               setUploadCommandId("");
               setPhotoFileVersionIds([]);

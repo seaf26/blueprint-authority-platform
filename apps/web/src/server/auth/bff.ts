@@ -155,6 +155,7 @@ import {
   loadSiteInspectionSubmissionOptions,
   loadSiteMeetingMinutes,
   loadSiteMeetingMinutesHistory,
+  loadMyDailyProgressReportDrafts,
   loadSiteNcrs,
   loadSiteNotifications as loadSiteNotificationsResult,
   loadSiteRfiHistory,
@@ -6079,6 +6080,25 @@ export async function siteDailyProgressReports(handle: string, contractId: strin
             headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
           },
         ),
+    },
+    contractId,
+  );
+}
+
+export async function myDailyProgressReportDrafts(handle: string, contractId: string) {
+  return loadMyDailyProgressReportDrafts(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMyDailyReportDrafts: (token: string, id: string) =>
+        fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/site/daily-report-drafts`, required("IDENTITY_API_BASE_URL")), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        }),
     },
     contractId,
   );

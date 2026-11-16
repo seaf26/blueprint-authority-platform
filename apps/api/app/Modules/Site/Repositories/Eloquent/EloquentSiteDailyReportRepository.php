@@ -45,6 +45,19 @@ final readonly class EloquentSiteDailyReportRepository implements SiteDailyRepor
             ->all();
     }
 
+    public function draftsForContractAuthor(string $contractId, string $authorCustomerAccountId, string $authorCompanyId): array
+    {
+        return DB::table('site_daily_reports')
+            ->where('contract_id', $contractId)
+            ->where('author_customer_account_id', $authorCustomerAccountId)
+            ->where('author_company_id', $authorCompanyId)
+            ->where('state', 'draft')
+            ->orderByDesc('report_date')
+            ->orderByDesc('created_at')
+            ->get()
+            ->all();
+    }
+
     public function createReport(array $report): void
     {
         DB::table('site_daily_reports')->insert($report);

@@ -108,10 +108,13 @@ final class DailyProgressReportTest extends TestCase
             'author_customer_account_id' => $reportAuthorAccountId,
             'author_company_id' => $contractorCompanyId,
             'report_date' => now()->toDateString(),
-            'content' => json_encode(['photoFileVersionIds' => [$photoFileVersionId]], JSON_THROW_ON_ERROR),
-            'state' => 'issued',
+            'content' => json_encode([
+                'weather' => 'Clear', 'labourCount' => 12, 'equipment' => ['Mixer'], 'completedActivities' => ['Pouring'],
+                'ongoingActivities' => ['Curing'], 'issues' => [], 'delays' => [], 'photoFileVersionIds' => [$photoFileVersionId],
+            ], JSON_THROW_ON_ERROR),
+            'state' => 'draft',
             'correction_reason' => null,
-            'submitted_at' => now(),
+            'submitted_at' => null,
             'business_version' => 1,
             'record_version' => 1,
             'created_at' => now(),
@@ -211,6 +214,9 @@ final class DailyProgressReportTest extends TestCase
         foreach ([$reportId, $photoFileVersionId, 'synthetic-daily-photo.jpg', $photoBytes] as $privateValue) {
             self::assertStringNotContainsString($privateValue, $rivalResponse->getContent());
         }
+        $this->getJson('/api/v1/contracts/'.$contractId.'/site/daily-report-drafts')->assertNotFound();
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertNotFound();
         $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.started']);
         $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.completed']);
 
@@ -237,6 +243,165 @@ final class DailyProgressReportTest extends TestCase
             'status' => 'active',
             'revoked_at' => null,
         ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'd1000000-0000-4000-8000-000000000020',
+            'customer_account_id' => $reportAuthorAccountId,
+            'company_id' => $contractorCompanyId,
+            'role_id' => 'contractor-site-engineer',
+            'permission_ids' => ['site.daily-report.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['draft']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $contractId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ownerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $staleDraftId = 'd1000000-0000-4000-8000-000000000021';
+        DB::table('site_daily_reports')->insert([
+            'id' => $staleDraftId,
+            'root_report_id' => null,
+            'corrects_report_id' => null,
+            'project_id' => $projectId,
+            'contract_id' => $contractId,
+            'contract_business_version' => 2,
+            'author_customer_account_id' => $reportAuthorAccountId,
+            'author_company_id' => $contractorCompanyId,
+            'report_date' => now()->subDay()->toDateString(),
+            'content' => json_encode(['photoFileVersionIds' => []], JSON_THROW_ON_ERROR),
+            'state' => 'draft',
+            'correction_reason' => null,
+            'submitted_at' => null,
+            'business_version' => 1,
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $ownerAccountId, 'user_id' => $owner->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'd1000000-0000-4000-8000-000000000022',
+            'customer_account_id' => $ownerAccountId,
+            'company_id' => $ownerCompanyId,
+            'role_id' => 'owner-project-manager',
+            'permission_ids' => ['site.daily-report.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['issued', 'draft']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $contractId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ownerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $issuedReportId = 'd1000000-0000-4000-8000-000000000025';
+        DB::table('site_daily_reports')->insert([
+            'id' => $issuedReportId,
+            'root_report_id' => null,
+            'corrects_report_id' => null,
+            'project_id' => $projectId,
+            'contract_id' => $contractId,
+            'contract_business_version' => 1,
+            'author_customer_account_id' => $reportAuthorAccountId,
+            'author_company_id' => $contractorCompanyId,
+            'report_date' => now()->subDay()->toDateString(),
+            'content' => json_encode(['weather' => 'Clear', 'photoFileVersionIds' => []], JSON_THROW_ON_ERROR),
+            'state' => 'issued',
+            'correction_reason' => null,
+            'submitted_at' => now()->subDay(),
+            'business_version' => 1,
+            'record_version' => 1,
+            'created_at' => now()->subDay(),
+            'updated_at' => now()->subDay(),
+        ]);
+
+        Passport::actingAs($authorUser);
+        $this->getJson('/api/v1/contracts/'.$contractId.'/site/daily-report-drafts')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ref.recordId', $reportId)
+            ->assertJsonPath('data.items.0.state', 'draft')
+            ->assertJsonMissingPath('data.items.1');
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertOk()
+            ->assertJsonPath('data.content.weather', 'Clear')
+            ->assertJsonPath('data.content.photoFileVersionIds.0', $photoFileVersionId);
+        $this->getJson('/api/v1/site/daily-reports/'.$staleDraftId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertNotFound();
+        Passport::actingAs($owner);
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertNotFound();
+        $this->getJson('/api/v1/contracts/'.$contractId.'/site/daily-report-drafts')->assertNotFound();
+        DB::table('execution_appointments')->insert([
+            'id' => 'd1000000-0000-4000-8000-000000000026',
+            'project_id' => $projectId,
+            'contract_id' => $contractId,
+            'company_id' => $foreignConsultantCompanyId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->getJson('/api/v1/site/daily-reports/'.$issuedReportId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertOk()
+            ->assertJsonPath('data.state', 'issued');
+        Passport::actingAs($foreignConsultant);
+        $this->getJson('/api/v1/site/daily-reports/'.$issuedReportId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertOk()
+            ->assertJsonPath('data.state', 'issued');
+
+        $otherContractorRoleAccountId = 'd1000000-0000-4000-8000-000000000023';
+        $otherContractorRoleUser = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $otherContractorRoleAccountId,
+            'company_id' => $contractorCompanyId,
+            'label' => 'Synthetic Contractor Site Manager',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $otherContractorRoleAccountId,
+            'user_id' => $otherContractorRoleUser->id,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'd1000000-0000-4000-8000-000000000024',
+            'customer_account_id' => $otherContractorRoleAccountId,
+            'company_id' => $contractorCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.daily-report.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['draft']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $contractId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ownerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($otherContractorRoleUser);
+        $this->getJson('/api/v1/contracts/'.$contractId.'/site/daily-report-drafts')->assertNotFound();
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.$projectId.'&contractId='.$contractId)
+            ->assertNotFound();
+
         if (! in_array('unstatable-site-daily-report-photo', stream_get_wrappers(), true)) {
             stream_wrapper_register('unstatable-site-daily-report-photo', UnstatableSiteDailyReportPhotoStream::class);
         }

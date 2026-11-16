@@ -794,6 +794,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports~1{dailyReportId}~1photos'
   /api/v1/contracts/{contractId}/site/daily-reports:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports'
+  /api/v1/contracts/{contractId}/site/daily-report-drafts:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-report-drafts'
   /api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports~1{reportId}~1photos~1{fileVersionId}'
   /api/v1/tenders/{tenderId}:

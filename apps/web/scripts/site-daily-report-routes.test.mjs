@@ -8,6 +8,7 @@ const photoRoute = new URL(
   import.meta.url,
 );
 const readRoute = new URL("../src/app/api/contracts/[contractId]/daily-reports/[reportId]/route.ts", import.meta.url);
+const draftsRoute = new URL("../src/app/api/contracts/[contractId]/daily-reports/drafts/route.ts", import.meta.url);
 const reviseRoute = new URL(
   "../src/app/api/contracts/[contractId]/daily-reports/[reportId]/revise/route.ts",
   import.meta.url,
@@ -41,12 +42,44 @@ test("daily-report read conceals malformed or out-of-scope report requests and i
   assert.match(source, /Cache-Control.*private, no-store/);
 });
 
+test("daily-report draft listing is session-bound, concealed and no-store", async () => {
+  const [route, bff, loader, apiRoutes, apiRead] = await Promise.all([
+    readFile(draftsRoute, "utf8"),
+    readFile(new URL("../src/server/auth/bff.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../../api/routes/api.php", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/Site/Services/ReadScopedDailyProgressReport.php", import.meta.url), "utf8"),
+  ]);
+  assert.match(route, /myDailyProgressReportDrafts\(handle, contractId\)/);
+  assert.match(route, /denied: 404,[\s\S]*inaccessible: 404/);
+  assert.match(route, /result\.status === "denied" \? \{ status: "inaccessible" \}/);
+  assert.match(route, /Cache-Control.*private, no-store/);
+  assert.match(bff, /site\/daily-report-drafts/);
+  assert.match(loader, /loadMyDailyProgressReportDrafts/);
+  assert.match(loader, /item\.state !== "draft"/);
+  assert.match(apiRoutes, /site\/daily-report-drafts', ListMyDailyProgressReportDraftsController::class/);
+  assert.match(apiRead, /report->state === 'issued' && \$account->company_id === \$contract->ownerCompanyId/);
+  assert.match(apiRead, /report->state === 'issued' && \$account->company_id !== \$contract->ownerCompanyId/);
+  assert.match(apiRead, /author_customer_account_id === \$account->id/);
+  assert.match(apiRead, /contractor-site-engineer/);
+});
+
 test("daily-report dashboard form sends only report facts and keeps the issued result as local history", async () => {
   const source = await readFile(form, "utf8");
   assert.match(source, /siteDailyProgressReport/);
   assert.match(source, /completedActivities/);
   assert.match(source, /ongoingActivities/);
   assert.match(source, /photoFileVersionIds/);
+  assert.match(source, /daily-reports\/drafts/);
+  assert.match(source, /async function reopenDraft/);
+  assert.match(source, /setWeather\(typeof content\.weather === "string"/);
+  assert.match(source, /setPhotoFileVersionIds\(content\.photoFileVersionIds\)/);
+  assert.match(source, /photoFileVersionIds\.length && !window\.confirm\(copy\.replaceDraftPhotographConfirm\)/);
+  assert.match(source, /disabled=\{busy \|\| Boolean\(history\.length\) \|\| navigation\.hasUnsavedChanges\}/);
+  assert.match(source, /<SiteEvidencePreview/);
+  assert.match(source, /href=\{photoUrl\}/);
+  assert.doesNotMatch(source, /<img[^>]+src=\{photoUrl\}/);
+  assert.match(source, /copy\.draftPhotographPreview/);
   assert.match(source, /DAILY_REPORT_INCOMPLETE|missing/);
   assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|ownerVersion|uploader/);
 });
@@ -82,6 +115,10 @@ test("daily-report dashboard localizes system copy and recovers from rejected re
   assert.match(localeSource, /siteDailyProgressReport:/);
   assert.match(localeSource, /Daily progress report/);
   assert.match(localeSource, /تقرير التقدم اليومي/);
+  assert.match(localeSource, /draftsTitle: "Your saved drafts"/);
+  assert.match(localeSource, /draftsTitle: "مسوداتك المحفوظة"/);
+  assert.match(localeSource, /replaceDraftPhotographConfirm: "Replace the saved draft photograph with this new file\?"/);
+  assert.match(localeSource, /replaceDraftPhotographConfirm: "هل تريد استبدال صورة المسودة المحفوظة بهذا الملف الجديد؟"/);
   assert.match(formSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(formSource, /onChange=\{\(\) => navigation\.markDirty\("site-daily-report-draft"\)\}/);
   assert.match(formSource, /onChange=\{\(\) => navigation\.markDirty\("site-daily-report-correction"\)\}/);

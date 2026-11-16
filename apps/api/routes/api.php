@@ -164,6 +164,7 @@ use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListConsultantSiteSlaBreachesController;
 use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
 use App\Modules\Site\Http\Controllers\ListScopedDailyProgressReportsController;
+use App\Modules\Site\Http\Controllers\ListMyDailyProgressReportDraftsController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingEscalationsController;
@@ -621,6 +622,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/daily-reports', ListScopedDailyProgressReportsController::class)
             ->whereUuid('contractId')
             ->name('site.daily-reports.history');
+        Route::get('contracts/{contractId}/site/daily-report-drafts', ListMyDailyProgressReportDraftsController::class)
+            ->whereUuid('contractId')
+            ->name('site.daily-reports.drafts');
         Route::get('contracts/{contractId}/site/notifications', ListSiteNotificationsController::class)
             ->whereUuid('contractId')->name('site.notifications.index');
         Route::get('contracts/{contractId}/site/notifications/stream', StreamSiteNotificationsController::class)

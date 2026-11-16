@@ -408,6 +408,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-report-drafts",
+      "name": "site.daily-reports.drafts"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/daily-reports",
       "name": "site.daily-reports.history"
     },
