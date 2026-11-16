@@ -18,7 +18,7 @@ Let a Contractor Site Engineer recover an incomplete Site daily progress report 
 ## Deferred regression coverage
 
 - API feature source covers current-author list/detail, exact draft content and photo pins, a protected photo request, Owner read grant with draft state, non-author and other Contractor denial, a disallowed Contractor role, stale Contract-version denial, and positive Owner/appointed Consultant reads of an issued report.
-- Web source regression covers the private no-store list BFF, EN/AR restore flow, saved field and FileVersion ID restoration, protected photo preview URL, and confirmation before replacing a saved draft photograph.
+- Web source regression covers the private no-store list BFF, EN/AR restore flow, saved field and FileVersion ID restoration, protected photo preview URL, confirmation before replacing a saved draft photograph, and visible loading/unavailable states with retry.
 - Current Active/Available scope and the current role/grant are required at request time; no identity, company, permission, or file authority is accepted from the browser.
 
 ## Verification state

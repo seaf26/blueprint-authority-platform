@@ -2528,6 +2528,9 @@ export const dashboardMessages = {
       description:
         "Record the current site day against this exact Contract. Lists may be left empty when there is nothing to report.",
       draftsTitle: "Your saved drafts",
+      draftsLoading: "Loading saved drafts…",
+      draftsUnavailable: "Saved drafts are unavailable right now.",
+      retryDrafts: "Retry",
       reopenDraft: "Reopen draft",
       draftPhotographs: "Saved draft photographs",
       draftPhotographPreview: "Saved daily report photograph preview",
@@ -6646,6 +6649,9 @@ export const dashboardMessages = {
       description:
         "سجّل يوم العمل الحالي في الموقع لهذا العقد تحديدًا. يمكن ترك القوائم فارغة عندما لا توجد بيانات للإبلاغ عنها.",
       draftsTitle: "مسوداتك المحفوظة",
+      draftsLoading: "جارٍ تحميل المسودات المحفوظة…",
+      draftsUnavailable: "المسودات المحفوظة غير متاحة الآن.",
+      retryDrafts: "إعادة المحاولة",
       reopenDraft: "إعادة فتح المسودة",
       draftPhotographs: "صور المسودة المحفوظة",
       draftPhotographPreview: "معاينة صورة التقرير اليومي المحفوظة",

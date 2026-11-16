@@ -53,6 +53,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   const [photoFileVersionIds, setPhotoFileVersionIds] = useState<string[]>([]);
   const [history, setHistory] = useState<Submission[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [draftLoadAttempt, setDraftLoadAttempt] = useState(0);
+  const [draftLoadStatus, setDraftLoadStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const [correctionReason, setCorrectionReason] = useState("");
   const [correctionPhoto, setCorrectionPhoto] = useState<File | null>(null);
   const [correctionReportId, setCorrectionReportId] = useState("");
@@ -69,18 +71,31 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   }, [timeZone]);
 
   useEffect(() => {
-    if (!UUID.test(contractId)) return;
+    if (!UUID.test(contractId)) {
+      setDraftLoadStatus("unavailable");
+      return;
+    }
     let active = true;
+    setDrafts([]);
+    setDraftLoadStatus("loading");
     fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/drafts`, { cache: "no-store" })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((result) => {
-        if (active && result?.status === "ready" && Array.isArray(result.items)) setDrafts(result.items);
+        if (!active) return;
+        if (result?.status === "ready" && Array.isArray(result.items)) {
+          setDrafts(result.items);
+          setDraftLoadStatus("ready");
+          return;
+        }
+        setDraftLoadStatus("unavailable");
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setDraftLoadStatus("unavailable");
+      });
     return () => {
       active = false;
     };
-  }, [contractId]);
+  }, [contractId, draftLoadAttempt]);
 
   async function reopenDraft(draft: Draft) {
     if (busy || !UUID.test(draft.ref.recordId) || !UUID.test(draft.projectId)) return;
@@ -332,22 +347,33 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
-      {drafts.length ? (
+      {draftLoadStatus !== "ready" || drafts.length ? (
         <div className="flex flex-col gap-2 px-6 pb-4" aria-label={copy.draftsTitle}>
           <p className="font-medium">{copy.draftsTitle}</p>
-          {drafts.map((draft) => (
-            <div className="flex flex-wrap items-center gap-3" key={draft.ref.recordId}>
-              <span className="text-sm text-muted-foreground">{draft.reportDate}</span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || Boolean(history.length) || navigation.hasUnsavedChanges}
-                onClick={() => void reopenDraft(draft)}
-              >
-                {copy.reopenDraft}
+          {draftLoadStatus === "loading" ? <p role="status">{copy.draftsLoading}</p> : null}
+          {draftLoadStatus === "unavailable" ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground">{copy.draftsUnavailable}</p>
+              <Button type="button" variant="outline" onClick={() => setDraftLoadAttempt((attempt) => attempt + 1)}>
+                {copy.retryDrafts}
               </Button>
             </div>
-          ))}
+          ) : null}
+          {draftLoadStatus === "ready"
+            ? drafts.map((draft) => (
+                <div className="flex flex-wrap items-center gap-3" key={draft.ref.recordId}>
+                  <span className="text-sm text-muted-foreground">{draft.reportDate}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || Boolean(history.length) || navigation.hasUnsavedChanges}
+                    onClick={() => void reopenDraft(draft)}
+                  >
+                    {copy.reopenDraft}
+                  </Button>
+                </div>
+              ))
+            : null}
         </div>
       ) : null}
       {navigation.hasUnsavedChanges ? (
