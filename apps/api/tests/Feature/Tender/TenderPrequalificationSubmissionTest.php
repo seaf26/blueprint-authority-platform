@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tender;
 
 use App\Models\User;
+use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -10,6 +11,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Services\MaterializeTenderPrequalificationDecisionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -528,6 +530,45 @@ final class TenderPrequalificationSubmissionTest extends TestCase
         ]], json_decode((string) $decision->evidence_refs, true, 512, JSON_THROW_ON_ERROR));
 
         $eventId = (string) $firstEvaluation->json('data.event_id');
+        self::assertDatabaseMissing('project_notifications', [
+            'project_id' => self::PROJECT_ID,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'source_type' => 'tender.prequalification.decision',
+            'source_record_id' => $decision->id,
+            'source_business_version' => 1,
+            'source_event_id' => $eventId,
+        ]);
+
+        $notificationOutbox = DB::table('outbox_messages')
+            ->where('event_type', 'communications.project-notification.requested')
+            ->where('aggregate_type', 'tender.qualification')
+            ->where('aggregate_id', $decision->id)
+            ->first();
+        self::assertNotNull($notificationOutbox);
+        self::assertSame([
+            'project_notification' => [
+                'project_id' => self::PROJECT_ID,
+                'recipient_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+                'source_business_version' => 1,
+                'source_event_id' => $eventId,
+                'source_record_id' => $decision->id,
+                'source_type' => 'tender.prequalification.decision',
+            ],
+        ], json_decode((string) $notificationOutbox->payload, true, 512, JSON_THROW_ON_ERROR));
+
+        app(MaterializeTenderPrequalificationDecisionNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            eventId: $notificationOutbox->event_id,
+            eventType: $notificationOutbox->event_type,
+            schemaVersion: (int) $notificationOutbox->schema_version,
+            aggregateType: $notificationOutbox->aggregate_type,
+            aggregateId: $notificationOutbox->aggregate_id,
+            scopeCompanyId: $notificationOutbox->scope_company_id,
+            scopeProjectId: $notificationOutbox->scope_project_id,
+            payload: json_decode((string) $notificationOutbox->payload, true, 512, JSON_THROW_ON_ERROR),
+            occurredAt: (string) $notificationOutbox->occurred_at,
+            attempt: 1,
+        ));
+
         $this->assertDatabaseHas('project_notifications', [
             'project_id' => self::PROJECT_ID,
             'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
@@ -536,6 +577,29 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             'source_business_version' => 1,
             'source_event_id' => $eventId,
         ]);
+        $this->assertDatabaseHas('tender_prequalification_notification_delivery_attempts', [
+            'event_id' => $notificationOutbox->event_id,
+            'source_event_id' => $eventId,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'attempt_number' => 1,
+            'outcome' => 'materialized',
+            'failure_code' => null,
+        ]);
+        app(MaterializeTenderPrequalificationDecisionNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            eventId: $notificationOutbox->event_id,
+            eventType: $notificationOutbox->event_type,
+            schemaVersion: (int) $notificationOutbox->schema_version,
+            aggregateType: $notificationOutbox->aggregate_type,
+            aggregateId: $notificationOutbox->aggregate_id,
+            scopeCompanyId: $notificationOutbox->scope_company_id,
+            scopeProjectId: $notificationOutbox->scope_project_id,
+            payload: json_decode((string) $notificationOutbox->payload, true, 512, JSON_THROW_ON_ERROR),
+            occurredAt: (string) $notificationOutbox->occurred_at,
+            attempt: 2,
+        ));
+        self::assertSame(1, DB::table('project_notifications')->where('source_event_id', $eventId)->count());
+        self::assertSame(1, DB::table('tender_prequalification_notification_delivery_attempts')
+            ->where('event_id', $notificationOutbox->event_id)->count());
         $inbox = app(ProjectNotifications::class)->list($this->contractor, self::PROJECT_ID);
         self::assertSame('ready', $inbox['status']);
         self::assertContains([
@@ -551,6 +615,36 @@ final class TenderPrequalificationSubmissionTest extends TestCase
         ScopedAccessGrant::query()->whereKey('97000000-0000-0000-0000-000000000002')->update([
             'status' => 'revoked',
             'revoked_at' => now(),
+        ]);
+        $revokedDeliveryEventId = (string) Str::uuid();
+        app(MaterializeTenderPrequalificationDecisionNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            eventId: $revokedDeliveryEventId,
+            eventType: 'communications.project-notification.requested',
+            schemaVersion: 1,
+            aggregateType: 'tender.qualification',
+            aggregateId: $decision->id,
+            scopeCompanyId: self::OWNER_COMPANY_ID,
+            scopeProjectId: self::PROJECT_ID,
+            payload: [
+                'project_notification' => [
+                    'project_id' => self::PROJECT_ID,
+                    'recipient_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+                    'source_business_version' => 1,
+                    'source_event_id' => $eventId,
+                    'source_record_id' => $decision->id,
+                    'source_type' => 'tender.prequalification.decision',
+                ],
+            ],
+            occurredAt: now()->toIso8601String(),
+            attempt: 1,
+        ));
+        $this->assertDatabaseHas('tender_prequalification_notification_delivery_attempts', [
+            'event_id' => $revokedDeliveryEventId,
+            'source_event_id' => $eventId,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'attempt_number' => 1,
+            'outcome' => 'suppressed',
+            'failure_code' => 'current-authority-unavailable',
         ]);
         self::assertSame('inaccessible', app(ProjectNotifications::class)->list($this->contractor, self::PROJECT_ID)['status']);
     }

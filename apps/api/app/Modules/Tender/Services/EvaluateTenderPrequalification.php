@@ -8,7 +8,6 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Tender\Repositories\Contracts\TenderPrequalificationRepository;
 use Illuminate\Support\Facades\DB;
 use JsonException;
@@ -23,7 +22,6 @@ final readonly class EvaluateTenderPrequalification
         private ScopedAccessPolicy $access,
         private TenderPrequalificationRepository $prequalification,
         private TenderEvaluationQueueProjectionCache $queueProjections,
-        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array<string,mixed> $input
@@ -153,20 +151,10 @@ final readonly class EvaluateTenderPrequalification
                 'decision' => $canonical['decision'],
                 'reason' => $canonical['reason'],
                 'role_reference' => $roles[0],
+                'notification_recipient_account_id' => $context['representative_customer_account_id'] ?? null,
             ];
 
             $result = $this->prequalification->commitEvaluation($facts, $evidenceRefs);
-            $representativeAccountId = $context['representative_customer_account_id'] ?? null;
-            if (is_string($representativeAccountId)) {
-                $this->projectNotifications->recordIfCurrent(
-                    $result['event_id'],
-                    $context['project_id'],
-                    $representativeAccountId,
-                    TenderPrequalificationDecisionNoticeResolver::SOURCE_TYPE,
-                    $result['result_id'],
-                    (int) $context['package_business_version'],
-                );
-            }
             DB::afterCommit(fn () => $this->queueProjections->invalidateTender($tenderId));
 
             return ['status' => 'committed', 'result' => $result];

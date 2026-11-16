@@ -437,6 +437,30 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
             'created_at' => $at,
             'updated_at' => $at,
         ]);
+        if (is_string($facts['notification_recipient_account_id'] ?? null) && Str::isUuid($facts['notification_recipient_account_id'])) {
+            DB::table('outbox_messages')->insert([
+                'id' => (string) Str::uuid(),
+                'event_id' => (string) Str::uuid(),
+                'event_type' => 'communications.project-notification.requested',
+                'schema_version' => 1,
+                'aggregate_type' => $record['recordType'],
+                'aggregate_id' => $decisionId,
+                'scope_company_id' => $facts['owner_company_id'],
+                'scope_project_id' => $facts['project_id'],
+                'payload' => json_encode(['project_notification' => [
+                    'project_id' => $facts['project_id'],
+                    'recipient_account_id' => $facts['notification_recipient_account_id'],
+                    'source_business_version' => $facts['package_business_version'],
+                    'source_event_id' => $eventId,
+                    'source_record_id' => $decisionId,
+                    'source_type' => 'tender.prequalification.decision',
+                ]], JSON_THROW_ON_ERROR),
+                'occurred_at' => $at,
+                'available_at' => $at,
+                'created_at' => $at,
+                'updated_at' => $at,
+            ]);
+        }
 
         return $result;
     }

@@ -29,6 +29,7 @@ use App\Modules\Tender\Repositories\Eloquent\EloquentTenderSealedBidRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderSetupRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderStatusRepository;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
+use App\Modules\Tender\Services\MaterializeTenderPrequalificationDecisionNotification;
 use App\Modules\Tender\Services\OutboxTenderClarificationEmailGateway;
 use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
 use App\Modules\Tender\Services\TenderDeadlineExtensionNoticeResolver;
@@ -43,6 +44,7 @@ final class TenderServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->tag(MaterializeTenderPrequalificationDecisionNotification::class, 'workflow.outbox.consumer');
         $this->app->tag(TenderDeadlineExtensionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(TenderAddendumIssueNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(TenderClarificationAnswerNoticeResolver::class, ProjectNotificationSourceResolver::class);
