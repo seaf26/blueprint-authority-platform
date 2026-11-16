@@ -26,6 +26,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
@@ -439,6 +440,17 @@ final class DesignTransmittalTest extends TestCase
             'concept_file_version_id' => $concept['file_version_id'],
             'concept_business_version' => 1,
         ]);
+        $submissionForeignKeys = Schema::getForeignKeys('design_drawing_submission_concept_links');
+        $submissionForeignKeyNames = array_column($submissionForeignKeys, 'name');
+        self::assertContains('ddsc_submission_fk', $submissionForeignKeyNames);
+        self::assertContains('ddsc_project_fk', $submissionForeignKeyNames);
+        self::assertContains('ddsc_concept_submission_fk', $submissionForeignKeyNames);
+        self::assertContains('ddsc_concept_decision_fk', $submissionForeignKeyNames);
+        $submissionForeignKey = collect($submissionForeignKeys)->firstWhere('name', 'ddsc_submission_fk');
+        self::assertNotNull($submissionForeignKey);
+        self::assertSame(['drawing_submission_id'], $submissionForeignKey['columns']);
+        self::assertSame('design_drawing_submissions', $submissionForeignKey['foreign_table']);
+        self::assertSame(['id'], $submissionForeignKey['foreign_columns']);
         foreach (['update', 'delete'] as $operation) {
             try {
                 if ($operation === 'update') {

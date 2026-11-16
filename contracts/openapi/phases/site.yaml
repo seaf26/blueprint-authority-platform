@@ -4305,7 +4305,7 @@ components:
                     required: [recordType, recordId, businessVersion]
                     additionalProperties: false
                 additionalProperties: false
-            nextCursor: { type: [string, 'null'], minLength: 1, maxLength: 2048, description: Opaque authenticated cursor for the next authorised page, or null when complete. }
+            nextCursor: { type: [string, 'null'], minLength: 1, maxLength: 2048, description: 'Opaque authenticated cursor for the next authorised page, or null when complete.' }
           additionalProperties: false
       additionalProperties: false
     SiteNcrActionResult:

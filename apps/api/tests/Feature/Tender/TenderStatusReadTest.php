@@ -11,6 +11,7 @@ use App\Modules\Projects\Models\Project;
 use App\Modules\Tender\Repositories\Contracts\TenderStatusRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -87,6 +88,17 @@ final class TenderStatusReadTest extends TestCase
         ]);
         $this->grant(self::OWNER_GRANT, self::OWNER_ACCOUNT, self::OWNER, 'owner-procurement-manager');
         $this->grant(self::CONTRACTOR_GRANT, self::CONTRACTOR_ACCOUNT, self::CONTRACTOR, 'contractor-estimator');
+    }
+
+    public function test_completion_evidence_download_actor_foreign_key_has_a_mysql_safe_name(): void
+    {
+        $foreignKeys = Schema::getForeignKeys('contract_completion_evidence_download_audits');
+        $actorForeignKey = collect($foreignKeys)->firstWhere('name', 'cced_actor_account_fk');
+
+        self::assertNotNull($actorForeignKey);
+        self::assertSame(['actor_customer_account_id'], $actorForeignKey['columns']);
+        self::assertSame('customer_accounts', $actorForeignKey['foreign_table']);
+        self::assertSame(['id'], $actorForeignKey['foreign_columns']);
     }
 
     public function test_owner_receives_counts_deadlines_and_pending_items_without_bid_material(): void
@@ -369,8 +381,6 @@ final class TenderStatusReadTest extends TestCase
 
     public function test_contractor_no_bid_status_waits_for_the_latest_effective_deadline(): void
     {
-        DB::table('tender_prequalification_configurations')->where('id', self::REQUIREMENTS)
-            ->update(['bid_deadline' => now()->addDay()]);
         Passport::actingAs($this->contractor);
 
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
@@ -392,8 +402,19 @@ final class TenderStatusReadTest extends TestCase
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
             ->assertOk()->assertJsonPath('data.bidStatus', 'not-submitted');
 
-        DB::table('tender_bid_deadline_versions')->where('id', '95000000-0000-4000-8000-000000000020')
-            ->update(['deadline_at' => now()->subSecond()]);
+        DB::table('tender_bid_deadline_versions')->insert([
+            'id' => '95000000-0000-4000-8000-000000000022',
+            'tender_package_id' => self::TENDER,
+            'project_id' => self::PROJECT,
+            'business_version' => 3,
+            'deadline_at' => now()->subSecond(),
+            'reason' => 'Synthetic later deadline version is expired',
+            'actor_customer_account_id' => self::OWNER_ACCOUNT,
+            'role_reference' => 'owner-procurement-manager',
+            'command_id' => 'expire-status-no-bid-window',
+            'command_fingerprint' => hash('sha256', 'expire-status-no-bid-window'),
+            'created_at' => now(),
+        ]);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
             ->assertOk()->assertJsonPath('data.bidStatus', 'no-bid');
     }
@@ -560,8 +581,6 @@ final class TenderStatusReadTest extends TestCase
             ->assertJsonPath('data.counts.qualified', 1)
             ->assertJsonPath('data.counts.noBidQualified', 0);
 
-        DB::table('tender_prequalification_configurations')->where('id', self::REQUIREMENTS)
-            ->update(['bid_deadline' => now()->subSecond()]);
         DB::table('tender_bid_deadline_versions')->insert([
             'id' => '95000000-0000-4000-8000-000000000019',
             'tender_package_id' => self::TENDER,
@@ -578,8 +597,19 @@ final class TenderStatusReadTest extends TestCase
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
             ->assertOk()->assertJsonPath('data.counts.noBidQualified', 0);
 
-        DB::table('tender_bid_deadline_versions')->where('id', '95000000-0000-4000-8000-000000000019')
-            ->update(['deadline_at' => now()->subSecond()]);
+        DB::table('tender_bid_deadline_versions')->insert([
+            'id' => '95000000-0000-4000-8000-000000000021',
+            'tender_package_id' => self::TENDER,
+            'project_id' => self::PROJECT,
+            'business_version' => 3,
+            'deadline_at' => now()->subSecond(),
+            'reason' => 'Synthetic later deadline version is expired',
+            'actor_customer_account_id' => self::OWNER_ACCOUNT,
+            'role_reference' => 'owner-procurement-manager',
+            'command_id' => 'expire-status-deadline-window',
+            'command_fingerprint' => hash('sha256', 'expire-status-deadline-window'),
+            'created_at' => now(),
+        ]);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
             ->assertOk()
             ->assertJsonPath('data.counts.qualified', 1)

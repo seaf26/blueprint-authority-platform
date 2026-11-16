@@ -44,7 +44,7 @@ final class ConsultantSlaPenaltyCandidateProjectionTest extends TestCase
             self::assertSame(4.0, $candidate['elapsed_hours_at_breach']);
             self::assertSame(2.0, $candidate['verified_outage_hours']);
             self::assertSame($grade, $candidate['response_grade']);
-            self::assertSame('2026-11-08T13:30:00+00:00', $candidate['response_at']);
+            self::assertSame('2026-11-08T13:30:00Z', $candidate['response_at']);
             self::assertSame(6.5, $candidate['elapsed_hours_until_response']);
         }
     }

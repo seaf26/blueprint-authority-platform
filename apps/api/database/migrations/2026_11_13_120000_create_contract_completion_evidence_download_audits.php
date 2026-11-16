@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignUuid('project_id')->constrained('projects')->restrictOnDelete();
             $table->uuid('file_version_id');
             $table->unsignedBigInteger('actor_user_id');
-            $table->foreignUuid('actor_customer_account_id')->constrained('customer_accounts')->restrictOnDelete();
+            $table->foreignUuid('actor_customer_account_id')->constrained('customer_accounts', 'id', 'cced_actor_account_fk')->restrictOnDelete();
             $table->foreignUuid('company_id')->constrained('companies')->restrictOnDelete();
             $table->unsignedBigInteger('bytes_sent')->nullable();
             $table->timestampTz('occurred_at');

@@ -36,7 +36,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString("\$bid->command_fingerprint !== hash('sha256', 'local-preview-qualified-technical-receipt-001')", $seeder);
         self::assertStringContainsString("DB::table('tender_sealed_bid_evidence')->insert", $seeder);
         self::assertStringContainsString("DB::table('tender_bid_team_members')->insert", $seeder);
-        self::assertStringContainsString("'name' => 'Mariam Adel'", $seeder);
+        self::assertStringContainsString("self::QUALIFIED_CONTRACTOR_COMPANY, 'Mariam Adel', 'Technical Lead'", $seeder);
         self::assertStringNotContainsString("DB::table('tender_bid_draft_financial_envelopes')->insert", $seeder);
         self::assertStringNotContainsString("'owner-tender-committee-chair', ['tender.opening.attend', 'tender.bid.open']", $seeder);
         self::assertStringNotContainsString("'tender.financial.open'", $seeder);
@@ -107,7 +107,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString("self::ALTERNATIVE_COMMITTEE_MEMBER, self::COMMITTEE_ACCOUNT, 'owner-tender-committee-member'", $seeder);
         self::assertStringContainsString("self::ALTERNATIVE_DIRECTOR_MEMBER, self::DESIGN_PROJECT_DIRECTOR_ACCOUNT, 'design-project-director'", $seeder);
         self::assertStringContainsString("'financial_envelope_id' => null", $seeder);
-        self::assertStringContainsString("'tender-alternative-preview-technical'", $seeder);
+        self::assertStringContainsString("'local-preview-tender-alternative-preview-technical-001'", $seeder);
         self::assertStringNotContainsString("'tender.financial.open'", $seeder);
 
         $alternativeGrantsStart = strpos($seeder, 'private function ensureAlternativeTenderGrants');
@@ -165,7 +165,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('$row->id !== $id || $row->attempt_id !== $attemptId', $seeder);
         self::assertStringContainsString('$row->file_version_id !== $fileVersionId', $seeder);
         self::assertStringContainsString('$row->evidence_kind !== $kind', $seeder);
-        self::assertStringContainsString('$this->json($row->evidence_ref) !== $evidenceRef', $seeder);
+        self::assertStringContainsString('! $this->sameJson($row->evidence_ref, $evidenceRef)', $seeder);
         self::assertStringContainsString('$attempt->submitted_by_customer_account_id !== self::QUALIFIED_CONTRACTOR_ACCOUNT', $seeder);
         self::assertStringContainsString('$attempt->command_id !== $qualificationCommandId', $seeder);
         self::assertStringContainsString("\$attempt->command_fingerprint !== hash('sha256', \$qualificationCommandId)", $seeder);
@@ -173,7 +173,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('$decision->command_id !== $decisionCommandId', $seeder);
         self::assertStringContainsString("\$decision->command_fingerprint !== hash('sha256', \$decisionCommandId)", $seeder);
         self::assertStringContainsString('Carbon::parse($appointment->effective_from)->isFuture()', $seeder);
-        self::assertStringContainsString('! Carbon::parse($appointment->effective_until)->isFuture()', $seeder);
+        self::assertStringContainsString('! \\Illuminate\\Support\\Carbon::parse($appointment->effective_until)->isFuture()', $seeder);
         self::assertStringContainsString('private function ensureAddendumRecipient', $seeder);
         self::assertStringContainsString("where('addendum_id', \$addendumId)->where('company_id', \$companyId)", $seeder);
         self::assertStringContainsString('$row->id !== $id || $row->addendum_id !== $addendumId', $seeder);
@@ -187,7 +187,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('$row->file_version_id !== $fileVersionId', $seeder);
         self::assertStringContainsString('$row->envelope !== $envelope', $seeder);
         self::assertStringContainsString('$row->command_id !== $commandId', $seeder);
-        self::assertStringContainsString('$this->json($row->evidence_ref) !== $reference', $seeder);
+        self::assertStringContainsString('! $this->sameJson($row->evidence_ref, $reference)', $seeder);
         self::assertStringContainsString('private function ensureDraftTeamMember', $seeder);
         self::assertStringContainsString("where('draft_id', \$draftId)->where('cv_file_version_id', \$cvFileVersionId)->exists()", $seeder);
         self::assertStringContainsString('$row->name !== $name || $row->role !== $role', $seeder);
@@ -198,7 +198,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString("where('sealed_bid_id', \$sealedBidId)->where('file_version_id', \$fileVersionId)->exists()", $seeder);
         self::assertStringContainsString('$row->id !== $id || $row->sealed_bid_id !== $sealedBidId', $seeder);
         self::assertStringContainsString('$row->envelope !== $envelope', $seeder);
-        self::assertStringContainsString('$this->json($row->evidence_ref) !== $reference', $seeder);
+        self::assertStringContainsString('! $this->sameJson($row->evidence_ref, $reference)', $seeder);
         self::assertStringContainsString('private function ensureSealedBidTeamMember', $seeder);
         self::assertStringContainsString("where('sealed_bid_id', \$sealedBidId)->where('cv_file_version_id', \$cvFileVersionId)->exists()", $seeder);
         self::assertStringContainsString('$row->company_id !== $companyId || (int) $row->bid_version !== 1', $seeder);
@@ -208,7 +208,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString("throw new RuntimeException('A deterministic Tender preview sealed team child conflicts with another record.')", $seeder);
         self::assertStringContainsString("\$file->media_type !== 'application/pdf'", $seeder);
         self::assertStringContainsString('$file->scope_company_id !== ($companyId === self::OWNER_COMPANY ? null : $companyId)', $seeder);
-        self::assertStringContainsString('$file->scope_tender_id !== ($companyId === self::OWNER_COMPANY ? null : self::TENDER)', $seeder);
+        self::assertStringContainsString('$file->scope_tender_id !== ($companyId === self::OWNER_COMPANY ? null : $tenderId)', $seeder);
         self::assertStringContainsString('$file->scope_contract_id !== null', $seeder);
         self::assertStringContainsString('(int) $file->owning_business_version !== 1', $seeder);
         self::assertStringContainsString('$file->replaces_file_version_id !== null', $seeder);
@@ -229,7 +229,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('private function ensureAddendumFileVersion', $seeder);
         self::assertStringContainsString("where('addendum_id', \$addendumId)->where('document_kind', 'specifications')", $seeder);
         self::assertStringContainsString('$row->file_version_id !== $fileVersionId', $seeder);
-        self::assertStringContainsString('$this->json($row->source_ref) !== $sourceRef', $seeder);
+        self::assertStringContainsString('! $this->sameJson($row->source_ref, $sourceRef)', $seeder);
         self::assertStringContainsString("'addendum_version' => 1, 'package_business_version' => 1", $seeder);
         self::assertStringContainsString('$acknowledgement->actor_customer_account_id !== self::QUALIFIED_CONTRACTOR_ACCOUNT', $seeder);
         self::assertStringContainsString('(int) $acknowledgement->addendum_version !== 1', $seeder);

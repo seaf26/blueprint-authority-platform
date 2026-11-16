@@ -10,10 +10,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('design_drawing_submission_concept_links', function (Blueprint $table): void {
-            $table->foreignUuid('drawing_submission_id')->primary()->constrained('design_drawing_submissions')->restrictOnDelete();
-            $table->foreignUuid('project_id')->constrained('projects')->restrictOnDelete();
-            $table->foreignUuid('concept_submission_id')->constrained('design_concept_submissions')->restrictOnDelete();
-            $table->foreignUuid('concept_decision_id')->constrained('design_concept_decisions')->restrictOnDelete();
+            $table->foreignUuid('drawing_submission_id')->primary()->constrained('design_drawing_submissions', 'id', 'ddsc_submission_fk')->restrictOnDelete();
+            $table->foreignUuid('project_id')->constrained('projects', 'id', 'ddsc_project_fk')->restrictOnDelete();
+            $table->foreignUuid('concept_submission_id')->constrained('design_concept_submissions', 'id', 'ddsc_concept_submission_fk')->restrictOnDelete();
+            $table->foreignUuid('concept_decision_id')->constrained('design_concept_decisions', 'id', 'ddsc_concept_decision_fk')->restrictOnDelete();
             $table->uuid('concept_file_version_id');
             $table->unsignedInteger('concept_business_version');
             $table->timestampTz('linked_at');
