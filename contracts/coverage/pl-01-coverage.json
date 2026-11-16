@@ -638,7 +638,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "db1e77702190c9d5d24888ae7e68c0730a875ed828262266c9bfa8b294ae9a9f"
+            "sha256": "be06c070dd48f05cfe724d13d4b61f2ae02298be33f4b0528f3362b5b4291fd3"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -656,7 +656,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "db1e77702190c9d5d24888ae7e68c0730a875ed828262266c9bfa8b294ae9a9f"
+            "sha256": "be06c070dd48f05cfe724d13d4b61f2ae02298be33f4b0528f3362b5b4291fd3"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -674,7 +674,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "db1e77702190c9d5d24888ae7e68c0730a875ed828262266c9bfa8b294ae9a9f"
+            "sha256": "be06c070dd48f05cfe724d13d4b61f2ae02298be33f4b0528f3362b5b4291fd3"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -764,7 +764,7 @@
             "route": "/api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment",
             "method": "post",
             "operationId": "recordVerifiedExternalPayment",
-            "sha256": "deb94352f63bba3baa18f58ba0cfc7ac31a8a782b741b4741b2b8d6c0ac89791"
+            "sha256": "1259552aa1e714f2dba04db102bcbdf4c0f2a3811a7cde6c1903004d0607f181"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -782,7 +782,7 @@
             "route": "/api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment",
             "method": "post",
             "operationId": "recordVerifiedExternalPayment",
-            "sha256": "deb94352f63bba3baa18f58ba0cfc7ac31a8a782b741b4741b2b8d6c0ac89791"
+            "sha256": "1259552aa1e714f2dba04db102bcbdf4c0f2a3811a7cde6c1903004d0607f181"
           }
         },
         {
@@ -796,7 +796,7 @@
             "route": "/api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment",
             "method": "post",
             "operationId": "recordVerifiedExternalPayment",
-            "sha256": "deb94352f63bba3baa18f58ba0cfc7ac31a8a782b741b4741b2b8d6c0ac89791"
+            "sha256": "1259552aa1e714f2dba04db102bcbdf4c0f2a3811a7cde6c1903004d0607f181"
           }
         },
         {
@@ -810,7 +810,7 @@
             "route": "/api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt",
             "method": "post",
             "operationId": "confirmContractorPaymentReceipt",
-            "sha256": "deb94352f63bba3baa18f58ba0cfc7ac31a8a782b741b4741b2b8d6c0ac89791"
+            "sha256": "1259552aa1e714f2dba04db102bcbdf4c0f2a3811a7cde6c1903004d0607f181"
           }
         },
         {
