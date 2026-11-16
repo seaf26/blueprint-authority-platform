@@ -51,8 +51,8 @@ interface IpcClaimRepository
 
     public function ownerDisputeEventForRecordForUpdate(string $aggregateType, string $recordId, string $eventId): ?object;
 
-    /** @return list<object> Current unresolved Owner disputes routed to this contract's RE queue. */
-    public function pendingOwnerDisputesForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $actorAccountId): array;
+    /** @return list<object> Current unresolved Owner disputes after an optional keyset cursor, including one lookahead row. */
+    public function pendingOwnerDisputesForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $actorAccountId, ?string $afterDisputedAt, ?string $afterDisputeId, int $limit): array;
 
     /** @return list<object> Owner-visible exact-version dispute history for the current Contract. */
     public function ownerDisputesForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $ownerCompanyId): array;

@@ -478,11 +478,14 @@ paths:
     get:
       operationId: listPendingOwnerIpcDisputesForResidentEngineer
       summary: Read current Owner disputes awaiting RE re-review.
-      description: Requires the current Contract-scoped payments.ipc.re-certify grant and effective Execution appointment. Returns only unresolved disputes linked to the exact current IPC, QS, and RE versions, excluding the submitting Contractor, QS, and original Owner. The appointed RE who issued the referenced certification may respond. Amounts and payment effects are absent.
+      description: Requires the current Contract-scoped payments.ipc.re-certify grant and effective Execution appointment. Returns up to 100 unresolved disputes linked to exact current IPC, QS, and RE versions, excluding the submitting Contractor, QS, and original Owner. Use the opaque nextCursor to retrieve later items; ordering is stable by dispute time and ID. The appointed RE who issued the referenced certification may respond. Amounts and payment effects are absent.
       security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: cursor, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 2048 } }
       responses:
         '200': { description: Pending RE re-review work in the exact Contract scope., content: { application/json: { schema: { $ref: '#/components/schemas/PendingOwnerIpcDisputeQueueEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/TransitionBlocked' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
@@ -1340,8 +1343,10 @@ components:
       additionalProperties: false
     PendingOwnerIpcDisputeQueueEnvelope:
       type: object
-      required: [data]
-      properties: { data: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PendingOwnerIpcDispute' } } }
+      required: [data, nextCursor]
+      properties:
+        data: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PendingOwnerIpcDispute' } }
+        nextCursor: { type: [string, 'null'], minLength: 1, maxLength: 2048 }
       additionalProperties: false
     PendingOwnerIpcDispute:
       type: object

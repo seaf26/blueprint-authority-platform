@@ -38,10 +38,31 @@ const pending = {
 };
 
 test("RE dispute queue accepts exact-version records and rejects financial additions", async () => {
-  const result = await loadPendingOwnerIpcDisputes("session", { ...session, requestPendingOwnerIpcDisputes: async () => Response.json({ data: [pending] }) }, ids.contract);
+  const result = await loadPendingOwnerIpcDisputes("session", { ...session, requestPendingOwnerIpcDisputes: async () => Response.json({ data: [pending], nextCursor: null }) }, ids.contract);
   assert.equal(result.status, "ready");
   assert.equal(result.items[0].claimRef.businessVersion, 3);
-  const malformed = await loadPendingOwnerIpcDisputes("session", { ...session, requestPendingOwnerIpcDisputes: async () => Response.json({ data: [{ ...pending, amount: "100.00" }] }) }, ids.contract);
+  assert.equal(result.nextCursor, null);
+  const malformed = await loadPendingOwnerIpcDisputes("session", { ...session, requestPendingOwnerIpcDisputes: async () => Response.json({ data: [{ ...pending, amount: "100.00" }], nextCursor: null }) }, ids.contract);
+  assert.equal(malformed.status, "unavailable");
+});
+
+test("RE dispute queue validates and forwards its opaque continuation cursor", async () => {
+  const cursor = "encrypted-continuation-token";
+  let forwarded = null;
+  const result = await loadPendingOwnerIpcDisputes("session", {
+    ...session,
+    requestPendingOwnerIpcDisputes: async (_token, _contractId, nextCursor) => {
+      forwarded = nextCursor;
+      return Response.json({ data: [pending], nextCursor: null });
+    },
+  }, ids.contract, cursor);
+  assert.equal(forwarded, cursor);
+  assert.equal(result.status, "ready");
+  assert.equal(result.nextCursor, null);
+  const malformed = await loadPendingOwnerIpcDisputes("session", {
+    ...session,
+    requestPendingOwnerIpcDisputes: async () => Response.json({ data: [pending], nextCursor: "x".repeat(2049) }),
+  }, ids.contract);
   assert.equal(malformed.status, "unavailable");
 });
 
@@ -74,9 +95,10 @@ test("Owner dispute and RE response adapters forward exact versions and reject a
 });
 
 test("Owner dispute routes enforce same-origin CSRF and expose English and Arabic UI", async () => {
-  const [ownerRoute, reRoute, ownerUi, reUi, page, locale, openapi, aggregate, inventory, navigationGuard] = await Promise.all([
+  const [ownerRoute, reRoute, reQueueRoute, ownerUi, reUi, page, locale, openapi, aggregate, inventory, navigationGuard, apiQueue, apiService, apiRepository] = await Promise.all([
     readFile(new URL("../src/app/api/contracts/[contractId]/payment-ipc-claims/[claimId]/owner-dispute/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/app/api/contracts/[contractId]/payment-ipc-owner-disputes/[disputeId]/re-review/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/api/contracts/[contractId]/payment-ipc-owner-disputes/re-queue/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/owner-ipc-instruction-queue.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/re-ipc-owner-dispute-queue.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/page.tsx", import.meta.url), "utf8"),
@@ -85,6 +107,9 @@ test("Owner dispute routes enforce same-origin CSRF and expose English and Arabi
     readFile(new URL("../../../contracts/openapi/v1.yaml", import.meta.url), "utf8"),
     readFile(new URL("../../../contracts/fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/hooks/use-unsaved-dashboard-navigation.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/Payments/Http/Controllers/ListPendingOwnerIpcDisputesController.php", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/Payments/Services/ListPendingOwnerIpcDisputes.php", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/Payments/Repositories/Eloquent/EloquentIpcClaimRepository.php", import.meta.url), "utf8"),
   ]);
   assert.match(ownerRoute, /requestHasTrustedOrigin\(request\)/);
   assert.match(ownerRoute, /requestHasValidCsrf\(request\)/);
@@ -107,6 +132,18 @@ test("Owner dispute routes enforce same-origin CSRF and expose English and Arabi
   assert.match(reUi, /clearDirty\(item\.disputeId\)/);
   assert.match(reUi, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(reUi, /disabled=\{busy !== null\} value=\{responses/);
+  assert.match(reUi, /new URLSearchParams\(\{ cursor: nextCursor \}\)/);
+  assert.match(reUi, /setItems\(\(current\) =>/);
+  assert.match(reUi, /copy\.loadMore/);
+  assert.match(reUi, /copy\.loadingMore/);
+  assert.match(reUi, /copy\.loadMoreFailed/);
+  assert.match(reUi, /async function refreshLoadedPages\(\)/);
+  assert.match(reUi, /while \(loadedPages < loadedPageCount\)/);
+  assert.match(reUi, /await refreshLoadedPages\(\)/);
+  assert.match(reUi, /setItems\(\(current\) => current\.filter\(\(row\) => row\.disputeId !== item\.disputeId\)\)/);
+  assert.match(reUi, /queueActionLock\.current/);
+  assert.match(reUi, /items\.length === 0 && nextCursor === null/);
+  assert.match(reUi, /disabled=\{busy !== null \|\| loadingMore\}/);
   assert.match(reUi, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(page, /<ReIpcOwnerDisputeQueue/);
   assert.match(page, /<OwnerIpcDisputeHistory/);
@@ -117,6 +154,17 @@ test("Owner dispute routes enforce same-origin CSRF and expose English and Arabi
   assert.match(locale, /reviewDispute: "مراجعة الاعتراض"/);
   assert.match(locale, /unsavedChanges: "Your RE dispute response has unsaved changes\."/);
   assert.match(locale, /unsavedChanges: "لديك تغييرات غير محفوظة في رد المهندس المقيم على الاعتراض\."/);
+  assert.match(locale, /loadMore: "Load more disputes"/);
+  assert.match(locale, /loadMore: "تحميل مزيد من الاعتراضات"/);
+  assert.match(reQueueRoute, /searchParams\.get\("cursor"\)/);
+  assert.match(apiQueue, /pendingOwnerIpcDisputes\(handle, contractId, cursor\)/);
+  assert.match(apiService, /Crypt::encryptString/);
+  assert.match(apiService, /self::PAGE_SIZE \+ 1/);
+  assert.match(apiRepository, /dispute\.disputed_at', '>'/);
+  assert.match(apiRepository, /dispute\.id', '>'/);
+  assert.doesNotMatch(apiRepository, /->limit\(100\)\s*\n\s*->get\(\[\s*'dispute\.id/);
+  assert.match(openapi, /name: cursor, in: query, required: false/);
+  assert.match(openapi, /PendingOwnerIpcDisputeQueueEnvelope:[\s\S]*?nextCursor:/);
   assert.match(openapi, /operationId: recordOwnerIpcDispute/);
   assert.match(aggregate, /payment-ipc-owner-disputes\/re-queue/);
   assert.match(aggregate, /payment-ipc-claims\/\{claimId\}\/owner-dispute/);

@@ -180,9 +180,9 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->first(['event_id', 'scope_company_id', 'scope_project_id', 'payload']);
     }
 
-    public function pendingOwnerDisputesForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $actorAccountId): array
+    public function pendingOwnerDisputesForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $actorAccountId, ?string $afterDisputedAt, ?string $afterDisputeId, int $limit): array
     {
-        return DB::table('payment_ipc_owner_disputes as dispute')
+        $query = DB::table('payment_ipc_owner_disputes as dispute')
             ->join('payment_ipc_claims as claim', 'claim.id', '=', 'dispute.claim_id')
             ->join('payment_ipc_claim_qs_decisions as qs', 'qs.id', '=', 'dispute.qs_decision_id')
             ->join('payment_ipc_claim_re_certifications as re', 're.id', '=', 'dispute.re_certification_id')
@@ -210,10 +210,20 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->whereNull('response.id')
             ->where('dispute.owner_customer_account_id', '!=', $actorAccountId)
             ->where('claim.submitted_by_customer_account_id', '!=', $actorAccountId)
-            ->where('qs.qs_customer_account_id', '!=', $actorAccountId)
-            ->orderBy('dispute.disputed_at')
+            ->where('qs.qs_customer_account_id', '!=', $actorAccountId);
+        if ($afterDisputedAt !== null && $afterDisputeId !== null) {
+            $query->where(function ($after) use ($afterDisputedAt, $afterDisputeId): void {
+                $after->where('dispute.disputed_at', '>', $afterDisputedAt)
+                    ->orWhere(function ($tie) use ($afterDisputedAt, $afterDisputeId): void {
+                        $tie->where('dispute.disputed_at', '=', $afterDisputedAt)
+                            ->where('dispute.id', '>', $afterDisputeId);
+                    });
+            });
+        }
+
+        return $query->orderBy('dispute.disputed_at')
             ->orderBy('dispute.id')
-            ->limit(100)
+            ->limit($limit)
             ->get([
                 'dispute.id as dispute_id', 'dispute.claim_id', 'dispute.target_business_version', 'dispute.target_concurrency_version',
                 'dispute.qs_decision_id', 'dispute.re_certification_id', 'dispute.owner_reason', 'dispute.owner_customer_account_id',

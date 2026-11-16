@@ -5558,13 +5558,17 @@ export async function pendingOwnerIpcClaims(handle: string, contractId: string) 
   );
 }
 
-export async function pendingOwnerIpcDisputes(handle: string, contractId: string) {
+export async function pendingOwnerIpcDisputes(handle: string, contractId: string, cursor: string | null = null) {
   return loadPendingOwnerIpcDisputes(handle, {
     getSessionCredentials, refreshTokens, rotateSession,
-    requestPendingOwnerIpcDisputes: (token: string, id: string) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-owner-disputes/re-queue`, required("IDENTITY_API_BASE_URL")), {
-      method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-    }),
-  }, contractId);
+    requestPendingOwnerIpcDisputes: (token: string, id: string, nextCursor: string | null) => {
+      const url = new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-owner-disputes/re-queue`, required("IDENTITY_API_BASE_URL"));
+      if (nextCursor !== null) url.searchParams.set("cursor", nextCursor);
+      return fetch(url, {
+        method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      });
+    },
+  }, contractId, cursor);
 }
 
 export async function ownerIpcDisputeHistory(handle: string, contractId: string) {

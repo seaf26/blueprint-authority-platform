@@ -1000,7 +1000,9 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->getJson($queuePath)->assertOk()
             ->assertJsonPath('data.0.disputeId', DB::table('payment_ipc_owner_disputes')->value('id'))
             ->assertJsonPath('data.0.ownerReason', $body['reason'])
+            ->assertJsonPath('nextCursor', null)
             ->assertJsonMissingPath('data.0.amount');
+        $this->getJson($queuePath.'?cursor=not-a-valid-cursor')->assertBadRequest();
         DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])->update(['target_concurrency_version' => 2]);
         $this->getJson($queuePath)->assertOk()->assertJsonCount(0, 'data');
         DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])->update(['target_concurrency_version' => 1]);

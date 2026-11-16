@@ -9376,17 +9376,20 @@ export async function loadPendingOwnerIpcClaims(sessionHandle, dependencies, con
   }
 }
 
-export async function loadPendingOwnerIpcDisputes(sessionHandle, dependencies, contractId) {
+export async function loadPendingOwnerIpcDisputes(sessionHandle, dependencies, contractId, cursor = null) {
   if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
-  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPendingOwnerIpcDisputes(token, contractId));
+  if (cursor !== null && (typeof cursor !== "string" || cursor.length === 0 || cursor.length > 2048)) return { status: "unavailable" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPendingOwnerIpcDisputes(token, contractId, cursor));
   if (result.status !== "response") return result;
   if (result.response.status === 401) return { status: "unauthenticated" };
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const data = (await result.response.json())?.data;
-    if (!Array.isArray(data) || data.length > 100) return { status: "unavailable" };
+    const payload = await result.response.json();
+    if (!isRecord(payload) || !hasExactKeys(payload, ["data", "nextCursor"]) || !Array.isArray(payload.data) || payload.data.length > 100 ||
+        (payload.nextCursor !== null && (typeof payload.nextCursor !== "string" || payload.nextCursor.length === 0 || payload.nextCursor.length > 2048))) return { status: "unavailable" };
+    const data = payload.data;
     const seen = new Set();
     const items = data.map((item) => {
       if (!isRecord(item) || !hasExactKeys(item, ["disputeId", "claimRef", "qsDecisionId", "reCertificationId", "ownerReason", "ownerActorId", "disputedAt", "certifiedQuantity", "reCertifiedAt"]) ||
@@ -9398,7 +9401,7 @@ export async function loadPendingOwnerIpcDisputes(sessionHandle, dependencies, c
       seen.add(item.disputeId);
       return item;
     });
-    return { status: "ready", items };
+    return { status: "ready", items, nextCursor: payload.nextCursor };
   } catch { return { status: "unavailable" }; }
 }
 

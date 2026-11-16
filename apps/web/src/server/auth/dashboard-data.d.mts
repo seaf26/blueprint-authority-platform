@@ -4357,10 +4357,11 @@ export function loadPendingOwnerIpcDisputes(
     getSessionCredentials: (handle: string) => Promise<object | null>;
     refreshTokens: (token: string) => Promise<PassportTokens | null>;
     rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
-    requestPendingOwnerIpcDisputes: (accessToken: string, contractId: string) => Promise<Response>;
+    requestPendingOwnerIpcDisputes: (accessToken: string, contractId: string, cursor: string | null) => Promise<Response>;
   },
   contractId: string,
-): Promise<{ status: string; items?: PendingOwnerIpcDispute[] }>;
+  cursor?: string | null,
+): Promise<{ status: string; items?: PendingOwnerIpcDispute[]; nextCursor?: string | null }>;
 export function loadOwnerIpcDisputeHistory(
   sessionHandle: string | null | undefined,
   dependencies: {
