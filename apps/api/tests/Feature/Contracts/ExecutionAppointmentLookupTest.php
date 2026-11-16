@@ -2447,8 +2447,23 @@ final class ExecutionAppointmentLookupTest extends TestCase
         } catch (QueryException) {
         }
         try {
+            DB::table('site_inspection_grade_ab_decisions')->where('id', $decision->id)->update(['grade' => 'A']);
+            self::fail('A persisted Grade B grade must reject mutation.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_inspection_grade_ab_decisions')->where('id', $decision->id)->update(['business_version' => 2]);
+            self::fail('A persisted Grade B decision business version must reject mutation.');
+        } catch (QueryException) {
+        }
+        try {
             DB::table('site_accepted_quantities')->where('id', $quantity->id)->update(['verified_quantity' => '25.499999999']);
             self::fail('An accepted Grade B quantity must reject mutation.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_accepted_quantities')->where('id', $quantity->id)->update(['business_version' => 2]);
+            self::fail('An accepted Grade B quantity business version must reject mutation.');
         } catch (QueryException) {
         }
         try {
