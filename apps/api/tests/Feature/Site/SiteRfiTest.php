@@ -582,8 +582,11 @@ final class SiteRfiTest extends TestCase
         $finalDecisionFileId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/decision/'.$finalDecisionId, ['file' => UploadedFile::fake()->create('consultant-closure.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-decision-evidence-001'])->assertCreated()->json('data.file_version_id');
         $closePayload = ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 4], 'contractId' => self::CONTRACT_ID, 'decisionRef' => ['recordType' => 'ncr-decision', 'recordId' => $finalDecisionId, 'businessVersion' => 1], 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $secondResponseId, 'businessVersion' => 2], 'decision' => 'closed', 'reason' => 'Corrective action verified on site.', 'furtherInstructions' => null, 'evidenceFileVersionIds' => [$finalDecisionFileId]];
         ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000013')->update(['restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open', 'closed']]]);
+        $this->seedPaymentEligibleGradeAQuantity();
         $eligibleQuantitiesBeforeClosure = app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1);
-        self::assertSame([], $eligibleQuantitiesBeforeClosure, 'Contractor response alone must not make an NCR payment-eligible.');
+        self::assertCount(1, $eligibleQuantitiesBeforeClosure, 'The baseline must contain an already-eligible Site quantity.');
+        self::assertSame('A', $eligibleQuantitiesBeforeClosure[0]->grade);
+        self::assertSame('5.000000000', $eligibleQuantitiesBeforeClosure[0]->acceptedQuantity);
         $staleResponseClosePayload = $closePayload;
         $staleResponseClosePayload['responseRef'] = ['recordType' => 'ncr-response', 'recordId' => $responseId, 'businessVersion' => 1];
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', $staleResponseClosePayload, ['Idempotency-Key' => 'manual-ncr-close-stale-response', 'If-Match' => '"4"'])
@@ -591,6 +594,9 @@ final class SiteRfiTest extends TestCase
         $this->assertDatabaseHas('site_manual_ncrs', ['id' => '81000000-0000-0000-0000-000000000010', 'state' => 'open', 'business_version' => 4]);
         $this->assertDatabaseCount('site_manual_ncr_decisions', 1);
         $this->assertDatabaseMissing('site_manual_ncr_decisions', ['id' => $finalDecisionId]);
+        $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', [...$closePayload, 'evidenceFileVersionIds' => []], ['Idempotency-Key' => 'manual-ncr-close-missing-evidence', 'If-Match' => '"4"'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertDatabaseHas('site_manual_ncrs', ['id' => '81000000-0000-0000-0000-000000000010', 'state' => 'open', 'business_version' => 4]);
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', [...$closePayload, 'reason' => '   '], ['Idempotency-Key' => 'manual-ncr-close-blank-reason', 'If-Match' => '"4"'])->assertStatus(400);
         self::assertSame(0, DB::table('site_manual_ncr_decisions')->where('ncr_id', '81000000-0000-0000-0000-000000000010')->where('decision', 'closed')->count());
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', $closePayload, ['Idempotency-Key' => 'manual-ncr-close-001', 'If-Match' => '"4"'])
@@ -601,7 +607,8 @@ final class SiteRfiTest extends TestCase
         self::assertNotNull($closureNotice);
         self::assertSame('approved', $closureNotice->category);
         self::assertContains($closureNotice->id, array_column(app(ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
-        self::assertSame([], app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1), 'NCR closure must not change payment eligibility or create a claimable Site accepted quantity.');
+        $eligibleQuantitiesAfterClosure = app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1);
+        self::assertEquals($eligibleQuantitiesBeforeClosure, $eligibleQuantitiesAfterClosure, 'NCR closure alone must leave the full authoritative Payment eligibility projection unchanged.');
         Passport::actingAs($residentUser);
         $this->mock(CustomerAccountLoginIdentityRepository::class)
             ->shouldReceive('findCustomerAccountIdForUser')
@@ -1111,6 +1118,91 @@ final class SiteRfiTest extends TestCase
                 'id' => sprintf('79000000-0000-0000-0000-%012d', 6 + $index), 'handover_revision_id' => $revisionId, 'handover_business_version' => 1,
                 'actor_customer_account_id' => $actorId, 'company_id' => $companyId, 'role_id' => $roleId, 'recorded_at' => now(), 'command_id' => 'site-rfi-handover-sign-'.$index,
                 'command_fingerprint' => str_repeat('a', 64), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+    }
+
+    private function seedPaymentEligibleGradeAQuantity(): void
+    {
+        $workItemId = '81000000-0000-0000-0000-000000000121';
+        $drawingId = '77000000-0000-0000-0000-000000000121';
+        $drawingFileVersionId = '79000000-0000-0000-0000-000000000121';
+        $inspectionId = '81000000-0000-0000-0000-000000000122';
+        $photoFileVersionId = '79000000-0000-0000-0000-000000000122';
+        $decisionId = '81000000-0000-0000-0000-000000000123';
+        $quantityId = '81000000-0000-0000-0000-000000000124';
+        $drawingEvidence = [
+            'fileVersionId' => $drawingFileVersionId,
+            'fileId' => '79000000-0000-0000-0000-000000000123',
+            'objectVersionId' => 'site-payment-drawing-v1',
+            'checksumSha256' => str_repeat('a', 64),
+            'scope' => ['projectId' => self::PROJECT_ID, 'contractId' => self::CONTRACT_ID, 'companyId' => self::CONTRACTOR_COMPANY_ID],
+            'owningBusinessVersion' => ['recordType' => 'shop-drawing', 'recordId' => $drawingId, 'businessVersion' => 1],
+        ];
+        $photoEvidence = [
+            'fileVersionId' => $photoFileVersionId,
+            'fileId' => '79000000-0000-0000-0000-000000000124',
+            'objectVersionId' => 'site-payment-inspection-photo-v1',
+            'checksumSha256' => str_repeat('b', 64),
+            'scope' => ['projectId' => self::PROJECT_ID, 'contractId' => self::CONTRACT_ID, 'companyId' => self::CONSULTANT_COMPANY_ID],
+            'owningBusinessVersion' => ['recordType' => 'inspection-evidence', 'recordId' => $inspectionId, 'businessVersion' => 1],
+        ];
+
+        DB::table('contract_work_items')->insert([
+            'id' => $workItemId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'source_file_version_id' => '76000000-0000-0000-0000-000000000001', 'source_locator' => 'BOQ/payment-isolation',
+            'item_code' => 'SYN-PAYMENT-ISOLATION', 'description' => 'Synthetic accepted quantity for NCR closure isolation.',
+            'discipline' => 'Structural', 'unit' => 'm3', 'location' => 'Grid A5', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('site_contractor_drawings')->insert([
+            'id' => $drawingId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'contractor_company_id' => self::CONTRACTOR_COMPANY_ID, 'design_drawing_id' => '84000000-0000-0000-0000-000000000001',
+            'design_revision_id' => '84000000-0000-0000-0000-000000000003', 'design_revision_business_version' => 1,
+            'design_file_version_id' => '85000000-0000-0000-0000-000000000001', 'file_version_id' => $drawingFileVersionId,
+            'evidence_ref' => json_encode($drawingEvidence, JSON_THROW_ON_ERROR), 'discipline' => 'Structural', 'drawing_number' => 'S-PAYMENT-1',
+            'title' => 'Synthetic payment isolation drawing', 'status' => 'approved-for-field',
+            'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'reviewed_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID,
+            'review_reason' => 'Synthetic accepted quantity fixture.', 'submitted_at' => now(), 'reviewed_at' => now(),
+            'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('site_inspection_requests')->insert([
+            'id' => $inspectionId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'handover_id' => '79000000-0000-0000-0000-000000000004', 'handover_revision_id' => '79000000-0000-0000-0000-000000000005',
+            'handover_business_version' => 1, 'contract_work_item_id' => $workItemId, 'site_contractor_drawing_id' => $drawingId,
+            'drawing_business_version' => 1, 'location_grid' => 'Grid A5', 'activity' => 'Synthetic accepted payment quantity',
+            'discipline' => 'Structural', 'inspection_type' => 'standard', 'state' => 'accepted',
+            'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_at' => now(), 'due_at' => now()->addHour(),
+            'business_version' => 2, 'record_version' => 2, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('site_inspection_grade_ab_decisions')->insert([
+            'id' => $decisionId, 'inspection_request_id' => $inspectionId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1, 'contract_work_item_id' => $workItemId, 'site_contractor_drawing_id' => $drawingId,
+            'drawing_business_version' => 1, 'inspected_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID,
+            'consultant_company_id' => self::CONSULTANT_COMPANY_ID, 'execution_appointment_id' => '82000000-0000-0000-0000-000000000001',
+            'grade' => 'A', 'outcome_state' => 'accepted', 'reason' => null, 'condition_description' => null,
+            'condition_responsible_company_id' => null, 'condition_status' => null,
+            'inspection_photo_evidence_refs' => json_encode([$photoEvidence], JSON_THROW_ON_ERROR), 'inspected_at' => now(),
+            'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('site_accepted_quantities')->insert([
+            'id' => $quantityId, 'grade_ab_decision_id' => $decisionId, 'inspection_request_id' => $inspectionId,
+            'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'contract_work_item_id' => $workItemId, 'source_file_version_id' => '76000000-0000-0000-0000-000000000001',
+            'source_locator' => 'BOQ/payment-isolation', 'contracted_quantity' => '10.000000000', 'verified_quantity' => '5.000000000',
+            'unit' => 'm3', 'accepted_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'accepted_at' => now(),
+            'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach ([[$drawingFileVersionId, $drawingEvidence, self::CONTRACTOR_COMPANY_ID, 'shop-drawing', $drawingId], [$photoFileVersionId, $photoEvidence, self::CONSULTANT_COMPANY_ID, 'inspection-evidence', $inspectionId]] as [$fileVersionId, $evidence, $uploaderCompanyId, $ownerType, $ownerId]) {
+            DB::table('controlled_file_versions')->insert([
+                'id' => 'site-payment-isolation:'.$fileVersionId, 'file_version_id' => $fileVersionId, 'file_id' => $evidence['fileId'],
+                'filename' => $ownerType === 'shop-drawing' ? 'payment-isolation-drawing.pdf' : 'payment-isolation-inspection.jpg',
+                'media_type' => $ownerType === 'shop-drawing' ? 'application/pdf' : 'image/jpeg',
+                'uploader_actor_id' => $ownerType === 'shop-drawing' ? self::CONTRACTOR_ACCOUNT_ID : self::DOCUMENT_CONTROLLER_ACCOUNT_ID,
+                'uploader_company_id' => $uploaderCompanyId, 'server_recorded_at' => now(), 'object_version_id' => $evidence['objectVersionId'],
+                'checksum_sha256' => $evidence['checksumSha256'], 'project_id' => self::PROJECT_ID, 'scope_company_id' => $uploaderCompanyId,
+                'scope_contract_id' => self::CONTRACT_ID, 'scope_tender_id' => null, 'owning_record_type' => $ownerType,
+                'owning_record_id' => $ownerId, 'owning_business_version' => 1, 'lifecycle' => 'original',
+                'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null, 'created_at' => now(),
             ]);
         }
     }
