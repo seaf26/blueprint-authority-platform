@@ -7,6 +7,7 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use Illuminate\Support\Str;
@@ -97,6 +98,10 @@ final readonly class DownloadIpcQuantityDisputeEvidence
         if (! $metadata instanceof FileVersionMetadata || ! $this->samePin($metadata->evidenceRef, $ref)) {
             return ['status' => 'inaccessible'];
         }
+        if ($audience === 're' && in_array($source, ['qs', 're'], true)
+            && ($metadata->uploaderCompanyId !== $actor->company_id || ($scope['companyId'] ?? null) !== $actor->company_id)) {
+            return ['status' => 'inaccessible'];
+        }
         $kind = match ($source) {
             'qs' => 'ipc-qs-decision', 're' => 'ipc-quantity-dispute-re', default => null
         };
@@ -108,6 +113,11 @@ final readonly class DownloadIpcQuantityDisputeEvidence
         $checksum = $metadata->evidenceRef['checksumSha256'] ?? null;
         $stream = is_string($objectVersionId) && is_string($checksum) ? $this->objects->open($objectVersionId, $checksum) : false;
         if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
+        if (PrivateEvidenceStreamCompletion::expectedBytes($stream) === null) {
+            fclose($stream);
+
             return ['status' => 'unavailable'];
         }
 
