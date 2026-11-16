@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -1699,6 +1700,46 @@ final class SiteRfiTest extends TestCase
         self::assertSame(1, DB::table('site_rfi_attachment_download_audits')->where('file_version_id', $fileId)->where('event_type', 'completed')->count());
     }
 
+    public function test_rfi_attachment_with_an_unstatable_private_stream_returns_unavailable_without_audit(): void
+    {
+        $rfiId = '81000000-0000-0000-0000-000000000040';
+        $fileId = '87000000-0000-0000-0000-000000000040';
+        $bytes = 'private unstatable RFI attachment';
+        DB::table('site_rfis')->insert(['id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'subject' => 'Private attachment', 'question' => 'Please clarify.', 'drawing_refs' => '[]', 'attachment_refs' => json_encode([['fileVersionId' => $fileId, 'owningBusinessVersion' => ['recordType' => 'site-rfi-question', 'recordId' => $rfiId, 'businessVersion' => 1]]], JSON_THROW_ON_ERROR), 'state' => 'answered', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now(), 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('controlled_file_versions')->insert(['id' => $fileId, 'file_version_id' => $fileId, 'file_id' => '87000000-0000-0000-0000-000000000041', 'filename' => 'unstatable-rfi.pdf', 'media_type' => 'application/pdf', 'uploader_actor_id' => self::CONTRACTOR_ACCOUNT_ID, 'uploader_company_id' => self::CONTRACTOR_COMPANY_ID, 'server_recorded_at' => now(), 'object_version_id' => 'unstatable-rfi-object', 'checksum_sha256' => hash('sha256', $bytes), 'project_id' => self::PROJECT_ID, 'scope_company_id' => self::CONTRACTOR_COMPANY_ID, 'scope_contract_id' => self::CONTRACT_ID, 'scope_tender_id' => null, 'owning_record_type' => 'site-rfi-question', 'owning_record_id' => $rfiId, 'owning_business_version' => 1, 'lifecycle' => 'original', 'created_at' => now()]);
+        ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000001')->update(['permission_ids' => ['site.rfi.submit', 'site.rfi.read'], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['answered']]]);
+        Passport::actingAs($this->contractorUser);
+
+        if (! in_array('unstatable-site-rfi-attachment', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-rfi-attachment', UnstatableSiteRfiAttachmentStream::class);
+        }
+        UnstatableSiteRfiAttachmentStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-rfi-attachment://rfi', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfis/'.$rfiId.'/attachments/question/'.$fileId);
+
+        $response->assertStatus(503)->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee($bytes, false)
+            ->assertDontSee('unstatable-rfi.pdf', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteRfiAttachmentStream::$closeCount);
+        self::assertSame(0, DB::table('site_rfi_attachment_download_audits')->where('file_version_id', $fileId)->whereIn('event_type', ['started', 'completed'])->count());
+    }
+
     public function test_design_rfi_read_needs_the_exact_current_design_appointment_even_with_a_broad_grant(): void
     {
         $rfiId = '81000000-0000-0000-0000-000000000006';
@@ -1712,6 +1753,28 @@ final class SiteRfiTest extends TestCase
 }
 
 final class UnstatableManualSiteNcrEvidenceStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
+    }
+}
+
+final class UnstatableSiteRfiAttachmentStream
 {
     public $context;
 

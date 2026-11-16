@@ -3,12 +3,15 @@
 namespace Tests\Feature\Site;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -210,5 +213,81 @@ final class DailyProgressReportTest extends TestCase
         }
         $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.started']);
         $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.completed']);
+
+        $authorUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $reportAuthorAccountId, 'user_id' => $authorUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'd1000000-0000-4000-8000-000000000019',
+            'customer_account_id' => $reportAuthorAccountId,
+            'company_id' => $contractorCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.daily-report.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['issued']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $contractId,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ownerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        if (! in_array('unstatable-site-daily-report-photo', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-daily-report-photo', UnstatableSiteDailyReportPhotoStream::class);
+        }
+        UnstatableSiteDailyReportPhotoStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-daily-report-photo://photo', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+        Passport::actingAs($authorUser);
+
+        $unstatableResponse = $this->get('/api/v1/contracts/'.$contractId.'/site/daily-reports/'.$reportId.'/photos/'.$photoFileVersionId);
+
+        $unstatableResponse->assertStatus(503)->assertJsonPath('error.code', 'REPORT_PHOTO_UNAVAILABLE')
+            ->assertDontSee($photoBytes, false)
+            ->assertDontSee('synthetic-daily-photo.jpg', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteDailyReportPhotoStream::$closeCount);
+        $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'action' => 'site.daily-report.photo.download.started']);
+        $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'action' => 'site.daily-report.photo.download.completed']);
+    }
+}
+
+final class UnstatableSiteDailyReportPhotoStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }

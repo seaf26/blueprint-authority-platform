@@ -642,6 +642,55 @@ final class MeetingMinutesWorkflowTest extends TestCase
         self::assertSame(0, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.completed')->count());
     }
 
+    public function test_completed_action_evidence_with_an_unstatable_stream_returns_unavailable_without_audit(): void
+    {
+        [$minutesId, $actionId] = $this->issueMinutes();
+        $this->fakePrivateEvidenceStore();
+        Passport::actingAs($this->contractorUser);
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('unstatable-action-evidence.pdf', 'private unstatable meeting evidence'),
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000043'])->assertCreated()->json('data.fileVersionId');
+        self::assertIsString($fileVersionId);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', [
+            'commandType' => 'site.meeting.action.complete', 'commandId' => '82000000-0000-0000-0000-000000000044',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'actionRef' => ['recordType' => 'site-meeting-action', 'recordId' => $actionId, 'businessVersion' => 1],
+            'completionEvidenceFileVersionIds' => [$fileVersionId],
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000044'])->assertCreated();
+
+        if (! in_array('unstatable-site-meeting-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-site-meeting-evidence', UnstatableSiteMeetingEvidenceStream::class);
+        }
+        UnstatableSiteMeetingEvidenceStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-site-meeting-evidence://action', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+
+        $response = $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId);
+
+        $response->assertStatus(503)->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee('private unstatable meeting evidence', false)
+            ->assertDontSee('unstatable-action-evidence.pdf', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('X-Content-Type-Options');
+        self::assertSame(1, UnstatableSiteMeetingEvidenceStream::$closeCount);
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $actionId)->whereIn('action', [
+            'site.meeting.action.evidence.download.started',
+            'site.meeting.action.evidence.download.completed',
+        ])->count());
+    }
+
     public function test_action_completion_rejects_an_otherwise_matching_evidence_version_without_the_current_contract_scope(): void
     {
         [$minutesId, $actionId] = $this->issueMinutes();
@@ -891,5 +940,27 @@ final class MeetingMinutesWorkflowTest extends TestCase
 
             public function discardUncommitted(string $objectVersionId): void {}
         });
+    }
+}
+
+final class UnstatableSiteMeetingEvidenceStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }
