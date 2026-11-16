@@ -2308,6 +2308,47 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertNotFound();
     }
 
+    public function test_grade_b_notifies_the_currently_designated_owner_with_current_site_read_authority(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-b'],
+        ]);
+        $this->grantGradeDNoticeReadAuthority();
+        $ownerUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'user_id' => $ownerUser->id,
+        ]);
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000050', '89000000-0000-0000-0000-000000000050');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000050', '89000000-0000-0000-0000-000000000050');
+        $payload['grade'] = 'B';
+        $payload['verifiedQuantity'] = '10.000000000';
+
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $payload, $this->gradeCHeaders('owner-grade-b-outcome-notice-01'))
+            ->assertCreated()
+            ->assertJsonPath('data.grade', 'B')
+            ->assertJsonPath('data.outcome_state', 'accepted-with-conditions');
+
+        $decisionId = DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('id');
+        $notice = DB::table('site_notifications')->where('source_record_id', $decisionId)
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000004')->first();
+
+        self::assertNotNull($notice);
+        self::assertSame('site.inspection-grade-ab', $notice->source_record_type);
+        self::assertSame('site-grade-outcome-recorded', $notice->system_notice_code);
+        self::assertSame('A Site inspection outcome was recorded.', $notice->title);
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $notice->id)
+            ->assertJsonPath('data.items.0.systemNoticeCode', 'site-grade-outcome-recorded');
+
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertOk()->assertJsonPath('data.items', []);
+    }
+
     public function test_grade_a_blocks_quantity_that_would_push_cumulative_acceptance_over_the_signed_contract_total(): void
     {
         $this->seedClaimableSiteInspection('100.000000000');

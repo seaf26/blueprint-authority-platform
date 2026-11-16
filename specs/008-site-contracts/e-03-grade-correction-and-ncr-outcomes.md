@@ -3,7 +3,7 @@
 ## Task brief
 
 - **Task:** E-03 corrected Grade C and Grade D NCR outcomes.
-- **Current revision:** `feature/blueprint-completion` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`; the checkout contains extensive pre-existing dirty work, including the relevant Grade C/D services, read projection, dashboard, fixture, and payment journey. Preserve all of it.
+- **Checkpoint base:** `dev` at `398e87a` for the 2026-11-16 E-03 checkpoint; this is the pre-change base, not the post-change revision. Preserve the existing unverified checkpoint below.
 - **Owned change:** this repository spec plus a narrowly scoped Owner outcome notice after the AC4 gap was confirmed in the accepted-criteria matrix.
 - **Required contracts:** `specs/008-site-contracts/{spec.md,verification.md}`, `contracts/openapi/phases/site.yaml`, `contracts/openapi/phases/payments-closeout.yaml`, and the Site/Payments source fixture records.
 - **Next dependency:** parent review, then the final bulk verification phase. Notion is updated by the parent after review.
@@ -25,6 +25,14 @@
 The notification portion of BA-E03 AC4 was missing for the Owner. Grade A/B/C already stored an exact-decision outcome notice for the submitting Contractor, but no Owner receipt existed. Grade A/B/C now also stores a generic in-app outcome notice for the exact Owner Project Manager designated by the current completed handover, only while that account has current Contract-scoped `site.ncr.read` authority. Inbox reads revalidate the exact decision, resulting IR state, Contract and handover designation. The Owner notice carries no grade, quantity, evidence, or payment data. Grade D already uses its designated-party notice path. External delivery remains absent. This is source implementation only; runtime and UI behavior remain unverified.
 
 No other Grade C/D workflow gap was established by this source review. Do not alter correction, closure, severity, thresholds, or payment rules without their accepted criteria.
+
+## Grade B Owner outcome notice regression source — 2026-11-16
+
+- **Criterion:** BA-E03 AC4's in-app outcome notice for the currently designated Owner Project Manager with current exact-Contract `site.ncr.read` authority applies to Grade A/B/C.
+- **Gap selected:** the existing synthetic lifecycle regressions covered Grade A and Grade C, but not the Grade B branch of the shared Grade A/B command.
+- **Change:** added a Grade B case to `ExecutionAppointmentLookupTest` that records the accepted-with-conditions outcome, asserts the generic Owner notice is tied to that decision and visible in the authorized inbox, then confirms a mismatched source version hides it.
+- **Verification:** source only; no tests, validators, lint, typecheck, build, browser, database, or contract checks were run. `git diff --check` is the only requested check.
+- **Status:** E-03 and BA-E03 remain open pending complete bulk verification and Owner review. No notification recipient policy, external delivery, payment effect, task status, accepted evidence pin, or Notion record changed.
 
 ## Synthetic records and seed path
 
