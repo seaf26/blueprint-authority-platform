@@ -15,23 +15,21 @@ FileVersion binding.
 |---|---|---|---|
 | Contract field document | `GET /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/content` | `apps/api/tests/Feature/Contracts/ContractFieldDocumentRegisterTest.php::test_field_drawing_stream_serves_only_current_approved_shop_file_and_stops_after_grant_revocation` | An active, appointed second Contractor with a valid exact-Contract `contract.read` grant guesses the awarded Contractor's current drawing. The response is opaque 404 with no bytes, file/FileVersion IDs, filename, media type, checksum, object/storage locator, or delivery headers; start/completion audit counts do not increase. |
 | Site RFI attachment | `GET /api/v1/contracts/{contractId}/site/rfis/{rfiId}/attachments/{kind}/{fileVersionId}` | `apps/api/tests/Feature/Site/SiteRfiTest.php::test_rfi_attachment_download_requires_history_access_exact_reference_and_records_site_audit` | An active foreign Contractor with an exact-Contract `site.rfi.read` grant guesses the exact answer attachment. The response is opaque 404 with no RFI/answer/FileVersion/name/bytes disclosure or file headers; start/completion audit counts do not increase. |
-| Payments IPC evidence | `GET /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}` | `apps/api/tests/Feature/Payments/DownloadIpcPaymentEvidenceTest.php::test_payment_evidence_http_route_conceals_a_rival_company_with_grant_shaped_authority` | The rival Contractor's policy mock is configured to permit an exact Contract `contract.read` request for this Project/Contract in Active state if consulted. The route-injected service still denies at company binding before scoped policy, installment, FileVersion, object-store, or audit reads. The opaque 404 omits file/FileVersion IDs, filename, media type, checksum, object-version, storage-locator, disposition, and length fields. This models grant shape in source; it is not a persisted-grant database route case. |
+| Payments IPC evidence | `GET /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}` | `apps/api/tests/Feature/Payments/DownloadIpcPaymentEvidenceTest.php::test_payment_evidence_http_route_denies_rival_with_persisted_exact_contract_read_grant_before_file_or_audit_access` | The rival Contractor has a persisted active exact-Contract `contract.read` grant, and the concrete scoped policy confirms that grant permits the Project/Contract request in Active state. The route-injected service still denies at company binding before its scoped-policy check, installment, FileVersion metadata, or object-store bytes; no delivery audit record is written. The opaque 404 omits file/FileVersion IDs, filename, media type, checksum, object-version, storage-locator, disposition, and length fields. |
 
 ## Scope
 
 The Contract route regression covers a persisted grant and appointment for a
 second Contractor company; Site covers a persisted foreign-company exact
-Contract read grant. Payments now configures a permissive exact-scope policy
-mock to model a grant that would pass if consulted, then asserts the rival
-company is denied before that check. This Payments case does not persist a
-grant or independently exercise the DB-backed policy query.
+Contract read grant. Payments persists a rival-company exact-Contract grant
+and verifies it through the concrete scoped policy, then asserts the route
+denies before the route-injected policy check or private evidence access.
 
 No production authorization, storage, route, OpenAPI, audit, or response
 semantics changed.
 
-This focused source slice does not close PL-04's full two-company matrix. In
-particular, a DB-backed Payments route case with a persisted rival grant,
-broader Payments stream routes, and runtime execution of all three route
+This focused source slice does not close PL-04's full two-company matrix.
+Broader Payments stream routes and runtime execution of all three route
 regressions remain required.
 
 ## Deferred verification
