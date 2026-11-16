@@ -1510,16 +1510,33 @@ final class SiteRfiTest extends TestCase
 
     public function test_exact_appointed_design_consultant_issues_an_immutable_answer_against_current_revision(): void
     {
+        $this->seedPaymentEligibleGradeAQuantity();
+        $completedInspectionId = '81000000-0000-0000-0000-000000000122';
+        $answerId = '86000000-0000-0000-0000-000000000001';
+        $originalInspection = DB::table('site_inspection_requests')->where('id', $completedInspectionId)->first();
+        self::assertNotNull($originalInspection);
+        self::assertSame('accepted', $originalInspection->state);
+        $paymentProjectionBefore = app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1);
+        self::assertCount(1, $paymentProjectionBefore);
+        self::assertSame('5.000000000', $paymentProjectionBefore[0]->acceptedQuantity);
+
         $rfiId = '81000000-0000-0000-0000-000000000004';
         $answerText = 'Use the approved revision A detail.';
         DB::table('site_rfis')->insert(['id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'subject' => 'Clarification', 'question' => 'Question.', 'drawing_refs' => json_encode([['recordType' => 'shop-drawing', 'recordId' => '77000000-0000-0000-0000-000000000001', 'businessVersion' => 1]], JSON_THROW_ON_ERROR), 'attachment_refs' => '[]', 'state' => 'routed', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now(), 'business_version' => 2, 'record_version' => 2, 'created_at' => now(), 'updated_at' => now()]);
         ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000001')->update(['permission_ids' => ['site.rfi.submit', 'site.rfi.read'], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted', 'routed', 'answered']]]);
         Passport::actingAs($this->designUser);
-        $answerResponse = $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => $answerText, 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertCreated()->assertJsonPath('data.state', 'answered');
+        $answerResponse = $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $answerId, 'businessVersion' => 1], 'answer' => $answerText, 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])
+            ->assertCreated()
+            ->assertJsonPath('data.state', 'answered')
+            ->assertJsonPath('data.answerRef.recordId', $answerId)
+            ->assertJsonPath('data.answerRef.businessVersion', 1);
+        self::assertEquals($originalInspection, DB::table('site_inspection_requests')->where('id', $completedInspectionId)->first());
+        self::assertEquals($paymentProjectionBefore, app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1));
+        self::assertSame(0, DB::table('site_inspection_requests')->where('linked_rfi_answer_id', $answerId)->count(), 'Issuing an answer must not create or complete its required follow-up inspection.');
         $answerCommandCount = DB::table('site_rfi_commands')->where('command_id', 'site-rfi-answer-01')->count();
         $answerAuditCount = DB::table('site_audits')->where('action', 'site.rfi.answer')->where('record_id', '86000000-0000-0000-0000-000000000001')->count();
         $answerOutboxCount = DB::table('outbox_messages')->where('aggregate_type', 'site.rfi')->where('aggregate_id', $rfiId)->count();
-        $answerReplay = $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => $answerText, 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        $answerReplay = $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $answerId, 'businessVersion' => 1], 'answer' => $answerText, 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         self::assertSame($answerResponse->json('data.record_ref'), $answerReplay->json('data.record_ref'));
         self::assertSame($answerResponse->json('data.answerRef'), $answerReplay->json('data.answerRef'));
         self::assertSame(1, $answerCommandCount);
