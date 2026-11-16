@@ -2643,6 +2643,9 @@ export const dashboardMessages = {
       unavailable: "NCR summaries are temporarily unavailable. Refresh to try again.",
       history: {
         empty: "No NCRs are available for this Contract under your current access.",
+        loadMore: "Load more NCRs",
+        loadingMore: "Loading more NCRs…",
+        loadMoreFailed: "More NCRs could not be loaded. Keep the current records and try again.",
         states: { open: "Open", closed: "Closed" },
         requiredAction: "Required action: {action}",
         noCorrectiveAction: "See the original NCR",
@@ -6749,6 +6752,9 @@ export const dashboardMessages = {
       unavailable: "ملخصات حالات عدم المطابقة غير متاحة مؤقتًا. حدّث الصفحة للمحاولة مجددًا.",
       history: {
         empty: "لا توجد حالات عدم مطابقة متاحة لهذا العقد ضمن صلاحياتك الحالية.",
+        loadMore: "تحميل المزيد من حالات عدم المطابقة",
+        loadingMore: "جارٍ تحميل المزيد من حالات عدم المطابقة…",
+        loadMoreFailed: "تعذر تحميل المزيد من حالات عدم المطابقة. احتفظ بالسجلات الحالية وحاول مرة أخرى.",
         states: { open: "مفتوحة", closed: "مغلقة" },
         requiredAction: "الإجراء المطلوب: {action}",
         noCorrectiveAction: "راجع حالة عدم المطابقة الأصلية",

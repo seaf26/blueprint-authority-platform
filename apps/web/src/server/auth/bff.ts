@@ -6042,15 +6042,15 @@ export async function recordPaymentIpcOwnerDisputeReReview(handle: string, input
   }, input);
 }
 
-export async function siteNcrs(handle: string, contractId: string) {
+export async function siteNcrs(handle: string, contractId: string, cursor: string | null = null) {
   return loadSiteNcrs(
     handle,
     {
       getSessionCredentials,
       refreshTokens,
       rotateSession,
-      requestSiteNcrs: (token: string, id: string) =>
-        fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/site/ncrs`, required("IDENTITY_API_BASE_URL")), {
+      requestSiteNcrs: (token: string, id: string, nextCursor: string | null) =>
+        fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/site/ncrs${nextCursor === null ? "" : `?${new URLSearchParams({ cursor: nextCursor }).toString()}`}`, required("IDENTITY_API_BASE_URL")), {
           method: "GET",
           cache: "no-store",
           redirect: "error",
@@ -6058,6 +6058,7 @@ export async function siteNcrs(handle: string, contractId: string) {
         }),
     },
     contractId,
+    cursor,
   );
 }
 

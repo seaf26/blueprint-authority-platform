@@ -1,3 +1,10 @@
+## Coding checkpoint — 2026-11-16 — E-04/W-05 Site manual NCR authorised pagination
+
+- **Brief/base:** remove the manual-NCR list's raw 100-row ceiling on `dev` at `6dcbe7b`; preserve the pre-existing untracked `tmp/` directory. The list, BFF, same-origin route, Site NCR queue, command center, and period report are in scope.
+- **Implemented:** `GET /api/v1/contracts/{contractId}/site/ncrs` now uses an actor- and Contract-bound Laravel-authenticated encrypted keyset cursor (`issued_at DESC`, ID tie-break). The service checks current per-record authority before it collects each 50-item page and scans through denied candidates, so inaccessible rows cannot fill the page ahead of authorized records. The OpenAPI envelope, BFF decoder, and same-origin route propagate `nextCursor`; the interactive queue has localized load-more behavior while the command center and period report load all pages before deriving counts.
+- **Regression/spec:** added a deferred Site feature source for 100 denied rows followed by 51 authorized rows, invalid cursor rejection, BFF/route/queue source assertions, and [spec 338](../../specs/338-site-ncr-authorised-pagination/spec.md).
+- **Verification:** no tests, lint, typecheck, build, browser, contract, or database checks were run. Include the focused Site API/MySQL, BFF/Web sources, OpenAPI route coverage, complete-count command-center/period-report cases, and EN/AR queue load-more flow in the coordinated bulk pass. E-04/W-05 remain open; no Notion update.
+
 ## Coding checkpoint — 2026-11-15 — Site manual NCR Owner evidence parity
 
 - **Review finding:** an independent review found that Owner administrators and CEOs with valid Contract-scoped `site.ncr.read` grants could see manual NCR evidence references in the list but could not download the exact files; only Owner project managers passed the download role gate.

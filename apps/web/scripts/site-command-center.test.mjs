@@ -166,6 +166,9 @@ test("mounts a localized contract-scoped command center above the existing linke
     "site-meeting-minutes/history",
   ])
     assert.ok(source.includes(path), `expected the command center to read ${path}`);
+  assert.match(source, /async function readAllNcrPages\(path: string\)/);
+  assert.match(source, /readAllNcrPages\(`\$\{base\}\/site-ncrs`\)/);
+  assert.match(source, /const seenCursors = new Set<string>\(\);/);
   assert.match(source, /site-notifications/);
   assert.doesNotMatch(source, /setInterval\(\(\) => void refreshInbox\(\), 30_000\)/);
   assert.match(source, /new EventSource\(/);

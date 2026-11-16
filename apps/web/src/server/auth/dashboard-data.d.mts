@@ -4834,10 +4834,11 @@ export function loadSiteNcrs(
     getSessionCredentials: (handle: string) => Promise<object | null>;
     refreshTokens: (token: string) => Promise<PassportTokens | null>;
     rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
-    requestSiteNcrs: (accessToken: string, contractId: string) => Promise<Response>;
+    requestSiteNcrs: (accessToken: string, contractId: string, cursor: string | null) => Promise<Response>;
   },
   contractId: string,
-): Promise<{ status: string; items?: SiteNcrItem[] }>;
+  cursor?: string | null,
+): Promise<{ status: string; items?: SiteNcrItem[]; nextCursor?: string | null }>;
 export function uploadSiteNcrEvidence(
   sessionHandle: string | null | undefined,
   dependencies: object,

@@ -10475,19 +10475,23 @@ export async function submitPaymentIpcClaim(sessionHandle, dependencies, input) 
   }
 }
 
-export async function loadSiteNcrs(sessionHandle, dependencies, contractId) {
-  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
+export async function loadSiteNcrs(sessionHandle, dependencies, contractId, cursor = null) {
+  if (!UUID_PATTERN.test(contractId ?? "") || (cursor !== null && (typeof cursor !== "string" || !cursor || cursor.length > 2048))) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
-    dependencies.requestSiteNcrs(token, contractId),
+    dependencies.requestSiteNcrs(token, contractId, cursor),
   );
   if (result.status !== "response") return result;
   if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 400) return { status: "invalid-cursor" };
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const items = (await result.response.json())?.data?.items;
-    if (!Array.isArray(items)) return { status: "unavailable" };
+    const payload = await result.response.json();
+    if (!isRecord(payload) || !hasExactKeys(payload, ["data"]) || !isRecord(payload.data) ||
+      !hasExactKeys(payload.data, ["items", "nextCursor"]) || !Array.isArray(payload.data.items) || payload.data.items.length > 50 ||
+      (payload.data.nextCursor !== null && (typeof payload.data.nextCursor !== "string" || !payload.data.nextCursor || payload.data.nextCursor.length > 2048))) return { status: "unavailable" };
+    const { items, nextCursor } = payload.data;
     const safeItems = [];
     for (const item of items) {
       const ref = item?.ref;
@@ -10577,7 +10581,7 @@ export async function loadSiteNcrs(sessionHandle, dependencies, contractId) {
           latest === null ? null : { recordId: latest.recordId, businessVersion: latest.businessVersion },
       });
     }
-    return { status: "ready", items: safeItems };
+    return { status: "ready", items: safeItems, nextCursor };
   } catch {
     return { status: "unavailable" };
   }

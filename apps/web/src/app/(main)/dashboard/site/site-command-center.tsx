@@ -138,6 +138,31 @@ async function readQueue<T>(path: string): Promise<Queue<T>> {
   }
 }
 
+async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
+  const items: Ncr[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    try {
+      const query = cursor === null ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+      const response = await fetch(`${path}${query}`, { cache: "no-store" });
+      if (response.status === 401 || response.status === 403 || response.status === 404)
+        return { status: "inaccessible", items: [] };
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.status !== "ready" || !Array.isArray(result.items) ||
+        (result.nextCursor !== null && typeof result.nextCursor !== "string")) return { status: "unavailable", items: [] };
+      items.push(...result.items as Ncr[]);
+      cursor = result.nextCursor ?? null;
+      if (cursor !== null && (seenCursors.has(cursor) || !cursor)) return { status: "unavailable", items: [] };
+      if (cursor !== null) seenCursors.add(cursor);
+    } catch {
+      return { status: "unavailable", items: [] };
+    }
+  } while (cursor !== null);
+
+  return { status: "ready", items };
+}
+
 export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
@@ -342,7 +367,7 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
         readQueue<Inspection>(`${base}/site-inspections`),
         readQueue<Rfi>(`${base}/site-rfi-routing-options`),
         readQueue<Rfi>(`${base}/site-rfi-response-options`),
-        readQueue<Ncr>(`${base}/site-ncrs`),
+        readAllNcrPages(`${base}/site-ncrs`),
         readQueue<Drawing>(`${base}/site-contractor-drawings/review-queue`),
         readQueue<Report>(`${base}/daily-reports`),
         readQueue<MeetingSummary>(`${base}/site-meeting-minutes/history`),

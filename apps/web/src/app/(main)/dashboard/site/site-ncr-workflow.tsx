@@ -49,7 +49,7 @@ type Ncr = {
   evidence: Array<{ kind: "ncr" | "response" | "decision"; fileVersionId: string }>;
   latestResponseRef: { recordId: string; businessVersion: number } | null;
 };
-type ListResult = { status: string; items?: Ncr[] };
+type ListResult = { status: string; items?: Ncr[]; nextCursor?: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const disciplines = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] as const;
 type Discipline = (typeof disciplines)[number];
@@ -94,6 +94,8 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const contractId = search.get("contractId") ?? "";
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<Ncr[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [ncrId, setNcrId] = useState("");
@@ -122,8 +124,9 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         const body = (await response.json().catch(() => null)) as ListResult | null;
         if (alive && !alive()) return;
         if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
-        if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
+        if (!response.ok || !Array.isArray(body?.items) || (body.nextCursor !== null && typeof body.nextCursor !== "string")) return setState("unavailable");
         setItems(body.items);
+        setNextCursor(body.nextCursor ?? null);
         setState("ready");
       } catch {
         if (!alive || alive()) setState("unavailable");
@@ -131,6 +134,31 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     },
     [contractId],
   );
+
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || busy || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const query = new URLSearchParams({ cursor: nextCursor });
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs?${query.toString()}`, {
+        cache: "no-store",
+      });
+      const body = (await response.json().catch(() => null)) as ListResult | null;
+      if (!response.ok || !Array.isArray(body?.items) || (body.nextCursor !== null && typeof body.nextCursor !== "string")) {
+        setMessage(copy.history.loadMoreFailed);
+        return;
+      }
+      setItems((current) => {
+        const existing = new Set(current.map((item) => item.ref.recordId));
+        return [...current, ...body.items.filter((item) => !existing.has(item.ref.recordId))];
+      });
+      setNextCursor(body.nextCursor ?? null);
+    } catch {
+      setMessage(copy.history.loadMoreFailed);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [busy, contractId, copy.history.loadMoreFailed, loadingMore, nextCursor]);
 
   useEffect(() => {
     let alive = true;
@@ -547,6 +575,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             </div>
           </details>
         ))}
+        {nextCursor ? (
+          <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={busy || loadingMore}>
+            {loadingMore ? copy.history.loadingMore : copy.history.loadMore}
+          </Button>
+        ) : null}
         <form
           className="flex flex-col gap-3 border-t pt-5"
           onChange={() => navigation.markDirty("site-ncr-raise")}

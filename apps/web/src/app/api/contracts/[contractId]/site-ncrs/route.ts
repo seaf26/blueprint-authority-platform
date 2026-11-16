@@ -9,7 +9,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ cont
   if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
   const { contractId } = await params;
   if (!UUID.test(contractId)) return NextResponse.json({ status: "inaccessible" }, { status: 404 });
-  const result = await siteNcrs(handle, contractId);
-  const status = ({ ready: 200, unauthenticated: 401, denied: 403, inaccessible: 404, unavailable: 502 } as Record<string, number>)[result.status] ?? 502;
+  const cursor = new URL(request.url).searchParams.get("cursor");
+  if (cursor !== null && (!cursor || cursor.length > 2048)) return NextResponse.json({ status: "unavailable" }, { status: 400 });
+  const result = await siteNcrs(handle, contractId, cursor);
+  const status = ({ ready: 200, unauthenticated: 401, "invalid-cursor": 400, denied: 403, inaccessible: 404, unavailable: 502 } as Record<string, number>)[result.status] ?? 502;
   return NextResponse.json(result, { status, headers: { "Cache-Control": "private, no-store" } });
 }

@@ -69,9 +69,24 @@ final readonly class EloquentSiteManualNcrRepository implements SiteManualNcrRep
         return DB::table('site_manual_ncr_deadline_revisions')->where('id', $revisionId)->exists();
     }
 
-    public function forContract(string $contractId): array
+    public function forContractAfter(string $contractId, ?string $afterIssuedAt, ?string $afterId, int $limit): array
     {
-        return DB::table('site_manual_ncrs')->where('contract_id', $contractId)->orderByDesc('issued_at')->orderBy('id')->limit(100)->get()->all();
+        $query = DB::table('site_manual_ncrs')->where('contract_id', $contractId);
+        if ($afterIssuedAt !== null && $afterId !== null) {
+            $query->where(function ($after) use ($afterIssuedAt, $afterId): void {
+                $after->where('issued_at', '<', $afterIssuedAt)
+                    ->orWhere(function ($tie) use ($afterIssuedAt, $afterId): void {
+                        $tie->where('issued_at', '=', $afterIssuedAt)->where('id', '>', $afterId);
+                    });
+            });
+        }
+
+        return $query->orderByDesc('issued_at')->orderBy('id')->limit($limit)->get()->all();
+    }
+
+    public function hasForContract(string $contractId): bool
+    {
+        return DB::table('site_manual_ncrs')->where('contract_id', $contractId)->exists();
     }
 
     public function createNcr(array $ncr): void

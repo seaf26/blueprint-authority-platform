@@ -1358,8 +1358,10 @@ paths:
       summary: List authorised NCR summaries for an active Contract without exposing storage metadata
       parameters:
         - $ref: '#/components/parameters/PathContractId'
+        - { name: cursor, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 2048 }, description: Opaque authenticated continuation cursor bound to the current Contract and account. }
       responses:
         '200': { $ref: '#/components/responses/SiteNcrListAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/ncrs:
     post:
@@ -4195,10 +4197,11 @@ components:
       properties:
         data:
           type: object
-          required: [items]
+          required: [items, nextCursor]
           properties:
             items:
               type: array
+              maxItems: 50
               items:
                 type: object
                 required: [ref, contractId, discipline, location, description, correctiveAction, severity, state, origin, responsibleCompanyId, issuedByAccountId, issuedAt, ageHours, originalDeadlineAt, deadlineAt, deadlineRevisions, canChangeDeadline, evidenceCount, evidence, latestResponseRef]
@@ -4256,6 +4259,7 @@ components:
                     required: [recordType, recordId, businessVersion]
                     additionalProperties: false
                 additionalProperties: false
+            nextCursor: { type: [string, 'null'], minLength: 1, maxLength: 2048, description: Opaque authenticated cursor for the next authorised page, or null when complete. }
           additionalProperties: false
       additionalProperties: false
     SiteNcrActionResult:

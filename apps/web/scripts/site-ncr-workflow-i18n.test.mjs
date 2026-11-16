@@ -27,6 +27,12 @@ test("Site NCR workflow uses localized form, history, response, and decision cop
   assert.match(source, /copy\.review\.title/);
   assert.match(source, /copy\.messages\.raiseSucceeded/);
   assert.match(source, /copy\.history\.empty/);
+  assert.match(source, /const \[nextCursor, setNextCursor\] = useState<string \| null>\(null\)/);
+  assert.match(source, /new URLSearchParams\(\{ cursor: nextCursor \}\)/);
+  assert.match(source, /setItems\(\(current\) =>/);
+  assert.match(source, /copy\.history\.loadMore/);
+  assert.match(source, /copy\.history\.loadingMore/);
+  assert.match(source, /copy\.history\.loadMoreFailed/);
   assert.match(source, /state === "hidden" \? copy\.hidden/);
   assert.match(source, /if \(state !== "ready"\) \{[\s\S]*?const status = state === "loading" \? copy\.loading : state === "hidden" \? copy\.hidden : copy\.unavailable/);
   assert.match(source, /<p dir="auto">\{item\.description\}<\/p>/);
@@ -43,6 +49,8 @@ test("Site NCR workflow uses localized form, history, response, and decision cop
   assert.match(locale, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من العمل غير المحفوظ لحالة عدم المطابقة؟"/);
   assert.match(locale, /hidden: "NCR actions are unavailable for this account or Contract\."/);
   assert.match(locale, /hidden: "إجراءات عدم المطابقة غير متاحة لهذا الحساب أو العقد\."/);
+  assert.match(locale, /loadMore: "Load more NCRs"/);
+  assert.match(locale, /loadMore: "تحميل المزيد من حالات عدم المطابقة"/);
   assert.match(
     locale,
     /raiseSucceeded: "NCR issued and saved\. It is now visible to authorised Contract participants\."/,

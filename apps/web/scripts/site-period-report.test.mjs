@@ -283,6 +283,9 @@ test("clears report data and rejects an old Contract request that resolves last"
   assert.match(page, /const requestId = \+\+requestRef\.current;/);
   assert.match(page, /setData\(emptyReportData\(\)\);/);
   assert.match(page, /if \(requestId !== requestRef\.current\) return;/);
+  assert.match(page, /async function readAllNcrPages\(path: string\)/);
+  assert.match(page, /readAllNcrPages\(`\$\{base\}\/site-ncrs`\)/);
+  assert.match(page, /const seenCursors = new Set<string>\(\);/);
 });
 
 test("print view is localized and links back to protected source workflows", () => {

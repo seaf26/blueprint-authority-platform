@@ -285,7 +285,13 @@ test("Design Consultant RFI response flow uses a private queue and exact CSRF-pr
 
 test("Site NCR summary BFF is session-bound, private, and hides inaccessible contracts", async () => {
   const source = await readFile(ncrRoute, "utf8");
-  assert.match(source, /siteNcrs\(handle, contractId\)/);
+  const bff = await readFile(new URL("../src/server/auth/bff.ts", import.meta.url), "utf8");
+  const decoder = await readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8");
+  assert.match(source, /new URL\(request\.url\)\.searchParams\.get\("cursor"\)/);
+  assert.match(source, /siteNcrs\(handle, contractId, cursor\)/);
+  assert.match(bff, /new URLSearchParams\(\{ cursor: nextCursor \}\)/);
+  assert.match(decoder, /loadSiteNcrs\(sessionHandle, dependencies, contractId, cursor = null\)/);
+  assert.match(decoder, /hasExactKeys\(payload\.data, \["items", "nextCursor"\]\)/);
   assert.match(source, /Cache-Control.*private, no-store/);
   assert.match(source, /inaccessible: 404/);
   assert.doesNotMatch(source, /Authorization|access_token|storageLocation/);

@@ -13,30 +13,57 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
+use Throwable;
 
 /** Returns a small contract-scoped NCR projection with no file or storage metadata. */
 final readonly class ListScopedSiteNcrs
 {
+    private const PAGE_SIZE = 50;
+
+    private const CANDIDATE_BATCH_SIZE = 100;
+
     public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private SiteManualNcrRepository $ncrs, private FileVersionRepository $versions) {}
 
-    /** @return array{status:string,items?:list<array<string,mixed>>} */
-    public function execute(User $user, string $contractId): array
+    /** @return array{status:string,items?:list<array<string,mixed>>,nextCursor?:?string} */
+    public function execute(User $user, string $contractId, ?string $cursor = null): array
     {
         $actor = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
         if ($actor === null || ! $this->active($contract)) {
             return ['status' => 'inaccessible'];
         }
-        $rows = $this->ncrs->forContract($contract->id);
-        if ($rows === [] && ! $this->canReadAnyState($actor->id, $actor->company_id, $contract, ['open'], ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'])) {
+        $after = $cursor === null ? null : $this->decodeCursor($cursor, $contract->id, $actor->id);
+        if ($cursor !== null && $after === null) {
+            return ['status' => 'invalid-cursor'];
+        }
+        if ($cursor === null && ! $this->ncrs->hasForContract($contract->id)
+            && ! $this->canReadAnyState($actor->id, $actor->company_id, $contract, ['open'], ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'])) {
             return ['status' => 'inaccessible'];
         }
-        $items = [];
-        foreach ($rows as $ncr) {
-            if (! $this->canReadAnyState($actor->id, $actor->company_id, $contract, [$ncr->state], [$ncr->discipline])) {
-                continue;
+
+        $authorisedRows = [];
+        $afterIssuedAt = $after['issuedAt'] ?? null;
+        $afterId = $after['ncrId'] ?? null;
+        do {
+            $candidates = $this->ncrs->forContractAfter($contract->id, $afterIssuedAt, $afterId, self::CANDIDATE_BATCH_SIZE);
+            foreach ($candidates as $ncr) {
+                if ($this->canReadAnyState($actor->id, $actor->company_id, $contract, [$ncr->state], [$ncr->discipline])) {
+                    $authorisedRows[] = $ncr;
+                    if (count($authorisedRows) > self::PAGE_SIZE) {
+                        break 2;
+                    }
+                }
             }
+            $lastCandidate = $candidates === [] ? null : $candidates[array_key_last($candidates)];
+            $afterIssuedAt = $lastCandidate?->issued_at;
+            $afterId = $lastCandidate?->id;
+        } while (count($candidates) === self::CANDIDATE_BATCH_SIZE);
+
+        $pageRows = array_slice($authorisedRows, 0, self::PAGE_SIZE);
+        $items = [];
+        foreach ($pageRows as $ncr) {
             $issuedAt = Carbon::parse($ncr->issued_at);
             $latestResponse = $this->ncrs->latestResponse($ncr->id);
             $deadlineRevisions = $this->ncrs->deadlineRevisionsForNcr($ncr->id);
@@ -80,7 +107,52 @@ final readonly class ListScopedSiteNcrs
             ];
         }
 
-        return ['status' => 'ready', 'items' => $items];
+        $last = $pageRows === [] ? null : $pageRows[array_key_last($pageRows)];
+
+        return [
+            'status' => 'ready',
+            'items' => $items,
+            'nextCursor' => count($authorisedRows) > self::PAGE_SIZE && $last !== null
+                ? $this->encodeCursor($contract->id, $actor->id, (string) $last->issued_at, (string) $last->id)
+                : null,
+        ];
+    }
+
+    /** @return array{issuedAt:string,ncrId:string}|null */
+    private function decodeCursor(string $cursor, string $contractId, string $actorId): ?array
+    {
+        if ($cursor === '' || strlen($cursor) > 2048) {
+            return null;
+        }
+        try {
+            $decoded = json_decode(Crypt::decryptString($cursor), true, 512, JSON_THROW_ON_ERROR);
+        } catch (Throwable) {
+            return null;
+        }
+        if (! is_array($decoded) || array_keys($decoded) !== ['contractId', 'actorId', 'issuedAt', 'ncrId']
+            || $decoded['contractId'] !== $contractId || $decoded['actorId'] !== $actorId
+            || ! is_string($decoded['issuedAt']) || $decoded['issuedAt'] === '' || strlen($decoded['issuedAt']) > 40
+            || ! is_string($decoded['ncrId']) || ! Str::isUuid($decoded['ncrId'])) {
+            return null;
+        }
+
+        try {
+            Carbon::parse($decoded['issuedAt']);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return ['issuedAt' => $decoded['issuedAt'], 'ncrId' => $decoded['ncrId']];
+    }
+
+    private function encodeCursor(string $contractId, string $actorId, string $issuedAt, string $ncrId): string
+    {
+        return Crypt::encryptString(json_encode([
+            'contractId' => $contractId,
+            'actorId' => $actorId,
+            'issuedAt' => $issuedAt,
+            'ncrId' => $ncrId,
+        ], JSON_THROW_ON_ERROR));
     }
 
     /** @return list<array{kind:'ncr'|'response'|'decision',fileVersionId:string}> */
