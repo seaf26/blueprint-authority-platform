@@ -4,6 +4,9 @@ namespace Tests\Feature\Payments;
 
 use App\Models\User;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -1440,6 +1443,60 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.claim-source-evidence.download.started')->count());
     }
 
+    public function test_qs_source_evidence_preview_does_not_audit_a_private_stream_without_a_determinable_length(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+
+        Passport::actingAs($context['qsUser']);
+        $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('source-evidence.pdf', 'Synthetic IPC source evidence.'),
+        ], ['Idempotency-Key' => 'qs-source-unstatable-stream-001'])
+            ->assertCreated()
+            ->json('data.fileVersionId');
+        $metadata = app(FileVersionRepository::class)->findOriginalVersionForOwnerScope(
+            $fileVersionId, $context['projectId'], $context['contractId'], 'ipc-claim-line', $lineId, 1,
+        );
+        self::assertNotNull($metadata);
+        DB::table('payment_ipc_claim_lines')->where('id', $lineId)->update([
+            'evidence_refs' => json_encode([$metadata->evidenceRef], JSON_THROW_ON_ERROR),
+        ]);
+
+        if (! in_array('unstatable-payment-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-payment-evidence', UnstatablePaymentEvidenceStream::class);
+        }
+        UnstatablePaymentEvidenceStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-payment-evidence://source', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+            }
+        });
+
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/qs-queue/'.$context['claimId'].'/lines/'.$lineId.'/source-evidence/'.$fileVersionId;
+        $this->get($path)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee('Synthetic IPC source evidence.', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length');
+        self::assertSame(1, UnstatablePaymentEvidenceStream::$closeCount);
+        self::assertSame(0, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.claim-source-evidence.download.started',
+            'payments.ipc.claim-source-evidence.download.completed',
+        ])->count());
+    }
+
     public function test_owner_can_preview_only_exact_qs_evidence_for_a_pending_claim_and_revocation_hides_it(): void
     {
         Storage::fake('local');
@@ -2527,5 +2584,27 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(0, DB::table('payment_ipc_claim_owner_commands')->count());
         self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.owner-approve')->count());
         self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-owner-instruction')->count());
+    }
+}
+
+final class UnstatablePaymentEvidenceStream
+{
+    public $context;
+
+    public static int $closeCount = 0;
+
+    public function stream_open(string $path, string $mode, int $options): bool
+    {
+        return true;
+    }
+
+    public function stream_stat(): false
+    {
+        return false;
+    }
+
+    public function stream_close(): void
+    {
+        self::$closeCount++;
     }
 }
