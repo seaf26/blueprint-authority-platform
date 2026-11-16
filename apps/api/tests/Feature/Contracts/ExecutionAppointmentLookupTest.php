@@ -2651,7 +2651,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload($consultantPhotoId, '89000000-0000-0000-0000-000000000060'),
+            $this->gradeDPayload($consultantPhotoId),
             $this->gradeDHeaders('grade-d-success-01'),
         )->assertCreated()
             ->assertJsonPath('data.outcome', 'committed')
@@ -2720,7 +2720,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->claimSeededInspection();
         $this->grantGradeDAuthority();
         $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000061', '89000000-0000-0000-0000-000000000061');
-        $payload = $this->gradeDPayload('88000000-0000-0000-0000-000000000061', '89000000-0000-0000-0000-000000000061');
+        $payload = $this->gradeDPayload('88000000-0000-0000-0000-000000000061');
         $headers = $this->gradeDHeaders('grade-d-replay-01');
 
         $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $payload, $headers)->assertCreated();
@@ -2754,7 +2754,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000093', '89000000-0000-0000-0000-000000000093'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000093'),
             $this->gradeDHeaders('grade-d-notice-revocation-01'),
         )->assertCreated();
 
@@ -2788,6 +2788,152 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_notifications')->where('source_record_id', $decisionId)->where('recipient_customer_account_id', $recipient)->count());
     }
 
+    public function test_designated_owner_can_read_only_a_current_generic_grade_d_outcome_notice(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        $this->grantGradeDAuthority();
+        $this->grantGradeDNoticeReadAuthority();
+        $ownerUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'user_id' => $ownerUser->id,
+        ]);
+        $photoId = '88000000-0000-0000-0000-000000000096';
+        $photoEvidenceId = '89000000-0000-0000-0000-000000000096';
+        $this->seedConsultantInspectionPhoto($photoId, $photoEvidenceId);
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeDPayload($photoId),
+            $this->gradeDHeaders('grade-d-owner-outcome-notice-01'),
+        )->assertCreated();
+
+        $decisionId = (string) DB::table('site_inspection_grade_d_decisions')->value('id');
+        $intentRow = DB::table('outbox_messages')->where('aggregate_id', $decisionId)
+            ->where('event_type', 'communications.in-app.requested')->get()->first(
+                static fn (object $row): bool => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['in_app_notification']['recipient_account_id'] === '65000000-0000-0000-0000-000000000004',
+            );
+        self::assertNotNull($intentRow);
+        $intent = json_decode((string) $intentRow->payload, true, 512, JSON_THROW_ON_ERROR)['in_app_notification'];
+        self::assertSame('owner-project-manager', $intent['recipient_role']);
+        self::assertSame('grade-d-ncr-recorded', $intent['system_notice_code']);
+        self::assertSame('A Grade D NCR was recorded.', $intent['title']);
+        self::assertSame([
+            'record_type' => 'site.inspection-grade',
+            'record_id' => $decisionId,
+            'business_version' => 1,
+        ], $intent['source']);
+        self::assertSame([
+            'source_event_key', 'recipient_account_id', 'recipient_role', 'project_id', 'contract_id',
+            'contract_business_version', 'source', 'ncr', 'category', 'title', 'system_notice_code',
+            'target_path', 'required_permission_id', 'requires_execution_appointment', 'discipline', 'record_state',
+        ], array_keys($intent));
+        self::assertSame(['record_id' => DB::table('site_ncrs')->where('grade_d_decision_id', $decisionId)->value('id'), 'business_version' => 1], $intent['ncr']);
+        self::assertArrayNotHasKey('reason', $intent);
+        self::assertArrayNotHasKey('evidence', $intent);
+        self::assertArrayNotHasKey('quantity', $intent);
+        self::assertArrayNotHasKey('amount', $intent);
+        self::assertArrayNotHasKey('payment', $intent);
+        self::assertStringNotContainsString('Grade D defect requires NCR.', json_encode($intent, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($photoId, json_encode($intent, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($photoEvidenceId, json_encode($intent, JSON_THROW_ON_ERROR));
+
+        Artisan::call('outbox:relay');
+        $notice = DB::table('site_notifications')->where('source_record_id', $decisionId)
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000004')->first();
+        self::assertNotNull($notice);
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $notice->id)
+            ->assertJsonPath('data.items.0.systemNoticeCode', 'grade-d-ncr-recorded');
+
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 1]);
+
+        $replacementOwnerAccountId = '65000000-0000-0000-0000-000000000044';
+        $replacementOwnerUser = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $replacementOwnerAccountId,
+            'company_id' => self::OWNER_COMPANY_ID,
+            'label' => 'Synthetic Replacement Owner PM',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $replacementOwnerAccountId,
+            'user_id' => $replacementOwnerUser->id,
+        ]);
+        $replacementOwnerGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000041')->replicate();
+        $replacementOwnerGrant->id = '95000000-0000-0000-0000-000000000044';
+        $replacementOwnerGrant->customer_account_id = $replacementOwnerAccountId;
+        $replacementOwnerGrant->save();
+
+        $handoverRevision = DB::table('contract_site_handover_revisions')
+            ->where('id', '83000000-0000-0000-0000-000000000002')->first();
+        self::assertNotNull($handoverRevision);
+        $replacementHandoverRevisionId = '83000000-0000-0000-0000-000000000003';
+        DB::table('contract_site_handover_revisions')->insert([
+            'id' => $replacementHandoverRevisionId,
+            'handover_id' => $handoverRevision->handover_id,
+            'contract_id' => $handoverRevision->contract_id,
+            'project_id' => $handoverRevision->project_id,
+            'business_version' => 2,
+            'contract_business_version' => $handoverRevision->contract_business_version,
+            'inspection_date' => $handoverRevision->inspection_date,
+            'effective_date' => $handoverRevision->effective_date,
+            'site_conditions' => $handoverRevision->site_conditions,
+            'constraints' => $handoverRevision->constraints,
+            'observations' => $handoverRevision->observations,
+            'designated_owner_project_manager_id' => $replacementOwnerAccountId,
+            'designated_contractor_site_manager_id' => $handoverRevision->designated_contractor_site_manager_id,
+            'created_by_customer_account_id' => $handoverRevision->created_by_customer_account_id,
+            'attachment_evidence_refs' => $handoverRevision->attachment_evidence_refs,
+            'command_id' => 'handover-owner-replacement-test-01',
+            'command_fingerprint' => str_repeat('e', 64),
+            'created_at' => now(),
+        ]);
+        foreach (DB::table('contract_site_handover_signatures')
+            ->where('handover_revision_id', $handoverRevision->id)->get() as $index => $signature) {
+            DB::table('contract_site_handover_signatures')->insert([
+                'id' => sprintf('84000000-0000-0000-0000-%012d', $index + 11),
+                'handover_revision_id' => $replacementHandoverRevisionId,
+                'handover_business_version' => 2,
+                'actor_customer_account_id' => $signature->role_id === 'owner-project-manager'
+                    ? $replacementOwnerAccountId : $signature->actor_customer_account_id,
+                'company_id' => $signature->company_id,
+                'role_id' => $signature->role_id,
+                'recorded_at' => now(),
+                'command_id' => 'handover-owner-replacement-signature-test-'.$index,
+                'command_fingerprint' => str_repeat('f', 64),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        DB::table('contracts')->where('id', self::CONTRACT_ID)->update([
+            'required_handover_ref' => json_encode([
+                'recordType' => 'site-handover',
+                'recordId' => $handoverRevision->handover_id,
+                'businessVersion' => 2,
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
+        Passport::actingAs($replacementOwnerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
+
+        Passport::actingAs($ownerUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000041')
+            ->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertNotFound();
+    }
+
     public function test_grade_d_notice_is_suppressed_after_closure_and_hidden_from_an_existing_inbox(): void
     {
         $this->seedClaimableSiteInspection();
@@ -2801,7 +2947,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000094', '89000000-0000-0000-0000-000000000094'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000094'),
             $this->gradeDHeaders('grade-d-notice-closed-01'),
         )->assertCreated();
 
@@ -2861,7 +3007,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000062', '89000000-0000-0000-0000-000000000062');
         $grade = $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000062', '89000000-0000-0000-0000-000000000062'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000062'),
             $this->gradeDHeaders('grade-d-response-setup'),
         )->assertCreated();
         $ncrId = (string) $grade->json('data.linked_ncr_ref.recordId');
@@ -3365,7 +3511,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000066', '89000000-0000-0000-0000-000000000066');
         $grade = $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000066', '89000000-0000-0000-0000-000000000066'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000066'),
             $this->gradeDHeaders('grade-d-redo-setup'),
         )->assertCreated();
         $ncrId = (string) $grade->json('data.linked_ncr_ref.recordId');
@@ -3421,7 +3567,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000069', '89000000-0000-0000-0000-000000000069');
         $gradeD = $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000069', '89000000-0000-0000-0000-000000000069'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000069'),
             $this->gradeDHeaders('grade-d-redo-grade-c-setup'),
         )->assertCreated();
         $ncrId = (string) $gradeD->json('data.linked_ncr_ref.recordId');
@@ -3864,7 +4010,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000149', '89000000-0000-0000-0000-000000000149');
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000149', '89000000-0000-0000-0000-000000000149'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000149'),
             $this->gradeDHeaders('grade-d-for-dispute-01'),
         )->assertCreated();
         $decisionId = (string) DB::table('site_inspection_grade_d_decisions')->value('id');
@@ -4002,7 +4148,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000159', '89000000-0000-0000-0000-000000000159');
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000159', '89000000-0000-0000-0000-000000000159'),
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000159'),
             $this->gradeDHeaders('grade-d-dispute-receipt-history-01'),
         )->assertCreated();
         $decisionId = (string) DB::table('site_inspection_grade_d_decisions')->value('id');
@@ -7278,7 +7424,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
     private function seedConsultantInspectionPhoto(string $fileVersionId, string $evidenceId, string $mediaType = 'image/jpeg', string $inspectionId = '81000000-0000-0000-0000-000000000001', int $businessVersion = 2): void
     {
         DB::table('controlled_file_versions')->insert([
-            'id' => 'site-grade-c-photo-meta-'.substr($fileVersionId, -2),
+            'id' => $evidenceId,
             'file_version_id' => $fileVersionId,
             'file_id' => '88000000-0000-0000-0000-'.substr($fileVersionId, -12),
             'filename' => 'consultant-inspection-photo.jpg',
@@ -7319,7 +7465,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
     }
 
     /** @return array<string,mixed> */
-    private function gradeDPayload(string $fileVersionId, string $evidenceId): array
+    private function gradeDPayload(string $fileVersionId): array
     {
         return [
             'target' => ['recordType' => 'inspection-request', 'recordId' => '81000000-0000-0000-0000-000000000001', 'businessVersion' => 2],
