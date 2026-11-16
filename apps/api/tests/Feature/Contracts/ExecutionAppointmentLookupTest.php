@@ -326,6 +326,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertOk()->assertJsonPath('data.items.0.state', 'claimed')
             ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID)
             ->assertJsonPath('data.items.0.assignable_accounts.0.id', $targetAccountId);
+        $beforeReassignment = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $protectedTables = [
+            'site_inspection_grade_ab_decisions', 'site_inspection_grade_c_decisions', 'site_inspection_grade_d_decisions',
+            'site_accepted_quantities', 'payment_ipc_claims', 'payment_ipc_claim_lines',
+        ];
+        $protectedRowsBefore = [];
+        foreach ($protectedTables as $table) {
+            $protectedRowsBefore[$table] = DB::table($table)->get()->map(fn (object $row): array => (array) $row)->all();
+        }
         $commandId = '82000000-0000-0000-0000-000000000009';
         $payload = ['targetAccountId' => $targetAccountId, 'recordVersion' => 2];
         $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
@@ -338,6 +347,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $reassigned = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
         self::assertSame($original->submitted_at, $reassigned->submitted_at);
         self::assertSame($original->due_at, $reassigned->due_at);
+        self::assertSame($beforeReassignment->state, $reassigned->state);
+        self::assertSame($beforeReassignment->evidence_refs, $reassigned->evidence_refs);
+        foreach ($protectedTables as $table) {
+            self::assertSame($protectedRowsBefore[$table], DB::table($table)->get()->map(fn (object $row): array => (array) $row)->all());
+        }
         self::assertSame($targetAccountId, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
         self::assertSame(1, DB::table('site_inspection_reassignments')->where('command_id', $commandId)->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.reassign')->count());

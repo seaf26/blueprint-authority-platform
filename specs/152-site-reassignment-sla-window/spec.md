@@ -82,3 +82,11 @@ the coordinated bulk pass.
 - **Change:** extended the existing real lifecycle source regression. It already proves reassignment at 13:00 suppresses the predecessor's 14:30 breach and records the replacement at 17:00; it now scans again at 17:00:02 and asserts that the same replacement remains responsible and exactly one breach exists.
 - **Boundary:** no new API, OpenAPI, route, UI, localized copy, external notification, P-02 penalty, payment, legal, or production effect was added. The existing English/Arabic reassignment surface and typed BFF remain the authoritative presentation contract.
 - **Verification:** by instruction, no tests, lint, typecheck, build, browser, contract, or database check ran. Run only `git diff --check` for this checkpoint; include the updated lifecycle source in the coordinated Site/API/MySQL and EN/AR Web bulk pass. E-01 remains open pending that verification, independent review, and Owner review.
+
+## E-01 reassignment no-side-effects checkpoint — 2026-11-16
+
+- **Task brief:** E-01 / BA-E08; base `c5fd5cf` on `dev`. Owned files: this spec and `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php`.
+- **Existing contract:** the current Contract route already rechecks the Resident Engineer's `site.ir.claim` authority, the replacement's active same-Contract execution appointment and Site Engineer grant, source versions, immutable assignment history, atomic audit/outbox/notice writes, and idempotent replay. The Site queue already exposes the role-authorized action and EN/AR copy. No route or schema change is needed.
+- **Change:** the valid reassignment lifecycle regression now snapshots inspection state/evidence and grade A/B, C, D, accepted-quantity, and IPC claim/line rows before reassignment and asserts they remain unchanged. Existing focused sources cover the fresh four-hour window, stale Resident Engineer authority, ineligible/foreign targets, and replay.
+- **Checks:** per instruction, no tests, lint, typecheck, build, database, browser, or contract validation ran. Run only `git diff --check`; include this regression in the coordinated Site/API/MySQL bulk pass.
+- **Next dependency:** bulk verification, independent review, and Owner review. E-01 remains open; `tmp/` is out of scope and untouched.
