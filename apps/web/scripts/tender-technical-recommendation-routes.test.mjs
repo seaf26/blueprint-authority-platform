@@ -41,6 +41,13 @@ test("technical review does not link to an actionable recommendation workspace",
   const legacySource = await readFile(legacyPage, "utf8");
   assert.match(legacySource, /recommendationDeferred/);
   assert.doesNotMatch(legacySource, /tenderTechnicalRecommendation|TechnicalRecommendationWorkspace|fetch\(/);
+  const metadataStart = legacySource.indexOf("export async function generateMetadata");
+  const metadataEnd = legacySource.indexOf("\nexport default async function Page", metadataStart);
+  assert.ok(metadataStart >= 0 && metadataEnd > metadataStart, "legacy recommendation page has localized metadata");
+  const metadata = legacySource.slice(metadataStart, metadataEnd);
+  assert.match(metadata, /resolveDashboardLocale\(\(await cookies\(\)\)\.get\("ba_locale"\)\?\.value\)/);
+  assert.doesNotMatch(metadata, /SESSION_COOKIE|tenderEvaluationQueue|permittedProjectDetails|\bfetch\s*\(|@\/server\/auth\/bff/);
+  assert.doesNotMatch(legacySource, /tenderEvaluationQueue|permittedProjectDetails/);
 });
 
 test("deferred recommendation metadata does not promise an unavailable award workflow", async () => {

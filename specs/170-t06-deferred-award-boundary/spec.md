@@ -14,6 +14,7 @@ The routeâ€™s English and Arabic metadata descriptions still say the user can â€
 
 1. English and Arabic recommendation-page metadata accurately states that committee recommendation, approval, award, LOA, and Tender-to-Contracts handoff are unavailable in the current phase pending a separately approved secure financial-opening and price-review design.
 2. The legacy page remains an authenticated, localized, non-interactive explanation only. It makes no BFF/API request and does not retrieve or expose recommendation, bid-price, financial-envelope, comparison, award, LOA, acceptance, or Contract-handoff data.
+   - `generateMetadata()` derives language from the account locale cookie only and must not call the Tender evaluation queue or project-detail BFF helpers.
 3. No Tender API route, same-origin route, BFF adapter, OpenAPI operation, database schema, fixture shape, authorization grant, seed record, email action, signature action, or financial-open/comparison behavior is added or changed.
 4. Existing technical assessment, sealed-envelope confidentiality, clarification, addendum, team/CV, and opening-attendance behavior remains untouched.
 
@@ -26,6 +27,7 @@ The routeâ€™s English and Arabic metadata descriptions still say the user can â€
 
 Owned files:
 
+- `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/evaluation/recommendation/page.tsx`
 - `specs/170-t06-deferred-award-boundary/spec.md`
 - `apps/web/src/lib/i18n/dashboard-locale.ts`
 - `apps/web/scripts/tender-technical-recommendation-routes.test.mjs`
