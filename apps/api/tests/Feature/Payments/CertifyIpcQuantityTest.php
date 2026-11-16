@@ -1715,6 +1715,80 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.dispute-option-evidence.download.started')->count());
     }
 
+    public function test_contractor_dispute_option_evidence_does_not_audit_an_unstatable_private_stream(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+        DB::table('contracts')->where('id', $context['contractId'])->update([
+            'payment_quantity_dispute_contractor_action' => 'payments.ipc.quantity-dispute.submit',
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'b1000000-0000-0000-0000-000000000010', 'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'], 'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['payments.ipc.quantity-dispute.submit'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null, 'scope_contract_id' => $context['contractId'], 'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $context['ownerAccountId'],
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($context['qsUser']);
+        $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('dispute-source-evidence.pdf', 'Synthetic dispute source evidence.'),
+        ], ['Idempotency-Key' => 'dispute-source-unstatable-stream-001'])
+            ->assertCreated()
+            ->json('data.fileVersionId');
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '8.000000000',
+            'reductionReason' => 'Measured quantity is eight.',
+            'lineDecisions' => [[
+                'claimLineId' => $lineId,
+                'certifiedQuantity' => '8.000000000',
+                'reductionReason' => 'Measured quantity is eight.',
+                'evidenceFileVersionIds' => [$fileVersionId],
+            ]],
+        ], ['Idempotency-Key' => 'dispute-source-unstatable-decision-001'])->assertCreated();
+
+        if (! in_array('unstatable-payment-evidence', stream_get_wrappers(), true)) {
+            stream_wrapper_register('unstatable-payment-evidence', UnstatablePaymentEvidenceStream::class);
+        }
+        UnstatablePaymentEvidenceStream::$closeCount = 0;
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return fopen('unstatable-payment-evidence://source', 'r');
+            }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+            }
+        });
+
+        Passport::actingAs($context['contractorUser']);
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes/contractor-options/'.$context['claimId'].'/lines/'.$lineId.'/evidence/qs/'.$fileVersionId;
+        $response = $this->get($path)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'EVIDENCE_UNAVAILABLE')
+            ->assertDontSee('Synthetic dispute source evidence.', false)
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length');
+        self::assertNotSame('application/octet-stream', $response->headers->get('Content-Type'));
+        self::assertSame(1, UnstatablePaymentEvidenceStream::$closeCount);
+        self::assertSame(0, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.dispute-option-evidence.download.started',
+            'payments.ipc.dispute-option-evidence.download.completed',
+        ])->count());
+    }
+
     public function test_owner_queue_lists_only_re_certified_uninstructed_quantities_without_financial_data(): void
     {
         $context = $this->seedSubmittedClaim();
