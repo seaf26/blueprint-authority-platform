@@ -2902,7 +2902,7 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 
 ## Coding checkpoint — 2026-11-16 — Site daily-report draft load recovery
 
-The daily-report form now shows a localized loading state while it requests saved drafts and a localized unavailable state with retry when the request fails or is denied. The state stays separate from report form values and creates no workflow or notification effect. Added deferred web regression assertions and extended [spec 297](../../specs/297-site-daily-report-draft-recovery/spec.md). No tests, lint, typecheck, build, or browser checks were run; include loading, denial, offline retry, empty, and populated draft states in the bulk Site/Web pass. Keep the Site task open; preserve `tmp/`.
+The daily-report form now shows localized loading, empty, and unavailable states and offers retry when the draft request fails or is denied. These states stay separate from report values and create no workflow or notification effect. Added deferred web regression assertions and extended [spec 297](../../specs/297-site-daily-report-draft-recovery/spec.md). No tests, lint, typecheck, build, or browser checks were run; include loading, denial, offline retry, empty, and populated draft states in the bulk Site/Web pass. Keep the Site task open; preserve `tmp/`.
 
 # Coding checkpoint — 2026-11-16 — Site daily-report draft recovery
 

@@ -73,6 +73,8 @@ test("daily-report dashboard form sends only report facts and keeps the issued r
   assert.match(source, /daily-reports\/drafts/);
   assert.match(source, /draftLoadStatus === "loading"/);
   assert.match(source, /draftLoadStatus === "unavailable"/);
+  assert.match(source, /draftLoadStatus === "ready" && drafts\.length === 0/);
+  assert.match(source, /<section[^>]+aria-labelledby=\{draftsHeadingId\}/);
   assert.match(source, /if \(!active\) return;/);
   assert.match(source, /if \(active\) setDraftLoadStatus\("unavailable"\)/);
   assert.match(source, /setDraftLoadAttempt\(\(attempt\) => attempt \+ 1\)/);
@@ -126,6 +128,8 @@ test("daily-report dashboard localizes system copy and recovers from rejected re
   assert.match(localeSource, /draftsLoading: "جارٍ تحميل المسودات المحفوظة…"/);
   assert.match(localeSource, /draftsUnavailable: "Saved drafts are unavailable right now\."/);
   assert.match(localeSource, /draftsUnavailable: "المسودات المحفوظة غير متاحة الآن\."/);
+  assert.match(localeSource, /noDrafts: "No saved daily report drafts\."/);
+  assert.match(localeSource, /noDrafts: "لا توجد مسودات محفوظة للتقرير اليومي\."/);
   assert.match(localeSource, /replaceDraftPhotographConfirm: "Replace the saved draft photograph with this new file\?"/);
   assert.match(localeSource, /replaceDraftPhotographConfirm: "هل تريد استبدال صورة المسودة المحفوظة بهذا الملف الجديد؟"/);
   assert.match(formSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);

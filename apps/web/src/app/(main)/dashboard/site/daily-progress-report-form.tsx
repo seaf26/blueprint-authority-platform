@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
@@ -37,6 +37,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   const contractId = search.get("contractId") ?? "";
   const copy = dashboardMessages[locale].siteDailyProgressReport;
   const previewCopy = dashboardMessages[locale].siteInspection;
+  const draftsHeadingId = useId();
   const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [reportDate, setReportDate] = useState(initialReportDate);
   const [weather, setWeather] = useState("");
@@ -347,35 +348,36 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
-      {draftLoadStatus !== "ready" || drafts.length ? (
-        <div className="flex flex-col gap-2 px-6 pb-4" aria-label={copy.draftsTitle}>
-          <p className="font-medium">{copy.draftsTitle}</p>
-          {draftLoadStatus === "loading" ? <p role="status">{copy.draftsLoading}</p> : null}
-          {draftLoadStatus === "unavailable" ? (
-            <div role="alert" className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-muted-foreground">{copy.draftsUnavailable}</p>
-              <Button type="button" variant="outline" onClick={() => setDraftLoadAttempt((attempt) => attempt + 1)}>
-                {copy.retryDrafts}
-              </Button>
-            </div>
-          ) : null}
-          {draftLoadStatus === "ready"
-            ? drafts.map((draft) => (
-                <div className="flex flex-wrap items-center gap-3" key={draft.ref.recordId}>
-                  <span className="text-sm text-muted-foreground">{draft.reportDate}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy || Boolean(history.length) || navigation.hasUnsavedChanges}
-                    onClick={() => void reopenDraft(draft)}
-                  >
-                    {copy.reopenDraft}
-                  </Button>
-                </div>
-              ))
-            : null}
-        </div>
-      ) : null}
+      <section className="flex flex-col gap-2 px-6 pb-4" aria-labelledby={draftsHeadingId}>
+        <h3 id={draftsHeadingId} className="font-medium">{copy.draftsTitle}</h3>
+        {draftLoadStatus === "loading" ? <p role="status">{copy.draftsLoading}</p> : null}
+        {draftLoadStatus === "unavailable" ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted-foreground">{copy.draftsUnavailable}</p>
+            <Button type="button" variant="outline" onClick={() => setDraftLoadAttempt((attempt) => attempt + 1)}>
+              {copy.retryDrafts}
+            </Button>
+          </div>
+        ) : null}
+        {draftLoadStatus === "ready" && drafts.length === 0 ? (
+          <p role="status" className="text-sm text-muted-foreground">{copy.noDrafts}</p>
+        ) : null}
+        {draftLoadStatus === "ready"
+          ? drafts.map((draft) => (
+              <div className="flex flex-wrap items-center gap-3" key={draft.ref.recordId}>
+                <span className="text-sm text-muted-foreground">{draft.reportDate}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || Boolean(history.length) || navigation.hasUnsavedChanges}
+                  onClick={() => void reopenDraft(draft)}
+                >
+                  {copy.reopenDraft}
+                </Button>
+              </div>
+            ))
+          : null}
+      </section>
       {navigation.hasUnsavedChanges ? (
         <p role="status" className="px-6 text-sm text-muted-foreground">
           {copy.unsavedChanges}
