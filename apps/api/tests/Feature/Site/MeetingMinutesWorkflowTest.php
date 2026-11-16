@@ -754,7 +754,31 @@ final class MeetingMinutesWorkflowTest extends TestCase
 
     public function test_changed_decision_creates_a_linked_follow_up_without_changing_the_original(): void
     {
-        [$originalId] = $this->issueMinutes();
+        [$originalId, $originalActionId] = $this->issueMinutes();
+        $this->fakePrivateEvidenceStore();
+        Passport::actingAs($this->contractorUser);
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$originalId.'/actions/'.$originalActionId.'/evidence', [
+            'file' => UploadedFile::fake()->create('follow-up-original-action-evidence.pdf', 1, 'application/pdf'),
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000026'])->assertCreated()->json('data.fileVersionId');
+        self::assertIsString($fileVersionId);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$originalId.'/actions/'.$originalActionId.'/commands:complete', [
+            'commandType' => 'site.meeting.action.complete', 'commandId' => '82000000-0000-0000-0000-000000000027',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $originalId, 'businessVersion' => 1],
+            'actionRef' => ['recordType' => 'site-meeting-action', 'recordId' => $originalActionId, 'businessVersion' => 1],
+            'completionEvidenceFileVersionIds' => [$fileVersionId],
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000027'])
+            ->assertCreated()
+            ->assertJsonPath('data.state', 'completed')
+            ->assertJsonPath('data.completionEvidenceFileVersionIds', [$fileVersionId]);
+        $originalBeforeFollowUp = $this->getJson('/api/v1/site/meeting-minutes/'.$originalId)
+            ->assertOk()
+            ->assertJsonPath('data.item.actions.0.ref.recordId', $originalActionId)
+            ->assertJsonPath('data.item.actions.0.state', 'completed')
+            ->assertJsonPath('data.item.actions.0.completionEvidenceFileVersionIds', [$fileVersionId]);
+        $originalCompletedAt = $originalBeforeFollowUp->json('data.item.actions.0.completedAt');
+        self::assertIsString($originalCompletedAt);
+
+        Passport::actingAs($this->engineer);
         $newId = '81000000-0000-0000-0000-000000000013';
         $newActionId = '81000000-0000-0000-0000-000000000014';
         $commandId = '82000000-0000-0000-0000-000000000013';
@@ -778,6 +802,30 @@ final class MeetingMinutesWorkflowTest extends TestCase
             ->assertJsonPath('data.supersedesMinutesRef.recordId', $originalId);
         $this->assertDatabaseHas('site_meeting_minutes', ['id' => $originalId, 'agenda' => 'Review this week’s work', 'supersedes_minutes_id' => null]);
         $this->assertDatabaseHas('site_meeting_minutes', ['id' => $newId, 'supersedes_minutes_id' => $originalId, 'supersedes_business_version' => 1]);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$originalId)
+            ->assertOk()
+            ->assertJsonPath('data.item.ref.recordId', $originalId)
+            ->assertJsonPath('data.item.ref.businessVersion', 1)
+            ->assertJsonPath('data.item.agenda', 'Review this week’s work')
+            ->assertJsonPath('data.item.decisions', ['Proceed with the approved sequence'])
+            ->assertJsonPath('data.item.actions.0.ref.recordId', $originalActionId)
+            ->assertJsonPath('data.item.actions.0.title', 'Submit the revised work schedule')
+            ->assertJsonPath('data.item.actions.0.state', 'completed')
+            ->assertJsonPath('data.item.actions.0.completionEvidenceFileVersionIds', [$fileVersionId])
+            ->assertJsonPath('data.item.actions.0.completedAt', $originalCompletedAt)
+            ->assertJsonPath('data.item.issuedFileVersionIds', [])
+            ->assertJsonPath('data.item.supersedesMinutesRef', null);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$newId)
+            ->assertOk()
+            ->assertJsonPath('data.item.ref.recordId', $newId)
+            ->assertJsonPath('data.item.ref.businessVersion', 1)
+            ->assertJsonPath('data.item.decisions', ['Use the revised work sequence'])
+            ->assertJsonPath('data.item.actions.0.ref.recordId', $newActionId)
+            ->assertJsonPath('data.item.actions.0.title', 'Submit the revised work schedule')
+            ->assertJsonPath('data.item.actions.0.state', 'open')
+            ->assertJsonPath('data.item.actions.0.completionEvidenceFileVersionIds', [])
+            ->assertJsonPath('data.item.supersedesMinutesRef.recordId', $originalId)
+            ->assertJsonPath('data.item.supersedesMinutesRef.businessVersion', 1);
         $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $newId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('site.meeting.followup.issue', $event['payload']['transition']);
         self::assertSame($originalId, $event['source']['recordId']);

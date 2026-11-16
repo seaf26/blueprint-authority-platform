@@ -7905,7 +7905,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->grantDailyReportSubmissionAuthority();
         $originalId = '81000000-0000-0000-0000-000000000102';
         $replacementId = '81000000-0000-0000-0000-000000000103';
-        $this->postJson('/api/v1/site/daily-reports', $this->dailyReportPayload($originalId), ['Idempotency-Key' => 'daily-rpt-cphoto-orig-1'])->assertCreated();
+        $originalUpload = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports/'.$originalId.'/photos', [
+            'file' => UploadedFile::fake()->image('daily-original-photo.jpg'),
+            'businessVersion' => '1',
+        ], ['Idempotency-Key' => 'daily-rpt-cphoto-original-upload-1'])->assertCreated();
+        $originalPhotoId = $originalUpload->json('data.file_version_id');
+        self::assertIsString($originalPhotoId);
+        $this->postJson('/api/v1/site/daily-reports', [
+            ...$this->dailyReportPayload($originalId), 'photoFileVersionIds' => [$originalPhotoId],
+        ], ['Idempotency-Key' => 'daily-rpt-cphoto-orig-1'])->assertCreated();
 
         $upload = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports/'.$replacementId.'/photos', [
             'file' => UploadedFile::fake()->image('daily-correction-photo.jpg'),
@@ -7935,6 +7943,23 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result');
         self::assertSame(2, DB::table('site_daily_reports')->count());
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'permission_ids' => ['site.ir.submit', 'site.drawing.submit', 'site.daily-report.submit', 'site.daily-report.revise', 'site.daily-report.read'],
+        ]);
+        $this->getJson('/api/v1/site/daily-reports/'.$originalId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', $originalId)
+            ->assertJsonPath('data.ref.businessVersion', 1)
+            ->assertJsonPath('data.correctsReportId', null)
+            ->assertJsonPath('data.content.photoFileVersionIds', [$originalPhotoId]);
+        $this->getJson('/api/v1/site/daily-reports/'.$replacementId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', $replacementId)
+            ->assertJsonPath('data.ref.businessVersion', 2)
+            ->assertJsonPath('data.correctsReportId', $originalId)
+            ->assertJsonPath('data.rootReportId', $originalId)
+            ->assertJsonPath('data.correctionReason', 'Corrected progress photograph after the site walk.')
+            ->assertJsonPath('data.content.photoFileVersionIds', [$photoId]);
         self::assertSame([$photoId], json_decode((string) DB::table('site_daily_reports')->where('id', $replacementId)->value('content'), true, 512, JSON_THROW_ON_ERROR)['photoFileVersionIds']);
     }
 
