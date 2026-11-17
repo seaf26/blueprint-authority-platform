@@ -90,7 +90,7 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
                 break;
             }
         }
-        if (! is_array($pinned)) {
+        if ($pinned === null) {
             return ['status' => 'inaccessible'];
         }
 
@@ -99,10 +99,9 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
         $recordType = is_array($owner) ? ($owner['recordType'] ?? null) : null;
         $recordId = is_array($owner) ? ($owner['recordId'] ?? null) : null;
         $version = is_array($owner) ? ($owner['businessVersion'] ?? null) : null;
-        if (($pinned['fileVersionId'] ?? null) !== $fileVersionId
-            || ! is_string($recordType) || ! is_string($recordId) || ! is_int($version) || ! is_array($scope)
+        if (! is_string($recordType) || ! is_string($recordId) || ! is_int($version) || ! is_array($scope)
             || ($scope['projectId'] ?? null) !== $contract->projectId || ($scope['contractId'] ?? null) !== $contractId
-            ) {
+        ) {
             return ['status' => 'inaccessible'];
         }
         if (($source === 'contractor' && ! in_array($recordType, ['shop-drawing', 'inspection-evidence'], true))
@@ -197,7 +196,7 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
         return true;
     }
 
-    /** @return list<array<string,mixed>>|null */
+    /** @return list<mixed>|null */
     private function decodeRefs(mixed $json): ?array
     {
         if (! is_string($json)) {

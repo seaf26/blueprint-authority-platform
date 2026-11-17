@@ -42,6 +42,9 @@ test("expiry requirements are explained in English and Arabic and included in th
   assert.match(localeSource, /فئات الأدلة التي تتطلب تاريخ انتهاء/);
   assert.match(localeSource, /expiryOptional: "expiry date optional"/);
   assert.match(localeSource, /expiryOptional: "تاريخ الانتهاء اختياري"/);
+  const workspaceCopies = [...localeSource.matchAll(/prequalificationWorkspace: \{([\s\S]*?)\n    \},/g)];
+  assert.match(workspaceCopies[0]?.[1] ?? "", /expiryOptional: "expiry date optional"/);
+  assert.match(workspaceCopies[1]?.[1] ?? "", /expiryOptional: "تاريخ الانتهاء اختياري"/);
   assert.match(manifestSource, /node --test scripts\/\*\.test\.mjs/);
 });
 
