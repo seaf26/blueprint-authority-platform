@@ -98,6 +98,8 @@ final readonly class AmendTenderEvaluationCriteria
                 'tender_id' => $tenderId, 'project_id' => $package['project_id'], 'company_id' => $package['owner_company_id'],
                 'package_version' => (int) $package['business_version'], 'version' => (int) $current['business_version'] + 1,
                 'amendment_allowed' => true, 'criteria_addendum_id' => $addendum->id,
+                'alternative_minimum_assessments' => $current['alternative_minimum_assessments'],
+                'alternative_decision_authority_account_id' => $current['alternative_decision_authority_account_id'],
                 'command_id' => $input['command_id'], 'fingerprint' => $fingerprint, 'actor_id' => $actor->id,
                 'role_reference' => $roles[0], 'action' => 'tender.evaluation.criteria-amend',
                 'transition' => 'tender.evaluation.criteria-amend', 'audience_company_ids' => $audience,

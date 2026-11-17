@@ -217,8 +217,8 @@ final class DailyProgressReportTest extends TestCase
         $this->getJson('/api/v1/contracts/'.$contractId.'/site/daily-report-drafts')->assertNotFound();
         $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.$projectId.'&contractId='.$contractId)
             ->assertNotFound();
-        $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.started']);
-        $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.completed']);
+        $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_customer_account_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.started']);
+        $this->assertDatabaseMissing('site_audits', ['record_id' => $reportId, 'actor_customer_account_id' => $rivalContractorAccountId, 'action' => 'site.daily-report.photo.download.completed']);
 
         $authorUser = User::factory()->create();
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $reportAuthorAccountId, 'user_id' => $authorUser->id]);

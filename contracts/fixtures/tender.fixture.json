@@ -317,6 +317,7 @@
         ]
       },
       "boq_file_version_id": "50000000-0000-0000-0000-000000000021",
+      "penalty_rules_file_version_id": "50000000-0000-0000-0000-000000000026",
       "specification_file_version_ids": [
         "50000000-0000-0000-0000-000000000023"
       ],
@@ -350,7 +351,8 @@
         "resubmission_rule": "after_fail_until_deadline"
       },
       "bid_deadline": "2026-10-23T10:00:00+03:00",
-      "opening_at": "2026-10-23T10:15:00+03:00"
+      "opening_at": "2026-10-23T10:15:00+03:00",
+      "alternatives_allowed": false
     },
     "designFreezes": [
       {

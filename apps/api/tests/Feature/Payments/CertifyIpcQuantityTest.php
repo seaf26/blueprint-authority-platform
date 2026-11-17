@@ -7,11 +7,15 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
+use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\DTOs\SiteAcceptedQuantityForPayment;
 use Illuminate\Database\QueryException;
@@ -93,6 +97,199 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertStringNotContainsString($otherClaimId, $response->getContent());
         self::assertStringNotContainsString('paymentStatus', $response->getContent());
         self::assertStringNotContainsString('bankEvidence', $response->getContent());
+    }
+
+    public function test_rival_with_persisted_exact_contract_read_grant_cannot_download_pinned_ipc_payment_evidence(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        Passport::actingAs($context['ownerUser']);
+        $payableUpload = $this->post(
+            '/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/evidence/approved-payable',
+            [
+                'businessVersion' => 1,
+                'expectedConcurrencyVersion' => 1,
+                'file' => UploadedFile::fake()->createWithContent('synthetic-approved-payable.pdf', '%PDF-1.7 synthetic Owner-approved payable evidence.'),
+            ],
+            ['Idempotency-Key' => 'c1000000-0000-4000-8000-000000000401'],
+        )->assertCreated();
+        $payableEvidenceFileVersionId = (string) $payableUpload->json('data.fileVersionId');
+
+        $ownerCommand = $this->ownerCommand($context, 'c2000000-0000-4000-8000-000000000401', 'pl04-owner-approve-payable');
+        $ownerCommand['command']['approvedPayableMinor'] = 10000;
+        $ownerCommand['command']['approvedPayableCurrency'] = 'EGP';
+        $ownerCommand['command']['approvedPayableEvidenceFileVersionId'] = $payableEvidenceFileVersionId;
+        $this->postJson($this->ownerCommandPath($context), $ownerCommand)
+            ->assertAccepted()
+            ->assertJsonPath('data.paymentAvailability.status', 'Available');
+
+        DB::table('scoped_access_grants')->where('id', $context['financeGrantId'])->update([
+            'permission_ids' => json_encode(['ipc.owner-approve', 'payment.installment.verify'], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode(['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['OwnerApproved']], JSON_THROW_ON_ERROR),
+        ]);
+        $financeGrant = DB::table('scoped_access_grants')->where('id', $context['financeGrantId'])->first();
+        self::assertNotNull($financeGrant);
+        self::assertSame(['ipc.owner-approve', 'payment.installment.verify'], json_decode((string) $financeGrant->permission_ids, true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame(
+            ['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['OwnerApproved']],
+            json_decode((string) $financeGrant->restrictions, true, 512, JSON_THROW_ON_ERROR),
+        );
+        Passport::actingAs($context['financeUser']);
+        $transferUpload = $this->post(
+            '/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/evidence/payment-transfer',
+            [
+                'businessVersion' => 1,
+                'expectedConcurrencyVersion' => 1,
+                'file' => UploadedFile::fake()->createWithContent('synthetic-payment-transfer.pdf', '%PDF-1.7 Synthetic pinned IPC payment transfer evidence.'),
+            ],
+            ['Idempotency-Key' => 'c3000000-0000-4000-8000-000000000401'],
+        )->assertCreated();
+        $fileVersionId = (string) $transferUpload->json('data.fileVersionId');
+        $bytes = '%PDF-1.7 Synthetic pinned IPC payment transfer evidence.';
+        $fileMetadata = DB::table('controlled_file_versions')->where('file_version_id', $fileVersionId)->first();
+        self::assertNotNull($fileMetadata);
+        $fileId = (string) $fileMetadata->file_id;
+        $objectVersionId = (string) $fileMetadata->object_version_id;
+        $checksum = (string) $fileMetadata->checksum_sha256;
+
+        $transferredAt = now()->toIso8601String();
+        $this->postJson(
+            '/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/commands/record-verified-payment',
+            ['command' => [
+                'commandId' => 'c4000000-0000-4000-8000-000000000401',
+                'commandType' => 'ipc.payment-record',
+                'target' => ['recordType' => 'ipc-version', 'recordId' => $context['claimId'], 'businessVersion' => 1],
+                'expectedConcurrencyVersion' => 1,
+                'retryKey' => 'pl04-record-payment-installment',
+                'transferReference' => 'SYNTHETIC-TRANSFER-PL04',
+                'verifiedTransferId' => 'c5000000-0000-4000-8000-000000000401',
+                'amountMinor' => 1000,
+                'currency' => 'EGP',
+                'transferredAt' => $transferredAt,
+                'evidenceFileVersionIds' => [$fileVersionId],
+                'businessVersion' => ['recordType' => 'ipc-version', 'recordId' => $context['claimId'], 'businessVersion' => 1],
+            ]],
+        )->assertAccepted()->assertJsonPath('data.outcome', 'committed');
+        $instructionId = (string) DB::table('payment_ipc_claim_owner_instructions')->where('claim_id', $context['claimId'])->value('id');
+
+        $rivalCompanyId = 'a1000000-0000-0000-0000-000000000041';
+        $rivalAccountId = 'a5000000-0000-0000-0000-000000000041';
+        $rivalUser = User::factory()->create();
+        Company::query()->create([
+            'id' => $rivalCompanyId,
+            'label' => 'Synthetic rival Contractor',
+            'company_types' => ['Contractor'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccount::query()->create([
+            'id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'label' => 'Synthetic rival Contractor account',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $rivalAccountId,
+            'user_id' => $rivalUser->id,
+        ]);
+        $grantId = 'b1100000-0000-0000-0000-000000000041';
+        ScopedAccessGrant::query()->create([
+            'id' => $grantId,
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $context['ownerAccountId'],
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        self::assertDatabaseHas('payment_ipc_claim_installments', [
+            'claim_id' => $context['claimId'],
+            'claim_business_version' => 1,
+            'evidence_file_version_ids' => json_encode([$fileVersionId], JSON_THROW_ON_ERROR),
+        ]);
+        self::assertDatabaseHas('payment_ipc_claim_approved_payables', [
+            'instruction_id' => $instructionId,
+            'claim_id' => $context['claimId'],
+            'claim_business_version' => 1,
+            'amount_minor' => 10000,
+            'currency' => 'EGP',
+            'evidence_file_version_id' => $payableEvidenceFileVersionId,
+            'owner_customer_account_id' => $context['ownerAccountId'],
+        ]);
+        self::assertDatabaseHas('scoped_access_grants', [
+            'id' => $grantId,
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'scope_kind' => 'contract',
+            'scope_project_id' => $context['projectId'],
+            'scope_contract_id' => $context['contractId'],
+            'status' => 'active',
+        ]);
+        self::assertTrue(app(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
+            $rivalAccountId,
+            'contract.read',
+            ScopedGrantScope::contract($context['projectId'], $context['contractId']),
+            AppointmentRequirement::None,
+            now(),
+            phase: 'Contracts',
+            recordState: 'Active',
+        )));
+
+        $auditActions = [
+            'payments.ipc-payment-evidence.download.started',
+            'payments.ipc-payment-evidence.download.completed',
+        ];
+        $auditCount = DB::table('payment_ipc_audits')->whereIn('action', $auditActions)->count();
+        $snapshotRows = static fn (string $table, string $column, string $value): array => array_map(
+            static fn (object $row): array => (array) $row,
+            DB::table($table)->where($column, $value)->orderBy('id')->get()->all(),
+        );
+        $businessStateBeforeDeniedDownload = [
+            'claim' => $snapshotRows('payment_ipc_claims', 'id', $context['claimId']),
+            'ownerInstruction' => $snapshotRows('payment_ipc_claim_owner_instructions', 'claim_id', $context['claimId']),
+            'approvedPayable' => $snapshotRows('payment_ipc_claim_approved_payables', 'claim_id', $context['claimId']),
+            'installment' => $snapshotRows('payment_ipc_claim_installments', 'claim_id', $context['claimId']),
+        ];
+        Passport::actingAs($rivalUser);
+        $denied = $this->get('/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/evidence/payment-transfer/'.$fileVersionId)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_PAYMENT_EVIDENCE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.file_id')
+            ->assertJsonMissingPath('error.media_type')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.checksum_sha256')
+            ->assertJsonMissingPath('error.storage_locator');
+
+        foreach ([$bytes, $fileVersionId, $fileId, 'synthetic-payment-transfer.pdf', $objectVersionId, $checksum] as $privateValue) {
+            self::assertStringNotContainsString($privateValue, $denied->getContent());
+        }
+        self::assertNull($denied->headers->get('Content-Disposition'));
+        self::assertNull($denied->headers->get('Content-Length'));
+        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
+        self::assertSame($auditCount, DB::table('payment_ipc_audits')->whereIn('action', $auditActions)->count());
+        self::assertSame($businessStateBeforeDeniedDownload, [
+            'claim' => $snapshotRows('payment_ipc_claims', 'id', $context['claimId']),
+            'ownerInstruction' => $snapshotRows('payment_ipc_claim_owner_instructions', 'claim_id', $context['claimId']),
+            'approvedPayable' => $snapshotRows('payment_ipc_claim_approved_payables', 'claim_id', $context['claimId']),
+            'installment' => $snapshotRows('payment_ipc_claim_installments', 'claim_id', $context['claimId']),
+        ]);
     }
 
     public function test_re_can_return_to_qs_with_immutable_comments_then_contractor_submits_a_linked_revision_for_review_again(): void
@@ -1261,7 +1458,7 @@ final class CertifyIpcQuantityTest extends TestCase
         $download = $this->get($path)
             ->assertOk()
             ->assertHeader('Content-Length', (string) strlen('Synthetic QS evidence bytes.'))
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         self::assertSame('Synthetic QS evidence bytes.', $download->streamedContent());
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
@@ -1308,7 +1505,7 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertHeader('Content-Type', 'application/octet-stream')
             ->assertHeader('Content-Length', (string) strlen('Synthetic QS queue evidence.'))
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         self::assertSame('Synthetic QS queue evidence.', $allowed->streamedContent());
         self::assertSame(2, DB::table('payment_ipc_audits')->whereIn('action', [
             'payments.ipc.qs-evidence.download.started',
@@ -1609,7 +1806,7 @@ final class CertifyIpcQuantityTest extends TestCase
         $download = $this->get($path)
             ->assertOk()
             ->assertHeader('Content-Length', (string) strlen('Synthetic owner review bytes.'))
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         self::assertSame('Synthetic owner review bytes.', $download->streamedContent());
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
@@ -1640,7 +1837,7 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.quantity-dispute.evidence.download.started')->count());
     }
 
-    public function test_re_quantity_dispute_evidence_stream_requires_the_current_evidence_company_after_queue_authorization(): void
+    public function test_rival_with_exact_contract_read_cannot_fetch_pinned_quantity_dispute_evidence(): void
     {
         Storage::fake('local');
         $context = $this->seedSubmittedClaim();
@@ -1717,12 +1914,15 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertHeader('Content-Type', 'application/octet-stream')
             ->assertHeader('Content-Length', (string) strlen('Synthetic QS dispute evidence.'))
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         self::assertSame('Synthetic QS dispute evidence.', $allowed->streamedContent());
         self::assertSame(2, DB::table('payment_ipc_audits')->whereIn('action', [
             'payments.ipc.quantity-dispute.evidence.download.started',
             'payments.ipc.quantity-dispute.evidence.download.completed',
         ])->count());
+
+        $privateVersion = DB::table('controlled_file_versions')->where('file_version_id', $fileVersionId)->first();
+        self::assertNotNull($privateVersion);
 
         $rivalCompanyId = 'a1000000-0000-0000-0000-000000000004';
         $rivalAccountId = 'a5000000-0000-0000-0000-000000000007';
@@ -1730,11 +1930,68 @@ final class CertifyIpcQuantityTest extends TestCase
         Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic rival contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
         CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic rival account', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rivalUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'b1000000-0000-0000-0000-000000000012',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $context['ownerAccountId'],
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $rivalGrant = DB::table('scoped_access_grants')->where('id', 'b1000000-0000-0000-0000-000000000012')->first();
+        self::assertNotNull($rivalGrant);
+        self::assertSame('active', $rivalGrant->status);
+        self::assertSame($rivalCompanyId, $rivalGrant->company_id);
+        self::assertSame('contract', $rivalGrant->scope_kind);
+        self::assertSame($context['projectId'], $rivalGrant->scope_project_id);
+        self::assertSame($context['contractId'], $rivalGrant->scope_contract_id);
+        self::assertSame(['contract.read'], json_decode((string) $rivalGrant->permission_ids, true, 512, JSON_THROW_ON_ERROR));
+
+        Passport::actingAs($rivalUser);
+        $denied = $this->get($path)->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_DISPUTE_EVIDENCE_NOT_FOUND');
+        self::assertFalse($denied->headers->has('Content-Disposition'));
+        self::assertFalse($denied->headers->has('Content-Length'));
+        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
+        foreach ([
+            'Synthetic QS dispute evidence.',
+            'qs-reduction.pdf',
+            $fileVersionId,
+            $disputeId,
+            (string) $privateVersion->checksum_sha256,
+            (string) $privateVersion->object_version_id,
+        ] as $privateValue) {
+            self::assertStringNotContainsString($privateValue, $denied->getContent());
+        }
+        self::assertSame(2, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.quantity-dispute.evidence.download.started',
+            'payments.ipc.quantity-dispute.evidence.download.completed',
+        ])->count());
+
+        $rivalReCompanyId = 'a1000000-0000-0000-0000-000000000005';
+        $rivalReAccountId = 'a5000000-0000-0000-0000-000000000008';
+        $rivalReUser = User::factory()->create();
+        Company::query()->create(['id' => $rivalReCompanyId, 'label' => 'Synthetic rival RE company', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $rivalReAccountId, 'company_id' => $rivalReCompanyId, 'label' => 'Synthetic rival RE account', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalReAccountId, 'user_id' => $rivalReUser->id]);
         DB::table('execution_appointments')->insert([
-            'id' => 'a8000000-0000-0000-0000-000000000007',
+            'id' => 'a8000000-0000-0000-0000-000000000008',
             'project_id' => $context['projectId'],
             'contract_id' => $context['contractId'],
-            'company_id' => $rivalCompanyId,
+            'company_id' => $rivalReCompanyId,
             'effective_from' => now()->subMinute(),
             'effective_until' => now()->addHour(),
             'status' => 'active',
@@ -1742,10 +1999,16 @@ final class CertifyIpcQuantityTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $rivalAppointment = DB::table('execution_appointments')->where('id', 'a8000000-0000-0000-0000-000000000008')->first();
+        self::assertNotNull($rivalAppointment);
+        self::assertSame('active', $rivalAppointment->status);
+        self::assertSame($context['contractId'], $rivalAppointment->contract_id);
+        self::assertSame($rivalReCompanyId, $rivalAppointment->company_id);
+        self::assertTrue(now()->between(Carbon::parse($rivalAppointment->effective_from), Carbon::parse($rivalAppointment->effective_until)));
         ScopedAccessGrant::query()->create([
-            'id' => 'b1000000-0000-0000-0000-000000000012',
-            'customer_account_id' => $rivalAccountId,
-            'company_id' => $rivalCompanyId,
+            'id' => 'b1000000-0000-0000-0000-000000000013',
+            'customer_account_id' => $rivalReAccountId,
+            'company_id' => $rivalReCompanyId,
             'role_id' => 'execution-resident-engineer',
             'permission_ids' => ['payments.ipc.quantity-dispute.re-review'],
             'context' => [],
@@ -1763,17 +2026,29 @@ final class CertifyIpcQuantityTest extends TestCase
             'status' => 'active',
             'revoked_at' => null,
         ]);
+        $rivalReGrant = DB::table('scoped_access_grants')->where('id', 'b1000000-0000-0000-0000-000000000013')->first();
+        self::assertNotNull($rivalReGrant);
+        self::assertSame('active', $rivalReGrant->status);
+        self::assertSame($rivalReCompanyId, $rivalReGrant->company_id);
+        self::assertSame('contract', $rivalReGrant->scope_kind);
+        self::assertSame($context['projectId'], $rivalReGrant->scope_project_id);
+        self::assertSame($context['contractId'], $rivalReGrant->scope_contract_id);
+        self::assertSame(['payments.ipc.quantity-dispute.re-review'], json_decode((string) $rivalReGrant->permission_ids, true, 512, JSON_THROW_ON_ERROR));
+        self::assertTrue(now()->between(Carbon::parse($rivalReGrant->effective_from), Carbon::parse($rivalReGrant->effective_until)));
 
-        Passport::actingAs($rivalUser);
-        $denied = $this->get($path)->assertNotFound()
-            ->assertJsonPath('error.code', 'IPC_DISPUTE_EVIDENCE_NOT_FOUND');
-        self::assertFalse($denied->headers->has('Content-Disposition'));
-        self::assertFalse($denied->headers->has('Content-Length'));
-        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
-        self::assertStringNotContainsString('Synthetic QS dispute evidence.', $denied->getContent());
-        self::assertStringNotContainsString('qs-reduction.pdf', $denied->getContent());
-        self::assertStringNotContainsString($fileVersionId, $denied->getContent());
-        self::assertStringNotContainsString($disputeId, $denied->getContent());
+        Passport::actingAs($rivalReUser);
+        $reDenied = $this->get($path)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_DISPUTE_EVIDENCE_NOT_FOUND')
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertDontSee('Synthetic QS dispute evidence.', false)
+            ->assertDontSee('qs-reduction.pdf', false)
+            ->assertDontSee($fileVersionId, false)
+            ->assertDontSee($disputeId, false)
+            ->assertDontSee((string) $privateVersion->checksum_sha256, false)
+            ->assertDontSee((string) $privateVersion->object_version_id, false);
+        self::assertNotSame('application/octet-stream', $reDenied->headers->get('Content-Type'));
         self::assertSame(2, DB::table('payment_ipc_audits')->whereIn('action', [
             'payments.ipc.quantity-dispute.evidence.download.started',
             'payments.ipc.quantity-dispute.evidence.download.completed',
@@ -1788,6 +2063,320 @@ final class CertifyIpcQuantityTest extends TestCase
 
         $this->get($path)->assertNotFound();
         self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.dispute-option-evidence.download.started')->count());
+    }
+
+    public function test_awarded_contractor_can_preview_consultant_inspection_evidence_pinned_to_its_dispute_option(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $fileVersionId = $this->seedContractorDisputeOptionSourceEvidence(
+            $context,
+            'inspection-evidence',
+            $context['consultantCompanyId'],
+            $context['qsAccountId'],
+        );
+        $pin = json_decode((string) DB::table('payment_ipc_claim_lines')
+            ->where('id', 'aa000000-0000-0000-0000-000000000001')
+            ->value('evidence_refs'), true, 512, JSON_THROW_ON_ERROR)[0];
+        $this->mock(SiteAcceptedQuantityForPaymentReader::class, function ($mock) use ($context, $pin): void {
+            $mock->shouldReceive('findAcceptedQuantity')
+                ->once()
+                ->with($context['contractId'], 'ab000000-0000-0000-0000-000000000001', 1)
+                ->andReturn(new SiteAcceptedQuantityForPayment(
+                    'ab000000-0000-0000-0000-000000000001', 1, $context['projectId'], $context['contractId'], 1,
+                    'ad000000-0000-0000-0000-000000000001', 1, 'ac000000-0000-0000-0000-000000000001', 1,
+                    'A', 'ae000000-0000-0000-0000-000000000001', '9.000000000', 'm3', null, [$pin],
+                ));
+        });
+        $bytes = 'Synthetic private dispute-option source evidence.';
+
+        Passport::actingAs($context['contractorUser']);
+        $this->get($this->contractorDisputeOptionEvidencePath($context, $fileVersionId))
+            ->assertOk()
+            ->assertStreamed()
+            ->assertStreamedContent($bytes)
+            ->assertHeader('Content-Length', (string) strlen($bytes))
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+
+        $audits = DB::table('payment_ipc_audits')
+            ->whereIn('action', [
+                'payments.ipc.dispute-option-evidence.download.started',
+                'payments.ipc.dispute-option-evidence.download.completed',
+            ])
+            ->orderBy('action')
+            ->get();
+        self::assertCount(2, $audits);
+        self::assertSame([
+            'payments.ipc.dispute-option-evidence.download.completed',
+            'payments.ipc.dispute-option-evidence.download.started',
+        ], $audits->pluck('action')->all());
+        foreach ($audits as $audit) {
+            self::assertSame($context['contractorAccountId'], $audit->actor_customer_account_id);
+            self::assertSame($context['contractorCompanyId'], $audit->company_id);
+            self::assertSame($context['claimId'], $audit->record_id);
+            self::assertSame($fileVersionId, json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR)['fileVersionId']);
+        }
+        $completed = $audits->firstWhere('action', 'payments.ipc.dispute-option-evidence.download.completed');
+        self::assertSame(strlen($bytes), json_decode((string) $completed->metadata, true, 512, JSON_THROW_ON_ERROR)['bytesSent']);
+    }
+
+    public function test_contractor_dispute_option_rejects_inspection_evidence_pinned_to_a_different_company_than_the_accepted_quantity(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $fileVersionId = $this->seedContractorDisputeOptionSourceEvidence(
+            $context,
+            'inspection-evidence',
+            $context['contractorCompanyId'],
+            $context['contractorAccountId'],
+        );
+        $authorizedPin = json_decode((string) DB::table('payment_ipc_claim_lines')
+            ->where('id', 'aa000000-0000-0000-0000-000000000001')
+            ->value('evidence_refs'), true, 512, JSON_THROW_ON_ERROR)[0];
+        $authorizedPin['scope']['companyId'] = $context['consultantCompanyId'];
+        $this->mock(SiteAcceptedQuantityForPaymentReader::class, function ($mock) use ($context, $authorizedPin): void {
+            $mock->shouldReceive('findAcceptedQuantity')
+                ->once()
+                ->with($context['contractId'], 'ab000000-0000-0000-0000-000000000001', 1)
+                ->andReturn(new SiteAcceptedQuantityForPayment(
+                    'ab000000-0000-0000-0000-000000000001', 1, $context['projectId'], $context['contractId'], 1,
+                    'ad000000-0000-0000-0000-000000000001', 1, 'ac000000-0000-0000-0000-000000000001', 1,
+                    'A', 'ae000000-0000-0000-0000-000000000001', '9.000000000', 'm3', null, [$authorizedPin],
+                ));
+        });
+
+        Passport::actingAs($context['contractorUser']);
+        $denied = $this->get($this->contractorDisputeOptionEvidencePath($context, $fileVersionId))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_DISPUTE_OPTION_EVIDENCE_NOT_FOUND')
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertDontSee($fileVersionId, false)
+            ->assertDontSee('Synthetic private dispute-option source evidence.', false);
+        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
+        self::assertSame(0, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.dispute-option-evidence.download.started',
+            'payments.ipc.dispute-option-evidence.download.completed',
+        ])->count());
+    }
+
+    public function test_contractor_dispute_option_evidence_rejects_a_foreign_company_shop_drawing_without_audit(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $foreignCompanyId = 'a1000000-0000-0000-0000-000000000006';
+        $foreignAccountId = 'a5000000-0000-0000-0000-000000000009';
+        Company::query()->create([
+            'id' => $foreignCompanyId,
+            'label' => 'Synthetic non-awarded contractor',
+            'company_types' => ['Contractor'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccount::query()->create([
+            'id' => $foreignAccountId,
+            'company_id' => $foreignCompanyId,
+            'label' => 'Synthetic non-awarded contractor account',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $fileVersionId = $this->seedContractorDisputeOptionSourceEvidence(
+            $context,
+            'shop-drawing',
+            $foreignCompanyId,
+            $foreignAccountId,
+        );
+        $pinnedEvidence = json_decode((string) DB::table('payment_ipc_claim_lines')
+            ->where('id', 'aa000000-0000-0000-0000-000000000001')
+            ->value('evidence_refs'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($fileVersionId, $pinnedEvidence[0]['fileVersionId']);
+
+        Passport::actingAs($context['contractorUser']);
+        $denied = $this->get($this->contractorDisputeOptionEvidencePath($context, $fileVersionId))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_DISPUTE_OPTION_EVIDENCE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertDontSee($fileVersionId, false)
+            ->assertDontSee('Synthetic private dispute-option source evidence.', false);
+        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.dispute-option-evidence.download.started')->count());
+    }
+
+    public function test_contractor_dispute_option_evidence_rejects_a_tampered_source_binding_before_stream_open_or_audit(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $fileVersionId = $this->seedContractorDisputeOptionSourceEvidence(
+            $context,
+            'shop-drawing',
+            $context['contractorCompanyId'],
+            $context['contractorAccountId'],
+            pinMismatch: 'checksum',
+        );
+        $metadata = DB::table('controlled_file_versions')->where('file_version_id', $fileVersionId)->first();
+        self::assertNotNull($metadata);
+        self::assertSame($context['projectId'], $metadata->project_id);
+        self::assertSame($context['contractId'], $metadata->scope_contract_id);
+        self::assertSame($context['contractorCompanyId'], $metadata->uploader_company_id);
+        self::assertSame('shop-drawing', $metadata->owning_record_type);
+
+        $lineRefs = json_decode((string) DB::table('payment_ipc_claim_lines')
+            ->where('id', 'aa000000-0000-0000-0000-000000000001')
+            ->value('evidence_refs'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($fileVersionId, $lineRefs[0]['fileVersionId']);
+        self::assertNotSame($metadata->checksum_sha256, $lineRefs[0]['checksumSha256']);
+
+        $store = new class implements PrivateEvidenceObjectStore {
+            public int $openCount = 0;
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('This test never stores through the object fake.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                $this->openCount++;
+
+                return false;
+            }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+            }
+        };
+        app()->instance(PrivateEvidenceObjectStore::class, $store);
+
+        Passport::actingAs($context['contractorUser']);
+        $denied = $this->get($this->contractorDisputeOptionEvidencePath($context, $fileVersionId))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'IPC_DISPUTE_OPTION_EVIDENCE_NOT_FOUND')
+            ->assertJsonMissingPath('data')
+            ->assertJsonMissingPath('error.file_version_id')
+            ->assertJsonMissingPath('error.filename')
+            ->assertJsonMissingPath('error.file_id')
+            ->assertJsonMissingPath('error.media_type')
+            ->assertJsonMissingPath('error.object_version_id')
+            ->assertJsonMissingPath('error.checksum_sha256')
+            ->assertJsonMissingPath('error.storage_locator')
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Content-Length')
+            ->assertDontSee($fileVersionId, false)
+            ->assertDontSee((string) $metadata->file_id, false)
+            ->assertDontSee((string) $metadata->filename, false)
+            ->assertDontSee((string) $metadata->object_version_id, false)
+            ->assertDontSee((string) $metadata->checksum_sha256, false)
+            ->assertDontSee('Synthetic private dispute-option source evidence.', false);
+
+        self::assertNotSame('application/octet-stream', $denied->headers->get('Content-Type'));
+        self::assertSame(0, $store->openCount);
+        self::assertSame(0, DB::table('payment_ipc_audits')->whereIn('action', [
+            'payments.ipc.dispute-option-evidence.download.started',
+            'payments.ipc.dispute-option-evidence.download.completed',
+        ])->count());
+    }
+
+    /** @param array{contractId:string,claimId:string,projectId:string,contractorCompanyId:string,contractorAccountId:string,contractorUser:User,qsUser:User,qsAccountId:string,ownerAccountId:string,consultantCompanyId:string} $context */
+    private function seedContractorDisputeOptionSourceEvidence(array $context, string $ownerRecordType, string $ownerCompanyId, string $uploaderAccountId, ?string $pinMismatch = null): string
+    {
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+        $fileVersionId = $ownerRecordType === 'inspection-evidence'
+            ? 'af000000-0000-4000-8000-000000000041'
+            : 'af000000-0000-4000-8000-000000000042';
+        $fileId = $ownerRecordType === 'inspection-evidence'
+            ? 'af000000-0000-4000-8000-000000000043'
+            : 'af000000-0000-4000-8000-000000000044';
+        $objectVersionId = 'ipc-dispute-option-source-'.$fileVersionId;
+        $bytes = 'Synthetic private dispute-option source evidence.';
+        $checksum = hash('sha256', $bytes);
+        $pinnedChecksum = $pinMismatch === 'checksum' ? str_repeat('0', 64) : $checksum;
+        $scope = ['projectId' => $context['projectId'], 'companyId' => $ownerCompanyId, 'contractId' => $context['contractId']];
+        $owner = [
+            'recordType' => $ownerRecordType,
+            'recordId' => $ownerRecordType === 'inspection-evidence' ? 'ad000000-0000-0000-0000-000000000001' : 'bb000000-0000-4000-8000-000000000041',
+            'businessVersion' => 1,
+        ];
+
+        Storage::disk('local')->put('controlled-evidence/originals/'.$objectVersionId, $bytes, ['visibility' => 'private']);
+        self::assertTrue(Storage::disk('local')->setVisibility('controlled-evidence/originals/'.$objectVersionId, 'private'));
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file:'.$fileVersionId,
+            'file_version_id' => $fileVersionId,
+            'file_id' => $fileId,
+            'filename' => 'dispute-option-source-evidence.pdf',
+            'media_type' => 'application/pdf',
+            'uploader_actor_id' => $uploaderAccountId,
+            'uploader_company_id' => $ownerCompanyId,
+            'server_recorded_at' => now(),
+            'object_version_id' => $objectVersionId,
+            'checksum_sha256' => $checksum,
+            'project_id' => $context['projectId'],
+            'scope_company_id' => $ownerCompanyId,
+            'scope_contract_id' => $context['contractId'],
+            'scope_tender_id' => null,
+            'owning_record_type' => $owner['recordType'],
+            'owning_record_id' => $owner['recordId'],
+            'owning_business_version' => $owner['businessVersion'],
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'evidence_kind' => null,
+            'expires_at' => null,
+            'created_at' => now(),
+        ]);
+        DB::table('payment_ipc_claim_lines')->where('id', $lineId)->update([
+            'evidence_refs' => json_encode([[
+                'fileVersionId' => $fileVersionId,
+                'fileId' => $fileId,
+                'objectVersionId' => $objectVersionId,
+                'checksumSha256' => $pinnedChecksum,
+                'scope' => $scope,
+                'owningBusinessVersion' => $owner,
+            ]], JSON_THROW_ON_ERROR),
+        ]);
+        DB::table('contracts')->where('id', $context['contractId'])->update([
+            'payment_quantity_dispute_contractor_action' => 'payments.ipc.quantity-dispute.submit',
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'b1000000-0000-0000-0000-000000000014',
+            'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'],
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['payments.ipc.quantity-dispute.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $context['ownerAccountId'],
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($context['qsUser']);
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '8.000000000',
+            'reductionReason' => 'Measured quantity is eight.',
+        ], ['Idempotency-Key' => 'contractor-dispute-option-preview-'.$fileVersionId])->assertCreated();
+
+        return $fileVersionId;
+    }
+
+    /** @param array{contractId:string,claimId:string} $context */
+    private function contractorDisputeOptionEvidencePath(array $context, string $fileVersionId): string
+    {
+        return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes/contractor-options/'.$context['claimId'].'/lines/aa000000-0000-0000-0000-000000000001/evidence/contractor/'.$fileVersionId;
     }
 
     public function test_rival_contractor_with_exact_contract_dispute_grant_cannot_fetch_awarded_contractors_pinned_dispute_option_evidence(): void
@@ -1951,7 +2540,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['ownerUser']);
         $this->getJson($this->ownerQueuePath($context))
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.0.claimId', $context['claimId'])
             ->assertJsonPath('data.0.certifiedQuantity', '9.000000000')
             ->assertJsonPath('data.0.lines.0.claimLineId', 'aa000000-0000-0000-0000-000000000001')
@@ -1973,7 +2562,7 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonMissingPath('data.0.reCustomerAccountId');
 
         Passport::actingAs($context['qsUser']);
-        $this->getJson($this->ownerQueuePath($context))->assertForbidden()->assertHeader('Cache-Control', 'private, no-store');
+        $this->getJson($this->ownerQueuePath($context))->assertForbidden()->assertHeader('Cache-Control', 'no-store, private');
 
         Passport::actingAs($context['ownerUser']);
         $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'a4000000-0000-4000-8000-000000000099', 'owner-queue-approve-001'), ['Idempotency-Key' => 'a4000000-0000-4000-8000-000000000099'])
@@ -2041,7 +2630,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $this->getJson($this->queuePath($context))
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.0.lines.0.conditions.0', $condition)
             ->assertJsonMissingPath('data.0.lines.0.storageLocator');
 
@@ -2325,7 +2914,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
 
         DB::table('scoped_access_grants')->where('id', $context['grantId'])->update(['status' => 'revoked', 'revoked_at' => now()]);
-        $this->getJson($this->queuePath($context))->assertForbidden()->assertHeader('Cache-Control', 'private, no-store')->assertJsonPath('error.code', 'FORBIDDEN');
+        $this->getJson($this->queuePath($context))->assertForbidden()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('error.code', 'FORBIDDEN');
 
         DB::table('scoped_access_grants')->where('id', $context['grantId'])->update(['status' => 'active', 'revoked_at' => null]);
         DB::table('execution_appointments')->where('contract_id', $context['contractId'])->update(['status' => 'revoked']);

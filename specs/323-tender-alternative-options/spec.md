@@ -153,3 +153,16 @@ markers. API payloads, permissions, deadlines, and decision rules are
 unchanged. A focused source-level regression was added to the existing Tender
 alternative-options test file; executable checks remain deferred to the bulk
 verification pass.
+
+## Deferred API regression checkpoint — 2026-11-16
+
+Added focused cases to `TenderAlternativeOptionsTest` for changed create-payload
+reuse of a command key; stale package and base-bid create attempts; revoked
+Contractor-grant create, evidence-upload, and submit attempts; idempotent
+committee-assessment replay and changed-payload conflict; a current committee
+member who is not the configured decision authority; stale referral rejection
+without event, audit, or outbox writes; and exact evidence delivery whose
+completion audit is recorded only after the full byte stream is returned.
+These are source regressions only. No API runtime behavior changed. Executable
+tests, API/MySQL checks, and the coordinated Tender verification pass remain
+deferred; keep T-06 open.

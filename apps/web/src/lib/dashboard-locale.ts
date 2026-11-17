@@ -39,7 +39,7 @@ const en = {
   reassigning: "Reassigning…",
   reassignSucceeded: "Inspection reassigned. Its original due time is unchanged; the new assignee receives a fresh four-hour review window after an overdue transfer.",
   reassignForbidden: "Your current access does not allow reassignment.",
-  reassignUnavailable: "The inspection or selected engineer is no longer eligible. Refresh and try again.",
+  reassignUnavailable: "The response window may have expired, or the inspection or selected engineer is no longer eligible. Refresh to review the current assignment.",
   reassignFailed: "The reassignment was not confirmed. Refresh the queue before retrying.",
 } as const;
 
@@ -85,7 +85,7 @@ export const siteInspectionQueueMessages = {
     reassigning: "جارٍ إعادة الإسناد…",
     reassignSucceeded: "أُعيد إسناد الفحص. لم يتغير موعده الأصلي، ويحصل المكلّف الجديد على نافذة مراجعة جديدة من أربع ساعات عند الإسناد بعد تجاوز الموعد.",
     reassignForbidden: "صلاحيتك الحالية لا تسمح بإعادة الإسناد.",
-    reassignUnavailable: "لم يعد الفحص أو المهندس المختار مؤهلًا. حدّث القائمة وحاول مجددًا.",
+    reassignUnavailable: "قد تكون نافذة الاستجابة قد انتهت، أو لم يعد الفحص أو المهندس المختار مؤهلًا. حدّث القائمة لمراجعة الإسناد الحالي.",
     reassignFailed: "لم يتأكد إتمام إعادة الإسناد. حدّث القائمة قبل إعادة المحاولة.",
   } satisfies QueueMessages,
 } satisfies Record<DashboardLocale, QueueMessages>;

@@ -554,6 +554,53 @@ final class TenderAddendumBidRevisionTest extends TestCase
         self::assertFalse($addenda->publishedAddendaForCompany(self::TENDER, self::CONTRACTOR)[0]['acknowledged']);
     }
 
+    public function test_each_recipient_company_needs_its_own_exact_addendum_acknowledgement(): void
+    {
+        $ids = $this->seedSubmittedBid();
+        $addendumId = $this->seedAddendum($ids['technical'], [self::CONTRACTOR, self::OTHER_CONTRACTOR]);
+        CustomerAccount::query()->create([
+            'id' => self::OTHER_ACCOUNT, 'company_id' => self::OTHER_CONTRACTOR,
+            'label' => 'Synthetic Other Estimator', 'status' => 'active', 'record_version' => 1,
+        ]);
+        DB::table('tender_registrations')->insert([
+            'id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT,
+            'company_id' => self::OTHER_CONTRACTOR, 'representative_customer_account_id' => self::OTHER_ACCOUNT, 'state' => 'registered',
+            'business_version' => 1, 'record_version' => 1, 'command_id' => 'company-specific-ack-registration',
+            'command_fingerprint' => hash('sha256', 'company-specific-ack-registration'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        foreach ([
+            [
+                'company_id' => self::CONTRACTOR,
+                'actor_customer_account_id' => self::ACCOUNT,
+                'addendum_version' => 1,
+                'package_business_version' => 1,
+                'command_id' => 'company-specific-current-addendum-ack',
+            ],
+            [
+                'company_id' => self::OTHER_CONTRACTOR,
+                'actor_customer_account_id' => self::OTHER_ACCOUNT,
+                'addendum_version' => 2,
+                'package_business_version' => 1,
+                'command_id' => 'company-specific-stale-addendum-ack',
+            ],
+        ] as $acknowledgement) {
+            DB::table('tender_addendum_acknowledgements')->insert([
+                'id' => (string) Str::uuid(), 'addendum_id' => $addendumId, 'tender_package_id' => self::TENDER,
+                'project_id' => self::PROJECT, 'company_id' => $acknowledgement['company_id'], 'actor_customer_account_id' => $acknowledgement['actor_customer_account_id'],
+                'addendum_version' => $acknowledgement['addendum_version'], 'package_business_version' => $acknowledgement['package_business_version'],
+                'command_id' => $acknowledgement['command_id'], 'command_fingerprint' => hash('sha256', $acknowledgement['command_id']),
+                'acknowledged_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $addenda = app(TenderAddendumRepository::class);
+        self::assertFalse($addenda->hasUnacknowledgedRecipientAddenda(self::TENDER, self::CONTRACTOR));
+        self::assertSame([], $addenda->unacknowledgedRecipientAddendumNumbers(self::TENDER, self::CONTRACTOR));
+        self::assertTrue($addenda->hasUnacknowledgedRecipientAddenda(self::TENDER, self::OTHER_CONTRACTOR));
+        self::assertSame([1], $addenda->unacknowledgedRecipientAddendumNumbers(self::TENDER, self::OTHER_CONTRACTOR));
+    }
+
     public function test_recipient_addendum_gate_requires_the_snapshot_package_business_version(): void
     {
         $ids = $this->seedSubmittedBid();
@@ -582,8 +629,6 @@ final class TenderAddendumBidRevisionTest extends TestCase
             'command_fingerprint' => hash('sha256', 'synthetic-snapshot-version-ack'), 'acknowledged_at' => now(),
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        DB::table('tender_packages')->where('id', self::TENDER)->update(['business_version' => 2, 'record_version' => 2]);
-
         $addenda = app(TenderAddendumRepository::class);
         self::assertFalse($addenda->hasUnacknowledgedRecipientAddenda(self::TENDER, self::CONTRACTOR));
         self::assertTrue($addenda->publishedAddendaForCompany(self::TENDER, self::CONTRACTOR)[0]['acknowledged']);

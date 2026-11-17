@@ -18,7 +18,7 @@ final readonly class ConfigureContractCompletion implements ContractCompletionCo
     public function facts(): array
     {
         return [
-            'expected_record_version' => $this->expectedRecordVersion,
+            'expected_configuration_record_version' => $this->expectedRecordVersion,
             'defects_liability_duration_days' => $this->defectsLiabilityDurationDays,
             'defect_closure_authority_role_id' => $this->defectClosureAuthorityRoleId,
         ];

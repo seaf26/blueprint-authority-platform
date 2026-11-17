@@ -26,6 +26,7 @@ test("Contractor prequalification blocks no-date versions only when that categor
   assert.match(source, /!requirement\.expiryRequired \|\| item\.expiresAt !== null/);
   assert.match(source, /requirement\.expiryRequired && version\.expiresAt === null/);
   assert.match(source, /required=\{uploadRequiresExpiry\}/);
+  assert.match(source, /requirement\.expiryRequired \? copy\.expiryRequired : copy\.expiryOptional/);
 });
 
 test("dashboard parsing and forwarding retain the per-category expiry fact", async () => {
@@ -39,6 +40,8 @@ test("expiry requirements are explained in English and Arabic and included in th
   const [localeSource, manifestSource] = await Promise.all([readFile(locale, "utf8"), readFile(manifest, "utf8")]);
   assert.match(localeSource, /Evidence categories that require an expiry date/);
   assert.match(localeSource, /فئات الأدلة التي تتطلب تاريخ انتهاء/);
+  assert.match(localeSource, /expiryOptional: "expiry date optional"/);
+  assert.match(localeSource, /expiryOptional: "تاريخ الانتهاء اختياري"/);
   assert.match(manifestSource, /node --test scripts\/\*\.test\.mjs/);
 });
 

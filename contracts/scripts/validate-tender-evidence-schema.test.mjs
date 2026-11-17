@@ -62,6 +62,8 @@ test("tender package publication binds tender-defined evidence kinds to owner-su
     boq_file_version_id: "00000000-0000-4000-8000-000000000001",
     specification_file_version_ids: ["00000000-0000-4000-8000-000000000002"],
     condition_file_version_ids: ["00000000-0000-4000-8000-000000000003"],
+    penalty_rules_file_version_id: "00000000-0000-4000-8000-000000000004",
+    alternatives_allowed: false,
     proposed_penalty_text: "Owner supplied text",
     bid_bond_required: false,
     prequalification: {
@@ -79,6 +81,8 @@ test("tender package publication binds tender-defined evidence kinds to owner-su
   assert.equal(validator(command), true, JSON.stringify(validator.errors));
   assert.equal(validator({ ...command, boq_file_version_id: null }), true);
   assert.equal(validator({ ...command, condition_file_version_ids: [] }), true);
+  assert.equal(validator({ ...command, condition_file_version_ids: [...command.condition_file_version_ids, ...command.condition_file_version_ids] }), true);
+  assert.equal(validator({ ...command, specification_file_version_ids: [...command.specification_file_version_ids, ...command.specification_file_version_ids] }), true);
   assert.equal(validator({ ...command, bid_bond_requirement_text: null }), true);
   const { resubmission_rule: _resubmissionRule, ...missingResubmissionRule } = command.prequalification;
   assert.equal(validator({ ...command, prequalification: missingResubmissionRule }), false);
@@ -136,6 +140,8 @@ test("Tender OpenAPI publication schema mirrors conditional evidence-format requ
       boq_file_version_id: "00000000-0000-4000-8000-000000000001",
       specification_file_version_ids: ["00000000-0000-4000-8000-000000000002"],
       condition_file_version_ids: ["00000000-0000-4000-8000-000000000003"],
+      penalty_rules_file_version_id: "00000000-0000-4000-8000-000000000004",
+      alternatives_allowed: false,
       proposed_penalty_text: "Owner supplied text",
       bid_bond_required: false,
       required_evidence_formats: formats,
@@ -151,6 +157,8 @@ test("Tender OpenAPI publication schema mirrors conditional evidence-format requ
     };
 
     assert.equal(validator(command), true, JSON.stringify(validator.errors));
+    assert.equal(validator({ ...command, condition_file_version_ids: [...command.condition_file_version_ids, ...command.condition_file_version_ids] }), true);
+    assert.equal(validator({ ...command, specification_file_version_ids: [...command.specification_file_version_ids, ...command.specification_file_version_ids] }), true);
     const { resubmission_rule: _resubmissionRule, ...missingResubmissionRule } = command.prequalification;
     assert.equal(validator({ ...command, prequalification: missingResubmissionRule }), false);
     const sectionScope = { ...command, scope: { kind: "sections", section_refs: ["A-101"] } };

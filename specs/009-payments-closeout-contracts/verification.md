@@ -72,7 +72,7 @@ Source authority: `01_Requirements/Blueprint_Authority_User_Stories.md` BA-F01â€
 | BA-F15 AC4 | Historical as-of/backdating policy is open; no historical read is proposed. | U | F-07/G6 |
 | BA-F16 AC1 | Supplied RE/CEO same-version completion gates downstream release; issue/effective certificate fields and action are absent. | P | F-06/G6 |
 | BA-F16 AC2 | Supplied DLP end is compared with server time; configured duration calculation is absent. | P | F-06/G6 |
-| BA-F16 AC3 | Assigned defect/correction/closure evidence history is absent. | U | F-06/G6 |
+| BA-F16 AC3 | The Contract Completion projection supplies assigned defect, correction, closure-decision, timestamp, and exact evidence references. The bilingual Payments closeout panel reads that scoped projection and distinguishes populated, empty, and unavailable/mismatched-scope results; empty history does not imply release eligibility. A source regression covers these states and exact-file preview links. Runtime/API/MySQL and browser verification remain pending. | P | F-06/G6; `specs/333-payments-completion-defect-history/spec.md` |
 | BA-F16 AC4 | `PC-FINAL-DLP-OPEN-DENIED`, `PC-FINAL-OPEN-DEFECT-DENIED` and retention cases block final transitions. | M | F-06/G6 |
 | BA-PEN08 AC1 | `PC-PENALTY-PARTIAL-RESERVED` binds an approved Contractor charge to one IPC; skipped-period lookup, original calculation/rule source and QS concern are absent. | P | P-07/G4 |
 | BA-PEN08 AC2 | Pending/disputed/Consultant charges are excluded; other verified payment proceeds. | M | P-07/G4/G5 |

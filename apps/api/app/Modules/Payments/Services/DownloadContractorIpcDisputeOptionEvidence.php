@@ -10,6 +10,7 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
+use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use Illuminate\Support\Str;
 
 /** Streams only evidence from an unrebutted quantity line in the Contractor's current dispute options. */
@@ -22,6 +23,7 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
         private FileVersionRepository $versions,
         private PrivateEvidenceObjectStore $objects,
         private IpcClaimRepository $claims,
+        private SiteAcceptedQuantityForPaymentReader $siteQuantities,
     ) {}
 
     /** @return array{status:string,delivery?:ReQsEvidenceDelivery} */
@@ -45,15 +47,10 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
                 break;
             }
         }
-        $refs = $source === 'contractor' ? ($option['contractorEvidenceRefs'] ?? []) : ($option['qsEvidenceRefs'] ?? []);
-        $pinned = null;
-        foreach ($refs as $ref) {
-            if (is_array($ref) && ($ref['fileVersionId'] ?? null) === $fileVersionId) {
-                $pinned = $ref;
-                break;
-            }
-        }
-        if ($option === null || ! is_array($pinned)) {
+        $fileVersionIds = $source === 'contractor'
+            ? ($option['contractorEvidenceFileVersionIds'] ?? [])
+            : ($option['qsEvidenceFileVersionIds'] ?? []);
+        if ($option === null || ! in_array($fileVersionId, $fileVersionIds, true)) {
             return ['status' => 'inaccessible'];
         }
 
@@ -62,21 +59,92 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
             || $this->contracts->completedCurrentHandoverForSite($contractId, $contract->businessVersion) === null) {
             return ['status' => 'inaccessible'];
         }
+
+        if ($source === 'contractor') {
+            $line = $this->claims->claimLineForUpdate($claimId, $lineId);
+            if ($line === null || $line->claim_id !== $claimId || $line->id !== $lineId) {
+                return ['status' => 'inaccessible'];
+            }
+            $refs = $this->decodeRefs($line->evidence_refs ?? null);
+        } else {
+            $decision = $this->claims->qsDecisionForClaimForUpdate($claimId);
+            if ($decision === null || $decision->claim_id !== $claimId
+                || (int) $decision->target_business_version !== (int) $option['ipcBusinessVersion']) {
+                return ['status' => 'inaccessible'];
+            }
+            $refs = null;
+            foreach ($this->claims->qsLineDecisionsForUpdate($decision->id) as $qsLine) {
+                if ($qsLine->claim_line_id === $lineId && (int) $qsLine->target_business_version === (int) $option['ipcBusinessVersion']) {
+                    $refs = $this->decodeRefs($qsLine->evidence_refs ?? null);
+                    break;
+                }
+            }
+        }
+        if (! is_array($refs)) {
+            return ['status' => 'inaccessible'];
+        }
+        $pinned = null;
+        foreach ($refs as $ref) {
+            if (is_array($ref) && ($ref['fileVersionId'] ?? null) === $fileVersionId) {
+                $pinned = $ref;
+                break;
+            }
+        }
+        if (! is_array($pinned)) {
+            return ['status' => 'inaccessible'];
+        }
+
         $owner = $pinned['owningBusinessVersion'] ?? null;
         $scope = $pinned['scope'] ?? null;
         $recordType = is_array($owner) ? ($owner['recordType'] ?? null) : null;
         $recordId = is_array($owner) ? ($owner['recordId'] ?? null) : null;
         $version = is_array($owner) ? ($owner['businessVersion'] ?? null) : null;
-        if (! is_string($recordType) || ! is_string($recordId) || ! is_int($version) || ! is_array($scope)
-            || ($scope['projectId'] ?? null) !== $contract->projectId || ($scope['contractId'] ?? null) !== $contractId) {
+        if (($pinned['fileVersionId'] ?? null) !== $fileVersionId
+            || ! is_string($recordType) || ! is_string($recordId) || ! is_int($version) || ! is_array($scope)
+            || ($scope['projectId'] ?? null) !== $contract->projectId || ($scope['contractId'] ?? null) !== $contractId
+            ) {
             return ['status' => 'inaccessible'];
         }
         if (($source === 'contractor' && ! in_array($recordType, ['shop-drawing', 'inspection-evidence'], true))
             || ($source === 'qs' && ($recordType !== 'ipc-claim-line' || $recordId !== $lineId || $version !== (int) $option['ipcBusinessVersion']))) {
             return ['status' => 'inaccessible'];
         }
+        if ($source === 'contractor' && $recordType === 'inspection-evidence') {
+            $acceptedQuantityId = $line->site_accepted_quantity_id ?? null;
+            $acceptedQuantityVersion = $line->site_quantity_business_version ?? null;
+            if (! is_string($acceptedQuantityId)
+                || (! is_int($acceptedQuantityVersion) && (! is_string($acceptedQuantityVersion) || ! ctype_digit($acceptedQuantityVersion)))) {
+                return ['status' => 'inaccessible'];
+            }
+            $acceptedQuantityVersion = (int) $acceptedQuantityVersion;
+            if ($acceptedQuantityVersion < 1) {
+                return ['status' => 'inaccessible'];
+            }
+            $acceptedQuantity = $this->siteQuantities->findAcceptedQuantity($contractId, $acceptedQuantityId, $acceptedQuantityVersion);
+            if ($acceptedQuantity === null || $acceptedQuantity->id !== $acceptedQuantityId
+                || $acceptedQuantity->businessVersion !== $acceptedQuantityVersion
+                || $acceptedQuantity->projectId !== $contract->projectId || $acceptedQuantity->contractId !== $contractId) {
+                return ['status' => 'inaccessible'];
+            }
+            $authorizedPin = null;
+            foreach ($acceptedQuantity->evidenceRefs as $ref) {
+                if (($ref['fileVersionId'] ?? null) === $fileVersionId) {
+                    $authorizedPin = $ref;
+                    break;
+                }
+            }
+            if (! is_array($authorizedPin) || ! $this->samePin($authorizedPin, $pinned)
+                || ($authorizedPin['owningBusinessVersion']['recordType'] ?? null) !== 'inspection-evidence'
+                || ! is_string($authorizedPin['scope']['companyId'] ?? null)) {
+                return ['status' => 'inaccessible'];
+            }
+        }
         $metadata = $this->versions->findOriginalVersionForOwnerScope($fileVersionId, $contract->projectId, $contractId, $recordType, $recordId, $version);
-        if (! $metadata instanceof FileVersionMetadata || ! $this->samePin($metadata->evidenceRef, $pinned)) {
+        if (! $metadata instanceof FileVersionMetadata || $metadata->id !== $fileVersionId || $metadata->lifecycle !== 'original'
+            || $metadata->replacesFileVersionId !== null || ! $this->samePin($metadata->evidenceRef, $pinned)
+            || ($source === 'contractor' && $recordType === 'shop-drawing'
+                && ($metadata->uploaderCompanyId !== $contract->awardedCompanyId
+                || ($scope['companyId'] ?? null) !== $contract->awardedCompanyId))) {
             return ['status' => 'inaccessible'];
         }
         if ($source === 'qs' && $metadata->evidenceKind !== 'ipc-qs-decision') {
@@ -127,6 +195,26 @@ final readonly class DownloadContractorIpcDisputeOptionEvidence
         }
 
         return true;
+    }
+
+    /** @return list<array<string,mixed>>|null */
+    private function decodeRefs(mixed $json): ?array
+    {
+        if (! is_string($json)) {
+            return null;
+        }
+
+        try {
+            $refs = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+
+        if (! is_array($refs) || ! array_is_list($refs)) {
+            return null;
+        }
+
+        return $refs;
     }
 
     /** @param array<string,mixed> $metadata */

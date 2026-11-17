@@ -44,6 +44,8 @@ final readonly class EloquentSiteAcceptedQuantityForPaymentReader implements Sit
             ->whereColumn('decision.contract_business_version', 'quantity.contract_business_version')
             ->whereColumn('decision.contract_work_item_id', 'quantity.contract_work_item_id')
             ->whereColumn('decision.inspection_request_id', 'quantity.inspection_request_id')
+            ->whereColumn('decision.site_contractor_drawing_id', 'inspection.site_contractor_drawing_id')
+            ->whereColumn('decision.drawing_business_version', 'inspection.drawing_business_version')
             ->whereColumn('inspection.contract_id', 'quantity.contract_id')
             ->whereColumn('inspection.project_id', 'quantity.project_id')
             ->whereColumn('inspection.contract_work_item_id', 'quantity.contract_work_item_id')

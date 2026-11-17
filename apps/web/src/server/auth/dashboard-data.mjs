@@ -1860,8 +1860,7 @@ function parseTenderStatus(body, tenderId) {
         !["clarification", "addendum"].includes(pending.kind) ||
         !UUID_PATTERN.test(pending.recordId ?? "") ||
         !hasExactKeys(pending, ["kind", "recordId", "accountableParty", "ageMinutes"]) ||
-        typeof pending.accountableParty !== "string" ||
-        pending.accountableParty.trim().length < 3 ||
+        !["Design.ProjectDirector", "Contractor"].includes(pending.accountableParty) ||
         !Number.isSafeInteger(pending.ageMinutes) ||
         pending.ageMinutes < 0
       )
@@ -1869,7 +1868,7 @@ function parseTenderStatus(body, tenderId) {
       pendingItems.push({
         kind: pending.kind,
         recordId: pending.recordId,
-        accountableParty: pending.accountableParty.trim(),
+        accountableParty: pending.accountableParty,
         ageMinutes: pending.ageMinutes,
       });
     }
@@ -6114,9 +6113,11 @@ function parseProjectNotificationsResponse(body, projectId) {
       ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/evaluation\/technical$/i)
       : null;
     const tenderEvaluationTarget = item?.code === "tender-evaluation-committee-assigned" && tenderEvaluationTargetParts?.[0] === item.targetPath;
+    const siteRfiAnswerTarget = validatedSiteRfiAnswerProjectNotificationTarget(item, projectId, item?.id) !== null;
+    const siteMeetingActionTarget = validatedSiteMeetingActionProjectNotificationTarget(item, projectId, item?.id) !== null;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderAlternativeDecisionTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderAlternativeDecisionTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget && !siteRfiAnswerTarget && !siteMeetingActionTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;
@@ -6190,6 +6191,20 @@ export function validatedPaymentVariationOrderNotificationTarget(item, projectId
   ) return null;
 
   const match = item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#variation-order-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/);
+  return match?.[0] === item.targetPath && match[1] === projectId ? item.targetPath : null;
+}
+
+export function validatedSiteRfiAnswerProjectNotificationTarget(item, projectId, notificationId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId) || typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
+    !item || typeof item !== "object" || Array.isArray(item) || item.id !== notificationId || item.code !== "site-rfi-answer-issued" || typeof item.targetPath !== "string") return null;
+  const match = item.targetPath.match(/^\/dashboard\/site\?projectId=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})&contractId=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})#site-rfi-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  return match?.[0] === item.targetPath && match[1] === projectId ? item.targetPath : null;
+}
+
+export function validatedSiteMeetingActionProjectNotificationTarget(item, projectId, notificationId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId) || typeof notificationId !== "string" || !UUID_PATTERN.test(notificationId) ||
+    !item || typeof item !== "object" || Array.isArray(item) || item.id !== notificationId || item.code !== "site-meeting-action-completed" || typeof item.targetPath !== "string") return null;
+  const match = item.targetPath.match(/^\/dashboard\/site\?projectId=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})&contractId=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})&meetingMinutesId=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})#site-meeting-minutes$/i);
   return match?.[0] === item.targetPath && match[1] === projectId ? item.targetPath : null;
 }
 

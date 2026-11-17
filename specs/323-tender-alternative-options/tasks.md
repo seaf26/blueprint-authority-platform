@@ -32,6 +32,7 @@
 ## Task 5 — Review and bulk acceptance
 
 - [ ] Regression sources cover positive, stale, retry, revocation, cross-company, deadline, version, audit/outbox, and financial-redaction paths.
+- Deferred API regression source added 2026-11-16: changed create-key reuse; stale package/base-bid create attempts with unchanged alternative write counts and base receipt; revoked-grant create/upload/submit attempts with unchanged alternative write, audit/outbox, controlled-file version/receipt, and fake private-object counts; assessment replay and changed reuse; non-authority decision denial; stale referral with no event/audit/outbox; exact evidence-stream completion after full bytes. See `TenderAlternativeOptionsTest` and the checkpoint in `spec.md`; execution remains deferred.
 - [ ] Independent source review passes.
 - [ ] Run the coordinated API/MySQL, contracts/OpenAPI/route, Web lint/typecheck/build, and authenticated EN/AR walkthrough after coding.
 - [ ] Keep T-04/T-06/W-05 open pending full acceptance and Owner review; push the coherent checkpoint to `dev`.

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /** Projects the current four-hour Consultant response window without changing the inspection clock. */
 final readonly class SiteInspectionResponseWindow
 {
-    /** @return array{startsAt:Carbon,endsAt:Carbon,accountId:?string} */
+    /** @return array{startsAt:Carbon,endsAt:Carbon,accountId:?string,breached:bool} */
     public function forInspection(object $inspection, Carbon $adjustedDueAt): array
     {
         $breach = DB::table('site_consultant_sla_breaches')
@@ -21,20 +21,21 @@ final readonly class SiteInspectionResponseWindow
                 'startsAt' => $endsAt->copy()->subHours(4),
                 'endsAt' => $endsAt,
                 'accountId' => $breach->responsible_customer_account_id === null ? null : (string) $breach->responsible_customer_account_id,
+                'breached' => true,
             ];
         }
 
         if ($inspection->state !== 'claimed') {
             $startsAt = $adjustedDueAt->copy();
 
-            return ['startsAt' => $startsAt, 'endsAt' => $startsAt->copy()->addHours(4), 'accountId' => null];
+            return ['startsAt' => $startsAt, 'endsAt' => $startsAt->copy()->addHours(4), 'accountId' => null, 'breached' => false];
         }
 
         $claim = DB::table('site_inspection_claims')->where('inspection_request_id', $inspection->id)->first();
         if ($claim === null) {
             $startsAt = $adjustedDueAt->copy();
 
-            return ['startsAt' => $startsAt, 'endsAt' => $startsAt->copy()->addHours(4), 'accountId' => null];
+            return ['startsAt' => $startsAt, 'endsAt' => $startsAt->copy()->addHours(4), 'accountId' => null, 'breached' => false];
         }
 
         $reassignment = DB::table('site_inspection_reassignments')
@@ -51,6 +52,7 @@ final readonly class SiteInspectionResponseWindow
             'startsAt' => $startsAt,
             'endsAt' => $startsAt->copy()->addHours(4),
             'accountId' => (string) $claim->customer_account_id,
+            'breached' => false,
         ];
     }
 }

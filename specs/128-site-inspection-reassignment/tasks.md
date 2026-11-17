@@ -35,3 +35,12 @@
 - [x] Add synthetic API and web regression sources, including Site Engineer denial and Resident Engineer reassignment authority; do not execute them until the bulk verification phase.
 - [ ] Bulk-verify Site API lifecycle, OpenAPI/route inventory, web typecheck/lint/build, and bilingual browser flow.
 - [ ] Perform fresh source review; keep E-01 In Progress until full acceptance and Owner review.
+
+## E-01 current response-window enforcement — 2026-11-16
+
+- **Task ID:** E-01 / BA-E08 four-hour RE reassignment boundary.
+- **Base:** `dev` at `51550fb` in the requested dirty worktree; preserve all pre-existing dirty paths and `tmp/`.
+- **Owned changes:** `ReassignSiteInspection`, its lifecycle regression source, the existing Web source regression, Site OpenAPI phase description, specs 128/152, and this ledger.
+- **Rule applied:** permit new reassignment through the exact current four-hour window boundary; reject new assignments after expiry even before scanner materialization and after an immutable breach. Replays remain historical, self-targets are denied, missing deadline inputs fail closed.
+- **Checks:** no tests, lint, static analysis, contract validation, build, browser, database check, commit, or push was run.
+- **Next dependency:** coordinated verification and independent review; E-01 remains open.

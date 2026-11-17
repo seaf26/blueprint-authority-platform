@@ -251,7 +251,7 @@ final class SiteTeamApprovalTest extends TestCase
         self::assertFalse($foreignCvResponse->headers->has('Content-Length'));
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.team.cv.download.started')->where('record_id', $changeId)->count());
 
-        DB::table('contracts')->where('id', self::CONTRACT)->update(['site_activation' => 'Unavailable']);
+        DB::table('contracts')->where('id', self::CONTRACT)->update(['site_activation' => 'Locked']);
         Passport::actingAs($this->consultant);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.team.cv.download.started')->where('record_id', $changeId)->count());

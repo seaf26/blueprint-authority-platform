@@ -17,8 +17,10 @@ use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Services\CompleteSiteMeetingAction;
 use App\Modules\Site\Services\ListSiteNotifications;
 use App\Modules\Site\Services\MaterializeInAppNotification;
+use App\Modules\Site\Services\MaterializeSiteMeetingActionProjectNotification;
 use App\Modules\Site\Services\ReadScopedSiteMeetingMinutes;
 use App\Modules\Site\Services\RecordSiteNotification;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -469,8 +471,87 @@ final class MeetingMinutesWorkflowTest extends TestCase
         self::assertFalse($intent['requires_execution_appointment']);
         self::assertNull($intent['discipline']);
         self::assertSame('completed', $intent['record_state']);
-        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+        $projectIntents = DB::table('outbox_messages')->where('event_type', 'communications.project-notification.requested')
+            ->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->orderBy('event_id')->get();
+        self::assertCount(2, $projectIntents);
+        self::assertEqualsCanonicalizing([self::CONTRACTOR_ACCOUNT, self::RE_ACCOUNT], $projectIntents->map(static function (object $row): string {
+            return json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['project_notification']['recipient_account_id'];
+        })->all());
+        foreach ($projectIntents as $projectIntent) {
+            $payload = json_decode((string) $projectIntent->payload, true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame($workflow->event_id, $payload['project_notification']['source_event_id']);
+            self::assertSame($actionId, $payload['project_notification']['source_record_id']);
+            self::assertSame(1, $payload['project_notification']['source_business_version']);
+            self::assertSame($minutesId, $payload['project_notification']['meeting_minutes_id']);
+            self::assertSame(1, $payload['project_notification']['meeting_minutes_business_version']);
+            self::assertStringNotContainsString((string) DB::table('site_meeting_actions')->where('id', $actionId)->value('title'), (string) $projectIntent->payload);
+            self::assertStringNotContainsString($fileVersionId, (string) $projectIntent->payload);
+            $published = new WorkflowOutboxMessagePublished(
+                (string) $projectIntent->event_id, (string) $projectIntent->event_type, (int) $projectIntent->schema_version,
+                (string) $projectIntent->aggregate_type, (string) $projectIntent->aggregate_id, $projectIntent->scope_company_id,
+                $projectIntent->scope_project_id, $payload, Carbon::parse($projectIntent->occurred_at)->toISOString(), 0,
+            );
+            app(MaterializeSiteMeetingActionProjectNotification::class)->consume($published);
+            app(MaterializeSiteMeetingActionProjectNotification::class)->consume($published);
+        }
+        self::assertSame(2, DB::table('project_notifications')->where('source_event_id', $workflow->event_id)->count());
+        self::assertSame(2, DB::table('project_notifications')->where('source_event_id', $workflow->event_id)->where('occurred_at', $workflow->occurred_at)->count());
+        self::assertSame(4, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+        $projectInbox = app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT);
+        self::assertSame('ready', $projectInbox['status']);
+        $meetingActionNotices = array_values(array_filter($projectInbox['items'], static fn (array $item): bool => $item['code'] === 'site-meeting-action-completed'));
+        self::assertCount(1, $meetingActionNotices);
+        $projectNoticeKeys = array_keys($meetingActionNotices[0]);
+        sort($projectNoticeKeys);
+        self::assertSame(['code', 'id', 'occurredAt', 'readAt', 'targetPath'], $projectNoticeKeys);
+        self::assertSame('/dashboard/site?projectId='.self::PROJECT.'&contractId='.self::CONTRACT.'&meetingMinutesId='.$minutesId.'#site-meeting-minutes', $meetingActionNotices[0]['targetPath']);
+        self::assertSame(Carbon::parse($workflow->occurred_at)->toISOString(), Carbon::parse($meetingActionNotices[0]['occurredAt'])->toISOString());
+        $contractorProjectNoticeId = $meetingActionNotices[0]['id'];
+        self::assertSame('ready', app(ProjectNotifications::class)->open($this->contractorUser, self::PROJECT, $contractorProjectNoticeId)['status']);
+        self::assertSame('ready', app(ProjectNotifications::class)->markRead($this->contractorUser, self::PROJECT, $contractorProjectNoticeId)['status']);
+        $forgedProjectIntent = json_decode((string) $projectIntents->first()->payload, true, 512, JSON_THROW_ON_ERROR);
+        $forgedProjectIntent['project_notification']['recipient_account_id'] = self::OWNER_ACCOUNT;
+        $forgedEventId = (string) Str::uuid();
+        app(MaterializeSiteMeetingActionProjectNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            $forgedEventId, 'communications.project-notification.requested', 1, 'site.meeting-action', $actionId,
+            $projectIntents->first()->scope_company_id, self::PROJECT, $forgedProjectIntent, Carbon::parse($projectIntents->first()->occurred_at)->toISOString(), 0,
+        ));
+        self::assertDatabaseHas('site_project_notification_delivery_attempts', [
+            'event_id' => $forgedEventId, 'recipient_customer_account_id' => self::OWNER_ACCOUNT,
+            'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
+        self::assertSame(0, DB::table('project_notifications')->where('recipient_customer_account_id', self::OWNER_ACCOUNT)->where('source_event_id', $workflow->event_id)->count());
         self::assertSame(hash('sha256', implode('|', [$workflow->event_id, self::RE_ACCOUNT])), $notification->dedupe_key);
+
+        $contractorIntent = $projectIntents->first(static function (object $row): bool {
+            return json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['project_notification']['recipient_account_id'] === self::CONTRACTOR_ACCOUNT;
+        });
+        $contractorIntentPayload = json_decode((string) $contractorIntent->payload, true, 512, JSON_THROW_ON_ERROR);
+        $mismatchedVersionPayload = $contractorIntentPayload;
+        $mismatchedVersionPayload['project_notification']['meeting_minutes_business_version'] = 2;
+        $mismatchedVersionEventId = (string) Str::uuid();
+        app(MaterializeSiteMeetingActionProjectNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            $mismatchedVersionEventId, (string) $contractorIntent->event_type, (int) $contractorIntent->schema_version,
+            (string) $contractorIntent->aggregate_type, (string) $contractorIntent->aggregate_id, $contractorIntent->scope_company_id,
+            $contractorIntent->scope_project_id, $mismatchedVersionPayload, Carbon::parse($contractorIntent->occurred_at)->toISOString(), 0,
+        ));
+        self::assertDatabaseHas('site_project_notification_delivery_attempts', [
+            'event_id' => $mismatchedVersionEventId, 'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
+
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT)->update(['status' => 'inactive', 'record_version' => 2]);
+        $inactiveAccountEventId = (string) Str::uuid();
+        app(MaterializeSiteMeetingActionProjectNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            $inactiveAccountEventId, (string) $contractorIntent->event_type, (int) $contractorIntent->schema_version,
+            (string) $contractorIntent->aggregate_type, (string) $contractorIntent->aggregate_id, $contractorIntent->scope_company_id,
+            $contractorIntent->scope_project_id, $contractorIntentPayload, Carbon::parse($contractorIntent->occurred_at)->toISOString(), 0,
+        ));
+        self::assertDatabaseHas('site_project_notification_delivery_attempts', [
+            'event_id' => $inactiveAccountEventId, 'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT)->update(['status' => 'active', 'record_version' => 3]);
 
         $misdirectedIntent = $intentPayload;
         $misdirectedIntent['in_app_notification']['recipient_account_id'] = self::CONTRACTOR_ACCOUNT;
@@ -532,6 +613,25 @@ final class MeetingMinutesWorkflowTest extends TestCase
         );
         self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::RE_ACCOUNT)->where('source_record_id', $actionId)->count());
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT)['status']);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->open($this->contractorUser, self::PROJECT, $contractorProjectNoticeId)['status']);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->markRead($this->contractorUser, self::PROJECT, $contractorProjectNoticeId)['status']);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->list($this->engineer, self::PROJECT)['status']);
+        $assignerIntent = $projectIntents->first(static function (object $row): bool {
+            return json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['project_notification']['recipient_account_id'] === self::RE_ACCOUNT;
+        });
+        $assignerPayload = json_decode((string) $assignerIntent->payload, true, 512, JSON_THROW_ON_ERROR);
+        $revokedEventId = (string) Str::uuid();
+        app(MaterializeSiteMeetingActionProjectNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            $revokedEventId, (string) $assignerIntent->event_type, (int) $assignerIntent->schema_version,
+            (string) $assignerIntent->aggregate_type, (string) $assignerIntent->aggregate_id, $assignerIntent->scope_company_id,
+            $assignerIntent->scope_project_id, $assignerPayload, Carbon::parse($assignerIntent->occurred_at)->toISOString(), 0,
+        ));
+        self::assertDatabaseHas('site_project_notification_delivery_attempts', [
+            'event_id' => $revokedEventId, 'recipient_customer_account_id' => self::RE_ACCOUNT,
+            'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
         $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)->assertNotFound();
     }
 

@@ -17,6 +17,7 @@ import { WorkspaceHeader } from "../_components/workspace-header";
 import { deriveSiteCommandCenter } from "./site-command-center-model.mjs";
 import { localizeSystemNoticeTitle } from "./site-notification-title-model.mjs";
 import { SiteSystemOutageForm } from "./site-system-outage-form";
+import { ProjectNotificationsPanel } from "../projects/[projectId]/project-notifications-panel";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function csrfToken(): string | null {
@@ -614,6 +615,18 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
           </div>
         }
       />
+      {validContext ? (
+        <ProjectNotificationsPanel
+          projectId={projectId}
+          locale={locale}
+          timeZone={timeZone}
+          initialItems={[]}
+          status="ready"
+          copy={dashboardMessages[locale].design.transmittalReviewPage}
+          allowedCodes={["site-rfi-answer-issued", "site-meeting-action-completed"]}
+          allowMarkAll={false}
+        />
+      ) : null}
       {anyUnavailable ? (
         <p role="status" className="text-muted-foreground text-sm">
           {copy.partial}

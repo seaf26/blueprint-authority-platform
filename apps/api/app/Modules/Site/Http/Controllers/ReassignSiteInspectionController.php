@@ -38,6 +38,8 @@ final class ReassignSiteInspectionController extends Controller
             'inaccessible' => $this->error('INSPECTION_REQUEST_NOT_FOUND', 'The open inspection request was not found.', 404),
             'release-required' => $this->error('INSPECTION_RELEASE_REQUIRED', 'The predecessor dispute has no recorded authorized release for this dependent inspection.', 409),
             'target-unavailable' => $this->error('ASSIGNEE_NOT_AVAILABLE', 'The selected Site Engineer is not currently eligible.', 409),
+            'window-expired' => $this->error('INSPECTION_RESPONSE_WINDOW_EXPIRED', 'The current four-hour inspection response window has expired.', 409),
+            'window-unavailable' => $this->error('INSPECTION_RESPONSE_WINDOW_UNAVAILABLE', 'The current inspection response window could not be established.', 409),
             'source-changed' => $this->error('INSPECTION_SOURCE_CHANGED', 'The inspection assignment or its current source changed. Refresh and try again.', 409),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'This Idempotency-Key was already used for a different request.', 409),
             default => $this->error('INSPECTION_REASSIGNMENT_UNAVAILABLE', 'The inspection could not be reassigned.', 503),

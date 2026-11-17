@@ -35,7 +35,15 @@ abstract class TestCase extends BaseTestCase
                 (string) $database,
             ]);
             $migrationsTableExists = $app['db']->connection($connection)->getSchemaBuilder()->hasTable('migrations');
-            RefreshDatabaseMigrationCache::reconcile($databaseIdentity, $migrationsTableExists);
+            $migrationsAreCurrent = false;
+            if ($migrationsTableExists) {
+                $migrator = $app['migrator'];
+                $expected = array_keys($migrator->getMigrationFiles($migrator->paths()));
+                $ran = $app['db']->connection($connection)->table('migrations')->pluck('migration')->all();
+                $migrationsAreCurrent = array_diff($expected, $ran) === [];
+            }
+
+            RefreshDatabaseMigrationCache::reconcile($databaseIdentity, $migrationsTableExists, $migrationsAreCurrent);
         }
 
         return $app;

@@ -15,7 +15,7 @@ return new class extends Migration
         }
 
         Schema::create('controlled_file_upload_receipts', function (Blueprint $table): void {
-            $table->uuid('command_id')->primary();
+            $table->string('command_id', 128)->primary();
             $table->char('command_fingerprint', 64);
             $table->uuid('file_version_id')->unique();
             $table->timestampTz('created_at');

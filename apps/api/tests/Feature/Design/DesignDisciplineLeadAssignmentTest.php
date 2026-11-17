@@ -193,7 +193,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
 
         $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/concept-gate';
         $this->getJson($url)->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertJsonPath('data.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.enabled', null)
             ->assertJsonPath('data.state', 'unset')
@@ -205,7 +205,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
             'command_id' => 'a2000000-0000-0000-0000-000000000020',
         ];
         $created = $this->postJson($url, $enable)->assertCreated()
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertJsonPath('data.enabled', true)
             ->assertJsonPath('data.state', 'enabled')
             ->assertJsonPath('data.settings_version', 1)
@@ -260,7 +260,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
 
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertJsonPath('data.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.items', [])
             ->assertJsonPath('data.capabilities.can_submit', true)
@@ -526,7 +526,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
 
         $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawing-prefix';
         $this->getJson($url)->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertJsonPath('data.prefix', null)
             ->assertJsonPath('data.state', 'unset');
 
@@ -606,7 +606,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
             'enabled' => 'true',
             'expected_settings_version' => 0,
             'command_id' => 'a2000000-0000-0000-0000-000000000024',
-        ])->assertUnprocessable()->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+        ])->assertUnprocessable()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
 
         $this->postJson($url, [
             'enabled' => 1,
@@ -629,7 +629,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         $this->postJson($url, [
             'expected_settings_version' => 0,
             'command_id' => 'a2000000-0000-0000-0000-000000000029',
-        ])->assertUnprocessable()->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+        ])->assertUnprocessable()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
 
         Passport::actingAs($engineer);
         $this->postJson($url, [

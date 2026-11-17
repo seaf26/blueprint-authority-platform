@@ -107,11 +107,8 @@ final class TenderEvaluationConfigurationTest extends TestCase
         self::assertSame('tender-evaluation-committee-assigned', $resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER)['code'] ?? null);
         self::assertTrue($resolver->canReadInbox(self::PROJECT, self::MEMBER));
 
-        DB::table('tender_packages')->where('id', self::TENDER)->update(['business_version' => 3]);
-        self::assertFalse($resolver->canReadInbox(self::PROJECT, self::MEMBER));
-        self::assertNull($resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER));
-
         DB::table('scoped_access_grants')->where('customer_account_id', self::MEMBER)->update(['status' => 'revoked']);
+        self::assertFalse($resolver->canReadInbox(self::PROJECT, self::MEMBER));
         self::assertNull($resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER));
     }
 
@@ -137,16 +134,25 @@ final class TenderEvaluationConfigurationTest extends TestCase
             ->assertJsonMissingPath('data.financial_envelopes');
     }
 
-    public function test_new_package_uses_latest_configuration_version_as_expected_version_without_reusing_old_package_criteria(): void
+    public function test_new_tender_uses_its_own_package_without_reusing_another_tenders_criteria(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-prior-package'))
             ->assertCreated();
-        DB::table('tender_packages')->where('id', self::TENDER)->update(['business_version' => 3, 'record_version' => 4]);
+        $newTenderId = 'ad000000-0000-4000-8000-000000000014';
+        DB::table('tender_packages')->insert([
+            'id' => $newTenderId, 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER,
+            'package_number' => 'TND-SYNTHETIC-112', 'scope_kind' => 'full', 'section_refs' => '[]', 'state' => 'published',
+            'business_version' => 1, 'record_version' => 1, 'published_by_customer_account_id' => self::PROCUREMENT,
+            'publisher_role_reference' => 'owner-procurement-manager', 'command_id' => 'synthetic-publish-112',
+            'command_fingerprint' => hash('sha256', 'synthetic-publish-112'), 'issued_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->grant(self::PROCUREMENT, 'owner-procurement-manager', ['tender.evaluation.configure'], $newTenderId);
 
-        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+        $this->getJson('/api/v1/tenders/'.$newTenderId.'/evaluation-configuration')
             ->assertOk()
-            ->assertJsonPath('data.package_version', 3)
-            ->assertJsonPath('data.expected_version', 1)
+            ->assertJsonPath('data.tender_id', $newTenderId)
+            ->assertJsonPath('data.package_version', 1)
+            ->assertJsonPath('data.expected_version', 0)
             ->assertJsonPath('data.configuration', null)
             ->assertJsonMissingPath('data.financial_envelopes');
     }
@@ -572,20 +578,20 @@ final class TenderEvaluationConfigurationTest extends TestCase
     }
 
     /** @param list<string> $permissions */
-    private function grant(string $accountId, string $roleId, array $permissions): void
+    private function grant(string $accountId, string $roleId, array $permissions, ?string $tenderId = null): void
     {
-        $this->grantForCompany($accountId, self::OWNER, $roleId, $permissions);
+        $this->grantForCompany($accountId, self::OWNER, $roleId, $permissions, $tenderId);
     }
 
     /** @param list<string> $permissions */
-    private function grantForCompany(string $accountId, string $companyId, string $roleId, array $permissions): void
+    private function grantForCompany(string $accountId, string $companyId, string $roleId, array $permissions, ?string $tenderId = null): void
     {
         ScopedAccessGrant::query()->create([
             'id' => (string) Str::uuid(), 'customer_account_id' => $accountId, 'company_id' => $companyId,
             'role_id' => $roleId, 'permission_ids' => $permissions, 'context' => [],
             'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT,
-            'scope_tender_id' => self::TENDER, 'scope_contract_id' => null,
+            'scope_tender_id' => $tenderId ?? self::TENDER, 'scope_contract_id' => null,
             'grant_version' => 1,
             'record_version' => 1,
             'effective_from' => now()->subMinute(), 'effective_until' => now()->addMonth(),

@@ -18,8 +18,10 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Site\Contracts\EloquentSiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -63,6 +65,12 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
 
     private const INSPECTION_B_ID = '81000000-0000-0000-0000-000000000102';
 
+    private const MISMATCHED_INSPECTION_ID = '81000000-0000-0000-0000-000000000103';
+
+    private const MISMATCHED_DECISION_ID = '82000000-0000-0000-0000-000000000103';
+
+    private const MISMATCHED_QUANTITY_ID = '84000000-0000-0000-0000-000000000103';
+
     private const PHOTO_A_FILE_VERSION_ID = '88000000-0000-0000-0000-000000000201';
 
     private const PHOTO_B_FILE_VERSION_ID = '88000000-0000-0000-0000-000000000202';
@@ -84,6 +92,7 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
     public function test_persisted_grade_a_and_open_grade_b_sources_flow_through_the_real_reader_into_an_idempotent_ipc_claim(): void
     {
         // This regression begins with an available Site contract; company subscription setup is outside E-02.
+        Storage::fake('local');
         $this->withoutMiddleware(RequireCompanyMutationEntitlement::class);
         $this->seedSourcesAndActors();
         $this->bindReadyHandoverFixture();
@@ -176,6 +185,14 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
             $sources[$grade] = $source;
         }
 
+        $this->insertMismatchedAcceptedQuantitySource(
+            $accepted['A']['inspectionId'],
+            $accepted['A']['decisionId'],
+            $accepted['A']['quantityId'],
+        );
+        self::assertNull($reader->findAcceptedQuantity(self::CONTRACT_ID, self::MISMATCHED_QUANTITY_ID, 1));
+        self::assertNotNull($reader->findAcceptedQuantity(self::CONTRACT_ID, $accepted['A']['quantityId'], 1));
+
         self::assertNull($sources['A']->condition);
         self::assertSame([
             'description' => 'Minor edge repair remains open',
@@ -189,6 +206,15 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
             'user_id' => $contractor->id,
         ]);
         Passport::actingAs($contractor);
+
+        $ipcOptions = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claim-options')
+            ->assertOk()
+            ->json('data.items');
+        self::assertSame([
+            $accepted['A']['quantityId'],
+            $accepted['B']['quantityId'],
+        ], array_column(array_column($ipcOptions, 'acceptedQuantityRef'), 'recordId'));
+        self::assertNotContains(self::MISMATCHED_QUANTITY_ID, array_column(array_column($ipcOptions, 'acceptedQuantityRef'), 'recordId'));
 
         $claimBody = ['lines' => [
             [
@@ -261,6 +287,22 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
         self::assertSame(1, DB::table('payment_ipc_claim_commands')->count());
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.submit')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim')->count());
+
+        $gradeBClaimLineId = (string) DB::table('payment_ipc_claim_lines')
+            ->where('claim_id', $claimId)
+            ->where('accepted_quantity_id', $accepted['B']['quantityId'])
+            ->value('id');
+        self::assertNotSame('', $gradeBClaimLineId);
+        $gradeBClaimLineEvidenceRefs = json_decode(
+            (string) DB::table('payment_ipc_claim_lines')->where('id', $gradeBClaimLineId)->value('evidence_refs'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        self::assertSame([
+            self::SITE_DRAWING_FILE_VERSION_ID,
+            self::PHOTO_B_FILE_VERSION_ID,
+        ], array_column($gradeBClaimLineEvidenceRefs, 'fileVersionId'));
 
         $overClaim = ['lines' => [[
             'acceptedQuantityId' => $accepted['A']['quantityId'],
@@ -390,6 +432,31 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
             'revoked_at' => null,
         ]);
 
+        DB::table('contracts')->where('id', self::CONTRACT_ID)->update([
+            'payment_quantity_dispute_contractor_action' => 'payments.ipc.quantity-dispute.submit',
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '90000000-0000-0000-0000-000000000103',
+            'customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['payments.ipc.quantity-dispute.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::OWNER_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
         $claimConditions = [[
             'description' => 'Minor edge repair remains open',
             'responsibleCompanyId' => self::CONTRACTOR_COMPANY_ID,
@@ -402,12 +469,34 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
         $queuedQsClaim = collect($qsQueue)->firstWhere('claimId', $claimId);
         self::assertNotNull($queuedQsClaim);
         self::assertSame($claimConditions, $queuedQsClaim['lines'][1]['conditions']);
+        $qsEvidenceBytes = 'Synthetic QS measurement evidence pinned to Grade B.';
+        $qsEvidenceResponse = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claims/'.$claimId.'/lines/'.$gradeBClaimLineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('ipc-qs-decision.pdf', $qsEvidenceBytes),
+        ], ['Idempotency-Key' => 'e0200000-0000-4000-8000-000000000001'])->assertCreated();
+        $qsEvidenceFileVersionId = (string) $qsEvidenceResponse->json('data.fileVersionId');
         $this->postJson($qsCommandPath, [
             'expectedBusinessVersion' => 1,
             'expectedConcurrencyVersion' => 1,
-            'qsQuantity' => '7.500000000',
+            'qsQuantity' => '7.000000000',
+            'reductionReason' => 'Site measurement supports a lower Grade B quantity.',
+            'lineDecisions' => [
+                [
+                    'claimLineId' => (string) DB::table('payment_ipc_claim_lines')->where('claim_id', $claimId)->where('accepted_quantity_id', $accepted['A']['quantityId'])->value('id'),
+                    'certifiedQuantity' => '4.000000000',
+                ],
+                [
+                    'claimLineId' => $gradeBClaimLineId,
+                    'certifiedQuantity' => '3.000000000',
+                    'reductionReason' => 'Site measurement supports a lower Grade B quantity.',
+                    'evidenceFileVersionIds' => [$qsEvidenceFileVersionId],
+                ],
+            ],
         ], ['Idempotency-Key' => 'e02-journey-qs-certify-001'])->assertCreated()
-            ->assertJsonPath('data.state', 'qs-certified');
+            ->assertJsonPath('data.state', 'qs-certified')
+            ->assertJsonPath('data.certifiedQuantity', '7.000000000')
+            ->assertJsonPath('data.lines.1.certifiedQuantity', '3.000000000')
+            ->assertJsonPath('data.lines.1.reductionReason', 'Site measurement supports a lower Grade B quantity.')
+            ->assertJsonPath('data.lines.1.evidenceFileVersionIds', [$qsEvidenceFileVersionId]);
 
         Passport::actingAs($reUser);
         $reQueuePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claims/re-queue';
@@ -421,6 +510,43 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
             'expectedConcurrencyVersion' => 1,
         ], ['Idempotency-Key' => 'e02-journey-re-certify-001'])->assertCreated()
             ->assertJsonPath('data.state', 're-certified');
+
+        $gradeBPhotoFileVersionId = $sources['B']->evidenceRefs[1]['fileVersionId'];
+        self::assertSame(self::PHOTO_B_FILE_VERSION_ID, $gradeBPhotoFileVersionId);
+        self::assertSame(
+            $gradeBPhotoFileVersionId,
+            collect($claimResponse->json('data.lines'))->firstWhere('grade', 'B')['evidenceFileVersionIds'][1],
+        );
+        Passport::actingAs($contractor);
+        $disputeEvidenceResponse = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-quantity-disputes/contractor-options/'.$claimId.'/lines/'.$gradeBClaimLineId.'/evidence/contractor/'.$gradeBPhotoFileVersionId)
+            ->assertOk()
+            ->assertStreamed()
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('Content-Length', (string) strlen($this->sourceEvidenceBytes($gradeBPhotoFileVersionId)))
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        self::assertSame($this->sourceEvidenceBytes($gradeBPhotoFileVersionId), $disputeEvidenceResponse->streamedContent());
+
+        $disputeEvidenceAudits = DB::table('payment_ipc_audits')
+            ->whereIn('action', [
+                'payments.ipc.dispute-option-evidence.download.started',
+                'payments.ipc.dispute-option-evidence.download.completed',
+            ])
+            ->orderBy('action')
+            ->get();
+        self::assertCount(2, $disputeEvidenceAudits);
+        self::assertSame([
+            'payments.ipc.dispute-option-evidence.download.completed',
+            'payments.ipc.dispute-option-evidence.download.started',
+        ], $disputeEvidenceAudits->pluck('action')->all());
+        foreach ($disputeEvidenceAudits as $audit) {
+            self::assertSame(self::CONTRACTOR_ACCOUNT_ID, $audit->actor_customer_account_id);
+            self::assertSame(self::CONTRACTOR_COMPANY_ID, $audit->company_id);
+            self::assertSame($claimId, $audit->record_id);
+            self::assertSame($gradeBPhotoFileVersionId, json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR)['fileVersionId']);
+        }
+        $completedDisputeEvidenceAudit = $disputeEvidenceAudits->firstWhere('action', 'payments.ipc.dispute-option-evidence.download.completed');
+        self::assertSame(strlen($this->sourceEvidenceBytes($gradeBPhotoFileVersionId)), json_decode((string) $completedDisputeEvidenceAudit->metadata, true, 512, JSON_THROW_ON_ERROR)['bytesSent']);
     }
 
     private function seedSourcesAndActors(): void
@@ -591,8 +717,8 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
         $siteDrawingEvidence = [
             'fileVersionId' => self::SITE_DRAWING_FILE_VERSION_ID,
             'fileId' => '88000000-0000-0000-0000-000000000112',
-            'objectVersionId' => 'e02-object-a',
-            'checksumSha256' => str_repeat('f', 64),
+            'objectVersionId' => $this->sourceEvidenceObjectVersionId(self::SITE_DRAWING_FILE_VERSION_ID),
+            'checksumSha256' => hash('sha256', $this->sourceEvidenceBytes(self::SITE_DRAWING_FILE_VERSION_ID)),
             'scope' => ['projectId' => self::PROJECT_ID, 'companyId' => self::CONTRACTOR_COMPANY_ID, 'contractId' => self::CONTRACT_ID],
             'owningBusinessVersion' => ['recordType' => 'shop-drawing', 'recordId' => self::SITE_DRAWING_ID, 'businessVersion' => 2],
         ];
@@ -670,6 +796,26 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
         );
     }
 
+    private function insertMismatchedAcceptedQuantitySource(string $inspectionId, string $decisionId, string $quantityId): void
+    {
+        $inspection = (array) DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $inspection['id'] = self::MISMATCHED_INSPECTION_ID;
+        $inspection['inspection_number'] = null;
+        $inspection['drawing_business_version'] = 3;
+        DB::table('site_inspection_requests')->insert($inspection);
+
+        $decision = (array) DB::table('site_inspection_grade_ab_decisions')->where('id', $decisionId)->first();
+        $decision['id'] = self::MISMATCHED_DECISION_ID;
+        $decision['inspection_request_id'] = self::MISMATCHED_INSPECTION_ID;
+        DB::table('site_inspection_grade_ab_decisions')->insert($decision);
+
+        $quantity = (array) DB::table('site_accepted_quantities')->where('id', $quantityId)->first();
+        $quantity['id'] = self::MISMATCHED_QUANTITY_ID;
+        $quantity['inspection_request_id'] = self::MISMATCHED_INSPECTION_ID;
+        $quantity['grade_ab_decision_id'] = self::MISMATCHED_DECISION_ID;
+        DB::table('site_accepted_quantities')->insert($quantity);
+    }
+
     private function seedFileVersion(
         string $id,
         string $fileVersionId,
@@ -682,6 +828,13 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
         string $recordId,
         int $businessVersion,
     ): void {
+        $objectVersionId = $this->sourceEvidenceObjectVersionId($fileVersionId);
+        $bytes = $this->sourceEvidenceBytes($fileVersionId);
+        $checksumSha256 = hash('sha256', $bytes);
+        $objectPath = 'controlled-evidence/originals/'.$objectVersionId;
+        Storage::disk('local')->put($objectPath, $bytes, ['visibility' => 'private']);
+        self::assertTrue(Storage::disk('local')->setVisibility($objectPath, 'private'));
+
         DB::table('controlled_file_versions')->insert([
             'id' => $id,
             'file_version_id' => $fileVersionId,
@@ -691,17 +844,33 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
             'uploader_actor_id' => $actorId,
             'uploader_company_id' => $companyId,
             'server_recorded_at' => '2026-11-04 09:45:00',
-            'object_version_id' => 'e02-object-'.substr($id, -1),
-            'checksum_sha256' => str_repeat('f', 64),
+            'object_version_id' => $objectVersionId,
+            'checksum_sha256' => $checksumSha256,
             'project_id' => self::PROJECT_ID,
             'scope_company_id' => $companyId,
             'scope_contract_id' => self::CONTRACT_ID,
+            'scope_tender_id' => null,
             'owning_record_type' => $recordType,
             'owning_record_id' => $recordId,
             'owning_business_version' => $businessVersion,
             'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'evidence_kind' => null,
+            'expires_at' => null,
             'created_at' => '2026-11-04 09:45:00',
         ]);
+    }
+
+    private function sourceEvidenceObjectVersionId(string $fileVersionId): string
+    {
+        return 'e02-source-object-'.$fileVersionId;
+    }
+
+    private function sourceEvidenceBytes(string $fileVersionId): string
+    {
+        return 'Synthetic immutable E-02 source evidence for '.$fileVersionId.'.';
     }
 
     private function bindReadyHandoverFixture(): void

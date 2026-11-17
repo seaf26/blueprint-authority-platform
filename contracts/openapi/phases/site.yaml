@@ -960,7 +960,7 @@ paths:
     post:
       operationId: reassignSiteInspection
       summary: Reassign a claimed inspection to another eligible engineer in the current execution appointment
-      description: Requires the current Resident Engineer `site.ir.claim` grant, exact inspection record version, and active execution appointment. The target must be a distinct eligible Site Engineer in the same Consultant company. Reassignment preserves the original submitted time, Contract SLA deadline, and any breach identity; after the adjusted due time and before a breach is recorded, the replacement receives a fresh four-hour response window from reassignment time.
+      description: Requires the current Resident Engineer `site.ir.claim` grant, exact inspection record version, and active execution appointment. The target must be a distinct, currently appointed Site Engineer in the same Consultant company and must not be the acting Resident Engineer. A new reassignment is accepted only through the exact end of the current four-hour response window; the exact response-window boundary remains eligible. A late request conflicts even if the scheduled breach scan has not yet run. An immutable breach cannot be changed. Each permitted reassignment after the adjusted due time starts a fresh four-hour window for the replacement, while preserving the original submitted time, Contract SLA deadline, and outage adjustments. Missing deadline inputs fail closed. A verified idempotent replay may return its original result after the window expires.
       parameters:
         - $ref: '#/components/parameters/PathContractId'
         - $ref: '#/components/parameters/PathInspectionId'
@@ -984,7 +984,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409':
-          description: Exact source conflict or a disputed predecessor without a recorded dependent-inspection release.
+          description: Exact source conflict, expired or unavailable response window, ineligible/self target, or a disputed predecessor without a recorded dependent-inspection release. The response-window error codes are `INSPECTION_RESPONSE_WINDOW_EXPIRED` and `INSPECTION_RESPONSE_WINDOW_UNAVAILABLE`; an ineligible or self target returns `ASSIGNEE_NOT_AVAILABLE`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

@@ -32,6 +32,9 @@ test("Tender status workspace is localized, role-shaped, and supports RTL locale
   assert.match(locale, /noPendingItems: "No clarifications or addendum acknowledgements are waiting\."/);
   assert.match(locale, /noPendingItems: "لا توجد استفسارات أو إقرارات ملاحق بانتظار الإجراء\."/);
   assert.match(page, /workspace\.pendingItems\.length \? workspace\.pendingItems\.map\([\s\S]*?copy\.noPendingItems/);
+  assert.match(page, /copy\.accountablePartyValues\[item\.accountableParty\]/);
+  assert.match(locale, /accountablePartyValues: \{ "Design\.ProjectDirector": "Design Project Director", Contractor: "Contractor" \}/);
+  assert.match(locale, /accountablePartyValues: \{ "Design\.ProjectDirector": "مدير المشروع في التصميم", Contractor: "المقاول" \}/);
   assert.match(page, /mySealedTenderBid\(handle, tenderId\)/);
   assert.match(page, /ownBid\.bid\.receipt\.serverReceivedAt/);
   assert.match(locale, /receiptTime: "Server receipt time"/);
@@ -48,6 +51,8 @@ test("status BFF uses the current session and a strict closed response parser", 
   assert.match(data, /hasExactKeys\(item,\s*\[[\s\S]*?"audience"[\s\S]*?"packageId"[\s\S]*?"projectId"[\s\S]*?"packageBusinessVersion"[\s\S]*?"pendingItems"[\s\S]*?\]\)/);
   assert.match(data, /!\["draft", "published", "closed"\]\.includes\(item\.stage\)/);
   assert.match(data, /\["none", "Pass", "Fail", "not-current"\]\.includes\(item\.qualification\)/);
+  assert.match(data, /!\["Design\.ProjectDirector", "Contractor"\]\.includes\(pending\.accountableParty\)/);
+  assert.doesNotMatch(data, /accountableParty: pending\.accountableParty\.trim\(\)/);
   assert.match(data, /\["submitted", "not-submitted", "no-bid"\]\.includes\(item\.bidStatus\)/);
   assert.match(apiRoute, /Cache-Control.*private, no-store/);
   assert.match(apiRoute, /readCookie\(request\.headers\.get\("cookie"\), SESSION_COOKIE\)/);

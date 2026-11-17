@@ -208,6 +208,41 @@ source/contract/account/grant authority fail-closed; worker, relay scheduling,
 email and provider activation remain disabled. Regression source is unrun and
 asserts the exact intent, source-key dedupe, and absence of answer text.
 
+### PL-16 Site RFI answer Project Notifications
+
+The committed `site.rfi.answer` transition now also writes a strict
+`communications.project-notification.requested` v1 intent in the same
+transaction. Its source-event ID is the exact answer transition event; its
+source tuple is the resulting Site RFI ID/version; and its recipient is the
+original submitting Contractor account. The intent carries only project,
+Contract, recipient, source tuple, and source-event identifiers.
+
+The Site consumer verifies the delivery event shape and same-scope committed
+transition, then uses the transactional workflow inbox and the Project
+Notifications source resolver before materializing. Materialization and later
+list/open/read projections recheck the active recipient identity, original
+submitter relation, current active Site Contract/version, Contractor award
+scope, exact issued answer/transition, and current Contract-scoped
+`site.rfi.read` grant for the RFI discipline in `answered` state. The inbox
+access resolver permits this exact current Contractor workflow authority even
+when general project-read access is absent. A stale or revoked recipient is
+suppressed from materialization or hidden at read time; retries deduplicate by
+consumer event receipt and source-event/recipient key.
+
+The Project Notifications projection contains only the fixed
+`site-rfi-answer-issued` code, event timestamp, read state, and a safe Site RFI
+history destination. It excludes answer text, evidence, mutable reasons, and
+other Contractor data. The Site command center filters its Project
+Notifications panel to this code and disables project-wide mark-all there.
+Deferred regressions are in `SiteRfiTest` and
+`project-notification-read-controls.test.mjs`. The API source covers retry
+deduplication, stale grant suppression at materialization/list/open/read, and
+inactive recipient identity suppression at list/open/read while preserving
+unread state. Scoped `git diff --check` passed
+for modified tracked files; no tests or other executable checks have run.
+Email, external providers, relay activation, and RFI business rules are
+unchanged.
+
 ### PL-16 meeting-action completion producer checkpoint
 
 Completing a Site meeting action now emits a typed `communications.in-app.requested`
@@ -405,3 +440,23 @@ no decision rationale or value and links to the Variation Order history card.
 It reuses the existing EN/AR inbox, live stream, and read controls; no email or
 payment eligibility is implied. Regression sources are deferred to the bulk
 Payments/notification verification pass.
+
+### PL-16 Site meeting action completion Project Notifications — 2026-11-16
+
+Action completion now writes one transactional Project Notification intent for
+each account explicitly named by the immutable source chain: the action's
+responsible owner and the minutes' assigning issuer. Duplicate accounts
+collapse to one intent. The event intents pin the exact completion transition,
+action version, meeting-minutes version, Project, Contract, and event timestamp.
+Materialization and every inbox read verify the completion command/event chain,
+the exact action/minutes link, current account identity, and current
+`site.meeting.read` authority. The fixed code and safe meeting-minutes target
+are the entire notice projection; action text, evidence, and private data are
+excluded. The existing Site inbox behavior remains separate. Independent review
+found the Site page's allowed-code filter omitted this notice, preventing it from
+rendering there. The filter now includes the fixed meeting-action code; regression
+sources cover its Site workspace filter and localized title/safe destination,
+read/open denial after grant revocation, inactive-account suppression, and
+mismatched minutes/action version linkage. Email and external providers remain
+disabled. Regressions were not run, as directed; PL-16 remains open pending the
+coordinated verification pass.

@@ -124,7 +124,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             <CardContent className="space-y-3">
               {workspace.pendingItems.length ? workspace.pendingItems.map((item) => (
                 <div key={`${item.kind}-${item.recordId}`} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-4">
-                  <div><p className="font-medium">{copy[item.kind]}</p><p className="text-muted-foreground mt-1 text-sm">{copy.accountable}: <bdi dir="auto">{item.accountableParty}</bdi></p></div>
+                  <div><p className="font-medium">{copy[item.kind]}</p><p className="text-muted-foreground mt-1 text-sm">{copy.accountable}: <bdi dir="auto">{copy.accountablePartyValues[item.accountableParty]}</bdi></p></div>
                   <div className="text-end text-sm"><p>{interpolate(copy.age, { minutes: formatNumber(item.ageMinutes, locale) })}</p><bdi className="text-muted-foreground text-xs" dir="ltr">{item.recordId}</bdi></div>
                 </div>
               )) : <p className="text-muted-foreground text-sm">{copy.noPendingItems}</p>}

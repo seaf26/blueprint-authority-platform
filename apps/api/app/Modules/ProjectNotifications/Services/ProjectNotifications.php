@@ -7,6 +7,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use DomainException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -37,6 +38,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
         string $sourceType,
         string $sourceId,
         int $businessVersion,
+        ?Carbon $occurredAt = null,
     ): bool {
         $resolver = $this->resolvers->forSource($sourceType);
         if ($resolver === null || ! Str::isUuid($eventId) || ! Str::isUuid($projectId)
@@ -45,7 +47,7 @@ final readonly class ProjectNotifications implements ProjectNotificationLister
             return false;
         }
 
-        $at = now();
+        $at = $occurredAt ?? now();
         DB::table('project_notifications')->insertOrIgnore([
             'id' => (string) Str::uuid(),
             'project_id' => $projectId,

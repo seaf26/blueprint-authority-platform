@@ -715,17 +715,19 @@
           "type": ["string", "null"],
           "format": "uuid"
         },
+        "penalty_rules_file_version_id": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
         "specification_file_version_ids": {
           "type": "array",
           "minItems": 1,
-          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/Uuid"
           }
         },
         "condition_file_version_ids": {
           "type": "array",
-          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/Uuid"
           }
@@ -1490,8 +1492,11 @@
                     "$ref": "#/$defs/Uuid"
                   },
                   "accountableParty": {
-                    "type": "string",
-                    "minLength": 3
+                    "enum": [
+                      "Design.ProjectDirector",
+                      "Contractor"
+                    ],
+                    "description": "Role category only; never a bidder or company identifier."
                   },
                   "ageMinutes": {
                     "type": "integer",

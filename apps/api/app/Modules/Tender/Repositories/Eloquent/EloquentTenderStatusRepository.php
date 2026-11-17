@@ -364,7 +364,7 @@ final readonly class EloquentTenderStatusRepository implements TenderStatusRepos
                         ->exists();
                 if (! $acknowledged) {
                     $pending[] = [
-                        'kind' => 'addendum', 'recordId' => (string) $item->id, 'accountableParty' => (string) $item->company_id,
+                        'kind' => 'addendum', 'recordId' => (string) $item->id, 'accountableParty' => 'Contractor',
                         'ageMinutes' => $age,
                     ];
                 }

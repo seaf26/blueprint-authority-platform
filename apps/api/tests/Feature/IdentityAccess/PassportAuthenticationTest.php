@@ -146,7 +146,7 @@ class PassportAuthenticationTest extends TestCase
 
         $this->getJson('/api/v1/me/access-grants')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.grantId', '80000000-0000-0000-0000-000000000010')
             ->assertJsonPath('data.items.0.roleId', 'consultant-site-engineer')

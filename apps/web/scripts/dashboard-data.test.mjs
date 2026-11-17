@@ -8601,6 +8601,35 @@ test("loads owner bid-deadline versions needed by the append-only extension comm
   assert.equal(result.workspace.bidDeadlineVersion, 2);
 });
 
+test("owner pending addendum accountability uses a role label and rejects raw bidder identifiers", async () => {
+  const ownerStatus = (accountableParty) => loadTenderStatus("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestTenderStatus: async () => projectsResponse(200, { data: {
+      audience: "owner",
+      packageId: tenderId,
+      projectId: "00000000-0000-0000-0000-000000000071",
+      packageBusinessVersion: 3,
+      bidDeadlineVersion: 2,
+      stage: "published",
+      counts: { registered: 4, qualified: 3, disqualified: 1, bidSubmitted: 1, noBidQualified: 2 },
+      deadlines: {
+        prequalification: "2026-11-01T10:00:00Z",
+        bid: "2026-11-15T10:00:00Z",
+        opening: "2026-11-16T10:00:00Z",
+      },
+      pendingItems: [{ kind: "addendum", recordId: "00000000-0000-4000-8000-000000000074", accountableParty, ageMinutes: 5 }],
+    } }),
+  }, tenderId);
+
+  const allowed = await ownerStatus("Contractor");
+  assert.equal(allowed.status, "ready");
+  assert.equal(allowed.workspace.pendingItems[0].accountableParty, "Contractor");
+  const leaked = await ownerStatus("00000000-0000-4000-8000-000000000075");
+  assert.equal(leaked.status, "unavailable");
+});
+
 test("loads the contractor status project context and exact package/deadline versions", async () => {
   const tenderId = "00000000-0000-0000-0000-000000000073";
   const projectId = "00000000-0000-0000-0000-000000000072";

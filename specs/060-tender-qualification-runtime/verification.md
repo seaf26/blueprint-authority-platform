@@ -1,5 +1,9 @@
 # Tender qualification runtime — current evidence
 
+## 2026-11-16 — Contractor expiry-policy clarity source checkpoint
+
+Current source review confirmed the previously reconciled immutable per-package expiry map, exact required-category validation, historical `null` default to all-optional, upload and submission enforcement, and contract projection are present. The Contractor prequalification workspace now explicitly labels each category as expiry-required or expiry-optional in English and Arabic; the upload date field remains required only for configured-required categories. Added a deferred API regression source for successful submission with missing dates when all categories are optional, plus Web source assertions for the optional labels and both locale strings. Existing tests retain required-missing and optional-expired denial cases. No tests, lint, analysis, contract validation, build, browser walkthrough, or Notion update ran. T-02 remains open for the coordinated bulk pass and Owner review.
+
 ## Current checkout source reconciliation — 2026-11-10
 
 The earlier 2026-11-07 “Current behavior and gap” statement in `brief.md` was stale relative to the current implementation. Source inspection found the immutable per-category expiry map, package publication validation/persistence, upload-time and submission-time missing/expired-date enforcement, legacy-null compatibility, and the `expiry_required` value in the Contractor read projection. See `TenderPrequalificationConfiguration`, `TenderPackagePublicationService`, `UploadTenderPrequalificationEvidence`, `SubmitTenderPrequalification`, and `ReadTenderPrequalification`.

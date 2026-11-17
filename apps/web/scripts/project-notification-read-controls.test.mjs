@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validatedPaymentVariationOrderNotificationTarget, validatedTenderAddendumNotificationTarget, validatedTenderAlternativeDecisionNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
+import { validatedPaymentVariationOrderNotificationTarget, validatedSiteMeetingActionProjectNotificationTarget, validatedSiteRfiAnswerProjectNotificationTarget, validatedTenderAddendumNotificationTarget, validatedTenderAlternativeDecisionNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
@@ -15,6 +15,7 @@ const programmeCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/
 const tenderStatus = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/status/page.tsx", import.meta.url);
 const tenderDocuments = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/page.tsx", import.meta.url);
 const tenderTechnical = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/page.tsx", import.meta.url);
+const siteCommandCenter = new URL("../src/app/(main)/dashboard/site/site-command-center.tsx", import.meta.url);
 const notificationContract = new URL("../../../contracts/openapi/phases/design.yaml", import.meta.url);
 
 test("project notification commands enforce same-origin CSRF and use exact project-scoped paths", async () => {
@@ -296,6 +297,8 @@ test("project notification category preferences are local, scoped, bilingual, an
     ["tender-prequalification-decision-recorded", "Tender"],
     ["tender-evaluation-committee-assigned", "Tender"],
     ["tender-alternative-decision-recorded", "Tender"],
+    ["site-rfi-answer-issued", "Site"],
+    ["site-meeting-action-completed", "Site"],
   ]) assert.match(panelSource, new RegExp(`"${code}": "${category}"`));
   assert.match(panelSource, /blueprint:project-notifications:v1:\$\{projectId\}/);
   assert.match(panelSource, /localStorage\.getItem\(notificationPreferencesKey\(projectId\)\)/);
@@ -316,4 +319,55 @@ test("project notification category preferences are local, scoped, bilingual, an
   assert.match(localeSource, /noVisibleNotifications: "لا توجد إشعارات تطابق الفئة وإعدادات الظهور المحددة\."/);
   assert.match(localeSource, /notificationPreferenceScope: "Mark all read applies to every project notice/);
   assert.match(localeSource, /notificationPreferenceScope: "يشمل إجراء تعليم الكل كمقروء جميع إشعارات المشروع/);
+});
+
+test("Site RFI answer project notices use one fixed project and Contract scoped destination", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const contractId = "00000000-0000-0000-0000-000000000002";
+  const rfiId = "00000000-0000-0000-0000-000000000003";
+  const notificationId = "00000000-0000-0000-0000-000000000004";
+  const targetPath = `/dashboard/site?projectId=${projectId}&contractId=${contractId}#site-rfi-${rfiId}`;
+  const item = { id: notificationId, code: "site-rfi-answer-issued", targetPath };
+  assert.equal(validatedSiteRfiAnswerProjectNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedSiteRfiAnswerProjectNotificationTarget({ ...item, targetPath: `${targetPath}&next=https://example.invalid` }, projectId, notificationId), null);
+  assert.equal(validatedSiteRfiAnswerProjectNotificationTarget({ ...item, code: "site-rfi-assigned" }, projectId, notificationId), null);
+  assert.equal(validatedSiteRfiAnswerProjectNotificationTarget({ ...item, targetPath: targetPath.replace(projectId, contractId) }, projectId, notificationId), null);
+  const [panelSource, localeSource, bffSource, dataSource, typeSource, contractSource, siteSource] = await Promise.all([
+    readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(bff, "utf8"), readFile(dashboardData, "utf8"), readFile(dashboardDataTypes, "utf8"), readFile(notificationContract, "utf8"), readFile(siteCommandCenter, "utf8"),
+  ]);
+  assert.match(panelSource, /siteRfiAnswerIssuedNotice/);
+  assert.match(panelSource, /site-rfi-answer-issued/);
+  assert.match(localeSource, /siteRfiAnswerIssuedNotice: "The Consultant issued an answer to your Site RFI/);
+  assert.match(localeSource, /siteRfiAnswerIssuedNotice: "أصدر الاستشاري ردًا على طلب المعلومات الخاص بالموقع/);
+  assert.match(bffSource, /validatedSiteRfiAnswerProjectNotificationTarget/);
+  assert.match(dataSource, /validatedSiteRfiAnswerProjectNotificationTarget/);
+  assert.match(typeSource, /site-rfi-answer-issued/);
+  assert.match(contractSource, /code: \{ const: site-rfi-answer-issued \}[\s\S]*?site-rfi-/);
+  assert.match(siteSource, /allowedCodes=\{\["site-rfi-answer-issued",\s*"site-meeting-action-completed"\]\}/);
+  assert.match(siteSource, /allowMarkAll=\{false\}/);
+});
+
+test("completed meeting action project notices accept only the fixed Site meeting destination", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000011";
+  const contractId = "00000000-0000-0000-0000-000000000012";
+  const minutesId = "00000000-0000-0000-0000-000000000013";
+  const notificationId = "00000000-0000-0000-0000-000000000014";
+  const targetPath = `/dashboard/site?projectId=${projectId}&contractId=${contractId}&meetingMinutesId=${minutesId}#site-meeting-minutes`;
+  const item = { id: notificationId, code: "site-meeting-action-completed", targetPath };
+  assert.equal(validatedSiteMeetingActionProjectNotificationTarget(item, projectId, notificationId), targetPath);
+  assert.equal(validatedSiteMeetingActionProjectNotificationTarget({ ...item, targetPath: `${targetPath}&actionText=private` }, projectId, notificationId), null);
+  assert.equal(validatedSiteMeetingActionProjectNotificationTarget({ ...item, targetPath: targetPath.replace(projectId, contractId) }, projectId, notificationId), null);
+  assert.equal(validatedSiteMeetingActionProjectNotificationTarget({ ...item, code: "site-rfi-answer-issued" }, projectId, notificationId), null);
+  const [panelSource, localeSource, bffSource, dataSource, typeSource, contractSource] = await Promise.all([
+    readFile(panel, "utf8"), readFile(locale, "utf8"), readFile(bff, "utf8"), readFile(dashboardData, "utf8"), readFile(dashboardDataTypes, "utf8"), readFile(notificationContract, "utf8"),
+  ]);
+  assert.match(panelSource, /siteMeetingActionCompletedNotice/);
+  assert.match(panelSource, /site-meeting-action-completed/);
+  assert.match(localeSource, /siteMeetingActionCompletedNotice: "A Site meeting action was completed/);
+  assert.match(localeSource, /siteMeetingActionCompletedNotice: "اكتمل إجراء من إجراءات اجتماع الموقع/);
+  assert.match(bffSource, /validatedSiteMeetingActionProjectNotificationTarget/);
+  assert.match(dataSource, /validatedSiteMeetingActionProjectNotificationTarget/);
+  assert.match(typeSource, /validatedSiteMeetingActionProjectNotificationTarget/);
+  assert.match(contractSource, /site-meeting-action-completed/);
+  assert.match(contractSource, /#site-meeting-minutes/);
 });

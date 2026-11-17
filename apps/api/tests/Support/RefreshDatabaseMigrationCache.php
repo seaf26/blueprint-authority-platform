@@ -9,9 +9,9 @@ final class RefreshDatabaseMigrationCache
 {
     private static ?string $databaseIdentity = null;
 
-    public static function reconcile(string $databaseIdentity, bool $migrationsTableExists): void
+    public static function reconcile(string $databaseIdentity, bool $migrationsTableExists, bool $migrationsAreCurrent = true): void
     {
-        if (self::$databaseIdentity !== $databaseIdentity || ! $migrationsTableExists) {
+        if (self::$databaseIdentity !== $databaseIdentity || ! $migrationsTableExists || ! $migrationsAreCurrent) {
             RefreshDatabaseState::$migrated = false;
         }
 

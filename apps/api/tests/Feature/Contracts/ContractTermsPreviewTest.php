@@ -86,7 +86,7 @@ final class ContractTermsPreviewTest extends TestCase
         Passport::actingAs($this->user);
         $this->get('/api/v1/contracts/'.self::CONTRACT.'/terms/content')
             ->assertOk()->assertStreamed()->assertHeader('Content-Length', (string) strlen('synthetic terms'))
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertStreamedContent('synthetic terms');
         self::assertSame(2, DB::table('controlled_scoped_file_delivery_audits')->where('file_version_id', self::TERMS)->count());
     }
@@ -115,7 +115,7 @@ final class ContractTermsPreviewTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('Content-Length', (string) strlen('synthetic terms'))
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         self::assertSame('', $response->getContent());
         self::assertFalse(is_resource($store->openedStream));

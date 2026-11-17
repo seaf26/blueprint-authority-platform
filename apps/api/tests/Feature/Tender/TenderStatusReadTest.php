@@ -575,11 +575,76 @@ final class TenderStatusReadTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $clarificationId = '95000000-0000-4000-8000-000000000024';
+        $addendumId = '95000000-0000-4000-8000-000000000025';
+        $responseId = '95000000-0000-4000-8000-000000000027';
+        DB::table('tender_clarifications')->insert([
+            'id' => $clarificationId,
+            'tender_package_id' => self::TENDER,
+            'project_id' => self::PROJECT,
+            'requester_company_id' => self::CONTRACTOR,
+            'requester_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'source_file_version_id' => $fileVersionId,
+            'question_text' => 'Synthetic pending addendum source.',
+            'status' => 'answered',
+            'business_version' => 1,
+            'record_version' => 1,
+            'command_id' => 'status-pending-addendum-clarification',
+            'command_fingerprint' => hash('sha256', 'status-pending-addendum-clarification'),
+            'asked_at' => now()->subHour(),
+            'created_at' => now()->subHour(),
+            'updated_at' => now()->subHour(),
+        ]);
+        DB::table('tender_clarification_responses')->insert([
+            'id' => $responseId,
+            'clarification_id' => $clarificationId,
+            'response_version' => 1,
+            'author_customer_account_id' => self::OWNER_ACCOUNT,
+            'author_role_reference' => 'owner-procurement-manager',
+            'disposition' => 'AnswerOnly',
+            'answer_text' => 'Synthetic response for the pending addendum fixture.',
+            'reason' => null,
+            'command_id' => 'status-pending-addendum-response',
+            'command_fingerprint' => hash('sha256', 'status-pending-addendum-response'),
+            'answered_at' => now()->subMinutes(40),
+            'created_at' => now()->subMinutes(40),
+            'updated_at' => now()->subMinutes(40),
+        ]);
+        DB::table('tender_addenda')->insert([
+            'id' => $addendumId,
+            'tender_package_id' => self::TENDER,
+            'project_id' => self::PROJECT,
+            'number' => 1,
+            'business_version' => 1,
+            'source_clarification_id' => $clarificationId,
+            'source_response_id' => $responseId,
+            'source_response_version' => 1,
+            'issued_by_customer_account_id' => self::OWNER_ACCOUNT,
+            'owner_company_id' => self::OWNER,
+            'command_id' => 'status-pending-addendum-issue',
+            'command_fingerprint' => hash('sha256', 'status-pending-addendum-issue'),
+            'issued_at' => now()->subMinutes(30),
+            'created_at' => now()->subMinutes(30),
+            'updated_at' => now()->subMinutes(30),
+        ]);
+        DB::table('tender_addendum_recipients')->insert([
+            'id' => '95000000-0000-4000-8000-000000000026',
+            'addendum_id' => $addendumId,
+            'tender_package_id' => self::TENDER,
+            'project_id' => self::PROJECT,
+            'company_id' => self::CONTRACTOR,
+            'package_business_version' => 1,
+            'created_at' => now()->subMinutes(30),
+        ]);
+
         Passport::actingAs($this->owner);
-        $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
+        $status = $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
             ->assertOk()
             ->assertJsonPath('data.counts.qualified', 1)
             ->assertJsonPath('data.counts.noBidQualified', 0);
+        $status->assertJsonPath('data.pendingItems.0.kind', 'addendum')
+            ->assertJsonPath('data.pendingItems.0.accountableParty', 'Contractor');
+        self::assertStringNotContainsString(self::CONTRACTOR, $status->getContent());
 
         DB::table('tender_bid_deadline_versions')->insert([
             'id' => '95000000-0000-4000-8000-000000000019',

@@ -42,6 +42,14 @@
 
 Added a source regression for `revision_financial`, the remaining Tender evidence-upload path without an exact-latest-deadline assertion. With a synthetic submitted bid, the test posts a replacement envelope at the exact effective cutoff and requires the existing `TENDER_WINDOW_CLOSED` outcome with no new Controlled FileVersion, upload receipt, encrypted envelope, bid revision, or stored object. The service already enforces this cutoff; no runtime or financial behavior changed. Tests and quality suites remain deferred to the coordinated Tender/MySQL pass.
 
+## Latest authorized deadline consistency review — 2026-11-16
+
+- The deadline-extension source of truth is the highest `business_version` in `tender_bid_deadline_versions`, falling back to `tender_prequalification_configurations.bid_deadline` when no extension exists. The Owner extension command appends a later version while holding the Tender package lock.
+- Source review covered initial technical and encrypted-financial uploads, named-team CVs, revision technical and encrypted-financial uploads, initial sealed-bid submission, sealed-bid revision, and Contractor alternative creation/evidence/submission. Each applicable path checks the current server-resolved deadline; Contractor requests do not choose a deadline or deadline version. A stale snapshot remains eligible before the latest exclusive cutoff and is denied at/after it.
+- Added a deferred synthetic regression in `TenderAlternativeOptionsTest` covering creation, evidence upload, and submission against the latest extension at its exact cutoff, with no alternative/evidence/event/audit/outbox or base-receipt mutation. The existing `TenderIssuedDocumentsReadTest` source already covers exact-latest cutoff denial and no-write behavior for draft technical/financial/CV uploads, revision technical/financial uploads, and initial sealed-bid submission; `TenderAddendumBidRevisionTest` covers revision cutoff and immutable replay.
+- Financial-envelope ciphertext remains confined to the existing encrypted intake/storage path. Deadline extension, Contractor status, and own-bid reads do not read or expose financial content; sealed receipts and evidence pins remain immutable. No runtime or contract changes were indicated by the review.
+- No tests, lint, typecheck, static analysis, contract validation, build, or browser checks were run. The new regression is deferred to the coordinated Tender/MySQL pass; T-04 remains open.
+
 ## T-04 / BA-T09 sealed receipt immutability regression — 2026-11-12
 
 - The Tender migration already prevents updates/deletes to sealed bid and evidence history. `TenderIssuedDocumentsReadTest::test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope` now attempts receipt and evidence-pin mutations/deletions, asserts that each database error contains `immutable`, and confirms the original financial-envelope and technical FileVersion pins remain intact.

@@ -63,6 +63,12 @@ history after idempotent replay. The existing acknowledgement feature test now
 asserts that history and audit binding; see `verification.md`. No runtime or
 contract change is warranted.
 
+The follow-up source regression also proves acknowledgement matching is scoped
+to each registered recipient company: one company's exact acknowledgement
+does not satisfy another company's addendum snapshot, and the second company's
+stale addendum version remains unacknowledged. No runtime or contract change is
+warranted.
+
 ## Unresolved decisions and completion gate
 
 Clarification delivery/email, addendum supersession policy, official financial opening, price comparison, scoring/ranking, approval, signature, award/LOA, provider activation, and deployment remain outside this slice. Do not infer an addendum supersession relationship; `specs/160-tender-owner-addendum-supersession` remains decision-gated. T-03 stays open until deferred verification succeeds and the Owner reviews the exact result.

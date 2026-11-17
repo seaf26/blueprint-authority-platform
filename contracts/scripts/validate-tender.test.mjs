@@ -601,7 +601,7 @@ test("BA-T17/C03: Owner counts and two contractor status views derive separately
   assert.deepEqual(bidderB.clarificationIds, [data.facts.clarifications[2].questionRef.recordId]);
   assert.deepEqual(owner.pendingItems, [{ kind: "clarification", recordId: data.facts.clarifications[2].questionRef.recordId, accountableParty: "Design.ProjectDirector", ageMinutes: 95 }]);
   const missingAck = fixture(); missingAck.facts.acknowledgements.find((item) => item.companyId === "30000000-0000-0000-0000-000000000004").acknowledged = false;
-  assert.ok(projectTenderStatus({ facts: missingAck.facts, actorId: "10000000-0000-0000-0000-000000000001" }).pendingItems.some((item) => item.kind === "addendum" && item.accountableParty === "30000000-0000-0000-0000-000000000004" && item.ageMinutes === 105));
+  assert.ok(projectTenderStatus({ facts: missingAck.facts, actorId: "10000000-0000-0000-0000-000000000001" }).pendingItems.some((item) => item.kind === "addendum" && item.accountableParty === "Contractor" && item.ageMinutes === 105));
   assert.equal(bidderB.bidStatus, "submitted");
   assert.equal(projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000009" }), null);
   for (const view of [owner, bidderA, bidderB]) for (const forbidden of ["evaluatedAmount", "contractValue", "financialFileVersionId", "objectVersionId", "checksumSha256", "price", "amount"]) assert.ok(!JSON.stringify(view).includes(forbidden));

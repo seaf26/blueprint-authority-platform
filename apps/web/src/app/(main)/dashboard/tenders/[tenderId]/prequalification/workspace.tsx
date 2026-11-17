@@ -252,9 +252,9 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                       <td className="py-3 pe-3 font-medium">
                         {evidenceLabels[requirement.evidenceKind as keyof typeof evidenceLabels] ??
                           requirement.evidenceKind}
-                        {requirement.expiryRequired ? (
-                          <span className="text-muted-foreground ms-2 text-xs">{copy.expiryRequired}</span>
-                        ) : null}
+                        <span className="text-muted-foreground ms-2 text-xs">
+                          {requirement.expiryRequired ? copy.expiryRequired : copy.expiryOptional}
+                        </span>
                       </td>
                       <td className="py-3 pe-3">{requirement.acceptedMediaTypes.join(", ")}</td>
                       <td className="py-3">

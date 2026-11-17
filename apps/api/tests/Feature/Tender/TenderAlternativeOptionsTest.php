@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -190,6 +191,199 @@ final class TenderAlternativeOptionsTest extends TestCase
         self::assertSame($auditCount, DB::table('controlled_file_download_audits')->count());
     }
 
+    public function test_contractor_alternative_writes_use_the_latest_extended_deadline_even_from_an_older_snapshot(): void
+    {
+        Passport::actingAs($this->contractor);
+        $originalDeadline = Carbon::parse((string) DB::table('tender_prequalification_configurations')
+            ->where('tender_package_id', self::TENDER)->value('bid_deadline'));
+        $extendedDeadline = $originalDeadline->copy()->addDay();
+        DB::table('tender_bid_deadline_versions')->insert([
+            'id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT,
+            'business_version' => 2, 'deadline_at' => $extendedDeadline, 'reason' => 'Synthetic extended bid window.',
+            'actor_customer_account_id' => self::PROCUREMENT, 'role_reference' => 'owner-procurement-manager',
+            'command_id' => 'alternative-latest-deadline-extension',
+            'command_fingerprint' => hash('sha256', 'alternative-latest-deadline-extension'), 'created_at' => now(),
+        ]);
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->update(['effective_until' => $extendedDeadline->copy()->addHour()]);
+
+        Carbon::setTestNow($originalDeadline->copy()->addMinute());
+        try {
+            $draft = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+                'title' => 'Synthetic latest-window alternative', 'rationale' => 'Source snapshot predates the appended deadline.',
+                'expected_package_version' => 2, 'expected_bid_version' => 1,
+            ], ['Idempotency-Key' => 'alternative-latest-window-create'])->assertCreated();
+            $alternativeId = $draft->json('data.alternative_id');
+            $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
+                'file' => UploadedFile::fake()->create('latest-window-alternative.pdf', 4, 'application/pdf'),
+            ], ['Idempotency-Key' => 'alternative-latest-window-evidence'])->assertCreated();
+            $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:submit', [
+                'expected_alternative_version' => 2,
+            ], ['Idempotency-Key' => 'alternative-latest-window-submit'])->assertCreated();
+
+            $lateTarget = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+                'title' => 'Synthetic late-target alternative', 'rationale' => 'Keep a draft to verify cutoff denial.',
+                'expected_package_version' => 2, 'expected_bid_version' => 1,
+            ], ['Idempotency-Key' => 'alternative-latest-window-late-target'])->assertCreated();
+            $lateTargetId = $lateTarget->json('data.alternative_id');
+            $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$lateTargetId.'/evidence', [
+                'file' => UploadedFile::fake()->create('late-target-alternative.pdf', 4, 'application/pdf'),
+            ], ['Idempotency-Key' => 'alternative-latest-window-late-target-evidence'])->assertCreated();
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        // The client command carries package/bid versions, not a deadline snapshot. The server applies
+        // the latest immutable extension and closes every Contractor write at its exclusive cutoff.
+        Carbon::setTestNow($extendedDeadline);
+        try {
+            $alternativeCount = DB::table('tender_alternatives')->count();
+            $evidenceCount = DB::table('tender_alternative_evidence')->count();
+            $eventCount = DB::table('tender_alternative_events')->count();
+            $auditCount = DB::table('tender_package_audits')->count();
+            $outboxCount = DB::table('outbox_messages')->count();
+            $baseReceiptBefore = (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first();
+            self::assertNotEmpty($baseReceiptBefore, 'The synthetic base sealed-bid receipt must exist before late attempts.');
+
+            $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+                'title' => 'Late alternative', 'rationale' => 'Must use the latest deadline.',
+                'expected_package_version' => 2, 'expected_bid_version' => 1,
+            ], ['Idempotency-Key' => 'alternative-latest-window-late-create'])
+                ->assertUnprocessable()->assertJsonPath('error.code', 'TENDER_WINDOW_CLOSED');
+            $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$lateTargetId.'/evidence', [
+                'file' => UploadedFile::fake()->create('late-alternative.pdf', 4, 'application/pdf'),
+            ], ['Idempotency-Key' => 'alternative-latest-window-late-evidence'])->assertNotFound();
+            $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$lateTargetId.'/commands:submit', [
+                'expected_alternative_version' => 2,
+            ], ['Idempotency-Key' => 'alternative-latest-window-late-submit'])->assertConflict();
+
+            self::assertSame($alternativeCount, DB::table('tender_alternatives')->count());
+            self::assertSame($evidenceCount, DB::table('tender_alternative_evidence')->count());
+            self::assertSame($eventCount, DB::table('tender_alternative_events')->count());
+            self::assertSame($auditCount, DB::table('tender_package_audits')->count());
+            self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+            $baseReceiptAfter = (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first();
+            self::assertSame($baseReceiptBefore, $baseReceiptAfter, 'Late alternative attempts must leave every persisted base receipt field unchanged.');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_stale_package_bid_and_revoked_contractor_writes_have_no_side_effects(): void
+    {
+        Passport::actingAs($this->contractor);
+        $counts = $this->alternativeWriteCounts();
+        $baseBid = (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first();
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Stale package alternative', 'rationale' => 'The package version is no longer current.',
+            'expected_package_version' => 1, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-stale-package-create'])
+            ->assertConflict()->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame($counts, $this->alternativeWriteCounts());
+        self::assertSame($baseBid, (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first());
+        $revisionHeadId = (string) Str::uuid();
+        DB::table('tender_bid_revision_heads')->insert([
+            'id' => $revisionHeadId, 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT,
+            'company_id' => self::CONTRACTOR, 'base_bid_id' => self::BID, 'current_business_version' => 2,
+            'current_revision_id' => null, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Stale base-bid alternative', 'rationale' => 'The base bid version is no longer current.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-stale-bid-create'])
+            ->assertConflict()->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame($counts, $this->alternativeWriteCounts());
+        self::assertSame($baseBid, (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first());
+        DB::table('tender_bid_revision_heads')->where('id', $revisionHeadId)->delete();
+
+        $created = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Revocation target alternative', 'rationale' => 'A draft for write-time grant revocation checks.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-revoked-write-create'])->assertCreated();
+        $alternativeId = $created->json('data.alternative_id');
+        $grantId = ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->where('role_id', 'contractor-estimator')->value('id');
+        self::assertIsString($grantId);
+        ScopedAccessGrant::query()->whereKey($grantId)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $counts = $this->alternativeWriteCounts();
+        $baseBid = (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first();
+        $controlledFileVersionCount = DB::table('controlled_file_versions')->count();
+        $controlledFileUploadReceiptCount = DB::table('controlled_file_upload_receipts')->count();
+        $privateEvidenceObjectCount = count(Storage::disk('local')->allFiles('controlled-evidence/originals'));
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Revoked grant create attempt', 'rationale' => 'This must not create another draft.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-revoked-create-attempt'])->assertForbidden();
+        $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('revoked-alternative.pdf', 'private revoked-grant evidence'),
+        ], ['Idempotency-Key' => 'alternative-revoked-evidence-attempt'])->assertForbidden();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:submit', [
+            'expected_alternative_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-revoked-submit-attempt'])->assertForbidden();
+
+        self::assertSame($counts, $this->alternativeWriteCounts());
+        self::assertSame($baseBid, (array) DB::table('tender_sealed_bids')->where('id', self::BID)->first());
+        self::assertSame($controlledFileVersionCount, DB::table('controlled_file_versions')->count());
+        self::assertSame($controlledFileUploadReceiptCount, DB::table('controlled_file_upload_receipts')->count());
+        self::assertSame($privateEvidenceObjectCount, count(Storage::disk('local')->allFiles('controlled-evidence/originals')));
+    }
+
+    public function test_stale_committee_referral_does_not_append_history_audit_or_outbox(): void
+    {
+        Passport::actingAs($this->procurement);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->evaluationPayload(), ['Idempotency-Key' => 'alternative-stale-referral-config'])
+            ->assertCreated();
+        Passport::actingAs($this->contractor);
+        $created = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Stale referral target', 'rationale' => 'A submitted alternative for the stale referral check.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-stale-referral-create'])->assertCreated();
+        $alternativeId = $created->json('data.alternative_id');
+        $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
+            'file' => UploadedFile::fake()->create('stale-referral.pdf', 4, 'application/pdf'),
+        ], ['Idempotency-Key' => 'alternative-stale-referral-evidence'])->assertCreated();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:submit', [
+            'expected_alternative_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-stale-referral-submit'])->assertCreated();
+
+        Passport::actingAs($this->consultant);
+        $counts = $this->alternativeWriteCounts();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:request-committee-review', [
+            'expected_alternative_version' => 2, 'expected_configuration_version' => 2,
+        ], ['Idempotency-Key' => 'alternative-stale-referral-command'])
+            ->assertConflict()->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        self::assertSame($counts, $this->alternativeWriteCounts());
+        self::assertDatabaseMissing('tender_alternative_events', ['alternative_id' => $alternativeId, 'event_type' => 'committee-review-requested']);
+    }
+
+    public function test_exact_alternative_evidence_records_completion_only_after_full_stream(): void
+    {
+        $bytes = 'exact private Tender alternative evidence bytes';
+        Passport::actingAs($this->contractor);
+        $created = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Exact evidence alternative', 'rationale' => 'The stream must deliver the pinned bytes exactly.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-exact-evidence-create'])->assertCreated();
+        $alternativeId = $created->json('data.alternative_id');
+        $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('exact-alternative.pdf', $bytes),
+        ], ['Idempotency-Key' => 'alternative-exact-evidence-upload'])->assertCreated();
+        $fileVersionId = (string) DB::table('tender_alternative_evidence')->where('alternative_id', $alternativeId)->value('file_version_id');
+
+        $response = $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence/'.$fileVersionId.'/content');
+        $response->assertOk();
+        self::assertSame(['started'], DB::table('controlled_file_download_audits')->orderBy('occurred_at')->pluck('event_type')->all());
+        self::assertSame($bytes, $response->streamedContent());
+        $events = DB::table('controlled_file_download_audits')->orderBy('occurred_at')->get(['event_type', 'bytes_sent']);
+        self::assertSame(['started', 'completed'], $events->pluck('event_type')->all());
+        self::assertNull($events[0]->bytes_sent);
+        self::assertSame(strlen($bytes), (int) $events[1]->bytes_sent);
+        self::assertSame($fileVersionId, DB::table('controlled_file_download_audits')->where('event_type', 'completed')->value('file_version_id'));
+    }
+
     public function test_enabled_alternative_stays_separate_and_moves_through_consultant_committee_and_authority_review(): void
     {
         Passport::actingAs($this->procurement);
@@ -210,6 +404,13 @@ final class TenderAlternativeOptionsTest extends TestCase
             'title' => 'Low-carbon concrete mix', 'rationale' => 'Meets the issued performance requirements with reduced embodied carbon.',
             'expected_package_version' => 2, 'expected_bid_version' => 1,
         ], ['Idempotency-Key' => 'alternative-lifecycle-create'])->assertOk()->assertJsonPath('data.alternative_id', $alternativeId);
+        $writeCounts = $this->alternativeWriteCounts();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives', [
+            'title' => 'Changed payload under same command key', 'rationale' => 'This retry must conflict.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1,
+        ], ['Idempotency-Key' => 'alternative-lifecycle-create'])
+            ->assertConflict()->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+        self::assertSame($writeCounts, $this->alternativeWriteCounts());
 
         $this->post('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/evidence', [
             'file' => UploadedFile::fake()->create('technical-alternative.pdf', 40, 'application/pdf'),
@@ -256,9 +457,34 @@ final class TenderAlternativeOptionsTest extends TestCase
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/committee-assessments', [
             'expected_alternative_version' => 3, 'decision' => 'compliant', 'reason' => 'The submitted technical evidence meets the published requirements.',
         ], ['Idempotency-Key' => 'alternative-lifecycle-assessment'])->assertCreated()->assertJsonPath('data.business_version', 4);
+        $assessmentCounts = $this->alternativeWriteCounts();
+        $assessmentRetry = $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/committee-assessments', [
+            'expected_alternative_version' => 3, 'decision' => 'compliant', 'reason' => 'The submitted technical evidence meets the published requirements.',
+        ], ['Idempotency-Key' => 'alternative-lifecycle-assessment'])->assertOk();
+        $assessmentRetry->assertJsonPath('data.business_version', 4);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/committee-assessments', [
+            'expected_alternative_version' => 3, 'decision' => 'compliant', 'reason' => 'Changed reason under the same assessment key.',
+        ], ['Idempotency-Key' => 'alternative-lifecycle-assessment'])
+            ->assertConflict()->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+        self::assertSame($assessmentCounts, $this->alternativeWriteCounts());
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives')
             ->assertOk()->assertJsonPath('data.alternatives.0.permissions.can_assess', false)
             ->assertJsonPath('data.alternatives.0.permissions.can_decide', true);
+        $nonAuthority = $this->account('ac000000-0000-4000-8000-000000000012', self::OWNER, 'Synthetic Non-authority Committee Member');
+        $this->grant('ac000000-0000-4000-8000-000000000012', self::OWNER, 'owner-technical-evaluator', ['tender.evaluation.score']);
+        $configurationId = (string) DB::table('tender_evaluation_configurations')->where('tender_package_id', self::TENDER)->value('id');
+        DB::table('tender_evaluation_committee_members')->insert([
+            'id' => (string) Str::uuid(), 'configuration_id' => $configurationId,
+            'customer_account_id' => 'ac000000-0000-4000-8000-000000000012', 'role_reference' => 'owner-technical-evaluator', 'created_at' => now(),
+        ]);
+        Passport::actingAs($nonAuthority);
+        $countsBeforeUnauthorizedDecision = $this->alternativeWriteCounts();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:decide', [
+            'expected_alternative_version' => 4, 'expected_configuration_version' => 1,
+            'decision' => 'admissible', 'reason' => 'A committee member without configured authority cannot decide.',
+        ], ['Idempotency-Key' => 'alternative-lifecycle-non-authority-decision'])->assertForbidden();
+        self::assertSame($countsBeforeUnauthorizedDecision, $this->alternativeWriteCounts());
+        Passport::actingAs($this->member);
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives/'.$alternativeId.'/commands:decide', [
             'expected_alternative_version' => 4, 'expected_configuration_version' => 1,
             'decision' => 'admissible', 'reason' => 'The required committee assessment is complete and the alternative conforms.',
@@ -352,6 +578,20 @@ final class TenderAlternativeOptionsTest extends TestCase
             'effective_from' => now()->subMinute(), 'effective_until' => now()->addDays(3),
             'grantor_customer_account_id' => self::PROCUREMENT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
+    }
+
+    /** @return array<string,int> */
+    private function alternativeWriteCounts(): array
+    {
+        return [
+            'alternatives' => DB::table('tender_alternatives')->count(),
+            'evidence' => DB::table('tender_alternative_evidence')->count(),
+            'events' => DB::table('tender_alternative_events')->count(),
+            'assessments' => DB::table('tender_alternative_assessments')->count(),
+            'decisions' => DB::table('tender_alternative_decisions')->count(),
+            'audits' => DB::table('tender_package_audits')->count(),
+            'outbox' => DB::table('outbox_messages')->count(),
+        ];
     }
 }
 

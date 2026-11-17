@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 use JsonException;
 use RuntimeException;
 
-/** Transfers the current Consultant assignee under Resident Engineer authority; the replacement's response window begins at reassignment time. */
+/** Transfers the current Consultant assignee under Resident Engineer authority within the current response window. */
 final readonly class ReassignSiteInspection
 {
     private const ACTOR_ROLES = ['execution-resident-engineer'];
@@ -33,6 +33,8 @@ final readonly class ReassignSiteInspection
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
+        private SiteInspectionDeadline $deadlines,
+        private SiteInspectionResponseWindow $responseWindows,
         private RecordSiteNotification $notifications,
     ) {}
 
@@ -95,6 +97,7 @@ final readonly class ReassignSiteInspection
 
             $target = $this->accounts->findWithCompany($input['target_account_id']);
             if ($target === null || $target->status !== 'active' || $target->company_id !== $claim->consultant_company_id
+                || ($isNewCommandSource && $target->id === $actor->id)
                 || ($isNewCommandSource && $target->id === $claim->customer_account_id)
                 || ($isReplayCommandSource && $target->id !== $claim->customer_account_id)
                 || ! $this->access->allows(new ScopedAccessRequest(
@@ -155,6 +158,15 @@ final readonly class ReassignSiteInspection
             }
             if (! $isNewCommandSource) {
                 return ['status' => 'source-changed'];
+            }
+
+            $adjustedDueAt = $this->deadlines->forInspection($inspection)['adjustedDueAt'];
+            if ($adjustedDueAt === null) {
+                return ['status' => 'window-unavailable'];
+            }
+            $responseWindow = $this->responseWindows->forInspection($inspection, $adjustedDueAt);
+            if ($responseWindow['breached'] || now()->greaterThan($responseWindow['endsAt'])) {
+                return ['status' => 'window-expired'];
             }
 
             $at = now();

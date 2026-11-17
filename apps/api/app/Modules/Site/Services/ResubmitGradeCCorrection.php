@@ -73,8 +73,31 @@ final readonly class ResubmitGradeCCorrection
         }
         $decision = $this->inspections->gradeCDecisionForCorrection($inspection->id);
         if ($inspection->predecessor_inspection_request_id === null || $decision === null
-            || $decision->inspection_request_id !== $inspection->predecessor_inspection_request_id
-            || $decision->contract_id !== $contract->id || $decision->project_id !== $contract->projectId) {
+            || $decision->correction_inspection_request_id !== $inspection->id) {
+            return ['status' => 'source-changed'];
+        }
+        $predecessor = $this->inspections->inspectionForUpdate($inspection->predecessor_inspection_request_id);
+        if ($predecessor === null || $predecessor->state !== 'correction-required'
+            || $predecessor->id !== $decision->inspection_request_id
+            || $predecessor->project_id !== $contract->projectId || $predecessor->contract_id !== $contract->id
+            || (int) $predecessor->contract_business_version !== $contract->businessVersion
+            || (int) $decision->contract_business_version !== $contract->businessVersion
+            || $decision->contract_id !== $contract->id || $decision->project_id !== $contract->projectId
+            || $decision->site_contractor_drawing_id !== $predecessor->site_contractor_drawing_id
+            || (int) $decision->drawing_business_version !== (int) $predecessor->drawing_business_version
+            || $inspection->project_id !== $predecessor->project_id || $inspection->contract_id !== $predecessor->contract_id
+            || (int) $inspection->contract_business_version !== (int) $predecessor->contract_business_version
+            || $inspection->handover_id !== $predecessor->handover_id
+            || $inspection->handover_revision_id !== $predecessor->handover_revision_id
+            || (int) $inspection->handover_business_version !== (int) $predecessor->handover_business_version
+            || $inspection->contract_work_item_id !== $predecessor->contract_work_item_id
+            || $inspection->site_contractor_drawing_id !== $predecessor->site_contractor_drawing_id
+            || (int) $inspection->drawing_business_version !== (int) $predecessor->drawing_business_version
+            || $inspection->grade_d_ncr_id !== $predecessor->grade_d_ncr_id
+            || $inspection->location_grid !== $predecessor->location_grid || $inspection->activity !== $predecessor->activity
+            || $inspection->discipline !== $predecessor->discipline || $inspection->inspection_type !== $predecessor->inspection_type
+            || $inspection->submitted_by_customer_account_id !== $predecessor->submitted_by_customer_account_id
+            || (int) $decision->business_version < 1) {
             return ['status' => 'source-changed'];
         }
         if (! $this->siteIsAvailable($contract) || $account->company_id !== $contract->awardedCompanyId

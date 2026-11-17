@@ -131,6 +131,8 @@ import {
   validatedTenderPrequalificationNotificationTarget,
   validatedTenderEvaluationNotificationTarget,
   validatedPaymentVariationOrderNotificationTarget,
+  validatedSiteRfiAnswerProjectNotificationTarget,
+  validatedSiteMeetingActionProjectNotificationTarget,
   openProjectNotificationStream,
   loadProjectDesignTenderReadiness,
   loadProjectDesignConceptGate,
@@ -3123,10 +3125,12 @@ export async function openProjectNotification(handle: string, projectId: string,
   const tenderAlternativeDecisionTargetPath = validatedTenderAlternativeDecisionNotificationTarget(item, projectId, notificationId);
   const tenderPrequalificationTargetPath = validatedTenderPrequalificationNotificationTarget(item, projectId, notificationId);
   const tenderEvaluationTargetPath = validatedTenderEvaluationNotificationTarget(item, projectId, notificationId);
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && variationOrderTargetPath === null && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderAlternativeDecisionTargetPath === null && tenderPrequalificationTargetPath === null && tenderEvaluationTargetPath === null)) {
+  const siteRfiAnswerTargetPath = validatedSiteRfiAnswerProjectNotificationTarget(item, projectId, notificationId);
+  const siteMeetingActionTargetPath = validatedSiteMeetingActionProjectNotificationTarget(item, projectId, notificationId);
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && variationOrderTargetPath === null && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderAlternativeDecisionTargetPath === null && tenderPrequalificationTargetPath === null && tenderEvaluationTargetPath === null && siteRfiAnswerTargetPath === null && siteMeetingActionTargetPath === null)) {
     return { status: "unavailable" as const };
   }
-  return { status: "ready" as const, item: { targetPath: variationOrderTargetPath ?? tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? tenderAlternativeDecisionTargetPath ?? tenderPrequalificationTargetPath ?? tenderEvaluationTargetPath ?? item.targetPath as string } };
+  return { status: "ready" as const, item: { targetPath: variationOrderTargetPath ?? tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? tenderAlternativeDecisionTargetPath ?? tenderPrequalificationTargetPath ?? tenderEvaluationTargetPath ?? siteRfiAnswerTargetPath ?? siteMeetingActionTargetPath ?? item.targetPath as string } };
 }
 
 export async function projectDesignComments(

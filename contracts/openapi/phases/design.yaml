@@ -3432,10 +3432,10 @@ components:
       required: [id, code, targetPath, readAt, occurredAt]
       properties:
         id: { type: string, format: uuid }
-        code: { type: string, enum: [design-transmittal-review-assigned, design-concept-approved, design-concept-returned-for-revision, design-revision-ceo-approved, design-revision-ceo-rejected, design-comment-assigned, design-comment-ready-for-review, design-comment-returned, contract-programme-approved, contract-programme-returned, payment-ipc-quantity-reviewed, payment-ipc-re-certified, payment-ipc-returned-to-qs, payment-ipc-owner-dispute-reviewed, payment-ipc-owner-instruction-recorded, payment-variation-order-decision-recorded, tender-bid-deadline-extended, tender-addendum-issued, tender-clarification-answered, tender-prequalification-decision-recorded, tender-evaluation-committee-assigned, tender-alternative-decision-recorded] }
+        code: { type: string, enum: [design-transmittal-review-assigned, design-concept-approved, design-concept-returned-for-revision, design-revision-ceo-approved, design-revision-ceo-rejected, design-comment-assigned, design-comment-ready-for-review, design-comment-returned, contract-programme-approved, contract-programme-returned, payment-ipc-quantity-reviewed, payment-ipc-re-certified, payment-ipc-returned-to-qs, payment-ipc-owner-dispute-reviewed, payment-ipc-owner-instruction-recorded, payment-variation-order-decision-recorded, tender-bid-deadline-extended, tender-addendum-issued, tender-clarification-answered, tender-prequalification-decision-recorded, tender-evaluation-committee-assigned, tender-alternative-decision-recorded, site-rfi-answer-issued, site-meeting-action-completed] }
         targetPath:
           type: string
-          pattern: '^(?:/dashboard/projects/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design#design-concept-approvals|/dashboard/projects/[0-9a-f-]{36}(/design/review\?transmittalId=[0-9a-f-]{36}|/design/comments/[0-9a-f-]{36}|/design/drawings/[0-9a-f-]{36}/revisions#revision-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/programme#programme-revision-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/payments#ipc-(claim|owner-dispute)-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/payments#variation-order-[0-9a-f-]{36})|/dashboard/tenders/[0-9a-f-]{36}/(status|documents(#clarification-[0-9a-f-]{36})?|prequalification|evaluation/technical))$'
+          pattern: '^(?:/dashboard/projects/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design#design-concept-approvals|/dashboard/projects/[0-9a-f-]{36}(/design/review\?transmittalId=[0-9a-f-]{36}|/design/comments/[0-9a-f-]{36}|/design/drawings/[0-9a-f-]{36}/revisions#revision-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/programme#programme-revision-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/payments#ipc-(claim|owner-dispute)-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/payments#variation-order-[0-9a-f-]{36})|/dashboard/tenders/[0-9a-f-]{36}/(status|documents(#clarification-[0-9a-f-]{36})?|prequalification|evaluation/technical)|/dashboard/site\?projectId=[0-9a-f-]{36}&contractId=[0-9a-f-]{36}#site-rfi-[0-9a-f-]{36}|/dashboard/site\?projectId=[0-9a-f-]{36}&contractId=[0-9a-f-]{36}&meetingMinutesId=[0-9a-f-]{36}#site-meeting-minutes)$'
         readAt: { type: [string, 'null'], format: date-time }
         occurredAt: { type: string, format: date-time }
       additionalProperties: false
@@ -3528,6 +3528,32 @@ components:
               code: { const: tender-alternative-decision-recorded }
               targetPath:
                 pattern: '^/dashboard/tenders/[0-9a-f-]{36}/documents$'
+              readAt: { type: [string, 'null'], format: date-time }
+              occurredAt: { type: string, format: date-time }
+            additionalProperties: false
+        - if:
+            properties:
+              code: { const: site-rfi-answer-issued }
+            required: [code]
+          then:
+            properties:
+              id: { type: string, format: uuid }
+              code: { const: site-rfi-answer-issued }
+              targetPath:
+                pattern: '^/dashboard/site\?projectId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}&contractId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#site-rfi-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              readAt: { type: [string, 'null'], format: date-time }
+              occurredAt: { type: string, format: date-time }
+            additionalProperties: false
+        - if:
+            properties:
+              code: { const: site-meeting-action-completed }
+            required: [code]
+          then:
+            properties:
+              id: { type: string, format: uuid }
+              code: { const: site-meeting-action-completed }
+              targetPath:
+                pattern: '^/dashboard/site\?projectId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}&contractId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}&meetingMinutesId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#site-meeting-minutes$'
               readAt: { type: [string, 'null'], format: date-time }
               occurredAt: { type: string, format: date-time }
             additionalProperties: false

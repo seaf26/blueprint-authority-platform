@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create(self::TABLE, function (Blueprint $table): void {
             $table->uuid('source_event_id')->primary();
             $table->uuid('project_id')->index('penalty_drawing_candidate_project_idx');
+            $table->uuid('company_id')->index('penalty_drawing_candidate_company_idx');
             $table->uuid('contract_id')->index('penalty_drawing_candidate_contract_idx');
             $table->uuid('review_record_id');
             $table->unsignedInteger('review_business_version');

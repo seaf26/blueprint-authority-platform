@@ -52,4 +52,14 @@ final class RefreshDatabaseMigrationCacheTest extends TestCase
 
         self::assertFalse(RefreshDatabaseState::$migrated);
     }
+
+    public function test_it_reruns_migrations_when_the_test_database_is_missing_a_current_migration(): void
+    {
+        RefreshDatabaseState::$migrated = true;
+        $database = 'mysql|127.0.0.1|3306|blueprint_authority_stale_migrations_test_'.bin2hex(random_bytes(4));
+
+        RefreshDatabaseMigrationCache::reconcile($database, true, false);
+
+        self::assertFalse(RefreshDatabaseState::$migrated);
+    }
 }

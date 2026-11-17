@@ -20,7 +20,7 @@ final class DownloadContractCompletionEvidenceController extends Controller
             return $this->error('UNAUTHENTICATED', 401, false);
         }
         $headRequest = $request->isMethod('HEAD');
-        $result = $download->execute($user, $contractId, $fileVersionId, ! $headRequest);
+        $result = $download->execute($user, $contractId, $fileVersionId);
         if ($result['status'] === 'unavailable') {
             return $this->error('SOURCE_UNAVAILABLE', 503, true);
         }

@@ -159,7 +159,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         $response->assertOk()
             ->assertStreamed()
             ->assertHeader('Content-Length', (string) strlen('synthetic programme bytes'))
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertStreamedContent('synthetic programme bytes');
     }

@@ -334,10 +334,22 @@ final class TenderPackagePublicationTest extends TestCase
         $boqAndDrawingDuplicate = $this->payload();
         $boqAndDrawingDuplicate['boq_file_version_id'] = '88000000-0000-0000-0000-000000000001';
 
+        $conditionAndDrawingDuplicate = $this->payload();
+        $conditionAndDrawingDuplicate['condition_file_version_ids'] = ['88000000-0000-0000-0000-000000000001'];
+
+        $specificationAndDrawingDuplicate = $this->payload();
+        $specificationAndDrawingDuplicate['specification_file_version_ids'] = ['88000000-0000-0000-0000-000000000001'];
+
+        $duplicateWithinSpecifications = $this->payload();
+        $duplicateWithinSpecifications['specification_file_version_ids'][] = $duplicateWithinSpecifications['specification_file_version_ids'][0];
+
         foreach ([
             ['payload' => $conditionAndSpecificationDuplicate, 'key' => 'duplicate-condition-specification-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000011'],
             ['payload' => $duplicateWithinConditions, 'key' => 'duplicate-condition-list-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000011'],
             ['payload' => $boqAndDrawingDuplicate, 'key' => 'duplicate-boq-drawing-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000001'],
+            ['payload' => $conditionAndDrawingDuplicate, 'key' => 'duplicate-condition-drawing-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000001'],
+            ['payload' => $specificationAndDrawingDuplicate, 'key' => 'duplicate-specification-drawing-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000001'],
+            ['payload' => $duplicateWithinSpecifications, 'key' => 'duplicate-specification-list-101', 'fileVersionId' => $duplicateWithinSpecifications['specification_file_version_ids'][0]],
         ] as $case) {
             $this->postJson($this->url(), $case['payload'], ['Idempotency-Key' => $case['key']])
                 ->assertUnprocessable()

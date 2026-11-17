@@ -115,6 +115,7 @@ final readonly class AnswerSiteRfi
             $this->rfis->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.rfi.answer', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['answer_id'], 'metadata' => json_encode(['rfiId' => $rfi->id, 'designRevisionId' => $revision->revisionId, 'designRevisionBusinessVersion' => $revision->businessVersion, 'requiresReinspection' => $input['requires_reinspection']], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
             $this->rfis->appendOutboxMessage($this->outbox($eventId, $contract->projectId, $actor->id, $actor->company_id, $input['command_id'], $rfi->id, $input['business_version'] + 1, $at));
             $this->rfis->appendOutboxMessage($this->inAppNotificationOutbox($eventId, $contract->projectId, $contract->id, $contract->businessVersion, $actor->company_id, $rfi->id, $input['business_version'] + 1, $rfi->submitted_by_customer_account_id, $drawing->discipline, $targetPath, $at));
+            $this->rfis->appendOutboxMessage($this->projectNotificationOutbox($eventId, $contract->projectId, $contract->id, $actor->company_id, $rfi->id, $input['business_version'] + 1, $rfi->submitted_by_customer_account_id, $at));
             $this->notifications->record(
                 $eventId, $rfi->submitted_by_customer_account_id, $contract->projectId, $contract->id, 'approved',
                 'A response was issued for your Site RFI.', $targetPath, 'site.rfi.read', false, $drawing->discipline, $at, $source,
@@ -193,6 +194,33 @@ final readonly class AnswerSiteRfi
                 'requires_execution_appointment' => false,
                 'discipline' => $discipline,
                 'record_state' => 'answered',
+            ]], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at,
+            'created_at' => $at,
+            'updated_at' => $at,
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function projectNotificationOutbox(string $sourceEventId, string $projectId, string $contractId, string $companyId, string $rfiId, int $rfiBusinessVersion, string $recipientAccountId, Carbon $at): array
+    {
+        return [
+            'id' => (string) Str::uuid(),
+            'event_id' => (string) Str::uuid(),
+            'event_type' => 'communications.project-notification.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.rfi',
+            'aggregate_id' => $rfiId,
+            'scope_company_id' => $companyId,
+            'scope_project_id' => $projectId,
+            'payload' => json_encode(['project_notification' => [
+                'source_type' => SiteRfiAnswerProjectNotificationResolver::SOURCE_TYPE,
+                'source_event_id' => $sourceEventId,
+                'project_id' => $projectId,
+                'contract_id' => $contractId,
+                'recipient_account_id' => $recipientAccountId,
+                'source_record_id' => $rfiId,
+                'source_business_version' => $rfiBusinessVersion,
             ]], JSON_THROW_ON_ERROR),
             'occurred_at' => $at,
             'created_at' => $at,

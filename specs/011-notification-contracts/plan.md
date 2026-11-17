@@ -43,3 +43,16 @@
   with `access-revoked` and no further inbox data.
 - OpenAPI list and stream descriptions document this gate without changing
   response shapes. Keep PL-16 open until its coordinated verification and review.
+
+
+## PL-16 Site meeting-action review correction — 2026-11-16
+
+- Independent review found the Site page allowlist excluded
+  `site-meeting-action-completed`; add it alongside the Site RFI answer code so
+  the existing localized notice and validated meeting-minutes destination render
+  in the intended Site workspace.
+- Extend the existing meeting-minutes API regression source for grant-revoked
+  open/read denial, inactive-recipient suppression, and mismatched minutes/action
+  version linkage. Extend the Web source assertion for the Site allowlist.
+- Regression sources remain unexecuted per instruction. Keep PL-16 open for the
+  coordinated verification pass and independent review.

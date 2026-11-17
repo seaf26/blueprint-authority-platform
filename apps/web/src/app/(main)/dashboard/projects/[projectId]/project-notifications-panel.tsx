@@ -7,12 +7,12 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "payment-variation-order-decision-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered" | "tender-prequalification-decision-recorded" | "tender-evaluation-committee-assigned" | "tender-alternative-decision-recorded"; targetPath: string; readAt: string | null; occurredAt: string };
-type NotificationCategory = "Design" | "Contract" | "Payments" | "Tender";
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "payment-variation-order-decision-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered" | "tender-prequalification-decision-recorded" | "tender-evaluation-committee-assigned" | "tender-alternative-decision-recorded" | "site-rfi-answer-issued" | "site-meeting-action-completed"; targetPath: string; readAt: string | null; occurredAt: string };
+type NotificationCategory = "Design" | "Contract" | "Payments" | "Tender" | "Site";
 type NotificationFilter = "all" | NotificationCategory;
 type NotificationPreferences = { projectId: string; filter: NotificationFilter; hiddenCategories: NotificationCategory[] };
 
-const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = ["Design", "Contract", "Payments", "Tender"];
+const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = ["Design", "Contract", "Payments", "Tender", "Site"];
 const NOTICE_CATEGORY: Record<Notice["code"], NotificationCategory> = {
   "design-transmittal-review-assigned": "Design",
   "design-concept-approved": "Design",
@@ -36,6 +36,8 @@ const NOTICE_CATEGORY: Record<Notice["code"], NotificationCategory> = {
   "tender-prequalification-decision-recorded": "Tender",
   "tender-evaluation-committee-assigned": "Tender",
   "tender-alternative-decision-recorded": "Tender",
+  "site-rfi-answer-issued": "Site",
+  "site-meeting-action-completed": "Site",
 };
 
 type Copy = {
@@ -63,6 +65,8 @@ type Copy = {
   tenderPrequalificationDecisionNotice: string;
   tenderEvaluationCommitteeAssignedNotice: string;
   tenderAlternativeDecisionNotice: string;
+  siteRfiAnswerIssuedNotice: string;
+  siteMeetingActionCompletedNotice: string;
   noNotifications: string;
   notificationsUnavailable: string;
   markNotificationRead: string;
@@ -118,6 +122,10 @@ function parseInboxEvent(raw: string, projectId: string, allowedCodes?: readonly
                 ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/evaluation/technical$`, "i").test(item.targetPath ?? "")
               : item.code === "tender-alternative-decision-recorded"
                 ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/documents$`, "i").test(item.targetPath ?? "")
+              : item.code === "site-rfi-answer-issued"
+                ? new RegExp(`^/dashboard/site\\?projectId=${projectId}&contractId=${UUID_BODY}#site-rfi-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
+              : item.code === "site-meeting-action-completed"
+                ? new RegExp(`^/dashboard/site\\?projectId=${projectId}&contractId=${UUID_BODY}&meetingMinutesId=${UUID_BODY}#site-meeting-minutes$`, "i").test(item.targetPath ?? "")
               : false;
       if (!expectedTarget) return null;
       items.push({ id: item.id, code: item.code, targetPath: item.targetPath, readAt: item.readAt, occurredAt: item.occurredAt });
@@ -360,6 +368,8 @@ export function ProjectNotificationsPanel({
                                                   : notice.code === "tender-prequalification-decision-recorded" ? copy.tenderPrequalificationDecisionNotice
                                             : notice.code === "tender-evaluation-committee-assigned" ? copy.tenderEvaluationCommitteeAssignedNotice
                                               : notice.code === "tender-alternative-decision-recorded" ? copy.tenderAlternativeDecisionNotice
+                                                : notice.code === "site-rfi-answer-issued" ? copy.siteRfiAnswerIssuedNotice
+                                                  : notice.code === "site-meeting-action-completed" ? copy.siteMeetingActionCompletedNotice
                                               : notice.code === "payment-variation-order-decision-recorded" ? copy.paymentVariationOrderDecisionNotice : copy.paymentQuantityReviewedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>

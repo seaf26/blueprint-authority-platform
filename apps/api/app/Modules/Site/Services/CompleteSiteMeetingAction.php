@@ -133,6 +133,11 @@ final readonly class CompleteSiteMeetingAction
             $this->minutes->appendOutboxMessage($this->inAppNotificationOutbox(
                 $eventId, $contract, $account->company_id, $action, $minutes, $targetPath, $at,
             ));
+            foreach (array_unique([$action->owner_customer_account_id, $minutes->issued_by_customer_account_id]) as $recipientAccountId) {
+                $this->minutes->appendOutboxMessage($this->projectNotificationOutbox(
+                    $eventId, $contract, $account->company_id, $recipientAccountId, $action, $minutes, $at,
+                ));
+            }
             $this->notifications->record(
                 $eventId, $minutes->issued_by_customer_account_id, $contract->projectId, $contract->id, 'approved',
                 'A meeting action was completed.', $targetPath, 'site.meeting.read', false, null, $at, $source,
@@ -243,6 +248,35 @@ final readonly class CompleteSiteMeetingAction
                 'requires_execution_appointment' => false,
                 'discipline' => null,
                 'record_state' => 'completed',
+            ]], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at,
+            'created_at' => $at,
+            'updated_at' => $at,
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function projectNotificationOutbox(string $sourceEventId, SiteContractSnapshot $contract, string $scopeCompanyId, string $recipientAccountId, object $action, object $minutes, Carbon $at): array
+    {
+        return [
+            'id' => (string) Str::uuid(),
+            'event_id' => (string) Str::uuid(),
+            'event_type' => 'communications.project-notification.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.meeting-action',
+            'aggregate_id' => $action->id,
+            'scope_company_id' => $scopeCompanyId,
+            'scope_project_id' => $contract->projectId,
+            'payload' => json_encode(['project_notification' => [
+                'source_event_id' => $sourceEventId,
+                'recipient_account_id' => $recipientAccountId,
+                'project_id' => $contract->projectId,
+                'contract_id' => $contract->id,
+                'source_record_id' => $action->id,
+                'source_business_version' => (int) $action->business_version,
+                'meeting_minutes_id' => $minutes->id,
+                'meeting_minutes_business_version' => (int) $minutes->business_version,
+                'source_type' => SiteMeetingActionProjectNotificationResolver::SOURCE_TYPE,
             ]], JSON_THROW_ON_ERROR),
             'occurred_at' => $at,
             'created_at' => $at,

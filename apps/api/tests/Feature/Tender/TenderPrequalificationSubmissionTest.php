@@ -26,6 +26,8 @@ final class TenderPrequalificationSubmissionTest extends TestCase
 
     private const OPTIONAL_EXPIRY_TEST = 'test_submission_rejects_an_expired_date_even_when_that_category_does_not_require_one';
 
+    private const OPTIONAL_MISSING_EXPIRY_TEST = 'test_submission_accepts_missing_dates_when_no_category_requires_expiry';
+
     private const OWNER_COMPANY_ID = '57000000-0000-0000-0000-000000000001';
 
     private const CONTRACTOR_COMPANY_ID = '57000000-0000-0000-0000-000000000002';
@@ -195,7 +197,7 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             'required_evidence_kinds' => json_encode(self::EVIDENCE_KINDS, JSON_THROW_ON_ERROR),
             'required_evidence_formats' => json_encode(array_fill_keys(self::EVIDENCE_KINDS, ['application/pdf']), JSON_THROW_ON_ERROR),
             'required_evidence_expiry' => json_encode(
-                $this->name() === self::OPTIONAL_EXPIRY_TEST
+                in_array($this->name(), [self::OPTIONAL_EXPIRY_TEST, self::OPTIONAL_MISSING_EXPIRY_TEST], true)
                     ? array_fill_keys(self::EVIDENCE_KINDS, false)
                     : array_replace(array_fill_keys(self::EVIDENCE_KINDS, false), ['companyRegistration' => true]),
                 JSON_THROW_ON_ERROR,
@@ -1089,6 +1091,22 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             ->assertJsonPath('error.code', 'PREQUALIFICATION_EVIDENCE_EXPIRED');
         $this->assertDatabaseCount('tender_prequalification_attempts', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_submission_accepts_missing_dates_when_no_category_requires_expiry(): void
+    {
+        $this->insertEvidenceVersions(missingFirstExpiry: true);
+        Passport::actingAs($this->contractor);
+
+        $this->postJson($this->submitUrl(), $this->submissionPayload(), ['Idempotency-Key' => 'prequal-submit-expiry-all-optional'])
+            ->assertAccepted()
+            ->assertJsonPath('data.decision', 'Pending');
+
+        $this->assertDatabaseCount('tender_prequalification_attempts', 1);
+        $this->assertDatabaseHas('tender_prequalification_attempt_evidence', [
+            'attempt_id' => DB::table('tender_prequalification_attempts')->value('id'),
+            'expires_at' => null,
+        ]);
     }
 
     public function test_expiry_date_remains_valid_through_its_calendar_day(): void

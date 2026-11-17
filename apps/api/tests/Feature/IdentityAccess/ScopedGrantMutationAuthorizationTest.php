@@ -261,7 +261,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             ->assertJsonPath('data.scope.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.permission_ids.0', 'design.workspace.read')
             ->assertJsonPath('data.record_version', 1)
-            ->assertHeader('Cache-Control', 'private, no-store');
+            ->assertHeader('Cache-Control', 'no-store, private');
 
         self::assertDatabaseCount('scoped_access_grants', 1);
         self::assertDatabaseHas('scoped_access_grant_histories', ['change' => 'issued', 'delegation_authority_id' => 'delegation-design-http']);
@@ -319,7 +319,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
 
         $this->getJson('/api/v1/access-grants')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(2, 'data.items')
             ->assertJsonPath('data.items.0.id', $grant->id)
             ->assertJsonPath('data.items.0.target_account_id', self::DESIGN_ACCOUNT_ID)

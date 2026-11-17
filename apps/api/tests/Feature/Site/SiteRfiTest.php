@@ -14,9 +14,11 @@ use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Services\ListSiteNotifications;
 use App\Modules\Site\Services\MaterializeInAppNotification;
+use App\Modules\Site\Services\MaterializeSiteRfiAnswerProjectNotification;
 use App\Modules\Site\Services\RecordSiteNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -620,6 +622,32 @@ final class SiteRfiTest extends TestCase
         self::assertSame(1, DB::table('site_manual_ncr_commands')->where('command_id', 'manual-ncr-raise-001')->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.raise')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.ncr')->count());
+
+        foreach ([
+            [
+                'table' => 'site_manual_ncr_responses',
+                'id' => $secondResponseId,
+                'update' => fn () => DB::table('site_manual_ncr_responses')->where('id', $secondResponseId)->update(['action_taken' => 'Replacement Contractor response is prohibited.']),
+                'delete' => fn () => DB::table('site_manual_ncr_responses')->where('id', $secondResponseId)->delete(),
+            ],
+            [
+                'table' => 'site_manual_ncr_decisions',
+                'id' => $finalDecisionId,
+                'update' => fn () => DB::table('site_manual_ncr_decisions')->where('id', $finalDecisionId)->update(['reason' => 'Replacement Consultant reason is prohibited.']),
+                'delete' => fn () => DB::table('site_manual_ncr_decisions')->where('id', $finalDecisionId)->delete(),
+            ],
+        ] as $historyRecord) {
+            foreach (['update', 'delete'] as $mutationType) {
+                try {
+                    $historyRecord[$mutationType]();
+                    self::fail('Manual NCR response and decision history must reject mutation and deletion.');
+                } catch (QueryException $exception) {
+                    // Database immutability triggers preserve the exact response and decision versions.
+                    self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+                }
+            }
+            self::assertSame(1, DB::table($historyRecord['table'])->where('id', $historyRecord['id'])->count());
+        }
     }
 
     public function test_scoped_ncr_list_paginates_authorised_rows_after_unauthorised_candidates_without_leaking_them(): void
@@ -657,7 +685,7 @@ final class SiteRfiTest extends TestCase
         $cursor = $first->json('data.nextCursor');
         self::assertIsString($cursor);
         self::assertNotSame('', $cursor);
-        self::assertNotStringContainsString('81000000-0000-0001-0000-000000000101', $cursor);
+        self::assertStringNotContainsString('81000000-0000-0001-0000-000000000101', $cursor);
 
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs?cursor='.urlencode($cursor))->assertOk()
             ->assertJsonCount(1, 'data.items')
@@ -1602,6 +1630,101 @@ final class SiteRfiTest extends TestCase
         self::assertIsString($workflowPayload);
         self::assertStringNotContainsString($answerText, $workflowPayload);
         self::assertStringNotContainsString($answerText, json_encode($intentPayload, JSON_THROW_ON_ERROR));
+
+        $projectIntentRow = DB::table('outbox_messages')->where('event_type', 'communications.project-notification.requested')->where('aggregate_type', 'site.rfi')->where('aggregate_id', $rfiId)->first();
+        self::assertNotNull($projectIntentRow);
+        $projectIntentPayload = json_decode((string) $projectIntentRow->payload, true, 512, JSON_THROW_ON_ERROR);
+        $projectIntent = $projectIntentPayload['project_notification'];
+        $projectIntentKeys = array_keys($projectIntent);
+        sort($projectIntentKeys);
+        self::assertSame(['contract_id', 'project_id', 'recipient_account_id', 'source_business_version', 'source_event_id', 'source_record_id', 'source_type'], $projectIntentKeys);
+        self::assertSame('site.rfi.answer', $projectIntent['source_type']);
+        self::assertSame($workflowEventId, $projectIntent['source_event_id']);
+        self::assertSame(self::PROJECT_ID, $projectIntent['project_id']);
+        self::assertSame(self::CONTRACT_ID, $projectIntent['contract_id']);
+        self::assertSame(self::CONTRACTOR_ACCOUNT_ID, $projectIntent['recipient_account_id']);
+        self::assertSame($rfiId, $projectIntent['source_record_id']);
+        self::assertSame(3, $projectIntent['source_business_version']);
+        self::assertStringNotContainsString($answerText, json_encode($projectIntentPayload, JSON_THROW_ON_ERROR));
+        $publishedIntent = new WorkflowOutboxMessagePublished(
+            eventId: $projectIntentRow->event_id,
+            eventType: $projectIntentRow->event_type,
+            schemaVersion: (int) $projectIntentRow->schema_version,
+            aggregateType: $projectIntentRow->aggregate_type,
+            aggregateId: $projectIntentRow->aggregate_id,
+            scopeCompanyId: $projectIntentRow->scope_company_id,
+            scopeProjectId: $projectIntentRow->scope_project_id,
+            payload: $projectIntentPayload,
+            occurredAt: (string) $projectIntentRow->occurred_at,
+            attempt: 1,
+        );
+        app(MaterializeSiteRfiAnswerProjectNotification::class)->consume($publishedIntent);
+        app(MaterializeSiteRfiAnswerProjectNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            eventId: $projectIntentRow->event_id,
+            eventType: $projectIntentRow->event_type,
+            schemaVersion: (int) $projectIntentRow->schema_version,
+            aggregateType: $projectIntentRow->aggregate_type,
+            aggregateId: $projectIntentRow->aggregate_id,
+            scopeCompanyId: $projectIntentRow->scope_company_id,
+            scopeProjectId: $projectIntentRow->scope_project_id,
+            payload: $projectIntentPayload,
+            occurredAt: (string) $projectIntentRow->occurred_at,
+            attempt: 2,
+        ));
+        self::assertSame(1, DB::table('project_notifications')->where('source_event_id', $workflowEventId)->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->count());
+        self::assertSame($projectIntentRow->occurred_at, DB::table('project_notifications')->where('source_event_id', $workflowEventId)->value('occurred_at'));
+        self::assertDatabaseHas('site_project_notification_delivery_attempts', [
+            'event_id' => $projectIntentRow->event_id,
+            'source_event_id' => $workflowEventId,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'contract_id' => self::CONTRACT_ID,
+            'attempt_number' => 1,
+            'outcome' => 'materialized',
+        ]);
+        self::assertSame(1, DB::table('site_project_notification_delivery_attempts')->where('event_id', $projectIntentRow->event_id)->count());
+        $projectInbox = app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT_ID);
+        self::assertSame('ready', $projectInbox['status']);
+        self::assertContains('site-rfi-answer-issued', array_column($projectInbox['items'], 'code'));
+        $projectNotice = collect($projectInbox['items'])->firstWhere('code', 'site-rfi-answer-issued');
+        self::assertSame('/dashboard/site?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID.'#site-rfi-'.$rfiId, $projectNotice['targetPath']);
+        $projectNoticeKeys = array_keys($projectNotice);
+        sort($projectNoticeKeys);
+        self::assertSame(['code', 'id', 'occurredAt', 'readAt', 'targetPath'], $projectNoticeKeys);
+        $projectNoticeId = $projectNotice['id'];
+        self::assertNull(DB::table('project_notifications')->where('id', $projectNoticeId)->value('read_at'));
+        ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $revokedProjectInbox = app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT_ID);
+        self::assertSame('ready', $revokedProjectInbox['status']);
+        self::assertNotContains('site-rfi-answer-issued', array_column($revokedProjectInbox['items'], 'code'));
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->open($this->contractorUser, self::PROJECT_ID, $projectNoticeId)['status']);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->markRead($this->contractorUser, self::PROJECT_ID, $projectNoticeId)['status']);
+        self::assertNull(DB::table('project_notifications')->where('id', $projectNoticeId)->value('read_at'));
+        app(MaterializeSiteRfiAnswerProjectNotification::class)->consume(new WorkflowOutboxMessagePublished(
+            eventId: '90000000-0000-0000-0000-000000000001',
+            eventType: 'communications.project-notification.requested',
+            schemaVersion: 1,
+            aggregateType: 'site.rfi',
+            aggregateId: $rfiId,
+            scopeCompanyId: self::CONSULTANT_COMPANY_ID,
+            scopeProjectId: self::PROJECT_ID,
+            payload: $projectIntentPayload,
+            occurredAt: (string) $projectIntentRow->occurred_at,
+            attempt: 1,
+        ));
+        self::assertDatabaseHas('site_project_notification_delivery_attempts', [
+            'event_id' => '90000000-0000-0000-0000-000000000001',
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'outcome' => 'suppressed',
+            'failure_code' => 'current-authority-unavailable',
+        ]);
+        self::assertSame(1, DB::table('project_notifications')->where('source_event_id', $workflowEventId)->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->count());
+        ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000001')->update(['status' => 'active', 'revoked_at' => null]);
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT_ID)->update(['status' => 'inactive', 'record_version' => 2]);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT_ID)['status']);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->open($this->contractorUser, self::PROJECT_ID, $projectNoticeId)['status']);
+        self::assertSame('inaccessible', app(ProjectNotifications::class)->markRead($this->contractorUser, self::PROJECT_ID, $projectNoticeId)['status']);
+        self::assertNull(DB::table('project_notifications')->where('id', $projectNoticeId)->value('read_at'));
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT_ID)->update(['status' => 'active', 'record_version' => 3]);
 
         app(RecordSiteNotification::class)->record(
             $intent['source_event_key'], $intent['recipient_account_id'], $intent['project_id'], $intent['contract_id'],

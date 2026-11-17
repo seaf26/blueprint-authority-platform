@@ -4,7 +4,7 @@
 
 - **Task:** E-03 corrected Grade C and Grade D NCR outcomes.
 - **Checkpoint base:** `dev` at `398e87a` for the 2026-11-16 E-03 checkpoint; this is the pre-change base, not the post-change revision. Preserve the existing unverified checkpoint below.
-- **Owned change:** this repository spec plus a narrowly scoped Owner outcome notice after the AC4 gap was confirmed in the accepted-criteria matrix.
+- **Owned change:** E-03 source reconciliation and concrete Grade C correction-chain gaps, with narrow runtime and deferred regression updates only where required by accepted criteria.
 - **Required contracts:** `specs/008-site-contracts/{spec.md,verification.md}`, `contracts/openapi/phases/site.yaml`, `contracts/openapi/phases/payments-closeout.yaml`, and the Site/Payments source fixture records.
 - **Next dependency:** parent review, then the final bulk verification phase. Notion is updated by the parent after review.
 
@@ -24,7 +24,7 @@
 
 The notification portion of BA-E03 AC4 was missing for the Owner. Grade A/B/C already stored an exact-decision outcome notice for the submitting Contractor, but no Owner receipt existed. Grade A/B/C now also stores a generic in-app outcome notice for the exact Owner Project Manager designated by the current completed handover, only while that account has current Contract-scoped `site.ncr.read` authority. Inbox reads revalidate the exact decision, resulting IR state, Contract and handover designation. The Owner notice carries no grade, quantity, evidence, or payment data. Grade D already uses its designated-party notice path. External delivery remains absent. This is source implementation only; runtime and UI behavior remain unverified.
 
-No other Grade C/D workflow gap was established by this source review. Do not alter correction, closure, severity, thresholds, or payment rules without their accepted criteria.
+Do not alter correction, closure, severity, thresholds, or payment rules without their accepted criteria.
 
 ## Grade B Owner outcome notice regression source — 2026-11-16
 
@@ -40,6 +40,15 @@ No other Grade C/D workflow gap was established by this source review. Do not al
 - **Regression source:** `ExecutionAppointmentLookupTest::test_designated_owner_can_read_only_a_current_generic_grade_d_outcome_notice` covers the authorized Owner inbox result; stale notification source-version and revoked-grant suppression; the exact nested grade-decision source shape; and absence of reason, FileVersion ID, opaque evidence metadata ID, quantity, amount, and payment data from the intent. The synthetic photo fixture uses its evidence ID as the controlled-file metadata row ID, while the grade command carries only the API-supported FileVersion ID. After materialization, the test appends a new signed handover revision naming a replacement Owner Project Manager and verifies that the former Owner no longer sees the notice and the replacement does not inherit the notice addressed to the former Owner. The notice remains a fixed title/code and exact source reference.
 - **Verification:** source only. No tests, validators, lint, typecheck, build, browser, database, or contract checks were run; `git diff --check` is the only requested check.
 - **Status:** E-03 and BA-E03 remain open pending complete bulk verification and Owner review. No delivery channel, notification recipient policy, business rule, payment effect, task status, or Notion record changed.
+
+## Grade C correction lineage and payment-source follow-up — 2026-11-16
+
+- **Source review:** Grade C creation already resolves the exact claimed IR, Consultant appointment, current approved Contractor drawing/version, and Consultant photo FileVersions. It creates one immutable decision and a distinct linked follow-up that copies the original Contract, handover, work item, drawing, location, discipline, activity, inspection type, and Contractor submitter pins. Resubmission stores immutable evidence against the follow-up's next business version. Inspection history already checks both directions of the exact chain and fails closed on malformed links. Payments resolves only accepted Grade A/B quantity rows.
+- **Concrete gap:** the resubmission command verified that a Grade C decision existed for the follow-up and that the follow-up's own sources were current, but did not independently compare the immutable decision and follow-up source pins to the predecessor inspection before accepting evidence.
+- **Implementation:** resubmission now locks and rechecks the predecessor, requires its current correction-required state, and compares the decision's exact original IR and drawing pins plus the follow-up's Contract, handover, work item, drawing, NCR lineage, location, activity, discipline, inspection type, and submitter pins. A mismatch returns the existing source-changed outcome before evidence or receipt writes.
+- **Deferred regression sources:** Grade C creation now asserts exact predecessor/decision/follow-up and copied drawing/handover/work-item/submitter pins, and rejects a stale drawing business version. Resubmission covers current-grant revocation denial and a mismatched immutable decision drawing pin with no correction receipt/evidence writes. The C → resubmission → separate Grade A quantity journey asserts Site payment-source and IPC eligibility are empty before an accepted quantity exists.
+- **Verification:** source review and edits only. No tests, lint, static analysis, database, contract validation, build, browser walkthrough, or diff check were run.
+- **Status:** E-03 and BA-E03 remain open pending the requested bulk verification, independent review, and Owner review. No closure/payment policy changed and no task or accepted-evidence pin was advanced.
 
 ## Synthetic records and seed path
 

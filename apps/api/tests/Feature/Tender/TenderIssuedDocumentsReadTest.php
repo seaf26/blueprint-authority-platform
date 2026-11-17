@@ -689,7 +689,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertHeader('Content-Type', 'application/octet-stream')
             ->assertHeader('Content-Disposition', 'attachment; filename=technical.pdf')
             ->assertHeader('Content-Length', (string) strlen($this->uploadedBidEvidenceBytes[$technical]))
-            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertStreamedContent($this->uploadedBidEvidenceBytes[$technical]);
         $this->get($path.$cv.'/download')->assertOk()->assertStreamed()
@@ -766,6 +766,8 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
             ->update(['permission_ids' => ['tender.documents.read', 'tender.bid.submit']]);
         $outboxCount = DB::table('outbox_messages')->count();
+        $fileVersionCount = DB::table('controlled_file_versions')->count();
+        $uploadReceiptCount = DB::table('controlled_file_upload_receipts')->count();
         $mappingRemoved = false;
 
         DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
@@ -784,8 +786,8 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ], ['Idempotency-Key' => 'bid-evidence-identity-loss-001'])->assertForbidden();
 
         self::assertTrue($mappingRemoved, 'The test must remove the Contractor login mapping during bid evidence upload.');
-        $this->assertDatabaseCount('controlled_file_versions', 0);
-        $this->assertDatabaseCount('controlled_file_upload_receipts', 0);
+        self::assertSame($fileVersionCount, DB::table('controlled_file_versions')->count());
+        self::assertSame($uploadReceiptCount, DB::table('controlled_file_upload_receipts')->count());
         self::assertSame($outboxCount, DB::table('outbox_messages')->count());
         self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
     }
@@ -916,6 +918,8 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
             ->update(['permission_ids' => ['tender.documents.read', 'tender.bid.submit']]);
         $outboxCount = DB::table('outbox_messages')->count();
+        $fileVersionCount = DB::table('controlled_file_versions')->count();
+        $uploadReceiptCount = DB::table('controlled_file_upload_receipts')->count();
         $mappingRemoved = false;
 
         DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
@@ -937,8 +941,8 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ], ['Idempotency-Key' => 'team-cv-identity-loss-001'])->assertForbidden();
 
         self::assertTrue($mappingRemoved, 'The test must remove the Contractor login mapping during team CV upload.');
-        $this->assertDatabaseCount('controlled_file_versions', 0);
-        $this->assertDatabaseCount('controlled_file_upload_receipts', 0);
+        self::assertSame($fileVersionCount, DB::table('controlled_file_versions')->count());
+        self::assertSame($uploadReceiptCount, DB::table('controlled_file_upload_receipts')->count());
         self::assertSame($outboxCount, DB::table('outbox_messages')->count());
         self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
     }
@@ -2222,6 +2226,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonPath('data.current_documents.0.file_version_id', 'a4000000-0000-4000-8000-000000000010')
             ->assertJsonCount(1, 'data.pending_scope_changes')
             ->assertJsonPath('data.pending_scope_changes.0.clarification_id', $clarificationId)
+            ->assertJsonCount(1, 'data.published_addenda')
             ->assertJsonPath('data.bid_deadline', fn ($value) => is_string($value));
 
         Passport::actingAs($this->bidder);

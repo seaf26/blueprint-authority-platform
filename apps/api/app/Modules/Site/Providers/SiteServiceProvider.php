@@ -28,7 +28,12 @@ use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteTeamApprovalRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentManualNcrDeadlineSourceReader;
 use App\Modules\Site\Repositories\Eloquent\EloquentNegativeDrawingReviewSourceReader;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Site\Services\MaterializeInAppNotification;
+use App\Modules\Site\Services\MaterializeSiteRfiAnswerProjectNotification;
+use App\Modules\Site\Services\MaterializeSiteMeetingActionProjectNotification;
+use App\Modules\Site\Services\SiteMeetingActionProjectNotificationResolver;
+use App\Modules\Site\Services\SiteRfiAnswerProjectNotificationResolver;
 use Illuminate\Support\ServiceProvider;
 
 final class SiteServiceProvider extends ServiceProvider
@@ -36,6 +41,10 @@ final class SiteServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(MaterializeInAppNotification::class, 'workflow.outbox.consumer');
+        $this->app->tag(MaterializeSiteRfiAnswerProjectNotification::class, 'workflow.outbox.consumer');
+        $this->app->tag(MaterializeSiteMeetingActionProjectNotification::class, 'workflow.outbox.consumer');
+        $this->app->tag(SiteRfiAnswerProjectNotificationResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(SiteMeetingActionProjectNotificationResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(ApprovedContractFieldDocumentReader::class, EloquentApprovedContractFieldDocumentReader::class);
         $this->app->bind(SiteAcceptedQuantityForPaymentReader::class, EloquentSiteAcceptedQuantityForPaymentReader::class);
         $this->app->bind(SiteContractorDrawingRepository::class, EloquentSiteContractorDrawingRepository::class);

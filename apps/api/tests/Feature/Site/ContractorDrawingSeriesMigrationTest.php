@@ -52,6 +52,7 @@ final class ContractorDrawingSeriesMigrationTest extends TestCase
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
             $seriesMigration->up();
+            $seriesDropped = false;
 
             self::assertSame(
                 '86000000-0000-0000-0000-000000000001',

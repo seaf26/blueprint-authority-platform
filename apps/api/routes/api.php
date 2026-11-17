@@ -561,6 +561,7 @@ Route::prefix('v1')->group(function (): void {
             ->name('site.quality-dashboard.index');
         Route::post('projects/{projectId}/site/quality-alert-rules', ConfigureProjectSiteQualityAlertRuleController::class)
             ->whereUuid('projectId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
             ->name('site.quality-alert-rules.configure');
         Route::post('projects/{projectId}/site/inspection-coordination', RecordSiteInspectionCoordinationController::class)
             ->whereUuid('projectId')

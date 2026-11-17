@@ -32,6 +32,15 @@ now asserts the persisted Contractor company and actor, exact package and
 addendum business versions, command identity, and immutable acknowledgement
 audit reference after an accepted command and idempotent replay.
 
+`TenderAddendumBidRevisionTest::test_each_recipient_company_needs_its_own_exact_addendum_acknowledgement`
+adds deferred coverage for two registered recipient companies: the first
+company's exact acknowledgement satisfies only its own snapshot, while the
+second company's stale addendum-version acknowledgement leaves its addendum
+unacknowledged. Existing stale-package-version and pending-scope-change tests
+continue to cover the other requested boundaries; the Owner addendum workspace
+regression explicitly keeps a pending scope-change response separate from its
+published-addenda list until publication.
+
 ## Deferred acceptance
 
 No executable checks were run in this batch by instruction. T-03 remains open

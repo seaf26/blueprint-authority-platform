@@ -91,8 +91,10 @@ function proposedPublicationRequestAligned(facts) {
     && request.scope.section_refs.length === 1
     && request.scope.section_refs[0] === tenderPackage.sectionNumber
     && request.boq_file_version_id === documents.boq.fileVersionId
+    && request.penalty_rules_file_version_id === documents.penaltyRules.fileVersionId
     && JSON.stringify(request.specification_file_version_ids) === JSON.stringify([documents.specifications.fileVersionId])
     && JSON.stringify(request.condition_file_version_ids) === JSON.stringify([documents.conditions.fileVersionId])
+    && request.alternatives_allowed === tenderPackage.alternativesAllowed
     && typeof request.proposed_penalty_text === "string" && request.proposed_penalty_text.length > 0
     && request.bid_bond_required === expectedKinds.includes("bidBond")
     && typeof request.bid_bond_requirement_text === "string" && request.bid_bond_requirement_text.length > 0
@@ -181,7 +183,7 @@ export function projectTenderStatus({ facts, actorId }) {
     const submitted = receipts.filter((item) => item.state === "sealed" && refEqual(item.packageRef, packageRef(facts)));
     const bidWindowClosed = Date.parse(facts.now) >= Date.parse(facts.package.bidDeadline);
     const pendingItems = facts.clarifications.filter((item) => !item.response || item.response.status === "ScopeChangePending" && !facts.addenda.some((addendum) => refEqual(addendum.sourceClarificationRef, item.response.ref))).map((item) => ({ kind: "clarification", recordId: item.questionRef.recordId, accountableParty: "Design.ProjectDirector", ageMinutes: Math.max(0, Math.floor((Date.parse(facts.now) - Date.parse(item.askedAt)) / 60_000)) }));
-    for (const addendum of facts.addenda.filter((item) => item.requiredAcknowledgement)) for (const qualification of passed) if (!facts.acknowledgements.some((ack) => ack.companyId === qualification.companyId && ack.packageId === facts.package.id && ack.addendumNumber === addendum.number && ack.addendumVersion === addendum.ref.businessVersion && ack.acknowledged)) pendingItems.push({ kind: "addendum", recordId: addendum.ref.recordId, accountableParty: qualification.companyId, ageMinutes: Math.max(0, Math.floor((Date.parse(facts.now) - Date.parse(addendum.issuedAt)) / 60_000)) });
+    for (const addendum of facts.addenda.filter((item) => item.requiredAcknowledgement)) for (const qualification of passed) if (!facts.acknowledgements.some((ack) => ack.companyId === qualification.companyId && ack.packageId === facts.package.id && ack.addendumNumber === addendum.number && ack.addendumVersion === addendum.ref.businessVersion && ack.acknowledged)) pendingItems.push({ kind: "addendum", recordId: addendum.ref.recordId, accountableParty: "Contractor", ageMinutes: Math.max(0, Math.floor((Date.parse(facts.now) - Date.parse(addendum.issuedAt)) / 60_000)) });
     return { audience: "owner", packageId: facts.package.id, projectId: facts.package.scope.projectId, packageBusinessVersion: facts.package.businessVersion, bidDeadlineVersion: facts.package.bidDeadlineVersion ?? 1, stage: facts.package.state, counts: { registered: registered.length, qualified: passed.length, disqualified: facts.qualifications.filter((item) => item.packageId === facts.package.id && item.status === "Fail").length, bidSubmitted: submitted.length, noBidQualified: bidWindowClosed ? passed.filter((item) => !submitted.some((receipt) => receipt.companyId === item.companyId)).length : 0 }, deadlines: { prequalification: facts.package.prequalificationDeadline, bid: facts.package.bidDeadline, opening: facts.package.openingScheduledAt }, pendingItems };
   }
   if (!hasRole(facts, actorId, "tender.status.read", "Contractor.Estimator")) return null;

@@ -91,7 +91,7 @@ final class TenderOpeningConfigurationTest extends TestCase
             'requiredAttendance' => 2,
             'openingAt' => '2026-10-30T09:00:00+03:00',
         ])->assertCreated()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.version', 1)
             ->assertJsonPath('data.required_attendance', 2)
             ->assertJsonPath('data.chair_account_id', self::CHAIR_ACCOUNT_ID)
@@ -208,11 +208,11 @@ final class TenderOpeningConfigurationTest extends TestCase
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [])
             ->assertUnprocessable()
-            ->assertHeader('Cache-Control', 'private, no-store');
+            ->assertHeader('Cache-Control', 'no-store, private');
 
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', [])
             ->assertUnprocessable()
-            ->assertHeader('Cache-Control', 'private, no-store');
+            ->assertHeader('Cache-Control', 'no-store, private');
 
         $this->assertDatabaseCount('tender_opening_configurations', 0);
         $this->assertDatabaseCount('tender_opening_attendance', 0);
@@ -259,7 +259,7 @@ final class TenderOpeningConfigurationTest extends TestCase
 
         $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.configuration.required_attendance', 2)
             ->assertJsonPath('data.attendance.present_count', 0)
@@ -280,7 +280,7 @@ final class TenderOpeningConfigurationTest extends TestCase
     {
         $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.configuration', null)
             ->assertJsonPath('data.attendance.present_count', 0)
             ->assertJsonPath('data.attendance.required_count', null)
@@ -472,7 +472,7 @@ final class TenderOpeningConfigurationTest extends TestCase
     {
         $this->getJson('/api/v1/tenders/my-openings')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
             ->assertJsonPath('data.0.project_id', self::PROJECT_ID)
@@ -538,10 +538,10 @@ final class TenderOpeningConfigurationTest extends TestCase
 
         Passport::actingAs($this->chair);
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'chair-check-in-001'])
-            ->assertCreated()->assertHeader('Cache-Control', 'private, no-store')->assertJsonPath('data.status', 'checked-in')
+            ->assertCreated()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('data.status', 'checked-in')
             ->assertJsonPath('data.role_reference', 'owner-tender-committee-chair');
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'chair-check-in-001'])
-            ->assertOk()->assertHeader('Cache-Control', 'private, no-store')->assertJsonPath('data.status', 'checked-in');
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('data.status', 'checked-in');
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'chair-check-in-002'])
             ->assertConflict()->assertJsonPath('error.code', 'TENDER_OPENING_ALREADY_ATTENDED');
         $this->assertDatabaseHas('tender_opening_attendance', [
