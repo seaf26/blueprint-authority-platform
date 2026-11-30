@@ -12,10 +12,12 @@ use App\Modules\ProjectNotifications\Http\Controllers\StreamProjectNotifications
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Laravel\Passport\Passport;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\TestCase;
 
 final class ProjectReadRuntimeTest extends TestCase
@@ -113,12 +115,12 @@ final class ProjectReadRuntimeTest extends TestCase
         $controller = app(StreamProjectNotificationsController::class);
         $notifications = app(ProjectNotifications::class);
         $denied = $controller($request, self::PROJECT_ID, $notifications);
-        self::assertInstanceOf(\Illuminate\Http\JsonResponse::class, $denied);
+        self::assertInstanceOf(JsonResponse::class, $denied);
         self::assertSame(404, $denied->getStatusCode());
 
         $this->createProjectReadGrant();
         $response = $controller($request, self::PROJECT_ID, $notifications);
-        self::assertInstanceOf(\Symfony\Component\HttpFoundation\StreamedResponse::class, $response);
+        self::assertInstanceOf(StreamedResponse::class, $response);
 
         ScopedAccessGrant::query()->where('id', '80000000-0000-0000-0000-000000000001')
             ->update(['status' => 'revoked', 'revoked_at' => now()]);
@@ -164,7 +166,7 @@ final class ProjectReadRuntimeTest extends TestCase
         $request->setUserResolver(static fn (): User => $user);
 
         $response = app(StreamProjectNotificationsController::class)($request, self::PROJECT_ID, $notifications);
-        self::assertInstanceOf(\Symfony\Component\HttpFoundation\StreamedResponse::class, $response);
+        self::assertInstanceOf(StreamedResponse::class, $response);
 
         ob_start();
         $response->sendContent();

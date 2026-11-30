@@ -3,7 +3,6 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
-use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use LogicException;
 use Tests\Support\RefreshDatabaseMigrationCache;
 

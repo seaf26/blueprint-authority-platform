@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Services\CompleteSiteMeetingAction;
 use App\Modules\Site\Services\ListSiteNotifications;
@@ -20,7 +21,6 @@ use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\MaterializeSiteMeetingActionProjectNotification;
 use App\Modules\Site\Services\ReadScopedSiteMeetingMinutes;
 use App\Modules\Site\Services\RecordSiteNotification;
-use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -762,7 +762,8 @@ final class MeetingMinutesWorkflowTest extends TestCase
             stream_wrapper_register('unstatable-site-meeting-evidence', UnstatableSiteMeetingEvidenceStream::class);
         }
         UnstatableSiteMeetingEvidenceStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');

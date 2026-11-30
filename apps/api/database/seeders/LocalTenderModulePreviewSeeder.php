@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -162,8 +163,8 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             $designAppointmentRoles = $designAppointment === null ? [] : $this->json($designAppointment->authorised_role_ids);
             if ($designAppointment !== null && $designAppointment->status === 'active'
                 && $designAppointment->effective_from !== null && $designAppointment->effective_until !== null
-                && ! \Illuminate\Support\Carbon::parse($designAppointment->effective_from)->isFuture()
-                && \Illuminate\Support\Carbon::parse($designAppointment->effective_until)->isFuture()
+                && ! Carbon::parse($designAppointment->effective_from)->isFuture()
+                && Carbon::parse($designAppointment->effective_until)->isFuture()
                 && is_array($designAppointmentRoles) && in_array('design-project-director', $designAppointmentRoles, true)) {
                 $this->ensureAlternativeTenderPreview();
             }
@@ -892,11 +893,11 @@ final class LocalTenderModulePreviewSeeder extends Seeder
                 throw new RuntimeException('The deterministic Tender alternative preview prequalification configuration conflicts with another record.');
             }
 
-            $initialDeadline = \Illuminate\Support\Carbon::parse($config->initial_deadline);
-            $clarificationDeadline = \Illuminate\Support\Carbon::parse($config->clarification_deadline);
-            $resubmissionDeadline = \Illuminate\Support\Carbon::parse($config->resubmission_deadline);
-            $bidDeadline = \Illuminate\Support\Carbon::parse($config->bid_deadline);
-            $openingAt = \Illuminate\Support\Carbon::parse($config->opening_at);
+            $initialDeadline = Carbon::parse($config->initial_deadline);
+            $clarificationDeadline = Carbon::parse($config->clarification_deadline);
+            $resubmissionDeadline = Carbon::parse($config->resubmission_deadline);
+            $bidDeadline = Carbon::parse($config->bid_deadline);
+            $openingAt = Carbon::parse($config->opening_at);
             if (! $initialDeadline->isFuture() || ! $clarificationDeadline->isFuture()
                 || ! $resubmissionDeadline->isFuture() || ! $bidDeadline->isFuture() || ! $openingAt->isFuture()
                 || ! $initialDeadline->lt($clarificationDeadline) || ! $clarificationDeadline->lt($resubmissionDeadline)
@@ -925,8 +926,8 @@ final class LocalTenderModulePreviewSeeder extends Seeder
                 || $existing->grantor_customer_account_id !== self::OWNER_ACCOUNT || $existing->status !== 'active'
                 || (int) $existing->grant_version !== 1 || (int) $existing->record_version !== 1
                 || $existing->revoked_at !== null || $existing->effective_from === null || $existing->effective_until === null
-                || \Illuminate\Support\Carbon::parse($existing->effective_from)->isFuture()
-                || ! \Illuminate\Support\Carbon::parse($existing->effective_until)->isFuture()
+                || Carbon::parse($existing->effective_from)->isFuture()
+                || ! Carbon::parse($existing->effective_until)->isFuture()
                 || (Schema::hasColumn('scoped_access_grants', 'context') && ! $this->sameJson($existing->context, []))
                 || (Schema::hasColumn('scoped_access_grants', 'restrictions') && ! $this->sameJson($existing->restrictions, $scope))) {
                 throw new RuntimeException('A deterministic Tender alternative preview access grant conflicts with another record.');
@@ -962,8 +963,8 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             || $this->json($appointment->authorised_role_ids) !== ['design-project-director']
             || $appointment->status !== 'active' || (int) $appointment->record_version !== 1
             || $appointment->effective_from === null || $appointment->effective_until === null
-            || \Illuminate\Support\Carbon::parse($appointment->effective_from)->isFuture()
-            || ! \Illuminate\Support\Carbon::parse($appointment->effective_until)->isFuture()) {
+            || Carbon::parse($appointment->effective_from)->isFuture()
+            || ! Carbon::parse($appointment->effective_until)->isFuture()) {
             throw new RuntimeException('The current Design Project Director appointment is missing, stale, or conflicts with the Tender alternatives preview.');
         }
     }

@@ -13,8 +13,8 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
-use App\Modules\Projects\Models\Project;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
+use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Services\ListSiteNotifications;
 use App\Modules\Site\Services\MaterializeInAppNotification;
@@ -1013,7 +1013,8 @@ final class SiteRfiTest extends TestCase
             stream_wrapper_register('unstatable-manual-site-ncr-evidence', UnstatableManualSiteNcrEvidenceStream::class);
         }
         UnstatableManualSiteNcrEvidenceStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');
@@ -1946,7 +1947,8 @@ final class SiteRfiTest extends TestCase
             stream_wrapper_register('unstatable-site-rfi-attachment', UnstatableSiteRfiAttachmentStream::class);
         }
         UnstatableSiteRfiAttachmentStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');

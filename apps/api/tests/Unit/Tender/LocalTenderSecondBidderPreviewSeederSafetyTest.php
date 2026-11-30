@@ -69,7 +69,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString("private const DESIGN_PROJECT_DIRECTOR_ACCOUNT = 'c4100000-0000-4000-8000-000000000015'", $seeder);
         self::assertStringContainsString("private const DESIGN_PROJECT_DIRECTOR_APPOINTMENT = 'c4100000-0000-4000-8000-000000000017'", $seeder);
         self::assertStringContainsString("self::ALTERNATIVE_DIRECTOR_GRANT, self::DESIGN_PROJECT_DIRECTOR_ACCOUNT, self::DESIGN_PROJECT_DIRECTOR_COMPANY, 'design-project-director', ['tender.evaluation.score']", $seeder);
-        self::assertStringContainsString("\$registration->command_id !== \$registrationCommandId", $seeder);
+        self::assertStringContainsString('$registration->command_id !== $registrationCommandId', $seeder);
         self::assertStringContainsString("\$registration->command_fingerprint !== hash('sha256', \$registrationCommandId)", $seeder);
         self::assertStringContainsString("\$config->resubmission_rule !== 'after_fail_until_deadline'", $seeder);
         self::assertStringContainsString("! in_array(\$config->bid_bond_required, [false, 0, '0'], true)", $seeder);

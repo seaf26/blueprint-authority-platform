@@ -18,6 +18,7 @@ final readonly class ListPendingOwnerIpcDisputes
 {
     /** @var list<string> */
     private const ROLES = ['execution-resident-engineer'];
+
     private const PAGE_SIZE = 100;
 
     public function __construct(

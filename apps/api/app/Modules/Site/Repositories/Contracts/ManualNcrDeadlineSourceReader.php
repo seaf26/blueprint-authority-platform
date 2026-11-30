@@ -2,6 +2,8 @@
 
 namespace App\Modules\Site\Repositories\Contracts;
 
+use Illuminate\Support\Carbon;
+
 /** Site-owned verification of exact manual NCR deadline source records. */
 interface ManualNcrDeadlineSourceReader
 {
@@ -17,9 +19,9 @@ interface ManualNcrDeadlineSourceReader
      *     deadline_business_version:int,
      *     contract_business_version:int,
      *     severity:string,
-     *     original_deadline_at:\Illuminate\Support\Carbon,
-     *     effective_deadline_at:\Illuminate\Support\Carbon,
-     *     overdue_detected_at:\Illuminate\Support\Carbon
+     *     original_deadline_at:Carbon,
+     *     effective_deadline_at:Carbon,
+     *     overdue_detected_at:Carbon
      * } $source
      */
     public function matchesManualNcrDeadlineSource(array $source): bool;

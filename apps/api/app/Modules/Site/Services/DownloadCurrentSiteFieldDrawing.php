@@ -45,14 +45,14 @@ final readonly class DownloadCurrentSiteFieldDrawing
         $companyTypes = $actor->company?->company_types;
         if ((! $party && (! is_array($companyTypes) || ! in_array('Consultant', $companyTypes, true)))
             || ! $this->access->allows(new ScopedAccessRequest(
-            $actor->id,
-            'contract.read',
-            ScopedGrantScope::contract($contract->projectId, $contract->id),
-            $party ? AppointmentRequirement::None : AppointmentRequirement::Execution,
-            now(),
-            phase: 'Contracts',
-            recordState: $contract->state,
-        ))) {
+                $actor->id,
+                'contract.read',
+                ScopedGrantScope::contract($contract->projectId, $contract->id),
+                $party ? AppointmentRequirement::None : AppointmentRequirement::Execution,
+                now(),
+                phase: 'Contracts',
+                recordState: $contract->state,
+            ))) {
             return ['status' => 'inaccessible'];
         }
 

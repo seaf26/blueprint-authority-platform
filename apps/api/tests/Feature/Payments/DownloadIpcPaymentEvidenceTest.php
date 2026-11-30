@@ -9,10 +9,10 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
-use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
-use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
+use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -135,8 +135,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         // request if the service reached the scoped policy check. Company
         // binding must deny the rival before consulting that grant.
         $access->expects(self::never())->method('allows')
-            ->with(self::callback(static fn (ScopedAccessRequest $request): bool =>
-                $request->customerAccountId === 'account-rival-contractor'
+            ->with(self::callback(static fn (ScopedAccessRequest $request): bool => $request->customerAccountId === 'account-rival-contractor'
                 && $request->permissionId === 'contract.read'
                 && $request->scope->kind === 'contract'
                 && $request->scope->projectId === 'project-1'

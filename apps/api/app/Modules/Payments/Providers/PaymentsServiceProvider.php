@@ -2,13 +2,6 @@
 
 namespace App\Modules\Payments\Providers;
 
-use App\Modules\Payments\Services\PaymentIpcQuantityDecisionNoticeResolver;
-use App\Modules\Payments\Services\PaymentIpcRecertificationNoticeResolver;
-use App\Modules\Payments\Services\PaymentIpcReturnedToQsNoticeResolver;
-use App\Modules\Payments\Services\PaymentIpcOwnerDisputeResponseNoticeResolver;
-use App\Modules\Payments\Services\PaymentIpcOwnerInstructionNoticeResolver;
-use App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver;
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
@@ -23,6 +16,13 @@ use App\Modules\Payments\Repositories\Eloquent\EloquentIpcPaymentStatusHistoryRe
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcQsDecisionHistoryReader;
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcReCertificationHistoryReader;
 use App\Modules\Payments\Repositories\Eloquent\EloquentVariationOrderRepository;
+use App\Modules\Payments\Services\PaymentIpcOwnerDisputeResponseNoticeResolver;
+use App\Modules\Payments\Services\PaymentIpcOwnerInstructionNoticeResolver;
+use App\Modules\Payments\Services\PaymentIpcQuantityDecisionNoticeResolver;
+use App\Modules\Payments\Services\PaymentIpcRecertificationNoticeResolver;
+use App\Modules\Payments\Services\PaymentIpcReturnedToQsNoticeResolver;
+use App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;
 
 final class PaymentsServiceProvider extends ServiceProvider

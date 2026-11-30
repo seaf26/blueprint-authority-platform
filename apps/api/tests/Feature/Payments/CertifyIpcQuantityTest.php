@@ -16,6 +16,8 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\DTOs\SiteAcceptedQuantityForPayment;
 use Illuminate\Database\QueryException;
@@ -1664,7 +1666,8 @@ final class CertifyIpcQuantityTest extends TestCase
             stream_wrapper_register('unstatable-payment-evidence', UnstatablePaymentEvidenceStream::class);
         }
         UnstatablePaymentEvidenceStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');
@@ -1675,9 +1678,7 @@ final class CertifyIpcQuantityTest extends TestCase
                 return fopen('unstatable-payment-evidence://source', 'r');
             }
 
-            public function discardUncommitted(string $objectVersionId): void
-            {
-            }
+            public function discardUncommitted(string $objectVersionId): void {}
         });
 
         $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/qs-queue/'.$context['claimId'].'/lines/'.$lineId.'/source-evidence/'.$fileVersionId;
@@ -1721,7 +1722,8 @@ final class CertifyIpcQuantityTest extends TestCase
             stream_wrapper_register('unstatable-payment-evidence', UnstatablePaymentEvidenceStream::class);
         }
         UnstatablePaymentEvidenceStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');
@@ -1732,9 +1734,7 @@ final class CertifyIpcQuantityTest extends TestCase
                 return fopen('unstatable-payment-evidence://decision', 'r');
             }
 
-            public function discardUncommitted(string $objectVersionId): void
-            {
-            }
+            public function discardUncommitted(string $objectVersionId): void {}
         });
 
         $rePath = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/evidence/'.$fileVersionId;
@@ -2228,7 +2228,8 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame($fileVersionId, $lineRefs[0]['fileVersionId']);
         self::assertNotSame($metadata->checksum_sha256, $lineRefs[0]['checksumSha256']);
 
-        $store = new class implements PrivateEvidenceObjectStore {
+        $store = new class implements PrivateEvidenceObjectStore
+        {
             public int $openCount = 0;
 
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
@@ -2243,9 +2244,7 @@ final class CertifyIpcQuantityTest extends TestCase
                 return false;
             }
 
-            public function discardUncommitted(string $objectVersionId): void
-            {
-            }
+            public function discardUncommitted(string $objectVersionId): void {}
         };
         app()->instance(PrivateEvidenceObjectStore::class, $store);
 
@@ -2500,7 +2499,8 @@ final class CertifyIpcQuantityTest extends TestCase
             stream_wrapper_register('unstatable-payment-evidence', UnstatablePaymentEvidenceStream::class);
         }
         UnstatablePaymentEvidenceStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');
@@ -2511,9 +2511,7 @@ final class CertifyIpcQuantityTest extends TestCase
                 return fopen('unstatable-payment-evidence://source', 'r');
             }
 
-            public function discardUncommitted(string $objectVersionId): void
-            {
-            }
+            public function discardUncommitted(string $objectVersionId): void {}
         });
 
         Passport::actingAs($context['contractorUser']);
@@ -3125,10 +3123,10 @@ final class CertifyIpcQuantityTest extends TestCase
         ]];
         Passport::actingAs($context['ownerUser']);
         $this->postJson($path.'/'.$variationId.'/commands:owner-value', $ownerValueCommand)->assertStatus(202)->assertJsonPath('data.state', 'approvals-recorded-work-start-unverified');
-        $decisionNotice = DB::table('project_notifications')->where('source_type', \App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE)
+        $decisionNotice = DB::table('project_notifications')->where('source_type', PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE)
             ->where('recipient_customer_account_id', $context['contractorAccountId'])->first();
         self::assertNotNull($decisionNotice);
-        $contractorInbox = app(\App\Modules\ProjectNotifications\Services\ProjectNotifications::class)->list($context['contractorUser'], $context['projectId']);
+        $contractorInbox = app(ProjectNotifications::class)->list($context['contractorUser'], $context['projectId']);
         self::assertSame('ready', $contractorInbox['status']);
         self::assertContains([
             'id' => $decisionNotice->id,
@@ -3137,7 +3135,7 @@ final class CertifyIpcQuantityTest extends TestCase
             'readAt' => null,
             'occurredAt' => $decisionNotice->occurred_at,
         ], $contractorInbox['items']);
-        self::assertSame(2, DB::table('project_notifications')->where('source_type', \App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE)
+        self::assertSame(2, DB::table('project_notifications')->where('source_type', PaymentVariationOrderDecisionNoticeResolver::SOURCE_TYPE)
             ->where('recipient_customer_account_id', $context['contractorAccountId'])->count());
         $this->getJson($path)->assertOk()
             ->assertJsonStructure(['data' => ['workItems' => [['id', 'itemCode', 'description']]]])
@@ -3165,13 +3163,13 @@ final class CertifyIpcQuantityTest extends TestCase
         DB::table('outbox_messages')->where('event_id', $decisionNotice->source_event_id)->update([
             'payload' => json_encode($eventPayload, JSON_THROW_ON_ERROR),
         ]);
-        $integrityInbox = app(\App\Modules\ProjectNotifications\Services\ProjectNotifications::class)
+        $integrityInbox = app(ProjectNotifications::class)
             ->list($context['contractorUser'], $context['projectId']);
         self::assertNotContains($decisionNotice->id, array_column($integrityInbox['items'] ?? [], 'id'));
         DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000020')->update([
             'status' => 'revoked', 'revoked_at' => now(),
         ]);
-        $revokedInbox = app(\App\Modules\ProjectNotifications\Services\ProjectNotifications::class)
+        $revokedInbox = app(ProjectNotifications::class)
             ->list($context['contractorUser'], $context['projectId']);
         self::assertContains($revokedInbox['status'], ['ready', 'inaccessible']);
         self::assertNotContains('payment-variation-order-decision-recorded', array_column($revokedInbox['items'] ?? [], 'code'));

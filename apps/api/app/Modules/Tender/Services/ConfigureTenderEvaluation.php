@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Tender\Repositories\Contracts\TenderEvaluationRepository;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class ConfigureTenderEvaluation
 {
@@ -78,7 +79,7 @@ final readonly class ConfigureTenderEvaluation
                 return ['status' => 'version-conflict'];
             }
 
-            $eventId = (string) \Illuminate\Support\Str::uuid();
+            $eventId = (string) Str::uuid();
             $data = $this->evaluations->appendConfiguration([
                 'tender_id' => $tenderId, 'project_id' => $package['project_id'], 'company_id' => $package['owner_company_id'],
                 'package_version' => (int) $package['business_version'], 'version' => $version + 1, 'command_id' => $input['command_id'],

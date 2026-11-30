@@ -38,6 +38,7 @@ use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\ReassignSiteInspection;
 use App\Modules\Site\Services\RecordSiteNotification;
 use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
+use App\Modules\Site\Services\SiteGradeDisputeReleaseGate;
 use App\Modules\Site\Services\SiteInspectionDeadline;
 use App\Modules\Site\Services\SiteInspectionEvidenceDelivery;
 use App\Modules\Site\Services\SiteManualNcrEvidenceDelivery;
@@ -1644,7 +1645,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
             stream_wrapper_register('unstatable-site-inspection-evidence', UnstatableSiteInspectionEvidenceStream::class);
         }
         UnstatableSiteInspectionEvidenceStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');
@@ -4106,7 +4108,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $waitingChild = DB::table('site_inspection_requests')->where('id', $dependentId)->first();
         self::assertNotNull($waitingChild);
         Carbon::setTestNow(Carbon::now()->addYears(1));
-        self::assertFalse(\App\Modules\Site\Services\SiteGradeDisputeReleaseGate::allows($waitingChild));
+        self::assertFalse(SiteGradeDisputeReleaseGate::allows($waitingChild));
         $futureAuthorityEnd = Carbon::now()->addDay()->format('Y-m-d H:i:s');
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000007')->update(['effective_until' => $futureAuthorityEnd]);
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['effective_until' => $futureAuthorityEnd]);
@@ -4136,7 +4138,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, (int) $releaseAction->dependent_inspection_business_version);
         self::assertSame('65000000-0000-0000-0000-000000000004', $releaseAction->actor_customer_account_id);
         self::assertSame(self::OWNER_COMPANY_ID, $releaseAction->actor_company_id);
-        self::assertTrue(\App\Modules\Site\Services\SiteGradeDisputeReleaseGate::allows($waitingChild));
+        self::assertTrue(SiteGradeDisputeReleaseGate::allows($waitingChild));
         self::assertEquals($paymentEligibilityBeforeReview, $this->capturePaymentEligibilitySnapshot());
         Passport::actingAs($owner);
         $this->getJson('/api/v1/site/grade-disputes/'.$dispute->id.'/history?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
@@ -4812,7 +4814,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->seedCorrectionEvidence($correctionId, '88000000-0000-0000-0000-000000000059', 'site-correction-evidence-meta-5');
         $payload = $this->correctionResubmissionPayload($correctionId, '88000000-0000-0000-0000-000000000059');
 
-        $repository = \Mockery::mock(new EloquentSiteInspectionRepository());
+        $repository = \Mockery::mock(new EloquentSiteInspectionRepository);
         $repository->shouldReceive('gradeCDecisionForCorrection')->andReturnUsing(static function (string $inspectionId): ?object {
             $decision = DB::table('site_inspection_grade_c_decisions')->where('correction_inspection_request_id', $inspectionId)->first();
             if ($decision !== null) {
@@ -7333,8 +7335,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ?string $contractedQuantity = null,
         ?array $evidenceRefs = null,
         ?string $dueAt = '2026-10-27 10:30:00',
-    ): void
-    {
+    ): void {
         $ownerAccountId = '65000000-0000-0000-0000-000000000004';
         $contractorAccountId = '65000000-0000-0000-0000-000000000005';
         CustomerAccount::query()->create(['id' => $ownerAccountId, 'company_id' => self::OWNER_COMPANY_ID, 'label' => 'Synthetic Owner PM', 'status' => 'active', 'record_version' => 1]);

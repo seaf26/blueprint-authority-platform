@@ -2,6 +2,8 @@
 
 namespace App\Modules\Contracts\Repositories\Contracts;
 
+use Illuminate\Support\Carbon;
+
 /** Read-only Contracts-owned verification for exact milestone variance source facts. */
 interface ReportedMilestoneVarianceSourceReader
 {
@@ -19,7 +21,7 @@ interface ReportedMilestoneVarianceSourceReader
      *     planned_end:string,
      *     reported_actual_end:string,
      *     week_ending:string,
-     *     recorded_at:\Illuminate\Support\Carbon
+     *     recorded_at:Carbon
      * } $source
      */
     public function matchesReportedMilestoneVariance(array $source, string $reportCausationId): bool;

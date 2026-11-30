@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver;
 use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
 use Carbon\Carbon;
 use Illuminate\Database\Events\QueryExecuted;
@@ -508,7 +509,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $answerNotices = DB::table('project_notifications')->where('source_record_id', $responseId)
             ->where('source_type', 'tender.clarification.answered')->get();
         self::assertCount(0, $answerNotices);
-        $noticeResolver = app(\App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver::class);
+        $noticeResolver = app(TenderClarificationAnswerNoticeResolver::class);
         self::assertNull($noticeResolver->resolve(self::PROJECT, $responseId, 1, self::CONTRACTOR_ACCOUNT));
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.clarification.answer', 'tender_package_id' => self::TENDER]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.clarification', 'aggregate_id' => $questionId]);

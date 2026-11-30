@@ -8,8 +8,8 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Tender\Services\TenderAlternativeOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class TenderAlternativeOptionsController extends Controller
@@ -84,6 +84,7 @@ final class TenderAlternativeOptionsController extends Controller
         if ($key instanceof JsonResponse) {
             return $key;
         }
+
         return $this->mutationResponse($options->submit($user, $tenderId, $bidId, $alternativeId, $key, (int) $input['expected_alternative_version']));
     }
 
@@ -101,6 +102,7 @@ final class TenderAlternativeOptionsController extends Controller
         if ($key instanceof JsonResponse) {
             return $key;
         }
+
         return $this->mutationResponse($options->refer($user, $tenderId, $bidId, $alternativeId, $key, (int) $input['expected_alternative_version'], (int) $input['expected_configuration_version']));
     }
 
@@ -118,6 +120,7 @@ final class TenderAlternativeOptionsController extends Controller
         if ($key instanceof JsonResponse) {
             return $key;
         }
+
         return $this->mutationResponse($options->assess($user, $tenderId, $bidId, $alternativeId, $key, (int) $input['expected_alternative_version'], $input['decision'], $input['reason']));
     }
 
@@ -135,6 +138,7 @@ final class TenderAlternativeOptionsController extends Controller
         if ($key instanceof JsonResponse) {
             return $key;
         }
+
         return $this->mutationResponse($options->decide($user, $tenderId, $bidId, $alternativeId, $key, (int) $input['expected_alternative_version'], (int) $input['expected_configuration_version'], $input['decision'], $input['reason']));
     }
 
@@ -158,6 +162,7 @@ final class TenderAlternativeOptionsController extends Controller
             if (is_resource($delivery['stream'])) {
                 fclose($delivery['stream']);
             }
+
             return $this->sourceUnavailable();
         }
         $basename = basename(str_replace('\\', '/', $delivery['filename']));
@@ -166,11 +171,13 @@ final class TenderAlternativeOptionsController extends Controller
             if (is_resource($delivery['stream'])) {
                 fclose($delivery['stream']);
             }
+
             return response()->streamDownload(static function (): void {}, $filename === '' ? 'alternative-evidence' : mb_substr($filename, 0, 180), [
                 'Content-Type' => 'application/octet-stream', 'Content-Length' => (string) $expectedBytes,
                 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache',
             ]);
         }
+
         return response()->streamDownload(function () use ($delivery, $options, $expectedBytes): void {
             try {
                 $sent = fpassthru($delivery['stream']);
@@ -191,6 +198,7 @@ final class TenderAlternativeOptionsController extends Controller
     private function commandKey(Request $request): string|JsonResponse
     {
         $key = $request->header('Idempotency-Key');
+
         return is_string($key) && preg_match('/^[A-Za-z0-9._:-]{3,128}$/', $key) === 1 ? $key : $this->error('INVALID_IDEMPOTENCY_KEY', 422);
     }
 

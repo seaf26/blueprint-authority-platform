@@ -2,10 +2,13 @@
 
 namespace App\Modules\Site\Providers;
 
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Site\Contracts\ApprovedContractFieldDocumentReader;
 use App\Modules\Site\Contracts\EloquentApprovedContractFieldDocumentReader;
 use App\Modules\Site\Contracts\EloquentSiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\Repositories\Contracts\ManualNcrDeadlineSourceReader;
+use App\Modules\Site\Repositories\Contracts\NegativeDrawingReviewSourceReader;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Contracts\SiteDailyReportRepository;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
@@ -15,8 +18,8 @@ use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiAttachmentAuditRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use App\Modules\Site\Repositories\Contracts\SiteTeamApprovalRepository;
-use App\Modules\Site\Repositories\Contracts\ManualNcrDeadlineSourceReader;
-use App\Modules\Site\Repositories\Contracts\NegativeDrawingReviewSourceReader;
+use App\Modules\Site\Repositories\Eloquent\EloquentManualNcrDeadlineSourceReader;
+use App\Modules\Site\Repositories\Eloquent\EloquentNegativeDrawingReviewSourceReader;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteDailyReportRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteGradeDNcrRepository;
@@ -26,12 +29,9 @@ use App\Modules\Site\Repositories\Eloquent\EloquentSiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiAttachmentAuditRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteTeamApprovalRepository;
-use App\Modules\Site\Repositories\Eloquent\EloquentManualNcrDeadlineSourceReader;
-use App\Modules\Site\Repositories\Eloquent\EloquentNegativeDrawingReviewSourceReader;
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Site\Services\MaterializeInAppNotification;
-use App\Modules\Site\Services\MaterializeSiteRfiAnswerProjectNotification;
 use App\Modules\Site\Services\MaterializeSiteMeetingActionProjectNotification;
+use App\Modules\Site\Services\MaterializeSiteRfiAnswerProjectNotification;
 use App\Modules\Site\Services\SiteMeetingActionProjectNotificationResolver;
 use App\Modules\Site\Services\SiteRfiAnswerProjectNotificationResolver;
 use Illuminate\Support\ServiceProvider;

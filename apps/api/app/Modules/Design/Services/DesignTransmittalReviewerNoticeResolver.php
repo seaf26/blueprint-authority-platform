@@ -2,8 +2,8 @@
 
 namespace App\Modules\Design\Services;
 
-use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;

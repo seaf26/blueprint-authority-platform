@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -89,7 +90,7 @@ final class TenderEvaluationConfigurationTest extends TestCase
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.evaluation-configuration']);
         $this->assertDatabaseHas('project_notifications', [
             'project_id' => self::PROJECT, 'recipient_customer_account_id' => self::MEMBER,
-            'source_type' => \App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver::SOURCE_TYPE,
+            'source_type' => TenderEvaluationConfigurationNoticeResolver::SOURCE_TYPE,
             'source_business_version' => 1,
         ]);
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)->assertOk();
@@ -103,7 +104,7 @@ final class TenderEvaluationConfigurationTest extends TestCase
         $notice = DB::table('project_notifications')->where('recipient_customer_account_id', self::MEMBER)->first();
         self::assertNotNull($notice);
         self::assertSame('tender.evaluation.configuration-assigned', $notice->source_type);
-        $resolver = app(\App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver::class);
+        $resolver = app(TenderEvaluationConfigurationNoticeResolver::class);
         self::assertSame('tender-evaluation-committee-assigned', $resolver->resolve(self::PROJECT, $notice->source_record_id, (int) $notice->source_business_version, self::MEMBER)['code'] ?? null);
         self::assertTrue($resolver->canReadInbox(self::PROJECT, self::MEMBER));
 

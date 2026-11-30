@@ -2,6 +2,7 @@
 
 namespace App\Modules\Tender\Providers;
 
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Contracts\TenderClarificationEmailGateway;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
@@ -28,16 +29,15 @@ use App\Modules\Tender\Repositories\Eloquent\EloquentTenderRegistrationRepositor
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderSealedBidRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderSetupRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderStatusRepository;
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Tender\Services\MaterializeTenderPrequalificationDecisionNotification;
 use App\Modules\Tender\Services\OutboxTenderClarificationEmailGateway;
 use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
-use App\Modules\Tender\Services\TenderDeadlineExtensionNoticeResolver;
 use App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver;
-use App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver;
-use App\Modules\Tender\Services\TenderPrequalificationDecisionNoticeResolver;
-use App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver;
 use App\Modules\Tender\Services\TenderAlternativeDecisionNoticeResolver;
+use App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver;
+use App\Modules\Tender\Services\TenderDeadlineExtensionNoticeResolver;
+use App\Modules\Tender\Services\TenderEvaluationConfigurationNoticeResolver;
+use App\Modules\Tender\Services\TenderPrequalificationDecisionNoticeResolver;
 use Illuminate\Support\ServiceProvider;
 
 final class TenderServiceProvider extends ServiceProvider

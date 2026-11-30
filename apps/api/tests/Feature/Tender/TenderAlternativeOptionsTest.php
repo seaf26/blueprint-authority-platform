@@ -563,6 +563,7 @@ final class TenderAlternativeOptionsTest extends TestCase
         $user = User::factory()->create();
         CustomerAccount::query()->create(['id' => $accountId, 'company_id' => $companyId, 'label' => $label, 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $user->id]);
+
         return $user;
     }
 

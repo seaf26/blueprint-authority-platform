@@ -2,6 +2,8 @@
 
 namespace App\Modules\Site\Repositories\Contracts;
 
+use Illuminate\Support\Carbon;
+
 /** Site-owned verification of exact third-and-later negative review source facts. */
 interface NegativeDrawingReviewSourceReader
 {
@@ -20,7 +22,7 @@ interface NegativeDrawingReviewSourceReader
      *     rejection_number:int,
      *     decision:string,
      *     reason:string,
-     *     decided_at:\Illuminate\Support\Carbon
+     *     decided_at:Carbon
      * } $source
      */
     public function matchesNegativeDrawingReviewSource(array $source, string $reviewCommandId): bool;

@@ -406,7 +406,8 @@ final class DailyProgressReportTest extends TestCase
             stream_wrapper_register('unstatable-site-daily-report-photo', UnstatableSiteDailyReportPhotoStream::class);
         }
         UnstatableSiteDailyReportPhotoStream::$closeCount = 0;
-        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
+        app()->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
             public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
             {
                 throw new \LogicException('This test never stores through the object fake.');

@@ -115,22 +115,22 @@ final readonly class ReviewSiteTeamMemberChange
         $category = $decision === 'approved' ? 'approved' : 'returned';
         $notificationEventId = (string) Str::uuid();
         $payload = ['in_app_notification' => [
-                'source_event_key' => $sourceEventKey,
-                'recipient_account_id' => $recipientId,
-                'project_id' => $projectId,
-                'contract_id' => $contractId,
-                'contract_business_version' => $contractVersion,
-                'source' => ['record_type' => 'site.team-change', 'record_id' => $changeId, 'business_version' => $teamVersion],
-                'category' => $category,
-                'title' => $title,
-                'system_notice_code' => $code,
-                'target_path' => $targetPath,
-                'required_permission_id' => 'site.team.change.request',
-                'requires_execution_appointment' => false,
-                'discipline' => null,
-                'record_state' => 'Active',
-                'recipient_role' => 'contractor-site-manager',
-            ]];
+            'source_event_key' => $sourceEventKey,
+            'recipient_account_id' => $recipientId,
+            'project_id' => $projectId,
+            'contract_id' => $contractId,
+            'contract_business_version' => $contractVersion,
+            'source' => ['record_type' => 'site.team-change', 'record_id' => $changeId, 'business_version' => $teamVersion],
+            'category' => $category,
+            'title' => $title,
+            'system_notice_code' => $code,
+            'target_path' => $targetPath,
+            'required_permission_id' => 'site.team.change.request',
+            'requires_execution_appointment' => false,
+            'discipline' => null,
+            'record_state' => 'Active',
+            'recipient_role' => 'contractor-site-manager',
+        ]];
 
         return [
             'id' => (string) Str::uuid(),

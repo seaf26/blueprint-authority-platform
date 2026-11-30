@@ -109,13 +109,13 @@ final readonly class MaterializeSiteRfiAnswerProjectNotification implements Work
             && $rfi->project_id === $intent['project_id'] && $contract->id === $intent['contract_id']
             && $contract->projectId === $intent['project_id'] && (int) $rfi->contract_business_version === $contract->businessVersion
             && DB::table('outbox_messages')
-            ->where('event_id', $intent['source_event_id'])
-            ->where('event_type', 'workflow.transition.committed')
-            ->where('aggregate_type', 'site.rfi')
-            ->where('aggregate_id', $intent['source_record_id'])
-            ->where('scope_company_id', $event->scopeCompanyId)
-            ->where('scope_project_id', $intent['project_id'])
-            ->exists();
+                ->where('event_id', $intent['source_event_id'])
+                ->where('event_type', 'workflow.transition.committed')
+                ->where('aggregate_type', 'site.rfi')
+                ->where('aggregate_id', $intent['source_record_id'])
+                ->where('scope_company_id', $event->scopeCompanyId)
+                ->where('scope_project_id', $intent['project_id'])
+                ->exists();
     }
 
     private function attempt(WorkflowOutboxMessagePublished $event, ?string $sourceEventId, ?string $recipientAccountId, ?string $contractId, string $outcome, ?string $failureCode): void

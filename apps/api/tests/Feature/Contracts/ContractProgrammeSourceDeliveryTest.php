@@ -3,8 +3,8 @@
 namespace Tests\Feature\Contracts;
 
 use App\Models\User;
-use App\Modules\Contracts\Services\ContractProgrammeWorkflow;
 use App\Modules\Contracts\Services\ContractProgrammeDecisionNoticeResolver;
+use App\Modules\Contracts\Services\ContractProgrammeWorkflow;
 use App\Modules\Contracts\Services\DownloadContractProgrammeSource;
 use App\Modules\Contracts\Services\UploadContractProgrammeSource;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;

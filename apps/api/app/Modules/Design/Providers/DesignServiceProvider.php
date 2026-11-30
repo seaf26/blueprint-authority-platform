@@ -32,12 +32,12 @@ use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectDisciplineRepo
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectDrawingPrefixRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectTransmittalReviewSlaRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignTransmittalRepository;
-use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
-use App\Modules\Design\Services\DesignTransmittalReviewerNoticeResolver;
-use App\Modules\Design\Services\DesignConceptDecisionNoticeResolver;
 use App\Modules\Design\Services\DesignCommentAssignmentNoticeResolver;
 use App\Modules\Design\Services\DesignCommentReviewActionNoticeResolver;
+use App\Modules\Design\Services\DesignConceptDecisionNoticeResolver;
 use App\Modules\Design\Services\DesignRevisionCeoDecisionNoticeResolver;
+use App\Modules\Design\Services\DesignTransmittalReviewerNoticeResolver;
+use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;

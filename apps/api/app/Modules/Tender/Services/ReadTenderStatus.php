@@ -129,7 +129,7 @@ final readonly class ReadTenderStatus
     }
 
     /**
-     * @param array<string,mixed> $package
+     * @param  array<string,mixed>  $package
      * @return array{prequalification:CarbonImmutable,bid:CarbonImmutable,opening:CarbonImmutable}|null
      */
     private function validatedDeadlines(array $package): ?array

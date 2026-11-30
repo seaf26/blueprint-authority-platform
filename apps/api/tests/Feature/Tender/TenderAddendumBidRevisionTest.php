@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdenti
 use App\Modules\Projects\Models\Project;
 use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
+use App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver;
 use App\Modules\Tender\Services\TenderAddendumService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -736,7 +737,7 @@ final class TenderAddendumBidRevisionTest extends TestCase
             ->where('source_type', 'tender.addendum.issued')->get();
         self::assertCount(1, $notifications);
         self::assertSame(self::ACCOUNT, $notifications->first()->recipient_customer_account_id);
-        $noticeResolver = app(\App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver::class);
+        $noticeResolver = app(TenderAddendumIssueNoticeResolver::class);
         self::assertSame([
             'code' => 'tender-addendum-issued',
             'targetPath' => '/dashboard/tenders/'.self::TENDER.'/documents',

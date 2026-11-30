@@ -3,8 +3,8 @@
 namespace App\Modules\Design\Services;
 
 use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 
 final readonly class DesignConceptDecisionNoticeResolver implements ProjectNotificationSourceResolver
 {

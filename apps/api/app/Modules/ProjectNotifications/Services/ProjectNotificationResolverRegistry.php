@@ -2,8 +2,8 @@
 
 namespace App\Modules\ProjectNotifications\Services;
 
-use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationInboxAccessResolver;
+use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 
 final readonly class ProjectNotificationResolverRegistry
 {
