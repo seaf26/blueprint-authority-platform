@@ -38,7 +38,7 @@ final class ConfirmIpcPaymentReceiptController extends Controller
             'expectedConcurrencyVersion' => ['required', 'integer', 'min:1'],
             'verifiedPaymentEventId' => ['required', 'uuid'],
             'retryKey' => ['required', 'string', 'regex:/^[A-Za-z][A-Za-z0-9._:-]{2,127}$/'],
-            'evidenceFileVersionIds' => ['required', 'array', 'size:0'],
+            'evidenceFileVersionIds' => ['present', 'array', 'size:0'],
         ]);
         if ($validator->fails()
             || $command['target']['recordType'] !== $command['businessVersion']['recordType']

@@ -19,11 +19,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class SubmitIpcClaimTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCompanyOperationalSubscription;
 
     public function test_payments_owns_immutable_ipc_claim_source_rows_and_command_receipts(): void
     {
@@ -35,7 +37,7 @@ final class SubmitIpcClaimTest extends TestCase
 
     public function test_ipc_submission_rejects_an_unmodelled_variation_order_before_any_claim_effect(): void
     {
-        $user = User::factory()->create();
+        $user = $this->entitledContractorUser();
         Passport::actingAs($user);
 
         $this->postJson('/api/v1/contracts/95000000-0000-0000-0000-000000000099/payment-ipc-claims', [
@@ -59,7 +61,7 @@ final class SubmitIpcClaimTest extends TestCase
 
     public function test_ipc_submission_rejects_a_partial_server_draft_reference_before_any_claim_effect(): void
     {
-        Passport::actingAs(User::factory()->create());
+        Passport::actingAs($this->entitledContractorUser());
 
         $this->postJson('/api/v1/contracts/95000000-0000-0000-0000-000000000099/payment-ipc-claims', [
             'draftId' => '99000000-0000-0000-0000-000000000099',
@@ -80,7 +82,7 @@ final class SubmitIpcClaimTest extends TestCase
 
     public function test_ipc_submission_cannot_bypass_the_saved_draft(): void
     {
-        Passport::actingAs(User::factory()->create());
+        Passport::actingAs($this->entitledContractorUser());
 
         $this->postJson('/api/v1/contracts/95000000-0000-0000-0000-000000000099/payment-ipc-claims', [
             'lines' => [[
@@ -581,5 +583,19 @@ final class SubmitIpcClaimTest extends TestCase
             $gradeDecisionId, $gradeDecisionVersion, $grade, $workItemId, $accepted, 'm3', $condition,
             [['fileVersionId' => '99600000-0000-0000-0000-000000000001', 'fileId' => '99600000-0000-0000-0000-000000000002', 'objectVersionId' => 'private-v1', 'checksumSha256' => str_repeat('a', 64), 'scope' => ['projectId' => $projectId, 'contractId' => $contractId], 'owningBusinessVersion' => ['recordType' => 'inspection-evidence', 'recordId' => $inspectionId, 'businessVersion' => $inspectionVersion]]],
         );
+    }
+
+    /** A contractor login with an active subscription, so mutation routes reach request validation. */
+    private function entitledContractorUser(): User
+    {
+        $companyId = 'a4000000-0000-4000-8000-000000000001';
+        $accountId = 'a4000000-0000-4000-8000-000000000002';
+        $user = User::factory()->create();
+        Company::query()->create(['id' => $companyId, 'label' => 'Synthetic entitled contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $accountId, 'company_id' => $companyId, 'label' => 'Synthetic entitled contractor account', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $user->id]);
+        $this->seedCompanyOperationalSubscription($companyId, $accountId);
+
+        return $user;
     }
 }

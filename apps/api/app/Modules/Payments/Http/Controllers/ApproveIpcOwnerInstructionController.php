@@ -45,7 +45,7 @@ final class ApproveIpcOwnerInstructionController extends Controller
             'businessVersion.recordType' => ['required', 'in:ipc-version'],
             'businessVersion.recordId' => ['required', 'uuid'],
             'businessVersion.businessVersion' => ['required', 'integer', 'min:1'],
-            'evidenceFileVersionIds' => ['required', 'array', 'size:0'],
+            'evidenceFileVersionIds' => ['present', 'array', 'size:0'],
             'retryKey' => ['required', 'string', 'regex:/^[A-Za-z][A-Za-z0-9._:-]{2,127}$/'],
             'approvedPayableMinor' => ['sometimes', 'integer', 'min:1', 'max:99999999999999'],
             'approvedPayableCurrency' => ['sometimes', 'string', 'regex:/^[A-Z]{3}$/'],

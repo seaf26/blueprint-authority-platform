@@ -1437,7 +1437,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $upload = $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('qs-measurement.pdf', 'Synthetic QS evidence bytes.'),
-        ], ['Idempotency-Key' => 'qs-preview-evidence-upload-001'])->assertCreated();
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000001'])->assertCreated();
         $fileVersionId = $upload->json('data.fileVersionId');
         $this->postJson($this->commandPath($context), [
             'expectedBusinessVersion' => 1,
@@ -1621,7 +1621,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/aa000000-0000-0000-0000-000000000001/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('identity-switch.pdf', 'Synthetic identity-switch evidence.'),
-        ], ['Idempotency-Key' => 'qs-evidence-identity-switch-001'])->assertNotFound();
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000002'])->assertNotFound();
 
         self::assertTrue($identitySwitched, 'The account mapping must switch during the upload receipt transaction.');
         self::assertSame($alternateAccountId, DB::table('customer_account_login_identities')->where('user_id', $context['qsUser']->id)->value('customer_account_id'));
@@ -1651,7 +1651,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('source-evidence.pdf', 'Synthetic IPC source evidence.'),
-        ], ['Idempotency-Key' => 'qs-source-unstatable-stream-001'])
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000003'])
             ->assertCreated()
             ->json('data.fileVersionId');
         $metadata = app(FileVersionRepository::class)->findOriginalVersionForOwnerScope(
@@ -1704,7 +1704,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('decision-evidence.pdf', 'Synthetic IPC decision evidence.'),
-        ], ['Idempotency-Key' => 'decision-evidence-unstatable-upload-001'])
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000004'])
             ->assertCreated()
             ->json('data.fileVersionId');
         $this->postJson($this->commandPath($context), [
@@ -1778,7 +1778,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $upload = $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('owner-review-measurement.pdf', 'Synthetic owner review bytes.'),
-        ], ['Idempotency-Key' => 'owner-preview-evidence-upload-001'])->assertCreated();
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000005'])->assertCreated();
         $fileVersionId = $upload->json('data.fileVersionId');
         $this->postJson($this->commandPath($context), [
             'expectedBusinessVersion' => 1,
@@ -2400,7 +2400,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('awarded-contractor-dispute-option.pdf', 'Synthetic pinned dispute-option evidence.'),
-        ], ['Idempotency-Key' => 'rival-dispute-option-evidence-upload-001'])
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000006'])
             ->assertCreated()
             ->json('data.fileVersionId');
         $this->postJson($this->commandPath($context), [
@@ -2479,7 +2479,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $fileVersionId = (string) $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
             'file' => UploadedFile::fake()->createWithContent('dispute-source-evidence.pdf', 'Synthetic dispute source evidence.'),
-        ], ['Idempotency-Key' => 'dispute-source-unstatable-stream-001'])
+        ], ['Idempotency-Key' => 'fe000000-0000-4000-8000-000000000007'])
             ->assertCreated()
             ->json('data.fileVersionId');
         $this->postJson($this->commandPath($context), [
