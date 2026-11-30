@@ -180,6 +180,7 @@ final readonly class TenderPrequalificationDecisionNoticeResolver implements Pro
         return $this->resolve($projectId, $sourceId, $businessVersion, $recipientAccountId);
     }
 
+    /** @param array<string, mixed> $right */
     private function sameJson(mixed $left, array $right): bool
     {
         return is_array($left)

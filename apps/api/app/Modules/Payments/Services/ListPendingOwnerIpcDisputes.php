@@ -73,7 +73,8 @@ final readonly class ListPendingOwnerIpcDisputes
             'reCertifiedAt' => $row->re_certified_at,
         ], $page);
         $last = $page === [] ? null : $page[array_key_last($page)];
-        $nextCursor = $hasMore && $last !== null ? $this->encodeCursor((string) $last->disputed_at, (string) $last->dispute_id) : null;
+        // A lookahead row means the page holds PAGE_SIZE rows, so $last is set whenever $hasMore is true.
+        $nextCursor = $hasMore ? $this->encodeCursor((string) $last->disputed_at, (string) $last->dispute_id) : null;
 
         return ['status' => 'ok', 'items' => $items, 'nextCursor' => $nextCursor];
     }

@@ -143,7 +143,7 @@ final readonly class TenderAlternativeDecisionNoticeResolver implements ProjectN
 
     private function decisionSource(string $projectId, string $alternativeId, int $businessVersion, string $recipientAccountId, string $companyId): ?object
     {
-        return DB::table('tender_alternative_decisions as decision')
+        $source = DB::table('tender_alternative_decisions as decision')
             ->join('tender_alternatives as alternative', 'alternative.id', '=', 'decision.alternative_id')
             ->join('tender_packages as package', 'package.id', '=', 'alternative.tender_package_id')
             ->join('tender_sealed_bids as bid', 'bid.id', '=', 'alternative.sealed_bid_id')
