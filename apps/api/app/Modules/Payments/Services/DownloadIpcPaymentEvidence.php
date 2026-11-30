@@ -11,8 +11,8 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
-use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
@@ -23,7 +23,7 @@ final readonly class DownloadIpcPaymentEvidence
 {
     public function __construct(
         private CurrentCustomerAccountReader $authority,
-        private ScopedAccessPolicy $access,
+        private ScopedAccessAuthorizer $access,
         private SiteContractSourceReader $contracts,
         private IpcClaimRepository $claims,
         private IpcInstallmentLedgerRepository $ledger,

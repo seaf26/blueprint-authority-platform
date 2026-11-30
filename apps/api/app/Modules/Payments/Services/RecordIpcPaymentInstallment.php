@@ -8,8 +8,8 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
-use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
@@ -25,7 +25,7 @@ final readonly class RecordIpcPaymentInstallment
 
     public function __construct(
         private CurrentCustomerAccountReader $authority,
-        private ScopedAccessPolicy $access,
+        private ScopedAccessAuthorizer $access,
         private SiteContractSourceReader $contracts,
         private IpcClaimRepository $claims,
         private IpcInstallmentLedgerRepository $ledger,

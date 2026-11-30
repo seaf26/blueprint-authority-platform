@@ -6,9 +6,9 @@ use App\Models\User;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
-use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Services\ReadContractorIpcClaimHistory;
 use Tests\TestCase;
@@ -26,7 +26,7 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
 
         $this->mock(CurrentCustomerAccountReader::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
         $this->mock(SiteContractSourceReader::class)->shouldReceive('contractForSite')->once()->with($contractId)->andReturn($contract);
-        $this->mock(ScopedAccessPolicy::class)->shouldReceive('allows')->once()->withArgs(fn (ScopedAccessRequest $request): bool => $request->permissionId === 'contract.read'
+        $this->mock(ScopedAccessAuthorizer::class)->shouldReceive('allows')->once()->withArgs(fn (ScopedAccessRequest $request): bool => $request->permissionId === 'contract.read'
         )->andReturnTrue();
         $repository = $this->mock(IpcClaimRepository::class);
         $repository->shouldReceive('submittedClaimsForContractor')->once()
@@ -92,7 +92,7 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
 
         $this->mock(CurrentCustomerAccountReader::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
         $this->mock(SiteContractSourceReader::class)->shouldReceive('contractForSite')->once()->with($contractId)->andReturn($contract);
-        $this->mock(ScopedAccessPolicy::class)->shouldNotReceive('allows');
+        $this->mock(ScopedAccessAuthorizer::class)->shouldNotReceive('allows');
         $repository = $this->mock(IpcClaimRepository::class);
         $repository->shouldNotReceive('submittedClaimsForContractor');
         $repository->shouldNotReceive('qsLineDecisionsForContractorHistory');

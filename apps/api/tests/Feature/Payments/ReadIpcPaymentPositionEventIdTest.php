@@ -7,8 +7,8 @@ use App\Modules\Contracts\DTOs\CompletedSiteHandoverSnapshot;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
-use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\ReadIpcPaymentPosition;
 use Tests\TestCase;
@@ -46,7 +46,7 @@ final class ReadIpcPaymentPositionEventIdTest extends TestCase
         ]]);
         $ledger->method('receiptsForClaim')->with('claim-1', 2)->willReturn([]);
 
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->method('allows')->willReturn(true);
         $read = new ReadIpcPaymentPosition($authority, $access, $contracts, $ledger);
 

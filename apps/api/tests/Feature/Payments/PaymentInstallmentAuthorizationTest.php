@@ -9,9 +9,9 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
-use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Services\RecordIpcPaymentInstallment;
@@ -33,7 +33,7 @@ final class PaymentInstallmentAuthorizationTest extends TestCase
         $claims = $this->createMock(IpcClaimRepository::class);
         $claims->method('claimForUpdate')->with('claim-1')->willReturn($claim);
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->expects(self::once())->method('allows')->with(self::callback(static function (ScopedAccessRequest $request): bool {
             return $request->permissionId === 'payment.installment.verify'
                 && $request->scope->contractId === 'contract-1'
@@ -127,7 +127,7 @@ final class PaymentInstallmentAuthorizationTest extends TestCase
         $ledger->method('installmentForUpdate')->with('installment-1')->willReturn($installment);
         $ledger->expects(self::never())->method('installmentTotalMinorForClaimForUpdate');
 
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->method('allows')->willReturn(true);
         $fileVersions = $this->createMock(FileVersionRepository::class);
         $fileVersions->method('findOriginalVersionForOwnerScope')->with('file-version-1', 'project-1', 'contract-1', 'ipc-version', 'claim-1', 2)

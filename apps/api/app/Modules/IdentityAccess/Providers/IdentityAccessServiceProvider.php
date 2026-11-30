@@ -12,8 +12,10 @@ use App\Modules\IdentityAccess\Authorisation\EloquentScopedGrantMutationAuthoriz
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Console\BootstrapTenderSetupAuthorityCommand;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\Handover\ContractHandoverSignerDirectory;
 use App\Modules\IdentityAccess\Handover\EloquentContractHandoverSignerDirectory;
+use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Projects\DenyingProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Repositories\Contracts\CompanyRepository;
@@ -38,6 +40,7 @@ final class IdentityAccessServiceProvider extends ServiceProvider
     {
         $this->app->singleton(BffSessionStore::class);
         $this->app->bind(CurrentCustomerAccountReader::class, CurrentCustomerAuthority::class);
+        $this->app->bind(ScopedAccessAuthorizer::class, ScopedAccessPolicy::class);
         $this->app->bind(CompanyRepository::class, EloquentCompanyRepository::class);
         $this->app->bind(CustomerAccountRepository::class, EloquentCustomerAccountRepository::class);
         $this->app->bind(CustomerAccountLoginIdentityRepository::class, EloquentCustomerAccountLoginIdentityRepository::class);

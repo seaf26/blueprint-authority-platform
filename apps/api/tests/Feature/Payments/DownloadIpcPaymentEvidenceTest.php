@@ -11,6 +11,7 @@ use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -55,7 +56,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
             return in_array($audit['action'], ['payments.ipc-payment-evidence.download.started', 'payments.ipc-payment-evidence.download.completed'], true)
                 && ($audit['action'] !== 'payments.ipc-payment-evidence.download.completed' || ($metadata['bytesSent'] ?? null) === strlen('synthetic transfer evidence'));
         }));
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->method('allows')->willReturn(true);
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->expects(self::once())->method('findOriginalVersionForOwnerScope')
@@ -96,7 +97,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         ]);
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
         $ledger->expects(self::never())->method('appendAudit');
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->expects(self::never())->method('allows');
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
@@ -130,7 +131,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
         $ledger->expects(self::never())->method('installmentsForClaim');
         $ledger->expects(self::never())->method('appendAudit');
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         // Model an exact current Contract read grant that would permit this
         // request if the service reached the scoped policy check. Company
         // binding must deny the rival before consulting that grant.
@@ -255,7 +256,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
         $ledger->expects(self::never())->method('installmentsForClaim');
         $ledger->expects(self::never())->method('appendAudit');
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->expects(self::never())->method('allows');
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
@@ -303,7 +304,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
         $ledger->expects(self::once())->method('installmentsForClaim')->with('claim-1', 2)->willReturn([]);
         $ledger->expects(self::never())->method('appendAudit');
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->method('allows')->willReturn(true);
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
@@ -334,7 +335,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
         $ledger->method('installmentsForClaim')->with('claim-1', 2)->willReturn([]);
         $ledger->expects(self::never())->method('appendAudit');
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->method('allows')->willReturn(true);
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->expects(self::never())->method('findOriginalVersionForOwnerScope');
@@ -366,7 +367,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         $ledger = $this->createMock(IpcInstallmentLedgerRepository::class);
         $ledger->method('approvedPayableForClaimForUpdate')->with('claim-1')->willReturn(null);
         $ledger->expects(self::never())->method('appendAudit');
-        $access = $this->createMock(ScopedAccessPolicy::class);
+        $access = $this->createMock(ScopedAccessAuthorizer::class);
         $access->method('allows')->willReturn(true);
         $versions = $this->createMock(FileVersionRepository::class);
         $versions->method('findOriginalVersionForOwnerScope')->willReturn(new FileVersionMetadata(

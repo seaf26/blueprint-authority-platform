@@ -4,6 +4,7 @@ namespace App\Modules\IdentityAccess\Policies;
 
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Appointments\ConsultantAppointmentAccess;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
@@ -14,7 +15,7 @@ use DomainException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-final readonly class ScopedAccessPolicy
+final readonly class ScopedAccessPolicy implements ScopedAccessAuthorizer
 {
     public function __construct(
         private CustomerAccountRepository $accounts,
