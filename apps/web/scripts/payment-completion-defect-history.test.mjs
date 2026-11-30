@@ -25,8 +25,9 @@ test("Payments reads exact scoped Contract Completion history and separates popu
   assert.match(panelSource, /workspace\.certificate\.effective \? copy\.effective : copy\.notEffective/);
   assert.match(panelSource, /!workspace\.certificate\.owner_ceo_approval && !hasConfiguredDuration \? copy\.requiresApprovalAndDuration : !workspace\.certificate\.owner_ceo_approval \? copy\.requiresApproval : copy\.requiresDuration/);
   assert.match(panelSource, /function Unavailable/);
-  assert.match(panelSource, /An empty history does not establish payment, retention, or release eligibility/);
-  assert.match(panelSource, /This is source history only\. It does not calculate retention, change payment status, or establish release eligibility/);
+  assert.match(panelSource, /\{copy\.emptyBoundary\}/);
+  assert.match(panelSource, /\{copy\.populatedBoundary\}/);
+  assert.match(localeSource, /populatedBoundary: "This is source history only\. It does not calculate retention, change payment status, or establish release eligibility\."/);
   assert.match(panelSource, /SiteEvidencePreview/);
   assert.match(panelSource, /\/api\/contracts\/\$\{encodeURIComponent\(contractId\)\}\/completion\/evidence/);
   assert.match(panelSource, /new Intl\.DateTimeFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);

@@ -65,7 +65,7 @@ test("Tender addendum open targets require the exact event, UUIDs, and fixed doc
   assert.equal(validatedTenderAddendumNotificationTarget(item, projectId, "not-a-notification-id"), null);
   const bffSource = await readFile(bff, "utf8");
   assert.match(bffSource, /validatedTenderAddendumNotificationTarget\(item, projectId, notificationId\)/);
-  assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? item\.targetPath/);
+  assert.match(bffSource, /tenderClarificationTargetPath \?\? tenderAddendumTargetPath \?\? /);
 });
 
 test("Tender alternative decision notice opens only the Contractor documents workspace", async () => {

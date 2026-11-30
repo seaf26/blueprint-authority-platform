@@ -33,8 +33,9 @@ test("Company Billing copy covers English and Arabic with matching interval and 
     assert.match(arabic, new RegExp(`${value}:`));
   }
   for (const value of ["unentitled", "not-started", "grace"]) {
-    assert.match(english, new RegExp(`${value}:`));
-    assert.match(arabic, new RegExp(`${value}:`));
+    // Hyphenated keys such as "not-started" must be quoted in the dictionary object.
+    assert.match(english, new RegExp(`(?:\\b${value}|"${value}"):`));
+    assert.match(arabic, new RegExp(`(?:\\b${value}|"${value}"):`));
   }
   for (const unit of ["day", "week", "month", "year"]) {
     assert.match(english, new RegExp(`${unit}: \\{ one:`));

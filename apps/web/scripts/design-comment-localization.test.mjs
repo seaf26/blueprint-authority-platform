@@ -48,8 +48,8 @@ test("unknown server labels stay readable through the safe display fallback", ()
   }
   assert.match(localeSource, /classification: \{ major: "Major", minor: "Minor" \}/);
   assert.match(localeSource, /classification: \{ major: "رئيسية", minor: "ثانوية" \}/);
-  assert.match(localeSource, /states:\s*\{\s*open: "Open",\s*"in-progress": "In progress",\s*resolved: "Resolved",\s*closed: "Closed",\s*disputed: "Disputed",\s*"on-hold": "On hold"\s*\}/);
-  assert.match(localeSource, /states:\s*\{\s*open: "مفتوحة",\s*"in-progress": "قيد التنفيذ",\s*resolved: "تمت المعالجة",\s*closed: "مغلقة",\s*disputed: "متنازع عليها",\s*"on-hold": "معلقة"\s*\}/);
+  assert.match(localeSource, /states:\s*\{\s*open: "Open",\s*"in-progress": "In progress",\s*resolved: "Resolved",\s*closed: "Closed",\s*disputed: "Disputed",\s*"on-hold": "On hold",?\s*\}/);
+  assert.match(localeSource, /states:\s*\{\s*open: "مفتوحة",\s*"in-progress": "قيد التنفيذ",\s*resolved: "تمت المعالجة",\s*closed: "مغلقة",\s*disputed: "متنازع عليها",\s*"on-hold": "معلقة",?\s*\}/);
   assert.match(inboxSource, /localizedValue\(copy\.classification, comment\.classification\)/);
   assert.match(inboxSource, /localizedValue\(copy\.states, comment\.state\)/);
   assert.match(detailSource, /localizedValue\(copy\.classification, comment\.classification\)/);

@@ -131,8 +131,9 @@ test("Owner dispute routes enforce same-origin CSRF and expose English and Arabi
   assert.match(reUi, /markDirty\(item\.disputeId\)/);
   assert.match(reUi, /clearDirty\(item\.disputeId\)/);
   assert.match(reUi, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
-  assert.match(reUi, /disabled=\{busy !== null\} value=\{responses/);
-  assert.match(reUi, /new URLSearchParams\(\{ cursor: nextCursor \}\)/);
+  assert.match(reUi, /disabled=\{busy !== null \|\| loadingMore\} value=\{responses/);
+  assert.match(reUi, /async function readDisputePage\(contractId: string, cursor: string \| null\)/);
+  assert.match(reUi, /const query = cursor \? `\?\$\{new URLSearchParams\(\{ cursor \}\)\}` : ""/);
   assert.match(reUi, /setItems\(\(current\) =>/);
   assert.match(reUi, /copy\.loadMore/);
   assert.match(reUi, /copy\.loadingMore/);
@@ -157,12 +158,19 @@ test("Owner dispute routes enforce same-origin CSRF and expose English and Arabi
   assert.match(locale, /loadMore: "Load more disputes"/);
   assert.match(locale, /loadMore: "تحميل مزيد من الاعتراضات"/);
   assert.match(reQueueRoute, /searchParams\.get\("cursor"\)/);
-  assert.match(apiQueue, /pendingOwnerIpcDisputes\(handle, contractId, cursor\)/);
+  assert.match(reQueueRoute, /pendingOwnerIpcDisputes\(handle, contractId, cursor\)/);
+  assert.match(apiQueue, /\$list->execute\(\$user, \$contractId, \$cursor\)/);
   assert.match(apiService, /Crypt::encryptString/);
   assert.match(apiService, /self::PAGE_SIZE \+ 1/);
   assert.match(apiRepository, /dispute\.disputed_at', '>'/);
   assert.match(apiRepository, /dispute\.id', '>'/);
-  assert.doesNotMatch(apiRepository, /->limit\(100\)\s*\n\s*->get\(\[\s*'dispute\.id/);
+  // Only the RE pending queue is paginated; the Owner dispute history query is a separate, still-capped read.
+  const pendingQueueStart = apiRepository.indexOf("public function pendingOwnerDisputesForContract(");
+  assert.ok(pendingQueueStart >= 0, "pendingOwnerDisputesForContract must exist");
+  const pendingQueueEnd = apiRepository.indexOf("public function ", pendingQueueStart + 1);
+  const pendingQueue = apiRepository.slice(pendingQueueStart, pendingQueueEnd === -1 ? undefined : pendingQueueEnd);
+  assert.match(pendingQueue, /->limit\(\$limit\)/);
+  assert.doesNotMatch(pendingQueue, /->limit\(100\)/);
   assert.match(openapi, /name: cursor, in: query, required: false/);
   assert.match(openapi, /PendingOwnerIpcDisputeQueueEnvelope:[\s\S]*?nextCursor:/);
   assert.match(openapi, /operationId: recordOwnerIpcDispute/);

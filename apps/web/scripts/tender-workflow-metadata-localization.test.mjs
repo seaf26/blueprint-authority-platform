@@ -34,8 +34,10 @@ test("active Tender workflow metadata uses EN/AR dictionary copy", async () => {
   assert.match(documents, /permittedProjectDetails\(handle, result\.package\.projectId\)/);
   assert.match(evaluation, /tenderEvaluationQueue\(handle, tenderId\)/);
   assert.match(evaluation, /permittedProjectDetails\(handle, result\.queue\.projectId\)/);
-  assert.match(recommendation, /tenderEvaluationQueue\(handle, tenderId\)/);
-  assert.match(recommendation, /permittedProjectDetails\(handle, result\.queue\.projectId\)/);
+  // The award recommendation is deferred: its page renders localized copy only and reads no Tender data.
+  assert.doesNotMatch(recommendation, /tenderEvaluationQueue|permittedProjectDetails/);
+  assert.match(recommendation, /title: copy\.recommendationPageTitle/);
+  assert.match(recommendation, /\{copy\.recommendationDeferred\}/);
   assert.doesNotMatch(tenders, /title: "My Tenders \| Blueprint Authority"/);
   assert.doesNotMatch(addenda, /title: "Tender addenda \| Blueprint Authority"/);
 });

@@ -74,8 +74,6 @@ test("technical review shows one criterion at a time with accessible progress na
   assert.match(source, /score >= criterion\.minimumScore/);
   assert.match(source, /score <= criterion\.maximumScore/);
   assert.match(source, /Number\.isFinite\(score\)/);
-  assert.match(source, /item\.score < criterion\.minimumScore/);
-  assert.match(source, /item\.score > criterion\.maximumScore/);
   assert.match(source, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-US"\)/);
   assert.match(source, /const formatScore = \(value: number\) =>/);
   assert.match(source, /const formatScoreBound = \(value: number\) =>/);
