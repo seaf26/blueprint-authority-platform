@@ -306,7 +306,8 @@
           }
         }
       },
-      "technicalCriteriaVersion": 1
+      "technicalCriteriaVersion": 1,
+      "alternativesAllowed": false
     },
     "proposedPublicationRequest": {
       "work_field_id": "30000000-0000-4000-8000-000000000099",

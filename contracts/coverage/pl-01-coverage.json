@@ -448,11 +448,11 @@
       "fixture": {
         "path": "contracts/fixtures/tender.fixture.json",
         "identifier": "FX-TENDER-001",
-        "sha256": "3ce597d795eff653e30aba699d1a11e778e5a37dd5fe880245fc12fd053f8886"
+        "sha256": "a7fbec01a786e2ae7c0d52f528e744a644648314d52ddfc9e4f5b5f6afae7803"
       },
       "test": {
         "path": "contracts/scripts/validate-tender.test.mjs",
-        "acceptedFileSha256": "8b04f27f6721be464c98785d2aac3d0b8a728a9d004b4b995c93992c88df8399"
+        "acceptedFileSha256": "d9b47d4815d729f5add1b644131a29a320cefbd4ee5f4ec63c48f2434971e0a8"
       },
       "assertions": [
         {
@@ -494,7 +494,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "b5901d0b09ac432c9e3f94779c884ac699253010a3805f19a65e6eb5f7e3c841"
+            "sha256": "7b6f343cd081d06ead6dd080f6aaaf3ada396598833c88733e25b210a1a27082"
           }
         },
         {
@@ -508,7 +508,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "b5901d0b09ac432c9e3f94779c884ac699253010a3805f19a65e6eb5f7e3c841"
+            "sha256": "7b6f343cd081d06ead6dd080f6aaaf3ada396598833c88733e25b210a1a27082"
           }
         },
         {
@@ -522,7 +522,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "b5901d0b09ac432c9e3f94779c884ac699253010a3805f19a65e6eb5f7e3c841"
+            "sha256": "7b6f343cd081d06ead6dd080f6aaaf3ada396598833c88733e25b210a1a27082"
           }
         },
         {
@@ -638,7 +638,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "be06c070dd48f05cfe724d13d4b61f2ae02298be33f4b0528f3362b5b4291fd3"
+            "sha256": "737d21ff793e4a89d4da37d6a29497bdb90afe784b7664dcb44ba5be941bb2d2"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -656,7 +656,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "be06c070dd48f05cfe724d13d4b61f2ae02298be33f4b0528f3362b5b4291fd3"
+            "sha256": "737d21ff793e4a89d4da37d6a29497bdb90afe784b7664dcb44ba5be941bb2d2"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -674,7 +674,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "be06c070dd48f05cfe724d13d4b61f2ae02298be33f4b0528f3362b5b4291fd3"
+            "sha256": "737d21ff793e4a89d4da37d6a29497bdb90afe784b7664dcb44ba5be941bb2d2"
           },
           "eventIdentifier": {
             "field": "transition",
