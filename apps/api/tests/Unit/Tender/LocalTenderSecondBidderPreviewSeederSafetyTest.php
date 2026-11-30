@@ -88,8 +88,9 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('private function ensureAlternativeDesignProjectDirectorAppointment(): void', $seeder);
         self::assertStringContainsString("where('id', self::DESIGN_PROJECT_DIRECTOR_APPOINTMENT)", $seeder);
         self::assertStringContainsString("\$designAppointment->status === 'active'", $seeder);
-        self::assertStringContainsString('! \\Illuminate\\Support\\Carbon::parse($designAppointment->effective_from)->isFuture()', $seeder);
-        self::assertStringContainsString('\\Illuminate\\Support\\Carbon::parse($designAppointment->effective_until)->isFuture()', $seeder);
+        self::assertStringContainsString("\nuse Illuminate\\Support\\Carbon;\n", $seeder);
+        self::assertStringContainsString('! Carbon::parse($designAppointment->effective_from)->isFuture()', $seeder);
+        self::assertStringContainsString('Carbon::parse($designAppointment->effective_until)->isFuture()', $seeder);
         self::assertStringContainsString("'SYNTHETIC-LOCAL-DESIGN-PREVIEW-TENDER-ROLE-APPOINTMENT'", $seeder);
         self::assertStringContainsString("\$this->json(\$appointment->authorised_role_ids) !== ['design-project-director']", $seeder);
         self::assertStringNotContainsString('ALTERNATIVE_DIRECTOR_APPOINTMENT', $seeder);
@@ -99,7 +100,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('(int) $existing->record_version !== 1', $seeder);
         self::assertStringContainsString('$existing->revoked_at !== null', $seeder);
         self::assertStringContainsString('Carbon::parse($existing->effective_from)->isFuture()', $seeder);
-        self::assertStringContainsString('! \\Illuminate\\Support\\Carbon::parse($existing->effective_until)->isFuture()', $seeder);
+        self::assertStringContainsString('! Carbon::parse($existing->effective_until)->isFuture()', $seeder);
         self::assertStringContainsString("'alternative_minimum_assessments' => 1", $seeder);
         self::assertStringContainsString("'alternative_decision_authority_account_id' => self::COMMITTEE_ACCOUNT", $seeder);
         self::assertStringContainsString("where('configuration_id', self::ALTERNATIVE_EVALUATION_CONFIG)->count() !== 1", $seeder);
@@ -173,7 +174,7 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString('$decision->command_id !== $decisionCommandId', $seeder);
         self::assertStringContainsString("\$decision->command_fingerprint !== hash('sha256', \$decisionCommandId)", $seeder);
         self::assertStringContainsString('Carbon::parse($appointment->effective_from)->isFuture()', $seeder);
-        self::assertStringContainsString('! \\Illuminate\\Support\\Carbon::parse($appointment->effective_until)->isFuture()', $seeder);
+        self::assertStringContainsString('! Carbon::parse($appointment->effective_until)->isFuture()', $seeder);
         self::assertStringContainsString('private function ensureAddendumRecipient', $seeder);
         self::assertStringContainsString("where('addendum_id', \$addendumId)->where('company_id', \$companyId)", $seeder);
         self::assertStringContainsString('$row->id !== $id || $row->addendum_id !== $addendumId', $seeder);
