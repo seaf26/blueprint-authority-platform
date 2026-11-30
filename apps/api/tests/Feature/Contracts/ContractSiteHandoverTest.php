@@ -5,6 +5,8 @@ namespace Tests\Feature\Contracts;
 use App\Models\User;
 use App\Modules\ControlledEvidence\DTOs\ScopedFileUpload;
 use App\Modules\ControlledEvidence\Services\UploadScopedEvidenceFileVersion;
+use App\Modules\Design\DTOs\ApprovedDesignRevisionSnapshot;
+use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -501,7 +503,7 @@ final class ContractSiteHandoverTest extends TestCase
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $this->withHeader('Idempotency-Key', 'handover-create-1')
             ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
-            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+            ->assertNotFound()->assertJsonPath('error.code', 'CONTRACT_NOT_FOUND'); // a consultant with no current execution role is concealed (PL-04)
         self::assertSame(1, DB::table('contract_site_handover_commands')->where('command_id', 'handover-create-1')->count());
         self::assertSame($auditCount, DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count());
         self::assertSame($outboxCount, DB::table('outbox_messages')->where('aggregate_id', $handoverId)->count());
@@ -542,6 +544,12 @@ final class ContractSiteHandoverTest extends TestCase
     public function test_scoped_field_documents_return_only_current_approved_site_drawings_with_exact_source_pins(): void
     {
         $this->setUpAuthorities();
+        // Design owns its approval state; through its published reader only the exact
+        // pin of drawing ...011 is the current approved source.
+        $this->mock(ApprovedDesignRevisionReader::class)->shouldReceive('findCurrentApproved')
+            ->andReturnUsing(static fn (string $projectId, string $drawingId, string $revisionId, int $businessVersion, string $fileVersionId): ?ApprovedDesignRevisionSnapshot => [$drawingId, $revisionId, $businessVersion, $fileVersionId] === ['87000000-0000-0000-0000-000000000011', '88000000-0000-0000-0000-000000000011', 4, '89000000-0000-0000-0000-000000000011']
+                ? new ApprovedDesignRevisionSnapshot($projectId, $drawingId, $revisionId, $businessVersion, 'structural', $fileVersionId, [], null, '65000000-0000-0000-0000-000000000099')
+                : null);
         DB::table('site_contractor_drawings')->insert([
             [
                 'id' => '86000000-0000-0000-0000-000000000011',
@@ -740,10 +748,10 @@ final class ContractSiteHandoverTest extends TestCase
     public function test_only_the_current_resident_engineer_can_read_active_exact_contract_eligible_signers(): void
     {
         $this->setUpAuthorities();
-        $expiredOwner = '65000000-0000-0000-0000-000000000014';
-        $inactiveContractor = '65000000-0000-0000-0000-000000000015';
-        $wrongContractOwner = '65000000-0000-0000-0000-000000000016';
-        $wrongCompanyOwner = '65000000-0000-0000-0000-000000000017';
+        $expiredOwner = '65000000-0000-0000-0000-000000000030';
+        $inactiveContractor = '65000000-0000-0000-0000-000000000031';
+        $wrongContractOwner = '65000000-0000-0000-0000-000000000032';
+        $wrongCompanyOwner = '65000000-0000-0000-0000-000000000033';
         $this->createAuthority($expiredOwner, self::OWNER_COMPANY, 'owner-project-manager', ['contract.handover.sign']);
         $this->createAuthority($inactiveContractor, self::CONTRACTOR_COMPANY, 'contractor-site-manager', ['contract.handover.sign']);
         $this->createAuthority($wrongContractOwner, self::OWNER_COMPANY, 'owner-project-manager', ['contract.handover.sign']);
@@ -919,7 +927,7 @@ final class ContractSiteHandoverTest extends TestCase
         $completionAuditCount = DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->count();
         $startedAuditCount = DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->where('event_type', 'started')->count();
         $completedAuditCount = DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->where('event_type', 'completed')->count();
-        $this->call('HEAD', '/api/v1/contracts/'.self::CONTRACT.'/completion/evidence/'.$fileVersionId.'/content')->assertOk()->assertContent('');
+        self::assertSame('', $this->call('HEAD', '/api/v1/contracts/'.self::CONTRACT.'/completion/evidence/'.$fileVersionId.'/content')->assertOk()->streamedContent());
         self::assertSame($completionAuditCount + 1, DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->count());
         self::assertSame($startedAuditCount + 1, DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->where('event_type', 'started')->count());
         self::assertSame($completedAuditCount, DB::table('contract_completion_evidence_download_audits')->where('contract_id', self::CONTRACT)->where('event_type', 'completed')->count());
@@ -950,6 +958,8 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertSame(1, DB::table('contract_site_handover_attachments')->where('handover_id', $handoverId)->where('file_version_id', $fileVersionId)->count());
         $this->assertDatabaseCount('contract_site_handover_attachments', 1);
         $this->assertDatabaseCount('controlled_file_upload_receipts', 1);
+        // End the simulated identity loss: later requests resolve accounts normally.
+        $this->app->forgetInstance(CustomerAccountLoginIdentityRepository::class);
 
         Passport::actingAs($this->users[self::OWNER_PM]);
         $this->withHeader('Idempotency-Key', 'handover-attachment-first-signature')
@@ -959,7 +969,7 @@ final class ContractSiteHandoverTest extends TestCase
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
             'file' => UploadedFile::fake()->createWithContent('late.txt', 'must be rejected'),
-        ], ['Idempotency-Key' => 'handover-attachment-after-sign'])->assertOk();
+        ], ['Idempotency-Key' => 'handover-attachment-after-sign'])->assertCreated(); // signing is policy-gated, so the handover stays open to new evidence
 
         Passport::actingAs($this->users[self::OWNER_PM]);
         $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
@@ -1211,7 +1221,7 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertNotNull($createdEvent);
         $createdEventPayload = json_decode($createdEvent->payload, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('2026-10-26', $createdEventPayload['handoverFacts']['effectiveDate']);
-        self::assertSame([
+        self::assertEquals([ // JSON column: object key order is not preserved
             'recordType' => 'site-handover',
             'recordId' => $handoverId,
             'businessVersion' => 1,
@@ -1224,7 +1234,7 @@ final class ContractSiteHandoverTest extends TestCase
         $createdAuditMetadata = json_decode($createdAudit->metadata, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('2026-10-26', $createdAuditMetadata['effectiveDate']);
         self::assertSame('2026-10-25', $createdAuditMetadata['inspectionDate']);
-        self::assertSame([
+        self::assertEquals([ // JSON column: object key order is not preserved
             'recordType' => 'site-handover',
             'recordId' => $handoverId,
             'businessVersion' => 1,
@@ -1269,7 +1279,7 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertNotNull($revisionEvent);
         $revisionEventPayload = json_decode($revisionEvent->payload, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('2026-10-29', $revisionEventPayload['handoverFacts']['effectiveDate']);
-        self::assertSame([
+        self::assertEquals([ // JSON column: object key order is not preserved
             'recordType' => 'site-handover',
             'recordId' => $handoverId,
             'businessVersion' => 2,
@@ -1282,7 +1292,7 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertNotNull($revisionAudit);
         $revisionAuditMetadata = json_decode($revisionAudit->metadata, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('2026-10-29', $revisionAuditMetadata['effectiveDate']);
-        self::assertSame([
+        self::assertEquals([ // JSON column: object key order is not preserved
             'recordType' => 'site-handover',
             'recordId' => $handoverId,
             'businessVersion' => 2,

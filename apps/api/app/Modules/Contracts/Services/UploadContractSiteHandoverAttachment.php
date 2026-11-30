@@ -55,6 +55,8 @@ final readonly class UploadContractSiteHandoverAttachment
             owningRecordId: $handoverId,
             businessVersion: $context['business_version'],
             stillAuthorized: $stillAuthorized,
+            // The download path resolves attachments by exact owner scope, which requires the uploader company.
+            scopeCompanyId: $actor->company_id,
             scopeContractId: $contractId,
             onCreated: function (FileVersionMetadata $metadata) use ($user, $actor, $contractId, $handoverId, $commandId): void {
                 $fresh = $this->lockedContext($user, $actor->id, $actor->company_id, $contractId, $handoverId);
