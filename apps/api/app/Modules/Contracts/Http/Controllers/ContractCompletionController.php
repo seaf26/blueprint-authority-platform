@@ -45,7 +45,7 @@ final class ContractCompletionController extends Controller
 
     public function issueCertificate(Request $request, string $contractId, ContractCompletionWorkflow $workflow): JsonResponse
     {
-        return $this->command($request, $contractId, 'issue', null, ['expected_contract_record_version' => ['required', 'integer', 'min:1'], 'effective_date' => ['required', 'date_format:Y-m-d'], 'outstanding_items' => ['required', 'array', 'max:100'], 'outstanding_items.*' => ['required', 'string', 'max:2000'], 'evidence_file_version_ids' => ['required', 'array', 'max:30'], 'evidence_file_version_ids.*' => ['required', 'uuid', 'distinct']], $workflow);
+        return $this->command($request, $contractId, 'issue', null, ['expected_contract_record_version' => ['required', 'integer', 'min:1'], 'effective_date' => ['required', 'date_format:Y-m-d'], 'outstanding_items' => ['present', 'array', 'max:100'], 'outstanding_items.*' => ['required', 'string', 'max:2000'], 'evidence_file_version_ids' => ['present', 'array', 'max:30'], 'evidence_file_version_ids.*' => ['required', 'uuid', 'distinct']], $workflow);
     }
 
     public function countersignCertificate(Request $request, string $contractId, string $certificateId, ContractCompletionWorkflow $workflow): JsonResponse
@@ -55,12 +55,12 @@ final class ContractCompletionController extends Controller
 
     public function reportDefect(Request $request, string $contractId, ContractCompletionWorkflow $workflow): JsonResponse
     {
-        return $this->command($request, $contractId, 'report', null, ['certificate_id' => ['required', 'uuid'], 'certificate_version' => ['required', 'integer', 'min:1'], 'description' => ['required', 'string', 'max:10000'], 'responsible_party_reference' => ['required', 'uuid'], 'evidence_file_version_ids' => ['required', 'array', 'max:30'], 'evidence_file_version_ids.*' => ['required', 'uuid', 'distinct']], $workflow);
+        return $this->command($request, $contractId, 'report', null, ['certificate_id' => ['required', 'uuid'], 'certificate_version' => ['required', 'integer', 'min:1'], 'description' => ['required', 'string', 'max:10000'], 'responsible_party_reference' => ['required', 'uuid'], 'evidence_file_version_ids' => ['present', 'array', 'max:30'], 'evidence_file_version_ids.*' => ['required', 'uuid', 'distinct']], $workflow);
     }
 
     public function recordCorrection(Request $request, string $contractId, string $defectId, ContractCompletionWorkflow $workflow): JsonResponse
     {
-        return $this->command($request, $contractId, 'correct', $defectId, ['correction' => ['required', 'string', 'max:10000'], 'evidence_file_version_ids' => ['required', 'array', 'max:30'], 'evidence_file_version_ids.*' => ['required', 'uuid', 'distinct']], $workflow);
+        return $this->command($request, $contractId, 'correct', $defectId, ['correction' => ['required', 'string', 'max:10000'], 'evidence_file_version_ids' => ['present', 'array', 'max:30'], 'evidence_file_version_ids.*' => ['required', 'uuid', 'distinct']], $workflow);
     }
 
     public function decideClosure(Request $request, string $contractId, string $defectId, ContractCompletionWorkflow $workflow): JsonResponse
@@ -74,7 +74,8 @@ final class ContractCompletionController extends Controller
         $input = $request->all();
         $keys = array_keys($input);
         sort($keys);
-        $expected = array_keys($rules);
+        // Only top-level fields are request keys; `field.*` entries are element rules.
+        $expected = array_values(array_filter(array_keys($rules), static fn (string $field): bool => ! str_contains($field, '.')));
         sort($expected);
         $key = $request->header('Idempotency-Key');
         if ($keys !== $expected || ! is_string($key) || ! Str::isUuid($key)) {

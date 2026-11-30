@@ -168,7 +168,9 @@ final readonly class ContractCompletionWorkflow
                 'correct' => $this->correct($contract, $actor, true, $input, $id, $now),
                 'close' => $this->close($contract, $actor, $roles[0], $input, $id, $now),
             };
-            if (isset($data['status'])) {
+            // Action helpers signal refusal with a status-only array. Successful defect
+            // results also carry the defect's own `status` (open/closed), so test the shape.
+            if (array_keys($data) === ['status']) {
                 return $data;
             }
 

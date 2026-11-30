@@ -170,12 +170,12 @@ final class ContractSiteHandoverTest extends TestCase
         Passport::actingAs($owner);
 
         $this->putJson('/api/v1/contracts/'.self::CONTRACT.'/completion', $settings, [
-            'Idempotency-Key' => 'completion-identity-loss-transaction-001',
+            'Idempotency-Key' => '86000000-0000-0000-0000-000000000101',
         ])->assertForbidden();
 
         self::assertTrue($mappingRemoved, 'The test must remove the Owner login mapping during the completion transaction.');
         self::assertSame(0, DB::table('contract_completion_configurations')->where('contract_id', self::CONTRACT)->count());
-        self::assertSame(0, DB::table('contract_completion_commands')->where('command_id', 'completion-identity-loss-transaction-001')->count());
+        self::assertSame(0, DB::table('contract_completion_commands')->where('command_id', '86000000-0000-0000-0000-000000000101')->count());
         self::assertSame($auditCount, DB::table('contract_completion_audits')->count());
         self::assertSame($outboxCount, DB::table('outbox_messages')->count());
     }
@@ -187,7 +187,7 @@ final class ContractSiteHandoverTest extends TestCase
         $settings = ['expected_configuration_record_version' => 0, 'defects_liability_duration_days' => 30, 'defect_closure_authority_role_id' => 'owner-ceo'];
         Passport::actingAs($owner);
         $this->putJson('/api/v1/contracts/'.self::CONTRACT.'/completion', $settings, [
-            'Idempotency-Key' => 'completion-identity-replay-001',
+            'Idempotency-Key' => '86000000-0000-0000-0000-000000000102',
         ])->assertCreated();
 
         $commandCount = DB::table('contract_completion_commands')->where('contract_id', self::CONTRACT)->count();
@@ -206,7 +206,7 @@ final class ContractSiteHandoverTest extends TestCase
         });
 
         $this->putJson('/api/v1/contracts/'.self::CONTRACT.'/completion', $settings, [
-            'Idempotency-Key' => 'completion-identity-replay-001',
+            'Idempotency-Key' => '86000000-0000-0000-0000-000000000102',
         ])->assertForbidden()->assertJsonMissingPath('data');
 
         self::assertTrue($mappingRemoved, 'The test must remove the Owner login mapping before replay returns a result.');
