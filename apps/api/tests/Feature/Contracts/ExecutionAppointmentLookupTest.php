@@ -1088,8 +1088,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)->where('category', 'assigned')->count());
 
         $secondInspectionId = '81000000-0000-0000-0000-000000000012';
-        $this->seedSubmissionEvidence($secondInspectionId);
-        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayload($secondInspectionId), $this->submissionHeaders('submit-success-02'))
+        $this->seedSubmissionEvidence($secondInspectionId, '88000000-0000-0000-0000-000000000034', 'site-ir-evidence-meta-34');
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayloadForEvidence($secondInspectionId, '88000000-0000-0000-0000-000000000034'), $this->submissionHeaders('submit-success-02'))
             ->assertCreated()
             ->assertJsonPath('data.inspection_number', 2);
         self::assertSame(2, (int) DB::table('site_inspection_requests')->where('id', $secondInspectionId)->value('inspection_number'));

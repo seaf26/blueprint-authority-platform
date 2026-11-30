@@ -2,6 +2,8 @@
 
 namespace App\Modules\Site\Services;
 
+use App\Support\Json;
+
 /** Validates that an idempotent coordination receipt still names its live source pair. */
 final class SiteInspectionCoordinationReplay
 {
@@ -84,7 +86,7 @@ final class SiteInspectionCoordinationReplay
         }
         ksort($savedInstructions);
 
-        return $savedRefs === $expectedRefs && $savedInstructions === $instructions;
+        return Json::sameValue($savedRefs, $expectedRefs) && Json::sameValue($savedInstructions, $instructions);
     }
 
     /** @param list<array{recordId:string,businessVersion:int}> $refs

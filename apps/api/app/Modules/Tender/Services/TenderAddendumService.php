@@ -13,6 +13,7 @@ use App\Modules\Projects\Repositories\Contracts\ProjectDocumentRepository;
 use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -421,7 +422,7 @@ final readonly class TenderAddendumService
                 && ($eventPayload['kind'] ?? null) === 'workflow-transition'
                 && ($eventPayload['transition'] ?? null) === 'tender.addendum.publish'
                 && ($eventPayload['audienceCompanyIds'] ?? null) === $audienceCompanyIds
-                && $eventEvidenceRefs === $evidenceRefs
+                && Json::sameValue($eventEvidenceRefs, $evidenceRefs)
                 && $changedFileIds === $fileIds
                 && ($eventResult['record_type'] ?? null) === 'tender.addendum'
                 && ($eventResult['record_id'] ?? null) === $prior['id']

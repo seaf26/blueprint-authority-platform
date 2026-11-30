@@ -321,13 +321,11 @@ final readonly class SubmitSiteInspection
             return false;
         }
 
-        $evidenceRefs = json_decode((string) $inspection->evidence_refs, true);
-        if (! is_array($evidenceRefs)) {
-            return false;
-        }
+        // MySQL JSON columns return object keys in their own canonical order, so compare
+        // the stored refs key-order-insensitively (list order is still significant).
         $expectedRefs = array_map(static fn (FileVersionMetadata $version): array => $version->evidenceRef, $evidence);
 
-        return $evidenceRefs === $expectedRefs;
+        return $this->sameEvidence($inspection->evidence_refs, $expectedRefs);
     }
 
     private function authorized(string $accountId, SiteContractSnapshot $contract, string $discipline): bool

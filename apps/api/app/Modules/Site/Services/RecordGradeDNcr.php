@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -101,7 +102,7 @@ final readonly class RecordGradeDNcr
                 if ($decision === null || $decision->id !== $prior->grade_d_decision_id || $ncr === null
                     || $decision->contract_id !== $contract->id || $decision->inspected_by_customer_account_id !== $account->id
                     || $decision->site_contractor_drawing_id !== $input['drawing_id'] || (int) $decision->drawing_business_version !== $input['drawing_business_version']
-                    || $savedPhotoRefs !== $requestedPhotoRefs
+                    || ! Json::sameValue($savedPhotoRefs, $requestedPhotoRefs)
                     || $ncr->grade_d_decision_id !== $decision->id || $inspection->state !== 'rejected'
                     || (int) $inspection->business_version !== $input['inspection_business_version'] + 1
                     || ($result['result_id'] ?? null) !== $decision->id || ($result['linked_ncr_ref']['recordId'] ?? null) !== $ncr->id) {

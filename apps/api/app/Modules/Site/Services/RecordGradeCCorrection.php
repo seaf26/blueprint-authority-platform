@@ -15,6 +15,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -102,7 +103,7 @@ final readonly class RecordGradeCCorrection
                 if ($decision === null || $decision->inspection_request_id !== $inspection->id || $decision->contract_id !== $contract->id
                     || $decision->project_id !== $contract->projectId || $decision->inspected_by_customer_account_id !== $account->id
                     || $decision->site_contractor_drawing_id !== $input['drawing_id'] || (int) $decision->drawing_business_version !== $input['drawing_business_version']
-                    || $savedPhotoRefs !== $requestedPhotoRefs
+                    || ! Json::sameValue($savedPhotoRefs, $requestedPhotoRefs)
                     || $inspection->state !== 'correction-required' || (int) $inspection->business_version !== $input['inspection_business_version'] + 1
                     || ($result['result_id'] ?? null) !== $decision->id
                     || ($result['correction_ir_ref']['recordId'] ?? null) !== $decision->correction_inspection_request_id) {

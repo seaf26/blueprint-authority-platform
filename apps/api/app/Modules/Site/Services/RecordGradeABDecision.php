@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -101,7 +102,7 @@ final readonly class RecordGradeABDecision
                 if ($decision === null || $decision->inspection_request_id !== $inspection->id || $decision->contract_id !== $contract->id
                     || $decision->inspected_by_customer_account_id !== $account->id || $decision->site_contractor_drawing_id !== $input['drawing_id']
                     || (int) $decision->drawing_business_version !== $input['drawing_business_version'] || $decision->grade !== $input['grade']
-                    || $savedPhotoRefs !== $requestedPhotoRefs || $decision->contract_work_item_id !== $workItem->id
+                    || ! Json::sameValue($savedPhotoRefs, $requestedPhotoRefs) || $decision->contract_work_item_id !== $workItem->id
                     || $inspection->state !== 'accepted' || (int) $inspection->business_version !== $input['inspection_business_version'] + 1
                     || ($result['result_id'] ?? null) !== $decision->id || ($result['record_ref']['recordId'] ?? null) !== $inspection->id
                     || ($result['operative_decision_ref']['recordId'] ?? null) !== $decision->id) {
