@@ -31,3 +31,4 @@ coverage/
 
 # Agent runtime material may contain local credentials or generated state
 .agents/
+.aider*
