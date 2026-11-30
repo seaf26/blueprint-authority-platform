@@ -24,11 +24,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class ContractProgrammeSourceDeliveryTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCompanyOperationalSubscription;
 
     private const OWNER = '55000000-0000-0000-0000-000000000091';
 
@@ -88,15 +90,6 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             'grantor_customer_account_id' => self::ACCOUNT, 'grant_version' => 1, 'record_version' => 1,
             'status' => 'active', 'revoked_at' => null,
         ]);
-        DB::table('contract_programme_revisions')->insert([
-            'id' => self::REVISION, 'programme_id' => self::PROGRAMME, 'contract_id' => self::CONTRACT,
-            'project_id' => self::PROJECT, 'awarded_company_id' => self::CONTRACTOR,
-            'contract_business_version' => 1, 'business_version' => 1, 'record_version' => 1,
-            'status' => 'Draft', 'source_file_version_id' => self::FILE_VERSION,
-            'activities' => json_encode([['activity_id' => 'A-1', 'discipline' => 'Civil', 'planned_start' => '2026-11-01', 'planned_end' => '2026-11-02', 'duration_days' => 2, 'predecessors' => [], 'resources' => [], 'milestone_ref' => 'Synthetic milestone A-1', 'critical_path' => false, 'cash_flow' => []]], JSON_THROW_ON_ERROR),
-            'planned_completion_date' => '2026-12-01', 'created_by_customer_account_id' => self::ACCOUNT,
-            'submitted_at' => null, 'created_at' => now(), 'updated_at' => now(),
-        ]);
         DB::table('controlled_file_versions')->insert([
             'id' => 'programme-source-metadata-v1', 'file_version_id' => self::FILE_VERSION,
             'file_id' => '79000000-0000-0000-0000-000000000093', 'filename' => 'programme.pdf',
@@ -107,6 +100,15 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             'scope_tender_id' => null, 'owning_record_type' => 'contract-programme', 'owning_record_id' => self::PROGRAMME,
             'owning_business_version' => 1, 'lifecycle' => 'original', 'replaces_file_version_id' => null,
             'source_design_evidence_ref' => null, 'correction' => null, 'created_at' => now(),
+        ]);
+        DB::table('contract_programme_revisions')->insert([
+            'id' => self::REVISION, 'programme_id' => self::PROGRAMME, 'contract_id' => self::CONTRACT,
+            'project_id' => self::PROJECT, 'awarded_company_id' => self::CONTRACTOR,
+            'contract_business_version' => 1, 'business_version' => 1, 'record_version' => 1,
+            'status' => 'Draft', 'source_file_version_id' => self::FILE_VERSION,
+            'activities' => json_encode([['activity_id' => 'A-1', 'discipline' => 'Civil', 'planned_start' => '2026-11-01', 'planned_end' => '2026-11-02', 'duration_days' => 2, 'predecessors' => [], 'resources' => [], 'milestone_ref' => 'Synthetic milestone A-1', 'critical_path' => false, 'cash_flow' => []]], JSON_THROW_ON_ERROR),
+            'planned_completion_date' => '2026-12-01', 'created_by_customer_account_id' => self::ACCOUNT,
+            'submitted_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
         {
@@ -304,6 +306,8 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
     public function test_programme_source_upload_discards_staged_file_if_login_identity_disappears_at_commit_recheck(): void
     {
         Storage::fake('local');
+        // setUp() installs a download-only object store; this upload needs the real local store.
+        $this->app->forgetInstance(PrivateEvidenceObjectStore::class);
         $fileVersionCount = DB::table('controlled_file_versions')->count();
         $receiptCount = DB::table('controlled_file_upload_receipts')->count();
         $auditCount = DB::table('contract_programme_audits')->count();
@@ -354,6 +358,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
 
     public function test_draft_http_request_accepts_nullable_duration_and_calendar_terms(): void
     {
+        $this->seedCompanyOperationalSubscription(self::CONTRACTOR, self::ACCOUNT);
         Passport::actingAs($this->contractorUser);
 
         $response = $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/programme/drafts', [
@@ -434,7 +439,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         ]);
         DB::table('contracts')->where('id', self::CONTRACT)->update([
             'completion_date' => '2026-12-01',
-            'completion_date_source_ref' => json_encode(['recordType' => 'accepted-contract-terms', 'recordId' => '77000000-0000-0000-0000-000000000093', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'completion_date_source_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => '77000000-0000-0000-0000-000000000093', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
         ]);
 
         $workflow = app(ContractProgrammeWorkflow::class);
@@ -637,8 +642,9 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             'status' => 'revoked', 'revoked_at' => now(), 'record_version' => 2,
         ]);
         self::assertNull(app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, self::REVISION, 1, self::ACCOUNT));
+        // With no project read and no resolvable notice left, the inbox is concealed (rule since 74eda4af).
         $withoutGrant = app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT);
-        self::assertSame('ready', $withoutGrant['status']);
+        self::assertSame('inaccessible', $withoutGrant['status']);
         self::assertSame([], $withoutGrant['items']);
 
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000091')->update([

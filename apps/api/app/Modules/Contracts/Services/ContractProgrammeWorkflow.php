@@ -266,7 +266,7 @@ final readonly class ContractProgrammeWorkflow
             $id = (string) Str::uuid();
             $event = (string) Str::uuid();
             $now = now();
-            $data = ['report_id' => $id, 'contract_id' => $contractId, 'project_id' => $contract->project_id, 'awarded_company_id' => $contract->awarded_company_id,
+            $data = ['contract_id' => $contractId, 'project_id' => $contract->project_id, 'awarded_company_id' => $contract->awarded_company_id,
                 'baseline_programme_id' => $baselineProgrammeId, 'baseline_business_version' => $baselineVersion, 'week_ending' => $input['week_ending'],
                 'actuals' => json_encode($input['actuals'], JSON_THROW_ON_ERROR), 'correction_of_report_id' => $input['correction_of_report_id'] ?? null,
                 'correction_reason' => $input['correction_reason'] ?? null, 'submitted_by_customer_account_id' => $actor->id, 'recorded_at' => $now, 'event_id' => $event];
