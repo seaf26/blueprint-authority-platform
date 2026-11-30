@@ -247,8 +247,8 @@ export function ProjectNotificationsPanel({
     setFailed(false);
     try {
       const path = notificationId === null
-        ? `/api/projects/${encodeURIComponent(projectId)}/notifications/commands:read-all`
-        : `/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notificationId)}/commands:read`;
+        ? `/api/projects/${encodeURIComponent(projectId)}/notifications/read-all`
+        : `/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notificationId)}/read`;
       const response = await fetch(path, {
         method: "POST",
         cache: "no-store",

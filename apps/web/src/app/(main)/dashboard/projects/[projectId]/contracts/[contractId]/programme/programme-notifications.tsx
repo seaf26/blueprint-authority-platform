@@ -108,7 +108,7 @@ export function ProgrammeNotifications({
     setPending(id);
     setFailed(false);
     try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(id)}/commands:read`, {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(id)}/read`, {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
@@ -136,7 +136,7 @@ export function ProgrammeNotifications({
     setPending("all");
     setFailed(false);
     try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/notifications/commands:read-all`, {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/notifications/read-all`, {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },

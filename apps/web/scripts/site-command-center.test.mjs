@@ -180,7 +180,8 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(source, /role="status" className="mt-1 flex items-center gap-1\.5 text-xs text-muted-foreground"/);
   assert.match(source, /stream\.close\(\)/);
   assert.match(source, /notification-category-filter/);
-  assert.match(source, /commands:read-all/);
+  assert.match(source, /\/site-notifications\/read-all`/);
+  assert.doesNotMatch(source, /site-notifications\/commands:read-all/);
   assert.match(source, /notification-preferences/);
   assert.match(source, /variant=\{muted \? "secondary" : "outline"\}/);
   assert.match(source, /disabled=\{notificationPreferencesSaving\}/);

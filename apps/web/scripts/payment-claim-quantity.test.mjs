@@ -59,11 +59,15 @@ test("Grade B claim options link to their exact Site inspection for follow-up wi
 });
 
 test("Contractor quantity drafts persist, restore, discard with history, and require a saved version before submission", async () => {
-  const [source, locale] = await Promise.all([
+  const [source, locale, discardRoute] = await Promise.all([
     readFile(form, "utf8"),
     readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/api/contracts/[contractId]/payment-ipc-claim-drafts/[workItemId]/discard/route.ts", import.meta.url), "utf8"),
   ]);
 
+  assert.match(source, /\/payment-ipc-claim-drafts\/\$\{encodeURIComponent\(selectedWorkItemRef\)\}\/discard`/);
+  assert.match(discardRoute, /requestHasTrustedOrigin\(request\) \|\| !requestHasValidCsrf\(request\)/);
+  assert.match(discardRoute, /discardPaymentIpcClaimDraft\(handle, \{ contractId, workItemId, commandId, expectedVersion/);
   assert.match(source, /const hasDraft = Object\.values\(quantities\)\.some/);
   assert.match(source, /AlertDialogTitle>\{copy\.discardDraftTitle\}/);
   assert.match(source, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);

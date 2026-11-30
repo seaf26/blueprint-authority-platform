@@ -222,7 +222,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
     }
     setDiscarding(true);
     try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(selectedWorkItemRef)}/commands:discard`, {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(selectedWorkItemRef)}/discard`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf(), "Idempotency-Key": discardCommand.current.id },

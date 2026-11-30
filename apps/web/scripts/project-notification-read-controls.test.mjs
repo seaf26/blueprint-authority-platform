@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { validatedPaymentVariationOrderNotificationTarget, validatedSiteMeetingActionProjectNotificationTarget, validatedSiteRfiAnswerProjectNotificationTarget, validatedTenderAddendumNotificationTarget, validatedTenderAlternativeDecisionNotificationTarget, validatedTenderClarificationNotificationTarget, validatedTenderPrequalificationNotificationTarget, validatedTenderEvaluationNotificationTarget } from "../src/server/auth/dashboard-data.mjs";
 
-const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
-const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
+const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/read/route.ts", import.meta.url);
+const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/read-all/route.ts", import.meta.url);
 const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/project-notifications-panel.tsx", import.meta.url);
 const programmePanel = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-notifications.tsx", import.meta.url);
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
@@ -264,7 +264,7 @@ test("project notification live stream is bounded, private, current-session, and
 
 test("Contract programme notification inbox can mark all read in English and Arabic", async () => {
   const [panelSource, copySource] = await Promise.all([readFile(programmePanel, "utf8"), readFile(programmeCopy, "utf8")]);
-  assert.match(panelSource, /notifications\/commands:read-all/);
+  assert.match(panelSource, /\/notifications\/read-all`/);
   assert.match(panelSource, /X-CSRF-Token/);
   assert.match(panelSource, /if \(!response\.ok[\s\S]*setFailed\(true\)/);
   assert.match(panelSource, /router\.refresh\(\)/);

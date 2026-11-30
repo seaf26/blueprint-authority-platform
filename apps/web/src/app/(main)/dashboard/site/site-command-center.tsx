@@ -748,7 +748,7 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
                   items: current.items.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })),
                 }));
                 reconcileNotificationMutation(
-                  fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/commands:read-all`, {
+                  fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/read-all`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
                     body: "{}",
