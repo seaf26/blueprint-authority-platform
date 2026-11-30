@@ -153,10 +153,10 @@ async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
   let cursor: string | null = null;
   do {
     try {
-      const query = cursor === null ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
-      const response = await fetch(`${path}${query}`, { cache: "no-store" });
+      const query: string = cursor === null ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+      const response: Response = await fetch(`${path}${query}`, { cache: "no-store" });
       if ([401, 403, 404].includes(response.status)) return { status: "inaccessible", items: [] };
-      const result = await response.json().catch(() => null);
+      const result: { status?: unknown; items?: unknown; nextCursor?: string | null } | null = await response.json().catch(() => null);
       if (!response.ok || result?.status !== "ready" || !Array.isArray(result.items) ||
         (result.nextCursor !== null && typeof result.nextCursor !== "string")) return { status: "unavailable", items: [] };
       items.push(...result.items as Ncr[]);

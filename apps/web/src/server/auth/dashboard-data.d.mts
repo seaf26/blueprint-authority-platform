@@ -1273,6 +1273,7 @@ export function loadMyTenderEvaluations(
     requestMyTenderEvaluations: (accessToken: string) => Promise<Response>;
     now?: () => number;
   },
+  options?: { requireProjectId?: boolean },
 ): Promise<
   { status: "ready"; tenders: MyTenderEvaluation[] } | { status: "unauthenticated" | "denied" | "unavailable" }
 >;
@@ -3006,6 +3007,11 @@ export function validatedTenderAddendumNotificationTarget(
   notificationId: string,
 ): string | null;
 export function validatedTenderPrequalificationNotificationTarget(
+  item: Record<string, unknown> | null | undefined,
+  projectId: string,
+  notificationId: string,
+): string | null;
+export function validatedTenderAlternativeDecisionNotificationTarget(
   item: Record<string, unknown> | null | undefined,
   projectId: string,
   notificationId: string,

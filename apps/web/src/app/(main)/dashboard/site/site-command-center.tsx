@@ -145,11 +145,11 @@ async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
   let cursor: string | null = null;
   do {
     try {
-      const query = cursor === null ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
-      const response = await fetch(`${path}${query}`, { cache: "no-store" });
+      const query: string = cursor === null ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+      const response: Response = await fetch(`${path}${query}`, { cache: "no-store" });
       if (response.status === 401 || response.status === 403 || response.status === 404)
         return { status: "inaccessible", items: [] };
-      const result = await response.json().catch(() => null);
+      const result: { status?: unknown; items?: unknown; nextCursor?: string | null } | null = await response.json().catch(() => null);
       if (!response.ok || result?.status !== "ready" || !Array.isArray(result.items) ||
         (result.nextCursor !== null && typeof result.nextCursor !== "string")) return { status: "unavailable", items: [] };
       items.push(...result.items as Ncr[]);
@@ -622,7 +622,7 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
           timeZone={timeZone}
           initialItems={[]}
           status="ready"
-          copy={dashboardMessages[locale].design.transmittalReviewPage}
+          copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
           allowedCodes={["site-rfi-answer-issued", "site-meeting-action-completed"]}
           allowMarkAll={false}
         />

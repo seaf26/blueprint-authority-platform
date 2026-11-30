@@ -156,9 +156,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         return;
       }
       if (body.nextCursor) seenCursors.current.add(body.nextCursor);
+      const incoming = body.items ?? [];
       setItems((current) => {
         const existing = new Set(current.map((item) => item.ref.recordId));
-        return [...current, ...body.items.filter((item) => {
+        return [...current, ...incoming.filter((item) => {
           if (existing.has(item.ref.recordId)) return false;
           existing.add(item.ref.recordId);
           return true;

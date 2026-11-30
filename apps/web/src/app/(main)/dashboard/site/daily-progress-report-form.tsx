@@ -72,6 +72,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   }, [timeZone]);
 
   useEffect(() => {
+    // The Retry button increments draftLoadAttempt; reading it here makes each retry re-run this fetch.
+    void draftLoadAttempt;
     if (!UUID.test(contractId)) {
       setDraftLoadStatus("unavailable");
       return;
@@ -434,24 +436,25 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
           />
         </Label>
         {photoFileVersionIds.length ? (
-          <div className="flex flex-wrap gap-3" aria-label={copy.draftPhotographs}>
+          <ul className="flex list-none flex-wrap gap-3 p-0" aria-label={copy.draftPhotographs}>
             {photoFileVersionIds.map((fileVersionId) => {
               const photoUrl = `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(reportId)}/photos/${encodeURIComponent(fileVersionId)}`;
               return (
-                <SiteEvidencePreview
-                  key={fileVersionId}
-                  href={photoUrl}
-                  label={copy.draftPhotographPreview}
-                  previewLabel={previewCopy.previewFile}
-                  closeLabel={previewCopy.closePreview}
-                  downloadLabel={previewCopy.openOrDownloadFile}
-                  loadingLabel={previewCopy.previewLoading}
-                  unsupportedLabel={previewCopy.previewUnsupported}
-                  failedLabel={previewCopy.previewFailed}
-                />
+                <li key={fileVersionId}>
+                  <SiteEvidencePreview
+                    href={photoUrl}
+                    label={copy.draftPhotographPreview}
+                    previewLabel={previewCopy.previewFile}
+                    closeLabel={previewCopy.closePreview}
+                    downloadLabel={previewCopy.openOrDownloadFile}
+                    loadingLabel={previewCopy.previewLoading}
+                    unsupportedLabel={previewCopy.previewUnsupported}
+                    failedLabel={previewCopy.previewFailed}
+                  />
+                </li>
               );
             })}
-          </div>
+          </ul>
         ) : null}
         <Label>
           {copy.ongoingActivities}
