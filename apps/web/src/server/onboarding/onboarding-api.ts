@@ -33,7 +33,7 @@ async function parse(response: Response): Promise<OnboardingResult> {
 
 export async function onboardingSessionRequest(
   handle: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   body?: Record<string, unknown>,
 ): Promise<OnboardingResult> {
@@ -99,4 +99,20 @@ export async function onboardingSessionDownload(handle: string, path: string): P
     if (value) headers.set(name, value);
   }
   return new Response(result.response.body, { status: 200, headers });
+}
+
+/** Sends one multipart form (for example a document upload plus fields) for a signed-in session. */
+export async function onboardingSessionMultipart(handle: string, path: string, form: FormData): Promise<OnboardingResult> {
+  let url: URL;
+  try {
+    url = new URL(path, baseUrl());
+  } catch {
+    return { status: "unavailable", httpStatus: 502 };
+  }
+  const result = await requestWithCurrentSession(handle, { getSessionCredentials, refreshTokens, rotateSession }, (accessToken) =>
+    fetch(url, { method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` }, body: form }),
+  );
+  if (result.status === "unauthenticated") return { status: "unauthenticated", httpStatus: 401 };
+  if (result.status === "unavailable") return { status: "unavailable", httpStatus: 502 };
+  return parse(result.response);
 }

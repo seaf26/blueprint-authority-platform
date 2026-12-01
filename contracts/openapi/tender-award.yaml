@@ -309,9 +309,11 @@ components:
       properties:
         data:
           type: object
-          required: [tender_id, session, blockers, bids, minutes, letter_of_award, viewer]
+          required: [tender_id, project_id, contract_id, session, blockers, bids, minutes, letter_of_award, viewer]
           properties:
             tender_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            contract_id: { type: [string, 'null'], format: uuid, description: 'The Draft or signed contract created from the active Letter of Award, when one exists.' }
             session:
               type: [object, 'null']
               required: [session_id, opened_at, bid_count]

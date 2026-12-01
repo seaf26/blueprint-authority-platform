@@ -222,7 +222,7 @@ final readonly class RecordContractSiteHandover
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($user, $actor, $contractId, $handoverId, $expectedVersion): array {
+        return DB::transaction(function () use ($user, $actor, $contractId, $handoverId, $commandId, $expectedVersion): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
                 return ['status' => 'denied'];
@@ -247,9 +247,42 @@ final readonly class RecordContractSiteHandover
                 return ['status' => 'attachment-required'];
             }
 
-            // No accepted signature method/legal-effect policy is available. Keep this
-            // command closed so a role grant cannot create signatures or activate Site.
-            return ['status' => 'signature-policy-unavailable'];
+            // Owner decision 2026-12-01: signing is an in-app confirmation of this exact handover version by the
+            // authorised role holder (Owner Project Manager, Contractor Site Manager, Resident Engineer). The Site
+            // becomes available once all three have signed; it can be swapped for e-signature later.
+            $fingerprint = hash('sha256', json_encode(['command' => 'sign', 'contract_id' => $contractId, 'handover_id' => $handoverId, 'actor_id' => $actor->id, 'expected_version' => $expectedVersion], JSON_THROW_ON_ERROR));
+            $prior = $this->handovers->commandForUpdate($commandId);
+            if ($prior !== null) {
+                if ($prior['actor_id'] !== $actor->id || ! hash_equals($prior['fingerprint'], $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                return ['status' => 'replayed', 'result' => $prior['result']];
+            }
+            if ($contract['state'] !== 'Active') {
+                return ['status' => 'contract-inactive'];
+            }
+            if (! $this->hasAcceptedLoaReference($contract)) {
+                return ['status' => 'accepted-loa-unavailable'];
+            }
+            if (DB::table('contract_site_handover_signatures')->where('handover_revision_id', $handover['id'])->where('role_id', $roleId)->exists()) {
+                return ['status' => 'signature-exists'];
+            }
+
+            return ['status' => 'committed', 'result' => $this->handovers->recordSignature([
+                'command_type' => 'contracts.site-handover.sign',
+                'command_id' => $commandId,
+                'fingerprint' => $fingerprint,
+                'actor_id' => $actor->id,
+                'company_id' => $actor->company_id,
+                'contract_id' => $contractId,
+                'project_id' => $contract['project_id'],
+                'handover_revision_id' => $handover['id'],
+                'handover' => ['handover_id' => $handoverId, 'business_version' => (int) $handover['business_version']],
+                'contract_record_version' => (int) $contract['record_version'],
+                'programme_status' => $contract['programme_status'],
+                'role_id' => $roleId,
+            ])];
         });
     }
 

@@ -324,6 +324,11 @@ async function ProjectOverviewContent({
                       {copy.contractProgramme}
                     </Link>
                   </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/draft`}>
+                      {onboardingMessages[locale].contractDraft.title}
+                    </Link>
+                  </Button>
                   {contract.state === "Draft" || contract.state === "Active" ? (
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/appointments`}>

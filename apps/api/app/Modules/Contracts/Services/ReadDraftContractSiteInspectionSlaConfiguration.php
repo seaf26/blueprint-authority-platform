@@ -29,7 +29,7 @@ final readonly class ReadDraftContractSiteInspectionSlaConfiguration
             ScopedGrantScope::contract($contract->project_id, $contractId),
             AppointmentRequirement::None,
             now(),
-            ['owner-administrator'],
+            ['owner-administrator', 'owner-procurement-manager'],
             phase: 'Contracts',
             recordState: $contract->state,
         ));

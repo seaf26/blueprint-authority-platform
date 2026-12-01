@@ -28,7 +28,6 @@ const requiredPanelCopy = [
   "noHandoverTitle",
   "createInactive",
   "missingEligibleSigners",
-  "signUnavailable",
   "signAttachmentRequired",
   "signBlocked",
   "notDesignatedSigner",
@@ -115,16 +114,17 @@ test("contract handover panel has complete English and Arabic copy", async () =>
   assert.match(panel, /function localDate\(/);
   assert.match(panel, /localDate\(handover\.inspectionDate, locale\)/);
   assert.match(panel, /new Intl\.NumberFormat/);
-  assert.match(panel, /copy\.signUnavailable/);
+  assert.match(panel, /signCopy\.button/);
   assert.match(panel, /message \? \([\s\S]*?role="status"/);
   assert.match(panel, /label=\{copy\.effectiveDate\}/);
   assert.doesNotMatch(panel, /label=\{copy\.handoverDate\}/);
   assert.match(panel, /<bdi dir="ltr">\{attachment\.mediaType\}<\/bdi>/);
   assert.match(panel, /<bdi dir="ltr" className="break-all">\{attachment\.fileVersionId\}<\/bdi>/);
   assert.match(panel, /localDateTime\(attachment\.recordedAt, locale, timeZone\)/);
-  assert.doesNotMatch(panel, /async function sign\(|site-handovers\/\$\{encodeURIComponent\(handover\.id\)\}\/sign|<Button onClick=\{sign\}/);
-  assert.match(locale, /The contract's signature method is not configured\. Sign-off and Site activation remain unavailable\./);
-  assert.match(locale, /لم تُضبط طريقة توقيع العقد\. يظل الاعتماد وتفعيل الموقع غير متاحين\./);
+  // Owner decision 2026-12-01: sign-off is an in-app confirmation of the exact handover version, using the pinned command and version.
+  assert.match(panel, /async function signHandover\(/);
+  assert.match(panel, /site-handovers\/\$\{encodeURIComponent\(handover\.id\)\}\/sign/);
+  assert.match(panel, /expectedHandoverVersion: handover\.businessVersion/);
   assert.match(panel, /<bdi dir="auto">\{value\}<\/bdi>/);
   assert.match(page, /new Intl\.NumberFormat/);
   assert.match(page, /<bdi dir="ltr">\{document\.fileVersionId\.slice\(0, 8\)\}<\/bdi>/);

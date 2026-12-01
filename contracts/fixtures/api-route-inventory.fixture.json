@@ -43,6 +43,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/draft",
+      "name": "contracts.draft.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration",
       "name": "contracts.site-inspection-sla.configuration"
     },
@@ -938,6 +943,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/signatures",
+      "name": "contracts.signatures.record"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site-handovers",
       "name": "contracts.site-handovers.store"
     },
@@ -1503,6 +1513,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/contract-draft",
+      "name": "contracts.draft.create"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/evaluation-configurations",
       "name": "tender.evaluation.configure"
     },
@@ -1565,6 +1580,16 @@
       "method": "PUT",
       "uri": "api/v1/contracts/{contractId}/completion",
       "name": "contracts.completion.configure"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/draft/boq",
+      "name": "contracts.draft.boq.set"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/draft/commercial-terms",
+      "name": "contracts.draft.terms.set"
     },
     {
       "method": "PUT",

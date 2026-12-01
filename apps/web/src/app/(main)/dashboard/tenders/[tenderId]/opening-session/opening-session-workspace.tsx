@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -7,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
-import { formatDate, postJson } from "@/lib/onboarding-client";
+import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
 
 type MinutesEntry = { bid_id: string; total_minor: number; currency: string; remarks: string | null };
 export type OpeningSessionData = {
   tender_id: string;
+  project_id: string;
+  contract_id: string | null;
   session: { session_id: string; opened_at: string; bid_count: number } | null;
   blockers: string[];
   bids: Array<{
@@ -103,6 +106,38 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
     }
     const notes = String(form.get("notes") ?? "").trim();
     void run(`${base}/opening-session/minutes`, { entries, notes: notes === "" ? null : notes }, text.minutes.recorded);
+  }
+
+  async function createContract(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const file = form.get("terms_file");
+    if (!(file instanceof File) || file.size === 0) return setMessage({ ok: false, text: copy.common.invalid });
+    if (file.size > 25 * 1024 * 1024) return setMessage({ ok: false, text: text.contract.fileTooLarge });
+    const percent = Number(String(form.get("retention")));
+    const outgoing = new FormData();
+    outgoing.set("terms_file", file, file.name);
+    outgoing.set("retention_basis_points", String(Math.round(percent * 100)));
+    outgoing.set("payment_period_days", String(form.get("payment") ?? ""));
+    outgoing.set("completion_date", String(form.get("completion") ?? ""));
+    const csrf = csrfToken();
+    if (!csrf) return setMessage({ ok: false, text: copy.common.csrfMissing });
+    setPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`${base}/contract-draft`, { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": csrf }, body: outgoing });
+      const result = (await response.json().catch(() => ({}))) as { data?: { contract_id?: string }; code?: string };
+      if (response.ok && result.data?.contract_id) {
+        router.push(`/dashboard/projects/${data.project_id}/contracts/${result.data.contract_id}/draft`);
+        return;
+      }
+      setMessage({ ok: false, text: result.code === "LOA_NOT_ACCEPTED" ? text.contract.loaNotAccepted : response.status === 403 ? copy.common.denied : response.status === 422 ? copy.common.invalid : copy.common.failed });
+    } catch {
+      setMessage({ ok: false, text: copy.common.failed });
+    } finally {
+      setPending(false);
+    }
   }
 
   function award(event: React.FormEvent<HTMLFormElement>) {
@@ -270,6 +305,46 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                   ) : null}
                 </CardContent>
               ) : null}
+            </Card>
+          ) : null}
+
+          {data.letter_of_award?.state === "accepted" ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.contract.title}</CardTitle>
+                <CardDescription>{text.contract.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {data.contract_id ? (
+                  <Button asChild>
+                    <Link href={`/dashboard/projects/${data.project_id}/contracts/${data.contract_id}/draft`}>{text.contract.open}</Link>
+                  </Button>
+                ) : (
+                  <form onSubmit={createContract} className="grid gap-4 sm:grid-cols-2">
+                    <label className="grid gap-1.5 text-sm sm:col-span-2">
+                      {text.contract.file}
+                      <input name="terms_file" type="file" required className="text-sm" />
+                    </label>
+                    <label className="grid gap-1.5 text-sm">
+                      {text.contract.retention}
+                      <input name="retention" defaultValue="5" inputMode="decimal" dir="ltr" required className={fieldClass} />
+                    </label>
+                    <label className="grid gap-1.5 text-sm">
+                      {text.contract.payment}
+                      <input name="payment" defaultValue="30" inputMode="numeric" dir="ltr" required className={fieldClass} />
+                    </label>
+                    <label className="grid gap-1.5 text-sm">
+                      {text.contract.completion}
+                      <input name="completion" type="date" dir="ltr" required className={fieldClass} />
+                    </label>
+                    <div className="self-end">
+                      <Button type="submit" disabled={pending}>
+                        {pending ? copy.common.saving : text.contract.submit}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </CardContent>
             </Card>
           ) : null}
 

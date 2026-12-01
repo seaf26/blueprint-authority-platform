@@ -378,6 +378,20 @@ paths:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1letter-of-award'
   /api/v1/tenders/{tenderId}/letter-of-award/commands:respond:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1letter-of-award~1commands:respond'
+  /api/v1/tenders/{tenderId}/contract-draft:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1contract-draft'
+  /api/v1/contracts/{contractId}/draft:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft'
+  /api/v1/contracts/{contractId}/draft/boq:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft~1boq'
+  /api/v1/contracts/{contractId}/draft/commercial-terms:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft~1commercial-terms'
+  /api/v1/contracts/{contractId}/signatures:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1signatures'
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:sign:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1commands:sign'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1money-preview'
   /api/v1/company-verification-cases:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
   /api/v1/company-verification-cases/{caseId}:

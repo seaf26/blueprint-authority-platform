@@ -70,6 +70,8 @@ final readonly class TenderOpeningAward
 
         return ['status' => 'ok', 'data' => [
             'tender_id' => $tenderId,
+            'project_id' => $package->project_id,
+            'contract_id' => $loa === null ? null : DB::table('contracts')->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(accepted_loa_ref, '$.recordId')) = ?", [$loa->id])->value('id'),
             'session' => $session === null ? null : [
                 'session_id' => $session->id, 'opened_at' => CarbonImmutable::parse((string) $session->opened_at, 'UTC')->toAtomString(), 'bid_count' => (int) $session->bid_count,
             ],

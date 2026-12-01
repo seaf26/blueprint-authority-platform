@@ -1,0 +1,381 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority contract draft, signing and handover sign-off contract
+  version: 0.1.0-contract-signing
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    First-release contract creation and signing (owner decision 2026-12-01). Owner Procurement drafts the contract from the
+    accepted Letter of Award with the contract terms document, commercial terms (retention, payment period, completion date)
+    and a priced bill of quantities. The Owner CEO and the awarded company's Contractor Director each confirm the exact content,
+    bound by a SHA-256 digest of the terms file, money terms and every line; when both have confirmed the same digest the
+    contract becomes Active and quantities and rates become immutable. Site handover sign-off is an in-app confirmation of the
+    exact handover version by the Owner Project Manager, Contractor Site Manager and Resident Engineer; the Site becomes
+    available once all three have signed. Both can be swapped for e-signature later without changing what is signed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/tenders/{tenderId}/contract-draft:
+    post:
+      operationId: createContractDraftFromLetterOfAward
+      summary: Draft the contract from the accepted Letter of Award (Owner procurement manager only).
+      description: >-
+        Multipart request carrying the contract terms document and the commercial terms. Requires current contract.draft.create
+        authority for the tender and a Letter of Award that the contractor accepted. Creating again for the same letter returns the
+        existing draft (200). The currency comes from the letter.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CreateDraftRequest' }
+      responses:
+        '200':
+          description: A draft already exists for this letter.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftCreatedEnvelope' } } }
+        '201':
+          description: Draft created.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftCreatedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/draft:
+    get:
+      operationId: readContractDraft
+      summary: Read the contract draft workspace.
+      description: >-
+        Owner procurement, CEO, project manager and the awarded Contractor Director may read it. Returns the priced lines, the
+        money totals, the content digest to sign, the blockers that prevent signing, the signatures recorded for this version, and
+        what the viewer may do.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The draft or signed contract workspace.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftWorkspaceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/draft/boq:
+    put:
+      operationId: setContractDraftBoq
+      summary: Replace the bill of quantities of a Draft contract (Owner procurement manager only).
+      description: >-
+        Replaces every line of the current business version. Quantities are positive decimal strings (up to nine decimals) and rates
+        are integer minor units. Allowed while the contract is Draft and before the inspection SLA is configured (the SLA step
+        classifies each line); afterwards the lines are locked.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SetBoqRequest' } } }
+      responses:
+        '200':
+          description: The updated workspace.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftWorkspaceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/draft/commercial-terms:
+    put:
+      operationId: setContractDraftCommercialTerms
+      summary: Set retention, payment period and completion date of a Draft contract (Owner procurement manager only).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SetTermsRequest' } } }
+      responses:
+        '200':
+          description: The updated workspace.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftWorkspaceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/signatures:
+    post:
+      operationId: signContract
+      summary: Confirm the exact contract content (Owner CEO or awarded Contractor Director).
+      description: >-
+        The signer names the content digest they reviewed; a different digest is refused (409). Not allowed until the bill of
+        quantities is fully priced, the commercial terms are set and the inspection SLA is configured. Signing twice changes
+        nothing (200). When both roles have signed the same digest the contract becomes Active.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SignRequest' } } }
+      responses:
+        '200':
+          description: Already signed by this role.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignedEnvelope' } } }
+        '201':
+          description: Signature recorded; outcome pending or activated.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:sign:
+    post:
+      operationId: signContractSiteHandover
+      summary: Confirm the exact handover version (Owner Project Manager, Contractor Site Manager or Resident Engineer).
+      description: >-
+        In-app confirmation by the party named on the handover, repeatable with the same Idempotency-Key. Requires an Active
+        contract, the exact accepted LOA reference and a current contract-scoped attachment. Attachments lock once the first party
+        signs. The Site becomes available when all three roles have signed this version.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: handoverId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HandoverSignRequest' } } }
+      responses:
+        '200':
+          description: Identical retry of an earlier signature.
+          content: { application/json: { schema: { $ref: '#/components/schemas/HandoverSignedEnvelope' } } }
+        '201':
+          description: Signature recorded.
+          content: { application/json: { schema: { $ref: '#/components/schemas/HandoverSignedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview:
+    get:
+      operationId: readIpcClaimMoneyPreview
+      summary: Indicative gross, retention and net for a claim awaiting Owner approval.
+      description: >-
+        Requires the same Owner approval authority as the pending-claims queue (Owner CEO or finance). Each line uses the QS-certified
+        quantity (the submitted quantity if no line decision exists) times the contract unit rate, rounded half-up to whole minor
+        units; retention is the contract retention share of the gross. It is a read-only help for the approval form: the approved
+        payable amount remains the Owner's recorded decision with its evidence. complete is false when any line has no rate.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The preview.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MoneyPreviewEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details: { type: object, additionalProperties: true }
+    Meta:
+      type: object
+      required: [correlation_id, data_as_of]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+    CreateDraftRequest:
+      type: object
+      required: [terms_file, retention_basis_points, payment_period_days, completion_date]
+      properties:
+        terms_file: { type: string, format: binary, description: The contract terms document (at most 25 MB). }
+        retention_basis_points: { type: integer, minimum: 0, maximum: 2000 }
+        payment_period_days: { type: integer, minimum: 0, maximum: 365 }
+        completion_date: { type: string, format: date, description: A future date. }
+    DraftCreatedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id]
+          properties:
+            contract_id: { type: string, format: uuid }
+        meta: { $ref: '#/components/schemas/Meta' }
+    BoqLine:
+      type: object
+      additionalProperties: false
+      required: [item_code, description, discipline, unit, quantity, unit_rate_minor, location]
+      properties:
+        item_code: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._\-/ ]+$' }
+        description: { type: string, minLength: 1, maxLength: 500 }
+        discipline: { type: string, enum: [architectural, structural, mep, low-current, civil] }
+        unit: { type: [string, 'null'], maxLength: 32 }
+        quantity: { type: string, pattern: '^(?!0+(\.0+)?$)\d{1,21}(\.\d{1,9})?$' }
+        unit_rate_minor: { type: integer, minimum: 0, maximum: 9007199254740991 }
+        location: { type: [string, 'null'], maxLength: 255 }
+    SetBoqRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, minItems: 1, maxItems: 2000, items: { $ref: '#/components/schemas/BoqLine' } }
+    SetTermsRequest:
+      type: object
+      additionalProperties: false
+      required: [retention_basis_points, payment_period_days, completion_date]
+      properties:
+        retention_basis_points: { type: integer, minimum: 0, maximum: 2000 }
+        payment_period_days: { type: integer, minimum: 0, maximum: 365 }
+        completion_date: { type: string, format: date }
+    SignRequest:
+      type: object
+      additionalProperties: false
+      required: [content_digest]
+      properties:
+        content_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+    SignedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id, state, outcome, signed_roles, missing_roles]
+          properties:
+            contract_id: { type: string, format: uuid }
+            state: { type: string, enum: [Draft, Active] }
+            outcome: { type: string, enum: [pending, activated, unchanged] }
+            signed_roles: { type: array, items: { type: string, enum: [owner-ceo, contractor-director] } }
+            missing_roles: { type: array, items: { type: string, enum: [owner-ceo, contractor-director] } }
+        meta: { $ref: '#/components/schemas/Meta' }
+    HandoverSignRequest:
+      type: object
+      additionalProperties: false
+      required: [expected_handover_version]
+      properties:
+        expected_handover_version: { type: integer, minimum: 1 }
+    HandoverSignedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [result_id, event_id, ref, state, missing_roles, site_activation, programme_status]
+          properties:
+            result_id: { type: string, format: uuid }
+            event_id: { type: string, format: uuid }
+            ref: { type: object, additionalProperties: true }
+            state: { type: string, enum: [pending, active] }
+            missing_roles: { type: array, items: { type: string } }
+            site_activation: { type: string, enum: [Locked, Available] }
+            programme_status: { type: string }
+        meta: { type: object, additionalProperties: true }
+    MoneyPreviewEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [claim_id, currency, retention_basis_points, gross_minor, retention_minor, net_minor, complete, lines]
+          properties:
+            claim_id: { type: string, format: uuid }
+            currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+            retention_basis_points: { type: integer, minimum: 0 }
+            gross_minor: { type: integer, minimum: 0 }
+            retention_minor: { type: integer, minimum: 0 }
+            net_minor: { type: integer }
+            complete: { type: boolean }
+            lines:
+              type: array
+              items:
+                type: object
+                required: [work_item_id, quantity, unit_rate_minor, amount_minor]
+                properties:
+                  work_item_id: { type: string, format: uuid }
+                  quantity: { type: string }
+                  unit_rate_minor: { type: [integer, 'null'] }
+                  amount_minor: { type: [integer, 'null'] }
+        meta: { $ref: '#/components/schemas/Meta' }
+    DraftWorkspaceEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id, tender_id, project_id, state, business_version, awarded_company_id, awarded_company_label, currency, retention_basis_points, payment_period_days, completion_date, items, totals, content_digest, signing_blockers, signatures, viewer]
+          properties:
+            contract_id: { type: string, format: uuid }
+            tender_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            state: { type: string, enum: [Draft, Active] }
+            business_version: { type: integer, minimum: 1 }
+            awarded_company_id: { type: string, format: uuid }
+            awarded_company_label: { type: string }
+            currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+            retention_basis_points: { type: integer, minimum: 0 }
+            payment_period_days: { type: [integer, 'null'], minimum: 0 }
+            completion_date: { type: [string, 'null'], format: date }
+            items:
+              type: array
+              items:
+                type: object
+                required: [item_code, description, discipline, unit, quantity, unit_rate_minor, line_amount_minor, location]
+                properties:
+                  item_code: { type: string }
+                  description: { type: string }
+                  discipline: { type: string }
+                  unit: { type: [string, 'null'] }
+                  quantity: { type: string }
+                  unit_rate_minor: { type: [integer, 'null'] }
+                  line_amount_minor: { type: [integer, 'null'] }
+                  location: { type: [string, 'null'] }
+            totals:
+              type: object
+              required: [contract_value_minor, retention_minor, line_count]
+              properties:
+                contract_value_minor: { type: integer, minimum: 0 }
+                retention_minor: { type: integer, minimum: 0 }
+                line_count: { type: integer, minimum: 0 }
+            content_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+            signing_blockers:
+              type: array
+              items: { type: string, enum: [boq-empty, boq-line-missing-rate, commercial-terms-missing, inspection-sla-not-configured] }
+            signatures:
+              type: array
+              items:
+                type: object
+                required: [role, account_id, matches_current_content, confirmed_at]
+                properties:
+                  role: { type: string, enum: [owner-ceo, contractor-director] }
+                  account_id: { type: string, format: uuid }
+                  matches_current_content: { type: boolean }
+                  confirmed_at: { type: string, format: date-time }
+            viewer:
+              type: object
+              required: [account_id, role, can_edit, can_edit_terms, can_configure_sla, sla_configured]
+              properties:
+                account_id: { type: string, format: uuid }
+                role: { type: string }
+                can_edit: { type: boolean }
+                can_edit_terms: { type: boolean }
+                can_configure_sla: { type: boolean }
+                sla_configured: { type: boolean }
+        meta: { $ref: '#/components/schemas/Meta' }

@@ -6,6 +6,8 @@ use App\Modules\CompanySubscriptions\Http\Controllers\ReadCompanySubscriptionCon
 use App\Modules\CompanySubscriptions\Http\Middleware\RequireCompanyMutationEntitlement;
 use App\Modules\Contracts\Http\Controllers\ConfigureDraftContractSiteInspectionSlaController;
 use App\Modules\Contracts\Http\Controllers\ContractCompletionController;
+use App\Modules\Contracts\Http\Controllers\ContractDraftController;
+use App\Modules\Contracts\Http\Controllers\ContractSigningController;
 use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractCompletionEvidenceController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractProgrammeSourceController;
@@ -121,6 +123,7 @@ use App\Modules\Payments\Http\Controllers\ListVariationOrdersController;
 use App\Modules\Payments\Http\Controllers\ReadContractorIpcClaimHistoryController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimDraftsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
+use App\Modules\Payments\Http\Controllers\ReadIpcMoneyPreviewController;
 use App\Modules\Payments\Http\Controllers\ReadIpcPaymentPositionController;
 use App\Modules\Payments\Http\Controllers\RecordIpcPaymentInstallmentController;
 use App\Modules\Payments\Http\Controllers\RecordIpcQuantityDisputeController;
@@ -322,6 +325,18 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.letter-of-award.issue');
         Route::post('tenders/{tenderId}/letter-of-award/commands:respond', [TenderOpeningAwardController::class, 'respond'])
             ->whereUuid('tenderId')->name('tender.letter-of-award.respond');
+        Route::post('tenders/{tenderId}/contract-draft', [ContractDraftController::class, 'create'])
+            ->whereUuid('tenderId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.create');
+        Route::get('contracts/{contractId}/draft', [ContractDraftController::class, 'show'])
+            ->whereUuid('contractId')->name('contracts.draft.show');
+        Route::put('contracts/{contractId}/draft/boq', [ContractDraftController::class, 'setBoq'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.boq.set');
+        Route::put('contracts/{contractId}/draft/commercial-terms', [ContractDraftController::class, 'setTerms'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.terms.set');
+        Route::post('contracts/{contractId}/signatures', ContractSigningController::class)
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.signatures.record');
+        Route::get('contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview', ReadIpcMoneyPreviewController::class)
+            ->whereUuid('contractId')->whereUuid('claimId')->name('payments.ipc-money-preview');
         Route::get('consultant-companies', ConsultantCompaniesController::class)->name('identity-access.consultant-companies.index');
         Route::get('projects/{projectId}/design-appointments', [DesignConsultantAppointmentsController::class, 'index'])
             ->whereUuid('projectId')->name('design.appointments.index');

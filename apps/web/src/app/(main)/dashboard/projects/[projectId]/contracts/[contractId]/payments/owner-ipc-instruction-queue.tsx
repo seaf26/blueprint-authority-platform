@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import { OwnerIpcMoneyPreview } from "./owner-ipc-money-preview";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -297,6 +299,17 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
                 </li>
               ))}
             </ul>
+            <OwnerIpcMoneyPreview
+              contractId={contractId}
+              claimId={item.claimId}
+              locale={locale}
+              disabled={busy !== null}
+              onUse={(amountMinor, currency) => {
+                markDirty(`${item.claimId}:payable`);
+                setPayableAmounts((current) => ({ ...current, [item.claimId]: String(amountMinor) }));
+                setPayableCurrencies((current) => ({ ...current, [item.claimId]: currency }));
+              }}
+            />
             <div className="grid max-w-3xl gap-3 rounded-md border p-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`owner-payable-${item.claimId}`}>{copy.payableAmountMinor}</Label>

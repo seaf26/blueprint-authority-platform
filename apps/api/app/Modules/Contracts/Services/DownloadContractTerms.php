@@ -48,7 +48,8 @@ final readonly class DownloadContractTerms
             ->where('scope_contract_id', $contractId)
             ->where('owning_record_type', 'contract-terms')
             ->where('owning_record_id', $contractId)
-            ->where('owning_business_version', $read['business_version'])
+            // The contract pins this exact file version; later business versions (for example the inspection SLA step) keep it.
+            ->where('owning_business_version', '<=', $read['business_version'])
             ->where('lifecycle', 'original')
             ->whereNull('replaces_file_version_id')
             ->first(['uploader_company_id']);

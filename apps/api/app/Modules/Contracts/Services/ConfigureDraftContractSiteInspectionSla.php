@@ -41,7 +41,7 @@ final readonly class ConfigureDraftContractSiteInspectionSla
             }
             $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest(
                 $actor->id, 'contract.site-inspection-sla.configure', ScopedGrantScope::contract($contract->project_id, $contractId),
-                AppointmentRequirement::None, now(), ['owner-administrator'], phase: 'Contracts', recordState: $contract->state,
+                AppointmentRequirement::None, now(), ['owner-administrator', 'owner-procurement-manager'], phase: 'Contracts', recordState: $contract->state,
             ));
             if ($roles === []) {
                 return ['status' => 'denied'];
@@ -84,7 +84,7 @@ final readonly class ConfigureDraftContractSiteInspectionSla
                 DB::table('contract_work_items')->insert([
                     'id' => (string) Str::uuid(), 'project_id' => $item->project_id, 'contract_id' => $contractId, 'contract_business_version' => $newBusinessVersion,
                     'source_file_version_id' => $item->source_file_version_id, 'source_locator' => $item->source_locator, 'item_code' => $item->item_code,
-                    'description' => $item->description, 'discipline' => $item->discipline, 'unit' => $item->unit, 'contracted_quantity' => $item->contracted_quantity,
+                    'description' => $item->description, 'discipline' => $item->discipline, 'unit' => $item->unit, 'contracted_quantity' => $item->contracted_quantity, 'unit_rate_minor' => $item->unit_rate_minor ?? null,
                     'location' => $item->location, 'inspection_class' => $classes[$item->id], 'record_version' => 1, 'created_at' => $now, 'updated_at' => $now,
                 ]);
             }

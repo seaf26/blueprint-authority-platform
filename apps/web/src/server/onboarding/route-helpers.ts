@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { readCookie, requestHasTrustedOrigin, requestHasValidCsrf, SESSION_COOKIE } from "@/server/auth/bff";
-import { type OnboardingResult, onboardingPublicRequest, onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { type OnboardingResult, onboardingPublicRequest, onboardingSessionMultipart, onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -48,7 +48,7 @@ async function readBody(request: Request, spec: FieldSpec): Promise<Record<strin
 }
 
 /** A signed-in command: same-origin, CSRF token, session cookie, exact body. */
-export async function sessionCommand(request: Request, path: string, spec: FieldSpec = {}): Promise<NextResponse> {
+export async function sessionCommand(request: Request, path: string, spec: FieldSpec = {}, method: "POST" | "PUT" = "POST"): Promise<NextResponse> {
   if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
   const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
   if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
@@ -59,7 +59,7 @@ export async function sessionCommand(request: Request, path: string, spec: Field
     if (parsed instanceof NextResponse) return parsed;
     body = parsed;
   }
-  return respond(await onboardingSessionRequest(handle, "POST", path, body));
+  return respond(await onboardingSessionRequest(handle, method, path, body));
 }
 
 /** A signed-in read. */
@@ -75,4 +75,36 @@ export async function publicCommand(request: Request, path: string, spec: FieldS
   const parsed = await readBody(request, spec);
   if (parsed instanceof NextResponse) return parsed;
   return respond(await onboardingPublicRequest(path, parsed));
+}
+
+/** A signed-in multipart command: a bounded document plus exact text fields. */
+export async function sessionMultipartCommand(
+  request: Request,
+  path: string,
+  fileField: string,
+  maxBytes: number,
+  fields: Record<string, (value: string) => boolean>,
+): Promise<NextResponse> {
+  if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
+  const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data")) return NextResponse.json({ status: "invalid" }, { status: 415 });
+  let incoming: FormData;
+  try {
+    incoming = await request.formData();
+  } catch {
+    return NextResponse.json({ status: "invalid" }, { status: 422 });
+  }
+  const allowed = new Set([fileField, ...Object.keys(fields)]);
+  for (const key of incoming.keys()) if (!allowed.has(key)) return NextResponse.json({ status: "invalid" }, { status: 422 });
+  const file = incoming.get(fileField);
+  if (!(file instanceof File) || file.size === 0 || file.size > maxBytes) return NextResponse.json({ status: "invalid" }, { status: 422 });
+  const outgoing = new FormData();
+  outgoing.set(fileField, file, file.name);
+  for (const [name, check] of Object.entries(fields)) {
+    const value = incoming.get(name);
+    if (typeof value !== "string" || !check(value)) return NextResponse.json({ status: "invalid" }, { status: 422 });
+    outgoing.set(name, value);
+  }
+  return respond(await onboardingSessionMultipart(handle, path, outgoing));
 }

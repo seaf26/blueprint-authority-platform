@@ -1,5 +1,6 @@
 "use client";
 
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
@@ -219,6 +220,42 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     }
   }
 
+  const signCommandId = useRef("");
+  const [signPending, setSignPending] = useState(false);
+  const [signMessage, setSignMessage] = useState("");
+  const signCopy = onboardingMessages[locale].handoverSign;
+
+  async function signHandover() {
+    if (!handover || !signerRole || signPending) return;
+    const csrf = csrfToken();
+    if (!csrf) {
+      setSignMessage(copy.refreshSession);
+      return;
+    }
+    signCommandId.current ||= crypto.randomUUID();
+    setSignPending(true);
+    setSignMessage("");
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-handovers/${encodeURIComponent(handover.id)}/sign`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ commandId: signCommandId.current, expectedHandoverVersion: handover.businessVersion }),
+      });
+      const body = await response.json().catch(() => null);
+      if (response.ok && body?.status === "signed") {
+        setSignMessage(signCopy.success);
+        router.refresh();
+      } else if (response.status === 403) setSignMessage(signCopy.denied);
+      else if (response.status === 409) setSignMessage(signCopy.conflict);
+      else setSignMessage(signCopy.failed);
+    } catch {
+      setSignMessage(signCopy.failed);
+    } finally {
+      setSignPending(false);
+    }
+  }
+
   async function revise(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!handover || signerRole !== "execution-resident-engineer") return;
@@ -292,9 +329,19 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm" role="status">{copy.signAttachmentRequired}</p>;
   } else {
     signoffContent = (
-      <p className="text-muted-foreground border-t pt-4 text-sm" role="status">
-        {copy.signUnavailable}
-      </p>
+      <div className="grid gap-3 border-t pt-4 text-sm">
+        <p className="text-muted-foreground">{signCopy.description}</p>
+        {signMessage ? (
+          <p role="status" aria-live="polite">
+            {signMessage}
+          </p>
+        ) : null}
+        <div>
+          <Button type="button" disabled={signPending} onClick={signHandover}>
+            {signPending ? signCopy.pending : signCopy.button}
+          </Button>
+        </div>
+      </div>
     );
   }
 

@@ -38,7 +38,7 @@ test("signed-in onboarding commands require same origin, the CSRF token and a se
   const sessionCommand = helpers.slice(helpers.indexOf("export async function sessionCommand"), helpers.indexOf("export async function sessionRead"));
   assert.match(sessionCommand, /requestHasTrustedOrigin\(request\) \|\| !requestHasValidCsrf\(request\)/);
   assert.match(sessionCommand, /SESSION_COOKIE/);
-  const publicCommand = helpers.slice(helpers.indexOf("export async function publicCommand"));
+  const publicCommand = helpers.slice(helpers.indexOf("export async function publicCommand"), helpers.indexOf("/** A signed-in multipart command"));
   assert.match(publicCommand, /requestHasTrustedOrigin\(request\)/);
   assert.doesNotMatch(publicCommand, /SESSION_COOKIE/);
   // Bodies are exact: unknown keys and missing required keys are rejected before the API is called.
@@ -72,6 +72,12 @@ test("every onboarding route maps to exactly the documented API operation", asyn
     ["app/api/tenders/[tenderId]/opening-session/minutes/[minutesId]/confirm/route.ts", ["commands:confirm"]],
     ["app/api/tenders/[tenderId]/letter-of-award/route.ts", ["/letter-of-award", "bid_id", "reason"]],
     ["app/api/tenders/[tenderId]/letter-of-award/respond/route.ts", ["commands:respond", "accept", "decline"]],
+    ["app/api/tenders/[tenderId]/contract-draft/route.ts", ["sessionMultipartCommand", "terms_file", "retention_basis_points"]],
+    ["app/api/contracts/[contractId]/draft/route.ts", ["/draft"]],
+    ["app/api/contracts/[contractId]/draft/boq/route.ts", ["unit_rate_minor", '"PUT"']],
+    ["app/api/contracts/[contractId]/draft/commercial-terms/route.ts", ["commercial-terms", '"PUT"']],
+    ["app/api/contracts/[contractId]/signatures/route.ts", ["content_digest", "/signatures"]],
+    ["app/api/contracts/[contractId]/payment-ipc-claims/[claimId]/money-preview/route.ts", ["money-preview"]],
     ["app/api/onboarding/[step]/route.ts", ["/api/v1/invitations/accept", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"]],
   ];
   for (const [path, fragments] of expectations) {
