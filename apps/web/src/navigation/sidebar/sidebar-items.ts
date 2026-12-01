@@ -1,4 +1,4 @@
-import { ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon, Settings, ShieldCheck } from "lucide-react";
+import { Building2, ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon, Settings, ShieldCheck, Users } from "lucide-react";
 
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
@@ -144,7 +144,21 @@ export const sidebarItems: NavGroup[] = [
         title: "Access administration",
         url: "/dashboard/access",
         icon: ShieldCheck,
-        visibleForCompanyTypes: ["Owner"],
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+      },
+      {
+        id: "company-members",
+        title: "Company members",
+        url: "/dashboard/company/members",
+        icon: Users,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+      },
+      {
+        id: "platform-companies",
+        title: "Customer companies",
+        url: "/dashboard/platform/companies",
+        icon: Building2,
+        visibleForCompanyTypes: ["Platform"],
       },
     ],
   },
@@ -190,6 +204,8 @@ export function sidebarItemsFor(
     "tender-technical-reviews": messages.technicalReview,
     "tender-openings": messages.openings,
     "access-administration": messages.accessAdministration,
+    "company-members": messages.companyMembers,
+    "platform-companies": messages.platformCompanies,
     "account-settings": messages.accountSettings,
     billing: messages.billing,
   };

@@ -15,9 +15,10 @@ const locale = readFileSync(new URL("../src/lib/i18n/dashboard-locale.ts", impor
 const apiReader = readFileSync(new URL("../../api/app/Modules/IdentityAccess/Services/ReadManageableScopedAccessGrants.php", import.meta.url), "utf8");
 const apiController = readFileSync(new URL("../../api/app/Modules/IdentityAccess/Http/Controllers/ReadManageableScopedAccessGrantsController.php", import.meta.url), "utf8");
 
-test("Owner access grant UI submits exact manual scope and delegates authorization to the API", () => {
-  assert.match(page, /companyTypes\.includes\("Owner"\)/);
-  assert.match(sidebar, /visibleForCompanyTypes: \["Owner"\]/);
+test("Access grant UI submits exact manual scope and delegates authorization to the API", () => {
+  // Company administrators of any customer company type may use it (owner decision 2026-12-01); the API decides.
+  assert.match(page, /\["Owner", "Consultant", "Contractor"\]\.includes\(type\)/);
+  assert.match(sidebar, /url: "\/dashboard\/access"[\s\S]*?visibleForCompanyTypes: \["Owner", "Consultant", "Contractor"\]/);
   assert.match(route, /requestHasTrustedOrigin/);
   assert.match(route, /requestHasValidCsrf/);
   assert.match(route, /expectedScopeKeys/);

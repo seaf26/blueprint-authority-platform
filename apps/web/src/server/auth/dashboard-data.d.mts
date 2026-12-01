@@ -6038,3 +6038,20 @@ export function submitVariationOrderCommand(
   | { status: "committed" | "replayed"; data: { outcome: "committed" | "historical-result"; state: string; reference: { recordType: "variation-order" | "variation-order-decision"; recordId: string; businessVersion: number }; eventId: string } }
   | { status: "invalid" | "unauthenticated" | "denied" | "inaccessible" | "conflict" | "unavailable" }
 >;
+
+export type SessionRequestResult =
+  | { status: "unauthenticated" }
+  | { status: "unavailable" }
+  | { status: "response"; response: Response };
+
+export function requestWithCurrentSession(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<object | null>;
+    rotateSession: (handle: string, expected: string, tokens: never) => Promise<boolean>;
+    now?: () => number;
+  },
+  request: (accessToken: string) => Promise<Response>,
+): Promise<SessionRequestResult>;
+

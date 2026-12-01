@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { previewLoginRoles } from "@/server/auth/preview-login.mjs";
 
 import { LoginForm } from "../../_components/login-form";
@@ -38,6 +39,11 @@ export default async function LoginV2() {
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       <LoginForm copy={copy} />
+      <p className="-mt-4 text-center text-sm">
+        <a href="/auth/v2/forgot-password" className="underline underline-offset-4">
+          {onboardingMessages[locale].publicPages.forgotLink}
+        </a>
+      </p>
       <PreviewLoginButtons copy={dashboardMessages[locale].localPreviewLogin} roles={previewRoles} />
     </main>
   );

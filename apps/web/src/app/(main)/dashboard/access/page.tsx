@@ -25,7 +25,7 @@ export default async function AccessAdministrationPage() {
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (result.status === "unsupported") redirect("/unauthorized");
 
-  if (result.status === "unavailable" || !result.customer.companyTypes.includes("Owner")) {
+  if (result.status === "unavailable" || !result.customer.companyTypes.some((type) => ["Owner", "Consultant", "Contractor"].includes(type))) {
     return (
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
         <header className="space-y-2">

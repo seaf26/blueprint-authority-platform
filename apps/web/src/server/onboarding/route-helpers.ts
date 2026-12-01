@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+
+import { readCookie, requestHasTrustedOrigin, requestHasValidCsrf, SESSION_COOKIE } from "@/server/auth/bff";
+import { type OnboardingResult, onboardingPublicRequest, onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const isText = (max: number) => (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
+export const isEmail = (value: unknown) => typeof value === "string" && value.length <= 255 && EMAIL.test(value);
+export const isUuid = (value: unknown) => typeof value === "string" && UUID.test(value);
+export const isOneOf = (allowed: readonly string[]) => (value: unknown) => typeof value === "string" && allowed.includes(value);
+export const isListOf = (item: (value: unknown) => boolean, min: number, max: number) => (value: unknown) =>
+  Array.isArray(value) && value.length >= min && value.length <= max && value.every(item);
+
+/** Allowed body fields: each must pass its check; fields marked optional may be omitted. */
+export type FieldSpec = Record<string, { check: (value: unknown) => boolean; optional?: boolean }>;
+
+function respond(result: OnboardingResult): NextResponse {
+  const headers = { "Cache-Control": "private, no-store" };
+  if (result.status === "ok") return NextResponse.json({ status: "ok", data: result.data }, { status: result.httpStatus, headers });
+  if (result.status === "failed") return NextResponse.json({ status: "failed", code: result.code }, { status: result.httpStatus, headers });
+  return NextResponse.json({ status: result.status }, { status: result.httpStatus, headers });
+}
+
+async function readBody(request: Request, spec: FieldSpec): Promise<Record<string, unknown> | NextResponse> {
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return NextResponse.json({ status: "invalid" }, { status: 415 });
+  }
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ status: "invalid" }, { status: 422 });
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ status: "invalid" }, { status: 422 });
+  const input = body as Record<string, unknown>;
+  const keys = Object.keys(input);
+  if (keys.some((key) => !Object.hasOwn(spec, key))) return NextResponse.json({ status: "invalid" }, { status: 422 });
+  for (const [key, rule] of Object.entries(spec)) {
+    if (!Object.hasOwn(input, key)) {
+      if (rule.optional) continue;
+      return NextResponse.json({ status: "invalid" }, { status: 422 });
+    }
+    if (!rule.check(input[key])) return NextResponse.json({ status: "invalid" }, { status: 422 });
+  }
+  return input;
+}
+
+/** A signed-in command: same-origin, CSRF token, session cookie, exact body. */
+export async function sessionCommand(request: Request, path: string, spec: FieldSpec = {}): Promise<NextResponse> {
+  if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
+  const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
+  const hasFields = Object.keys(spec).length > 0;
+  let body: Record<string, unknown> | undefined;
+  if (hasFields) {
+    const parsed = await readBody(request, spec);
+    if (parsed instanceof NextResponse) return parsed;
+    body = parsed;
+  }
+  return respond(await onboardingSessionRequest(handle, "POST", path, body));
+}
+
+/** A signed-in read. */
+export async function sessionRead(request: Request, path: string): Promise<NextResponse> {
+  const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
+  return respond(await onboardingSessionRequest(handle, "GET", path));
+}
+
+/** A public, token-proved step: same-origin only (there is no session or CSRF cookie yet). */
+export async function publicCommand(request: Request, path: string, spec: FieldSpec): Promise<NextResponse> {
+  if (!requestHasTrustedOrigin(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
+  const parsed = await readBody(request, spec);
+  if (parsed instanceof NextResponse) return parsed;
+  return respond(await onboardingPublicRequest(path, parsed));
+}

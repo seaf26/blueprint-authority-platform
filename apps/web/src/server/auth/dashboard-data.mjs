@@ -932,7 +932,7 @@ async function decodeCurrentCustomer(response) {
   }
 }
 
-async function requestWithCurrentSession(sessionHandle, dependencies, request) {
+export async function requestWithCurrentSession(sessionHandle, dependencies, request) {
   if (typeof sessionHandle !== "string" || sessionHandle.length === 0) return { status: "unauthenticated" };
 
   const now = dependencies.now ?? Date.now;
