@@ -11,6 +11,7 @@ use App\Modules\Contracts\Http\Controllers\DownloadContractCompletionEvidenceCon
 use App\Modules\Contracts\Http\Controllers\DownloadContractProgrammeSourceController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractSiteHandoverAttachmentController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractTermsController;
+use App\Modules\Contracts\Http\Controllers\ExecutionConsultantAppointmentsController;
 use App\Modules\Contracts\Http\Controllers\ListEligibleContractSiteHandoverSignersController;
 use App\Modules\Contracts\Http\Controllers\ListScopedContractsController;
 use App\Modules\Contracts\Http\Controllers\ListScopedFieldDocumentHistoryController;
@@ -38,6 +39,7 @@ use App\Modules\Design\Http\Controllers\ConfigureDesignProjectTransmittalReviewS
 use App\Modules\Design\Http\Controllers\CreateDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\DecideDesignRevisionAsCeoController;
 use App\Modules\Design\Http\Controllers\DesignConceptHistoryController;
+use App\Modules\Design\Http\Controllers\DesignConsultantAppointmentsController;
 use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
 use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
@@ -79,6 +81,7 @@ use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionContr
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\ChangeCurrentUserPasswordController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyInvitationsController;
+use App\Modules\IdentityAccess\Http\Controllers\ConsultantCompaniesController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
@@ -302,6 +305,19 @@ Route::prefix('v1')->group(function (): void {
         Route::post('platform/companies', [PlatformCompaniesController::class, 'store'])->name('identity-access.platform.companies.store');
         Route::post('platform/companies/{companyId}/subscription:activate', ActivateCompanySubscriptionController::class)
             ->whereUuid('companyId')->name('company-subscriptions.platform.activate');
+        Route::get('consultant-companies', ConsultantCompaniesController::class)->name('identity-access.consultant-companies.index');
+        Route::get('projects/{projectId}/design-appointments', [DesignConsultantAppointmentsController::class, 'index'])
+            ->whereUuid('projectId')->name('design.appointments.index');
+        Route::post('projects/{projectId}/design-appointments', [DesignConsultantAppointmentsController::class, 'store'])
+            ->whereUuid('projectId')->name('design.appointments.store');
+        Route::post('projects/{projectId}/design-appointments/{appointmentId}/commands:end', [DesignConsultantAppointmentsController::class, 'end'])
+            ->whereUuid('projectId')->whereUuid('appointmentId')->name('design.appointments.end');
+        Route::get('contracts/{contractId}/execution-appointments', [ExecutionConsultantAppointmentsController::class, 'index'])
+            ->whereUuid('contractId')->name('contracts.execution-appointments.index');
+        Route::post('contracts/{contractId}/execution-appointments', [ExecutionConsultantAppointmentsController::class, 'store'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.execution-appointments.store');
+        Route::post('contracts/{contractId}/execution-appointments/{appointmentId}/commands:end', [ExecutionConsultantAppointmentsController::class, 'end'])
+            ->whereUuid('contractId')->whereUuid('appointmentId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.execution-appointments.end');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
         Route::get('company/invitations', [CompanyInvitationsController::class, 'index'])->name('identity-access.invitations.index');
         Route::post('company/invitations', [CompanyInvitationsController::class, 'store'])->name('identity-access.invitations.store');

@@ -342,6 +342,16 @@ paths:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1platform~1companies'
   /api/v1/platform/companies/{companyId}/subscription:activate:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1platform~1companies~1{companyId}~1subscription:activate'
+  /api/v1/consultant-companies:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1consultant-companies'
+  /api/v1/projects/{projectId}/design-appointments:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design-appointments'
+  /api/v1/projects/{projectId}/design-appointments/{appointmentId}/commands:end:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design-appointments~1{appointmentId}~1commands:end'
+  /api/v1/contracts/{contractId}/execution-appointments:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1execution-appointments'
+  /api/v1/contracts/{contractId}/execution-appointments/{appointmentId}/commands:end:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1execution-appointments~1{appointmentId}~1commands:end'
   /api/v1/company/members:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1company~1members'
   /api/v1/company/invitations:

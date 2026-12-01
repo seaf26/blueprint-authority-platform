@@ -20,6 +20,10 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth/bff";
 
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+
+import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompany } from "../../_components/consultant-appointments-panel";
 import { WorkspaceHeader } from "../../_components/workspace-header";
 import { ProjectLocaleControl } from "./project-locale-control";
 import { ProjectRegionalSettingsControl } from "./project-regional-settings-control";
@@ -126,6 +130,14 @@ async function ProjectOverviewContent({
         : [],
     ),
   );
+  // The Owner Project Manager also sees the Design Consultant panel; everyone else gets a 403 and no panel.
+  const [designAppointments, consultantCompanies] =
+    result.status === "ready"
+      ? await Promise.all([
+          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`),
+          onboardingSessionRequest(handle, "GET", "/api/v1/consultant-companies"),
+        ])
+      : [null, null];
   if (result.status === "inaccessible") {
     return (
       <Card>
@@ -312,6 +324,13 @@ async function ProjectOverviewContent({
                       {copy.contractProgramme}
                     </Link>
                   </Button>
+                  {contract.state === "Draft" || contract.state === "Active" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/appointments`}>
+                        {onboardingMessages[locale].appointments.execution.open}
+                      </Link>
+                    </Button>
+                  ) : null}
                   {contract.state === "Active" ? (
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/completion`}>
@@ -380,6 +399,17 @@ async function ProjectOverviewContent({
           ) : null}
         </CardContent>
       </Card>
+
+      {designAppointments?.status === "ok" && result.status === "ready" ? (
+        <ConsultantAppointmentsPanel
+          kind="design"
+          targetId={result.project.id}
+          locale={locale}
+          copy={onboardingMessages[locale]}
+          appointments={(designAppointments.data as { items?: AppointmentRow[] } | null)?.items ?? []}
+          companies={consultantCompanies?.status === "ok" ? ((consultantCompanies.data as { items?: ConsultantCompany[] } | null)?.items ?? []) : []}
+        />
+      ) : null}
 
       <p className="text-muted-foreground text-sm">{copy.otherPhases}</p>
     </>

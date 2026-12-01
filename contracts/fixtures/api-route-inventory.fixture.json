@@ -23,6 +23,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/consultant-companies",
+      "name": "identity-access.consultant-companies.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}",
       "name": "contracts.show"
     },
@@ -40,6 +45,11 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration",
       "name": "contracts.site-inspection-sla.configuration"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/execution-appointments",
+      "name": "contracts.execution-appointments.index"
     },
     {
       "method": "GET",
@@ -405,6 +415,11 @@
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/contracts",
       "name": "contracts.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design-appointments",
+      "name": "design.appointments.index"
     },
     {
       "method": "GET",
@@ -798,6 +813,16 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/execution-appointments",
+      "name": "contracts.execution-appointments.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/execution-appointments/{appointmentId}/commands:end",
+      "name": "contracts.execution-appointments.end"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment",
       "name": "payments.ipc-installments.record-verified-payment"
     },
@@ -1080,6 +1105,16 @@
       "method": "POST",
       "uri": "api/v1/projects",
       "name": "projects.create"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design-appointments",
+      "name": "design.appointments.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design-appointments/{appointmentId}/commands:end",
+      "name": "design.appointments.end"
     },
     {
       "method": "POST",

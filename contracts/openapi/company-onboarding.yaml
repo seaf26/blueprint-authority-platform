@@ -149,6 +149,129 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/consultant-companies:
+    get:
+      operationId: listConsultantCompanies
+      summary: List active Consultant companies an Owner can appoint.
+      description: Requires an account of an Owner company. Only id and name are returned.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Active Consultant companies by name.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ConsultantCompanyListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/design-appointments:
+    get:
+      operationId: listDesignConsultantAppointments
+      summary: List the project's Design Consultant appointments, current and ended.
+      description: Requires current project.design-appointment.manage authority held by the Owner Project Manager of the project's Owner company.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Appointments, newest first.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: appointDesignConsultant
+      summary: Appoint a Consultant company as the project's Design Consultant.
+      description: >-
+        Requires current project.design-appointment.manage authority held by the Owner Project Manager. While the appointment
+        is active, administrators of that company may grant its staff Design roles on the project. Appointing a company that
+        already has a current appointment returns it unchanged (200). valid_until defaults to two years and may not exceed five.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AppointConsultantRequest' } } }
+      responses:
+        '200':
+          description: The company already holds a current appointment.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentEnvelope' } } }
+        '201':
+          description: Appointment created.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/design-appointments/{appointmentId}/commands:end:
+    post:
+      operationId: endDesignConsultantAppointment
+      summary: End a Design Consultant appointment now.
+      description: Ending an already ended appointment returns it unchanged. The effect on the company's staff is immediate.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: appointmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Appointment ended.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/execution-appointments:
+    get:
+      operationId: listExecutionConsultantAppointments
+      summary: List the contract's Execution Consultant appointments, current and ended.
+      description: Requires current contract.execution-appointment.manage authority held by the Owner Project Manager of the contract's Owner company.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Appointments, newest first.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: appointExecutionConsultant
+      summary: Appoint a Consultant company as the contract's Execution Consultant.
+      description: >-
+        Requires current contract.execution-appointment.manage authority held by the Owner Project Manager and a Draft or Active
+        contract. The appointment becomes effective for staffing while the contract is Active. Repeating it for a company with a
+        current appointment returns that appointment (200). valid_until defaults to three years and may not exceed eight.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AppointConsultantRequest' } } }
+      responses:
+        '200':
+          description: The company already holds a current appointment.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentEnvelope' } } }
+        '201':
+          description: Appointment created.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/execution-appointments/{appointmentId}/commands:end:
+    post:
+      operationId: endExecutionConsultantAppointment
+      summary: End an Execution Consultant appointment now.
+      description: Ending an already ended appointment returns it unchanged. The effect on the company's staff is immediate.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: appointmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Appointment ended.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/invitations/accept:
     post:
       operationId: acceptCompanyInvitation
@@ -322,6 +445,56 @@ components:
           required: [items]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Member' } }
+        meta: { $ref: '#/components/schemas/Meta' }
+    ConsultantCompanyListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [company_id, label]
+                properties:
+                  company_id: { type: string, format: uuid }
+                  label: { type: string }
+        meta: { $ref: '#/components/schemas/Meta' }
+    AppointConsultantRequest:
+      type: object
+      additionalProperties: false
+      required: [consultant_company_id]
+      properties:
+        consultant_company_id: { type: string, format: uuid }
+        valid_until: { type: [string, 'null'], format: date-time }
+    Appointment:
+      type: object
+      required: [appointment_id, consultant_company_id, consultant_company_label, status, effective_from, effective_until]
+      properties:
+        appointment_id: { type: string, format: uuid }
+        consultant_company_id: { type: string, format: uuid }
+        consultant_company_label: { type: string }
+        status: { type: string, enum: [active, expired, ended] }
+        effective_from: { type: string, format: date-time }
+        effective_until: { type: string, format: date-time }
+    AppointmentEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Appointment' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    AppointmentListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
         meta: { $ref: '#/components/schemas/Meta' }
     Invitation:
       type: object

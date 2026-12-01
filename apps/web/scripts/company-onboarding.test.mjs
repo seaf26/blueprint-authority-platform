@@ -61,6 +61,11 @@ test("every onboarding route maps to exactly the documented API operation", asyn
     ["app/api/company/members/route.ts", ["/api/v1/company/members"]],
     ["app/api/company/invitations/route.ts", ["/api/v1/company/invitations", "COMPANY_ADMINISTRATOR", "COMPANY_BILLING_ADMINISTRATOR"]],
     ["app/api/company/invitations/[invitationId]/[action]/route.ts", ["commands:${action}", '["resend", "revoke"]']],
+    ["app/api/consultant-companies/route.ts", ["/api/v1/consultant-companies"]],
+    ["app/api/projects/[projectId]/design-appointments/route.ts", ["/design-appointments", "consultant_company_id"]],
+    ["app/api/projects/[projectId]/design-appointments/[appointmentId]/end/route.ts", ["commands:end"]],
+    ["app/api/contracts/[contractId]/execution-appointments/route.ts", ["/execution-appointments", "consultant_company_id"]],
+    ["app/api/contracts/[contractId]/execution-appointments/[appointmentId]/end/route.ts", ["commands:end"]],
     ["app/api/onboarding/[step]/route.ts", ["/api/v1/invitations/accept", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"]],
   ];
   for (const [path, fragments] of expectations) {
