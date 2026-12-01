@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -92,7 +93,7 @@ final readonly class RecordSiteGradeDisputeAction
                 $result = json_decode($priorCommand->result, true, 512, JSON_THROW_ON_ERROR);
                 $savedEvidence = json_decode($priorCommand->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
                 if (($result['result_id'] ?? null) !== $priorCommand->id || ($result['action'] ?? null) !== $action
-                    || ($result['source_ref'] ?? null) !== $source || $savedEvidence !== $evidence) {
+                    || ($result['source_ref'] ?? null) !== $source || ! Json::sameValue($savedEvidence, $evidence)) {
                     return ['status' => 'source-changed'];
                 }
                 $result['outcome'] = 'historical-result';

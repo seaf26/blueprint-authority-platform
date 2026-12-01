@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -106,7 +107,7 @@ final readonly class SubmitSiteContractorDrawingDispute
                     || (int) $dispute->contract_business_version !== $contract->businessVersion
                     || (int) $dispute->review_business_version !== (int) $review->business_version
                     || $dispute->submitted_by_customer_account_id !== $actor->id || $dispute->status !== 'submitted'
-                    || $storedEvidence !== $sourceEvidence || ($result['result_id'] ?? null) !== $dispute->id) {
+                    || ! Json::sameValue($storedEvidence, $sourceEvidence) || ($result['result_id'] ?? null) !== $dispute->id) {
                     return ['status' => 'source-changed'];
                 }
 

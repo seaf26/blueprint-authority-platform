@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -214,7 +215,7 @@ final readonly class SubmitIpcClaim
             if ($linkedDraft === null || $linkedDraft->id !== $input['draft_id'] || $linkedDraft->state !== 'active'
                 || (int) $linkedDraft->business_version !== $input['draft_business_version']
                 || (int) $linkedDraft->contract_business_version !== $contract->businessVersion
-                || $storedDraftLines !== $expectedDraftLines) {
+                || ! Json::sameValue($storedDraftLines, $expectedDraftLines)) {
                 return ['status' => 'source-changed'];
             }
 

@@ -101,8 +101,12 @@ final readonly class DownloadSiteInspectionEvidence
         }
     }
 
-    private function evidenceBusinessVersion(string $refsJson, string $inspectionId, string $fileVersionId): ?int
+    private function evidenceBusinessVersion(?string $refsJson, string $inspectionId, string $fileVersionId): ?int
     {
+        // evidence_refs is nullable: an inspection may have no Contractor-submitted evidence.
+        if ($refsJson === null) {
+            return null;
+        }
         $refs = json_decode($refsJson, true);
         if (! is_array($refs)) {
             return null;

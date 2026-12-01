@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
+use App\Support\Json;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -116,7 +117,7 @@ final readonly class RecordIpcPaymentInstallment
                     } catch (JsonException) {
                         return ['status' => 'retry-conflict'];
                     }
-                    if (! is_array($storedEvidence) || $storedEvidence !== $input['evidence_file_version_ids']
+                    if (! is_array($storedEvidence) || ! Json::sameValue($storedEvidence, $input['evidence_file_version_ids'])
                         || $installment->transfer_reference !== $input['transfer_reference']
                         || $installment->verified_transfer_id !== $input['verified_transfer_id']
                         || (int) $installment->amount_minor !== $input['amount_minor']

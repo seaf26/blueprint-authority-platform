@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
 use App\Modules\Tender\Repositories\Contracts\TenderPrequalificationRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use JsonException;
@@ -96,7 +97,7 @@ final readonly class SubmitTenderPrequalification
                     if ($late === null || $late['id'] !== $result['result_id'] || $late['tender_package_id'] !== $tenderId
                         || $late['registration_id'] !== $context['registration_id'] || $late['company_id'] !== $actor->company_id
                         || $late['attempted_by_customer_account_id'] !== $actor->id || $late['command_id'] !== $commandId
-                        || ! hash_equals($late['command_fingerprint'], $fingerprint) || $lateFileIds !== $canonicalFileIds
+                        || ! hash_equals($late['command_fingerprint'], $fingerprint) || ! Json::sameValue($lateFileIds, $canonicalFileIds)
                         || ! is_string($result['event_id'] ?? null)) {
                         return ['status' => 'retry-conflict'];
                     }

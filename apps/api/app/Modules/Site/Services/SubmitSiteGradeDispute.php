@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -91,7 +92,7 @@ final readonly class SubmitSiteGradeDispute
                     || $dispute->project_id !== $contract->projectId || $dispute->original_decision_id !== $input['original_decision_id']
                     || (int) $dispute->original_decision_business_version !== $input['original_decision_business_version']
                     || $dispute->submitted_by_customer_account_id !== $actor->id || $dispute->status !== 'submitted'
-                    || $storedEvidence !== $sourceEvidence || ($result['result_id'] ?? null) !== $dispute->id
+                    || ! Json::sameValue($storedEvidence, $sourceEvidence) || ($result['result_id'] ?? null) !== $dispute->id
                     || ($result['record_ref']['recordId'] ?? null) !== $dispute->id) {
                     return ['status' => 'source-changed'];
                 }

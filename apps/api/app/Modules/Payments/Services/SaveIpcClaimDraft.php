@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -113,7 +114,7 @@ final readonly class SaveIpcClaimDraft
                     || (int) $version->business_version !== $input['expected_version'] + 1
                     || $version->version_state !== 'active' || $version->recorded_by_customer_account_id !== $current->id
                     || ! is_array($versionLines) || $versionLines !== ($result['lines'] ?? null)
-                    || $versionLines !== $normalizedLines) {
+                    || ! Json::sameValue($versionLines, $normalizedLines)) {
                     return ['status' => 'retry-conflict'];
                 }
 

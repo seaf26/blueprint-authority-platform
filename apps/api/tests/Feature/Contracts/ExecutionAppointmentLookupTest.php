@@ -399,6 +399,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
         self::assertNotContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
 
+        // Only the Resident Engineer who issued the reassignment can replay it.
+        Passport::actingAs($this->residentEngineerUser());
         $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
             'Idempotency-Key' => $commandId,
         ])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
@@ -1522,6 +1524,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $storedDueAt = '2026-10-29 14:45:00';
         $dueRequest = (array) DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
         $dueRequest['id'] = '81000000-0000-0000-0000-000000000082';
+        // Inspection numbers are unique per contract (site_ir_contract_number).
+        $dueRequest['inspection_number'] = (int) DB::table('site_inspection_requests')->where('contract_id', $dueRequest['contract_id'])->max('inspection_number') + 1;
         $dueRequest['submitted_at'] = '2026-10-29 14:30:00';
         $dueRequest['due_at'] = $storedDueAt;
         $dueRequest['created_at'] = '2026-10-29 14:30:00';
@@ -1585,9 +1589,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $consultantPhotoId = '88000000-0000-0000-0000-000000000158';
         $consultantPhoto = UploadedFile::fake()->image('grade-c-consultant-evidence.jpg', 1, 1);
         $consultantPhotoBytes = file_get_contents($consultantPhoto->getRealPath());
-        $this->seedConsultantInspectionPhoto($consultantPhotoId, '89000000-0000-0000-0000-000000000158', inspectionId: $inspectionId);
+        $this->seedConsultantInspectionPhoto($consultantPhotoId, '89000000-0000-0000-0000-000000000158', inspectionId: $inspectionId, checksumSha256: hash('sha256', $consultantPhotoBytes));
         Storage::disk('local')->put('controlled-evidence/originals/consultant-inspection-photo-v1', $consultantPhotoBytes);
-        DB::table('controlled_file_versions')->where('file_version_id', $consultantPhotoId)->update(['checksum_sha256' => hash('sha256', $consultantPhotoBytes)]);
         $gradePayload = $this->gradeCPayload($consultantPhotoId, '89000000-0000-0000-0000-000000000158');
         $gradePayload['target']['recordId'] = $inspectionId;
         $this->postJson('/api/v1/site/inspection-requests/'.$inspectionId.'/grades', $gradePayload, $this->gradeCHeaders('site-ir-download-grade-c-01'))->assertCreated();
@@ -2725,19 +2728,16 @@ final class ExecutionAppointmentLookupTest extends TestCase
     public function test_appointed_consultant_records_grade_d_with_one_linked_ncr_and_exact_consultant_evidence(): void
     {
         Storage::fake('local');
-        $this->seedClaimableSiteInspection();
+        $this->seedClaimableSiteInspection(handoverCreatedBy: '65000000-0000-0000-0000-000000000008');
         $this->residentEngineerUser();
-        DB::table('contract_site_handover_revisions')->where('id', '83000000-0000-0000-0000-000000000002')
-            ->update(['created_by_customer_account_id' => '65000000-0000-0000-0000-000000000008']);
         $this->claimSeededInspection();
         $this->grantGradeDAuthority();
         $this->grantGradeDNoticeReadAuthority('65000000-0000-0000-0000-000000000008');
         $consultantPhotoId = '88000000-0000-0000-0000-000000000060';
         $consultantPhoto = UploadedFile::fake()->image('grade-d-consultant-evidence.jpg', 1, 1);
         $consultantPhotoBytes = file_get_contents($consultantPhoto->getRealPath());
-        $this->seedConsultantInspectionPhoto($consultantPhotoId, '89000000-0000-0000-0000-000000000060');
+        $this->seedConsultantInspectionPhoto($consultantPhotoId, '89000000-0000-0000-0000-000000000060', checksumSha256: hash('sha256', $consultantPhotoBytes));
         Storage::disk('local')->put('controlled-evidence/originals/consultant-inspection-photo-v1', $consultantPhotoBytes);
-        DB::table('controlled_file_versions')->where('file_version_id', $consultantPhotoId)->update(['checksum_sha256' => hash('sha256', $consultantPhotoBytes)]);
 
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
@@ -2833,10 +2833,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
     public function test_grade_d_notice_materialization_rechecks_revocation_and_deduplicates_each_recipient(): void
     {
-        $this->seedClaimableSiteInspection();
+        $this->seedClaimableSiteInspection(handoverCreatedBy: '65000000-0000-0000-0000-000000000008');
         $this->residentEngineerUser();
-        DB::table('contract_site_handover_revisions')->where('id', '83000000-0000-0000-0000-000000000002')
-            ->update(['created_by_customer_account_id' => '65000000-0000-0000-0000-000000000008']);
         $this->claimSeededInspection();
         $this->grantGradeDAuthority();
         $this->grantGradeDNoticeReadAuthority('65000000-0000-0000-0000-000000000008');
@@ -3026,10 +3024,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
     public function test_grade_d_notice_is_suppressed_after_closure_and_hidden_from_an_existing_inbox(): void
     {
-        $this->seedClaimableSiteInspection();
+        $this->seedClaimableSiteInspection(handoverCreatedBy: '65000000-0000-0000-0000-000000000008');
         $residentEngineer = $this->residentEngineerUser();
-        DB::table('contract_site_handover_revisions')->where('id', '83000000-0000-0000-0000-000000000002')
-            ->update(['created_by_customer_account_id' => '65000000-0000-0000-0000-000000000008']);
         $this->claimSeededInspection();
         $this->grantGradeDAuthority();
         $this->grantGradeDNoticeReadAuthority('65000000-0000-0000-0000-000000000008');
@@ -5724,6 +5720,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('error.code', 'VERSION_CONFLICT');
         DB::table('contract_work_items')->where('id', '85000000-0000-0000-0000-000000000001')->update(['source_file_version_id' => '79000000-0000-0000-0000-000000000001']);
 
+        $foreignPayload = [...$this->submissionPayload($inspectionId), 'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000002']];
+        $this->postJson('/api/v1/site/inspection-requests', $foreignPayload, $this->submissionHeaders('submit-foreign-evidence-01'))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
         DB::table('design_drawing_revisions')->insert([
             'id' => '87000000-0000-0000-0000-000000000017', 'project_id' => self::PROJECT_ID, 'drawing_id' => '87000000-0000-0000-0000-000000000001',
             'discipline' => 'Structural', 'revision_code' => 'B', 'revision_code_normalized' => 'B', 'file_version_id' => '88000000-0000-0000-0000-000000000003',
@@ -5734,12 +5735,6 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'recorded_at' => '2026-10-26 10:40:00', 'created_at' => '2026-10-26 10:40:00', 'updated_at' => '2026-10-26 10:40:00',
         ]);
         $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayload($inspectionId), $this->submissionHeaders('submit-design-01'))
-            ->assertStatus(409)
-            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
-        DB::table('design_drawing_revisions')->where('id', '87000000-0000-0000-0000-000000000017')->delete();
-
-        $foreignPayload = [...$this->submissionPayload($inspectionId), 'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000002']];
-        $this->postJson('/api/v1/site/inspection-requests', $foreignPayload, $this->submissionHeaders('submit-foreign-evidence-01'))
             ->assertStatus(409)
             ->assertJsonPath('error.code', 'VERSION_CONFLICT');
     }
@@ -7335,6 +7330,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ?string $contractedQuantity = null,
         ?array $evidenceRefs = null,
         ?string $dueAt = '2026-10-27 10:30:00',
+        string $handoverCreatedBy = self::CONSULTANT_ACCOUNT_ID,
     ): void {
         $ownerAccountId = '65000000-0000-0000-0000-000000000004';
         $contractorAccountId = '65000000-0000-0000-0000-000000000005';
@@ -7343,12 +7339,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $handoverId = '83000000-0000-0000-0000-000000000001';
         $handoverRevisionId = '83000000-0000-0000-0000-000000000002';
+        if ($handoverCreatedBy !== self::CONSULTANT_ACCOUNT_ID) {
+            CustomerAccount::query()->firstOrCreate(['id' => $handoverCreatedBy], ['company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic handover creator', 'status' => 'active', 'record_version' => 1]);
+        }
         DB::table('contract_site_handover_revisions')->insert([
             'id' => $handoverRevisionId, 'handover_id' => $handoverId, 'contract_id' => self::CONTRACT_ID, 'project_id' => self::PROJECT_ID,
             'business_version' => 1, 'contract_business_version' => 1, 'inspection_date' => '2026-10-26', 'effective_date' => '2026-10-26',
             'site_conditions' => 'Ready', 'constraints' => 'None', 'observations' => 'Handover complete',
             'designated_owner_project_manager_id' => $ownerAccountId, 'designated_contractor_site_manager_id' => $contractorAccountId,
-            'created_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'command_id' => 'handover-create-test-1', 'command_fingerprint' => str_repeat('a', 64),
+            'created_by_customer_account_id' => $handoverCreatedBy, 'command_id' => 'handover-create-test-1', 'command_fingerprint' => str_repeat('a', 64),
             'created_at' => '2026-10-26 10:00:00',
         ]);
         foreach ([
@@ -7498,8 +7497,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         }
 
         $user = User::factory()->create();
-        CustomerAccount::query()->create([
-            'id' => $accountId,
+        CustomerAccount::query()->firstOrCreate(['id' => $accountId], [
             'company_id' => self::CONSULTANT_COMPANY_ID,
             'label' => 'Synthetic Resident Engineer',
             'status' => 'active',
@@ -7687,7 +7685,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->value('id');
     }
 
-    private function seedConsultantInspectionPhoto(string $fileVersionId, string $evidenceId, string $mediaType = 'image/jpeg', string $inspectionId = '81000000-0000-0000-0000-000000000001', int $businessVersion = 2): void
+    private function seedConsultantInspectionPhoto(string $fileVersionId, string $evidenceId, string $mediaType = 'image/jpeg', string $inspectionId = '81000000-0000-0000-0000-000000000001', int $businessVersion = 2, ?string $checksumSha256 = null): void
     {
         DB::table('controlled_file_versions')->insert([
             'id' => $evidenceId,
@@ -7699,7 +7697,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
             'server_recorded_at' => '2026-10-26 10:31:00',
             'object_version_id' => 'consultant-inspection-photo-v1',
-            'checksum_sha256' => str_repeat('c', 64),
+            'checksum_sha256' => $checksumSha256 ?? str_repeat('c', 64),
             'project_id' => self::PROJECT_ID,
             'scope_company_id' => self::CONSULTANT_COMPANY_ID,
             'scope_contract_id' => self::CONTRACT_ID,

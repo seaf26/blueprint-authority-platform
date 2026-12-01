@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Events\SiteCommittedEventEnvelope;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -76,7 +77,7 @@ final readonly class VerifySiteSystemOutage
                     || ! Carbon::parse($outage->started_at)->equalTo(Carbon::parse($input['started_at']))
                     || ! Carbon::parse($outage->ended_at)->equalTo(Carbon::parse($input['ended_at']))
                     || $evidence === null || ! $this->isExactEvidence($evidence, $contract, $input)
-                    || json_decode((string) $outage->evidence_ref, true) !== $evidence->evidenceRef) {
+                    || ! Json::sameValue(json_decode((string) $outage->evidence_ref, true), $evidence->evidenceRef)) {
                     return ['status' => 'retry-conflict'];
                 }
 

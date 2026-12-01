@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -72,7 +73,7 @@ final readonly class RaiseManualSiteNcr
                     || ! Carbon::parse($ncr->deadline_at)->equalTo(Carbon::parse($input['deadline'])->utc())
                     || $ncr->origin !== 'manual' || $ncr->issued_by_customer_account_id !== $actor->id
                     || $ncr->issuer_company_id !== $actor->company_id || $evidence === null
-                    || json_decode((string) $ncr->evidence_refs, true) !== $evidence) {
+                    || ! Json::sameValue(json_decode((string) $ncr->evidence_refs, true), $evidence)) {
                     return ['status' => 'retry-conflict'];
                 }
 

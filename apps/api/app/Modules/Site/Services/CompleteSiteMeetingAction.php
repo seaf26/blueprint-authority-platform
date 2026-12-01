@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Events\SiteCommittedEventEnvelope;
 use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -89,7 +90,7 @@ final readonly class CompleteSiteMeetingAction
                 $completedEvidence = json_decode($action->completion_evidence_file_version_ids ?? '[]', true, 512, JSON_THROW_ON_ERROR);
                 $result = $this->historicalResult($prior->result);
                 if ($action->completed_by_customer_account_id !== $account->id || $action->completed_by_company_id !== $account->company_id
-                    || $action->completed_at === null || $completedEvidence !== $input['evidence_file_version_ids']
+                    || $action->completed_at === null || ! Json::sameValue($completedEvidence, $input['evidence_file_version_ids'])
                     || ($result['ref']['recordId'] ?? null) !== $action->id || ($result['ref']['businessVersion'] ?? null) !== (int) $action->business_version
                     || ($result['completionEvidenceFileVersionIds'] ?? null) !== $input['evidence_file_version_ids']) {
                     return ['status' => 'source-changed'];

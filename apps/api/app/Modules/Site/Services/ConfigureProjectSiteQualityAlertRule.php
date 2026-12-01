@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Projects\Models\Project;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -154,7 +155,7 @@ final readonly class ConfigureProjectSiteQualityAlertRule
                     return null;
                 }
             }
-            if ($storedLabels !== $labels
+            if (! Json::sameValue($storedLabels, $labels)
                 || ($version->alert_above_count === null ? null : (int) $version->alert_above_count) !== $alertAboveCount) {
                 return null;
             }

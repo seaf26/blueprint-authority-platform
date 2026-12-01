@@ -45,13 +45,13 @@ final readonly class ReassignSiteInspection
     {
         $actor = $this->authority->customerAccountFor($user);
         if ($actor === null) {
-            return ['status' => 'inaccessible'];
+            return ['status' => 'denied'];
         }
 
         return DB::transaction(function () use ($user, $actor, $contractId, $input): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
-                return ['status' => 'inaccessible'];
+                return ['status' => 'denied'];
             }
             $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($contractId);

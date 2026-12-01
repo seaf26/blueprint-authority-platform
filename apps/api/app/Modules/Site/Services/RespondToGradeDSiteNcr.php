@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -89,7 +90,7 @@ final readonly class RespondToGradeDSiteNcr
                     || $existingResponse->submitted_by_customer_account_id !== $actor->id
                     || $existingResponse->action_taken !== $input['action_taken']
                     || ! Carbon::parse($existingResponse->completed_at)->equalTo(Carbon::parse($input['completed_at']))
-                    || $evidence === null || $savedEvidence !== $evidence
+                    || $evidence === null || ! Json::sameValue($savedEvidence, $evidence)
                     || ($result['responseRef']['recordId'] ?? null) !== $existingResponse->id
                     || ($result['recordRef']['recordId'] ?? null) !== $ncr->id) {
                     return ['status' => 'source-changed'];

@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -86,7 +87,7 @@ final readonly class AnswerSiteRfi
                     || $answer->design_drawing_id !== $revision->drawingId || $answer->design_revision_id !== $revision->revisionId
                     || (int) $answer->design_revision_business_version !== $revision->businessVersion
                     || $answer->design_file_version_id !== $revision->fileVersionId
-                    || json_decode((string) $answer->attachment_refs, true) !== $attachmentRefs
+                    || ! Json::sameValue(json_decode((string) $answer->attachment_refs, true), $attachmentRefs)
                     || (int) $answer->business_version !== 1) {
                     return ['status' => 'retry-conflict'];
                 }

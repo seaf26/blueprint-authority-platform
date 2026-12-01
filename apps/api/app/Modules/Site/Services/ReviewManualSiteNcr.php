@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -83,7 +84,7 @@ final readonly class ReviewManualSiteNcr
                 $savedEvidence = $decision === null ? null : json_decode($decision->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
                 if ($decision === null || $decision->response_id !== $response->id || $decision->decision !== $input['decision']
                     || $decision->reason !== $input['reason'] || $decision->decided_by_customer_account_id !== $actor->id
-                    || $savedEvidence !== $evidence
+                    || ! Json::sameValue($savedEvidence, $evidence)
                     || $ncr->state !== ($input['decision'] === 'closed' ? 'closed' : 'open')
                     || (int) $ncr->business_version !== $input['business_version'] + 1
                     || ($result['decisionRef']['recordId'] ?? null) !== $decision->id
