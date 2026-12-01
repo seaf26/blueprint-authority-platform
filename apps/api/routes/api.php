@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\CompanySubscriptions\Http\Controllers\ActivateCompanySubscriptionController;
 use App\Modules\CompanySubscriptions\Http\Controllers\PaymobSubscriptionCallbackController;
 use App\Modules\CompanySubscriptions\Http\Controllers\ReadCompanySubscriptionController;
 use App\Modules\CompanySubscriptions\Http\Middleware\RequireCompanyMutationEntitlement;
@@ -299,6 +300,8 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:api')->group(function (): void {
         Route::get('platform/companies', [PlatformCompaniesController::class, 'index'])->name('identity-access.platform.companies.index');
         Route::post('platform/companies', [PlatformCompaniesController::class, 'store'])->name('identity-access.platform.companies.store');
+        Route::post('platform/companies/{companyId}/subscription:activate', ActivateCompanySubscriptionController::class)
+            ->whereUuid('companyId')->name('company-subscriptions.platform.activate');
         Route::get('company/invitations', [CompanyInvitationsController::class, 'index'])->name('identity-access.invitations.index');
         Route::post('company/invitations', [CompanyInvitationsController::class, 'store'])->name('identity-access.invitations.store');
         Route::post('company/invitations/{invitationId}/commands:resend', [CompanyInvitationsController::class, 'resend'])

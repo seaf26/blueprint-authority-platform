@@ -4,6 +4,7 @@ namespace App\Modules\IdentityAccess\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\CompanySubscriptions\Services\CompanySubscriptionSummaries;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Services\CreateCustomerCompany;
 use App\Modules\IdentityAccess\Services\OnboardingAdministration;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 
 final class PlatformCompaniesController extends Controller
 {
-    public function index(Request $request, OnboardingAdministration $administration): JsonResponse
+    public function index(Request $request, OnboardingAdministration $administration, CompanySubscriptionSummaries $subscriptions): JsonResponse
     {
         $user = $request->user();
         if (! $user instanceof User || $administration->platformAdministrator($user) === null) {
@@ -25,6 +26,7 @@ final class PlatformCompaniesController extends Controller
         $accounts = DB::table('customer_accounts')->selectRaw('company_id, COUNT(*) as total')->groupBy('company_id')->pluck('total', 'company_id');
         $pending = DB::table('company_user_invitations')->where('status', 'issued')->where('expires_at', '>', now())
             ->selectRaw('company_id, COUNT(*) as total')->groupBy('company_id')->pluck('total', 'company_id');
+        $standing = $subscriptions->forAllCompanies();
         $items = Company::query()->where('company_types', 'not like', '%"Platform"%')->orderBy('label')->limit(500)->get()
             ->map(static fn (Company $company): array => [
                 'company_id' => $company->id,
@@ -33,6 +35,8 @@ final class PlatformCompaniesController extends Controller
                 'status' => $company->status,
                 'account_count' => (int) ($accounts[$company->id] ?? 0),
                 'pending_invitation_count' => (int) ($pending[$company->id] ?? 0),
+                'subscription_status' => $standing[$company->id]['status'] ?? 'none',
+                'subscription_valid_until' => $standing[$company->id]['valid_until'] ?? null,
             ])->all();
 
         return $this->ok(['items' => $items]);
