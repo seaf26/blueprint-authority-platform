@@ -366,6 +366,18 @@ paths:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1auth~1forgot-password'
   /api/v1/auth/reset-password:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1auth~1reset-password'
+  /api/v1/tenders/{tenderId}/opening-session:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session'
+  /api/v1/tenders/{tenderId}/opening-session/bids/{bidId}/financial-offer:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1bids~1{bidId}~1financial-offer'
+  /api/v1/tenders/{tenderId}/opening-session/minutes:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes'
+  /api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes~1{minutesId}~1commands:confirm'
+  /api/v1/tenders/{tenderId}/letter-of-award:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1letter-of-award'
+  /api/v1/tenders/{tenderId}/letter-of-award/commands:respond:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1letter-of-award~1commands:respond'
   /api/v1/company-verification-cases:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
   /api/v1/company-verification-cases/{caseId}:

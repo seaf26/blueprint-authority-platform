@@ -10,6 +10,7 @@ const approvedContractFiles = [
   "openapi/phases/identity-access.yaml",
   "openapi/access-delegation.yaml",
   "openapi/company-onboarding.yaml",
+  "openapi/tender-award.yaml",
   "openapi/phases/design.yaml",
   "openapi/phases/tender.yaml",
   "openapi/phases/contracts-phase.yaml",

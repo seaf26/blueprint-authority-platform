@@ -282,6 +282,7 @@ use App\Modules\Tender\Http\Controllers\SubmitTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderCommitteeClarificationResponseController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\TenderAlternativeOptionsController;
+use App\Modules\Tender\Http\Controllers\TenderOpeningAwardController;
 use App\Modules\Tender\Http\Controllers\UpdateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\UploadSealedTenderBidEvidenceController;
 use App\Modules\Tender\Http\Controllers\UploadTenderPrequalificationEvidenceController;
@@ -305,6 +306,22 @@ Route::prefix('v1')->group(function (): void {
         Route::post('platform/companies', [PlatformCompaniesController::class, 'store'])->name('identity-access.platform.companies.store');
         Route::post('platform/companies/{companyId}/subscription:activate', ActivateCompanySubscriptionController::class)
             ->whereUuid('companyId')->name('company-subscriptions.platform.activate');
+        Route::get('tenders/{tenderId}/opening-session', [TenderOpeningAwardController::class, 'show'])
+            ->whereUuid('tenderId')->name('tender.opening-session.show');
+        Route::post('tenders/{tenderId}/opening-session', [TenderOpeningAwardController::class, 'open'])
+            ->whereUuid('tenderId')->name('tender.opening-session.open');
+        Route::get('tenders/{tenderId}/opening-session/bids/{bidId}/financial-offer', [TenderOpeningAwardController::class, 'price'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.opening-session.financial-offer');
+        Route::post('tenders/{tenderId}/opening-session/minutes', [TenderOpeningAwardController::class, 'recordMinutes'])
+            ->whereUuid('tenderId')->name('tender.opening-session.minutes.record');
+        Route::post('tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm', [TenderOpeningAwardController::class, 'confirmMinutes'])
+            ->whereUuid('tenderId')->whereUuid('minutesId')->name('tender.opening-session.minutes.confirm');
+        Route::get('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'letter'])
+            ->whereUuid('tenderId')->name('tender.letter-of-award.show');
+        Route::post('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'award'])
+            ->whereUuid('tenderId')->name('tender.letter-of-award.issue');
+        Route::post('tenders/{tenderId}/letter-of-award/commands:respond', [TenderOpeningAwardController::class, 'respond'])
+            ->whereUuid('tenderId')->name('tender.letter-of-award.respond');
         Route::get('consultant-companies', ConsultantCompaniesController::class)->name('identity-access.consultant-companies.index');
         Route::get('projects/{projectId}/design-appointments', [DesignConsultantAppointmentsController::class, 'index'])
             ->whereUuid('projectId')->name('design.appointments.index');

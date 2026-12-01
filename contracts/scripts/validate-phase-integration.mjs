@@ -15,7 +15,7 @@ const schemaId = "https://blueprint-authority.local/contracts/phase-integration-
 const fixturePath = join(root, "fixtures", "phase-integration.fixture.json");
 const schemaDirectory = join(root, "schemas");
 const redocly = join(root, "node_modules", "@redocly", "cli", "bin", "cli.js");
-const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/company-onboarding.yaml", "openapi/company-verification-recovery.yaml", "openapi/first-administrator.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
+const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/company-onboarding.yaml", "openapi/tender-award.yaml", "openapi/company-verification-recovery.yaml", "openapi/first-administrator.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
 
 // Token-proved public steps of invitation acceptance and password reset (throttled; no bearer token exists yet).
 const publicOnboardingOperations = new Set(["POST /api/v1/invitations/accept", "POST /api/v1/auth/forgot-password", "POST /api/v1/auth/reset-password"]);

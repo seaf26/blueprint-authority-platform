@@ -25,16 +25,29 @@ final class ApiRouteOpenApiInventoryTest extends TestCase
         self::assertStringNotContainsString($uri, (string) file_get_contents($contractsRoot.'/v1.yaml'));
     }
 
-    public function test_deferred_price_review_award_and_loa_have_no_active_tender_routes(): void
+    public function test_price_opening_award_and_loa_routes_are_exactly_the_approved_committee_ceo_and_contractor_set(): void
     {
+        // Owner decision 2026-12-01 activated these steps; any other price/financial/award/LOA tender route stays deferred.
+        $approved = [
+            'tender.opening-session.financial-offer',
+            'tender.letter-of-award.show',
+            'tender.letter-of-award.issue',
+            'tender.letter-of-award.respond',
+        ];
         $tenderRoutes = collect($this->publicApiRoutes())
             ->filter(fn (array $route): bool => str_starts_with($route['uri'], 'api/v1/tenders/'));
-        $deferredRoute = $tenderRoutes->first(fn (array $route): bool => preg_match('/(?:^|[\/.\-_])(?:prices?|financial|award|loa)(?:$|[\/.\-_])/i', $route['uri'].' '.$route['name']) === 1);
+        $sensitive = $tenderRoutes
+            ->filter(fn (array $route): bool => preg_match('/(?:^|[\/.\-_])(?:prices?|financial|award|loa)(?:$|[\/.\-_])/i', $route['uri'].' '.$route['name']) === 1)
+            ->map(fn (array $route): string => $route['name'])->unique()->values()->all();
+        $unapproved = array_values(array_diff($sensitive, $approved));
+        self::assertSame([], $unapproved, 'Only the approved price, award and LOA routes may exist on Tender.');
 
-        self::assertNull($deferredRoute, 'Deferred price review, award, and LOA must not have an active Tender route.');
-
+        // They are documented in their own contract document, not in the pinned Tender phase contract.
         $tenderOpenApi = (string) file_get_contents(dirname(base_path(), 2).'/contracts/openapi/phases/tender.yaml');
-        self::assertDoesNotMatchRegularExpression('/^\s{2}\/api\/v1\/tenders\/[^\n]*(?:^|[\/{._:-])(?:prices?|financial|award|loa)(?:$|[}\/. _:-])/mi', $tenderOpenApi);
+        self::assertDoesNotMatchRegularExpression('/^\s{2}\/api\/v1\/tenders\/[^
+]*(?:^|[\/{._:-])(?:prices?|financial|award|loa)(?:$|[}\/. _:-])/mi', $tenderOpenApi);
+        $awardOpenApi = (string) file_get_contents(dirname(base_path(), 2).'/contracts/openapi/tender-award.yaml');
+        self::assertStringContainsString('/api/v1/tenders/{tenderId}/letter-of-award', $awardOpenApi);
     }
 
     public function test_tender_and_site_review_operations_are_present_in_openapi(): void

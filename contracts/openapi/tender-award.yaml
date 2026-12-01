@@ -1,0 +1,381 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority tender opening and award contract
+  version: 0.1.0-tender-award
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    First-release tender opening and award (owner decision 2026-12-01). After the bid deadline and once the
+    attendance threshold is met, the committee chair opens the sealed envelopes together; the committee reads each
+    decrypted financial offer (every read is audited) and records versioned minutes; every attendee confirms the exact
+    latest minutes; the Owner CEO awards with a reason, which issues the Letter of Award; the awarded company's
+    Contractor Director accepts or declines it. The package state is not changed by opening: the opening session and the
+    Letter of Award are their own records. Authority is always resolved from current scoped grants, never from the request.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/tenders/{tenderId}/opening-session:
+    get:
+      operationId: readTenderOpeningSession
+      summary: Read the opening session, bids, minutes and Letter of Award for the Owner committee, CEO and procurement manager.
+      description: >-
+        Requires a current Owner account with committee (tender.opening.attend), award (tender.award.approve) or opening
+        configuration authority for the tender. The viewer block says which steps this account may take now.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The session, or session null with the opening blockers before it is opened.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OpeningSessionEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: openTenderOpeningSession
+      summary: Open all sealed envelopes together (committee chair only).
+      description: >-
+        Requires the configured committee chair. Blocked until the committee configuration exists, the scheduled time and
+        effective bid deadline have passed, the attendance threshold is met, at least one bid exists and the financial
+        envelope key is available. The set of opened bids is snapshotted. Opening again returns the existing session (200).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, additionalProperties: false, maxProperties: 0 } } }
+      responses:
+        '200':
+          description: Already opened.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OpenedEnvelope' } } }
+        '201':
+          description: Opened now.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OpenedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/opening-session/bids/{bidId}/financial-offer:
+    get:
+      operationId: downloadOpenedTenderFinancialOffer
+      summary: Download one decrypted financial offer after opening (committee members only).
+      description: >-
+        The envelope is decrypted server-side with its immutable scope bound as authenticated data and checked against the
+        recorded SHA-256 before streaming. Each read writes a price access audit row. Before opening, or for a non-committee
+        account, nothing is returned.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Exact decrypted bytes.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Content-Length: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/opening-session/minutes:
+    post:
+      operationId: recordTenderOpeningMinutes
+      summary: Record a new version of the opening minutes (committee chair only).
+      description: >-
+        One entry per opened bid with the total read from the financial offer in minor units, one shared currency, and optional
+        remarks. A new version supersedes earlier confirmations. Not allowed while a Letter of Award is active.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RecordMinutesRequest' } } }
+      responses:
+        '201':
+          description: Minutes version recorded.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MinutesRecordedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm:
+    post:
+      operationId: confirmTenderOpeningMinutes
+      summary: Confirm the exact latest minutes (checked-in committee attendees only).
+      description: Confirming twice changes nothing. Only the latest version can be confirmed. The minutes are final when every attendee confirmed.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: minutesId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Confirmation recorded.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MinutesConfirmedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/letter-of-award:
+    get:
+      operationId: readTenderLetterOfAward
+      summary: Read the current Letter of Award.
+      description: >-
+        The awarded company's Contractor Director sees the letter without the internal award reason; the Owner CEO,
+        committee and procurement manager also see the reason. Other bidders and accounts receive 404.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The latest Letter of Award for the tender.
+          content: { application/json: { schema: { $ref: '#/components/schemas/LetterOfAwardEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: awardTender
+      summary: Award the tender to an opened bid and issue the Letter of Award (Owner CEO only).
+      description: >-
+        Requires current tender.award.approve authority held by the Owner CEO, minutes confirmed by every attendee, a bid from
+        the opening session that has not already declined, and a reason. The letter carries the amount and currency from the
+        confirmed minutes. Only one letter may be active (issued or accepted) at a time.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AwardRequest' } } }
+      responses:
+        '201':
+          description: Letter of Award issued.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AwardIssuedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/letter-of-award/commands:respond:
+    post:
+      operationId: respondToLetterOfAward
+      summary: Accept or decline the Letter of Award (awarded company's Contractor Director only).
+      description: >-
+        Requires current tender.loa.respond authority held by the Contractor Director of the awarded company. Declining needs a
+        reason and lets the Owner award another bid. Repeating the same answer returns the letter unchanged; a different answer
+        after the first is refused.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RespondRequest' } } }
+      responses:
+        '200':
+          description: The letter after the answer.
+          content: { application/json: { schema: { $ref: '#/components/schemas/LetterOfAwardEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details: { type: object, additionalProperties: true }
+    Meta:
+      type: object
+      required: [correlation_id, data_as_of]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+    MinutesEntry:
+      type: object
+      additionalProperties: false
+      required: [bid_id, total_minor, currency, remarks]
+      properties:
+        bid_id: { type: string, format: uuid }
+        total_minor: { type: integer, minimum: 0, maximum: 9007199254740991 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        remarks: { type: [string, 'null'], maxLength: 500 }
+    RecordMinutesRequest:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/MinutesEntry' } }
+        notes: { type: [string, 'null'], maxLength: 5000 }
+    MinutesRecordedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [minutes_id, version]
+          properties:
+            minutes_id: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+        meta: { $ref: '#/components/schemas/Meta' }
+    MinutesConfirmedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [minutes_id, final]
+          properties:
+            minutes_id: { type: string, format: uuid }
+            final: { type: boolean }
+        meta: { $ref: '#/components/schemas/Meta' }
+    OpenedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [session_id, bid_count, outcome]
+          properties:
+            session_id: { type: string, format: uuid }
+            bid_count: { type: integer, minimum: 1 }
+            outcome: { type: string, enum: [opened, unchanged] }
+        meta: { $ref: '#/components/schemas/Meta' }
+    AwardRequest:
+      type: object
+      additionalProperties: false
+      required: [bid_id, reason]
+      properties:
+        bid_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
+    AwardIssuedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [letter_of_award_id, state]
+          properties:
+            letter_of_award_id: { type: string, format: uuid }
+            state: { type: string, const: issued }
+        meta: { $ref: '#/components/schemas/Meta' }
+    RespondRequest:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [accept, decline] }
+        reason: { type: [string, 'null'], maxLength: 2000 }
+    LetterOfAward:
+      type: object
+      required: [letter_of_award_id, tender_id, bid_id, company_id, company_label, amount_minor, currency, state, awarded_at, responded_at, response_reason]
+      properties:
+        letter_of_award_id: { type: string, format: uuid }
+        tender_id: { type: string, format: uuid }
+        bid_id: { type: string, format: uuid }
+        company_id: { type: string, format: uuid }
+        company_label: { type: string }
+        amount_minor: { type: integer, minimum: 0 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        state: { type: string, enum: [issued, accepted, declined] }
+        awarded_at: { type: string, format: date-time }
+        responded_at: { type: [string, 'null'], format: date-time }
+        response_reason: { type: [string, 'null'] }
+        reason: { type: string, description: Internal award reason; present only for Owner viewers. }
+    LetterOfAwardEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/LetterOfAward' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    OpeningSessionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [tender_id, session, blockers, bids, minutes, letter_of_award, viewer]
+          properties:
+            tender_id: { type: string, format: uuid }
+            session:
+              type: [object, 'null']
+              required: [session_id, opened_at, bid_count]
+              properties:
+                session_id: { type: string, format: uuid }
+                opened_at: { type: string, format: date-time }
+                bid_count: { type: integer, minimum: 1 }
+            blockers:
+              type: array
+              items:
+                type: string
+                enum: [already-opened, committee-configuration-missing, scheduled-time-not-reached, attendance-threshold-not-met, bid-deadline-not-passed, financial-envelope-key-unavailable]
+            bids:
+              type: array
+              items:
+                type: object
+                required: [bid_id, company_id, company_label, received_at, technical_score_percentage, minutes_entry]
+                properties:
+                  bid_id: { type: string, format: uuid }
+                  company_id: { type: string, format: uuid }
+                  company_label: { type: string }
+                  received_at: { type: string, format: date-time }
+                  technical_score_percentage: { type: [number, 'null'] }
+                  minutes_entry: { type: [object, 'null'], additionalProperties: true }
+            minutes:
+              type: [object, 'null']
+              required: [minutes_id, version, entries, notes, recorded_at, confirmations, attendees, final]
+              properties:
+                minutes_id: { type: string, format: uuid }
+                version: { type: integer, minimum: 1 }
+                entries: { type: array, items: { $ref: '#/components/schemas/MinutesEntry' } }
+                notes: { type: [string, 'null'] }
+                recorded_at: { type: string, format: date-time }
+                confirmations:
+                  type: array
+                  items:
+                    type: object
+                    required: [account_id, label, confirmed_at]
+                    properties:
+                      account_id: { type: string, format: uuid }
+                      label: { type: string }
+                      confirmed_at: { type: string, format: date-time }
+                attendees:
+                  type: array
+                  items:
+                    type: object
+                    required: [account_id, label, confirmed]
+                    properties:
+                      account_id: { type: string, format: uuid }
+                      label: { type: string }
+                      confirmed: { type: boolean }
+                final: { type: boolean }
+            letter_of_award:
+              oneOf:
+                - { type: 'null' }
+                - { $ref: '#/components/schemas/LetterOfAward' }
+            viewer:
+              type: object
+              required: [account_id, can_open, can_record_minutes, can_confirm_minutes, can_view_prices, can_award]
+              properties:
+                account_id: { type: string, format: uuid }
+                can_open: { type: boolean }
+                can_record_minutes: { type: boolean }
+                can_confirm_minutes: { type: boolean }
+                can_view_prices: { type: boolean }
+                can_award: { type: boolean }
+        meta: { $ref: '#/components/schemas/Meta' }

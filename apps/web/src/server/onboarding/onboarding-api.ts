@@ -75,3 +75,28 @@ export async function onboardingPublicRequest(path: string, body: Record<string,
     return { status: "unavailable", httpStatus: 502 };
   }
 }
+
+/**
+ * Streams one exact file from the API to the browser for a signed-in session. Only the content headers the browser needs are
+ * forwarded; the response is never cached.
+ */
+export async function onboardingSessionDownload(handle: string, path: string): Promise<Response> {
+  let url: URL;
+  try {
+    url = new URL(path, baseUrl());
+  } catch {
+    return Response.json({ status: "unavailable" }, { status: 502 });
+  }
+  const result = await requestWithCurrentSession(handle, { getSessionCredentials, refreshTokens, rotateSession }, (accessToken) =>
+    fetch(url, { method: "GET", cache: "no-store", redirect: "error", headers: { Authorization: `Bearer ${accessToken}` } }),
+  );
+  if (result.status === "unauthenticated") return Response.json({ status: "unauthenticated" }, { status: 401 });
+  if (result.status === "unavailable") return Response.json({ status: "unavailable" }, { status: 502 });
+  if (!result.response.ok) return Response.json({ status: "failed" }, { status: result.response.status === 404 || result.response.status === 403 ? result.response.status : 502 });
+  const headers = new Headers({ "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff" });
+  for (const name of ["content-type", "content-disposition", "content-length"]) {
+    const value = result.response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(result.response.body, { status: 200, headers });
+}

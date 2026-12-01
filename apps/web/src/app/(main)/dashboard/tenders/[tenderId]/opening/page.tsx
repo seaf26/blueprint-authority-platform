@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { permittedProjectDetails, SESSION_COOKIE, tenderOpeningWorkspace } from "@/server/auth/bff";
 
 import { TenderOpeningActions } from "./tender-opening-actions";
@@ -86,6 +87,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       {canConfigure ? <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/configure`}>{copy.evaluationSetupLink}</Link> : null}
+      <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/opening-session`}>{onboardingMessages[projectLocale].tenderAward.session.link}</Link>
       <Card>
         <CardHeader>
           <CardTitle>{copy.readiness}</CardTitle>

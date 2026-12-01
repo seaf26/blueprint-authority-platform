@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { mySealedTenderBid, permittedProjectDetails, projectNotifications, SESSION_COOKIE, tenderStatus } from "@/server/auth/bff";
 
 import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
@@ -82,6 +83,16 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           workspace.qualification === "Pass" ? (
             <Button asChild>
               <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/documents`}>{copy.openBidWorkspace}</Link>
+            </Button>
+          ) : null}
+          {workspace.audience === "contractor" && workspace.registration === "registered" ? (
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/letter-of-award`}>{onboardingMessages[locale].tenderAward.letter.link}</Link>
+            </Button>
+          ) : null}
+          {workspace.audience === "owner" ? (
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/opening-session`}>{onboardingMessages[locale].tenderAward.session.link}</Link>
             </Button>
           ) : null}
           <Button asChild variant="outline"><Link href={backHref}>{backLabel}</Link></Button>

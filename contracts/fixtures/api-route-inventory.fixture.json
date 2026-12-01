@@ -703,8 +703,23 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/letter-of-award",
+      "name": "tender.letter-of-award.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/opening",
       "name": "tender.opening.workspace"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/opening-session",
+      "name": "tender.opening-session.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/bids/{bidId}/financial-offer",
+      "name": "tender.opening-session.financial-offer"
     },
     {
       "method": "GET",
@@ -1495,6 +1510,31 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend",
       "name": "tender.evaluation.criteria-amend"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/letter-of-award",
+      "name": "tender.letter-of-award.issue"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/letter-of-award/commands:respond",
+      "name": "tender.letter-of-award.respond"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session",
+      "name": "tender.opening-session.open"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/minutes",
+      "name": "tender.opening-session.minutes.record"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm",
+      "name": "tender.opening-session.minutes.confirm"
     },
     {
       "method": "POST",

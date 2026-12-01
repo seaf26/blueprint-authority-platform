@@ -66,6 +66,12 @@ test("every onboarding route maps to exactly the documented API operation", asyn
     ["app/api/projects/[projectId]/design-appointments/[appointmentId]/end/route.ts", ["commands:end"]],
     ["app/api/contracts/[contractId]/execution-appointments/route.ts", ["/execution-appointments", "consultant_company_id"]],
     ["app/api/contracts/[contractId]/execution-appointments/[appointmentId]/end/route.ts", ["commands:end"]],
+    ["app/api/tenders/[tenderId]/opening-session/route.ts", ["/opening-session"]],
+    ["app/api/tenders/[tenderId]/opening-session/bids/[bidId]/financial-offer/route.ts", ["onboardingSessionDownload", "financial-offer"]],
+    ["app/api/tenders/[tenderId]/opening-session/minutes/route.ts", ["total_minor", "opening-session/minutes"]],
+    ["app/api/tenders/[tenderId]/opening-session/minutes/[minutesId]/confirm/route.ts", ["commands:confirm"]],
+    ["app/api/tenders/[tenderId]/letter-of-award/route.ts", ["/letter-of-award", "bid_id", "reason"]],
+    ["app/api/tenders/[tenderId]/letter-of-award/respond/route.ts", ["commands:respond", "accept", "decline"]],
     ["app/api/onboarding/[step]/route.ts", ["/api/v1/invitations/accept", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"]],
   ];
   for (const [path, fragments] of expectations) {

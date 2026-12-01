@@ -41,7 +41,48 @@ final readonly class TenderFinancialEnvelopeCipher
         return new EncryptedTenderFinancialEnvelope($ciphertext, $nonce, $tag);
     }
 
-    /** Reconstructed by a future opening path from the immutable envelope scope columns. */
+    /**
+     * Decrypts a sealed envelope at the committee opening. The associated data is rebuilt from the immutable scope
+     * columns, so an envelope moved to another tender, company, draft or registration fails authentication.
+     */
+    public function open(
+        string $ciphertext,
+        string $nonce,
+        string $tag,
+        string $tenderId,
+        string $projectId,
+        string $companyId,
+        string $draftId,
+        string $registrationId,
+    ): string {
+        $plaintext = openssl_decrypt(
+            $ciphertext,
+            self::CIPHER,
+            $this->key(),
+            OPENSSL_RAW_DATA,
+            $nonce,
+            $tag,
+            self::associatedData($tenderId, $projectId, $companyId, $draftId, $registrationId),
+        );
+        if (! is_string($plaintext)) {
+            throw new RuntimeException('Tender financial-envelope decryption failed authentication.');
+        }
+
+        return $plaintext;
+    }
+
+    public function keyAvailable(): bool
+    {
+        try {
+            $this->key();
+
+            return true;
+        } catch (TenderFinancialEnvelopeKeyUnavailable) {
+            return false;
+        }
+    }
+
+    /** Rebuilt by the opening path from the immutable envelope scope columns. */
     public static function associatedData(
         string $tenderId,
         string $projectId,
