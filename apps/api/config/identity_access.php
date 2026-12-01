@@ -12,4 +12,9 @@ return [
     'bff' => [
         'shared_secret' => env('IDENTITY_ACCESS_BFF_SHARED_SECRET'),
     ],
+    'onboarding' => [
+        // Public origin of the web app; invitation and password-reset links point here.
+        'web_url' => env('WEB_APP_URL', 'http://localhost:3000'),
+        'invitation_ttl_hours' => (int) env('IDENTITY_ACCESS_INVITATION_TTL_HOURS', 72),
+    ],
 ];

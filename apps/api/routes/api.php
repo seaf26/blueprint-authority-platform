@@ -73,9 +73,11 @@ use App\Modules\Design\Http\Controllers\UnfreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\UploadDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterController;
 use App\Modules\Foundation\Http\Controllers\HealthController;
+use App\Modules\IdentityAccess\Http\Controllers\AccountActivationController;
 use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionController;
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\ChangeCurrentUserPasswordController;
+use App\Modules\IdentityAccess\Http\Controllers\CompanyInvitationsController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
@@ -83,6 +85,7 @@ use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController
 use App\Modules\IdentityAccess\Http\Controllers\NarrowScopedAccessGrantController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
+use App\Modules\IdentityAccess\Http\Controllers\PlatformCompaniesController;
 use App\Modules\IdentityAccess\Http\Controllers\ReadCurrentScopedAccessGrantsController;
 use App\Modules\IdentityAccess\Http\Controllers\ReadManageableScopedAccessGrantsController;
 use App\Modules\IdentityAccess\Http\Controllers\RevokePlatformTenderSetupAuthorityController;
@@ -286,7 +289,22 @@ Route::prefix('v1')->group(function (): void {
     Route::post('billing/subscription/paymob/callback', PaymobSubscriptionCallbackController::class)
         ->name('company-subscriptions.paymob.callback');
 
+    // Public, throttled onboarding steps: the caller proves possession of an emailed token.
+    Route::middleware('throttle:onboarding')->group(function (): void {
+        Route::post('invitations/accept', [AccountActivationController::class, 'accept'])->name('identity-access.invitations.accept');
+        Route::post('auth/forgot-password', [AccountActivationController::class, 'forgot'])->name('identity-access.password.forgot');
+        Route::post('auth/reset-password', [AccountActivationController::class, 'reset'])->name('identity-access.password.reset');
+    });
+
     Route::middleware('auth:api')->group(function (): void {
+        Route::get('platform/companies', [PlatformCompaniesController::class, 'index'])->name('identity-access.platform.companies.index');
+        Route::post('platform/companies', [PlatformCompaniesController::class, 'store'])->name('identity-access.platform.companies.store');
+        Route::get('company/invitations', [CompanyInvitationsController::class, 'index'])->name('identity-access.invitations.index');
+        Route::post('company/invitations', [CompanyInvitationsController::class, 'store'])->name('identity-access.invitations.store');
+        Route::post('company/invitations/{invitationId}/commands:resend', [CompanyInvitationsController::class, 'resend'])
+            ->whereUuid('invitationId')->name('identity-access.invitations.resend');
+        Route::post('company/invitations/{invitationId}/commands:revoke', [CompanyInvitationsController::class, 'revoke'])
+            ->whereUuid('invitationId')->name('identity-access.invitations.revoke');
         Route::get('access-grants', ReadManageableScopedAccessGrantsController::class)
             ->name('identity-access.scoped-access-grants.list-managed');
         Route::post('access-grants', IssueScopedAccessGrantController::class)

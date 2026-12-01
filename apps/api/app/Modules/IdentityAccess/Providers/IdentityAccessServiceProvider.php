@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\ExecutionAppointmentLookup;
 use App\Modules\IdentityAccess\Authorisation\EloquentScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
+use App\Modules\IdentityAccess\Console\BootstrapPlatformAdministratorCommand;
 use App\Modules\IdentityAccess\Console\BootstrapTenderSetupAuthorityCommand;
 use App\Modules\IdentityAccess\Contracts\CurrentCustomerAccountReader;
 use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
@@ -32,6 +33,10 @@ use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentScopedAccessGrantRe
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentScopedGrantMutationFactRepository;
 use App\Modules\IdentityAccess\Services\BffSessionStore;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class IdentityAccessServiceProvider extends ServiceProvider
@@ -57,6 +62,13 @@ final class IdentityAccessServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->commands([BootstrapTenderSetupAuthorityCommand::class]);
+        $this->commands([BootstrapTenderSetupAuthorityCommand::class, BootstrapPlatformAdministratorCommand::class]);
+
+        // Public onboarding endpoints (invitation accept, password reset) are limited per client address.
+        RateLimiter::for('onboarding', static fn (Request $request): Limit => Limit::perMinute(10)->by((string) $request->ip()));
+
+        // Password-reset emails link to the web app, not the API host.
+        ResetPassword::createUrlUsing(static fn ($user, string $token): string => rtrim((string) config('identity_access.onboarding.web_url'), '/')
+            .'/auth/v2/reset-password?token='.$token.'&email='.urlencode($user->getEmailForPasswordReset()));
     }
 }
