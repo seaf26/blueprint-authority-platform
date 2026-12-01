@@ -18,6 +18,9 @@ interface ScopedGrantMutationFactRepository
 
     public function hasCurrentOwnerAdministratorForUpdate(string $customerAccountId, string $ownerCompanyId, Carbon $at): bool;
 
+    /** The account is active, holds the company-administrator capability, and its own (non-Platform) company is active. */
+    public function isCurrentCompanyAdministrator(string $customerAccountId, string $companyId): bool;
+
     public function hasAcceptedExternalStaffNomination(string $targetCustomerAccountId, string $targetCompanyId, string $projectId, Carbon $at): bool;
 
     public function hasVerifiedOrganisationRoleNomination(string $customerAccountId, string $companyId, string $roleId): bool;

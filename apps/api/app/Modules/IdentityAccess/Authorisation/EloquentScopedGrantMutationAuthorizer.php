@@ -22,6 +22,12 @@ use Illuminate\Support\Carbon;
  */
 final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGrantMutationAuthorizer
 {
+    private const ADMINISTRATOR_AUTHORITY_PREFIX = 'company-administrator:';
+
+    private const ADMINISTRATOR_ROLE_REFERENCE = 'company-administrator';
+
+    private const ADMINISTRATOR_MAX_YEARS = 5;
+
     public function __construct(
         private CustomerAccountRepository $accounts,
         private ProjectReadReferenceReader $projects,
@@ -41,6 +47,11 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
             || ! $this->roles->supports($command->roleId, $command->scope->kind, $target->company->company_types)
             || $this->roles->isProtected($command->roleId)) {
             return null;
+        }
+
+        $administrator = $this->authorizeCompanyAdministratorIssue($command, $target->company_id, $target->company->company_types);
+        if ($administrator !== null) {
+            return $administrator;
         }
 
         $authorization = $this->authorizeCurrentTuple(
@@ -154,7 +165,98 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
             return null;
         }
 
+        if ($this->facts->isCurrentCompanyAdministrator($actorCustomerAccountId, $grant->company_id)) {
+            return new ScopedGrantMutationAuthorization(
+                self::ADMINISTRATOR_AUTHORITY_PREFIX.$actorCustomerAccountId,
+                1,
+                $grant->company_id,
+                self::ADMINISTRATOR_ROLE_REFERENCE,
+                $grant->effective_from,
+                $grant->effective_until,
+                $grant->permission_ids,
+            );
+        }
+
         return $this->authorizeCurrentTuple($actorCustomerAccountId, $grant->company_id, $grant->role_id, $scope, now());
+    }
+
+    /**
+     * A company administrator may grant colleagues of their own company any role of that company's
+     * type, but only on a project, tender or contract the company already takes part in (owner of
+     * the project, appointed consultant, registered bidder, awarded contractor). Individual
+     * nomination and owner delegation are not required. What a grant can do is still bounded by
+     * the role, because every endpoint checks the role as well as the permission.
+     *
+     * @param  list<string>  $targetCompanyTypes
+     */
+    private function authorizeCompanyAdministratorIssue(IssueScopedAccessGrant $command, string $companyId, array $targetCompanyTypes): ?ScopedGrantMutationAuthorization
+    {
+        if (! $this->facts->isCurrentCompanyAdministrator($command->actorCustomerAccountId, $companyId)
+            || ! $this->grantablePermissions($command->permissionIds)) {
+            return null;
+        }
+
+        $ownerCompanyId = $companyId;
+        if ($command->scope->kind !== 'company') {
+            $project = $command->scope->projectId === null ? null : $this->projects->find($command->scope->projectId);
+            if ($project === null || $project->ownerCompanyId === null
+                || ! $this->companyTakesPart($command, $companyId, $project->ownerCompanyId)) {
+                return null;
+            }
+            $ownerCompanyId = $project->ownerCompanyId;
+        }
+
+        $now = now();
+
+        return new ScopedGrantMutationAuthorization(
+            self::ADMINISTRATOR_AUTHORITY_PREFIX.$command->actorCustomerAccountId,
+            1,
+            $ownerCompanyId,
+            self::ADMINISTRATOR_ROLE_REFERENCE,
+            $now->copy()->subDay(),
+            $now->copy()->addYears(self::ADMINISTRATOR_MAX_YEARS),
+            $command->permissionIds,
+        );
+    }
+
+    private function companyTakesPart(IssueScopedAccessGrant $command, string $companyId, string $projectOwnerCompanyId): bool
+    {
+        $scope = $command->scope;
+        $projectId = (string) $scope->projectId;
+        $roleId = $command->roleId;
+
+        if ($this->roles->isOwnerRole($roleId)) {
+            return $projectOwnerCompanyId === $companyId;
+        }
+        if ($this->roles->requiresDesignAppointment($roleId)) {
+            return $this->appointments->hasEffectiveDesignAppointment($companyId, $projectId, $roleId, now());
+        }
+        if ($this->roles->requiresExecutionAppointment($roleId)) {
+            return $scope->contractId !== null
+                && $this->appointments->hasEffectiveExecutionAppointment($companyId, $projectId, $scope->contractId, now());
+        }
+        if ($this->roles->isContractorRole($roleId)) {
+            return match ($scope->kind) {
+                'tender' => $scope->tenderId !== null && $this->facts->hasTenderParticipation($companyId, $projectId, $scope->tenderId, $projectOwnerCompanyId),
+                'contract' => $scope->contractId !== null && $this->facts->hasDraftOrActiveContractRelationship($companyId, $projectId, $scope->contractId, $projectOwnerCompanyId),
+                default => false,
+            };
+        }
+
+        return false;
+    }
+
+    /** @param list<string> $permissionIds */
+    private function grantablePermissions(array $permissionIds): bool
+    {
+        foreach ($permissionIds as $permissionId) {
+            if (preg_match('/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/', $permissionId) !== 1
+                || str_starts_with($permissionId, 'platform.') || str_starts_with($permissionId, 'billing.')) {
+                return false;
+            }
+        }
+
+        return $permissionIds !== [];
     }
 
     private function authorizeCurrentTuple(

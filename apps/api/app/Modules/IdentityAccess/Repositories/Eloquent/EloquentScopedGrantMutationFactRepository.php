@@ -84,6 +84,23 @@ final class EloquentScopedGrantMutationFactRepository implements ScopedGrantMuta
             ->exists();
     }
 
+    public function isCurrentCompanyAdministrator(string $customerAccountId, string $companyId): bool
+    {
+        $row = DB::table('customer_accounts as account')
+            ->join('companies as company', 'company.id', '=', 'account.company_id')
+            ->where('account.id', $customerAccountId)
+            ->where('account.company_id', $companyId)
+            ->where('account.status', 'active')
+            ->where('company.status', 'active')
+            ->first(['account.company_capabilities', 'company.company_types']);
+        if ($row === null || str_contains((string) $row->company_types, '"Platform"')) {
+            return false;
+        }
+        $capabilities = $row->company_capabilities === null ? [] : json_decode((string) $row->company_capabilities, true);
+
+        return is_array($capabilities) && in_array('COMPANY_ADMINISTRATOR', $capabilities, true);
+    }
+
     public function hasTenderParticipation(string $companyId, string $projectId, string $tenderId, string $ownerCompanyId): bool
     {
         return DB::table('tender_registrations as registration')
