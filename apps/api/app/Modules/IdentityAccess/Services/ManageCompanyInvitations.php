@@ -92,6 +92,38 @@ final readonly class ManageCompanyInvitations
         return ['status' => 'ok', 'items' => $items];
     }
 
+    /**
+     * The accounts of the caller's own company, so an administrator can pick a colleague when granting access.
+     *
+     * @return array{status:string,items?:list<array<string,mixed>>}
+     */
+    public function members(User $user): array
+    {
+        $admin = $this->administration->companyAdministrator($user);
+        if ($admin === null) {
+            return ['status' => 'denied'];
+        }
+        $items = DB::table('customer_accounts as account')
+            ->leftJoin('customer_account_login_identities as identity', 'identity.customer_account_id', '=', 'account.id')
+            ->leftJoin('users as login', 'login.id', '=', 'identity.user_id')
+            ->where('account.company_id', $admin->company_id)
+            ->orderBy('account.label')->limit(500)
+            ->get(['account.id', 'account.label', 'account.status', 'account.company_capabilities', 'login.email'])
+            ->map(static function (object $row): array {
+                $capabilities = $row->company_capabilities === null ? [] : json_decode((string) $row->company_capabilities, true, 512, JSON_THROW_ON_ERROR);
+
+                return [
+                    'account_id' => $row->id,
+                    'label' => $row->label,
+                    'email' => $row->email,
+                    'status' => $row->status,
+                    'capabilities' => is_array($capabilities) ? array_values($capabilities) : [],
+                ];
+            })->all();
+
+        return ['status' => 'ok', 'items' => $items];
+    }
+
     /** @return array{0:?string,1:?string} actor account id and the company the invitation must belong to */
     private function scope(User $user, string $invitationId): array
     {

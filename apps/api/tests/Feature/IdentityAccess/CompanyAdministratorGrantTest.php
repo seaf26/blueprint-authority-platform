@@ -8,8 +8,10 @@ use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use App\Modules\IdentityAccess\Services\ReadManageableScopedAccessGrants;
 use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Projects\Models\Project;
 use DomainException;
@@ -141,6 +143,28 @@ final class CompanyAdministratorGrantTest extends TestCase
 
         $revoked = $this->service()->revoke(new RevokeScopedAccessGrant($grant->id, $this->ownerAdmin, $narrowed->record_version, 'left the project', '192.0.2.1'));
         self::assertSame('revoked', $revoked->status);
+    }
+
+    public function test_an_administrator_lists_the_managed_grants_of_their_own_company_only(): void
+    {
+        $mine = $this->service()->issue($this->command($this->ownerAdmin, $this->ownerColleague, 'owner-project-manager', ['project.read'], ScopedGrantScope::project($this->project)));
+        $strangerCompany = $this->company('Other Owner', 'Owner');
+        $strangerAccount = $this->account($strangerCompany, []);
+        DB::table('scoped_access_grants')->insert([
+            'id' => (string) Str::uuid(), 'customer_account_id' => $strangerAccount, 'company_id' => $strangerCompany, 'role_id' => 'owner-project-manager',
+            'permission_ids' => json_encode(['project.read']), 'context' => json_encode([]),
+            'restrictions' => json_encode(['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']]),
+            'scope_kind' => 'project', 'scope_project_id' => $this->otherProject, 'effective_from' => now()->subHour(), 'effective_until' => now()->addDay(),
+            'grantor_customer_account_id' => $strangerAccount, 'issuance_kind' => 'ordinary', 'grant_version' => 1, 'record_version' => 1, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $user = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $this->ownerAdmin, 'user_id' => $user->id]);
+
+        $result = $this->app->make(ReadManageableScopedAccessGrants::class)->execute($user, null);
+
+        self::assertSame('ready', $result['status']);
+        self::assertSame([$mine->id], array_column($result['items'] ?? [], 'id'));
     }
 
     private function service(): ScopedAccessGrantService

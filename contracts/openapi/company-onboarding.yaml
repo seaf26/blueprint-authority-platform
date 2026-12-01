@@ -69,6 +69,20 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/members:
+    get:
+      operationId: listCompanyMembers
+      summary: List the accounts of the caller's own company.
+      description: >-
+        Requires a current company administrator account. Returns account id, label, sign-in email, status and
+        company capabilities so an administrator can choose a colleague when granting access.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The company's accounts ordered by label.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemberListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/company/invitations:
     get:
       operationId: listCompanyInvitations
@@ -290,6 +304,25 @@ components:
         email: { type: string, format: email, maxLength: 255 }
         account_label: { type: string, minLength: 1, maxLength: 255 }
         capabilities: { $ref: '#/components/schemas/Capabilities' }
+    Member:
+      type: object
+      required: [account_id, label, email, status, capabilities]
+      properties:
+        account_id: { type: string, format: uuid }
+        label: { type: string }
+        email: { type: [string, 'null'], format: email }
+        status: { type: string }
+        capabilities: { $ref: '#/components/schemas/Capabilities' }
+    MemberListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Member' } }
+        meta: { $ref: '#/components/schemas/Meta' }
     Invitation:
       type: object
       required: [invitation_id, company_id, email, account_label, capabilities, status, expires_at, accepted_at]

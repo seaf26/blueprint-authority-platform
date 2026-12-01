@@ -342,6 +342,8 @@ paths:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1platform~1companies'
   /api/v1/platform/companies/{companyId}/subscription:activate:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1platform~1companies~1{companyId}~1subscription:activate'
+  /api/v1/company/members:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1company~1members'
   /api/v1/company/invitations:
     $ref: './company-onboarding.yaml#/paths/~1api~1v1~1company~1invitations'
   /api/v1/company/invitations/{invitationId}/commands:resend:

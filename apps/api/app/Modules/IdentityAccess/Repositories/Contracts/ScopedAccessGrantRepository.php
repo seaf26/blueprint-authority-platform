@@ -19,6 +19,9 @@ interface ScopedAccessGrantRepository
     /** @return Collection<int, ScopedAccessGrant> */
     public function activeForCustomerAccountAt(string $customerAccountId, Carbon $at): Collection;
 
+    /** @return Collection<int, ScopedAccessGrant> Active grants held by accounts of one company, in id order. */
+    public function activeForCompanyAfter(string $companyId, ?string $afterId, int $limit): Collection;
+
     /** @return Collection<int, ScopedAccessGrant> */
     public function candidateForActiveDelegatedTupleAfter(string $customerAccountId, ?string $afterId, Carbon $at, int $limit): Collection;
 

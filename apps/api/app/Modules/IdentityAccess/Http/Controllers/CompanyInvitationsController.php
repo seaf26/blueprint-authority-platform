@@ -26,6 +26,16 @@ final class CompanyInvitationsController extends Controller
             : $this->error('FORBIDDEN', 'A current company or Platform administrator account is required.', 403);
     }
 
+    /** Accounts of the caller's own company (company administrators only). */
+    public function members(Request $request, ManageCompanyInvitations $invitations): JsonResponse
+    {
+        $result = $invitations->members($this->user($request));
+
+        return $result['status'] === 'ok'
+            ? $this->ok(['items' => $result['items'] ?? []])
+            : $this->error('FORBIDDEN', 'A current company administrator account is required.', 403);
+    }
+
     public function store(Request $request, ManageCompanyInvitations $invitations): JsonResponse
     {
         $body = $request->json()->all();

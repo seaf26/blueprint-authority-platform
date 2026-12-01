@@ -17,6 +17,7 @@ final readonly class ReadManageableScopedAccessGrants
         private CurrentCustomerAuthority $authority,
         private ScopedAccessGrantRepository $grants,
         private ScopedGrantMutationAuthorizer $authorizer,
+        private OnboardingAdministration $administration,
     ) {}
 
     /** @return array{status:'ready',items:list<array<string,mixed>>,nextCursor:?string,meta:array{correlation_id:string,data_as_of:string,source_version:int}}|array{status:'unsupported'} */
@@ -41,9 +42,13 @@ final readonly class ReadManageableScopedAccessGrants
             $nextCursor = null;
             $scanned = 0;
             $asOf = now()->utc();
+            // A company administrator manages their own company's grants; others only through delegations.
+            $companyAdministrator = $this->administration->companyAdministrator($user) !== null;
 
             while (count($items) < self::PAGE_SIZE && $scanned < 100) {
-                $candidates = $this->grants->candidateForActiveDelegatedTupleAfter($account->id, $cursor, $asOf, 101);
+                $candidates = $companyAdministrator
+                    ? $this->grants->activeForCompanyAfter($account->company_id, $cursor, 101)
+                    : $this->grants->candidateForActiveDelegatedTupleAfter($account->id, $cursor, $asOf, 101);
                 if ($candidates->isEmpty()) {
                     break;
                 }

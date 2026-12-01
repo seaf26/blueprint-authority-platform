@@ -84,6 +84,17 @@ final class EloquentScopedAccessGrantRepository implements ScopedAccessGrantRepo
             ->get();
     }
 
+    public function activeForCompanyAfter(string $companyId, ?string $afterId, int $limit): Collection
+    {
+        return ScopedAccessGrant::query()
+            ->where('status', 'active')
+            ->where('company_id', $companyId)
+            ->when($afterId !== null, fn (Builder $query): Builder => $query->where('id', '>', $afterId))
+            ->orderBy('id')
+            ->limit(max(1, min(101, $limit)))
+            ->get();
+    }
+
     public function candidateForActiveDelegatedTupleAfter(string $customerAccountId, ?string $afterId, Carbon $at, int $limit): Collection
     {
         return ScopedAccessGrant::query()

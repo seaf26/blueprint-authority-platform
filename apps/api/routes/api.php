@@ -302,6 +302,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('platform/companies', [PlatformCompaniesController::class, 'store'])->name('identity-access.platform.companies.store');
         Route::post('platform/companies/{companyId}/subscription:activate', ActivateCompanySubscriptionController::class)
             ->whereUuid('companyId')->name('company-subscriptions.platform.activate');
+        Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
         Route::get('company/invitations', [CompanyInvitationsController::class, 'index'])->name('identity-access.invitations.index');
         Route::post('company/invitations', [CompanyInvitationsController::class, 'store'])->name('identity-access.invitations.store');
         Route::post('company/invitations/{invitationId}/commands:resend', [CompanyInvitationsController::class, 'resend'])

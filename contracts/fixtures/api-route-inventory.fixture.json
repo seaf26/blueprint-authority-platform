@@ -18,6 +18,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/members",
+      "name": "identity-access.company.members"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}",
       "name": "contracts.show"
     },

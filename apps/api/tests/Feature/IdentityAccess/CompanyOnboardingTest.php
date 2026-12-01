@@ -151,6 +151,21 @@ final class CompanyOnboardingTest extends TestCase
         $this->getJson('/api/v1/company/invitations')->assertForbidden();
     }
 
+    public function test_administrators_list_the_accounts_of_their_own_company_only(): void
+    {
+        $admin = $this->acceptedAdmin('lister@owner.example.test');
+        $this->inviteContractor('someone@contractor.example.test');
+        $plain = $this->makeAccount('Owner', [], 'plain-member@owner.example.test');
+
+        Passport::actingAs($admin);
+        $items = $this->getJson('/api/v1/company/members')->assertOk()->json('data.items');
+        self::assertSame(['lister@owner.example.test'], array_column($items, 'email'));
+        self::assertSame(['COMPANY_ADMINISTRATOR', 'COMPANY_BILLING_ADMINISTRATOR'], $items[0]['capabilities']);
+
+        Passport::actingAs($plain);
+        $this->getJson('/api/v1/company/members')->assertForbidden();
+    }
+
     public function test_an_email_cannot_be_invited_twice_across_companies_or_after_registration(): void
     {
         $this->inviteOwnerCompany('shared@example.test');
