@@ -15,7 +15,10 @@ const schemaId = "https://blueprint-authority.local/contracts/phase-integration-
 const fixturePath = join(root, "fixtures", "phase-integration.fixture.json");
 const schemaDirectory = join(root, "schemas");
 const redocly = join(root, "node_modules", "@redocly", "cli", "bin", "cli.js");
-const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/company-verification-recovery.yaml", "openapi/first-administrator.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
+const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/company-onboarding.yaml", "openapi/company-verification-recovery.yaml", "openapi/first-administrator.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
+
+// Token-proved public steps of invitation acceptance and password reset (throttled; no bearer token exists yet).
+const publicOnboardingOperations = new Set(["POST /api/v1/invitations/accept", "POST /api/v1/auth/forgot-password", "POST /api/v1/auth/reset-password"]);
 
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 const ref = (item) => `${item?.recordType}:${item?.recordId}:${item?.businessVersion}`;
@@ -78,6 +81,8 @@ export function compareOpenApiDocuments(documents) {
       if (!Object.keys(operation.responses || {}).length) errors.push(`integration/openapi: missing responses ${key}`);
       if (key === "POST /api/v1/billing/subscription/paymob/callback") {
         if (!Array.isArray(operation.security) || operation.security.length !== 0) errors.push(`integration/openapi: public HMAC callback must explicitly disable BearerAuth ${key}`);
+      } else if (publicOnboardingOperations.has(key)) {
+        if (!Array.isArray(operation.security) || operation.security.length !== 0) errors.push(`integration/openapi: public onboarding operation must explicitly disable BearerAuth ${key}`);
       } else if (path !== "/api/v1/health" && !(operation.security || aggregate.security)?.some((entry) => Object.hasOwn(entry, "BearerAuth"))) errors.push(`integration/openapi: missing BearerAuth ${key}`);
     }
     for (const [file, document] of documents) {

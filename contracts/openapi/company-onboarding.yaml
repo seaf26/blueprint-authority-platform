@@ -1,0 +1,361 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company onboarding contract
+  version: 0.1.0-company-onboarding
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    First-release onboarding (owner decision 2026-12-01). A Platform administrator creates a customer
+    company and invites its first administrator; company administrators invite colleagues by email. An
+    invitation carries a single-use token that is stored only as a hash, expires, and is accepted through a
+    public throttled endpoint that creates the login account. A Platform administrator activates or
+    extends a company subscription manually until online payment is added. Authority is always resolved
+    from the current account's capabilities, never from the request.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/platform/companies:
+    get:
+      operationId: listPlatformCustomerCompanies
+      summary: List customer companies with their invitation and subscription standing.
+      description: Requires a current Platform administrator account. Platform companies are never listed.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Customer companies, newest authority first by label.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createPlatformCustomerCompany
+      summary: Create a customer company and invite its first administrator.
+      description: >-
+        Requires a current Platform administrator account. The company and the first-administrator invitation
+        (company administrator and billing administrator capabilities) are created in one transaction and the
+        invitation email is queued after commit. An address that is already registered or invited elsewhere
+        is refused with 409.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateCompanyRequest' } } }
+      responses:
+        '201':
+          description: Company created and invitation issued.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CreatedCompanyEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/platform/companies/{companyId}/subscription:activate:
+    post:
+      operationId: activatePlatformCompanySubscription
+      summary: Activate or extend a company subscription until a date.
+      description: >-
+        Requires a current Platform administrator account. Writes the same subscription, acceptance and verified
+        period an online payment would, plus an audit entry. Repeating the same valid_until changes nothing;
+        a later date adds a period; an earlier date than the current coverage is refused with 409.
+        valid_until must be in the future and within five years.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: companyId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ActivateSubscriptionRequest' } } }
+      responses:
+        '200':
+          description: Subscription active until the requested date (outcome activated or unchanged).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ActivatedSubscriptionEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/invitations:
+    get:
+      operationId: listCompanyInvitations
+      summary: List invitations of the caller's company.
+      description: >-
+        A company administrator sees their own company. A Platform administrator must pass company_id.
+        The token is never returned.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: company_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Invitations, newest first.
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvitationListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCompanyInvitation
+      summary: Invite a colleague to the caller's company by email.
+      description: >-
+        Requires a current company administrator account. Delegable capabilities are COMPANY_ADMINISTRATOR and
+        COMPANY_BILLING_ADMINISTRATOR only. Previous open invitations for the same address are revoked.
+        The invitation email is queued after commit and links to the web set-password page.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateInvitationRequest' } } }
+      responses:
+        '201':
+          description: Invitation issued.
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvitationEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/invitations/{invitationId}/commands:resend:
+    post:
+      operationId: resendCompanyInvitation
+      summary: Replace an open invitation with a fresh link.
+      description: The previous link stops working. Accepted invitations cannot be resent.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: A new invitation was issued.
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvitationEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company/invitations/{invitationId}/commands:revoke:
+    post:
+      operationId: revokeCompanyInvitation
+      summary: Revoke an open invitation.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Invitation revoked.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RevokedInvitationEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/invitations/accept:
+    post:
+      operationId: acceptCompanyInvitation
+      summary: Accept an invitation and set the first password.
+      description: >-
+        Public and throttled per client address. The emailed token is single use and expires. A valid token
+        creates the user, the customer account with the invited capabilities, and the login identity.
+        An unknown, used or revoked token is 404; an expired one is 410.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AcceptInvitationRequest' } } }
+      responses:
+        '201':
+          description: Account created; the person can now sign in.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StatusEnvelope' } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { description: Too many attempts from this address. }
+  /api/v1/auth/forgot-password:
+    post:
+      operationId: requestPasswordReset
+      summary: Request a password reset email.
+      description: Public and throttled. The answer is always 202 and never reveals whether the address is registered.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ForgotPasswordRequest' } } }
+      responses:
+        '202':
+          description: If the address is registered, an email was queued.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StatusEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { description: Too many attempts from this address. }
+  /api/v1/auth/reset-password:
+    post:
+      operationId: resetPassword
+      summary: Set a new password with an emailed reset token.
+      description: Public and throttled. A successful reset revokes the account's active sessions.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ResetPasswordRequest' } } }
+      responses:
+        '200':
+          description: Password changed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StatusEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { description: Too many attempts from this address. }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details: { type: object, additionalProperties: true }
+    Meta:
+      type: object
+      required: [correlation_id, data_as_of]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+    CompanyTypes:
+      type: array
+      minItems: 1
+      maxItems: 3
+      items: { type: string, enum: [Owner, Consultant, Contractor] }
+    CompanySummary:
+      type: object
+      required: [company_id, label, company_types, status, account_count, pending_invitation_count, subscription_status, subscription_valid_until]
+      properties:
+        company_id: { type: string, format: uuid }
+        label: { type: string }
+        company_types: { $ref: '#/components/schemas/CompanyTypes' }
+        status: { type: string }
+        account_count: { type: integer, minimum: 0 }
+        pending_invitation_count: { type: integer, minimum: 0 }
+        subscription_status: { type: string, enum: [none, draft, pending, active, expired, cancelled] }
+        subscription_valid_until: { type: [string, 'null'], format: date-time }
+    CompanyListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CompanySummary' } }
+        meta: { $ref: '#/components/schemas/Meta' }
+    CreateCompanyRequest:
+      type: object
+      additionalProperties: false
+      required: [label, company_types, first_administrator_email, first_administrator_label]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 255 }
+        company_types: { $ref: '#/components/schemas/CompanyTypes' }
+        first_administrator_email: { type: string, format: email, maxLength: 255 }
+        first_administrator_label: { type: string, minLength: 1, maxLength: 255 }
+    CreatedCompanyEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [company_id, label, invited_email]
+          properties:
+            company_id: { type: string, format: uuid }
+            label: { type: string }
+            invited_email: { type: string, format: email }
+            invitation_id: { type: string, format: uuid }
+        meta: { $ref: '#/components/schemas/Meta' }
+    ActivateSubscriptionRequest:
+      type: object
+      additionalProperties: false
+      required: [valid_until]
+      properties:
+        valid_until: { type: string, format: date-time }
+    ActivatedSubscriptionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [company_id, subscription_state, valid_until, outcome]
+          properties:
+            company_id: { type: string, format: uuid }
+            subscription_state: { type: string, const: active }
+            valid_until: { type: string, format: date-time }
+            outcome: { type: string, enum: [activated, unchanged] }
+        meta: { $ref: '#/components/schemas/Meta' }
+    Capabilities:
+      type: array
+      items: { type: string, enum: [COMPANY_ADMINISTRATOR, COMPANY_BILLING_ADMINISTRATOR] }
+    CreateInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [email, account_label]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        account_label: { type: string, minLength: 1, maxLength: 255 }
+        capabilities: { $ref: '#/components/schemas/Capabilities' }
+    Invitation:
+      type: object
+      required: [invitation_id, company_id, email, account_label, capabilities, status, expires_at, accepted_at]
+      properties:
+        invitation_id: { type: string, format: uuid }
+        company_id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        account_label: { type: string }
+        capabilities: { $ref: '#/components/schemas/Capabilities' }
+        status: { type: string, enum: [issued, accepted, revoked, superseded] }
+        expires_at: { type: string, format: date-time }
+        accepted_at: { type: [string, 'null'], format: date-time }
+    InvitationEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Invitation' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    InvitationListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
+        meta: { $ref: '#/components/schemas/Meta' }
+    RevokedInvitationEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [invitation_id, status]
+          properties:
+            invitation_id: { type: string, format: uuid }
+            status: { type: string, const: revoked }
+        meta: { $ref: '#/components/schemas/Meta' }
+    AcceptInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 128 }
+        password: { type: string, minLength: 12, maxLength: 256 }
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [email, token, password]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        token: { type: string, maxLength: 256 }
+        password: { type: string, minLength: 12, maxLength: 256 }
+    StatusEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status]
+          properties:
+            status: { type: string }

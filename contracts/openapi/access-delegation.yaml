@@ -9,8 +9,11 @@ info:
     Access domain service. Issuance accepts a requested permission subset only
     under a current exact Owner-administrator delegation for the target role and
     scope; target company membership, nomination, appointment, participation,
-    account state and role/scope support are rechecked server-side. Invitation,
-    acceptance, nomination and broad grant-command paths remain proposals and
+    account state and role/scope support are rechecked server-side. A company
+    administrator may also issue, narrow and revoke grants for colleagues of their
+    own company without a delegation, but only on a project, tender or contract the
+    company already takes part in (company-onboarding.yaml holds invitations and
+    acceptance). Nomination and broad grant-command paths remain proposals and
     are not included in the active v1 aggregate.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:

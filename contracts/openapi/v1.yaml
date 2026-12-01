@@ -338,6 +338,22 @@ paths:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1{grantId}:narrow'
   /api/v1/access-grants/{grantId}:revoke:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1{grantId}:revoke'
+  /api/v1/platform/companies:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1platform~1companies'
+  /api/v1/platform/companies/{companyId}/subscription:activate:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1platform~1companies~1{companyId}~1subscription:activate'
+  /api/v1/company/invitations:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1company~1invitations'
+  /api/v1/company/invitations/{invitationId}/commands:resend:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1company~1invitations~1{invitationId}~1commands:resend'
+  /api/v1/company/invitations/{invitationId}/commands:revoke:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1company~1invitations~1{invitationId}~1commands:revoke'
+  /api/v1/invitations/accept:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1invitations~1accept'
+  /api/v1/auth/forgot-password:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1auth~1forgot-password'
+  /api/v1/auth/reset-password:
+    $ref: './company-onboarding.yaml#/paths/~1api~1v1~1auth~1reset-password'
   /api/v1/company-verification-cases:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
   /api/v1/company-verification-cases/{caseId}:
