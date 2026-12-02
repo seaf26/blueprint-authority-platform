@@ -13,12 +13,16 @@ function csrfToken() {
   try { return decodeURIComponent(entry.slice("blueprint-csrf=".length)); } catch { return null; }
 }
 
-export function AccessGrantMaintenanceForm({ locale, issuedGrant, manageableGrants, initialCursor, grantListUnavailable }: {
+/** Plain names for the people, roles and places in the list, when the administrator's lists are available. */
+export type GrantNames = { people: Record<string, string>; roles: Record<string, string>; places: Record<string, string> };
+
+export function AccessGrantMaintenanceForm({ locale, issuedGrant, manageableGrants, initialCursor, grantListUnavailable, names }: {
   locale: DashboardLocale;
   issuedGrant: { grantId: string; recordVersion: number } | null;
   manageableGrants: ManageableScopedAccessGrant[];
   initialCursor: string | null;
   grantListUnavailable: boolean;
+  names?: GrantNames;
 }) {
   const copy = dashboardMessages[locale].accessAdministration;
   const draftKey = "access-grant:maintenance";
@@ -184,12 +188,18 @@ export function AccessGrantMaintenanceForm({ locale, issuedGrant, manageableGran
         {grants.map((grant) => (
           <div key={grant.grantId} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1 text-sm">
-              <p className="font-medium">{grant.roleId}</p>
-              <p className="break-all font-mono text-xs text-muted-foreground" dir="ltr">{grant.targetAccountId}</p>
-              <p className="break-all text-xs text-muted-foreground" dir="ltr">
-                {copy.scopeKinds[grant.scope.kind]} · {grant.scope.companyId ?? grant.scope.contractId ?? grant.scope.tenderId ?? grant.scope.projectId}
+              <p className="font-medium">
+                {names?.people[grant.targetAccountId] ? `${names.people[grant.targetAccountId]} · ` : ""}{names?.roles[grant.roleId] ?? grant.roleId}
               </p>
-              <p className="break-all text-xs text-muted-foreground" dir="ltr">{grant.permissionIds.join(", ")}</p>
+              {names?.people[grant.targetAccountId] ? null : <p className="break-all font-mono text-xs text-muted-foreground" dir="ltr">{grant.targetAccountId}</p>}
+              {(() => {
+                const placeId = grant.scope.companyId ?? grant.scope.contractId ?? grant.scope.tenderId ?? grant.scope.projectId;
+                const placeName = names?.places[`${grant.scope.kind}:${placeId}`];
+                return placeName
+                  ? <p className="text-xs text-muted-foreground">{placeName}</p>
+                  : <p className="break-all text-xs text-muted-foreground" dir="ltr">{copy.scopeKinds[grant.scope.kind]} · {placeId}</p>;
+              })()}
+              {names?.roles[grant.roleId] ? null : <p className="break-all text-xs text-muted-foreground" dir="ltr">{grant.permissionIds.join(", ")}</p>}
               <p className="text-xs text-muted-foreground">
                 {copy.effectiveUntil}: {new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(grant.effectiveUntil))}
               </p>

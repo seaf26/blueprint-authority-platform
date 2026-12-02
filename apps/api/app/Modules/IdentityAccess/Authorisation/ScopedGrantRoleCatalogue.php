@@ -43,21 +43,203 @@ final class ScopedGrantRoleCatalogue
     ];
 
     /**
-     * Ready-made permission sets: what a role needs in one scope kind, taken from the
-     * permission and role each endpoint already checks. Roles or scope kinds that are
-     * not listed here have no ready-made set yet.
+     * Ready-made permission sets: what a role needs in one scope kind, as the endpoints
+     * actually check it (permission, scope kind and allowed roles read from every
+     * authorisation check in the API). Roles or scope kinds that are not listed have no
+     * ready-made set yet and can only be given through the advanced form.
      *
      * @var array<string,array<string,list<string>>>
      */
     private const DEFAULT_PERMISSIONS = [
+        'owner-administrator' => [
+            'contract' => [
+                'contract.read', 'contract.site-inspection-sla.configure', 'site.ncr.deadline.change', 'site.ncr.read', 'site.outage.verify',
+            ],
+        ],
         'owner-ceo' => [
+            'company' => [
+                'project.create',
+            ],
             'project' => [
-                'project.read', 'project.settings.manage', 'design.workspace.read',
-                'design.ceo.approve', 'design.ceo.reject', 'design.discipline.freeze', 'design.discipline.unfreeze',
+                'design.ceo.approve', 'design.ceo.reject', 'design.discipline.freeze', 'design.discipline.unfreeze', 'design.workspace.read',
+                'project.read', 'project.settings.manage',
+            ],
+            'tender' => [
+                'tender.award.approve',
+            ],
+            'contract' => [
+                'contract.completion.configure', 'contract.completion.countersign', 'contract.defect.close', 'contract.defect.correct',
+                'contract.defect.report', 'contract.draft.read', 'contract.read', 'contract.sign', 'ipc.owner-approve',
+                'payments.variation-order.owner-value-approve', 'site.ir.dispute.finalize', 'site.ir.dispute.release', 'site.ncr.deadline.change',
+                'site.ncr.read',
             ],
         ],
         'owner-project-manager' => [
-            'project' => ['project.read', 'project.settings.manage', 'project.design-appointment.manage', 'design.workspace.read'],
+            'company' => [
+                'project.create',
+            ],
+            'project' => [
+                'design.workspace.read', 'project.design-appointment.manage', 'project.read', 'project.settings.manage',
+            ],
+            'contract' => [
+                'contract.defect.close', 'contract.defect.correct', 'contract.defect.report', 'contract.draft.read',
+                'contract.execution-appointment.manage', 'contract.handover.sign', 'contract.programme.read', 'contract.read',
+                'payments.ipc.quantity-dispute.owner-resolve', 'site.daily-report.read', 'site.meeting.read', 'site.ncr.deadline.change',
+                'site.ncr.read',
+            ],
+        ],
+        'owner-procurement-manager' => [
+            'project' => [
+                'project.read', 'tender.publish',
+            ],
+            'tender' => [
+                'contract.draft.create', 'tender.addendum.publish', 'tender.award.approve', 'tender.clarification.request',
+                'tender.evaluation.configure', 'tender.opening.configure', 'tender.status.read',
+            ],
+            'contract' => [
+                'contract.draft.manage', 'contract.draft.read', 'contract.read', 'contract.site-inspection-sla.configure',
+            ],
+        ],
+        'owner-technical-reviewer' => [
+            'project' => [
+                'design.comment.close', 'design.comment.dispute', 'design.comment.raise', 'design.signoff.record', 'design.workspace.read',
+                'project.read',
+            ],
+        ],
+        'owner-document-controller' => [
+            'project' => [
+                'design.transmittal.receive', 'design.transmittal.sla.configure', 'project.read',
+            ],
+        ],
+        'owner-finance' => [
+            'project' => [
+                'project.read',
+            ],
+            'contract' => [
+                'contract.read', 'ipc.owner-approve', 'payment.installment.verify', 'payments.ipc.quantity-dispute.owner-resolve',
+            ],
+        ],
+        'owner-technical-evaluator' => [
+            'tender' => [
+                'tender.evaluation.score', 'tender.prequalification.evaluate',
+            ],
+        ],
+        'owner-tender-committee-chair' => [
+            'tender' => [
+                'tender.evaluation.score', 'tender.opening.attend',
+            ],
+        ],
+        'owner-tender-committee-member' => [
+            'tender' => [
+                'tender.evaluation.score', 'tender.opening.attend',
+            ],
+        ],
+        'owner-auditor' => [
+            'project' => [
+                'design.evidence.export', 'project.read',
+            ],
+            'contract' => [
+                'contract.read', 'design.evidence.export',
+            ],
+        ],
+        'consultant-project-director' => [
+            'project' => [
+                'design.concept.approve', 'design.concept.submit', 'design.dependency.close', 'design.dependency.record',
+                'design.discipline.configure', 'design.discipline.freeze', 'design.workspace.read', 'project.read',
+            ],
+        ],
+        'consultant-discipline-engineer' => [
+            'project' => [
+                'design.comment.resolve', 'design.comment.respond', 'design.concept.submit', 'design.drawing.register', 'design.drawing.submit',
+                'design.revision.upload', 'design.workspace.read', 'project.read', 'site.rfi.read', 'site.rfi.respond',
+            ],
+        ],
+        'consultant-document-controller' => [
+            'project' => [
+                'design.transmittal.issue', 'design.workspace.read', 'project.read',
+            ],
+        ],
+        'design-project-director' => [
+            'project' => [
+                'design.workspace.read', 'project.read',
+            ],
+            'tender' => [
+                'tender.clarification.answer', 'tender.evaluation.score',
+            ],
+        ],
+        'design-lead-architect' => [
+            'project' => [
+                'design.workspace.read', 'project.read',
+            ],
+        ],
+        'design-discipline-engineer' => [
+            'project' => [
+                'design.workspace.read', 'project.read',
+            ],
+        ],
+        'design-document-controller' => [
+            'project' => [
+                'design.workspace.read', 'project.read',
+            ],
+        ],
+        'contractor-director' => [
+            'tender' => [
+                'tender.loa.respond',
+            ],
+            'contract' => [
+                'contract.draft.read', 'contract.read', 'contract.sign', 'payment.receipt.confirm',
+            ],
+        ],
+        'contractor-contracts-manager' => [
+            'tender' => [
+                'tender.prequalification.submit', 'tender.register',
+            ],
+        ],
+        'contractor-estimator' => [
+            'tender' => [
+                'tender.addendum.acknowledge', 'tender.bid.submit', 'tender.clarification.submit', 'tender.documents.read', 'tender.status.read',
+            ],
+        ],
+        'contractor-site-manager' => [
+            'contract' => [
+                'contract.defect.correct', 'contract.defect.report', 'contract.handover.sign', 'contract.programme.read', 'contract.programme.submit',
+                'contract.progress.submit', 'contract.read', 'payments.ipc.quantity-dispute.escalate', 'payments.ipc.quantity-dispute.submit',
+                'payments.variation-order.propose', 'site.daily-report.read', 'site.drawing.submit', 'site.ir.dispute', 'site.ir.dispute.escalate',
+                'site.meeting.action.complete', 'site.meeting.read', 'site.ncr.read', 'site.ncr.respond', 'site.team.change.request',
+                'site.team.member.commence',
+            ],
+        ],
+        'contractor-site-engineer' => [
+            'contract' => [
+                'contract.read', 'payments.ipc.submit', 'site.daily-report.revise', 'site.daily-report.submit', 'site.drawing.submit',
+                'site.ir.submit', 'site.rfi.read', 'site.rfi.submit',
+            ],
+        ],
+        'execution-resident-engineer' => [
+            'contract' => [
+                'contract.completion.issue', 'contract.defect.close', 'contract.defect.correct', 'contract.defect.report', 'contract.handover.create',
+                'contract.handover.sign', 'contract.programme.read', 'contract.programme.review', 'contract.read',
+                'payments.ipc.quantity-dispute.re-review', 'payments.ipc.re-certify', 'payments.variation-order.propose',
+                'payments.variation-order.re-scope-approve', 'site.daily-report.read', 'site.ir.claim', 'site.ir.dispute.review',
+                'site.meeting.issue', 'site.meeting.read', 'site.ncr.close', 'site.ncr.deadline.change', 'site.ncr.raise', 'site.ncr.read',
+                'site.rfi.read', 'site.rfi.receive',
+            ],
+        ],
+        'execution-site-engineer' => [
+            'contract' => [
+                'contract.read', 'site.drawing.review', 'site.ir.claim', 'site.ir.grade-a', 'site.ir.grade-b', 'site.ir.grade-c', 'site.ir.grade-d',
+                'site.ncr.close', 'site.ncr.read', 'site.rfi.read', 'site.rfi.receive', 'site.team.change.review',
+            ],
+        ],
+        'execution-scheduler' => [
+            'contract' => [
+                'contract.programme.read', 'contract.programme.review', 'contract.read',
+            ],
+        ],
+        'execution-quantity-surveyor' => [
+            'contract' => [
+                'contract.read', 'payments.ipc.qs-certify',
+            ],
         ],
     ];
 
@@ -65,6 +247,31 @@ final class ScopedGrantRoleCatalogue
     public function defaultPermissions(string $roleId, string $scopeKind): array
     {
         return self::DEFAULT_PERMISSIONS[$roleId][$scopeKind] ?? [];
+    }
+
+    /**
+     * Roles of the given company types that have a ready-made permission set, with
+     * that set per scope kind the role is allowed in. Protected roles are left out.
+     *
+     * @param  list<string>  $companyTypes
+     * @return array<string,array<string,list<string>>>
+     */
+    public function readyMadeRolesFor(array $companyTypes): array
+    {
+        $roles = [];
+        foreach (self::ROLES as $roleId => $definition) {
+            if (! in_array($definition['company_type'], $companyTypes, true) || $this->isProtected($roleId)) {
+                continue;
+            }
+            foreach ($definition['contexts'] as $scopeKind) {
+                $permissions = $this->defaultPermissions($roleId, $scopeKind);
+                if ($permissions !== []) {
+                    $roles[$roleId][$scopeKind] = $permissions;
+                }
+            }
+        }
+
+        return $roles;
     }
 
     /** @param list<string> $companyTypes */

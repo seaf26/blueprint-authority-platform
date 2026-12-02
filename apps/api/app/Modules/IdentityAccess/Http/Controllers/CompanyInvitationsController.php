@@ -4,6 +4,7 @@ namespace App\Modules\IdentityAccess\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\IdentityAccess\Services\CompanyRoleAssignmentOptions;
 use App\Modules\IdentityAccess\Services\ManageCompanyInvitations;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,16 @@ final class CompanyInvitationsController extends Controller
 
         return $result['status'] === 'ok'
             ? $this->ok(['items' => $result['items'] ?? []])
+            : $this->error('FORBIDDEN', 'A current company administrator account is required.', 403);
+    }
+
+    /** Lists a company administrator chooses from when giving a colleague a role. */
+    public function roleAssignmentOptions(Request $request, CompanyRoleAssignmentOptions $options): JsonResponse
+    {
+        $result = $options->read($this->user($request));
+
+        return $result['status'] === 'ok'
+            ? $this->ok($result['data'])
             : $this->error('FORBIDDEN', 'A current company administrator account is required.', 403);
     }
 

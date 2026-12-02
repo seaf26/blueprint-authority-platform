@@ -10,7 +10,11 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  if (!requestHasTrustedOrigin(request)) return NextResponse.json({ status: "denied" }, { status: 403 });
+  // Browsers omit Origin on same-origin GET requests; Sec-Fetch-Site then states where the request came from.
+  const sameOrigin = request.headers.get("origin") === null
+    ? request.headers.get("sec-fetch-site") === "same-origin"
+    : requestHasTrustedOrigin(request);
+  if (!sameOrigin) return NextResponse.json({ status: "denied" }, { status: 403 });
   const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
   if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
   const url = new URL(request.url);
