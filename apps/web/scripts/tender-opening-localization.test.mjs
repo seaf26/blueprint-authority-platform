@@ -92,10 +92,10 @@ test("localized components retain attendance and configuration request guards", 
   assert.match(pageSource, /\{checkInNotOpen \? <p className="text-muted-foreground text-sm" role="status">\{copy\.checkInOpensAt\}<\/p> : null\}/);
 });
 
-test("opening page keeps financial evidence unavailable", () => {
+test("opening page points to the opening session and never shows bid files or prices", () => {
   assert.match(pageSource, /copy\.officialUnavailableDescription/);
   assert.match(localeSource, /Financial envelope protection has not been validated/);
-  assert.match(localeSource, /تظل المظاريف مغلقة والمحضر غير رسمي/);
+  assert.match(localeSource, /تقتصر هذه الشاشة على فحص الجاهزية ولا تعرض ملفات العروض أو أسعارها أبدًا/);
   assert.match(
     pageSource,
     /<Card>\s*<CardHeader>\s*<CardTitle>\{copy\.officialUnavailable\}<\/CardTitle>\s*<CardDescription>\{copy\.officialUnavailableDescription\}<\/CardDescription>\s*<\/CardHeader>\s*<\/Card>/,
