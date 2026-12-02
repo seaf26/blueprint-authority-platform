@@ -110,7 +110,10 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             </p>
           ) : null}
           <div className="space-y-2">
-            {workspace.readiness.blockers.map((blocker) => (
+            {workspace.readiness.blockers
+              // The financial-file protection key is checked where bids are really opened (the opening session), not here.
+              .filter((blocker) => blocker !== "financial-envelope-protection-unvalidated")
+              .map((blocker) => (
               <p key={blocker} className="rounded-md border px-3 py-2 text-sm">
                 {copy.blocker[blocker as keyof typeof copy.blocker] ?? (humanize(blocker) || copy.unknownBlocker)}
               </p>
