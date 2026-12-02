@@ -47,7 +47,7 @@ export function ProjectLocaleControl({
   }
 
   async function save() {
-    const token = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("ba_csrf="))?.slice("ba_csrf=".length);
+    const token = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("blueprint-csrf="))?.slice("blueprint-csrf=".length);
     if (!token) {
       setMessage(copy.projectLocaleFailed);
       return;

@@ -20,9 +20,9 @@ type Props = {
 };
 
 function csrfToken() {
-  const value = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("ba_csrf="));
+  const value = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("blueprint-csrf="));
   if (!value) return null;
-  try { return decodeURIComponent(value.slice("ba_csrf=".length)); } catch { return null; }
+  try { return decodeURIComponent(value.slice("blueprint-csrf=".length)); } catch { return null; }
 }
 
 export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZone, mode, alternativesAllowed = false,

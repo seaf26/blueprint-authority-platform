@@ -60,7 +60,7 @@ test("technical review shows one criterion at a time with accessible progress na
   assert.match(source, /pendingClarificationBid === selectedBid\.bidId/);
   assert.match(source, /setSavedScores\(\(state\) => \(\{ \.\.\.state, \[bid\.bidId\]: \{ \.\.\.bidScores \} \}\)\)/);
   assert.match(source, /copy\.unsavedChanges/);
-  assert.match(source, /if \(!cookie\) return null;[\s\S]*?try \{[\s\S]*?decodeURIComponent\(cookie\.slice\("ba_csrf="\.length\)\)[\s\S]*?catch \{[\s\S]*?return null;/);
+  assert.match(source, /if \(!cookie\) return null;[\s\S]*?try \{[\s\S]*?decodeURIComponent\(cookie\.slice\("blueprint-csrf="\.length\)\)[\s\S]*?catch \{[\s\S]*?return null;/);
   assert.match(source, /<details className="group rounded-xl border p-4" key=\{selectedBid\.bidId\}>/);
   assert.match(source, /copy\.submissionMaterials/);
   assert.match(source, /copy\.submissionMaterialsCount/);

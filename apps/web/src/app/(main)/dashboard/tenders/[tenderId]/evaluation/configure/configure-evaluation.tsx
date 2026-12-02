@@ -12,9 +12,9 @@ type CriterionDraft = { criterionId: string; label: string; labelAr: string; wei
 type Candidate = { accountId: string; label: string; roleReference: string };
 
 function csrfToken() {
-  const cookie = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("ba_csrf="));
+  const cookie = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("blueprint-csrf="));
   if (!cookie) return null;
-  try { return decodeURIComponent(cookie.slice("ba_csrf=".length)); } catch { return null; }
+  try { return decodeURIComponent(cookie.slice("blueprint-csrf=".length)); } catch { return null; }
 }
 
 function emptyCriterion(index: number): CriterionDraft {

@@ -193,5 +193,5 @@ test("malformed CSRF cookie does not escape the sealed-bid interaction", async (
     new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/tender-bid-actions.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(bidActions, /if \(!cookie\) return null;[\s\S]*?try \{[\s\S]*?decodeURIComponent\(cookie\.slice\("ba_csrf="\.length\)\)[\s\S]*?catch \{[\s\S]*?return null;/);
+  assert.match(bidActions, /if \(!cookie\) return null;[\s\S]*?try \{[\s\S]*?decodeURIComponent\(cookie\.slice\("blueprint-csrf="\.length\)\)[\s\S]*?catch \{[\s\S]*?return null;/);
 });

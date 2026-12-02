@@ -48,10 +48,10 @@ function csrfToken() {
   const cookie = document.cookie
     .split(";")
     .map((item) => item.trim())
-    .find((item) => item.startsWith("ba_csrf="));
+    .find((item) => item.startsWith("blueprint-csrf="));
   if (!cookie) return null;
   try {
-    return decodeURIComponent(cookie.slice("ba_csrf=".length));
+    return decodeURIComponent(cookie.slice("blueprint-csrf=".length));
   } catch {
     return null;
   }

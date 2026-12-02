@@ -10,9 +10,9 @@ import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 
 function csrfToken(): string | null {
-  const value = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("ba_csrf="));
+  const value = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("blueprint-csrf="));
   if (!value) return null;
-  try { return decodeURIComponent(value.slice("ba_csrf=".length)); } catch { return null; }
+  try { return decodeURIComponent(value.slice("blueprint-csrf=".length)); } catch { return null; }
 }
 
 export function DeadlineExtensionForm({

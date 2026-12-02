@@ -67,7 +67,7 @@ test("workspace sets locale direction and uses explicit local date and number fo
 test("localized components retain attendance and configuration request guards", () => {
   for (const source of [configurationSource, actionsSource]) {
     assert.match(source, /if \(!cookie\) return null;/);
-    assert.match(source, /try \{\s*return decodeURIComponent\(cookie\.slice\("ba_csrf="\.length\)\);\s*\} catch \{\s*return null;\s*\}/);
+    assert.match(source, /try \{\s*return decodeURIComponent\(cookie\.slice\("blueprint-csrf="\.length\)\);\s*\} catch \{\s*return null;\s*\}/);
   }
   assert.match(configurationSource, /"X-CSRF-Token": csrf/);
   assert.match(configurationSource, /"Idempotency-Key": commandId/);
