@@ -16,6 +16,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use App\Modules\Payments\Services\IpcMoneyPreview;
 use App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
@@ -99,6 +100,24 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertStringNotContainsString($otherClaimId, $response->getContent());
         self::assertStringNotContainsString('paymentStatus', $response->getContent());
         self::assertStringNotContainsString('bankEvidence', $response->getContent());
+    }
+
+    public function test_payment_due_date_is_unavailable_until_the_owner_instruction_exists_and_needs_a_session(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        $url = '/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/payment-due-date';
+
+        // The due date follows the payment position, which only exists once the Owner has locked the instruction.
+        DB::table('contracts')->where('id', $context['contractId'])->update(['payment_period_days' => 30]);
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson($url)->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
+        Passport::actingAs($context['contractorUser']);
+        $this->getJson($url)->assertNotFound();
+        self::assertNotNull(IpcMoneyPreview::dueDate((string) DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $context['claimId'])->value('clock_started_at'), 30));
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson($url)->assertUnauthorized();
     }
 
     public function test_rival_with_persisted_exact_contract_read_grant_cannot_download_pinned_ipc_payment_evidence(): void

@@ -127,6 +127,7 @@ use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcMoneyPreviewController;
 use App\Modules\Payments\Http\Controllers\ReadIpcPaymentPositionController;
 use App\Modules\Payments\Http\Controllers\RecordIpcPaymentInstallmentController;
+use App\Modules\Payments\Http\Controllers\ReadIpcPaymentDueDateController;
 use App\Modules\Payments\Http\Controllers\RecordIpcQuantityDisputeController;
 use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeController;
 use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeReReviewController;
@@ -492,6 +493,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('ipc-versions/{ipcVersionId}/commands/confirm-receipt', ConfirmIpcPaymentReceiptController::class)
             ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-payment-receipt.confirm');
+        Route::get('contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date', ReadIpcPaymentDueDateController::class)
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')
+            ->name('payments.ipc-payment-due-date.read');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
         Route::get('me/access-grants', ReadCurrentScopedAccessGrantsController::class)
             ->name('identity-access.me.access-grants');

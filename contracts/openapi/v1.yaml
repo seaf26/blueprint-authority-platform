@@ -390,6 +390,8 @@ paths:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1signatures'
   /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:sign:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1commands:sign'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1payment-due-date'
   /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1money-preview'
   /api/v1/company-verification-cases:

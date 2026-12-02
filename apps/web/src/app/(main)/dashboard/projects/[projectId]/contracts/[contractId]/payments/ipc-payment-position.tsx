@@ -15,6 +15,13 @@ import { clearPaymentCommandId, stablePaymentCommandId } from "./ipc-payment-com
 
 type Result = { status: string; position?: IpcPaymentPosition };
 
+/** A calendar date (UTC) such as 2026-12-31, shown in the account language. */
+function formatDueDate(value: string, locale: DashboardLocale): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}
+
 export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZone }: {
   contractId: string;
   ipcVersionId: string;
@@ -27,6 +34,7 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
   const [result, setResult] = useState<Result>({ status: "loading" });
   const [workingEvent, setWorkingEvent] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [dueDate, setDueDate] = useState<string | null>(null);
 
   const refreshPosition = useCallback(async (active: () => boolean) => {
     try {
@@ -85,6 +93,14 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
       return () => { active = false; };
     }
     void refreshPosition(() => active);
+    void (async () => {
+      try {
+        const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/ipc-versions/${encodeURIComponent(ipcVersionId)}/payment-due-date`, { cache: "no-store", credentials: "same-origin" });
+        const body = (await response.json().catch(() => null)) as { data?: { payment_due_date?: unknown } } | null;
+        const value = body?.data?.payment_due_date;
+        if (active && response.ok && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) setDueDate(value);
+      } catch { /* the due date is an extra; the position stays usable without it */ }
+    })();
     const onRefresh = (event: Event) => {
       const detail = (event as CustomEvent<{ ipcVersionId?: string }>).detail;
       if (detail?.ipcVersionId === ipcVersionId) void refreshPosition(() => active);
@@ -117,7 +133,7 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
           <div><dt className="text-muted-foreground">{copy.verifiedPaid}</dt><dd><bdi dir="ltr">{formatMinor(position.verifiedPaidMinor, position.currency)}</bdi></dd></div>
           <div><dt className="text-muted-foreground">{copy.balanceDue}</dt><dd><bdi dir="ltr">{formatMinor(position.balanceDueMinor, position.currency)}</bdi></dd></div>
         </dl>
-        <p className="text-xs text-muted-foreground">{copy.dueDateUnavailable}</p>
+        <p className="text-xs text-muted-foreground">{dueDate ? <>{copy.dueDate}: <bdi dir="ltr">{formatDueDate(dueDate, locale)}</bdi></> : copy.dueDateUnavailable}</p>
         {position.installments.length === 0 ? <p className="text-muted-foreground">{copy.noInstallments}</p> : (
           <ul className="space-y-2">
             {position.installments.map((installment) => <li key={installment.installmentRef.recordId} className="rounded-md border p-3">

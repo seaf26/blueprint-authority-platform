@@ -177,6 +177,23 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date:
+    get:
+      operationId: readIpcPaymentDueDate
+      summary: The contractual payment due date of a claim.
+      description: >-
+        Readable by whoever may read the claim's payment position (the pinned payment-position response keeps its dueDate empty).
+        The date is the Resident Engineer certification date plus the contract payment period (UTC); it is null when either is unknown.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The due date.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentDueDateEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:
@@ -288,6 +305,18 @@ components:
             site_activation: { type: string, enum: [Locked, Available] }
             programme_status: { type: string }
         meta: { type: object, additionalProperties: true }
+    PaymentDueDateEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [claim_id, payment_period_days, payment_due_date]
+          properties:
+            claim_id: { type: string, format: uuid }
+            payment_period_days: { type: [integer, 'null'], minimum: 0 }
+            payment_due_date: { type: [string, 'null'], format: date }
+        meta: { $ref: '#/components/schemas/Meta' }
     MoneyPreviewEnvelope:
       type: object
       required: [data, meta]
