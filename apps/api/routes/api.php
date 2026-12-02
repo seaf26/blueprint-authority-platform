@@ -55,6 +55,7 @@ use App\Modules\Design\Http\Controllers\FreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\IssueDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\ListDesignCeoDecisionQueueController;
 use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
+use App\Modules\Design\Http\Controllers\ListDesignDisciplineLeadCandidatesController;
 use App\Modules\Design\Http\Controllers\ListDesignDependencyResponsiblesController;
 use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
 use App\Modules\Design\Http\Controllers\ListEligibleDesignReviewersController;
@@ -948,6 +949,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('projects/{projectId}/design/drawing-prefix', ConfigureDesignProjectDrawingPrefixController::class)
             ->whereUuid('projectId')
             ->name('design.drawing-prefix.configure');
+        Route::get('projects/{projectId}/design/disciplines/lead-candidates', ListDesignDisciplineLeadCandidatesController::class)
+            ->whereUuid('projectId')
+            ->name('design.disciplines.lead-candidates');
         Route::put('projects/{projectId}/design/disciplines/{discipline}/lead', AssignDesignDisciplineLeadController::class)
             ->whereUuid('projectId')
             ->whereIn('discipline', ['architectural', 'structural', 'mep', 'low-current', 'civil'])

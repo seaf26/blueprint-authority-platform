@@ -3,6 +3,7 @@
 namespace App\Modules\Design\Services;
 
 use App\Models\User;
+use App\Modules\Design\Models\DesignAppointment;
 use App\Modules\Design\Repositories\Contracts\DesignProjectDisciplineRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -20,10 +21,65 @@ final readonly class DesignDisciplineLeadAssignmentService
 
     private const LEAD_ROLE = 'consultant-discipline-engineer';
 
+    private const DISCIPLINES = ['architectural', 'structural', 'mep', 'low-current', 'civil'];
+
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private DesignProjectDisciplineRepository $disciplines,
     ) {}
+
+    /**
+     * Colleagues the actor may name as lead, per discipline: active accounts of the appointed
+     * consultant companies who hold the lead role on the project. Only disciplines the actor may
+     * configure are listed, so a non-director gets nothing.
+     *
+     * @return array{status: 'denied'}|array{status: 'available', disciplines: array<string, list<array{customer_account_id: string, label: string}>>}
+     */
+    public function leadCandidates(User $user, string $projectId): array
+    {
+        $companyIds = DesignAppointment::query()
+            ->where('project_id', $projectId)
+            ->where('status', 'active')
+            ->where('effective_from', '<=', now())
+            ->where('effective_until', '>', now())
+            ->distinct()
+            ->pluck('consultant_company_id')
+            ->all();
+
+        $disciplines = [];
+        foreach (self::DISCIPLINES as $discipline) {
+            if (! $this->authority->canPerformProjectAction(
+                $user,
+                self::PERMISSION,
+                $projectId,
+                AppointmentRequirement::Design,
+                [self::ACTOR_ROLE],
+                phase: 'Design',
+                designDisciplines: [$discipline],
+            )) {
+                continue;
+            }
+            $items = [];
+            foreach ($companyIds as $companyId) {
+                foreach ($this->authority->activeCustomerAccountsForProjectAction(
+                    (string) $companyId,
+                    self::LEAD_PERMISSION,
+                    $projectId,
+                    AppointmentRequirement::Design,
+                    [self::LEAD_ROLE],
+                    phase: 'Design',
+                    designDisciplines: [$discipline],
+                ) as $account) {
+                    $items[$account->id] = ['customer_account_id' => $account->id, 'label' => $account->label];
+                }
+            }
+            $items = array_values($items);
+            usort($items, static fn (array $left, array $right): int => [$left['label'], $left['customer_account_id']] <=> [$right['label'], $right['customer_account_id']]);
+            $disciplines[$discipline] = $items;
+        }
+
+        return $disciplines === [] ? ['status' => 'denied'] : ['status' => 'available', 'disciplines' => $disciplines];
+    }
 
     /** @param array{command_id: string, expected_record_version: int, lead_customer_account_id: string} $input
      * @return array{status: string, record: array<string, mixed>|null}

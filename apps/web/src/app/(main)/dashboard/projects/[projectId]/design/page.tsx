@@ -24,6 +24,7 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { ProjectNotificationsPanel } from "../project-notifications-panel";
@@ -32,6 +33,7 @@ import { ConceptGateSettings } from "./concept-gate-settings";
 import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
 import { DisciplineReadiness } from "./discipline-readiness";
+import { DesignTeamPanel, type LeadCandidates, type RegisterRow } from "./design-team-panel";
 import { TransmittalComposer } from "./transmittal-composer";
 import { DesignDependencyCloseForm } from "./dependency-close-form";
 import { DesignDependencyRecordForm } from "./dependency-record-form";
@@ -67,7 +69,7 @@ export default async function Page({ params, searchParams }: PageProps) {
     query.phase === "Design" && typeof query.design_discipline === "string"
       ? `?phase=Design&design_discipline=${encodeURIComponent(query.design_discipline)}`
       : "";
-  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue] = await Promise.all([
+  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates] = await Promise.all([
     projectDesignDrawings(handle, projectId),
     projectDesignTenderReadiness(handle, projectId),
     projectDesignConceptGate(handle, projectId),
@@ -75,7 +77,11 @@ export default async function Page({ params, searchParams }: PageProps) {
     projectDesignDrawingPrefix(handle, projectId),
     projectNotifications(handle, projectId),
     projectDesignCeoDecisionQueue(handle, projectId),
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/register`),
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/disciplines/lead-candidates`),
   ]);
+  const teamRows = teamRegister.status === "ok" ? ((teamRegister.data as { disciplines?: RegisterRow[] } | null)?.disciplines ?? null) : null;
+  const teamCandidatesData = teamCandidates.status === "ok" ? ((teamCandidates.data as { disciplines?: LeadCandidates } | null)?.disciplines ?? null) : null;
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (readiness.status === "unauthenticated") redirect("/auth/v2/login");
   if (conceptGate.status === "unauthenticated") redirect("/auth/v2/login");
@@ -137,6 +143,8 @@ export default async function Page({ params, searchParams }: PageProps) {
       <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />
       <ConceptApprovalWorkspace projectId={projectId} locale={locale} timeZone={timeZone} result={conceptHistory} copy={copy.conceptApproval} />
       <DrawingPrefixSettings projectId={projectId} locale={locale} result={drawingPrefix} copy={copy.drawingPrefixSettings} />
+
+      {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
 
       <DisciplineReadiness projectId={projectId} result={readiness} locale={locale} copy={copy.disciplineReadiness} />
 

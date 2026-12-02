@@ -61,6 +61,24 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_project_director_lists_the_eligible_leads_and_nobody_else_can(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
+        $lead = $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.drawing.register']);
+        $this->createAppointment();
+        $path = '/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/lead-candidates';
+
+        Passport::actingAs($director);
+        $data = $this->getJson($path)->assertOk()->json('data');
+        foreach (['architectural', 'structural', 'mep', 'low-current', 'civil'] as $discipline) {
+            self::assertSame([self::LEAD_ACCOUNT_ID], array_column($data['disciplines'][$discipline], 'customer_account_id'), $discipline);
+        }
+
+        Passport::actingAs($lead);
+        $this->getJson($path)->assertNotFound();
+        $this->getJson($path.'?discipline=civil')->assertNotFound();
+    }
+
     public function test_project_director_can_assign_an_eligible_consultant_lead_and_create_audit_and_outbox(): void
     {
         $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
