@@ -1308,8 +1308,8 @@ export async function configureTenderOpening(
               chairAccountId: command.chairAccountId,
               memberAccountIds: command.memberAccountIds,
               requiredAttendance: command.requiredAttendance,
-              // The API accepts whole seconds only (Y-m-d\TH:i:sP); the form's ISO time carries milliseconds.
-              openingAt: new Date(command.openingAt).toISOString().replace(/\.\d{3}Z$/, "Z"),
+              // The API accepts whole seconds only (Y-m-d\TH:i:sP, with an offset rather than Z); the form's ISO time carries milliseconds.
+              openingAt: new Date(command.openingAt).toISOString().replace(/\.\d{3}Z$/, "+00:00"),
             }),
           },
         ),
