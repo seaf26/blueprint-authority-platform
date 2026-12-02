@@ -69,6 +69,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
         return text.award.already;
       case "INVALID_BID":
         return text.award.invalidBid;
+      case "BID_NOT_ASSESSED":
+        return text.award.notAssessed;
       case "INVALID_MINUTES":
         return text.minutes.invalid;
       case "MINUTES_SUPERSEDED":
@@ -361,9 +363,10 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                     <select name="bid" required defaultValue="" className={fieldClass}>
                       <option value="" disabled />
                       {data.bids.map((bid) => (
-                        <option key={bid.bid_id} value={bid.bid_id}>
+                        <option key={bid.bid_id} value={bid.bid_id} disabled={bid.technical_score_percentage === null}>
                           {bid.company_label}
                           {bid.minutes_entry ? ` — ${formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale)}` : ""}
+                          {bid.technical_score_percentage === null ? ` (${text.award.notAssessedOption})` : ""}
                         </option>
                       ))}
                     </select>

@@ -182,6 +182,8 @@ const en = {
       needFinal: "Every attendee must confirm the latest minutes first.",
       already: "A Letter of Award is already active.",
       invalidBid: "Choose an opened bid that has not already declined.",
+      notAssessed: "This bid has not been technically assessed yet. Ask the assessors to score it first.",
+      notAssessedOption: "not technically assessed",
     },
     contract: {
       title: "Contract",
@@ -633,6 +635,8 @@ const ar: OnboardingCopy = {
       needFinal: "يجب أن يؤكد جميع الحاضرين أحدث محضر أولًا.",
       already: "يوجد خطاب ترسية ساري بالفعل.",
       invalidBid: "اختر عطاءً مفتوحًا لم يُرفض من قبل.",
+      notAssessed: "لم يُقيَّم هذا العطاء فنيًا بعد. اطلب من المقيّمين تقييمه أولًا.",
+      notAssessedOption: "لم يُقيَّم فنيًا",
     },
     contract: {
       title: "العقد",

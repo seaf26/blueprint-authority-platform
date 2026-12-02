@@ -138,6 +138,7 @@ final class TenderOpeningAwardController extends Controller
             'minutes-not-final' => $this->error('MINUTES_NOT_FINAL', 'Every attendee must confirm the latest minutes before an award.', 409),
             'already-awarded' => $this->error('ALREADY_AWARDED', 'A Letter of Award is already active for this tender.', 409),
             'invalid-bid' => $this->error('INVALID_BID', 'Choose an opened bid that has not already declined.', 422),
+            'not-assessed' => $this->error('BID_NOT_ASSESSED', 'This bid has not been technically assessed yet.', 422),
             'not-open' => $this->error('LETTER_NOT_OPEN', 'The Letter of Award has already been answered.', 409),
             'source-unavailable' => $this->error('SOURCE_UNAVAILABLE', 'The financial offer could not be opened.', 503),
             default => $this->error('FORBIDDEN', 'Current authority for this tender step is required.', 403),

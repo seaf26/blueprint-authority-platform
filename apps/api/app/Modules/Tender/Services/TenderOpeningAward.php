@@ -315,6 +315,10 @@ final readonly class TenderOpeningAward
             if (DB::table('tender_letters_of_award')->where('tender_package_id', $tenderId)->where('sealed_bid_id', $bidId)->where('state', 'declined')->exists()) {
                 return ['status' => 'invalid-bid'];
             }
+            // A bid can only be awarded after the assessors have technically scored it. The platform sets no pass mark.
+            if (! DB::table('tender_technical_assessments')->where('tender_package_id', $tenderId)->where('sealed_bid_id', $bidId)->exists()) {
+                return ['status' => 'not-assessed'];
+            }
             /** @var list<array{bid_id:string,total_minor:int,currency:string}> $entries */
             $entries = json_decode((string) $minutes->entries, true, 512, JSON_THROW_ON_ERROR);
             $entry = collect($entries)->firstWhere('bid_id', $bidId);

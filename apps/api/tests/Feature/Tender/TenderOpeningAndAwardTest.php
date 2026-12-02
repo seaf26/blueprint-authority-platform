@@ -12,12 +12,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsTechnicalAssessment;
 use Tests\TestCase;
 
 /** Owner decision 2026-12-01: committee opens, attendees confirm minutes, Owner CEO awards, Contractor Director answers the LOA. */
 final class TenderOpeningAndAwardTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTechnicalAssessment;
 
     private string $ownerCompany;
 
@@ -68,7 +70,7 @@ final class TenderOpeningAndAwardTest extends TestCase
         ])->id;
         $this->tender = $this->tenderPackage();
         $this->configuration = $this->openingConfiguration(requiredAttendance: 2, openingAt: now()->subHour());
-        $this->bids[$this->contractorA] = $this->bid($this->contractorA, 'directorA', "PRICE-A\n1,000,000.00");
+        $this->bids[$this->contractorA] = $this->bid($this->contractorA, 'directorA', "PRICE-A\n1,000,000.00", assessed: false);
         $this->bids[$this->contractorB] = $this->bid($this->contractorB, 'directorB', "PRICE-B\n950,000.00");
 
         $this->grant('chair', 'owner-tender-committee-chair', 'tender.opening.attend');
@@ -130,6 +132,9 @@ final class TenderOpeningAndAwardTest extends TestCase
         Passport::actingAs($this->ceo);
         $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.minutes.final', true)->assertJsonPath('data.viewer.can_award', true);
         $this->postJson($this->url('letter-of-award'), ['bid_id' => (string) Str::uuid(), 'reason' => 'Lowest compliant price'])->assertUnprocessable();
+        // A bid the assessors have not scored cannot be awarded.
+        $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Not yet assessed'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'BID_NOT_ASSESSED');
         $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Lowest compliant price'])
             ->assertCreated()->assertJsonPath('data.state', 'issued');
         $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Another'])->assertStatus(409)->assertJsonPath('error.code', 'ALREADY_AWARDED');
@@ -198,6 +203,7 @@ final class TenderOpeningAndAwardTest extends TestCase
 
         Passport::actingAs($this->ceo);
         $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Retry'])->assertUnprocessable();
+        $this->seedTechnicalAssessment($this->tender, $this->bids[$this->contractorA], $this->accounts['directorA']);
         $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Next best compliant offer'])->assertCreated();
         self::assertSame(['declined', 'issued'], DB::table('tender_letters_of_award')->orderBy('awarded_at')->orderBy('state')->pluck('state')->sort()->values()->all());
     }
@@ -262,7 +268,7 @@ final class TenderOpeningAndAwardTest extends TestCase
         return $id;
     }
 
-    private function bid(string $companyId, string $directorKey, string $plaintext): string
+    private function bid(string $companyId, string $directorKey, string $plaintext, bool $assessed = true): string
     {
         $registration = (string) Str::uuid();
         DB::table('tender_registrations')->insert([
@@ -291,6 +297,9 @@ final class TenderOpeningAndAwardTest extends TestCase
             'business_version' => 1, 'record_version' => 1, 'server_received_at' => now()->subDays(2), 'command_id' => 'bid-'.$bid, 'command_fingerprint' => str_repeat('f', 64),
             'created_at' => now(), 'updated_at' => now(),
         ]);
+        if ($assessed) {
+            $this->seedTechnicalAssessment($this->tender, $bid, $this->accounts[$directorKey]);
+        }
 
         return $bid;
     }

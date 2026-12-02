@@ -12,11 +12,13 @@ use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsTechnicalAssessment;
 use Tests\TestCase;
 
 /**
@@ -28,6 +30,7 @@ use Tests\TestCase;
 final class FirstReleaseCycleTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTechnicalAssessment;
 
     private const PASSWORD = 'Correct-horse-battery-9';
 
@@ -183,7 +186,7 @@ final class FirstReleaseCycleTest extends TestCase
         self::assertNotNull($queued, "An invitation email must be queued for {$email}.");
         parse_str((string) parse_url($queued->acceptUrl, PHP_URL_QUERY), $query);
         // The public endpoint is throttled per address (covered elsewhere); this test accepts many invitations in a minute.
-        \Illuminate\Support\Facades\Cache::flush();
+        Cache::flush();
         $this->postJson('/api/v1/invitations/accept', ['token' => $query['token'], 'password' => self::PASSWORD])->assertCreated();
         $user = User::query()->where('email', $email)->firstOrFail();
         $this->users[$key] = $user;
@@ -225,10 +228,10 @@ final class FirstReleaseCycleTest extends TestCase
                 'checked_in_at' => now(), 'created_at' => now(),
             ]);
         }
-        $this->contractorBid = $this->bid($this->companies['contractor'], $this->accounts['director'], "OFFER-CONTRACTOR
-95,000,000.00");
-        $this->rivalBid = $this->bid($this->rivalCompany(), $this->accounts['contractorAdmin'], "OFFER-RIVAL
-100,000,000.00");
+        $this->contractorBid = $this->bid($this->companies['contractor'], $this->accounts['director'], 'OFFER-CONTRACTOR
+95,000,000.00');
+        $this->rivalBid = $this->bid($this->rivalCompany(), $this->accounts['contractorAdmin'], 'OFFER-RIVAL
+100,000,000.00');
     }
 
     private function rivalCompany(): string
@@ -262,6 +265,7 @@ final class FirstReleaseCycleTest extends TestCase
             'submitted_by_customer_account_id' => $representative, 'package_business_version' => 1, 'business_version' => 1, 'record_version' => 1, 'server_received_at' => now()->subDays(2),
             'command_id' => 'bid-'.$bid, 'command_fingerprint' => str_repeat('f', 64), 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->seedTechnicalAssessment($this->tender, $bid, $representative);
 
         return $bid;
     }
