@@ -5,6 +5,7 @@ namespace App\Modules\IdentityAccess\Services;
 use App\Modules\Foundation\Services\AppendSharedAuditEvent;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorization;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
+use App\Modules\IdentityAccess\Authorisation\ScopedGrantRoleCatalogue;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
@@ -32,6 +33,7 @@ final readonly class ScopedAccessGrantService
         private ScopedGrantMutationAuthorizer $authorizer,
         private PermittedProjectListProjectionCache $projectProjections,
         private AppendSharedAuditEvent $sharedAuditEvents,
+        private ScopedGrantRoleCatalogue $roles,
     ) {}
 
     public function issue(IssueScopedAccessGrant $command): ScopedAccessGrant
@@ -101,6 +103,67 @@ final readonly class ScopedAccessGrantService
         });
 
         $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+
+        return $grant;
+    }
+
+    /**
+     * Owner decision 2026-12-02: whoever creates a project can work on it straight away.
+     * The creator receives the role that authorised the creation, on the new project only,
+     * with that role's ready-made project permissions, for as long as that company-level
+     * role lasts. Must run inside the transaction that creates the project.
+     */
+    public function issueProjectCreatorGrant(string $creatorCustomerAccountId, string $roleId, string $projectId, string $actorIpAddress): ?ScopedAccessGrant
+    {
+        $permissionIds = $this->roles->defaultPermissions($roleId, 'project');
+        $account = $this->accounts->find($creatorCustomerAccountId);
+        if ($permissionIds === [] || $account === null || $account->status !== 'active') {
+            return null;
+        }
+
+        $now = now();
+        $source = $this->grants->activeForCustomerAccountAt($account->id, $now)
+            ->filter(fn (ScopedAccessGrant $grant): bool => $grant->scope_kind === 'company'
+                && $grant->scope_company_id === $account->company_id
+                && $grant->role_id === $roleId
+                && in_array('project.create', $grant->permission_ids, true))
+            ->sortByDesc(fn (ScopedAccessGrant $grant): int => $grant->effective_until->getTimestamp())
+            ->first();
+        if ($source === null) {
+            return null;
+        }
+
+        $grant = $this->grants->save(new ScopedAccessGrant([
+            'id' => (string) Str::uuid(),
+            'customer_account_id' => $account->id,
+            'company_id' => $account->company_id,
+            'role_id' => $roleId,
+            'permission_ids' => $permissionIds,
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => $now,
+            'effective_until' => $source->effective_until,
+            'grantor_customer_account_id' => $account->id,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+        ]));
+
+        $this->recordChange('issued', $grant, $account->id, $actorIpAddress, 'Project creator access.', null, new ScopedGrantMutationAuthorization(
+            'project-creator:'.$projectId,
+            1,
+            $account->company_id,
+            $roleId,
+            $now,
+            $source->effective_until,
+            $permissionIds,
+        ));
+        $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));
 
         return $grant;
     }

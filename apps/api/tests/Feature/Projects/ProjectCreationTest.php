@@ -56,7 +56,16 @@ final class ProjectCreationTest extends TestCase
         self::assertSame(1, DB::table('project_creation_audits')->where('project_id', $projectId)->count());
         self::assertSame(1, DB::table('project_creation_commands')->where('project_id', $projectId)->count());
         self::assertSame(1, DB::table('outbox_messages')->where('event_type', 'project.created')->where('aggregate_id', $projectId)->count());
-        self::assertSame(0, DB::table('scoped_access_grants')->where('scope_project_id', $projectId)->count());
+        // Owner decision 2026-12-02: the creator can work on the new project straight away.
+        $creatorGrant = ScopedAccessGrant::query()->where('scope_project_id', $projectId)->sole();
+        self::assertSame(self::ACCOUNT_ID, $creatorGrant->customer_account_id);
+        self::assertSame('owner-ceo', $creatorGrant->role_id);
+        self::assertSame('project', $creatorGrant->scope_kind);
+        self::assertContains('project.read', $creatorGrant->permission_ids);
+        self::assertNotContains('project.create', $creatorGrant->permission_ids);
+        self::assertTrue($creatorGrant->effective_until->equalTo(ScopedAccessGrant::query()->findOrFail('81000000-0000-0000-0000-000000000081')->effective_until));
+        self::assertSame(1, DB::table('scoped_access_grant_histories')->where('scoped_access_grant_id', $creatorGrant->id)->where('change', 'issued')->count());
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonPath('data.0.id', $projectId)->assertJsonPath('data.0.label', 'Synthetic clinic');
         self::assertSame([], Project::query()->findOrFail($projectId)->settings_source_refs);
     }
 

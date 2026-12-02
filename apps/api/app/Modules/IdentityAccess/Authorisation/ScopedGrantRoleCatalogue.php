@@ -42,6 +42,31 @@ final class ScopedGrantRoleCatalogue
         'execution-quantity-surveyor' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
     ];
 
+    /**
+     * Ready-made permission sets: what a role needs in one scope kind, taken from the
+     * permission and role each endpoint already checks. Roles or scope kinds that are
+     * not listed here have no ready-made set yet.
+     *
+     * @var array<string,array<string,list<string>>>
+     */
+    private const DEFAULT_PERMISSIONS = [
+        'owner-ceo' => [
+            'project' => [
+                'project.read', 'project.settings.manage', 'design.workspace.read',
+                'design.ceo.approve', 'design.ceo.reject', 'design.discipline.freeze', 'design.discipline.unfreeze',
+            ],
+        ],
+        'owner-project-manager' => [
+            'project' => ['project.read', 'project.settings.manage', 'project.design-appointment.manage', 'design.workspace.read'],
+        ],
+    ];
+
+    /** @return list<string> */
+    public function defaultPermissions(string $roleId, string $scopeKind): array
+    {
+        return self::DEFAULT_PERMISSIONS[$roleId][$scopeKind] ?? [];
+    }
+
     /** @param list<string> $companyTypes */
     public function supports(string $roleId, string $scopeKind, array $companyTypes): bool
     {

@@ -5,6 +5,7 @@ namespace App\Modules\Projects\Services;
 use App\Models\User;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -103,6 +104,7 @@ final readonly class CreateProject
                 'settings' => json_encode($auditSettings, JSON_THROW_ON_ERROR),
                 'occurred_at' => $now,
             ]);
+            $this->grants->issueProjectCreatorGrant($account->id, $role, $projectId, (string) $ipAddress);
             DB::table('project_creation_commands')->insert([
                 'id' => (string) Str::uuid(),
                 'actor_customer_account_id' => $account->id,
@@ -151,5 +153,5 @@ final readonly class CreateProject
         });
     }
 
-    public function __construct(private CurrentCustomerAuthority $authority) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessGrantService $grants) {}
 }
