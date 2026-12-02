@@ -322,6 +322,9 @@ const en = {
     incomplete: "Some lines have no contract rate, so the total is incomplete.",
     use: "Use the net amount",
     unavailable: "A money preview is not available for this claim.",
+    dueDate: "Payment due",
+    dueHelp: "{days} days after the Resident Engineer's certification.",
+    noDueDate: "No due date: the contract has no payment period.",
   },
   giveRole: {
     title: "Give a role",
@@ -775,6 +778,9 @@ const ar: OnboardingCopy = {
     incomplete: "بعض الأسطر ليس لها سعر في العقد، ولذلك فالإجمالي غير مكتمل.",
     use: "استخدام الصافي",
     unavailable: "لا تتوفر معاينة للمبالغ لهذه المطالبة.",
+    dueDate: "موعد استحقاق الدفع",
+    dueHelp: "بعد {days} يومًا من اعتماد المهندس المقيم.",
+    noDueDate: "لا يوجد موعد استحقاق: ليس للعقد مدة دفع.",
   },
   giveRole: {
     title: "منح دور",

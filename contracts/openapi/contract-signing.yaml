@@ -294,10 +294,12 @@ components:
       properties:
         data:
           type: object
-          required: [claim_id, currency, retention_basis_points, gross_minor, retention_minor, net_minor, complete, lines]
+          required: [claim_id, currency, retention_basis_points, gross_minor, retention_minor, net_minor, complete, lines, payment_period_days, payment_due_date]
           properties:
             claim_id: { type: string, format: uuid }
             currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+            payment_period_days: { type: [integer, 'null'], minimum: 0, description: The contract payment period in days. }
+            payment_due_date: { type: [string, 'null'], format: date, description: The Resident Engineer certification date plus the payment period (UTC); null when either is unknown. }
             retention_basis_points: { type: integer, minimum: 0 }
             gross_minor: { type: integer, minimum: 0 }
             retention_minor: { type: integer, minimum: 0 }

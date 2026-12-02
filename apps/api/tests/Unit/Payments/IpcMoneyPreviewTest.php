@@ -17,6 +17,15 @@ final class IpcMoneyPreviewTest extends TestCase
         self::assertSame(1235, Money::lineAmountMinor('123.456789012', 10));
     }
 
+    public function test_payment_is_due_the_contract_payment_period_after_certification(): void
+    {
+        self::assertSame('2026-12-31', IpcMoneyPreview::dueDate('2026-12-01 10:00:00', 30));
+        self::assertSame('2026-12-01', IpcMoneyPreview::dueDate('2026-12-01T23:30:00+00:00', 0));
+        self::assertSame('2027-01-15', IpcMoneyPreview::dueDate('2026-12-16 08:00:00', 30));
+        self::assertNull(IpcMoneyPreview::dueDate(null, 30));
+        self::assertNull(IpcMoneyPreview::dueDate('2026-12-01 10:00:00', null));
+    }
+
     public function test_basis_point_shares_round_half_up(): void
     {
         self::assertSame(11481, Money::basisPointShareMinor(229623, 500));

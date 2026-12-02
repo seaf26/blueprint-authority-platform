@@ -4,6 +4,7 @@ namespace App\Modules\Payments\Services;
 
 use App\Models\User;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,7 +27,7 @@ final readonly class IpcMoneyPreview
         if (! is_array($claim)) {
             return ['status' => 'not-found'];
         }
-        $contract = DB::table('contracts')->where('id', $contractId)->first(['currency', 'retention_basis_points']);
+        $contract = DB::table('contracts')->where('id', $contractId)->first(['currency', 'retention_basis_points', 'payment_period_days']);
         if ($contract === null) {
             return ['status' => 'not-found'];
         }
@@ -38,7 +39,24 @@ final readonly class IpcMoneyPreview
             'unit_rate_minor' => isset($rates[$line['workItemId']]) ? (int) $rates[$line['workItemId']] : null,
         ], $claim['lines']);
 
-        return ['status' => 'ok', 'data' => ['claim_id' => $claimId, ...self::calculate($lines, $contract->currency, (int) $contract->retention_basis_points)]];
+        $periodDays = $contract->payment_period_days === null ? null : (int) $contract->payment_period_days;
+
+        return ['status' => 'ok', 'data' => [
+            'claim_id' => $claimId,
+            ...self::calculate($lines, $contract->currency, (int) $contract->retention_basis_points),
+            'payment_period_days' => $periodDays,
+            'payment_due_date' => self::dueDate(is_string($claim['reCertifiedAt'] ?? null) ? $claim['reCertifiedAt'] : null, $periodDays),
+        ]];
+    }
+
+    /** The payment is due the contract's payment period after the Resident Engineer certified the claim (owner decision 2026-12-01). */
+    public static function dueDate(?string $reCertifiedAt, ?int $paymentPeriodDays): ?string
+    {
+        if ($reCertifiedAt === null || $paymentPeriodDays === null) {
+            return null;
+        }
+
+        return CarbonImmutable::parse($reCertifiedAt, 'UTC')->utc()->addDays($paymentPeriodDays)->toDateString();
     }
 
     /**

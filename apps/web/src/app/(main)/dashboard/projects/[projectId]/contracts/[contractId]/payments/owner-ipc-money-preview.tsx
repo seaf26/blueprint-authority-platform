@@ -6,7 +6,16 @@ import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 
-type Preview = { currency: string | null; retention_basis_points: number; gross_minor: number; retention_minor: number; net_minor: number; complete: boolean };
+type Preview = {
+  currency: string | null;
+  retention_basis_points: number;
+  gross_minor: number;
+  retention_minor: number;
+  net_minor: number;
+  complete: boolean;
+  payment_period_days?: number | null;
+  payment_due_date?: string | null;
+};
 
 function money(minor: number, currency: string | null, locale: DashboardLocale): string {
   return `${(minor / 100).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
@@ -71,6 +80,17 @@ export function OwnerIpcMoneyPreview({
           <dd className="font-medium">{money(preview.net_minor, preview.currency, locale)}</dd>
         </div>
       </dl>
+      <p>
+        <span className="text-muted-foreground">{text.dueDate}: </span>
+        {preview.payment_due_date ? (
+          <>
+            <span className="font-medium">{new Date(`${preview.payment_due_date}T00:00:00Z`).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" })}</span>{" "}
+            <span className="text-muted-foreground text-xs">{text.dueHelp.replace("{days}", String(preview.payment_period_days ?? ""))}</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">{text.noDueDate}</span>
+        )}
+      </p>
       <p className="text-muted-foreground text-xs">{preview.complete ? text.help : text.incomplete}</p>
       {preview.complete && preview.currency && preview.net_minor > 0 ? (
         <div>
