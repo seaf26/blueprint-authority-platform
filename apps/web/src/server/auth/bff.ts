@@ -34,6 +34,10 @@ import {
   downloadContractTerms as downloadContractTermsResult,
   downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
   downloadDesignDrawingRevisionEvidence as downloadDesignDrawingRevisionEvidenceResult,
+  openDesignDrawingRevisionViewer as openDesignDrawingRevisionViewerResult,
+  addDesignRevisionSiteNote as addDesignRevisionSiteNoteResult,
+  loadDesignRevisionSiteNotes as loadDesignRevisionSiteNotesResult,
+  withdrawDesignRevisionSiteNote as withdrawDesignRevisionSiteNoteResult,
   downloadDesignConceptFile as downloadDesignConceptFileResult,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
@@ -1304,7 +1308,8 @@ export async function configureTenderOpening(
               chairAccountId: command.chairAccountId,
               memberAccountIds: command.memberAccountIds,
               requiredAttendance: command.requiredAttendance,
-              openingAt: command.openingAt,
+              // The API accepts whole seconds only (Y-m-d\TH:i:sP); the form's ISO time carries milliseconds.
+              openingAt: new Date(command.openingAt).toISOString().replace(/\.\d{3}Z$/, "Z"),
             }),
           },
         ),
@@ -2214,6 +2219,110 @@ export async function downloadDesignRevisionEvidence(
     projectId,
     drawingId,
     revisionId,
+  );
+}
+
+function designSiteNotesUrl(project: string, drawing: string, revision: string, suffix = ""): URL {
+  return new URL(
+    `/api/v1/projects/${encodeURIComponent(project)}/design/drawings/${encodeURIComponent(drawing)}/revisions/${encodeURIComponent(revision)}/site-notes${suffix}`,
+    required("IDENTITY_API_BASE_URL"),
+  );
+}
+
+const designSiteNoteSession = { getSessionCredentials, refreshTokens, rotateSession };
+
+export async function loadDesignRevisionSiteNotes(handle: string, projectId: string, drawingId: string, revisionId: string) {
+  return loadDesignRevisionSiteNotesResult(
+    handle,
+    {
+      ...designSiteNoteSession,
+      requestDesignSiteNotes: async (accessToken, project, drawing, revision) =>
+        fetch(designSiteNotesUrl(project, drawing, revision), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    projectId,
+    drawingId,
+    revisionId,
+  );
+}
+
+export async function addDesignRevisionSiteNote(
+  handle: string,
+  input: Parameters<typeof addDesignRevisionSiteNoteResult>[2],
+) {
+  return addDesignRevisionSiteNoteResult(
+    handle,
+    {
+      ...designSiteNoteSession,
+      requestAddDesignSiteNote: async (accessToken, project, drawing, revision, body) =>
+        fetch(designSiteNotesUrl(project, drawing, revision), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+    },
+    input,
+  );
+}
+
+export async function withdrawDesignRevisionSiteNote(
+  handle: string,
+  input: Parameters<typeof withdrawDesignRevisionSiteNoteResult>[2],
+) {
+  return withdrawDesignRevisionSiteNoteResult(
+    handle,
+    {
+      ...designSiteNoteSession,
+      requestWithdrawDesignSiteNote: async (accessToken, project, drawing, revision, noteId, body) =>
+        fetch(designSiteNotesUrl(project, drawing, revision, `/${encodeURIComponent(noteId)}/commands/withdraw`), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+    },
+    input,
+  );
+}
+
+export async function openDesignRevisionViewer(
+  handle: string,
+  projectId: string,
+  drawingId: string,
+  revisionId: string,
+  retry = false,
+) {
+  return openDesignDrawingRevisionViewerResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDesignDrawingRevisionViewer: async (accessToken, project, drawing, revision, retryFailed) => {
+        const url = new URL(
+          `/api/v1/projects/${encodeURIComponent(project)}/design/drawings/${encodeURIComponent(drawing)}/revisions/${encodeURIComponent(revision)}/viewer`,
+          required("IDENTITY_API_BASE_URL"),
+        );
+        if (retryFailed) url.searchParams.set("retry", "1");
+        return fetch(url, {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        });
+      },
+    },
+    projectId,
+    drawingId,
+    revisionId,
+    retry,
   );
 }
 
