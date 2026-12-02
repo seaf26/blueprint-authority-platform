@@ -101,6 +101,16 @@ final class EloquentScopedGrantMutationFactRepository implements ScopedGrantMuta
         return is_array($capabilities) && in_array('COMPANY_ADMINISTRATOR', $capabilities, true);
     }
 
+    public function isTenderOpenForRegistration(string $projectId, string $tenderId, string $ownerCompanyId): bool
+    {
+        return DB::table('tender_packages')
+            ->where('id', $tenderId)
+            ->where('project_id', $projectId)
+            ->where('owner_company_id', $ownerCompanyId)
+            ->where('state', 'published')
+            ->exists();
+    }
+
     public function hasTenderParticipation(string $companyId, string $projectId, string $tenderId, string $ownerCompanyId): bool
     {
         return DB::table('tender_registrations as registration')

@@ -237,7 +237,10 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
         }
         if ($this->roles->isContractorRole($roleId)) {
             return match ($scope->kind) {
-                'tender' => $scope->tenderId !== null && $this->facts->hasTenderParticipation($companyId, $projectId, $scope->tenderId, $projectOwnerCompanyId),
+                'tender' => $scope->tenderId !== null && (
+                    $this->facts->hasTenderParticipation($companyId, $projectId, $scope->tenderId, $projectOwnerCompanyId)
+                    || ($this->roles->registersForTender($roleId) && $this->facts->isTenderOpenForRegistration($projectId, $scope->tenderId, $projectOwnerCompanyId))
+                ),
                 'contract' => $scope->contractId !== null && $this->facts->hasDraftOrActiveContractRelationship($companyId, $projectId, $scope->contractId, $projectOwnerCompanyId),
                 default => false,
             };

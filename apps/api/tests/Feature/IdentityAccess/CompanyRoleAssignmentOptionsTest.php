@@ -87,6 +87,44 @@ final class CompanyRoleAssignmentOptionsTest extends TestCase
         self::assertSame(1, DB::table('scoped_access_grants')->where('customer_account_id', $this->colleagueAccountId)->where('scope_project_id', $projectId)->count());
     }
 
+    public function test_a_contractor_administrator_can_enable_registration_on_a_published_tender_but_nothing_else(): void
+    {
+        $projectId = $this->project($this->companyId, 'Nile Tower');
+        $tenderId = (string) Str::uuid();
+        $this->tender($tenderId, $projectId, 'published');
+        $draftTenderId = (string) Str::uuid();
+        $this->tender($draftTenderId, $projectId, 'draft');
+
+        $contractor = (string) Str::uuid();
+        Company::query()->create(['id' => $contractor, 'label' => 'Atlas Construction', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        [$admin] = $this->account($contractor, 'admin@atlas.example.test', ['COMPANY_ADMINISTRATOR']);
+        [, $colleague] = $this->account($contractor, 'bidder@atlas.example.test', []);
+
+        Passport::actingAs($admin);
+        $data = $this->getJson('/api/v1/company/role-assignment-options')->assertOk()->json('data');
+        $tenders = collect($data['places'])->where('kind', 'tender')->values();
+        self::assertSame([$tenderId], $tenders->pluck('tender_id')->all(), 'only the published tender is open');
+        self::assertSame(['contractor-contracts-manager'], $tenders[0]['role_ids'], 'only the registering role is offered before the company has registered');
+
+        $grant = fn (string $roleId, string $tender, array $permissions) => $this->postJson('/api/v1/access-grants', [
+            'target_account_id' => $colleague,
+            'role_id' => $roleId,
+            'permission_ids' => $permissions,
+            'scope' => ['kind' => 'tender', 'project_id' => $projectId, 'tender_id' => $tender],
+            'effective_from' => now()->subMinute()->format('Y-m-d\TH:i:sP'),
+            'effective_until' => now()->addYear()->format('Y-m-d\TH:i:sP'),
+            'context' => [],
+            'restrictions' => $data['restrictions'],
+            'reason' => 'Role given by the company administrator.',
+        ], ['Idempotency-Key' => (string) Str::uuid()]);
+
+        $registering = collect($data['roles'])->firstWhere('role_id', 'contractor-contracts-manager')['permissions']['tender'];
+        self::assertContains('tender.register', $registering);
+        $grant('contractor-contracts-manager', $tenderId, $registering)->assertCreated();
+        $grant('contractor-contracts-manager', $draftTenderId, $registering)->assertNotFound();
+        $grant('contractor-estimator', $tenderId, ['tender.bid.submit'])->assertNotFound();
+    }
+
     public function test_only_company_administrators_may_read_the_lists(): void
     {
         [$plain] = $this->account($this->companyId, 'plain@nile.example.test', []);
@@ -108,6 +146,16 @@ final class CompanyRoleAssignmentOptionsTest extends TestCase
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $account->id, 'user_id' => $user->id]);
 
         return [$user, $account->id];
+    }
+
+    private function tender(string $id, string $projectId, string $state): void
+    {
+        DB::table('tender_packages')->insert([
+            'id' => $id, 'project_id' => $projectId, 'owner_company_id' => $this->companyId, 'package_number' => 'PKG-'.substr($id, 0, 6), 'scope_kind' => 'project',
+            'section_refs' => json_encode(['fixture:tender']), 'state' => $state, 'business_version' => 1, 'record_version' => 1,
+            'published_by_customer_account_id' => $this->adminAccountId, 'publisher_role_reference' => 'owner-procurement-manager', 'command_id' => 'fixture-'.$id,
+            'command_fingerprint' => str_repeat('a', 64), 'issued_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     private function project(string $ownerCompanyId, string $label): string

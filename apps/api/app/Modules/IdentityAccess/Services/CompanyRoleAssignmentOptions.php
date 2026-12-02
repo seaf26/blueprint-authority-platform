@@ -191,6 +191,20 @@ final readonly class CompanyRoleAssignmentOptions
         foreach ($tenders as $tender) {
             $places[] = [$this->place('tender', (string) $tender->package_number, (string) $tender->project_label, (string) $tender->project_id, (string) $tender->id), $roleIds];
         }
+        $registering = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->registersForTender($roleId)));
+        if ($registering !== []) {
+            $open = DB::table('tender_packages as tender')
+                ->join('projects', 'projects.id', '=', 'tender.project_id')
+                ->where('tender.state', 'published')->whereColumn('tender.owner_company_id', 'projects.owner_company_id')
+                ->orderBy('projects.label')->orderBy('tender.package_number')->limit(self::LIST_LIMIT)
+                ->get(['tender.id', 'tender.package_number', 'tender.project_id', 'projects.label as project_label']);
+            $seen = array_map(static fn (array $entry): string => (string) $entry[0]['tender_id'], array_filter($places, static fn (array $entry): bool => $entry[0]['kind'] === 'tender'));
+            foreach ($open as $tender) {
+                if (! in_array((string) $tender->id, $seen, true)) {
+                    $places[] = [$this->place('tender', (string) $tender->package_number, (string) $tender->project_label, (string) $tender->project_id, (string) $tender->id), $registering];
+                }
+            }
+        }
         $contracts = $this->contracts()->where('contracts.awarded_company_id', $companyId)
             ->whereColumn('contracts.owner_company_id', 'projects.owner_company_id')->whereIn('contracts.state', ['Draft', 'Active'])
             ->get($this->contractColumns());

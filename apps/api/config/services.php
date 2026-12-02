@@ -39,4 +39,15 @@ return [
         'hmac_secret' => env('PAYMOB_HMAC_SECRET'),
     ],
 
+    // Autodesk Platform Services viewer for Design CAD drawings (spec 300).
+    // Disabled by default: with any value unset nothing is sent to Autodesk and no viewer action is offered.
+    'autodesk' => [
+        'enabled' => filter_var(env('AUTODESK_VIEWER_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'client_id' => env('AUTODESK_CLIENT_ID'),
+        'client_secret' => env('AUTODESK_CLIENT_SECRET'),
+        'bucket' => env('AUTODESK_BUCKET'),
+        'region' => env('AUTODESK_REGION', 'US'),
+        'base_url' => env('AUTODESK_BASE_URL', 'https://developer.api.autodesk.com'),
+    ],
+
 ];

@@ -27,5 +27,8 @@ interface ScopedGrantMutationFactRepository
 
     public function hasTenderParticipation(string $companyId, string $projectId, string $tenderId, string $ownerCompanyId): bool;
 
+    /** A published tender of the project owner: any Contractor company may register interest (open tendering). */
+    public function isTenderOpenForRegistration(string $projectId, string $tenderId, string $ownerCompanyId): bool;
+
     public function hasDraftOrActiveContractRelationship(string $companyId, string $projectId, string $contractId, string $ownerCompanyId): bool;
 }

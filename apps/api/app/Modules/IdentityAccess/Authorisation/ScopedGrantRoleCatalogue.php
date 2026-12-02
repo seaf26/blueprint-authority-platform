@@ -304,6 +304,12 @@ final class ScopedGrantRoleCatalogue
         return $scopeKind === 'company' && in_array($roleId, ['owner-ceo', 'owner-project-manager'], true);
     }
 
+    /** The one contractor role that may be given on a published tender before the company has registered: it is the role that registers. */
+    public function registersForTender(string $roleId): bool
+    {
+        return $roleId === 'contractor-contracts-manager';
+    }
+
     public function isOwnerRole(string $roleId): bool
     {
         return str_starts_with($roleId, 'owner-');
