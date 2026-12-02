@@ -47,6 +47,7 @@ final readonly class EloquentTenderEvaluationRepository implements TenderEvaluat
             'amendment_allowed' => $configuration['amendment_allowed'],
             'alternative_minimum_assessments' => $configuration['alternative_minimum_assessments'],
             'alternative_decision_authority_account_id' => $configuration['alternative_decision_authority_account_id'],
+            'technical_pass_mark_percentage' => $configuration['technical_pass_mark_percentage'] ?? null,
             'criteria_addendum_id' => $configuration['criteria_addendum_id'] ?? null,
             'command_id' => $configuration['command_id'], 'command_fingerprint' => $configuration['fingerprint'],
             'configured_by_customer_account_id' => $configuration['actor_id'], 'configured_by_role_reference' => $configuration['role_reference'],
@@ -92,7 +93,7 @@ final readonly class EloquentTenderEvaluationRepository implements TenderEvaluat
         ]);
 
         return ['id' => $id, 'version' => $configuration['version'], 'package_version' => $configuration['package_version'], 'amendment_allowed' => (bool) $configuration['amendment_allowed'], 'criteria_addendum_id' => $configuration['criteria_addendum_id'] ?? null,
-            'criteria' => $criteria, 'committee_account_ids' => array_column($committee, 'customer_account_id'), 'approval_account_ids' => array_column($approvers, 'customer_account_id'), 'alternative_minimum_assessments' => $configuration['alternative_minimum_assessments'], 'alternative_decision_authority_account_id' => $configuration['alternative_decision_authority_account_id']];
+            'criteria' => $criteria, 'committee_account_ids' => array_column($committee, 'customer_account_id'), 'approval_account_ids' => array_column($approvers, 'customer_account_id'), 'alternative_minimum_assessments' => $configuration['alternative_minimum_assessments'], 'alternative_decision_authority_account_id' => $configuration['alternative_decision_authority_account_id'], 'technical_pass_mark_percentage' => $configuration['technical_pass_mark_percentage'] ?? null];
     }
 
     /** @param list<array<string,mixed>> $members */
@@ -118,6 +119,7 @@ final readonly class EloquentTenderEvaluationRepository implements TenderEvaluat
         $row['approval_account_ids'] = DB::table('tender_evaluation_approval_members')->where('configuration_id', $row['id'])->orderBy('customer_account_id')->pluck('customer_account_id')->all();
         $row['alternative_minimum_assessments'] = isset($row['alternative_minimum_assessments']) ? (int) $row['alternative_minimum_assessments'] : null;
         $row['alternative_decision_authority_account_id'] = $row['alternative_decision_authority_account_id'] ?? null;
+        $row['technical_pass_mark_percentage'] = isset($row['technical_pass_mark_percentage']) ? (float) $row['technical_pass_mark_percentage'] : null;
 
         return $row;
     }

@@ -208,6 +208,37 @@ final class TenderOpeningAndAwardTest extends TestCase
         self::assertSame(['declined', 'issued'], DB::table('tender_letters_of_award')->orderBy('awarded_at')->orderBy('state')->pluck('state')->sort()->values()->all());
     }
 
+    public function test_a_bid_below_the_configured_technical_pass_mark_cannot_be_awarded(): void
+    {
+        Passport::actingAs($this->chair);
+        $this->postJson($this->url('opening-session'))->assertCreated();
+        $entries = [
+            ['bid_id' => $this->bids[$this->contractorA], 'total_minor' => 100_000_000, 'currency' => 'EGP', 'remarks' => null],
+            ['bid_id' => $this->bids[$this->contractorB], 'total_minor' => 95_000_000, 'currency' => 'EGP', 'remarks' => null],
+        ];
+        $minutesId = $this->postJson($this->url('opening-session/minutes'), ['entries' => $entries])->assertCreated()->json('data.minutes_id');
+        $this->postJson($this->url('opening-session/minutes/'.$minutesId.'/commands:confirm'))->assertOk();
+        Passport::actingAs($this->member);
+        $this->postJson($this->url('opening-session/minutes/'.$minutesId.'/commands:confirm'))->assertOk()->assertJsonPath('data.final', true);
+
+        // Bid B is scored 80%. With no pass mark it passes; with a mark of 85% it does not.
+        Passport::actingAs($this->ceo);
+        $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.technical_pass_mark_percentage', null);
+
+        $this->seedEvaluationPassMark($this->tender, $this->accounts['ceo'], 85.0);
+        $read = $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.technical_pass_mark_percentage', 85);
+        $flags = collect($read->json('data.bids'))->mapWithKeys(fn (array $bid): array => [$bid['bid_id'] => $bid['meets_pass_mark']]);
+        self::assertFalse($flags[$this->bids[$this->contractorB]]);
+
+        $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Lowest price'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'BID_BELOW_PASS_MARK');
+        self::assertSame(0, DB::table('tender_letters_of_award')->count());
+
+        // Lowering the mark below the score lets the same bid through.
+        $this->seedEvaluationPassMark($this->tender, $this->accounts['ceo'], 75.0);
+        $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Lowest price'])->assertCreated();
+    }
+
     private function url(string $suffix): string
     {
         return '/api/v1/tenders/'.$this->tender.'/'.$suffix;

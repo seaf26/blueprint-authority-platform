@@ -47,6 +47,7 @@ final readonly class ReadTenderEvaluationConfigurationWorkspace
                 'amendment_allowed' => (bool) $configuration->amendment_allowed,
                 'alternative_minimum_assessments' => $configuration->alternative_minimum_assessments === null ? null : (int) $configuration->alternative_minimum_assessments,
                 'alternative_decision_authority_account_id' => $configuration->alternative_decision_authority_account_id,
+                'technical_pass_mark_percentage' => $configuration->technical_pass_mark_percentage === null ? null : (float) $configuration->technical_pass_mark_percentage,
                 'criteria_addendum_id' => $configuration->criteria_addendum_id,
                 'criteria' => DB::table('tender_evaluation_criteria')->where('configuration_id', $configuration->id)
                     ->orderBy('criterion_key')->get()

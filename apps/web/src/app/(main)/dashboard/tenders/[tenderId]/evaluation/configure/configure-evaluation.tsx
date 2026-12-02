@@ -32,6 +32,7 @@ export function ConfigureTenderEvaluation({
   const [approvalIds, setApprovalIds] = useState(existing?.approvalAccountIds ?? []);
   const [alternativeMinimumAssessments, setAlternativeMinimumAssessments] = useState(existing?.alternativeMinimumAssessments == null ? "" : String(existing.alternativeMinimumAssessments));
   const [alternativeDecisionAuthorityAccountId, setAlternativeDecisionAuthorityAccountId] = useState(existing?.alternativeDecisionAuthorityAccountId ?? "");
+  const [technicalPassMark, setTechnicalPassMark] = useState(existing?.technicalPassMarkPercentage == null ? "" : String(existing.technicalPassMarkPercentage));
   const [amendmentAllowed, setAmendmentAllowed] = useState(existing?.amendmentAllowed ?? false);
   const [amendmentMode, setAmendmentMode] = useState(false);
   const [selectedAddendum, setSelectedAddendum] = useState("");
@@ -65,7 +66,8 @@ export function ConfigureTenderEvaluation({
     if ((existing && !amendmentMode) || (amendmentMode && (!existing?.amendmentAllowed || !selectedAddendum)) || parsed.length < 2 || parsed.some((item) => !item.criterionId || !item.label || !Number.isFinite(item.weight) || item.weight < 0 || item.weight > 100 || !Number.isFinite(item.minimumScore) || !Number.isFinite(item.maximumScore) || item.minimumScore >= item.maximumScore) || parsed.reduce((total, item) => total + item.weight, 0) <= 0 ||
       new Set(parsed.map((item) => item.criterionId)).size !== parsed.length || committeeIds.length === 0 || approvalIds.length === 0 ||
       (alternativeMinimumAssessments !== "" && (!Number.isSafeInteger(Number(alternativeMinimumAssessments)) || Number(alternativeMinimumAssessments) < 1 || Number(alternativeMinimumAssessments) > committeeIds.length)) ||
-      (alternativeDecisionAuthorityAccountId !== "" && !committeeIds.includes(alternativeDecisionAuthorityAccountId))) {
+      (alternativeDecisionAuthorityAccountId !== "" && !committeeIds.includes(alternativeDecisionAuthorityAccountId)) ||
+      (technicalPassMark !== "" && (!Number.isFinite(Number(technicalPassMark)) || Number(technicalPassMark) < 0 || Number(technicalPassMark) > 100))) {
       setMessage(copy.configurationInvalid);
       return;
     }
@@ -75,7 +77,8 @@ export function ConfigureTenderEvaluation({
       ? { expectedConfigurationVersion: existing.version, packageVersion: workspace.packageVersion, addendum: selectedAddendum, criteria: parsed }
       : { expectedVersion: workspace.expectedVersion, packageVersion: workspace.packageVersion, amendmentAllowed, criteria: parsed, committeeAccountIds: [...committeeIds].sort(), approvalAccountIds: [...approvalIds].sort(),
           alternativeMinimumAssessments: alternativeMinimumAssessments === "" ? null : Number(alternativeMinimumAssessments),
-          alternativeDecisionAuthorityAccountId: alternativeDecisionAuthorityAccountId || null };
+          alternativeDecisionAuthorityAccountId: alternativeDecisionAuthorityAccountId || null,
+          technicalPassMarkPercentage: technicalPassMark === "" ? null : Number(technicalPassMark) };
     const fingerprint = JSON.stringify(payload);
     if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, id: crypto.randomUUID() };
     const commandId = command.current.id;
@@ -87,7 +90,8 @@ export function ConfigureTenderEvaluation({
         : { commandId, expectedVersion: workspace.expectedVersion, packageVersion: workspace.packageVersion, amendmentAllowed,
             criteria: parsed, committeeAccountIds: [...committeeIds].sort(), approvalAccountIds: [...approvalIds].sort(),
             alternative_minimum_assessments: alternativeMinimumAssessments === "" ? null : Number(alternativeMinimumAssessments),
-            alternative_decision_authority_account_id: alternativeDecisionAuthorityAccountId || null };
+            alternative_decision_authority_account_id: alternativeDecisionAuthorityAccountId || null,
+            technical_pass_mark_percentage: technicalPassMark === "" ? null : Number(technicalPassMark) };
       const response = await fetch(amendmentMode
         ? `/api/tenders/${encodeURIComponent(tenderId)}/evaluation-configuration/amend`
         : `/api/tenders/${encodeURIComponent(tenderId)}/evaluation-configuration`, {
@@ -129,7 +133,8 @@ export function ConfigureTenderEvaluation({
     </header>
     {existing && !amendmentMode ? <>
       <div className="rounded-lg border p-4"><p className="font-medium">{copy.configurationReadOnly}</p>
-        <p className="mt-3 text-sm">{copy.alternativeMinimumAssessments}: {existing.alternativeMinimumAssessments ?? copy.notConfigured}</p>
+        <p className="mt-3 text-sm">{copy.technicalPassMark}: {existing.technicalPassMarkPercentage == null ? copy.notConfigured : `${existing.technicalPassMarkPercentage}%`}</p>
+        <p className="text-sm">{copy.alternativeMinimumAssessments}: {existing.alternativeMinimumAssessments ?? copy.notConfigured}</p>
         <p className="text-sm">{copy.alternativeDecisionAuthority}: {existing.alternativeDecisionAuthorityAccountId ?? copy.notConfigured}</p>
         <div className="mt-4 grid gap-3">{existing.criteria.map((item) => <article key={item.criterionId} className="rounded-md bg-muted/40 p-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-medium" dir="auto">{locale === "ar" ? item.labelAr ?? item.label : item.label}</h2><span className="text-muted-foreground text-sm" dir="ltr">{item.weight}% · {item.minimumScore}–{item.maximumScore}</span></div>
@@ -167,6 +172,10 @@ export function ConfigureTenderEvaluation({
       {candidateList(copy.committeeTitle, workspace.committeeCandidates, committeeIds, setCommitteeIds, copy.noCommitteeCandidates, amendmentMode)}
       {candidateList(copy.approvalsTitle, workspace.approvalCandidates, approvalIds, setApprovalIds, copy.noApprovalCandidates, amendmentMode)}
       {!amendmentMode ? <section className="grid gap-3 rounded-lg border p-4 md:grid-cols-2">
+        <label className="grid gap-2 text-sm md:col-span-2" htmlFor="technical-pass-mark"><span className="font-medium">{copy.technicalPassMark}</span>
+          <input id="technical-pass-mark" className="bg-background h-10 rounded-md border px-3 md:max-w-48" type="number" min="0" max="100" step="0.01" inputMode="decimal" value={technicalPassMark} onChange={(event) => setTechnicalPassMark(event.target.value)} />
+          <span className="text-muted-foreground text-xs">{copy.technicalPassMarkHelp}</span>
+        </label>
         <label className="grid gap-2 text-sm" htmlFor="alternative-minimum-assessments"><span className="font-medium">{copy.alternativeMinimumAssessments}</span>
           <input id="alternative-minimum-assessments" className="bg-background h-10 rounded-md border px-3" type="number" min="1" max={committeeIds.length || undefined} step="1" inputMode="numeric" value={alternativeMinimumAssessments} onChange={(event) => setAlternativeMinimumAssessments(event.target.value)} />
         </label>

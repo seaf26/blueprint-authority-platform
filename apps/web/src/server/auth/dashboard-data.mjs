@@ -3409,6 +3409,7 @@ export async function loadTenderEvaluationConfigurationWorkspace(sessionHandle, 
     const publishedAddenda = data.published_addenda.map((item) => ({ number: item.number, businessVersion: item.business_version }));
     const validCandidates = (items) => items.every((item) =>
       UUID_PATTERN.test(item.accountId ?? "") && typeof item.label === "string" && item.label.trim() !== "" &&
+      !(data.technical_pass_mark_percentage === undefined || data.technical_pass_mark_percentage === null || (typeof data.technical_pass_mark_percentage === "number" && data.technical_pass_mark_percentage >= 0 && data.technical_pass_mark_percentage <= 100)) ||
       typeof item.roleReference === "string" && item.roleReference !== "",
     ) && new Set(items.map((item) => item.accountId)).size === items.length;
     if (!validCandidates(committeeCandidates) || !validCandidates(approvalCandidates) ||
@@ -3437,14 +3438,16 @@ export async function loadTenderEvaluationConfigurationWorkspace(sessionHandle, 
       if (!accountIdsValid(source.committee_account_ids) || !accountIdsValid(source.approval_account_ids)) return { status: "unavailable" };
       const alternativeMinimumAssessments = source.alternative_minimum_assessments ?? null;
       const alternativeDecisionAuthorityAccountId = source.alternative_decision_authority_account_id ?? null;
-      if ((alternativeMinimumAssessments !== null && (!Number.isSafeInteger(alternativeMinimumAssessments) || alternativeMinimumAssessments < 1 || alternativeMinimumAssessments > source.committee_account_ids.length)) ||
+      const technicalPassMarkPercentage = source.technical_pass_mark_percentage ?? null;
+      if ((technicalPassMarkPercentage !== null && (typeof technicalPassMarkPercentage !== "number" || technicalPassMarkPercentage < 0 || technicalPassMarkPercentage > 100)) ||
+        (alternativeMinimumAssessments !== null && (!Number.isSafeInteger(alternativeMinimumAssessments) || alternativeMinimumAssessments < 1 || alternativeMinimumAssessments > source.committee_account_ids.length)) ||
         (alternativeDecisionAuthorityAccountId !== null && (!UUID_PATTERN.test(alternativeDecisionAuthorityAccountId) || !source.committee_account_ids.includes(alternativeDecisionAuthorityAccountId)))) return { status: "unavailable" };
       configuration = {
         id: source.id, version: source.version, amendmentAllowed: source.amendment_allowed,
         criteriaAddendumId: source.criteria_addendum_id ?? null, criteria,
         committeeAccountIds: source.committee_account_ids,
         approvalAccountIds: source.approval_account_ids,
-        alternativeMinimumAssessments, alternativeDecisionAuthorityAccountId,
+        alternativeMinimumAssessments, alternativeDecisionAuthorityAccountId, technicalPassMarkPercentage,
       };
     }
     return { status: "ready", workspace: {
@@ -3467,6 +3470,7 @@ export async function loadTenderCommitteeClarificationHistory(sessionHandle, dep
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
+        technicalPassMarkPercentage: data.technical_pass_mark_percentage ?? null,
   try {
     const data = (await result.response.json())?.data;
     if (!Array.isArray(data)) return { status: "unavailable" };

@@ -8,6 +8,18 @@ use Illuminate\Support\Str;
 /** Records a technical assessment for a sealed bid, which a bid needs before it can be awarded. */
 trait SeedsTechnicalAssessment
 {
+    /** Issues a newer evaluation setup version (setups are immutable) carrying the given minimum technical score. */
+    private function seedEvaluationPassMark(string $tenderId, string $accountId, ?float $passMark): void
+    {
+        $version = (int) DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->max('business_version') + 1;
+        $id = (string) Str::uuid();
+        DB::table('tender_evaluation_configurations')->insert([
+            'id' => $id, 'tender_package_id' => $tenderId, 'business_version' => $version, 'package_business_version' => 1, 'amendment_allowed' => false,
+            'command_id' => 'fixture-config-'.$id, 'command_fingerprint' => str_repeat('c', 64), 'technical_pass_mark_percentage' => $passMark,
+            'configured_by_customer_account_id' => $accountId, 'configured_by_role_reference' => 'owner-procurement-manager', 'created_at' => now(),
+        ]);
+    }
+
     private function seedTechnicalAssessment(string $tenderId, string $bidId, string $assessorAccountId, float $scorePercentage = 80.0): void
     {
         $configurationId = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->value('id');

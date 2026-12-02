@@ -450,6 +450,25 @@ final class TenderEvaluationConfigurationTest extends TestCase
         ]);
     }
 
+    public function test_technical_pass_mark_is_optional_bounded_and_versioned_with_the_configuration(): void
+    {
+        $tooHigh = $this->payload('evaluation-config-pass-mark-high');
+        $tooHigh['technicalPassMarkPercentage'] = 101;
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $tooHigh)->assertUnprocessable();
+        $this->assertDatabaseCount('tender_evaluation_configurations', 0);
+
+        $payload = $this->payload('evaluation-config-pass-mark');
+        $payload['technicalPassMarkPercentage'] = 60.5;
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.technical_pass_mark_percentage', 60.5);
+        $this->assertDatabaseHas('tender_evaluation_configurations', ['tender_package_id' => self::TENDER, 'technical_pass_mark_percentage' => 60.5]);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertOk()
+            ->assertJsonPath('data.configuration.technical_pass_mark_percentage', 60.5);
+    }
+
     public function test_alternative_submission_is_disabled_by_default_without_bid_or_audit_side_effects(): void
     {
         Company::query()->create(['id' => self::BIDDER, 'label' => 'Synthetic Bidder', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);

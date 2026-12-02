@@ -17,12 +17,14 @@ export type OpeningSessionData = {
   contract_id: string | null;
   session: { session_id: string; opened_at: string; bid_count: number } | null;
   blockers: string[];
+  technical_pass_mark_percentage?: number | null;
   bids: Array<{
     bid_id: string;
     company_id: string;
     company_label: string;
     received_at: string;
     technical_score_percentage: number | null;
+    meets_pass_mark?: boolean;
     minutes_entry: MinutesEntry | null;
   }>;
   minutes: {
@@ -69,6 +71,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
         return text.award.already;
       case "INVALID_BID":
         return text.award.invalidBid;
+      case "BID_BELOW_PASS_MARK":
+        return text.award.belowPassMark;
       case "BID_NOT_ASSESSED":
         return text.award.notAssessed;
       case "INVALID_MINUTES":
@@ -197,7 +201,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                     <tr key={bid.bid_id} className="border-b align-top">
                       <td className="py-3 pe-4 font-medium">{bid.company_label}</td>
                       <td className="py-3 pe-4">{formatDate(bid.received_at, locale)}</td>
-                      <td className="py-3 pe-4">{bid.technical_score_percentage === null ? copy.common.none : `${bid.technical_score_percentage}%`}</td>
+                      <td className="py-3 pe-4">{bid.technical_score_percentage === null ? copy.common.none : `${bid.technical_score_percentage}%`}{bid.meets_pass_mark === false ? <span className="text-destructive ms-2 text-xs">{text.award.belowPassMarkBadge}</span> : null}</td>
                       <td className="py-3 pe-4">{bid.minutes_entry ? formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale) : copy.common.none}</td>
                       <td className="py-3">
                         {viewer.can_view_prices ? (
@@ -358,15 +362,16 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
               </CardHeader>
               <CardContent>
                 <form onSubmit={award} className="grid gap-4">
+                  {data.technical_pass_mark_percentage != null ? <p className="text-muted-foreground text-sm">{text.award.passMarkNote.replace("{mark}", String(data.technical_pass_mark_percentage))}</p> : null}
                   <label className="grid gap-1.5 text-sm">
                     {text.award.bid}
                     <select name="bid" required defaultValue="" className={fieldClass}>
                       <option value="" disabled />
                       {data.bids.map((bid) => (
-                        <option key={bid.bid_id} value={bid.bid_id} disabled={bid.technical_score_percentage === null}>
+                        <option key={bid.bid_id} value={bid.bid_id} disabled={bid.technical_score_percentage === null || bid.meets_pass_mark === false}>
                           {bid.company_label}
                           {bid.minutes_entry ? ` — ${formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale)}` : ""}
-                          {bid.technical_score_percentage === null ? ` (${text.award.notAssessedOption})` : ""}
+                          {bid.technical_score_percentage === null ? ` (${text.award.notAssessedOption})` : bid.meets_pass_mark === false ? ` (${text.award.belowPassMarkBadge})` : ""}
                         </option>
                       ))}
                     </select>

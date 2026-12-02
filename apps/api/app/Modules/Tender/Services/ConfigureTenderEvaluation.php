@@ -27,7 +27,7 @@ final readonly class ConfigureTenderEvaluation
         if ($actor === null) {
             return ['status' => 'denied'];
         }
-        if (array_diff(array_keys($input), ['command_id', 'expected_version', 'package_version', 'criteria', 'amendment_allowed', 'committee_account_ids', 'approval_account_ids', 'alternative_minimum_assessments', 'alternative_decision_authority_account_id']) !== []) {
+        if (array_diff(array_keys($input), ['command_id', 'expected_version', 'package_version', 'criteria', 'amendment_allowed', 'committee_account_ids', 'approval_account_ids', 'alternative_minimum_assessments', 'alternative_decision_authority_account_id', 'technical_pass_mark_percentage']) !== []) {
             return ['status' => 'invalid-configuration'];
         }
         $criteria = $this->normalizeCriteria($input['criteria'] ?? []);
@@ -35,13 +35,15 @@ final readonly class ConfigureTenderEvaluation
         $approverIds = $input['approval_account_ids'] ?? [];
         $alternativeMinimum = $input['alternative_minimum_assessments'] ?? null;
         $alternativeAuthority = $input['alternative_decision_authority_account_id'] ?? null;
+        $passMark = $input['technical_pass_mark_percentage'] ?? null;
         if ($criteria === null || ! $this->validAccounts($committeeIds, $approverIds)
             || ($alternativeMinimum !== null && (! is_int($alternativeMinimum) || $alternativeMinimum < 1 || $alternativeMinimum > count($committeeIds)))
-            || ($alternativeAuthority !== null && (! is_string($alternativeAuthority) || ! in_array($alternativeAuthority, $committeeIds, true)))) {
+            || ($alternativeAuthority !== null && (! is_string($alternativeAuthority) || ! in_array($alternativeAuthority, $committeeIds, true)))
+            || ($passMark !== null && (! is_numeric($passMark) || $passMark < 0 || $passMark > 100))) {
             return ['status' => 'invalid-configuration'];
         }
 
-        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $criteria, $committeeIds, $approverIds, $alternativeMinimum, $alternativeAuthority): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $criteria, $committeeIds, $approverIds, $alternativeMinimum, $alternativeAuthority, $passMark): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
                 return ['status' => 'denied'];
@@ -68,11 +70,11 @@ final readonly class ConfigureTenderEvaluation
             }
             $current = $this->evaluations->latestConfigurationForUpdate($tenderId);
             $version = $current === null ? 0 : (int) $current['business_version'];
-            $fingerprint = hash('sha256', json_encode(['tender_id' => $tenderId, 'expected_version' => $input['expected_version'], 'package_version' => $input['package_version'], 'amendment_allowed' => $input['amendment_allowed'], 'criteria' => $criteria, 'committee' => $committee, 'approvers' => $approvers, 'alternative_minimum_assessments' => $alternativeMinimum, 'alternative_decision_authority_account_id' => $alternativeAuthority], JSON_THROW_ON_ERROR));
+            $fingerprint = hash('sha256', json_encode(['tender_id' => $tenderId, 'expected_version' => $input['expected_version'], 'package_version' => $input['package_version'], 'amendment_allowed' => $input['amendment_allowed'], 'criteria' => $criteria, 'committee' => $committee, 'approvers' => $approvers, 'alternative_minimum_assessments' => $alternativeMinimum, 'alternative_decision_authority_account_id' => $alternativeAuthority, 'technical_pass_mark_percentage' => $passMark], JSON_THROW_ON_ERROR));
             $prior = $this->evaluations->configurationForCommandForUpdate($input['command_id']);
             if ($prior !== null) {
                 return hash_equals($prior['command_fingerprint'], $fingerprint)
-                    ? ['status' => 'replayed', 'data' => ['id' => $prior['id'], 'version' => (int) $prior['business_version'], 'package_version' => (int) $prior['package_business_version'], 'amendment_allowed' => (bool) $prior['amendment_allowed'], 'criteria' => $prior['criteria'], 'committee_account_ids' => $prior['committee_account_ids'], 'approval_account_ids' => $prior['approval_account_ids'], 'alternative_minimum_assessments' => $prior['alternative_minimum_assessments'] === null ? null : (int) $prior['alternative_minimum_assessments'], 'alternative_decision_authority_account_id' => $prior['alternative_decision_authority_account_id']]]
+                    ? ['status' => 'replayed', 'data' => ['id' => $prior['id'], 'version' => (int) $prior['business_version'], 'package_version' => (int) $prior['package_business_version'], 'amendment_allowed' => (bool) $prior['amendment_allowed'], 'criteria' => $prior['criteria'], 'committee_account_ids' => $prior['committee_account_ids'], 'approval_account_ids' => $prior['approval_account_ids'], 'alternative_minimum_assessments' => $prior['alternative_minimum_assessments'] === null ? null : (int) $prior['alternative_minimum_assessments'], 'alternative_decision_authority_account_id' => $prior['alternative_decision_authority_account_id'], 'technical_pass_mark_percentage' => $prior['technical_pass_mark_percentage'] === null ? null : (float) $prior['technical_pass_mark_percentage']]]
                     : ['status' => 'retry-conflict'];
             }
             if ($input['expected_version'] !== $version) {
@@ -87,6 +89,7 @@ final readonly class ConfigureTenderEvaluation
                 'amendment_allowed' => $input['amendment_allowed'],
                 'alternative_minimum_assessments' => $alternativeMinimum,
                 'alternative_decision_authority_account_id' => $alternativeAuthority,
+                'technical_pass_mark_percentage' => $passMark,
                 'fingerprint' => $fingerprint, 'actor_id' => $actor->id, 'role_reference' => $roles[0],
             ], $criteria, $committee, $approvers);
             foreach ($committee as $member) {

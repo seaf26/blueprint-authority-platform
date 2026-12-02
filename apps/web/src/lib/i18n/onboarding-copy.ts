@@ -184,6 +184,9 @@ const en = {
       invalidBid: "Choose an opened bid that has not already declined.",
       notAssessed: "This bid has not been technically assessed yet. Ask the assessors to score it first.",
       notAssessedOption: "not technically assessed",
+      belowPassMark: "This bid scored below the minimum technical score set for this tender, so it cannot be awarded.",
+      belowPassMarkBadge: "below pass mark",
+      passMarkNote: "Minimum technical score for this tender: {mark}%. Bids below it cannot be awarded.",
     },
     contract: {
       title: "Contract",
@@ -640,6 +643,9 @@ const ar: OnboardingCopy = {
       invalidBid: "اختر عطاءً مفتوحًا لم يُرفض من قبل.",
       notAssessed: "لم يُقيَّم هذا العطاء فنيًا بعد. اطلب من المقيّمين تقييمه أولًا.",
       notAssessedOption: "لم يُقيَّم فنيًا",
+      belowPassMark: "حصل هذا العطاء على درجة فنية أقل من الحد الأدنى المحدد لهذه المناقصة، لذا لا يمكن ترسيته.",
+      belowPassMarkBadge: "أقل من درجة النجاح",
+      passMarkNote: "الحد الأدنى للدرجة الفنية لهذه المناقصة: {mark}%. لا يمكن ترسية العطاءات التي تقل عنه.",
     },
     contract: {
       title: "العقد",

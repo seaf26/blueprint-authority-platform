@@ -678,6 +678,7 @@ export type TenderEvaluationConfigurationWorkspace = {
     approvalAccountIds: string[];
     alternativeMinimumAssessments: number | null;
     alternativeDecisionAuthorityAccountId: string | null;
+    technicalPassMarkPercentage: number | null;
   };
   committeeCandidates: Array<{ accountId: string; label: string; roleReference: string }>;
   approvalCandidates: Array<{ accountId: string; label: string; roleReference: string }>;
@@ -719,13 +720,13 @@ export function configureTenderEvaluationCommand(
     requestConfigureTenderEvaluation: (accessToken: string, input: {
       tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
       criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
-      committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null;
+      committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null; technicalPassMarkPercentage?: number | null;
     }) => Promise<Response>;
   },
   input: {
     tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
     criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
-    committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null;
+    committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null; technicalPassMarkPercentage?: number | null;
   },
 ): Promise<{ status: "submitted" } | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }>;
 export function amendTenderEvaluationCriteriaCommand(

@@ -51,6 +51,7 @@ final readonly class TenderOpeningAward
             $minutes = $minutesRow === null ? null : $this->presentMinutes($minutesRow, $attendeeIds);
             $entries = $minutes === null ? [] : array_column($minutes['entries'], null, 'bid_id');
             $scores = $this->technicalScores($tenderId);
+            $passMark = $this->technicalPassMark($tenderId);
             foreach (DB::table('tender_opening_session_bids as b')->join('companies', 'companies.id', '=', 'b.company_id')
                 ->where('b.session_id', $session->id)->orderBy('b.server_received_at')
                 ->get(['b.sealed_bid_id', 'b.company_id', 'b.server_received_at', 'companies.label']) as $row) {
@@ -58,6 +59,7 @@ final readonly class TenderOpeningAward
                     'bid_id' => $row->sealed_bid_id, 'company_id' => $row->company_id, 'company_label' => $row->label,
                     'received_at' => CarbonImmutable::parse((string) $row->server_received_at, 'UTC')->toAtomString(),
                     'technical_score_percentage' => $scores[$row->sealed_bid_id] ?? null,
+                    'meets_pass_mark' => $passMark === null || ! isset($scores[$row->sealed_bid_id]) ? null : $scores[$row->sealed_bid_id] >= $passMark,
                     'minutes_entry' => $entries[$row->sealed_bid_id] ?? null,
                 ];
             }
@@ -76,6 +78,7 @@ final readonly class TenderOpeningAward
                 'session_id' => $session->id, 'opened_at' => CarbonImmutable::parse((string) $session->opened_at, 'UTC')->toAtomString(), 'bid_count' => (int) $session->bid_count,
             ],
             'blockers' => $blockers,
+            'technical_pass_mark_percentage' => $session === null ? null : $this->technicalPassMark($tenderId),
             'bids' => $bids,
             'minutes' => $minutes,
             'letter_of_award' => $loa === null ? null : $this->presentLetter($loa, true),
@@ -315,9 +318,14 @@ final readonly class TenderOpeningAward
             if (DB::table('tender_letters_of_award')->where('tender_package_id', $tenderId)->where('sealed_bid_id', $bidId)->where('state', 'declined')->exists()) {
                 return ['status' => 'invalid-bid'];
             }
-            // A bid can only be awarded after the assessors have technically scored it. The platform sets no pass mark.
+            // A bid can only be awarded after the assessors have technically scored it, and not below the pass mark when the
+            // evaluation setup carries one. The platform sets no default pass mark.
             if (! DB::table('tender_technical_assessments')->where('tender_package_id', $tenderId)->where('sealed_bid_id', $bidId)->exists()) {
                 return ['status' => 'not-assessed'];
+            }
+            $passMark = $this->technicalPassMark($tenderId);
+            if ($passMark !== null && ($this->technicalScores($tenderId)[$bidId] ?? 0.0) < $passMark) {
+                return ['status' => 'below-pass-mark'];
             }
             /** @var list<array{bid_id:string,total_minor:int,currency:string}> $entries */
             $entries = json_decode((string) $minutes->entries, true, 512, JSON_THROW_ON_ERROR);
@@ -486,6 +494,13 @@ final readonly class TenderOpeningAward
         }
 
         return is_string($bid->financial_envelope_id ?? null) ? $bid->financial_envelope_id : null;
+    }
+
+    private function technicalPassMark(string $tenderId): ?float
+    {
+        $value = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->value('technical_pass_mark_percentage');
+
+        return $value === null ? null : (float) $value;
     }
 
     /** @return array<string,float> */

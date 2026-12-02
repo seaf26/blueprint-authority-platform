@@ -1634,7 +1634,7 @@ export async function downloadTenderAlternativeEvidence(handle: string, tenderId
 export async function configureTenderEvaluation(handle: string, input: {
   tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
   criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
-  committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null;
+  committeeAccountIds: string[]; approvalAccountIds: string[]; alternativeMinimumAssessments?: number | null; alternativeDecisionAuthorityAccountId?: string | null; technicalPassMarkPercentage?: number | null;
 }) {
   return configureTenderEvaluationCommand(handle, {
     getSessionCredentials,
@@ -1653,6 +1653,7 @@ export async function configureTenderEvaluation(handle: string, input: {
         }),
       }),
   }, input);
+          technicalPassMarkPercentage: command.technicalPassMarkPercentage ?? null,
 }
 
 export async function amendTenderEvaluationCriteria(handle: string, input: {
