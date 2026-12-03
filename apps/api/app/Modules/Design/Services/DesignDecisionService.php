@@ -203,8 +203,12 @@ final readonly class DesignDecisionService
                         return ['status' => 'already-decided', 'record' => null];
                     }
 
+                    // The technical sign-off advances the revision by one business version, so the exact submission
+                    // is pinned to the version that was signed off, and the CEO decides the version the sign-off produced.
                     $submission = $this->decisions->submissionForRevision($projectId, $drawingId, $revision['id'], true);
-                    if (! $this->submittedExactRevision($submission, $revision, $input['target_business_version'])) {
+                    $signedVersion = (int) $signoff['source_business_version'];
+                    if ($signedVersion + 1 !== $input['target_business_version']
+                        || ! $this->submittedExactRevision($submission, $revision, $signedVersion)) {
                         return ['status' => 'submission-required', 'record' => null];
                     }
 
