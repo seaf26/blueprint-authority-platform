@@ -1843,6 +1843,42 @@ test("signs only the exact current handover version through the server session",
   });
 });
 
+test("accepts the handover sign reply with the snake_case reference the API actually sends", async () => {
+  const handoverId = "00000000-0000-4000-8000-000000000212";
+  const result = await signContractSiteHandover(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestSignContractSiteHandover: async () => projectsResponse(201, {
+        data: {
+          result_id: handoverId,
+          event_id: "00000000-0000-4000-8000-000000000215",
+          ref: { record_type: "site-handover", record_id: handoverId, business_version: 1 },
+          state: "pending",
+          missing_roles: ["owner-project-manager", "contractor-site-manager"],
+          site_activation: "Locked",
+          programme_status: "PendingApproval",
+        },
+      }),
+    },
+    {
+      contractId: "00000000-0000-4000-8000-000000000211",
+      handoverId,
+      commandId: "00000000-0000-4000-8000-000000000214",
+      expectedHandoverVersion: 1,
+    },
+  );
+
+  assert.deepEqual(result, {
+    status: "signed",
+    siteActivation: "Locked",
+    missingRoles: ["owner-project-manager", "contractor-site-manager"],
+    programmeStatus: "PendingApproval",
+  });
+});
+
 test("maps the server handover evidence prerequisite to a distinct readiness result", async () => {
   const result = await signContractSiteHandover(
     "opaque-session",

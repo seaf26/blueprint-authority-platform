@@ -12828,9 +12828,9 @@ export async function signContractSiteHandover(sessionHandle, dependencies, inpu
     if (
       !data ||
       !UUID_PATTERN.test(data.result_id ?? "") ||
-      data.ref?.recordType !== "site-handover" ||
-      data.ref.recordId !== input.handoverId ||
-      data.ref.businessVersion !== input.expectedHandoverVersion ||
+      refType !== "site-handover" ||
+      refId !== input.handoverId ||
+      refVersion !== input.expectedHandoverVersion ||
       !Array.isArray(data.missing_roles) ||
       data.missing_roles.some((role) => !allowedRoles.includes(role)) ||
       !["Locked", "Available"].includes(data.site_activation) ||
@@ -13051,6 +13051,11 @@ function parseContractCompletionWorkspace(body, contractId) {
   const data = body?.data;
   const meta = body?.meta;
   const capabilityNames = ["can_configure", "can_issue_certificate", "can_countersign", "can_report_defect", "can_record_correction", "can_decide_closure"];
+    // The API sends the reference with snake_case keys; older fixtures use camelCase. Accept both.
+    const ref = data?.ref ?? {};
+    const refType = ref.recordType ?? ref.record_type;
+    const refId = ref.recordId ?? ref.record_id;
+    const refVersion = ref.businessVersion ?? ref.business_version;
   if (!data || typeof data !== "object" || data.contract_id !== contractId ||
     !UUID_PATTERN.test(data.project_id ?? "") || !data.versions || typeof data.versions !== "object" ||
     !Number.isSafeInteger(data.versions.contract_business_version) || data.versions.contract_business_version < 1 ||
