@@ -8,7 +8,7 @@ import {
   uploadSiteContractorDrawingEvidence,
 } from "@/server/auth/bff";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DISCIPLINES = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] as const;
 type Discipline = (typeof DISCIPLINES)[number];
 type Context = { params: Promise<{ contractId: string; drawingId: string }> };

@@ -28,7 +28,7 @@ type ResubmissionOption = {
   seriesRevision: number;
 };
 type OptionsResponse = { status: string; items?: Source[]; resubmissionOptions?: ResubmissionOption[] };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function csrfToken(): string {
   const part = document.cookie

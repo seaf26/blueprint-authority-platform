@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { extendTenderBidDeadline, readCookie, requestHasTrustedOrigin, requestHasValidCsrf, SESSION_COOKIE } from "@/server/auth/bff";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type RouteContext = { params: Promise<{ tenderId: string }> };
 
 export async function POST(request: Request, { params }: RouteContext) {

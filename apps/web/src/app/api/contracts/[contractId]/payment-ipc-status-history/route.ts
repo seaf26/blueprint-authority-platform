@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { paymentIpcStatusHistory, readCookie, SESSION_COOKIE } from "@/server/auth/bff";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request, { params }: { params: Promise<{ contractId: string }> }) {
   const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);

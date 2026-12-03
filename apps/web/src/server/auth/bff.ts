@@ -4197,7 +4197,7 @@ export async function milestoneDateVarianceSources(handle: string, contractId: s
   );
 }
 
-const SITE_TEAM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SITE_TEAM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type SiteTeamChange = {
   id: string;
   member_id: string;

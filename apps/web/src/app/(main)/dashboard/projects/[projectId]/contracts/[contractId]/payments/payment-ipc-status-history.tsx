@@ -10,7 +10,7 @@ import type { PaymentIpcStatusHistoryItem } from "@/server/auth/dashboard-data.m
 import { IpcPaymentPositionView } from "./ipc-payment-position";
 
 type HistoryResponse = { status: string; items?: PaymentIpcStatusHistoryItem[] };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
   const copy = dashboardMessages[locale].workspace.payments.paymentHistory;
