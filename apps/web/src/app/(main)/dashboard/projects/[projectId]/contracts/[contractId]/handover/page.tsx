@@ -14,7 +14,7 @@ import {
   contractSiteHandoverEligibleSigners,
   currentCustomer,
   permittedProjectDetails,
-  projectContracts,
+  siteTeamContractSummary,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
@@ -57,18 +57,11 @@ export default async function Page({ params }: Props) {
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   copy = dashboardMessages[locale].workspace.handover;
 
-  const contracts = await projectContracts(handle, projectId);
-  if (contracts.status === "unauthenticated") redirect("/auth/v2/login");
-  if (contracts.status !== "ready" || !contracts.contracts.some((contract) => contract.id === contractId))
-    return (
-      <HandoverStatus
-        locale={locale}
-        title={copy.contractUnavailable}
-        detail={copy.unavailableContract}
-      />
-    );
-
-  const contract = contracts.contracts.find((candidate) => candidate.id === contractId);
+  // Read the contract itself (not the project's contract list): Contractor site staff hold a role on the contract
+  // only, and the project list is closed to them. The API checks the account's access to this exact contract.
+  const summary = await siteTeamContractSummary(handle, contractId);
+  if (summary.status === "unauthenticated") redirect("/auth/v2/login");
+  const contract = summary.status === "ready" ? summary.contract : null;
   if (!contract)
     return (
       <HandoverStatus
