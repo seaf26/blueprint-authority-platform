@@ -86,6 +86,23 @@ final readonly class EloquentApprovedDesignRevisionReader implements ApprovedDes
             $businessVersion,
         );
         if ($evidence === null) {
+            // The technical sign-off advances the revision's business version after the file was attached, so the
+            // exact file is owned by the version recorded on the submission of that same file.
+            $submittedVersion = DB::table('design_drawing_submissions')
+                ->where('project_id', $projectId)
+                ->where('drawing_id', $drawingId)
+                ->where('revision_id', $revisionId)
+                ->where('file_version_id', $fileVersionId)
+                ->value('business_version');
+            $evidence = $submittedVersion === null || (int) $submittedVersion >= $businessVersion ? null : $this->fileVersions->findOriginalDesignRevisionVersion(
+                $fileVersionId,
+                $projectId,
+                $latest->uploader_company_id,
+                $revisionId,
+                (int) $submittedVersion,
+            );
+        }
+        if ($evidence === null) {
             return null;
         }
 

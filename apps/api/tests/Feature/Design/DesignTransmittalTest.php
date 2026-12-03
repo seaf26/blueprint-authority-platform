@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Design\Models\DesignAppointment;
 use App\Modules\Design\Models\DesignTransmittal;
+use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
@@ -856,6 +857,11 @@ final class DesignTransmittalTest extends TestCase
             'decision' => 'approved',
             'decided_by_customer_account_id' => self::OWNER_CEO_ACCOUNT_ID,
         ]);
+        // The approved revision is offered downstream (e.g. as a contractor shop-drawing source) even though the
+        // technical sign-off advanced its business version after the evidence file was attached.
+        $approved = app(ApprovedDesignRevisionReader::class)->currentApprovedForProject(self::PROJECT_ID);
+        self::assertCount(1, $approved);
+        self::assertSame(self::REVISION_ID, $approved[0]->revisionId);
         $this->assertDatabaseHas('design_revision_signoffs', [
             'revision_id' => self::REVISION_ID,
             'signed_by_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
