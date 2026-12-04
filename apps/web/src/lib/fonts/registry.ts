@@ -3,6 +3,7 @@ import {
   Figtree,
   Geist,
   Geist_Mono,
+  IBM_Plex_Sans_Arabic,
   Inter,
   JetBrains_Mono,
   Lora,
@@ -186,9 +187,21 @@ export type FontKey = keyof typeof fontRegistry;
 
 export const fontKeys = Object.keys(fontRegistry) as FontKey[];
 
-export const fontVars = Object.values(fontRegistry)
-  .map(({ font }) => font.variable)
-  .join(" ");
+/**
+ * Arabic screen font. Not a user-selectable option. It includes matching Latin letters (IBM Plex Sans), so
+ * mixed Arabic/English text stays even. Not preloaded, so English pages never download it.
+ */
+const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-arabic",
+  preload: false,
+});
+
+export const fontVars = [
+  ...Object.values(fontRegistry).map(({ font }) => font.variable),
+  ibmPlexSansArabic.variable,
+].join(" ");
 
 export const fontOptions = fontKeys.map((key) => ({
   key,

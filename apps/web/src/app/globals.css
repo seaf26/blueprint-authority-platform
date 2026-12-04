@@ -9,8 +9,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Arabic screens use IBM Plex Sans Arabic, which carries matching Latin letters for names, codes and numbers. */
 html[lang="ar"] body {
-  font-family: "Geeza Pro", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  font-family: var(--font-arabic), var(--font-sans), "Geeza Pro", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
 }
 
 @theme inline {
