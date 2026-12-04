@@ -480,10 +480,15 @@ final class CertifyIpcQuantityTest extends TestCase
             'acceptedQuantityBusinessVersion' => 1,
             'claimedQuantity' => '7.000000000',
         ]];
-        $secondDraft = $this->putJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claim-drafts/ae000000-0000-0000-0000-000000000001', [
-            'expectedVersion' => 2,
-            'lines' => $secondRevisionLines,
-        ], ['Idempotency-Key' => 're-return-revision-draft-002'])->assertCreated();
+        // The submitted draft is not listed to the Contractor, so the screen starts the next draft from version 0.
+        self::assertSame([], $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claim-drafts')->assertOk()->json('data.items'));
+        $secondDraftBody = ['expectedVersion' => 0, 'lines' => $secondRevisionLines];
+        $secondDraft = $this->putJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claim-drafts/ae000000-0000-0000-0000-000000000001', $secondDraftBody, ['Idempotency-Key' => 're-return-revision-draft-002'])
+            ->assertCreated()
+            ->assertJsonPath('data.businessVersion', 3);
+        $this->putJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claim-drafts/ae000000-0000-0000-0000-000000000001', $secondDraftBody, ['Idempotency-Key' => 're-return-revision-draft-002'])
+            ->assertOk()
+            ->assertJsonPath('data.businessVersion', 3);
         $secondDraftLink = ['draftId' => $secondDraft->json('data.draftId'), 'draftBusinessVersion' => 3];
         $secondRevision = $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims', [
             ...$secondDraftLink,

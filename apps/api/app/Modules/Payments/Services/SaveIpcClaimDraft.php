@@ -103,15 +103,22 @@ final readonly class SaveIpcClaimDraft
                 } catch (JsonException) {
                     return ['status' => 'retry-conflict'];
                 }
+                // A save that started a new round after a submitted draft was sent as version 0 but continued its numbering.
+                $savedVersion = is_array($result) && is_int($result['businessVersion'] ?? null) ? $result['businessVersion'] : null;
+                $replayBase = $input['expected_version'];
+                if ($replayBase === 0 && $savedVersion !== null && $savedVersion > 1
+                    && $this->drafts->draftVersionForUpdate($prior->draft_id, $savedVersion - 1)?->version_state === 'submitted') {
+                    $replayBase = $savedVersion - 1;
+                }
                 if (! is_array($result) || $version === null || ($result['state'] ?? null) !== 'active'
                     || ($result['draftId'] ?? null) !== $prior->draft_id || ($result['workItemId'] ?? null) !== $workItem->id
-                    || ($result['businessVersion'] ?? null) !== $input['expected_version'] + 1
+                    || ($result['businessVersion'] ?? null) !== $replayBase + 1
                     || $version->project_id !== $contract->projectId || $version->contract_id !== $contract->id
                     || $version->contractor_company_id !== $current->company_id || $version->contractor_account_id !== $current->id
                     || $version->contract_work_item_id !== $workItem->id
                     || (int) $version->contract_business_version !== $contract->businessVersion
                     || (int) $version->version_contract_business_version !== $contract->businessVersion
-                    || (int) $version->business_version !== $input['expected_version'] + 1
+                    || (int) $version->business_version !== $replayBase + 1
                     || $version->version_state !== 'active' || $version->recorded_by_customer_account_id !== $current->id
                     || ! is_array($versionLines) || $versionLines !== ($result['lines'] ?? null)
                     || ! Json::sameValue($versionLines, $normalizedLines)) {
@@ -155,8 +162,12 @@ final readonly class SaveIpcClaimDraft
             }
 
             $draft = $this->drafts->draftForWorkItemForUpdate($current->id, $contract->id, $workItem->id);
-            if (($draft === null && $input['expected_version'] !== 0)
-                || ($draft !== null && (int) $draft->business_version !== $input['expected_version'])) {
+            // A submitted draft is not listed to the Contractor, so the next claim on this work item may also start from version 0.
+            $acceptedVersions = $draft === null ? [0] : [(int) $draft->business_version];
+            if ($draft !== null && $draft->state === 'submitted') {
+                $acceptedVersions[] = 0;
+            }
+            if (! in_array($input['expected_version'], $acceptedVersions, true)) {
                 return ['status' => 'version-conflict'];
             }
 
