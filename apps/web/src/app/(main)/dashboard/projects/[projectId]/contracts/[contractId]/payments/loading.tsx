@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 
+import { PageLoadingSkeleton } from "@/components/dashboard-loading-state";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 
@@ -21,6 +22,7 @@ export default async function Loading() {
           <CardDescription>{copy.workspaceLoadingDescription}</CardDescription>
         </CardHeader>
       </Card>
+      <PageLoadingSkeleton className="mt-6" />
     </main>
   );
 }

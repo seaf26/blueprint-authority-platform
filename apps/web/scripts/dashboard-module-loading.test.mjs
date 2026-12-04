@@ -24,6 +24,10 @@ test("active project, site, and tender route groups share the bilingual loading 
   assert.match(component, /aria-busy="true"/);
   assert.match(component, /copy\.loadingWorkspaceTitle/);
   assert.match(component, /copy\.loadingWorkspaceDescription/);
+  // The grey page outline is decorative and must stay still for people who turn off motion.
+  assert.match(component, /<PageLoadingSkeleton \/>/);
+  assert.match(component, /aria-hidden="true"/);
+  assert.match(component, /motion-reduce:animate-none/);
   assert.doesNotMatch(component, /projectId|contractId|tenderId|companyId|fileVersion|price|amount|storageKey/);
   assert.match(locale, /loadingWorkspaceTitle: "Loading workspace"/);
   assert.match(locale, /loadingWorkspaceDescription: "Preparing the current project records and authorized actions…"/);
