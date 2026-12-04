@@ -257,6 +257,11 @@ final class ContractSiteHandoverTest extends TestCase
         ScopedAccessGrant::query()->where('customer_account_id', $outOfScopeAccount)->update(['scope_contract_id' => '76000000-0000-0000-0000-000000000012']);
         Passport::actingAs($this->users[$outOfScopeAccount]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/completion-workspace')->assertNotFound();
+        // Contract-level access to another Contract lists only that Contract, never this one.
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/contracts')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.contract_id', '76000000-0000-0000-0000-000000000012');
 
         Passport::actingAs($this->users[self::OWNER_CEO]);
         $settings = ['expected_configuration_record_version' => 0, 'defects_liability_duration_days' => 30, 'defect_closure_authority_role_id' => 'owner-ceo'];
@@ -442,6 +447,15 @@ final class ContractSiteHandoverTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.contract_id', self::CONTRACT)
             ->assertJsonPath('data.0.site_activation', 'Locked');
+        // The Contractor has Contract-level access only and still finds the Contract it works on.
+        Passport::actingAs($this->users[self::CONTRACTOR_SM]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/contracts')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.contract_id', self::CONTRACT);
+        // Someone with no access to any Contract here cannot confirm the project exists.
+        Passport::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/contracts')->assertNotFound();
 
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $replayed = $this->withHeader('Idempotency-Key', 'handover-create-1')
