@@ -54,7 +54,7 @@ export default async function Page({ params }: Props) {
   return (
     <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="text-2xl font-semibold">{copy.title}</h1><p className="text-muted-foreground">{copy.description}</p></div>
+        <div><h1 className="font-semibold text-2xl tracking-tight">{copy.title}</h1><p className="text-muted-foreground">{copy.description}</p></div>
         <Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`}>{copy.contractLabel}</Link></Button>
       </header>
       <Card><CardHeader><CardTitle>{copy.certificateTitle}</CardTitle><CardDescription><bdi dir="ltr">{contractId}</bdi></CardDescription></CardHeader><CardContent>

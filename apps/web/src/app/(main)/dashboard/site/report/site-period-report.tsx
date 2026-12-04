@@ -584,7 +584,7 @@ function ReportPaper({
           {copy.project.replace("{id}", projectId.slice(0, 8))} ·{" "}
           {copy.contract.replace("{id}", contractId.slice(0, 8))}
         </p>
-        <h1 className="text-2xl font-bold">{reportTitle}</h1>
+        <h1 className="font-semibold text-2xl tracking-tight">{reportTitle}</h1>
         <p className="text-muted-foreground text-xs">
           {copy.created.replace("{date}", formatDate(new Date().toISOString()))}
         </p>

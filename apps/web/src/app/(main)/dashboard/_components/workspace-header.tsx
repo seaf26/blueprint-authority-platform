@@ -15,7 +15,7 @@ export function WorkspaceHeader({ locale, title, description, action }: Workspac
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+            <h1 className="text-balance font-semibold text-2xl tracking-tight">{title}</h1>
             <div className="text-muted-foreground max-w-3xl text-sm leading-6 text-pretty">{description}</div>
           </div>
         </div>

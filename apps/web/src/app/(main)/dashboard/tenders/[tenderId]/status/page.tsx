@@ -73,7 +73,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
+          <h1 className="text-balance font-semibold text-2xl tracking-tight">{copy.title}</h1>
           <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
