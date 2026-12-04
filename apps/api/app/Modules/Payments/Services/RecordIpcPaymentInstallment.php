@@ -161,7 +161,6 @@ final readonly class RecordIpcPaymentInstallment
                 $this->ledger->createInstallment([
                     'id' => $installmentId,
                     'claim_id' => $claim->id,
-                    'contract_id' => $contract->id,
                     'instruction_id' => $instruction->id,
                     'claim_business_version' => (int) $claim->business_version,
                     'verified_transfer_id' => $input['verified_transfer_id'],
