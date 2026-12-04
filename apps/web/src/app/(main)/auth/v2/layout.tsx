@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 
 import { cookies } from "next/headers";
 
-import { Command } from "lucide-react";
-
+import { BrandMark } from "@/components/brand-mark";
 import { Separator } from "@/components/ui/separator";
 import { APP_CONFIG } from "@/config/app-config";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -13,7 +12,8 @@ const PANEL_COPY = {
   en: {
     tagline: "From design to payment, in one place.",
     teamTitle: "One record for the whole project team",
-    teamBody: "Owners, consultants and contractors work on the same project, and each person sees only what their role allows.",
+    teamBody:
+      "Owners, consultants and contractors work on the same project, and each person sees only what their role allows.",
     accessTitle: "Need access?",
     accessBody: "Accounts are created by invitation. Ask your company administrator to invite you.",
   },
@@ -33,9 +33,13 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   return (
     <main>
       <div className="grid h-dvh justify-center p-2 lg:grid-cols-2">
-        <div className="relative order-2 hidden h-full rounded-3xl bg-primary lg:flex" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+        <div
+          className="relative order-2 hidden h-full rounded-3xl bg-primary lg:flex"
+          lang={locale}
+          dir={locale === "ar" ? "rtl" : "ltr"}
+        >
           <div className="absolute top-10 space-y-1 px-10 text-primary-foreground">
-            <Command className="size-10" />
+            <BrandMark className="size-10" />
             <h1 className="font-medium text-2xl">{APP_CONFIG.name}</h1>
             <p className="text-sm">{copy.tagline}</p>
           </div>
