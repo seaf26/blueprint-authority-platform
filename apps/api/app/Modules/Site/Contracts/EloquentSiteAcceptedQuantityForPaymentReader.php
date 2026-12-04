@@ -37,6 +37,8 @@ final readonly class EloquentSiteAcceptedQuantityForPaymentReader implements Sit
             ->join('site_inspection_grade_ab_decisions as decision', 'decision.id', '=', 'quantity.grade_ab_decision_id')
             ->join('site_inspection_requests as inspection', 'inspection.id', '=', 'quantity.inspection_request_id')
             ->join('site_contractor_drawings as drawing', 'drawing.id', '=', 'decision.site_contractor_drawing_id')
+            // Approving a drawing advances its version; its file stays pinned to the version that was submitted.
+            ->leftJoin('site_contractor_drawing_reviews as review', 'review.drawing_id', '=', 'drawing.id')
             ->where('quantity.id', $acceptedQuantityId)
             ->where('quantity.business_version', $businessVersion)
             ->where('quantity.contract_id', $contractId)
@@ -66,6 +68,7 @@ final readonly class EloquentSiteAcceptedQuantityForPaymentReader implements Sit
             'decision.condition_responsible_company_id', 'decision.condition_status', 'decision.consultant_company_id', 'decision.inspection_photo_evidence_refs',
             'quantity.contract_work_item_id', 'quantity.verified_quantity', 'quantity.unit', 'drawing.id as drawing_id', 'drawing.business_version as drawing_business_version',
             'drawing.contractor_company_id', 'drawing.file_version_id as drawing_file_version_id', 'drawing.evidence_ref as drawing_evidence_ref',
+            'review.submitted_business_version as drawing_submitted_business_version',
         ]);
 
         if ($row === null) {
@@ -87,7 +90,7 @@ final readonly class EloquentSiteAcceptedQuantityForPaymentReader implements Sit
                 (string) $row->contractor_company_id,
                 'shop-drawing',
                 (string) $row->drawing_id,
-                (int) $row->drawing_business_version,
+                $row->drawing_submitted_business_version !== null ? (int) $row->drawing_submitted_business_version : (int) $row->drawing_business_version,
             )) {
             return null;
         }
