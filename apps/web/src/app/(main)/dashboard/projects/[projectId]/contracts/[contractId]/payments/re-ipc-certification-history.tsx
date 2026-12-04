@@ -48,7 +48,7 @@ function ReCertificationDueDate({ contractId, ipcVersionId, locale }: { contract
       {due.date ? (
         <>
           <span className="font-medium">{new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${due.date}T00:00:00Z`))}</span>{" "}
-          {due.days !== null ? <span className="text-muted-foreground text-xs">{text.dueHelp.replace("{days}", String(due.days))}</span> : null}
+          {due.days !== null ? <span className="text-muted-foreground text-xs">{text.dueHelp.replace("{days}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(due.days))}</span> : null}
         </>
       ) : (
         <span className="text-muted-foreground">{text.noDueDate}</span>

@@ -87,7 +87,7 @@ export function OwnerIpcMoneyPreview({
         {preview.payment_due_date ? (
           <>
             <span className="font-medium">{new Date(`${preview.payment_due_date}T00:00:00Z`).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" })}</span>{" "}
-            <span className="text-muted-foreground text-xs">{text.dueHelp.replace("{days}", String(preview.payment_period_days ?? ""))}</span>
+            <span className="text-muted-foreground text-xs">{text.dueHelp.replace("{days}", preview.payment_period_days == null ? "" : new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(preview.payment_period_days))}</span>
           </>
         ) : (
           <span className="text-muted-foreground">{text.noDueDate}</span>
