@@ -2,11 +2,15 @@
 
 namespace App\Modules\Site\Providers;
 
+use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Site\Contracts\ApprovedContractFieldDocumentReader;
 use App\Modules\Site\Contracts\EloquentApprovedContractFieldDocumentReader;
 use App\Modules\Site\Contracts\EloquentSiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\Contracts\SiteDisciplineApprovedDesignRevisionReader;
+use App\Modules\Site\Contracts\SiteDisciplineContractSourceReader;
 use App\Modules\Site\Repositories\Contracts\ManualNcrDeadlineSourceReader;
 use App\Modules\Site\Repositories\Contracts\NegativeDrawingReviewSourceReader;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
@@ -58,5 +62,18 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(SiteRfiRepository::class, EloquentSiteRfiRepository::class);
         $this->app->bind(SiteRfiAttachmentAuditRepository::class, EloquentSiteRfiAttachmentAuditRepository::class);
         $this->app->bind(SiteTeamApprovalRepository::class, EloquentSiteTeamApprovalRepository::class);
+        // Site is the only reader of approved Design revisions and speaks its own discipline names.
+        $this->app->extend(
+            ApprovedDesignRevisionReader::class,
+            fn (ApprovedDesignRevisionReader $reader): ApprovedDesignRevisionReader => $reader instanceof SiteDisciplineApprovedDesignRevisionReader
+                ? $reader
+                : new SiteDisciplineApprovedDesignRevisionReader($reader),
+        );
+        $this->app->extend(
+            SiteContractSourceReader::class,
+            fn (SiteContractSourceReader $reader): SiteContractSourceReader => $reader instanceof SiteDisciplineContractSourceReader
+                ? $reader
+                : new SiteDisciplineContractSourceReader($reader),
+        );
     }
 }

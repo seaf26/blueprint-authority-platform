@@ -862,6 +862,8 @@ final class DesignTransmittalTest extends TestCase
         $approved = app(ApprovedDesignRevisionReader::class)->currentApprovedForProject(self::PROJECT_ID);
         self::assertCount(1, $approved);
         self::assertSame(self::REVISION_ID, $approved[0]->revisionId);
+        // Site reads Design's "architectural" code under its own discipline name.
+        self::assertSame('Architectural', $approved[0]->discipline);
         $this->assertDatabaseHas('design_revision_signoffs', [
             'revision_id' => self::REVISION_ID,
             'signed_by_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
