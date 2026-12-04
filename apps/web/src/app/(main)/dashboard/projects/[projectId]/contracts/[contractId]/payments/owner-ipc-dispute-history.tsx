@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -40,7 +41,7 @@ export function OwnerIpcDisputeHistory({ contractId, locale, timeZone }: { contr
   if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
   return <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} aria-labelledby="owner-ipc-dispute-history-heading" className="flex flex-col gap-4">
     <div><h2 id="owner-ipc-dispute-history-heading" className="text-xl font-semibold">{copy.title}</h2><p className="text-sm text-muted-foreground">{copy.description}</p></div>
-    {items.length === 0 ? <Card><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card> : items.map((item) => <Card id={`ipc-owner-dispute-${item.disputeId}`} key={item.disputeId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
+    {items.length === 0 ? <EmptyState title={copy.empty} /> : items.map((item) => <Card id={`ipc-owner-dispute-${item.disputeId}`} key={item.disputeId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
       <CardHeader>
         <CardTitle className="text-base">{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
         <CardDescription>{copy.disputed} <time dateTime={item.disputedAt}>{formatProjectDateTime(item.disputedAt, locale, timeZone)}</time></CardDescription>

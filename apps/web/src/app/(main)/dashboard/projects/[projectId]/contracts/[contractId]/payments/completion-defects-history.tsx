@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ContractCompletionWorkspaceResult } from "@/server/auth/dashboard-data.mjs";
 
@@ -100,10 +101,7 @@ export function CompletionDefectsHistory({ projectId, contractId, locale, timeZo
 
         <h3 className="font-medium">{copy.defectTitle}</h3>
         {workspace.defects.length === 0 ? (
-          <div className="space-y-2 rounded-md border p-4">
-            <p>{copy.empty}</p>
-            <p className="text-sm text-muted-foreground">{copy.emptyBoundary}</p>
-          </div>
+          <EmptyState description={copy.emptyBoundary} title={copy.empty} />
         ) : (
           <div className="space-y-4">
             {workspace.defects.map((defect) => (

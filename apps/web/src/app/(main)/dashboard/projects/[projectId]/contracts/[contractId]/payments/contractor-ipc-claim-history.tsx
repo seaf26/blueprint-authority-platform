@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { ReceiptText } from "lucide-react";
+
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,7 +83,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
   if (items.length === 0) {
     return (
       <div className="flex flex-col gap-3" lang={locale} dir={direction}>
-        <Card><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card>
+        <EmptyState icon={ReceiptText} title={copy.empty} />
         {targetNotice ? <p className="text-muted-foreground text-sm" role="status">{targetNotice}</p> : null}
         <nav aria-label={copy.title} className="flex items-center gap-2">
           <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>

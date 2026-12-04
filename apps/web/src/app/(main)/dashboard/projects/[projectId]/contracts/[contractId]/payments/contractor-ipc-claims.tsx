@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
+import { ReceiptText } from "lucide-react";
+
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -335,7 +338,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
   if (state === "hidden") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.inaccessible}</p>;
   if (state === "loading") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
-  if (items.length === 0) return <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card>;
+  if (items.length === 0) return <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}><EmptyState icon={ReceiptText} title={copy.empty} /></div>;
 
   return (
     <form lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} onSubmit={submit} className="flex flex-col gap-4" aria-labelledby="contractor-ipc-claims-title">

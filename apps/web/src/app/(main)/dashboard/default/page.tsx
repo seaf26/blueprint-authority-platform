@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { FolderOpen } from "lucide-react";
+
+import { EmptyState } from "@/components/empty-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,7 +87,7 @@ export default async function Page({ searchParams }: PageProps) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
+          <h1 className="text-balance font-semibold text-2xl tracking-tight">{copy.title}</h1>
           <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
         </div>
         <Button asChild><Link href="/dashboard/projects/new">{copy.createProject}</Link></Button>
@@ -123,10 +126,7 @@ export default async function Page({ searchParams }: PageProps) {
         </CardHeader>
         <CardContent>
           {result.projects.length === 0 ? (
-            <div className="rounded-lg border border-dashed p-8 text-center">
-              <p className="font-medium">{copy.noProjects}</p>
-              <p className="text-muted-foreground mt-1 text-sm">{copy.noProjectsHelp}</p>
-            </div>
+            <EmptyState description={copy.noProjectsHelp} icon={FolderOpen} title={copy.noProjects} />
           ) : (
             <ul className="grid gap-3 md:grid-cols-2">
               {result.projects.map((project) => (
