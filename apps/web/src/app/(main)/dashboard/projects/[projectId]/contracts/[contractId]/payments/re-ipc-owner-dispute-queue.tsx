@@ -144,7 +144,10 @@ export function ReIpcOwnerDisputeQueue({ contractId, locale, timeZone }: { contr
       });
       const body = await response.json().catch(() => null) as { status?: string } | null;
       if (response.status === 403 && body?.status === "subscription-required") setMessage(dashboardMessages[locale].workspace.payments.subscriptionRequired);
-      else if ([401, 403, 404].includes(response.status)) setState("denied");
+      else if ([401, 403, 404].includes(response.status)) {
+        setState("denied");
+        setMessage(copy.denied);
+      }
       else if (response.status === 409) { delete commands.current[item.disputeId]; setMessage(copy.conflict); await refreshLoadedPages(); }
       else if (!response.ok || !["reviewed", "replayed"].includes(body?.status ?? "")) setMessage(copy.unavailable);
       else {
@@ -159,7 +162,8 @@ export function ReIpcOwnerDisputeQueue({ contractId, locale, timeZone }: { contr
     finally { setBusy(null); queueActionLock.current = null; }
   }
 
-  if (state === "denied") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.denied}</p>;
+  // Hidden for accounts that cannot use this queue; an access change during a response is still explained.
+  if (state === "denied") return message ? <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{message}</p> : null;
   if (state === "loading") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
   if (items.length === 0 && nextCursor === null) return <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card>;

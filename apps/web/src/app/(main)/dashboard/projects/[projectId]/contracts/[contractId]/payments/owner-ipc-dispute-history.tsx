@@ -36,7 +36,8 @@ export function OwnerIpcDisputeHistory({ contractId, locale, timeZone }: { contr
     window.addEventListener("payment-ipc-owner-dispute:refresh", refresh);
     return () => window.removeEventListener("payment-ipc-owner-dispute:refresh", refresh);
   }, [refresh]);
-  if (state === "hidden") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.inaccessible}</p>;
+  // Sections this account cannot use stay out of the way.
+  if (state === "hidden") return null;
   if (state === "loading") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
   return <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} aria-labelledby="owner-ipc-dispute-history-heading" className="flex flex-col gap-4">

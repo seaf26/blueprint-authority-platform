@@ -54,7 +54,8 @@ export function QsIpcDecisionHistory({ contractId, locale, timeZone }: { contrac
     };
   }, [contractId, refresh]);
 
-  if (state === "hidden") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.inaccessible}</p>;
+  // Sections this account cannot use stay out of the way.
+  if (state === "hidden") return null;
   if (state === "loading") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
   if (items.length === 0 && page === 1)

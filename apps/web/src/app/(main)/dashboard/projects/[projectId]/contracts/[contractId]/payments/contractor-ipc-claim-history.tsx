@@ -78,7 +78,8 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
   const targetMissing = targetClaimId !== null && !items.some((item) => item.claimRef.recordId.toLowerCase() === targetClaimId)
     && (page >= MAX_AUTOMATIC_TARGET_SEARCH_PAGE || !hasNext);
   const targetNotice = !targetMissing ? null : hasNext ? copy.targetSearchLimitReached : copy.targetNotFound;
-  if (state === "hidden") return <p lang={locale} dir={direction} role="status">{copy.inaccessible}</p>;
+  // Sections this account cannot use stay out of the way.
+  if (state === "hidden") return null;
   if (state === "loading") return <p lang={locale} dir={direction} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={direction} role="status">{copy.unavailable}</p>;
   if (items.length === 0) {

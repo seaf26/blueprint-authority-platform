@@ -163,7 +163,8 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
     finally { setBusy(null); }
   }
 
-  if (state === "hidden") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.inaccessible}</p>;
+  // Sections this account cannot use stay out of the way; only an access change during an action is explained.
+  if (state === "hidden") return message ? <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{message}</p> : null;
   if (state === "loading") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.loading}</p>;
   if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
   if (items.length === 0)
