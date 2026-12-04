@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { canonicalQuantity, formatQuantity, trimQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -72,19 +73,19 @@ export function OwnerIpcQuantityDisputes({ contractId, locale, timeZone }: { con
       {items.length === 0 ? <Card><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card> : items.map((item) => (
         <Card key={item.disputeId}>
           <CardHeader>
-            <CardTitle className="text-base">{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
-            <CardDescription>{copy.line} <bdi dir="ltr">{item.claimLineId.slice(0, 8)}</bdi> · {copy.disputeId} <bdi dir="ltr">{item.disputeId.slice(0, 8)}</bdi></CardDescription>
+            <CardTitle className="text-base">{copy.claim} <ShortRef id={item.claimRef.recordId} /> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
+            <CardDescription>{copy.line} <ShortRef id={item.claimLineId} /> · {copy.disputeId} <ShortRef id={item.disputeId} /></CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>{copy.contractorQuantity}: <bdi dir="ltr">{formatQuantity(item.originalClaimedQuantity, locale)}</bdi> · {copy.qsQuantity}: <bdi dir="ltr">{formatQuantity(item.qsQuantity, locale)}</bdi></p>
             <p>{copy.qsReason}: <bdi dir="auto">{item.qsReductionReason}</bdi></p>
             {([['contractor', copy.contractorEvidence, item.contractorEvidenceFileVersionIds], ['qs', copy.qsEvidence, item.qsEvidenceFileVersionIds], ['re', copy.reEvidence, item.reEvidenceFileVersionIds]] as const).map(([source, label, ids]) => <div key={source} className="space-y-1"><p className="text-xs text-muted-foreground">{label}</p>{ids.map((id, index) => <SiteEvidencePreview key={id} closeLabel={previewCopy.closePreview} downloadLabel={previewCopy.openOrDownloadFile} failedLabel={previewCopy.previewFailed} href={`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-quantity-disputes/owner/${encodeURIComponent(item.disputeId)}/evidence/${source}/${encodeURIComponent(id)}`} label={previewCopy.evidenceFor.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1))} loadingLabel={previewCopy.previewLoading} previewLabel={previewCopy.previewFile} unsupportedLabel={previewCopy.previewUnsupported} />)}</div>)}
-            <p>{copy.contractorActor}: <bdi dir="ltr">{item.contractorActorId}</bdi> · {copy.submittedAt}: <time dateTime={item.submittedAt}>{formatProjectDateTime(item.submittedAt, locale, timeZone)}</time></p>
-            <p>{copy.qsActor}: <bdi dir="ltr">{item.qsActorId}</bdi> · {copy.qsDecidedAt}: <time dateTime={item.qsDecidedAt}>{formatProjectDateTime(item.qsDecidedAt, locale, timeZone)}</time></p>
-            <p>{copy.reDecision}: <bdi dir="ltr">{formatQuantity(item.reDecision.supportedQuantity, locale)}</bdi> · {copy.reActor}: <bdi dir="ltr">{item.reDecision.actorId}</bdi> · <time dateTime={item.reDecision.recordedAt}>{formatProjectDateTime(item.reDecision.recordedAt, locale, timeZone)}</time></p>
+            <p>{copy.contractorActor}: <ShortRef id={item.contractorActorId} /> · {copy.submittedAt}: <time dateTime={item.submittedAt}>{formatProjectDateTime(item.submittedAt, locale, timeZone)}</time></p>
+            <p>{copy.qsActor}: <ShortRef id={item.qsActorId} /> · {copy.qsDecidedAt}: <time dateTime={item.qsDecidedAt}>{formatProjectDateTime(item.qsDecidedAt, locale, timeZone)}</time></p>
+            <p>{copy.reDecision}: <bdi dir="ltr">{formatQuantity(item.reDecision.supportedQuantity, locale)}</bdi> · {copy.reActor}: <ShortRef id={item.reDecision.actorId} /> · <time dateTime={item.reDecision.recordedAt}>{formatProjectDateTime(item.reDecision.recordedAt, locale, timeZone)}</time></p>
             <p>{copy.reRationale}: <bdi dir="auto">{item.reDecision.rationale}</bdi></p>
             <p>{copy.escalatedBy}: <bdi dir="ltr">{item.escalatedBy}</bdi> · <time dateTime={item.escalatedAt}>{formatProjectDateTime(item.escalatedAt, locale, timeZone)}</time></p>
-            {item.ownerDecision ? <><p className="font-medium">{copy.ownerResolvedUnaccepted}</p><p>{copy.ownerQuantity}: <bdi dir="ltr">{formatQuantity(item.ownerDecision.supportedQuantity, locale)}</bdi> · {copy.ownerActor}: <bdi dir="ltr">{item.ownerDecision.actorId}</bdi> · <time dateTime={item.ownerDecision.recordedAt}>{formatProjectDateTime(item.ownerDecision.recordedAt, locale, timeZone)}</time></p><p>{copy.ownerRationale}: <bdi dir="auto">{item.ownerDecision.rationale}</bdi></p></> : <p className="font-medium">{copy.unresolved}</p>}
+            {item.ownerDecision ? <><p className="font-medium">{copy.ownerResolvedUnaccepted}</p><p>{copy.ownerQuantity}: <bdi dir="ltr">{formatQuantity(item.ownerDecision.supportedQuantity, locale)}</bdi> · {copy.ownerActor}: <ShortRef id={item.ownerDecision.actorId} /> · <time dateTime={item.ownerDecision.recordedAt}>{formatProjectDateTime(item.ownerDecision.recordedAt, locale, timeZone)}</time></p><p>{copy.ownerRationale}: <bdi dir="auto">{item.ownerDecision.rationale}</bdi></p></> : <p className="font-medium">{copy.unresolved}</p>}
             {!item.ownerDecision && item.canResolve ? <div className="max-w-lg space-y-2 pt-2">
               <Label htmlFor={`owner-quantity-${item.disputeId}`}>{copy.ownerQuantity}</Label>
               <Input id={`owner-quantity-${item.disputeId}`} dir="ltr" inputMode="decimal" value={quantities[item.disputeId] ?? trimQuantity(item.reDecision.supportedQuantity)} onChange={(event) => setQuantities((current) => ({ ...current, [item.disputeId]: event.target.value }))} />

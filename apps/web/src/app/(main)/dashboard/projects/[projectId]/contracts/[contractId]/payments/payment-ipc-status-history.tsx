@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { PaymentIpcStatusHistoryItem } from "@/server/auth/dashboard-data.mjs";
@@ -89,7 +90,7 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { cont
                     ? copy.paymentUnavailableStatus
                     : copy.unpaid}
             </p>
-            <p>{copy.ipcVersion} <bdi dir="ltr">{item.ipcVersionRef.recordId}</bdi> · {copy.qsDecision} <bdi dir="ltr">{item.qsDecisionRef.recordId}</bdi> · {copy.reCertification} <bdi dir="ltr">{item.reCertificationRef.recordId}</bdi></p>
+            <p>{copy.ipcVersion} <ShortRef id={item.ipcVersionRef.recordId} /> · {copy.qsDecision} <ShortRef id={item.qsDecisionRef.recordId} /> · {copy.reCertification} <ShortRef id={item.reCertificationRef.recordId} /></p>
             <IpcPaymentPositionView contractId={contractId} ipcVersionId={item.ipcVersionRef.recordId} locale={locale} timeZone={timeZone} />
           </CardContent>
         </Card>

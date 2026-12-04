@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -211,7 +212,7 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
           <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
               <span className="block font-medium">
-                {copy.claim} <bdi dir="ltr">{item.claimId.slice(0, 8)}</bdi> · {copy.version}{" "}
+                {copy.claim} <ShortRef id={item.claimId} /> · {copy.version}{" "}
                 <bdi dir="ltr">{item.businessVersion}</bdi>
               </span>
               <span className="block text-sm text-muted-foreground">
@@ -233,7 +234,7 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
               {item.lines.map((line) => (
                 <li key={line.workItemId} className="space-y-2">
                   <p>
-                    {copy.workItem} <bdi dir="ltr">{line.workItemId.slice(0, 8)}</bdi> · {copy.claimed}{" "}
+                    {copy.workItem} <ShortRef id={line.workItemId} /> · {copy.claimed}{" "}
                     <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi>
                   </p>
                   <p>
@@ -255,7 +256,7 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                       <AlertTitle>{copy.gradeBCondition}</AlertTitle>
                       <AlertDescription>
                         <bdi dir="auto">{condition.description}</bdi> {copy.conditionDoesNotBlock}
-                        <span className="mt-1 block">{copy.conditionResponsibleCompany}: <bdi dir="ltr">{condition.responsibleCompanyId}</bdi></span>
+                        <span className="mt-1 block">{copy.conditionResponsibleCompany}: <ShortRef id={condition.responsibleCompanyId} /></span>
                       </AlertDescription>
                     </Alert>
                   ))}

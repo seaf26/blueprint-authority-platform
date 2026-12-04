@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { minorToInput, parseMoneyToMinor } from "@/lib/i18n/money.mjs";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
@@ -236,7 +237,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
         >
           <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
-              <span className="block font-medium">{copy.claim} <bdi dir="ltr">{item.claimId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.businessVersion}</bdi></span>
+              <span className="block font-medium">{copy.claim} <ShortRef id={item.claimId} /> · {copy.version} <bdi dir="ltr">{item.businessVersion}</bdi></span>
               <span className="block text-sm text-muted-foreground">
                 {copy.submitted} <time dateTime={item.submittedAt} dir="auto">{formatProjectDateTime(item.submittedAt, locale, timeZone)}</time>
                 {" · "}{copy.certifiedQuantity} <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi>
@@ -252,8 +253,8 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
             <ul className="space-y-2 text-sm" aria-label={copy.workItems}>
               {item.lines.map((line) => (
                 <li key={line.workItemId} className="space-y-2">
-                  <p>{copy.workItem} <bdi dir="ltr">{line.workItemId.slice(0, 8)}</bdi> · {copy.claimed} <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi></p>
-                  <p>{copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.acceptedQuantity} <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi></p>
+                  <p>{copy.workItem} <ShortRef id={line.workItemId} /> · {copy.claimed} <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi></p>
+                  <p>{copy.acceptedSource} <ShortRef id={line.acceptedQuantityRef.recordId} /> · {copy.acceptedQuantity} <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi></p>
                   <p>{copy.remainingClaimable} <bdi dir="ltr">{formatQuantity(line.remainingClaimableQuantity, locale)} {line.unit}</bdi></p>
                   {line.qsLineDecision ? (
                     <div className="rounded-md bg-muted/50 p-3 text-sm">
@@ -269,7 +270,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
                       <AlertTitle>{copy.gradeBCondition}</AlertTitle>
                       <AlertDescription>
                         <bdi dir="auto">{condition.description}</bdi> {copy.conditionDoesNotBlock}
-                        <span className="mt-1 block">{copy.conditionResponsibleCompany}: <bdi dir="ltr">{condition.responsibleCompanyId}</bdi></span>
+                        <span className="mt-1 block">{copy.conditionResponsibleCompany}: <ShortRef id={condition.responsibleCompanyId} /></span>
                       </AlertDescription>
                     </Alert>
                   ))}
@@ -324,7 +325,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
                     } catch { setMessage(copy.unconfirmed); }
                   }
                 }} />
-                {payableEvidence[item.claimId] ? <p className="text-xs text-muted-foreground">{copy.uploaded}: <bdi dir="ltr">{payableEvidence[item.claimId]}</bdi></p> : null}
+                {payableEvidence[item.claimId] ? <p className="text-xs text-muted-foreground">{copy.uploaded}: <ShortRef id={payableEvidence[item.claimId]} /></p> : null}
                 {payableEvidence[item.claimId] ? <SiteEvidencePreview
                   closeLabel={previewCopy.closePreview}
                   downloadLabel={previewCopy.openOrDownloadFile}

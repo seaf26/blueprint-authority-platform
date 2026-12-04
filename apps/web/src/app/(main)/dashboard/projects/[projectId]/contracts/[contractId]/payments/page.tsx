@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";
+import { ShortRef } from "@/components/short-ref";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -88,7 +89,7 @@ export default async function Page({ params }: Props) {
         copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
       />
       <p className="text-muted-foreground text-sm">
-        {copy.contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi> · {copy.contractVersion} <bdi dir="ltr">{contract.businessVersion}</bdi>
+        {copy.contract} <ShortRef id={contract.id} /> · {copy.contractVersion} <bdi dir="ltr">{contract.businessVersion}</bdi>
       </p>
       <PaymentWorkspaceTabs
         labels={copy.tabs}

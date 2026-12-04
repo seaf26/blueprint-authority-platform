@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -117,7 +118,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
         <Card id={`ipc-claim-${item.claimRef.recordId}`} key={item.claimRef.recordId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base">
-              <span>{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi></span>
+              <span>{copy.claim} <ShortRef id={item.claimRef.recordId} /></span>
               <Badge variant="secondary">{stageCopy(item.stage)}</Badge>
             </CardTitle>
             <CardDescription>
@@ -150,8 +151,8 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
               <p>{copy.returnedToQs}: <time dateTime={item.reReturn.returnedAt}>{formatDate(item.reReturn.returnedAt)}</time></p>
               <p dir="auto" className="mt-1 whitespace-pre-wrap">{item.reReturn.comments}</p>
             </div> : null}
-            {item.revisionOf ? <p>{copy.revisionOf}: <bdi dir="ltr">{item.revisionOf.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.revisionOf.businessVersion}</bdi></p> : null}
-            {item.supersededBy ? <p>{copy.correctedBy}: <bdi dir="ltr">{item.supersededBy.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.supersededBy.businessVersion}</bdi></p> : null}
+            {item.revisionOf ? <p>{copy.revisionOf}: <ShortRef id={item.revisionOf.recordId} /> · {copy.version} <bdi dir="ltr">{item.revisionOf.businessVersion}</bdi></p> : null}
+            {item.supersededBy ? <p>{copy.correctedBy}: <ShortRef id={item.supersededBy.recordId} /> · {copy.version} <bdi dir="ltr">{item.supersededBy.businessVersion}</bdi></p> : null}
             {item.stage === "returned-to-qs" && !item.supersededBy ? <Button type="button" variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("payment-ipc-claim-revision:select", { detail: { claimId: item.claimRef.recordId, businessVersion: item.claimRef.businessVersion } }))}>{copy.prepareCorrection}</Button> : null}
             {item.ownerInstruction ? <p>{copy.ownerInstructed}: <time dateTime={item.ownerInstruction.issuedAt}>{formatDate(item.ownerInstruction.issuedAt)}</time></p> : null}
           </CardContent>

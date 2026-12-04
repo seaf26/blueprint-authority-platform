@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -75,7 +76,7 @@ export function QsIpcDecisionHistory({ contractId, locale, timeZone }: { contrac
         <Card id={`ipc-claim-${item.claimRef.recordId}`} key={item.decisionRef.recordId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
           <CardHeader>
             <CardTitle className="text-base">
-              {copy.decision} <bdi dir="ltr">{item.decisionRef.recordId}</bdi> · {copy.claim} <bdi dir="ltr">{item.claimRef.recordId}</bdi> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi>
+              {copy.decision} <ShortRef id={item.decisionRef.recordId} /> · {copy.claim} <ShortRef id={item.claimRef.recordId} /> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi>
             </CardTitle>
             <CardDescription>
               {copy.recorded} <time dateTime={item.recordedAt} dir="auto">{formatProjectDateTime(item.recordedAt, locale, timeZone)}</time>
@@ -84,12 +85,12 @@ export function QsIpcDecisionHistory({ contractId, locale, timeZone }: { contrac
           <CardContent className="space-y-2 text-sm">
             <p>{copy.status}: {copy.qsCertified} · {copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi></p>
             {item.reductionReason !== null && <p>{copy.reductionReason}: <bdi dir="auto">{item.reductionReason}</bdi></p>}
-            <p>{copy.contractVersion}: <bdi dir="ltr">{item.contractRef.businessVersion}</bdi> · {copy.claimRecordVersion}: <bdi dir="ltr">{item.claimBusinessVersion}</bdi> · {copy.project}: <bdi dir="ltr">{item.projectId}</bdi></p>
+            <p>{copy.contractVersion}: <bdi dir="ltr">{item.contractRef.businessVersion}</bdi> · {copy.claimRecordVersion}: <bdi dir="ltr">{item.claimBusinessVersion}</bdi> · {copy.project}: <ShortRef id={item.projectId} /></p>
             <ul className="space-y-2 border-t pt-2">
               {item.lines.map((line) => (
                 <li key={line.claimLineId} className="space-y-1">
-                  <p>{copy.claimLine}: <bdi dir="ltr">{line.claimLineId}</bdi> · {copy.workItem}: <bdi dir="ltr">{line.workItemId}</bdi></p>
-                  <p>{copy.acceptedSource}: <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> v<bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.submitted}: <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi> · {copy.accepted}: <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi></p>
+                  <p>{copy.claimLine}: <ShortRef id={line.claimLineId} /> · {copy.workItem}: <ShortRef id={line.workItemId} /></p>
+                  <p>{copy.acceptedSource}: <ShortRef id={line.acceptedQuantityRef.recordId} /> v<bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.submitted}: <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi> · {copy.accepted}: <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi></p>
                   {line.measuredQuantity !== null ? <p>{copy.measuredQuantity}: <bdi dir="ltr">{formatQuantity(line.measuredQuantity, locale)} {line.unit}</bdi></p> : null}
                   <p>{copy.lineCertifiedQuantity}: {line.certifiedQuantity === null ? copy.lineDecisionUnavailable : <bdi dir="ltr">{formatQuantity(line.certifiedQuantity, locale)} {line.unit}</bdi>}</p>
                   {line.reductionReason !== null ? <p>{copy.lineReductionReason}: <bdi dir="auto">{line.reductionReason}</bdi></p> : null}

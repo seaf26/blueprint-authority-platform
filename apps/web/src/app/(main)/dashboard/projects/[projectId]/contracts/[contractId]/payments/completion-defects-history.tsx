@@ -1,5 +1,6 @@
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortRef } from "@/components/short-ref";
 import type { ContractCompletionWorkspaceResult } from "@/server/auth/dashboard-data.mjs";
 
 import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
@@ -77,7 +78,7 @@ export function CompletionDefectsHistory({ projectId, contractId, locale, timeZo
     <Card>
       <CardHeader>
         <CardTitle>{copy.title}</CardTitle>
-        <CardDescription><bdi dir="ltr">{contractId}</bdi></CardDescription>
+        <CardDescription><ShortRef id={contractId} /></CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <section className="space-y-2" aria-labelledby="completion-defects-period">

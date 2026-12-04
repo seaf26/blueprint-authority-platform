@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
@@ -181,7 +182,7 @@ export function ReIpcOwnerDisputeQueue({ contractId, locale, timeZone }: { contr
     >
       <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
-          <span className="block font-medium">{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></span>
+          <span className="block font-medium">{copy.claim} <ShortRef id={item.claimRef.recordId} /> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></span>
           <span className="block text-sm text-muted-foreground">{copy.disputedAt} <time dateTime={item.disputedAt}>{formatProjectDateTime(item.disputedAt, locale, timeZone)}</time></span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-2 text-sm text-muted-foreground">

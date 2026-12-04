@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ShortRef } from "@/components/short-ref";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -350,7 +351,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
       </div>
       {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedDraftChanges}</AlertDescription></Alert> : null}
       {revisionOf ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-        <p>{copy.revisionSelected} <bdi dir="ltr">{revisionOf.claimId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{revisionOf.businessVersion}</bdi></p>
+        <p>{copy.revisionSelected} <ShortRef id={revisionOf.claimId} /> · {copy.version} <bdi dir="ltr">{revisionOf.businessVersion}</bdi></p>
         <Button type="button" variant="outline" size="sm" onClick={() => setRevisionOf(null)}>{copy.cancelRevision}</Button>
       </div> : null}
       {workItems.length > 1 ? (
@@ -392,7 +393,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
               {item.conditions.map((condition) => (
                 <div key={`${id}-${condition.description}`} className="rounded-md border p-3 text-sm">
                   <p>{copy.gradeBCondition}: <bdi dir="auto">{condition.description}</bdi> ({copy.open})</p>
-                  <p className="mt-1 text-muted-foreground">{copy.conditionResponsibleCompany}: <bdi dir="ltr">{condition.responsibleCompanyId}</bdi></p>
+                  <p className="mt-1 text-muted-foreground">{copy.conditionResponsibleCompany}: <ShortRef id={condition.responsibleCompanyId} /></p>
                   <Link
                     className="mt-2 inline-block text-primary underline underline-offset-4"
                     href={`/dashboard/site/inspections/${encodeURIComponent(item.inspectionRef.recordId)}?contractId=${encodeURIComponent(contractId)}&projectId=${encodeURIComponent(projectId)}`}

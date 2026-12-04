@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 
@@ -44,7 +45,7 @@ export function OwnerIpcDisputeHistory({ contractId, locale, timeZone }: { contr
     <div><h2 id="owner-ipc-dispute-history-heading" className="text-xl font-semibold">{copy.title}</h2><p className="text-sm text-muted-foreground">{copy.description}</p></div>
     {items.length === 0 ? <EmptyState title={copy.empty} /> : items.map((item) => <Card id={`ipc-owner-dispute-${item.disputeId}`} key={item.disputeId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
       <CardHeader>
-        <CardTitle className="text-base">{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
+        <CardTitle className="text-base">{copy.claim} <ShortRef id={item.claimRef.recordId} /> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
         <CardDescription>{copy.disputed} <time dateTime={item.disputedAt}>{formatProjectDateTime(item.disputedAt, locale, timeZone)}</time></CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">

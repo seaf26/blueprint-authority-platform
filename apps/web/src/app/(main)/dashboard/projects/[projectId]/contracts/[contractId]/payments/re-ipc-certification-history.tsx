@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
@@ -107,13 +108,13 @@ export function ReIpcCertificationHistory({ contractId, locale, timeZone }: { co
       {items.map((item) => (
         <Card key={item.certificationRef.recordId}>
           <CardHeader>
-            <CardTitle className="text-base">{copy.certification} <bdi dir="ltr">{item.certificationRef.recordId}</bdi> · {copy.claim} <bdi dir="ltr">{item.claimRef.recordId}</bdi> v<bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
+            <CardTitle className="text-base">{copy.certification} <ShortRef id={item.certificationRef.recordId} /> · {copy.claim} <ShortRef id={item.claimRef.recordId} /> v<bdi dir="ltr">{item.claimRef.businessVersion}</bdi></CardTitle>
             <CardDescription>{copy.clockOrigin} <time dateTime={item.clockStartedAt} dir="auto">{formatProjectDateTime(item.clockStartedAt, locale, timeZone)}</time></CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>{copy.result}: {copy.reCertified} · {copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi></p>
-            <p>{copy.contract}: <bdi dir="ltr">{item.contractRef.recordId}</bdi> · {copy.contractVersion}: <bdi dir="ltr">{item.contractRef.businessVersion}</bdi> · {copy.claimRecordVersion}: <bdi dir="ltr">{item.claimBusinessVersion}</bdi> · {copy.project}: <bdi dir="ltr">{item.projectId}</bdi></p>
-            <p>{copy.qsDecision}: <bdi dir="ltr">{item.qsDecisionRef.recordId}</bdi> v<bdi dir="ltr">{item.qsDecisionRef.businessVersion}</bdi></p>
+            <p>{copy.contract}: <ShortRef id={item.contractRef.recordId} /> · {copy.contractVersion}: <bdi dir="ltr">{item.contractRef.businessVersion}</bdi> · {copy.claimRecordVersion}: <bdi dir="ltr">{item.claimBusinessVersion}</bdi> · {copy.project}: <ShortRef id={item.projectId} /></p>
+            <p>{copy.qsDecision}: <ShortRef id={item.qsDecisionRef.recordId} /> v<bdi dir="ltr">{item.qsDecisionRef.businessVersion}</bdi></p>
             <ReCertificationDueDate contractId={contractId} ipcVersionId={item.claimRef.recordId} locale={locale} />
           </CardContent>
         </Card>

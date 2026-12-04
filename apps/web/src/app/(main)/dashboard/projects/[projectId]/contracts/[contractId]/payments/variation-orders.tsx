@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ShortRef } from "@/components/short-ref";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -238,7 +239,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
                 <Card key={`${item.variationOrderId}:${version.businessVersion}`} className="bg-muted/20">
                   <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <CardTitle className="text-base"><bdi dir="ltr">{item.variationOrderId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{version.businessVersion}</bdi></CardTitle>
+                      <CardTitle className="text-base"><ShortRef id={item.variationOrderId} /> · {copy.version} <bdi dir="ltr">{version.businessVersion}</bdi></CardTitle>
                       <Badge variant={version.state === "rejected" ? "destructive" : "secondary"}>{stateCopy(version.state, copy)}</Badge>
                     </div>
                   </CardHeader>
