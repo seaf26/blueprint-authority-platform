@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Foundation\Http\Middleware\UtcApiTimestamps;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('outbox:relay --limit=100')->everyMinute()->withoutOverlapping()->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->api(append: [UtcApiTimestamps::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
