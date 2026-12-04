@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { PaymentMutationStatus } from "./payment-mutation-status";
@@ -187,7 +188,7 @@ export function ReIpcOwnerDisputeQueue({ contractId, locale, timeZone }: { contr
       <Card className="rounded-none border-0 border-t shadow-none">
       <CardContent className="space-y-3 text-sm">
         <p>{copy.ownerReason}: <bdi dir="auto">{item.ownerReason}</bdi></p>
-        <p>{copy.certifiedQuantity}: <bdi dir="ltr">{item.certifiedQuantity}</bdi> · {copy.reCertifiedAt} <time dateTime={item.reCertifiedAt}>{formatProjectDateTime(item.reCertifiedAt, locale, timeZone)}</time></p>
+        <p>{copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi> · {copy.reCertifiedAt} <time dateTime={item.reCertifiedAt}>{formatProjectDateTime(item.reCertifiedAt, locale, timeZone)}</time></p>
         <div className="max-w-2xl space-y-2">
           <Label htmlFor={`re-owner-dispute-response-${item.disputeId}`}>{copy.response}</Label>
           <Textarea id={`re-owner-dispute-response-${item.disputeId}`} dir="auto" maxLength={4000} disabled={busy !== null || loadingMore} value={responses[item.disputeId] ?? ""} onChange={(event) => { markDirty(item.disputeId); setResponses((current) => ({ ...current, [item.disputeId]: event.target.value })); }} />

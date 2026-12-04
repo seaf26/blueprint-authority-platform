@@ -171,11 +171,9 @@ test("Owner queue and action stay scoped, CSRF-protected, localized, and use exa
   assert.match(component, /copy\.conditionResponsibleCompany[\s\S]*?condition\.responsibleCompanyId/);
   assert.match(component, /line\.qsLineDecision\.measuredQuantity/);
   assert.match(component, /line\.qsLineDecision\.reductionReason/);
-  assert.match(component, /function formatQuantity\(value: string, locale: DashboardLocale\)/);
-  assert.match(component, /if \(locale !== "ar"\) return value/);
-  assert.match(component, /new Intl\.NumberFormat\("ar-EG"/);
-  assert.match(component, /BigInt\(match\[2\]\)/);
-  assert.match(component, /match\[3\]\?\.replace\(\/\\d\/g/);
+  // Quantities use the shared formatter (exact text, no floating point); its behaviour is covered in quantity-format.test.mjs.
+  assert.match(component, /import \{ formatQuantity \} from "@\/lib\/i18n\/quantity\.mjs"/);
+  assert.doesNotMatch(component, /function formatQuantity\(/);
   assert.match(component, /formatQuantity\(item\.certifiedQuantity, locale\)/);
   assert.match(component, /formatQuantity\(line\.submittedQuantity, locale\)/);
   assert.match(component, /formatQuantity\(line\.acceptedQuantity, locale\)/);

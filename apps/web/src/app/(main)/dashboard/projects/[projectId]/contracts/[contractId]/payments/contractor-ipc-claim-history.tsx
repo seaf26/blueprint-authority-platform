@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { ContractorIpcClaimHistoryItem } from "@/server/auth/dashboard-data.mjs";
 
@@ -119,22 +120,22 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
               <Badge variant="secondary">{stageCopy(item.stage)}</Badge>
             </CardTitle>
             <CardDescription>
-              {copy.contractVersion} <bdi dir="ltr">{item.contractBusinessVersion}</bdi> · {copy.submittedQuantity} <bdi dir="auto">{item.submittedQuantity}</bdi>
+              {copy.contractVersion} <bdi dir="ltr">{item.contractBusinessVersion}</bdi> · {copy.submittedQuantity} <bdi dir="auto">{formatQuantity(item.submittedQuantity, locale)}</bdi>
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>{copy.submitted}: <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time></p>
             {item.qsDecision ? (
               <div className="space-y-2">
-                <p>{copy.qsCertified}: <time dateTime={item.qsDecision.decidedAt}>{formatDate(item.qsDecision.decidedAt)}</time> · {copy.certifiedQuantity} <bdi dir="ltr">{item.qsDecision.certifiedQuantity}</bdi></p>
+                <p>{copy.qsCertified}: <time dateTime={item.qsDecision.decidedAt}>{formatDate(item.qsDecision.decidedAt)}</time> · {copy.certifiedQuantity} <bdi dir="ltr">{formatQuantity(item.qsDecision.certifiedQuantity, locale)}</bdi></p>
                 {item.qsDecision.lines.length > 0 ? (
                   <div className="rounded-md border p-3">
                     <h3 className="mb-2 font-medium">{copy.lineDecisions}</h3>
                     <ul className="space-y-3">
                       {item.qsDecision.lines.map((line) => (
                         <li key={line.claimLineId} className="border-t pt-2 first:border-0 first:pt-0">
-                          <p>{copy.claimedLineQuantity}: <bdi dir="ltr">{line.claimedQuantity} {line.unit}</bdi> · {copy.certifiedLineQuantity}: <bdi dir="ltr">{line.certifiedQuantity} {line.unit}</bdi></p>
-                          {line.measuredQuantity !== null ? <p>{copy.measuredLineQuantity}: <bdi dir="ltr">{line.measuredQuantity} {line.unit}</bdi></p> : null}
+                          <p>{copy.claimedLineQuantity}: <bdi dir="ltr">{formatQuantity(line.claimedQuantity, locale)} {line.unit}</bdi> · {copy.certifiedLineQuantity}: <bdi dir="ltr">{formatQuantity(line.certifiedQuantity, locale)} {line.unit}</bdi></p>
+                          {line.measuredQuantity !== null ? <p>{copy.measuredLineQuantity}: <bdi dir="ltr">{formatQuantity(line.measuredQuantity, locale)} {line.unit}</bdi></p> : null}
                           {line.reductionReason ? <p className="text-muted-foreground whitespace-pre-wrap" dir="auto">{copy.reductionReason}: {line.reductionReason}</p> : null}
                         </li>
                       ))}

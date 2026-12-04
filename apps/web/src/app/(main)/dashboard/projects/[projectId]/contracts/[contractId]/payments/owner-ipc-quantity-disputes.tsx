@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { canonicalQuantity, formatQuantity, trimQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { PaymentMutationStatus } from "./payment-mutation-status";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
@@ -38,7 +39,7 @@ export function OwnerIpcQuantityDisputes({ contractId, locale, timeZone }: { con
   useEffect(() => { void refresh(); }, [refresh]);
 
   async function resolve(item: Item) {
-    const supportedQuantity = quantities[item.disputeId] ?? item.reDecision.supportedQuantity;
+    const supportedQuantity = canonicalQuantity(quantities[item.disputeId] ?? item.reDecision.supportedQuantity);
     const rationale = rationales[item.disputeId]?.trim() ?? "";
     if (!DECIMAL.test(supportedQuantity) || !rationale) { setMessage(copy.fieldsRequired); return; }
     const fingerprint = JSON.stringify({ disputeId: item.disputeId, version: item.claimRef.businessVersion, supportedQuantity, rationale });
@@ -75,18 +76,18 @@ export function OwnerIpcQuantityDisputes({ contractId, locale, timeZone }: { con
             <CardDescription>{copy.line} <bdi dir="ltr">{item.claimLineId.slice(0, 8)}</bdi> · {copy.disputeId} <bdi dir="ltr">{item.disputeId.slice(0, 8)}</bdi></CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p>{copy.contractorQuantity}: <bdi dir="ltr">{item.originalClaimedQuantity}</bdi> · {copy.qsQuantity}: <bdi dir="ltr">{item.qsQuantity}</bdi></p>
+            <p>{copy.contractorQuantity}: <bdi dir="ltr">{formatQuantity(item.originalClaimedQuantity, locale)}</bdi> · {copy.qsQuantity}: <bdi dir="ltr">{formatQuantity(item.qsQuantity, locale)}</bdi></p>
             <p>{copy.qsReason}: <bdi dir="auto">{item.qsReductionReason}</bdi></p>
             {([['contractor', copy.contractorEvidence, item.contractorEvidenceFileVersionIds], ['qs', copy.qsEvidence, item.qsEvidenceFileVersionIds], ['re', copy.reEvidence, item.reEvidenceFileVersionIds]] as const).map(([source, label, ids]) => <div key={source} className="space-y-1"><p className="text-xs text-muted-foreground">{label}</p>{ids.map((id, index) => <SiteEvidencePreview key={id} closeLabel={previewCopy.closePreview} downloadLabel={previewCopy.openOrDownloadFile} failedLabel={previewCopy.previewFailed} href={`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-quantity-disputes/owner/${encodeURIComponent(item.disputeId)}/evidence/${source}/${encodeURIComponent(id)}`} label={previewCopy.evidenceFor.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1))} loadingLabel={previewCopy.previewLoading} previewLabel={previewCopy.previewFile} unsupportedLabel={previewCopy.previewUnsupported} />)}</div>)}
             <p>{copy.contractorActor}: <bdi dir="ltr">{item.contractorActorId}</bdi> · {copy.submittedAt}: <time dateTime={item.submittedAt}>{formatProjectDateTime(item.submittedAt, locale, timeZone)}</time></p>
             <p>{copy.qsActor}: <bdi dir="ltr">{item.qsActorId}</bdi> · {copy.qsDecidedAt}: <time dateTime={item.qsDecidedAt}>{formatProjectDateTime(item.qsDecidedAt, locale, timeZone)}</time></p>
-            <p>{copy.reDecision}: <bdi dir="ltr">{item.reDecision.supportedQuantity}</bdi> · {copy.reActor}: <bdi dir="ltr">{item.reDecision.actorId}</bdi> · <time dateTime={item.reDecision.recordedAt}>{formatProjectDateTime(item.reDecision.recordedAt, locale, timeZone)}</time></p>
+            <p>{copy.reDecision}: <bdi dir="ltr">{formatQuantity(item.reDecision.supportedQuantity, locale)}</bdi> · {copy.reActor}: <bdi dir="ltr">{item.reDecision.actorId}</bdi> · <time dateTime={item.reDecision.recordedAt}>{formatProjectDateTime(item.reDecision.recordedAt, locale, timeZone)}</time></p>
             <p>{copy.reRationale}: <bdi dir="auto">{item.reDecision.rationale}</bdi></p>
             <p>{copy.escalatedBy}: <bdi dir="ltr">{item.escalatedBy}</bdi> · <time dateTime={item.escalatedAt}>{formatProjectDateTime(item.escalatedAt, locale, timeZone)}</time></p>
-            {item.ownerDecision ? <><p className="font-medium">{copy.ownerResolvedUnaccepted}</p><p>{copy.ownerQuantity}: <bdi dir="ltr">{item.ownerDecision.supportedQuantity}</bdi> · {copy.ownerActor}: <bdi dir="ltr">{item.ownerDecision.actorId}</bdi> · <time dateTime={item.ownerDecision.recordedAt}>{formatProjectDateTime(item.ownerDecision.recordedAt, locale, timeZone)}</time></p><p>{copy.ownerRationale}: <bdi dir="auto">{item.ownerDecision.rationale}</bdi></p></> : <p className="font-medium">{copy.unresolved}</p>}
+            {item.ownerDecision ? <><p className="font-medium">{copy.ownerResolvedUnaccepted}</p><p>{copy.ownerQuantity}: <bdi dir="ltr">{formatQuantity(item.ownerDecision.supportedQuantity, locale)}</bdi> · {copy.ownerActor}: <bdi dir="ltr">{item.ownerDecision.actorId}</bdi> · <time dateTime={item.ownerDecision.recordedAt}>{formatProjectDateTime(item.ownerDecision.recordedAt, locale, timeZone)}</time></p><p>{copy.ownerRationale}: <bdi dir="auto">{item.ownerDecision.rationale}</bdi></p></> : <p className="font-medium">{copy.unresolved}</p>}
             {!item.ownerDecision && item.canResolve ? <div className="max-w-lg space-y-2 pt-2">
               <Label htmlFor={`owner-quantity-${item.disputeId}`}>{copy.ownerQuantity}</Label>
-              <Input id={`owner-quantity-${item.disputeId}`} dir="ltr" inputMode="decimal" value={quantities[item.disputeId] ?? item.reDecision.supportedQuantity} onChange={(event) => setQuantities((current) => ({ ...current, [item.disputeId]: event.target.value }))} />
+              <Input id={`owner-quantity-${item.disputeId}`} dir="ltr" inputMode="decimal" value={quantities[item.disputeId] ?? trimQuantity(item.reDecision.supportedQuantity)} onChange={(event) => setQuantities((current) => ({ ...current, [item.disputeId]: event.target.value }))} />
               <Label htmlFor={`owner-rationale-${item.disputeId}`}>{copy.ownerRationale}</Label>
               <Input id={`owner-rationale-${item.disputeId}`} dir="auto" maxLength={4000} value={rationales[item.disputeId] ?? ""} onChange={(event) => setRationales((current) => ({ ...current, [item.disputeId]: event.target.value }))} />
               <Button disabled={busy === item.disputeId} onClick={() => void resolve(item)}>{busy === item.disputeId ? copy.working : copy.resolve}</Button>

@@ -24,6 +24,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { isQuantityWithinAvailable } from "@/lib/payments/quantity-decimal.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { PaymentIpcClaimDraft, PaymentIpcClaimOption } from "@/server/auth/dashboard-data.mjs";
@@ -381,9 +382,9 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
             <CardHeader>
               <CardTitle className="text-base"><bdi dir="ltr">{item.workItemCode}</bdi> · {copy.grade.replace("{grade}", item.grade)}</CardTitle>
               <CardDescription>
-                <bdi dir="auto">{copy.accepted.replace("{quantity}", item.acceptedQuantity).replace("{unit}", item.unit)}</bdi> ·{" "}
-                <bdi dir="auto">{copy.alreadyClaimed.replace("{quantity}", item.alreadyClaimedQuantity).replace("{unit}", item.unit)}</bdi> ·{" "}
-                <bdi dir="auto">{copy.available.replace("{quantity}", item.remainingClaimableQuantity).replace("{unit}", item.unit)}</bdi>
+                <bdi dir="auto">{copy.accepted.replace("{quantity}", formatQuantity(item.acceptedQuantity, locale)).replace("{unit}", item.unit)}</bdi> ·{" "}
+                <bdi dir="auto">{copy.alreadyClaimed.replace("{quantity}", formatQuantity(item.alreadyClaimedQuantity, locale)).replace("{unit}", item.unit)}</bdi> ·{" "}
+                <bdi dir="auto">{copy.available.replace("{quantity}", formatQuantity(item.remainingClaimableQuantity, locale)).replace("{unit}", item.unit)}</bdi>
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

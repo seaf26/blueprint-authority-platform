@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
 import type { PendingReIpcClaim } from "@/server/auth/dashboard-data.mjs";
@@ -123,6 +124,7 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
           date: formatProjectDateTime(body.certification.clockStartedAt, locale, timeZone),
         }));
         await refresh();
+        window.dispatchEvent(new CustomEvent("payment-ipc-re-history:refresh"));
       }
     } catch {
       setMessage(copy.unconfirmed);
@@ -212,8 +214,8 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                 <bdi dir="ltr">{item.businessVersion}</bdi>
               </span>
               <span className="block text-sm text-muted-foreground">
-                {copy.submitted} <bdi dir="ltr">{item.submittedQuantity}</bdi> · {copy.qsCertified}{" "}
-                <bdi dir="ltr">{item.certifiedQuantity}</bdi> · {copy.qsDecision}{" "}
+                {copy.submitted} <bdi dir="ltr">{formatQuantity(item.submittedQuantity, locale)}</bdi> · {copy.qsCertified}{" "}
+                <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi> · {copy.qsDecision}{" "}
                 <time dateTime={item.qsCertifiedAt} dir="auto">
                   {formatProjectDateTime(item.qsCertifiedAt, locale, timeZone)}
                 </time>
@@ -231,18 +233,18 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                 <li key={line.workItemId} className="space-y-2">
                   <p>
                     {copy.workItem} <bdi dir="ltr">{line.workItemId.slice(0, 8)}</bdi> · {copy.claimed}{" "}
-                    <bdi dir="ltr">{line.submittedQuantity} {line.unit}</bdi>
+                    <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi>
                   </p>
                   <p>
                     {copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.version}{" "}
                     <bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.acceptedQuantity}{" "}
-                    <bdi dir="ltr">{line.acceptedQuantity} {line.unit}</bdi>
+                    <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi>
                   </p>
                   {line.qsLineDecision ? (
                     <div className="rounded-md bg-muted/50 p-3 text-sm">
                       <p className="font-medium">{copy.qsLineDecision}</p>
-                      <p>{copy.certifiedQuantity}: <bdi dir="ltr">{line.qsLineDecision.certifiedQuantity} {line.unit}</bdi></p>
-                      {line.qsLineDecision.measuredQuantity !== null ? <p>{copy.qsMeasuredQuantity}: <bdi dir="ltr">{line.qsLineDecision.measuredQuantity} {line.unit}</bdi></p> : null}
+                      <p>{copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(line.qsLineDecision.certifiedQuantity, locale)} {line.unit}</bdi></p>
+                      {line.qsLineDecision.measuredQuantity !== null ? <p>{copy.qsMeasuredQuantity}: <bdi dir="ltr">{formatQuantity(line.qsLineDecision.measuredQuantity, locale)} {line.unit}</bdi></p> : null}
                       {line.qsLineDecision.reductionReason ? <p>{copy.qsReductionReason}: <bdi dir="auto">{line.qsLineDecision.reductionReason}</bdi></p> : null}
                     </div>
                   ) : <p className="text-sm text-muted-foreground">{copy.legacyQsLineDecision}</p>}

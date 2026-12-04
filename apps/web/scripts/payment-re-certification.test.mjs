@@ -76,8 +76,8 @@ test("RE dashboard retains retry identity and describes only the certified amoun
   assert.match(source, /copy\.reviewClaim/);
   assert.match(source, /copy\.paymentTermsUnavailableTitle/);
   assert.match(source, /copy\.paymentTermsUnavailableDescription/);
-  assert.match(source, /copy\.submitted\} <bdi dir="ltr">\{item\.submittedQuantity\}<\/bdi>/);
-  assert.match(source, /copy\.qsCertified\}[\s\S]*?\{item\.certifiedQuantity\}/);
+  assert.match(source, /copy\.submitted\} <bdi dir="ltr">\{formatQuantity\(item\.submittedQuantity, locale\)\}<\/bdi>/);
+  assert.match(source, /copy\.qsCertified\}[\s\S]*?\{formatQuantity\(item\.certifiedQuantity, locale\)\}/);
   assert.match(source, /copy\.qsDecision\}[\s\S]*?item\.qsCertifiedAt/);
   assert.match(source, /motion-reduce:transition-none/);
   assert.match(source, /"Idempotency-Key": commandId/);
@@ -95,14 +95,16 @@ test("RE dashboard retains retry identity and describes only the certified amoun
   assert.match(source, /copy\.returnedToQs/);
   assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /formatProjectDateTime\(item\.qsCertifiedAt, locale, timeZone\)/);
-  assert.match(source, /<bdi dir="ltr">\{item\.certifiedQuantity\}<\/bdi>/);
+  assert.match(source, /<bdi dir="ltr">\{formatQuantity\(item\.certifiedQuantity, locale\)\}<\/bdi>/);
   assert.match(source, /copy\.acceptedSource\} <bdi dir="ltr">\{line\.acceptedQuantityRef\.recordId\}<\/bdi>/);
   assert.match(source, /<bdi dir="ltr">\{line\.acceptedQuantityRef\.businessVersion\}<\/bdi>/);
-  assert.match(source, /<bdi dir="ltr">\{line\.acceptedQuantity\} \{line\.unit\}<\/bdi>/);
+  assert.match(source, /<bdi dir="ltr">\{formatQuantity\(line\.acceptedQuantity, locale\)\} \{line\.unit\}<\/bdi>/);
   assert.match(localeSource, /Payment clock starts \{date\}\. No due date is calculated here\./);
   assert.match(localeSource, /تبدأ ساعة السداد في \{date\}\. لا يُحسب موعد الاستحقاق هنا\./);
-  assert.match(localeSource, /Payment period is not configured/);
-  assert.match(localeSource, /فترة السداد غير مضبوطة/);
+  // Contracts now carry a payment period (set while drafting), so the RE banner explains it instead of saying it is missing.
+  assert.match(localeSource, /Certifying starts the payment period/);
+  assert.match(localeSource, /الاعتماد يبدأ مدة السداد/);
+  assert.doesNotMatch(localeSource, /Payment period is not configured/);
   assert.match(localeSource, /returnedToQs:/);
   assert.match(localeSource, /reviewClaim: "Review claim"/);
   assert.match(localeSource, /reviewClaim: "مراجعة المطالبة"/);

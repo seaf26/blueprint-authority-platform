@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 
 type Preview = {
@@ -17,8 +18,9 @@ type Preview = {
   payment_due_date?: string | null;
 };
 
+// Exact minor units shown in the currency's main unit, with the currency's own decimal places.
 function money(minor: number, currency: string | null, locale: DashboardLocale): string {
-  return `${(minor / 100).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
+  return formatMoneyMinor(minor, currency, locale);
 }
 
 /** Indicative gross, retention and net for a claim (certified quantity times contract rate), with one click to prefill the payable amount. */

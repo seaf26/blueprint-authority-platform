@@ -159,8 +159,9 @@ test("Owner and Finance forms preserve distinct versions, stable retries, exact 
   assert.match(bff, /approved-payable/);
   assert.match(bff, /commands\/record-verified-payment/);
   assert.match(bff, /form\.append\("expectedConcurrencyVersion", String\(value\.expectedConcurrencyVersion\)\)/);
-  assert.match(locale, /Approved payable amount \(minor units\)/);
-  assert.match(locale, /قيمة المستحق المعتمد \(الوحدات الصغرى\)/);
+  // People enter amounts in the currency's main unit; the forms convert to exact minor units (see money-format.test.mjs).
+  assert.match(locale, /Approved payable amount \(for example 142500\.00\)/);
+  assert.match(locale, /قيمة المستحق المعتمد \(مثلًا 142500\.00\)/);
   assert.match(locale, /Transfer date and time with UTC offset/);
   assert.match(locale, /تاريخ ووقت التحويل مع فرق التوقيت عن UTC/);
   assert.match(apiDownload, /findOriginalVersionForOwnerScope/);

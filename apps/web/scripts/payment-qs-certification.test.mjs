@@ -111,10 +111,10 @@ test("QS dashboard retains the idempotency key across ambiguous outcomes and onl
   assert.match(source, /href="#qs-decision-history-heading"/);
   assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /formatProjectDateTime\(item\.submittedAt, locale, timeZone\)/);
-  assert.match(source, /<bdi dir="ltr">\{item\.submittedQuantity\}<\/bdi>/);
+  assert.match(source, /<bdi dir="ltr">\{formatQuantity\(item\.submittedQuantity, locale\)\}<\/bdi>/);
   assert.match(source, /copy\.acceptedSource\} <bdi dir="ltr">\{line\.acceptedQuantityRef\.recordId\}<\/bdi>/);
   assert.match(source, /<bdi dir="ltr">\{line\.acceptedQuantityRef\.businessVersion\}<\/bdi>/);
-  assert.match(source, /<bdi dir="ltr">\{line\.acceptedQuantity\} \{line\.unit\}<\/bdi>/);
+  assert.match(source, /<bdi dir="ltr">\{formatQuantity\(line\.acceptedQuantity, locale\)\} \{line\.unit\}<\/bdi>/);
   assert.match(localeSource, /acceptedSource: "Accepted Site quantity"/);
   assert.match(localeSource, /acceptedSource: "كمية الموقع المقبولة"/);
   assert.match(localeSource, /acceptedQuantity: "Accepted quantity"/);

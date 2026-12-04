@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { canonicalQuantity, formatQuantity, trimQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { PendingQsIpcClaim } from "@/server/auth/dashboard-data.mjs";
 import { PaymentMutationStatus } from "./payment-mutation-status";
@@ -122,8 +123,8 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
     event.preventDefault();
     const lineDecisions = item.lines.map((line) => ({
       claimLineId: line.claimLineId,
-      certifiedQuantity: quantities[item.claimId]?.[line.claimLineId]?.trim() || line.submittedQuantity,
-      measuredQuantity: measuredQuantities[item.claimId]?.[line.claimLineId]?.trim() || null,
+      certifiedQuantity: canonicalQuantity(quantities[item.claimId]?.[line.claimLineId]?.trim() || line.submittedQuantity),
+      measuredQuantity: measuredQuantities[item.claimId]?.[line.claimLineId]?.trim() ? canonicalQuantity(measuredQuantities[item.claimId][line.claimLineId]) : null,
       reductionReason: reasons[item.claimId]?.[line.claimLineId]?.trim() || null,
       evidenceFileVersionIds: evidenceIds[item.claimId]?.[line.claimLineId] ?? [],
     }));
@@ -179,6 +180,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
         setItems((current) => current.filter((claim) => claim.claimId !== item.claimId));
         setMessage(interpolate(copy.recorded, { quantity: body?.decision?.certifiedQuantity ?? qsQuantity }));
         await refresh();
+        window.dispatchEvent(new CustomEvent("payment-ipc-qs-history:refresh"));
       }
     } catch {
       setMessage(copy.unconfirmed);
@@ -248,7 +250,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                   <bdi dir="ltr">{item.businessVersion}</bdi>
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {copy.submitted} <bdi dir="ltr">{item.submittedQuantity}</bdi> ·{" "}
+                  {copy.submitted} <bdi dir="ltr">{formatQuantity(item.submittedQuantity, locale)}</bdi> ·{" "}
                   <time dateTime={item.submittedAt} dir="auto">
                     {formatProjectDateTime(item.submittedAt, locale, timeZone)}
                   </time>
@@ -282,10 +284,10 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                     <li key={line.workItemId} className="space-y-2">
                       <p>
                         {copy.workItem} <bdi dir="ltr">{line.workItemId.slice(0, 8)}</bdi> · {copy.submitted}{" "}
-                        <bdi dir="ltr">{line.submittedQuantity} {line.unit}</bdi>
+                        <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi>
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {copy.previouslyQsCertified}: <bdi dir="ltr">{line.previouslyQsCertifiedQuantity} {line.unit}</bdi>
+                        {copy.previouslyQsCertified}: <bdi dir="ltr">{formatQuantity(line.previouslyQsCertifiedQuantity, locale)} {line.unit}</bdi>
                       </p>
                       <p className="text-xs text-muted-foreground">{copy.previouslyQsCertifiedNote}</p>
                       {exceedsSupported ? (
@@ -293,12 +295,12 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                           <TriangleAlert aria-hidden="true" className="size-4" />
                           <AlertTitle>{copy.unsupportedExcess}</AlertTitle>
                           <AlertDescription>
-                            {copy.unsupportedExcessNote} {copy.submittedOnSource}: <bdi dir="ltr">{decimalFromAtomic(sourceSubmitted)} {line.unit}</bdi> · {copy.maximumSupported}: <bdi dir="ltr">{line.maximumSupportedQuantity} {line.unit}</bdi>
+                            {copy.unsupportedExcessNote} {copy.submittedOnSource}: <bdi dir="ltr">{formatQuantity(decimalFromAtomic(sourceSubmitted), locale)} {line.unit}</bdi> · {copy.maximumSupported}: <bdi dir="ltr">{formatQuantity(line.maximumSupportedQuantity, locale)} {line.unit}</bdi>
                           </AlertDescription>
                         </Alert>
                       ) : null}
                       <p className="text-xs text-muted-foreground">
-                        {copy.maximumSupported}: <bdi dir="ltr">{line.maximumSupportedQuantity} {line.unit}</bdi>
+                        {copy.maximumSupported}: <bdi dir="ltr">{formatQuantity(line.maximumSupportedQuantity, locale)} {line.unit}</bdi>
                       </p>
                       {line.contractBaseline ? (
                         <div className="rounded-md border bg-muted/30 p-3 text-sm">
@@ -307,7 +309,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                           <p>{copy.contractDescription}: <bdi dir="auto">{line.contractBaseline.description}</bdi></p>
                           <p>{copy.contractDiscipline}: <bdi dir="auto">{line.contractBaseline.discipline}</bdi></p>
                           <p>{copy.contractedQuantity}: {line.contractBaseline.contractedQuantity !== null && line.contractBaseline.unit !== null
-                            ? <bdi dir="ltr">{line.contractBaseline.contractedQuantity} {line.contractBaseline.unit}</bdi>
+                            ? <bdi dir="ltr">{formatQuantity(line.contractBaseline.contractedQuantity, locale)} {line.contractBaseline.unit}</bdi>
                             : copy.contractQuantityUnavailable}</p>
                           <p>{copy.termsSource}: <bdi dir="ltr">{line.contractBaseline.termsFileVersionId}</bdi></p>
                           <a className="inline-block underline underline-offset-4" href="#qs-decision-history-heading">{copy.priorLineHistoryLink}</a>
@@ -333,14 +335,15 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                         <Label htmlFor={`qs-measured-${line.claimLineId}`}>{copy.measuredQuantity}</Label>
                         <Input id={`qs-measured-${line.claimLineId}`} dir="ltr" value={measuredQuantities[item.claimId]?.[line.claimLineId] ?? ""} inputMode="decimal" autoComplete="off" disabled={busy === item.claimId} onChange={(event) => changeMeasuredQuantity(item.claimId, line.claimLineId, event.target.value)} />
                         {(() => {
-                          const measured = measuredQuantities[item.claimId]?.[line.claimLineId]?.trim();
+                          const typed = measuredQuantities[item.claimId]?.[line.claimLineId]?.trim();
+                          const measured = typed ? canonicalQuantity(typed) : undefined;
                           if (!measured || !DECIMAL.test(measured)) return null;
                           const difference = decimalAtomic(measured) - decimalAtomic(line.submittedQuantity);
-                          const variance = `${difference < 0n ? "−" : "+"}${decimalFromAtomic(difference < 0n ? -difference : difference)}`;
-                          return <p className="text-xs text-muted-foreground">{copy.measurementComparison}: <bdi dir="ltr">{line.submittedQuantity}</bdi> / <bdi dir="ltr">{measured}</bdi> / <bdi dir="ltr">{variance} {line.unit}</bdi></p>;
+                          const variance = `${difference < 0n ? "−" : "+"}${formatQuantity(decimalFromAtomic(difference < 0n ? -difference : difference), locale)}`;
+                          return <p className="text-xs text-muted-foreground">{copy.measurementComparison}: <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)}</bdi> / <bdi dir="ltr">{formatQuantity(measured, locale)}</bdi> / <bdi dir="ltr">{variance} {line.unit}</bdi></p>;
                         })()}
                         <Label htmlFor={`qs-quantity-${line.claimLineId}`}>{copy.certifiedQuantity}</Label>
-                        <Input id={`qs-quantity-${line.claimLineId}`} dir="ltr" value={quantities[item.claimId]?.[line.claimLineId] ?? line.submittedQuantity} inputMode="decimal" autoComplete="off" disabled={busy === item.claimId} onChange={(event) => changeQuantity(item.claimId, line.claimLineId, event.target.value)} />
+                        <Input id={`qs-quantity-${line.claimLineId}`} dir="ltr" value={quantities[item.claimId]?.[line.claimLineId] ?? trimQuantity(line.submittedQuantity)} inputMode="decimal" autoComplete="off" disabled={busy === item.claimId} onChange={(event) => changeQuantity(item.claimId, line.claimLineId, event.target.value)} />
                         <Label htmlFor={`qs-reason-${line.claimLineId}`}>{copy.reductionReason}</Label>
                         <Textarea id={`qs-reason-${line.claimLineId}`} dir="auto" value={reasons[item.claimId]?.[line.claimLineId] ?? ""} maxLength={4000} disabled={busy === item.claimId} onChange={(event) => changeReason(item.claimId, line.claimLineId, event.target.value)} placeholder={copy.reductionReasonHint} />
                         <Label htmlFor={`qs-evidence-${line.claimLineId}`}>{copy.decisionEvidence}</Label>
@@ -375,7 +378,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                       <p>
                         {copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.version}{" "}
                         <bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.acceptedQuantity}{" "}
-                        <bdi dir="ltr">{line.acceptedQuantity} {line.unit}</bdi>
+                        <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi>
                       </p>
                       {line.conditions.map((condition) => (
                         <Alert key={`${condition.responsibleCompanyId}-${condition.description}`} className="border-primary/50 bg-primary/5">

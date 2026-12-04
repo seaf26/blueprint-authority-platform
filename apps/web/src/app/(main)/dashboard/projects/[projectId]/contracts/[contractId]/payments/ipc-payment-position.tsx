@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import type { IpcPaymentPosition } from "@/server/auth/dashboard-data.mjs";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
 import { IpcPaymentInstallmentForm } from "./ipc-payment-installment-form";
@@ -114,9 +115,8 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
   if (result.status !== "ready" || !result.position) return <p role="status" className="text-sm text-muted-foreground">{copy.positionUnavailable}</p>;
 
   const position = result.position;
-  const formatMinor = (value: number | null, currency: string | null) => value === null
-    ? "—"
-    : `${new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(value)} ${currency ?? ""} ${copy.minorUnits}`.trim();
+  // Amounts arrive as exact minor units; show them in the currency's main unit (EGP 142,500.00).
+  const formatMinor = (value: number | null, currency: string | null) => formatMoneyMinor(value, currency, locale);
   const statusLabel = position.paymentStatus === "Paid" ? copy.statusPaid : position.paymentStatus === "PartiallyPaid" ? copy.statusPartiallyPaid : copy.statusUnpaid;
 
   return (

@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { minorToInput, parseMoneyToMinor } from "@/lib/i18n/money.mjs";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
@@ -25,20 +27,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function csrf() {
   return document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "";
-}
-
-function formatQuantity(value: string, locale: DashboardLocale) {
-  if (locale !== "ar") return value;
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
-  if (!match) return value;
-
-  const integerFormatter = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 });
-  const digitFormatter = new Intl.NumberFormat("ar-EG", { useGrouping: false, maximumFractionDigits: 0 });
-  const decimalSeparator = new Intl.NumberFormat("ar-EG").formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? "٫";
-  const localizedInteger = integerFormatter.format(BigInt(match[2]));
-  const localizedFraction = match[3]?.replace(/\d/g, (digit) => digitFormatter.format(Number(digit))) ?? "";
-
-  return `${match[1]}${localizedInteger}${localizedFraction ? `${decimalSeparator}${localizedFraction}` : ""}`;
 }
 
 export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
@@ -90,10 +78,11 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
   async function issueInstruction(item: PendingOwnerIpcClaim) {
     const amountText = payableAmounts[item.claimId]?.trim() ?? "";
     const currency = (payableCurrencies[item.claimId] ?? "").trim().toUpperCase();
-    const amountMinor = Number(amountText);
     const fileVersionId = payableEvidence[item.claimId];
-    if (!/^[1-9]\d{0,13}$/.test(amountText) || !Number.isSafeInteger(amountMinor) || amountMinor > 99999999999999) { setMessage(copy.amountInvalid); return; }
     if (!/^[A-Z]{3}$/.test(currency)) { setMessage(copy.currencyInvalid); return; }
+    // Typed in the currency's main unit (EGP 142,500.00); the API keeps exact minor units.
+    const amountMinor = parseMoneyToMinor(amountText, currency);
+    if (amountMinor === null || amountMinor > 99999999999999) { setMessage(copy.amountInvalid); return; }
     if (!fileVersionId) { setMessage(copy.payableRequired); return; }
     const fingerprint = JSON.stringify({
       claimId: item.claimId,
@@ -306,14 +295,14 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
               disabled={busy !== null}
               onUse={(amountMinor, currency) => {
                 markDirty(`${item.claimId}:payable`);
-                setPayableAmounts((current) => ({ ...current, [item.claimId]: String(amountMinor) }));
+                setPayableAmounts((current) => ({ ...current, [item.claimId]: minorToInput(amountMinor, currency) }));
                 setPayableCurrencies((current) => ({ ...current, [item.claimId]: currency }));
               }}
             />
             <div className="grid max-w-3xl gap-3 rounded-md border p-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`owner-payable-${item.claimId}`}>{copy.payableAmountMinor}</Label>
-                <Input id={`owner-payable-${item.claimId}`} inputMode="numeric" dir="ltr" disabled={busy !== null} value={payableAmounts[item.claimId] ?? ""} onChange={(event) => { markDirty(`${item.claimId}:payable`); setPayableAmounts((current) => ({ ...current, [item.claimId]: event.target.value })); }} />
+                <Input id={`owner-payable-${item.claimId}`} inputMode="decimal" dir="ltr" disabled={busy !== null} value={payableAmounts[item.claimId] ?? ""} onChange={(event) => { markDirty(`${item.claimId}:payable`); setPayableAmounts((current) => ({ ...current, [item.claimId]: event.target.value })); }} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor={`owner-currency-${item.claimId}`}>{copy.currency}</Label>

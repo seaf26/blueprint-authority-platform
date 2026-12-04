@@ -5,12 +5,57 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { PaymentIpcReCertificationHistoryItem } from "@/server/auth/dashboard-data.mjs";
 
 type HistoryResponse = { status: string; items?: PaymentIpcReCertificationHistoryItem[]; page?: number; pageSize?: number; hasNext?: boolean };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_HISTORY_PAGE = 1_000_000;
+
+/**
+ * The contractual payment due date (RE certification + contract payment period), for readers of the claim's payment position.
+ * Other readers, such as the Resident Engineer, see nothing here rather than a claim that payment terms are missing.
+ */
+function ReCertificationDueDate({ contractId, ipcVersionId, locale }: { contractId: string; ipcVersionId: string; locale: DashboardLocale }) {
+  const text = onboardingMessages[locale].ipcMoney;
+  const [due, setDue] = useState<{ date: string | null; days: number | null } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!UUID.test(ipcVersionId)) return;
+    void (async () => {
+      try {
+        const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/ipc-versions/${encodeURIComponent(ipcVersionId)}/payment-due-date`, { cache: "no-store", credentials: "same-origin" });
+        const body = (await response.json().catch(() => null)) as { data?: { payment_due_date?: unknown; payment_period_days?: unknown } } | null;
+        if (!active || !response.ok || !body?.data) return;
+        const date = body.data.payment_due_date;
+        const days = body.data.payment_period_days;
+        setDue({
+          date: typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+          days: typeof days === "number" && Number.isInteger(days) ? days : null,
+        });
+      } catch { /* the due date is an extra; the history stays usable without it */ }
+    })();
+    return () => { active = false; };
+  }, [contractId, ipcVersionId]);
+
+  if (due === null) return null;
+  return (
+    <p>
+      <span className="text-muted-foreground">{text.dueDate}: </span>
+      {due.date ? (
+        <>
+          <span className="font-medium">{new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${due.date}T00:00:00Z`))}</span>{" "}
+          {due.days !== null ? <span className="text-muted-foreground text-xs">{text.dueHelp.replace("{days}", String(due.days))}</span> : null}
+        </>
+      ) : (
+        <span className="text-muted-foreground">{text.noDueDate}</span>
+      )}
+    </p>
+  );
+}
 
 export function ReIpcCertificationHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
   const copy = dashboardMessages[locale].workspace.payments.reHistory;
@@ -41,7 +86,10 @@ export function ReIpcCertificationHistory({ contractId, locale, timeZone }: { co
       return;
     }
     void refresh(() => alive);
-    return () => { alive = false; };
+    // An RE certification recorded in the queue on this page shows up here without a reload.
+    const onCertification = () => { void refresh(() => alive); };
+    window.addEventListener("payment-ipc-re-history:refresh", onCertification);
+    return () => { alive = false; window.removeEventListener("payment-ipc-re-history:refresh", onCertification); };
   }, [contractId, refresh]);
 
   if (state === "hidden") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.inaccessible}</p>;
@@ -62,10 +110,10 @@ export function ReIpcCertificationHistory({ contractId, locale, timeZone }: { co
             <CardDescription>{copy.clockOrigin} <time dateTime={item.clockStartedAt} dir="auto">{formatProjectDateTime(item.clockStartedAt, locale, timeZone)}</time></CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p>{copy.result}: {copy.reCertified} · {copy.certifiedQuantity}: <bdi dir="ltr">{item.certifiedQuantity}</bdi></p>
+            <p>{copy.result}: {copy.reCertified} · {copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi></p>
             <p>{copy.contract}: <bdi dir="ltr">{item.contractRef.recordId}</bdi> · {copy.contractVersion}: <bdi dir="ltr">{item.contractRef.businessVersion}</bdi> · {copy.claimRecordVersion}: <bdi dir="ltr">{item.claimBusinessVersion}</bdi> · {copy.project}: <bdi dir="ltr">{item.projectId}</bdi></p>
             <p>{copy.qsDecision}: <bdi dir="ltr">{item.qsDecisionRef.recordId}</bdi> v<bdi dir="ltr">{item.qsDecisionRef.businessVersion}</bdi></p>
-            <p role="status">{copy.paymentUnavailable}: {dashboardMessages[locale].workspace.payments.paymentHistory.paymentUnavailableReason}</p>
+            <ReCertificationDueDate contractId={contractId} ipcVersionId={item.claimRef.recordId} locale={locale} />
           </CardContent>
         </Card>
       ))}

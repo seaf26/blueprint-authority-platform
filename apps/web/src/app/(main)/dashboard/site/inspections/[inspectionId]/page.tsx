@@ -12,6 +12,7 @@ import {
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import {
   permittedProjectDetails,
   SESSION_COOKIE,
@@ -249,7 +250,7 @@ export default async function Page({
             <div className="mt-3 flex flex-col gap-1">
               <p>
                 {interpolate(copy.acceptedGrade, { grade: item.gradeOutcome.grade })}:{" "}
-                <bdi dir="ltr">{item.gradeOutcome.acceptedQuantity.verifiedQuantity} {item.gradeOutcome.acceptedQuantity.unit}</bdi>
+                <bdi dir="ltr">{formatQuantity(item.gradeOutcome.acceptedQuantity.verifiedQuantity, locale)} {item.gradeOutcome.acceptedQuantity.unit}</bdi>
               </p>
               {item.gradeOutcome.grade === "B" ? (
                 <p>
@@ -460,7 +461,7 @@ export default async function Page({
                           </bdi>
                         </p>
                         <p>
-                          {copy.acceptedQuantity}: {entry.gradeABOutcome.acceptedQuantity.verifiedQuantity}{" "}
+                          {copy.acceptedQuantity}: {formatQuantity(entry.gradeABOutcome.acceptedQuantity.verifiedQuantity, locale)}{" "}
                           {entry.gradeABOutcome.acceptedQuantity.unit} ·{" "}
                           <bdi dir="ltr">
                             {entry.gradeABOutcome.acceptedQuantity.ref.recordId} v

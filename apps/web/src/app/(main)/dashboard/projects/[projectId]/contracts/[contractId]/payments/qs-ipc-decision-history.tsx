@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { PaymentIpcQsDecisionHistoryItem } from "@/server/auth/dashboard-data.mjs";
 
@@ -44,8 +45,12 @@ export function QsIpcDecisionHistory({ contractId, locale, timeZone }: { contrac
       return;
     }
     void refresh(() => alive);
+    // A QS decision recorded in the queue on this page shows up here without a reload.
+    const onDecision = () => { void refresh(() => alive); };
+    window.addEventListener("payment-ipc-qs-history:refresh", onDecision);
     return () => {
       alive = false;
+      window.removeEventListener("payment-ipc-qs-history:refresh", onDecision);
     };
   }, [contractId, refresh]);
 
@@ -76,16 +81,16 @@ export function QsIpcDecisionHistory({ contractId, locale, timeZone }: { contrac
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p>{copy.status}: {copy.qsCertified} · {copy.certifiedQuantity}: <bdi dir="ltr">{item.certifiedQuantity}</bdi></p>
+            <p>{copy.status}: {copy.qsCertified} · {copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi></p>
             {item.reductionReason !== null && <p>{copy.reductionReason}: <bdi dir="auto">{item.reductionReason}</bdi></p>}
             <p>{copy.contractVersion}: <bdi dir="ltr">{item.contractRef.businessVersion}</bdi> · {copy.claimRecordVersion}: <bdi dir="ltr">{item.claimBusinessVersion}</bdi> · {copy.project}: <bdi dir="ltr">{item.projectId}</bdi></p>
             <ul className="space-y-2 border-t pt-2">
               {item.lines.map((line) => (
                 <li key={line.claimLineId} className="space-y-1">
                   <p>{copy.claimLine}: <bdi dir="ltr">{line.claimLineId}</bdi> · {copy.workItem}: <bdi dir="ltr">{line.workItemId}</bdi></p>
-                  <p>{copy.acceptedSource}: <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> v<bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.submitted}: <bdi dir="ltr">{line.submittedQuantity} {line.unit}</bdi> · {copy.accepted}: <bdi dir="ltr">{line.acceptedQuantity} {line.unit}</bdi></p>
-                  {line.measuredQuantity !== null ? <p>{copy.measuredQuantity}: <bdi dir="ltr">{line.measuredQuantity} {line.unit}</bdi></p> : null}
-                  <p>{copy.lineCertifiedQuantity}: {line.certifiedQuantity === null ? copy.lineDecisionUnavailable : <bdi dir="ltr">{line.certifiedQuantity} {line.unit}</bdi>}</p>
+                  <p>{copy.acceptedSource}: <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> v<bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.submitted}: <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi> · {copy.accepted}: <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi></p>
+                  {line.measuredQuantity !== null ? <p>{copy.measuredQuantity}: <bdi dir="ltr">{formatQuantity(line.measuredQuantity, locale)} {line.unit}</bdi></p> : null}
+                  <p>{copy.lineCertifiedQuantity}: {line.certifiedQuantity === null ? copy.lineDecisionUnavailable : <bdi dir="ltr">{formatQuantity(line.certifiedQuantity, locale)} {line.unit}</bdi>}</p>
                   {line.reductionReason !== null ? <p>{copy.lineReductionReason}: <bdi dir="auto">{line.reductionReason}</bdi></p> : null}
                 </li>
               ))}

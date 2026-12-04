@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { parseMoneyToMinor } from "@/lib/i18n/money.mjs";
 import type { IpcPaymentPosition } from "@/server/auth/dashboard-data.mjs";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
 
@@ -75,11 +76,12 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
   }
 
   async function submit() {
-    const amount = Number(amountMinor);
     const normalizedCurrency = currency.trim().toUpperCase();
+    // Typed in the currency's main unit (EGP 142,500.00); the API keeps exact minor units.
+    const amount = parseMoneyToMinor(amountMinor, normalizedCurrency);
     const reference = transferReference.trim();
     const isoTransferDate = transferredAt.trim();
-    if (!/^[1-9]\d{0,13}$/.test(amountMinor) || !Number.isSafeInteger(amount) || amount > 99999999999999 ||
+    if (amount === null || amount > 99999999999999 ||
         !/^[A-Z]{3}$/.test(normalizedCurrency) || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,127}$/.test(reference) ||
         !TRANSFER_DATE.test(isoTransferDate) || !Number.isFinite(Date.parse(isoTransferDate)) || files.length < 1 || files.length > 10) {
       setError(copy.installmentInvalid); return;
@@ -146,7 +148,7 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
         <CardDescription>{copy.financeEntryDescription}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2"><Label htmlFor={`installment-amount-${ipcVersionId}`}>{copy.amountMinorInput}</Label><Input id={`installment-amount-${ipcVersionId}`} inputMode="numeric" dir="ltr" value={amountMinor} onChange={(event) => setAmountMinor(event.target.value)} /></div>
+        <div className="space-y-2"><Label htmlFor={`installment-amount-${ipcVersionId}`}>{copy.amountMinorInput}</Label><Input id={`installment-amount-${ipcVersionId}`} inputMode="decimal" dir="ltr" value={amountMinor} onChange={(event) => setAmountMinor(event.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor={`installment-currency-${ipcVersionId}`}>{copy.transferCurrency}</Label><Input id={`installment-currency-${ipcVersionId}`} dir="ltr" maxLength={3} value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} /></div>
         <div className="space-y-2"><Label htmlFor={`installment-reference-${ipcVersionId}`}>{copy.transferReferenceInput}</Label><Input id={`installment-reference-${ipcVersionId}`} dir="ltr" maxLength={128} value={transferReference} onChange={(event) => setTransferReference(event.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor={`installment-date-${ipcVersionId}`}>{copy.transferredAtInput}</Label><Input id={`installment-date-${ipcVersionId}`} dir="ltr" placeholder="2026-11-11T10:30:00+02:00" value={transferredAt} onChange={(event) => setTransferredAt(event.target.value)} /><p className="text-xs text-muted-foreground">{copy.transferredAtHelper}</p></div>

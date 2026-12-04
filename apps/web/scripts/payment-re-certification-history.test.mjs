@@ -75,7 +75,10 @@ test("RE certification history source remains read-only, scoped, localized, and 
   assert.match(panelSource, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(panelSource, /item\.clockStartedAt/);
   assert.match(panelSource, /item\.qsDecisionRef/);
-  assert.match(panelSource, /paymentHistory\.paymentUnavailableReason/);
+  // The contract's payment period is set during drafting, so the history shows the real due date instead of a stale "not configured" line.
+  assert.doesNotMatch(panelSource, /paymentHistory\.paymentUnavailableReason/);
+  assert.match(panelSource, /ipc-versions\/\$\{encodeURIComponent\(ipcVersionId\)\}\/payment-due-date/);
+  assert.match(panelSource, /<ReCertificationDueDate contractId=\{contractId\} ipcVersionId=\{item\.claimRef\.recordId\} locale=\{locale\} \/>/);
   assert.doesNotMatch(panelSource, /item\.paymentAvailability\.missingSource/);
   assert.match(panelSource, /page >= MAX_HISTORY_PAGE/);
   assert.match(pageSource, /<ReIpcCertificationHistory contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\} \/>/);
