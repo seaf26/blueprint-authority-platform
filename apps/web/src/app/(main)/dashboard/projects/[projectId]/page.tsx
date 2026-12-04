@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortRef } from "@/components/short-ref";
 import {
   type DashboardLocale,
   dashboardMessages,
@@ -174,20 +175,10 @@ async function ProjectOverviewContent({
       <Card>
         <CardHeader>
           <CardTitle><bdi dir="auto">{result.project.label}</bdi></CardTitle>
-          <CardDescription>{copy.currentReference}</CardDescription>
+          <CardDescription>
+            {copy.projectId} <ShortRef id={result.project.id} /> · {copy.recordVersion} <bdi dir="ltr">{result.project.recordVersion}</bdi>
+          </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">{copy.projectId}</p>
-            <p className="text-sm font-medium break-all" dir="ltr">
-              {result.project.id}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">{copy.recordVersion}</p>
-            <Badge variant="secondary">v{result.project.recordVersion}</Badge>
-          </div>
-        </CardContent>
       </Card>
 
       <Card>
