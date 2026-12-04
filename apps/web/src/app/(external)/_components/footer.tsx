@@ -1,40 +1,18 @@
-import { siGithub, siX } from "simple-icons";
+import { BrandMark } from "@/components/brand-mark";
+import { APP_CONFIG } from "@/config/app-config";
+import type { landingCopy } from "@/lib/i18n/landing-copy";
 
-import { SimpleIcon } from "@/components/simple-icon";
-import { Button } from "@/components/ui/button";
-
-export function Footer() {
+export function Footer({ copy }: { copy: (typeof landingCopy)["en"]["footer"] }) {
   return (
-    <footer>
-      <div className="flex flex-row items-center justify-between gap-6 text-muted-foreground text-sm">
+    <footer className="border-t">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-8 text-muted-foreground text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <span className="flex items-center gap-2 font-medium text-foreground">
+          <BrandMark className="size-5" />
+          {APP_CONFIG.name}
+        </span>
         <p>
-          Brought to you by{" "}
-          <a
-            className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
-            href="https://x.com/arhamkhnz"
-            target="_blank"
-            rel="noreferrer"
-          >
-            @arhamkhnz
-          </a>
+          <span dir="ltr">{APP_CONFIG.copyright}</span> {copy.rights}
         </p>
-        <div className="flex items-center gap-3">
-          <Button asChild size="icon-sm" variant="link">
-            <a
-              href="https://github.com/arhamkhnz"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Visit @arhamkhnz on GitHub"
-            >
-              <SimpleIcon icon={siGithub} aria-hidden className="size-4.5 fill-current" />
-            </a>
-          </Button>
-          <Button asChild size="icon-sm" variant="link">
-            <a href="https://x.com/arhamkhnz" target="_blank" rel="noreferrer" aria-label="Visit @arhamkhnz on X">
-              <SimpleIcon icon={siX} aria-hidden className="size-4 fill-current" />
-            </a>
-          </Button>
-        </div>
       </div>
     </footer>
   );

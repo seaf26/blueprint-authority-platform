@@ -16,9 +16,15 @@ import { PreferencesStoreProvider } from "@/stores/preferences/preferences-provi
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://studio-admin.arhamkhnz.com"),
+  metadataBase: new URL(APP_CONFIG.siteUrl),
   title: APP_CONFIG.meta.title,
   description: APP_CONFIG.meta.description,
+  openGraph: {
+    siteName: APP_CONFIG.name,
+    title: APP_CONFIG.meta.title,
+    description: APP_CONFIG.meta.description,
+    type: "website",
+  },
   twitter: {
     card: "summary_large_image",
   },
