@@ -1269,9 +1269,9 @@ export const dashboardMessages = {
           historyEmpty: "There is no payment history you can see yet.",
         },
         quantityDisputeGateTitle: "Quantity disputes are not enabled for this Contract",
-        quantityDisputeContractorGate: "Contractor submission and escalation require explicit Contract capabilities and a current matching grant.",
-        quantityDisputeReGate: "RE review requires a configured review window and a current appointed RE grant.",
-        quantityDisputeOwnerGate: "Owner resolution requires an explicit Contract capability and a current scoped Owner grant.",
+        quantityDisputeContractorGate: "Contractors can raise a dispute once this Contract allows it and they have current access.",
+        quantityDisputeReGate: "The Resident Engineer can review once a review period is set and they are appointed.",
+        quantityDisputeOwnerGate: "The Owner can decide once this Contract allows it and they have current access.",
         closeoutGateTitle: "Later-stage closeout actions are unavailable",
         closeoutGateDescription: "This workspace supports quantity claims, reviews, and a versioned variation proposal with separate RE and Owner CEO decisions. Variation IPC inclusion, advance and retention calculations, completion and defect-liability actions, and final-account reconciliation remain unavailable until their Contract sources and consumption rules are defined.",
         completionHistory: {
@@ -1318,12 +1318,12 @@ export const dashboardMessages = {
         },
         variationOrders: {
           title: "Variation orders",
-          description: "Record a scoped change proposal and the RE and Owner CEO decisions against exact Contract versions. Estimates remain submitted proposal facts; this workspace does not calculate money or authorize IPC inclusion.",
+          description: "Propose a change and record the RE and Owner CEO decisions on it. Estimates are shown as proposed; this page does not calculate money or add anything to a payment claim.",
           unavailable: "Variation-order history is unavailable for this Contract.",
           denied: "Your current Contract role cannot read variation-order history.",
           empty: "No variation proposals have been recorded for this Contract.",
-          priorContractVersion: "This proposal belongs to an earlier Contract version. Its record and decisions remain visible, but actions require the current Contract version.",
-          paymentGate: "IPC inclusion is unavailable until the Contract work-start source and once-only variation consumption are configured.",
+          priorContractVersion: "This proposal is for an earlier Contract version. You can still see it, but actions need the current version.",
+          paymentGate: "Variations can't be added to a payment claim yet. The Contract start date and variation rules must be set up first.",
           proposalTitle: "Raise a variation proposal",
           workItemId: "Contract work item",
           selectWorkItem: "Select a Contract work item",
@@ -1371,7 +1371,7 @@ export const dashboardMessages = {
         },
         ownerDisputes: {
           title: "Quantity disputes escalated to Owner",
-          description: "Review the Contractor, QS, and RE positions at their exact IPC version. An escalation remains unresolved until an authorized Owner determination is recorded.",
+          description: "See what the Contractor, QS and RE each said about this claim. It stays open until the Owner records a decision.",
           loading: "Loading Owner quantity disputes…",
           unavailable: "The Owner dispute queue could not be loaded.",
           empty: "No exact-version quantity disputes have been escalated to Owner.",
@@ -1450,7 +1450,7 @@ export const dashboardMessages = {
         },
         claimHistory: {
           title: "Your quantity claims",
-          description: "Track the review stage of claims submitted by your Contractor company. This history shows quantities and decisions only; no payment or bank information is shown.",
+          description: "See where each claim from your company is in review. Shows quantities and decisions only, with no payment or bank details.",
           loading: "Loading your claim history…",
           inaccessible: "This Contractor claim history is unavailable for your account.",
           unavailable: "Your claim history could not be loaded. Refresh to try again.",
@@ -1544,7 +1544,7 @@ export const dashboardMessages = {
         },
         qsHistory: {
           title: "QS decision history",
-          description: "Recorded QS quantity decisions, exact IPC and accepted Site sources, and line-level certified quantities when recorded.",
+          description: "Quantity decisions the QS has recorded, with the certified quantity for each line.",
           loading: "Loading QS decision history…",
           inaccessible: "QS decision history is unavailable for your current account.",
           unavailable: "QS decision history could not be loaded. Refresh to try again.",
@@ -1576,7 +1576,7 @@ export const dashboardMessages = {
         },
         reHistory: {
           title: "RE certification history",
-          description: "Immutable RE certification results, exact claim, Contract and QS decision sources, and the recorded clock origin.",
+          description: "Certifications the Resident Engineer has recorded. These records cannot be changed.",
           loading: "Loading RE certification history…",
           inaccessible: "RE certification history is unavailable for your current account.",
           unavailable: "RE certification history could not be loaded. Refresh to try again.",
@@ -1643,7 +1643,7 @@ export const dashboardMessages = {
         },
         ownerQueue: {
           title: "Owner IPC instruction queue",
-          description: "Review claims certified by the QS and RE. Issuing an instruction records Owner approval only; no money is calculated or transferred.",
+          description: "Claims certified by the QS and RE, waiting for your instruction. An instruction records approval only; no money is calculated or transferred.",
           unsavedChanges: "You have unsaved Owner payment review changes.",
           leaveUnsavedConfirm: "Leave this page and discard your unsaved Owner payment review changes?",
           inaccessible: "The Owner IPC queue is unavailable for your current account.",
@@ -1697,7 +1697,7 @@ export const dashboardMessages = {
         },
         reOwnerDisputeQueue: {
           title: "Owner IPC disputes",
-          description: "Review the exact IPC, QS decision, and RE certification cited by the Owner. Record a written response; this does not change certified quantities or payment status.",
+          description: "Disputes the Owner raised on a certified claim. Write a response; it does not change certified quantities or payment status.",
           unsavedChanges: "Your RE dispute response has unsaved changes.",
           leaveUnsavedConfirm: "Leave this page and discard your unsaved RE dispute response?",
           loading: "Loading Owner disputes…",
@@ -1723,7 +1723,7 @@ export const dashboardMessages = {
         },
         ownerDisputeHistory: {
           title: "Owner IPC dispute history",
-          description: "Disputes remain linked to the exact IPC version and RE response. A recorded response does not change the certified quantity or payment status.",
+          description: "Your disputes and the RE's responses. A response does not change the certified quantity or payment status.",
           loading: "Loading Owner dispute history…",
           inaccessible: "Owner dispute history is unavailable for the current account.",
           unavailable: "Owner dispute history could not be loaded.",
@@ -5535,12 +5535,12 @@ export const dashboardMessages = {
         },
         variationOrders: {
           title: "أوامر التغيير",
-          description: "سجل مقترح تغيير محددًا وقراري المهندس المقيم والرئيس التنفيذي للمالك على إصدارات العقد الدقيقة. تظل التقديرات حقائق يقدمها صاحب المقترح؛ ولا تحسب هذه المساحة مبالغ أو تسمح بإدراجها في مطالبة الدفع.",
+          description: "اقترح تغييرًا وسجّل قراري المهندس المقيم والرئيس التنفيذي للمالك عليه. تظهر التقديرات كما قُدّمت، ولا تحسب هذه الصفحة أموالًا ولا تضيف شيئًا إلى مطالبة الدفع.",
           unavailable: "سجل أوامر التغيير غير متاح لهذا العقد.",
           denied: "لا يسمح دورك الحالي في العقد بقراءة سجل أوامر التغيير.",
           empty: "لم تسجل مقترحات تغيير لهذا العقد.",
-          priorContractVersion: "ينتمي هذا المقترح إلى إصدار سابق من العقد. يظل سجله وقراراته ظاهرين، لكن الإجراءات تتطلب إصدار العقد الحالي.",
-          paymentGate: "لا يتاح إدراج أمر التغيير في مطالبة الدفع حتى ضبط مصدر بدء العمل والاستهلاك لمرة واحدة.",
+          priorContractVersion: "هذا المقترح لإصدار سابق من العقد. يمكنك الاطلاع عليه، لكن الإجراءات تتطلب الإصدار الحالي.",
+          paymentGate: "لا يمكن إضافة أوامر التغيير إلى مطالبة الدفع بعد. يجب أولًا ضبط تاريخ بدء العقد وقواعد أوامر التغيير.",
           proposalTitle: "تقديم مقترح تغيير",
           workItemId: "بند العمل في العقد",
           selectWorkItem: "اختر بند عمل من العقد",
@@ -5588,7 +5588,7 @@ export const dashboardMessages = {
         },
         ownerDisputes: {
           title: "نزاعات الكميات المصعّدة إلى المالك",
-          description: "راجع مواقف المقاول ومسّاح الكميات والمهندس المقيم عند إصدار مطالبة الدفع المحدد. يظل التصعيد دون حسم حتى يسجل المالك قرارًا مخولًا.",
+          description: "اطّلع على موقف المقاول ومسّاح الكميات والمهندس المقيم من هذه المطالبة. يبقى التصعيد مفتوحًا حتى يسجل المالك قراره.",
           loading: "جارٍ تحميل نزاعات الكميات لدى المالك…",
           unavailable: "تعذر تحميل قائمة نزاعات المالك.",
           empty: "لا توجد نزاعات كميات مصعّدة إلى المالك عند إصدار مطالبة محدد.",
@@ -5667,7 +5667,7 @@ export const dashboardMessages = {
         },
         claimHistory: {
           title: "مطالبات الكميات الخاصة بشركتكم",
-          description: "تابع مرحلة مراجعة المطالبات التي قدمتها شركة المقاولات. يعرض السجل الكميات والقرارات فقط، ولا يعرض معلومات الدفع أو الحسابات البنكية.",
+          description: "تابع مرحلة مراجعة كل مطالبة من شركتك. يعرض الكميات والقرارات فقط، دون تفاصيل الدفع أو الحسابات البنكية.",
           loading: "جارٍ تحميل سجل المطالبات…",
           inaccessible: "سجل مطالبات المقاول غير متاح لحسابك.",
           unavailable: "تعذر تحميل سجل المطالبات. حدّث الصفحة للمحاولة مجددًا.",
@@ -5760,7 +5760,7 @@ export const dashboardMessages = {
         },
         qsHistory: {
           title: "سجل قرارات مسؤول الكميات",
-          description: "قرارات الكميات المسجلة ومصادر المطالبة وإصدارات كميات الموقع المقبولة وكميات كل بند المعتمدة عند تسجيلها.",
+          description: "قرارات الكميات التي سجلها مسّاح الكميات، مع الكمية المعتمدة لكل بند.",
           loading: "جارٍ تحميل سجل قرارات مسؤول الكميات…",
           inaccessible: "سجل قرارات مسؤول الكميات غير متاح لحسابك الحالي.",
           unavailable: "تعذر تحميل سجل قرارات مسؤول الكميات. حدّث الصفحة للمحاولة مجددًا.",
@@ -5792,7 +5792,7 @@ export const dashboardMessages = {
         },
         reHistory: {
           title: "سجل اعتماد المهندس المقيم",
-          description: "نتائج اعتماد المهندس المقيم غير القابلة للتغيير، ومصادر المطالبة والعقد وقرار مسؤول الكميات، وبداية الساعة المسجلة.",
+          description: "الاعتمادات التي سجلها المهندس المقيم. لا يمكن تعديل هذه السجلات.",
           loading: "جارٍ تحميل سجل اعتماد المهندس المقيم…",
           inaccessible: "سجل اعتماد المهندس المقيم غير متاح لحسابك الحالي.",
           unavailable: "تعذر تحميل سجل اعتماد المهندس المقيم. حدّث الصفحة للمحاولة مجددًا.",
@@ -5859,7 +5859,7 @@ export const dashboardMessages = {
         },
         ownerQueue: {
           title: "قائمة تعليمات المالك لمطالبات الدفعات",
-          description: "راجع المطالبات التي اعتمدها مسؤول الكميات والمهندس المقيم. يسجل إصدار التعليمات اعتماد المالك فقط، ولا يحسب أموالًا أو يحولها.",
+          description: "مطالبات اعتمدها مسّاح الكميات والمهندس المقيم بانتظار تعليماتك. التعليمات تسجل الموافقة فقط، ولا تُحسب أو تُحوَّل أي أموال.",
           unsavedChanges: "لديك تغييرات غير محفوظة في مراجعة دفعة المالك.",
           leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وفقد تغييرات مراجعة دفعة المالك غير المحفوظة؟",
           inaccessible: "قائمة مطالبات المالك غير متاحة لحسابك الحالي.",
@@ -5913,7 +5913,7 @@ export const dashboardMessages = {
         },
         reOwnerDisputeQueue: {
           title: "اعتراضات المالك على مطالبات الدفعات",
-          description: "راجع إصدار المطالبة وقراري مسؤول الكميات والمهندس المقيم المحددين من المالك. سجّل ردًا مكتوبًا؛ لا يغيّر ذلك الكميات المعتمدة أو حالة السداد.",
+          description: "اعتراضات المالك على مطالبات معتمدة. اكتب ردك؛ لا يغيّر الرد الكميات المعتمدة ولا حالة الدفع.",
           unsavedChanges: "لديك تغييرات غير محفوظة في رد المهندس المقيم على الاعتراض.",
           leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وفقد رد المهندس المقيم غير المحفوظ على الاعتراض؟",
           loading: "جارٍ تحميل اعتراضات المالك…",
@@ -5939,7 +5939,7 @@ export const dashboardMessages = {
         },
         ownerDisputeHistory: {
           title: "سجل اعتراضات المالك على مطالبات الدفعات",
-          description: "تظل الاعتراضات مرتبطة بإصدار المطالبة ورد المهندس المقيم المحددين. لا يغيّر الرد المسجل الكمية المعتمدة أو حالة السداد.",
+          description: "اعتراضاتك وردود المهندس المقيم عليها. لا يغيّر الرد الكمية المعتمدة ولا حالة الدفع.",
           loading: "جارٍ تحميل سجل اعتراضات المالك…",
           inaccessible: "سجل اعتراضات المالك غير متاح للحساب الحالي.",
           unavailable: "تعذر تحميل سجل اعتراضات المالك.",
