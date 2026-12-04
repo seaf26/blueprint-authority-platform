@@ -18,7 +18,9 @@ test("active project, site, and tender routes share a localized retry boundary",
     assert.match(route, /DashboardModuleError as default/);
     assert.match(route, /"use client"/);
   }
-  assert.match(component, /setLocale\("ar"\)/);
+  // The locale cookie is httpOnly, so the boundary must read <html lang> rather than document.cookie.
+  assert.match(component, /useDocumentLocale\(\)/);
+  assert.doesNotMatch(component, /document\.cookie/);
   assert.match(component, /lang=\{locale\}/);
   assert.match(component, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(component, /role="alert"/);
@@ -33,4 +35,17 @@ test("active project, site, and tender routes share a localized retry boundary",
   assert.match(locale, /workspaceErrorTitle: "تعذر تحميل مساحة العمل"/);
   assert.match(locale, /retryWorkspace: "Try again"/);
   assert.match(locale, /retryWorkspace: "أعد المحاولة"/);
+});
+
+test("client error boundaries take the locale from <html lang>, not the httpOnly cookie", async () => {
+  const hook = await source("lib/i18n/use-document-locale.ts");
+  assert.match(hook, /document\.documentElement\.lang === "ar"/);
+  for (const path of [
+    "app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/error.tsx",
+    "app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/error.tsx",
+  ]) {
+    const boundary = await source(path);
+    assert.match(boundary, /useDocumentLocale\(\)/);
+    assert.doesNotMatch(boundary, /document\.cookie/);
+  }
 });
