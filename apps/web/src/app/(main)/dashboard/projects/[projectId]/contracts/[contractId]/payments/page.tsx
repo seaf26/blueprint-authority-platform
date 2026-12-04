@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -22,7 +23,7 @@ import { ReIpcOwnerDisputeQueue } from "./re-ipc-owner-dispute-queue";
 import { OwnerIpcInstructionQueue } from "./owner-ipc-instruction-queue";
 import { OwnerIpcDisputeHistory } from "./owner-ipc-dispute-history";
 import { OwnerIpcQuantityDisputes } from "./owner-ipc-quantity-disputes";
-import { PaymentHistoryHashResolver } from "./payment-history-hash-resolver";
+import { PaymentWorkspaceTabs } from "./payment-workspace-tabs";
 import { ContractorIpcQuantityDisputes } from "./contractor-ipc-quantity-disputes";
 import { ReIpcQuantityDisputes } from "./re-ipc-quantity-disputes";
 import { CompletionDefectsHistory } from "./completion-defects-history";
@@ -66,7 +67,6 @@ export default async function Page({ params }: Props) {
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <PaymentHistoryHashResolver />
       <WorkspaceHeader
         locale={locale}
         title={dashboardMessages[locale].workspace.payments.title}
@@ -87,50 +87,65 @@ export default async function Page({ params }: Props) {
         initialItems={notifications.status === "ready" ? notifications.items : []}
         copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi></CardTitle>
-          <CardDescription>{copy.contractVersion} <bdi dir="ltr">{contract.businessVersion}</bdi></CardDescription>
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.quantityDisputeGateTitle}</CardTitle>
-          <CardDescription className="space-y-1">
-            <span className="block">{copy.quantityDisputeContractorGate}</span>
-            <span className="block">{copy.quantityDisputeReGate}</span>
-            <span className="block">{copy.quantityDisputeOwnerGate}</span>
-          </CardDescription>
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.closeoutGateTitle}</CardTitle>
-          <CardDescription>{copy.closeoutGateDescription}</CardDescription>
-        </CardHeader>
-      </Card>
-      <CompletionDefectsHistory
-        projectId={projectId}
-        contractId={contractId}
-        locale={locale}
-        timeZone={timeZone}
-        result={completionHistory}
-        copy={copy.completionHistory}
+      <p className="text-muted-foreground text-sm">
+        {copy.contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi> · {copy.contractVersion} <bdi dir="ltr">{contract.businessVersion}</bdi>
+      </p>
+      <PaymentWorkspaceTabs
+        labels={copy.tabs}
+        todo={
+          <>
+            <div className="flex flex-col gap-6">
+              <ContractorIpcClaims contractId={contractId} locale={locale} projectId={projectId} />
+              <QsIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
+              <ReIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
+              <ReIpcOwnerDisputeQueue contractId={contractId} locale={locale} timeZone={timeZone} />
+              <OwnerIpcInstructionQueue contractId={contractId} locale={locale} timeZone={timeZone} />
+              <OwnerIpcQuantityDisputes contractId={contractId} locale={locale} timeZone={timeZone} />
+              <ContractorIpcQuantityDisputes contractId={contractId} locale={locale} />
+              <ReIpcQuantityDisputes contractId={contractId} locale={locale} />
+              {/* Shown only when every section above stays hidden for this account. */}
+              <EmptyState className="hidden only:flex" title={copy.tabs.todoEmpty} />
+            </div>
+            <section aria-labelledby="quantity-dispute-gate-title" className="rounded-lg border border-dashed p-4 text-sm">
+              <h2 id="quantity-dispute-gate-title" className="font-medium">{copy.quantityDisputeGateTitle}</h2>
+              <ul className="mt-1 space-y-1 text-muted-foreground">
+                <li>{copy.quantityDisputeContractorGate}</li>
+                <li>{copy.quantityDisputeReGate}</li>
+                <li>{copy.quantityDisputeOwnerGate}</li>
+              </ul>
+            </section>
+          </>
+        }
+        history={
+          <div className="flex flex-col gap-6">
+            <ContractorIpcClaimHistory contractId={contractId} locale={locale} timeZone={timeZone} />
+            <QsIpcDecisionHistory contractId={contractId} locale={locale} timeZone={timeZone} />
+            <ReIpcCertificationHistory contractId={contractId} locale={locale} timeZone={timeZone} />
+            <OwnerIpcDisputeHistory contractId={contractId} locale={locale} timeZone={timeZone} />
+            <PaymentIpcStatusHistory contractId={contractId} locale={locale} timeZone={timeZone} />
+            <EmptyState className="hidden only:flex" title={copy.tabs.historyEmpty} />
+          </div>
+        }
+        variations={<VariationOrders contractId={contractId} contractBusinessVersion={contract.businessVersion} locale={locale} initial={variationHistory} />}
+        completion={
+          <>
+            <CompletionDefectsHistory
+              projectId={projectId}
+              contractId={contractId}
+              locale={locale}
+              timeZone={timeZone}
+              result={completionHistory}
+              copy={copy.completionHistory}
+            />
+            <Card>
+              <CardHeader>
+                <CardTitle>{copy.closeoutGateTitle}</CardTitle>
+                <CardDescription>{copy.closeoutGateDescription}</CardDescription>
+              </CardHeader>
+            </Card>
+          </>
+        }
       />
-      <VariationOrders contractId={contractId} contractBusinessVersion={contract.businessVersion} locale={locale} initial={variationHistory} />
-      <ContractorIpcClaims contractId={contractId} locale={locale} projectId={projectId} />
-      <ContractorIpcClaimHistory contractId={contractId} locale={locale} timeZone={timeZone} />
-      <QsIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
-      <QsIpcDecisionHistory contractId={contractId} locale={locale} timeZone={timeZone} />
-      <ReIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
-      <ReIpcCertificationHistory contractId={contractId} locale={locale} timeZone={timeZone} />
-      <ReIpcOwnerDisputeQueue contractId={contractId} locale={locale} timeZone={timeZone} />
-      <OwnerIpcInstructionQueue contractId={contractId} locale={locale} timeZone={timeZone} />
-      <OwnerIpcDisputeHistory contractId={contractId} locale={locale} timeZone={timeZone} />
-      <OwnerIpcQuantityDisputes contractId={contractId} locale={locale} timeZone={timeZone} />
-      <ContractorIpcQuantityDisputes contractId={contractId} locale={locale} />
-      <ReIpcQuantityDisputes contractId={contractId} locale={locale} />
-      <PaymentIpcStatusHistory contractId={contractId} locale={locale} timeZone={timeZone} />
     </div>
   );
 }
