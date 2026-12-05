@@ -221,8 +221,8 @@ final class ScopedGrantRoleCatalogue
                 'contract.handover.sign', 'contract.programme.read', 'contract.programme.review', 'contract.read',
                 'payments.ipc.quantity-dispute.re-review', 'payments.ipc.re-certify', 'payments.variation-order.propose',
                 'payments.variation-order.re-scope-approve', 'site.daily-report.read', 'site.ir.claim', 'site.ir.dispute.review',
-                'site.meeting.issue', 'site.meeting.read', 'site.ncr.close', 'site.ncr.deadline.change', 'site.ncr.raise', 'site.ncr.read',
-                'site.rfi.read', 'site.rfi.receive',
+                'site.drawing.note.manage', 'site.meeting.issue', 'site.meeting.read', 'site.ncr.close', 'site.ncr.deadline.change',
+                'site.ncr.raise', 'site.ncr.read', 'site.rfi.read', 'site.rfi.receive',
             ],
         ],
         'execution-site-engineer' => [

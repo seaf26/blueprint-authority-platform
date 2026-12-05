@@ -12,7 +12,9 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
@@ -43,6 +45,27 @@ final class ContractFieldDocumentRegisterTest extends TestCase
 
     /** @var array<string,User> */
     private array $users = [];
+
+    private string $passportTestKeyPath;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Private keys with safe permissions, so the tests also run from a shared Windows folder.
+        $this->passportTestKeyPath = sys_get_temp_dir().'/passport-field-documents-'.bin2hex(random_bytes(12));
+        mkdir($this->passportTestKeyPath, 0700, true);
+        Passport::loadKeysFrom($this->passportTestKeyPath);
+        Artisan::call('passport:keys');
+    }
+
+    protected function tearDown(): void
+    {
+        Passport::loadKeysFrom(storage_path());
+        File::deleteDirectory($this->passportTestKeyPath);
+
+        parent::tearDown();
+    }
 
     public function test_field_register_fails_closed_for_an_unresolvable_design_source_and_keeps_it_in_not_for_site_use_history(): void
     {
@@ -399,6 +422,154 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             ->assertJsonPath('data.0.field_eligible', false)
             ->assertJsonPath('data.0.site_use', 'not-for-site-use')
             ->assertJsonPath('data.0.reason', 'design-source-not-current');
+    }
+
+    private const NOTE_SHOP_DRAWING = '55000000-0000-0000-0000-000000000021';
+
+    private const NOTE_DESIGN_DRAWING = '57000000-0000-0000-0000-000000000021';
+
+    private const NOTE_DESIGN_REVISION = '58000000-0000-0000-0000-000000000021';
+
+    private const RESIDENT_ENGINEER = '54000000-0000-0000-0000-000000000005';
+
+    public function test_resident_engineer_adds_and_withdraws_notes_that_site_readers_see_read_only(): void
+    {
+        $this->setUpFieldDrawingWithResidentEngineer();
+        $url = $this->noteUrl();
+
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_manage', true)->assertJsonCount(0, 'data.notes');
+        $created = $this->postJson($url, $this->notePayload())
+            ->assertCreated()
+            ->assertJsonPath('data.note.title', 'Crane swing clash')
+            ->assertJsonPath('data.note.anchor', null)
+            ->assertJsonPath('data.note.created_by_customer_account_id', self::RESIDENT_ENGINEER);
+        $noteId = $created->json('data.note.note_id');
+
+        // The note lives on the Design revision behind the field drawing.
+        $row = DB::table('design_revision_site_notes')->first();
+        self::assertSame(self::NOTE_DESIGN_REVISION, $row->revision_id);
+        self::assertSame(self::NOTE_DESIGN_DRAWING, $row->drawing_id);
+        $audit = DB::table('design_audits')->where('action', 'design.site-note.created')->first();
+        self::assertSame(self::CONTRACT, json_decode($audit->metadata, true)['contractId']);
+
+        // A contractor-side reader sees it but cannot change it.
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.can_manage', false)
+            ->assertJsonPath('data.notes.0.note_id', $noteId);
+        $this->postJson($url, $this->notePayload(['command_id' => '5a000000-0000-0000-0000-000000000002']))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FIELD_DRAWING_NOTE_FORBIDDEN');
+        $this->postJson($url.'/'.$noteId.'/commands/withdraw', ['reason' => 'Not mine'])->assertForbidden();
+
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $this->postJson($url.'/'.$noteId.'/commands/withdraw', ['reason' => 'Crane moved'])
+            ->assertOk()
+            ->assertJsonPath('data.note.status', 'withdrawn')
+            ->assertJsonPath('data.note.withdraw_reason', 'Crane moved');
+        $this->postJson($url.'/'.$noteId.'/commands/withdraw', ['reason' => 'Again'])
+            ->assertOk()
+            ->assertJsonPath('data.note.withdraw_reason', 'Crane moved');
+        self::assertSame(1, DB::table('design_audits')->where('action', 'design.site-note.withdrawn')->count());
+    }
+
+    public function test_field_drawing_notes_retry_safely_and_stay_concealed_from_outsiders_and_revoked_grants(): void
+    {
+        $this->setUpFieldDrawingWithResidentEngineer();
+        $url = $this->noteUrl();
+
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $first = $this->postJson($url, $this->notePayload())->assertCreated();
+        $this->postJson($url, $this->notePayload())->assertOk()->assertJsonPath('data.note.note_id', $first->json('data.note.note_id'));
+        $this->postJson($url, $this->notePayload(['title' => 'Changed']))->assertStatus(409);
+        $this->postJson($url, $this->notePayload(['command_id' => '5a000000-0000-0000-0000-000000000003', 'category' => 'gossip']))->assertUnprocessable();
+        self::assertSame(1, DB::table('design_revision_site_notes')->count());
+
+        // A drawing that is not a current field drawing of this contract is concealed.
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/55000000-0000-0000-0000-000000000099/site-notes')->assertNotFound();
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/55000000-0000-0000-0000-000000000099/site-notes', $this->notePayload(['command_id' => '5a000000-0000-0000-0000-000000000004']))->assertNotFound();
+
+        // A Consultant reader who is not the Resident Engineer can read but not change.
+        Passport::actingAs($this->users[self::CONSULTANT_READER]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_manage', false);
+        $this->postJson($url, $this->notePayload(['command_id' => '5a000000-0000-0000-0000-000000000005']))->assertForbidden();
+
+        // Revoking the Resident Engineer's grant stops everything immediately.
+        DB::table('scoped_access_grants')->where('customer_account_id', self::RESIDENT_ENGINEER)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $this->notePayload(['command_id' => '5a000000-0000-0000-0000-000000000006']))->assertNotFound();
+        self::assertSame(1, DB::table('design_revision_site_notes')->count());
+    }
+
+    /** @param array<string,mixed> $overrides */
+    private function notePayload(array $overrides = []): array
+    {
+        return array_merge([
+            'command_id' => '5a000000-0000-0000-0000-000000000001',
+            'category' => 'coordination',
+            'title' => 'Crane swing clash',
+            'body' => 'Confirm the crane swing radius against the slab edge before casting.',
+        ], $overrides);
+    }
+
+    private function noteUrl(): string
+    {
+        return '/api/v1/contracts/'.self::CONTRACT.'/field-documents/'.self::NOTE_SHOP_DRAWING.'/site-notes';
+    }
+
+    private function setUpFieldDrawingWithResidentEngineer(): void
+    {
+        $this->setUpContractReaders();
+        $this->seedCurrentDesignSource(self::NOTE_DESIGN_DRAWING, self::NOTE_DESIGN_REVISION, '64000000-0000-0000-0000-000000000021', 4);
+        $this->insertDrawing([
+            'id' => self::NOTE_SHOP_DRAWING,
+            'series_id' => '56000000-0000-0000-0000-000000000021',
+            'series_revision' => 1,
+            'design_drawing_id' => self::NOTE_DESIGN_DRAWING,
+            'design_revision_id' => self::NOTE_DESIGN_REVISION,
+            'design_revision_business_version' => 4,
+            'design_file_version_id' => '64000000-0000-0000-0000-000000000021',
+            'file_version_id' => '59000000-0000-0000-0000-000000000021',
+            'status' => 'approved-for-field',
+            'business_version' => 2,
+            'drawing_number' => 'S-121',
+            'submitted_at' => now(),
+        ]);
+
+        $user = User::factory()->create();
+        $this->users[self::RESIDENT_ENGINEER] = $user;
+        CustomerAccount::query()->create([
+            'id' => self::RESIDENT_ENGINEER,
+            'company_id' => self::CONSULTANT_COMPANY,
+            'label' => 'synthetic-resident-engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::RESIDENT_ENGINEER, 'user_id' => $user->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => (string) str()->uuid(),
+            'customer_account_id' => self::RESIDENT_ENGINEER,
+            'company_id' => self::CONSULTANT_COMPANY,
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['contract.read', 'site.drawing.note.manage'],
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::RESIDENT_ENGINEER,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
     }
 
     private function setUpContractReaders(): void

@@ -1056,6 +1056,137 @@ export function downloadDesignDrawingRevisionEvidence(
   revisionId: string,
 ): Promise<PrivateTenderDownloadResult>;
 
+export type DesignSiteNoteCategory = "coordination" | "tolerance" | "sequence" | "safety" | "missing-information" | "other";
+
+export type DesignSiteNote = {
+  noteId: string;
+  revisionId: string;
+  category: DesignSiteNoteCategory;
+  title: string;
+  body: string;
+  anchor: { x: number; y: number; z: number } | null;
+  status: "active" | "withdrawn";
+  createdByCustomerAccountId: string;
+  createdAt: string;
+  withdrawnAt: string | null;
+  withdrawReason: string | null;
+  recordVersion: number;
+};
+
+type DesignSiteNoteFailure = "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable";
+
+export type DesignSiteNotesResult =
+  | { status: "ok"; canManage: boolean; notes: DesignSiteNote[] }
+  | { status: DesignSiteNoteFailure };
+
+export type DesignSiteNoteCommandResult =
+  | { status: "created" | "replayed" | "withdrawn"; note: DesignSiteNote }
+  | { status: DesignSiteNoteFailure };
+
+type DesignSiteNoteTarget = { projectId: string; drawingId: string; revisionId: string };
+
+export function loadDesignRevisionSiteNotes(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestDesignSiteNotes: (accessToken: string, projectId: string, drawingId: string, revisionId: string) => Promise<Response>;
+  },
+  projectId: string,
+  drawingId: string,
+  revisionId: string,
+): Promise<DesignSiteNotesResult>;
+
+export function addDesignRevisionSiteNote(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestAddDesignSiteNote: (
+      accessToken: string,
+      projectId: string,
+      drawingId: string,
+      revisionId: string,
+      body: Record<string, unknown>,
+    ) => Promise<Response>;
+  },
+  input: DesignSiteNoteTarget & {
+    commandId: string;
+    category: DesignSiteNoteCategory;
+    title: string;
+    body: string;
+    anchor?: { x: number; y: number; z: number } | null;
+  },
+): Promise<DesignSiteNoteCommandResult>;
+
+export function withdrawDesignRevisionSiteNote(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestWithdrawDesignSiteNote: (
+      accessToken: string,
+      projectId: string,
+      drawingId: string,
+      revisionId: string,
+      noteId: string,
+      body: Record<string, unknown>,
+    ) => Promise<Response>;
+  },
+  input: DesignSiteNoteTarget & { noteId: string; reason: string },
+): Promise<DesignSiteNoteCommandResult>;
+
+export function loadFieldDrawingSiteNotes(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestFieldDrawingSiteNotes: (accessToken: string, contractId: string, shopDrawingId: string) => Promise<Response>;
+  },
+  contractId: string,
+  shopDrawingId: string,
+): Promise<DesignSiteNotesResult>;
+
+export function addFieldDrawingSiteNote(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestAddFieldDrawingSiteNote: (
+      accessToken: string,
+      contractId: string,
+      shopDrawingId: string,
+      body: Record<string, unknown>,
+    ) => Promise<Response>;
+  },
+  input: { contractId: string; shopDrawingId: string; commandId: string; category: DesignSiteNoteCategory; title: string; body: string },
+): Promise<DesignSiteNoteCommandResult>;
+
+export function withdrawFieldDrawingSiteNote(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestWithdrawFieldDrawingSiteNote: (
+      accessToken: string,
+      contractId: string,
+      shopDrawingId: string,
+      noteId: string,
+      body: Record<string, unknown>,
+    ) => Promise<Response>;
+  },
+  input: { contractId: string; shopDrawingId: string; noteId: string; reason: string },
+): Promise<DesignSiteNoteCommandResult>;
+
+export type DesignRevisionViewerResult =
+  | { status: "not-configured" | "unsupported" | "preparing" | "failed" | "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+  | { status: "ready"; viewer: { documentUrn: string; accessToken: string; expiresIn: number; region: "US" | "EMEA" } };
+
+export function openDesignDrawingRevisionViewer(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestDesignDrawingRevisionViewer: (
+      accessToken: string,
+      projectId: string,
+      drawingId: string,
+      revisionId: string,
+      retry: boolean,
+    ) => Promise<Response>;
+  },
+  projectId: string,
+  drawingId: string,
+  revisionId: string,
+  retry?: boolean,
+): Promise<DesignRevisionViewerResult>;
+
 export function downloadAssignedDesignTransmittalFile(
   sessionHandle: string | null | undefined,
   dependencies: TenderCommandSessionDependencies & {
@@ -2077,6 +2208,8 @@ export type ProjectDesignDrawingRevision = {
   supersededBy: { revisionId: string; revisionCode: string } | null;
   status: "awaiting_evidence" | "draft" | "submitted" | "pending-ceo-approval" | "approved" | "rejected" | "frozen";
   fileVersionId: string | null;
+  /** Present and true only when the Autodesk viewer is configured and the original is a supported CAD file. */
+  viewerAvailable?: true;
   evidenceUploaderActorId: string | null;
   evidenceUploadedAt: string | null;
   submissionId: string | null;

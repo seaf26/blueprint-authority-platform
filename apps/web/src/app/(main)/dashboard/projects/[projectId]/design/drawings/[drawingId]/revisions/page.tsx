@@ -13,6 +13,7 @@ import { permittedProjectDetails, projectDesignDrawingRevisions, SESSION_COOKIE 
 
 import { DecisionControls } from "./decision-controls";
 import { DesignRevisionEvidencePreview } from "./evidence-preview";
+import { DesignRevisionSiteTools } from "./revision-site-tools";
 import { DesignRevisionComparison } from "./revision-comparison";
 import { EvidenceUploadForm } from "./evidence-upload-form";
 import { RevisionReservationForm } from "./revision-reservation-form";
@@ -258,6 +259,18 @@ function RevisionListContent({
                         revisionStatusLabel={statusLabel}
                         locale={locale}
                         copy={copy}
+                      />
+                    ) : null}
+                    {revision.fileVersionId ? (
+                      <DesignRevisionSiteTools
+                        projectId={result.projectId}
+                        drawingId={result.drawingId}
+                        revisionId={revision.revisionId}
+                        revisionCode={revision.revisionCode}
+                        locale={locale}
+                        viewerAvailable={revision.viewerAvailable === true}
+                        viewerCopy={copy.viewer}
+                        notesCopy={copy.siteNotes}
                       />
                     ) : null}
                   </div>

@@ -2370,6 +2370,230 @@ export async function downloadDesignDrawingRevisionEvidence(
   return { status: "ready", response: result.response };
 }
 
+// Spec 300: asks the Design API to open one exact revision in the Autodesk viewer. Only the UUID tuple is
+// forwarded; the viewer token in a ready response is passed to the browser once and never stored here.
+export async function openDesignDrawingRevisionViewer(
+  sessionHandle,
+  dependencies,
+  projectId,
+  drawingId,
+  revisionId,
+  retry = false,
+) {
+  if (![projectId, drawingId, revisionId].every((id) => UUID_PATTERN.test(id ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDesignDrawingRevisionViewer(token, projectId, drawingId, revisionId, retry === true),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status !== 200) return { status: "unavailable" };
+
+  let body;
+  try {
+    body = await result.response.json();
+  } catch {
+    return { status: "unavailable" };
+  }
+  const data = body?.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { status: "unavailable" };
+  if (!["not-configured", "unsupported", "preparing", "failed", "ready"].includes(data.status)) {
+    return { status: "unavailable" };
+  }
+  if (data.status !== "ready") return { status: data.status };
+
+  const viewer = data.viewer;
+  if (
+    !viewer ||
+    typeof viewer !== "object" ||
+    typeof viewer.document_urn !== "string" ||
+    viewer.document_urn.length === 0 ||
+    typeof viewer.access_token !== "string" ||
+    viewer.access_token.length === 0 ||
+    !Number.isSafeInteger(viewer.expires_in) ||
+    viewer.expires_in < 1 ||
+    !["US", "EMEA"].includes(viewer.region)
+  ) {
+    return { status: "unavailable" };
+  }
+  return {
+    status: "ready",
+    viewer: {
+      documentUrn: viewer.document_urn,
+      accessToken: viewer.access_token,
+      expiresIn: viewer.expires_in,
+      region: viewer.region,
+    },
+  };
+}
+
+// Spec 300 phase 2: site-attention notes pinned to one exact Design revision.
+const SITE_NOTE_CATEGORIES = ["coordination", "tolerance", "sequence", "safety", "missing-information", "other"];
+
+function parseDesignSiteNote(item) {
+  if (
+    !item ||
+    typeof item !== "object" ||
+    typeof item.note_id !== "string" || !UUID_PATTERN.test(item.note_id) ||
+    typeof item.revision_id !== "string" || !UUID_PATTERN.test(item.revision_id) ||
+    !SITE_NOTE_CATEGORIES.includes(item.category) ||
+    typeof item.title !== "string" || item.title.length === 0 ||
+    typeof item.body !== "string" || item.body.length === 0 ||
+    !["active", "withdrawn"].includes(item.status) ||
+    typeof item.created_by_customer_account_id !== "string" || !UUID_PATTERN.test(item.created_by_customer_account_id) ||
+    typeof item.created_at !== "string" || !Number.isFinite(Date.parse(item.created_at)) ||
+    !(item.withdrawn_at === null || (typeof item.withdrawn_at === "string" && Number.isFinite(Date.parse(item.withdrawn_at)))) ||
+    !(item.withdraw_reason === null || typeof item.withdraw_reason === "string") ||
+    (item.status === "withdrawn") !== (item.withdrawn_at !== null) ||
+    !Number.isSafeInteger(item.record_version) || item.record_version < 1
+  ) {
+    return null;
+  }
+  const anchor = item.anchor;
+  if (
+    anchor !== null &&
+    !(anchor && typeof anchor === "object" && ["x", "y", "z"].every((axis) => Number.isFinite(anchor[axis])))
+  ) {
+    return null;
+  }
+  return {
+    noteId: item.note_id,
+    revisionId: item.revision_id,
+    category: item.category,
+    title: item.title,
+    body: item.body,
+    anchor: anchor === null ? null : { x: anchor.x, y: anchor.y, z: anchor.z },
+    status: item.status,
+    createdByCustomerAccountId: item.created_by_customer_account_id,
+    createdAt: item.created_at,
+    withdrawnAt: item.withdrawn_at,
+    withdrawReason: item.withdraw_reason,
+    recordVersion: item.record_version,
+  };
+}
+
+async function siteNoteResponseStatus(response) {
+  if (response.status === 401) return "unauthenticated";
+  if (response.status === 403) return "denied";
+  if (response.status === 404) return "inaccessible";
+  if (response.status === 409) return "conflict";
+  if (response.status === 422) return "invalid";
+  return response.ok ? null : "unavailable";
+}
+
+async function readSiteNoteJson(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function loadDesignRevisionSiteNotes(sessionHandle, dependencies, projectId, drawingId, revisionId) {
+  if (![projectId, drawingId, revisionId].every((id) => UUID_PATTERN.test(id ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDesignSiteNotes(token, projectId, drawingId, revisionId),
+  );
+  if (result.status !== "response") return result;
+  const failure = await siteNoteResponseStatus(result.response);
+  if (failure) return { status: failure };
+
+  const body = await readSiteNoteJson(result.response);
+  const data = body?.data;
+  if (!data || typeof data.can_manage !== "boolean" || !Array.isArray(data.notes)) return { status: "unavailable" };
+  const notes = data.notes.map(parseDesignSiteNote);
+  if (notes.some((note) => note === null || note.revisionId !== revisionId)) return { status: "unavailable" };
+  return { status: "ok", canManage: data.can_manage, notes };
+}
+
+async function siteNoteCommandResult(result, revisionId, successStatuses) {
+  if (result.status !== "response") return result;
+  const failure = await siteNoteResponseStatus(result.response);
+  if (failure) return { status: failure };
+
+  const body = await readSiteNoteJson(result.response);
+  const note = parseDesignSiteNote(body?.data?.note);
+  if (!note || (revisionId !== null && note.revisionId !== revisionId)) return { status: "unavailable" };
+  return { status: successStatuses[result.response.status] ?? "unavailable", note };
+}
+
+// The same notes seen from a contract's current field drawing (Resident Engineer and site readers).
+// The note belongs to the Design revision behind that drawing, which this caller does not name.
+export async function loadFieldDrawingSiteNotes(sessionHandle, dependencies, contractId, shopDrawingId) {
+  if (![contractId, shopDrawingId].every((id) => UUID_PATTERN.test(id ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestFieldDrawingSiteNotes(token, contractId, shopDrawingId),
+  );
+  if (result.status !== "response") return result;
+  const failure = await siteNoteResponseStatus(result.response);
+  if (failure) return { status: failure };
+
+  const body = await readSiteNoteJson(result.response);
+  const data = body?.data;
+  if (!data || typeof data.can_manage !== "boolean" || !Array.isArray(data.notes)) return { status: "unavailable" };
+  const notes = data.notes.map(parseDesignSiteNote);
+  if (notes.some((note) => note === null) || new Set(notes.map((note) => note.revisionId)).size > 1) {
+    return { status: "unavailable" };
+  }
+  return { status: "ok", canManage: data.can_manage, notes };
+}
+
+export async function addFieldDrawingSiteNote(sessionHandle, dependencies, input) {
+  const { contractId, shopDrawingId } = input;
+  if (![contractId, shopDrawingId, input.commandId].every((id) => UUID_PATTERN.test(id ?? ""))) {
+    return { status: "invalid" };
+  }
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestAddFieldDrawingSiteNote(token, contractId, shopDrawingId, {
+      command_id: input.commandId,
+      category: input.category,
+      title: input.title,
+      body: input.body,
+    }),
+  );
+  return siteNoteCommandResult(result, null, { 201: "created", 200: "replayed" });
+}
+
+export async function withdrawFieldDrawingSiteNote(sessionHandle, dependencies, input) {
+  const { contractId, shopDrawingId, noteId } = input;
+  if (![contractId, shopDrawingId, noteId].every((id) => UUID_PATTERN.test(id ?? ""))) {
+    return { status: "invalid" };
+  }
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestWithdrawFieldDrawingSiteNote(token, contractId, shopDrawingId, noteId, { reason: input.reason }),
+  );
+  return siteNoteCommandResult(result, null, { 200: "withdrawn" });
+}
+
+export async function addDesignRevisionSiteNote(sessionHandle, dependencies, input) {
+  const { projectId, drawingId, revisionId } = input;
+  if (![projectId, drawingId, revisionId, input.commandId].every((id) => UUID_PATTERN.test(id ?? ""))) {
+    return { status: "invalid" };
+  }
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestAddDesignSiteNote(token, projectId, drawingId, revisionId, {
+      command_id: input.commandId,
+      category: input.category,
+      title: input.title,
+      body: input.body,
+      anchor: input.anchor ?? null,
+    }),
+  );
+  return siteNoteCommandResult(result, revisionId, { 201: "created", 200: "replayed" });
+}
+
+export async function withdrawDesignRevisionSiteNote(sessionHandle, dependencies, input) {
+  const { projectId, drawingId, revisionId, noteId } = input;
+  if (![projectId, drawingId, revisionId, noteId].every((id) => UUID_PATTERN.test(id ?? ""))) {
+    return { status: "invalid" };
+  }
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestWithdrawDesignSiteNote(token, projectId, drawingId, revisionId, noteId, { reason: input.reason }),
+  );
+  return siteNoteCommandResult(result, revisionId, { 200: "withdrawn" });
+}
+
 export async function downloadAssignedDesignTransmittalFile(
   sessionHandle,
   dependencies,
@@ -3185,6 +3409,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
       !Number.isSafeInteger(data.package_version) ||
       !Number.isSafeInteger(data.package_record_version) ||
       !Number.isSafeInteger(data.configuration_version) ||
+      !(data.technical_pass_mark_percentage === undefined || data.technical_pass_mark_percentage === null || (typeof data.technical_pass_mark_percentage === "number" && data.technical_pass_mark_percentage >= 0 && data.technical_pass_mark_percentage <= 100)) ||
       !(data.alternative_minimum_assessments === undefined || data.alternative_minimum_assessments === null || (Number.isSafeInteger(data.alternative_minimum_assessments) && data.alternative_minimum_assessments > 0)) ||
       !(data.alternative_decision_authority_account_id === undefined || data.alternative_decision_authority_account_id === null || UUID_PATTERN.test(data.alternative_decision_authority_account_id)) ||
       !Array.isArray(data.criteria) ||
@@ -3243,6 +3468,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
         configurationVersion: data.configuration_version,
         alternativeMinimumAssessments: data.alternative_minimum_assessments ?? null,
         alternativeDecisionAuthorityAccountId: data.alternative_decision_authority_account_id ?? null,
+        technicalPassMarkPercentage: data.technical_pass_mark_percentage ?? null,
         criteria,
         bids,
       },
@@ -3409,7 +3635,6 @@ export async function loadTenderEvaluationConfigurationWorkspace(sessionHandle, 
     const publishedAddenda = data.published_addenda.map((item) => ({ number: item.number, businessVersion: item.business_version }));
     const validCandidates = (items) => items.every((item) =>
       UUID_PATTERN.test(item.accountId ?? "") && typeof item.label === "string" && item.label.trim() !== "" &&
-      !(data.technical_pass_mark_percentage === undefined || data.technical_pass_mark_percentage === null || (typeof data.technical_pass_mark_percentage === "number" && data.technical_pass_mark_percentage >= 0 && data.technical_pass_mark_percentage <= 100)) ||
       typeof item.roleReference === "string" && item.roleReference !== "",
     ) && new Set(items.map((item) => item.accountId)).size === items.length;
     if (!validCandidates(committeeCandidates) || !validCandidates(approvalCandidates) ||
@@ -3470,7 +3695,6 @@ export async function loadTenderCommitteeClarificationHistory(sessionHandle, dep
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
-        technicalPassMarkPercentage: data.technical_pass_mark_percentage ?? null,
   try {
     const data = (await result.response.json())?.data;
     if (!Array.isArray(data)) return { status: "unavailable" };
@@ -5451,6 +5675,7 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       typeof item.can_raise_comment !== "boolean" ||
       (item.can_approve_ceo !== undefined && typeof item.can_approve_ceo !== "boolean") ||
       (item.can_reject_ceo !== undefined && typeof item.can_reject_ceo !== "boolean") ||
+      (item.viewer_available !== undefined && typeof item.viewer_available !== "boolean") ||
       (item.status === "submitted" && item.submission_id === null) ||
       (item.evidence_uploader_actor_id === null) !== (item.evidence_uploaded_at === null) ||
       (item.status === "awaiting_evidence" &&
@@ -5492,6 +5717,7 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       supersededBy: item.superseded_by === null ? null : { revisionId: item.superseded_by.revision_id, revisionCode: item.superseded_by.revision_code },
       status: item.status,
       fileVersionId: item.file_version_id,
+      ...(item.viewer_available === true ? { viewerAvailable: true } : {}),
       evidenceUploaderActorId: item.evidence_uploader_actor_id,
       evidenceUploadedAt: item.evidence_uploaded_at,
       submissionId: item.submission_id,
@@ -12825,6 +13051,11 @@ export async function signContractSiteHandover(sessionHandle, dependencies, inpu
   try {
     const data = (await result.response.json())?.data;
     const allowedRoles = ["owner-project-manager", "contractor-site-manager", "execution-resident-engineer"];
+    // The API sends the reference with snake_case keys; older fixtures use camelCase. Accept both.
+    const ref = data?.ref ?? {};
+    const refType = ref.recordType ?? ref.record_type;
+    const refId = ref.recordId ?? ref.record_id;
+    const refVersion = ref.businessVersion ?? ref.business_version;
     if (
       !data ||
       !UUID_PATTERN.test(data.result_id ?? "") ||
@@ -13051,11 +13282,6 @@ function parseContractCompletionWorkspace(body, contractId) {
   const data = body?.data;
   const meta = body?.meta;
   const capabilityNames = ["can_configure", "can_issue_certificate", "can_countersign", "can_report_defect", "can_record_correction", "can_decide_closure"];
-    // The API sends the reference with snake_case keys; older fixtures use camelCase. Accept both.
-    const ref = data?.ref ?? {};
-    const refType = ref.recordType ?? ref.record_type;
-    const refId = ref.recordId ?? ref.record_id;
-    const refVersion = ref.businessVersion ?? ref.business_version;
   if (!data || typeof data !== "object" || data.contract_id !== contractId ||
     !UUID_PATTERN.test(data.project_id ?? "") || !data.versions || typeof data.versions !== "object" ||
     !Number.isSafeInteger(data.versions.contract_business_version) || data.versions.contract_business_version < 1 ||

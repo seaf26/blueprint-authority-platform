@@ -20,6 +20,9 @@ interface AutodeskViewerGateway
      */
     public function uploadObject(string $objectKey, mixed $stream): string;
 
+    /** Data region the viewer must stream from; it has to match where the file was stored. */
+    public function viewerRegion(): string;
+
     /** @throws AutodeskViewerException */
     public function startTranslation(string $urn): void;
 

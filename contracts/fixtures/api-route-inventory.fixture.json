@@ -73,6 +73,21 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes",
+      "name": "site.field-documents.site-notes.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes",
+      "name": "site.field-documents.site-notes.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes/{noteId}/commands/withdraw",
+      "name": "site.field-documents.site-notes.withdraw"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}",
       "name": "payments.ipc-evidence.download"
     },
@@ -485,6 +500,26 @@
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/evidence",
       "name": "design.drawing-revisions.evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/viewer",
+      "name": "design.drawing-revisions.viewer"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes",
+      "name": "design.drawing-revisions.site-notes.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes",
+      "name": "design.drawing-revisions.site-notes.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes/{noteId}/commands/withdraw",
+      "name": "design.drawing-revisions.site-notes.withdraw"
     },
     {
       "method": "GET",

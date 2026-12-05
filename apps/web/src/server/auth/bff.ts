@@ -36,6 +36,9 @@ import {
   downloadDesignDrawingRevisionEvidence as downloadDesignDrawingRevisionEvidenceResult,
   openDesignDrawingRevisionViewer as openDesignDrawingRevisionViewerResult,
   addDesignRevisionSiteNote as addDesignRevisionSiteNoteResult,
+  addFieldDrawingSiteNote as addFieldDrawingSiteNoteResult,
+  loadFieldDrawingSiteNotes as loadFieldDrawingSiteNotesResult,
+  withdrawFieldDrawingSiteNote as withdrawFieldDrawingSiteNoteResult,
   loadDesignRevisionSiteNotes as loadDesignRevisionSiteNotesResult,
   withdrawDesignRevisionSiteNote as withdrawDesignRevisionSiteNoteResult,
   downloadDesignConceptFile as downloadDesignConceptFileResult,
@@ -1650,10 +1653,10 @@ export async function configureTenderEvaluation(handle: string, input: {
           committeeAccountIds: command.committeeAccountIds, approvalAccountIds: command.approvalAccountIds,
           alternativeMinimumAssessments: command.alternativeMinimumAssessments ?? null,
           alternativeDecisionAuthorityAccountId: command.alternativeDecisionAuthorityAccountId ?? null,
+          technicalPassMarkPercentage: command.technicalPassMarkPercentage ?? null,
         }),
       }),
   }, input);
-          technicalPassMarkPercentage: command.technicalPassMarkPercentage ?? null,
 }
 
 export async function amendTenderEvaluationCriteria(handle: string, input: {
@@ -2282,6 +2285,67 @@ export async function withdrawDesignRevisionSiteNote(
       ...designSiteNoteSession,
       requestWithdrawDesignSiteNote: async (accessToken, project, drawing, revision, noteId, body) =>
         fetch(designSiteNotesUrl(project, drawing, revision, `/${encodeURIComponent(noteId)}/commands/withdraw`), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+    },
+    input,
+  );
+}
+
+function fieldDrawingSiteNotesUrl(contract: string, shopDrawing: string, suffix = ""): URL {
+  return new URL(
+    `/api/v1/contracts/${encodeURIComponent(contract)}/field-documents/${encodeURIComponent(shopDrawing)}/site-notes${suffix}`,
+    required("IDENTITY_API_BASE_URL"),
+  );
+}
+
+export async function loadFieldDrawingSiteNotes(handle: string, contractId: string, shopDrawingId: string) {
+  return loadFieldDrawingSiteNotesResult(
+    handle,
+    {
+      ...designSiteNoteSession,
+      requestFieldDrawingSiteNotes: async (accessToken, contract, shopDrawing) =>
+        fetch(fieldDrawingSiteNotesUrl(contract, shopDrawing), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    contractId,
+    shopDrawingId,
+  );
+}
+
+export async function addFieldDrawingSiteNote(handle: string, input: Parameters<typeof addFieldDrawingSiteNoteResult>[2]) {
+  return addFieldDrawingSiteNoteResult(
+    handle,
+    {
+      ...designSiteNoteSession,
+      requestAddFieldDrawingSiteNote: async (accessToken, contract, shopDrawing, body) =>
+        fetch(fieldDrawingSiteNotesUrl(contract, shopDrawing), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+    },
+    input,
+  );
+}
+
+export async function withdrawFieldDrawingSiteNote(handle: string, input: Parameters<typeof withdrawFieldDrawingSiteNoteResult>[2]) {
+  return withdrawFieldDrawingSiteNoteResult(
+    handle,
+    {
+      ...designSiteNoteSession,
+      requestWithdrawFieldDrawingSiteNote: async (accessToken, contract, shopDrawing, noteId, body) =>
+        fetch(fieldDrawingSiteNotesUrl(contract, shopDrawing, `/${encodeURIComponent(noteId)}/commands/withdraw`), {
           method: "POST",
           cache: "no-store",
           redirect: "error",

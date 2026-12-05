@@ -605,6 +605,304 @@ paths:
           $ref: '#/components/responses/NotFoundOrInaccessible'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/viewer:
+    get:
+      operationId: openDesignDrawingRevisionViewer
+      summary: Open one permitted CAD drawing revision in the Autodesk viewer (spec 300).
+      description: Applies the same current-account, project access, discipline visibility and exact FileVersion checks as the revision evidence stream. When the Autodesk provider is not configured it returns status not-configured and sends nothing to Autodesk. The first request for an immutable FileVersion and checksum queues a one-time conversion and returns preparing; later requests reuse it. When ready it returns the viewer document identifier and a short-lived read-only token issued for this request only; the token is never stored. A failed conversion is retried only when retry=1 is passed. The response never contains a storage path, object version, checksum or credential, and caching is disabled.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - $ref: '#/components/parameters/RevisionId'
+      - name: retry
+        in: query
+        required: false
+        description: Pass 1 to retry a failed conversion once; any other value is ignored.
+        schema: { type: string, enum: ['1'] }
+      responses:
+        '200':
+          description: Current viewer state for the exact revision.
+          headers:
+            Cache-Control:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    properties:
+                      status: { type: string, enum: [not-configured, unsupported, preparing, failed, ready] }
+                      viewer:
+                        type: object
+                        description: Present only when status is ready.
+                        required: [document_urn, access_token, expires_in, region]
+                        properties:
+                          document_urn: { type: string, minLength: 1 }
+                          access_token: { type: string, minLength: 1 }
+                          expires_in: { type: integer, minimum: 1 }
+                          region: { type: string, enum: [US, EMEA] }
+                        additionalProperties: false
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    required: [correlation_id, data_as_of]
+                    properties:
+                      correlation_id: { type: string, format: uuid }
+                      data_as_of: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes:
+    get:
+      operationId: listDesignRevisionSiteNotes
+      summary: List the site-attention notes pinned to one permitted Design revision (spec 300).
+      description: Visible to everyone who can read the drawing's discipline. Includes withdrawn notes so history stays visible. can_manage tells the caller whether they may add or withdraw notes. Notes are information only; no workflow is gated on them.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: Notes for the exact revision, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [can_manage, notes]
+                    properties:
+                      can_manage: { type: boolean }
+                      notes:
+                        type: array
+                        items: { $ref: '#/components/schemas/DesignSiteNote' }
+                    additionalProperties: false
+                  meta: { $ref: '#/components/schemas/DesignSiteNoteMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+    post:
+      operationId: addDesignRevisionSiteNote
+      summary: Pin a new site-attention note to one exact Design revision (spec 300).
+      description: Requires the design discipline engineer authority for the drawing's discipline (current grant and Design appointment). The caller supplies a command identifier; an exact retry returns the same note with 200, and the same identifier with different content returns 409. The Resident Engineer is not yet included because that role is contract-scoped.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - $ref: '#/components/parameters/RevisionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command_id, category, title, body]
+              properties:
+                command_id: { type: string, format: uuid }
+                category: { type: string, enum: [coordination, tolerance, sequence, safety, missing-information, other] }
+                title: { type: string, minLength: 1, maxLength: 120 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+                anchor:
+                  oneOf:
+                  - type: 'null'
+                  - { $ref: '#/components/schemas/DesignSiteNoteAnchor' }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exact replay of an earlier identical command.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignSiteNoteEnvelope' }
+        '201':
+          description: Note created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignSiteNoteEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes/{noteId}/commands/withdraw:
+    post:
+      operationId: withdrawDesignRevisionSiteNote
+      summary: Withdraw one site-attention note with a reason (spec 300).
+      description: Same authority as adding a note. The note stays listed as withdrawn with its reason; it is never edited or deleted. Withdrawing an already withdrawn note returns it unchanged with 200.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - $ref: '#/components/parameters/RevisionId'
+      - name: noteId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Note withdrawn, or already withdrawn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignSiteNoteEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes:
+    get:
+      operationId: listFieldDrawingSiteNotes
+      summary: List the site-attention notes on the Design revision behind one current field drawing (spec 300).
+      description: >-
+        Same read access as the field drawing itself: current scoped contract.read,
+        an Active Contract with Site Available, and the exact Shop drawing in the
+        current field register. Includes withdrawn notes so history stays visible.
+        can_manage is true only for a Resident Engineer with the contract-scoped
+        site.drawing.note.manage grant and current Execution appointment. Notes are
+        information only; no workflow is gated on them.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: shopDrawingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Notes for the design revision, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [can_manage, notes]
+                    properties:
+                      can_manage: { type: boolean }
+                      notes:
+                        type: array
+                        items: { $ref: '#/components/schemas/FieldDrawingSiteNote' }
+                    additionalProperties: false
+                  meta: { $ref: '#/components/schemas/FieldDrawingSiteNoteMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+    post:
+      operationId: addFieldDrawingSiteNote
+      summary: Add an unpinned site-attention note as the Resident Engineer (spec 300).
+      description: >-
+        Requires the Resident Engineer's contract-scoped site.drawing.note.manage
+        grant and current Execution appointment. The note is stored on the Design
+        revision behind the field drawing and is not pinned; pins are placed from
+        the Design workspace. An exact retry of the same command identifier returns
+        the same note with 200; the same identifier with different content returns 409.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: shopDrawingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command_id, category, title, body]
+              properties:
+                command_id: { type: string, format: uuid }
+                category: { type: string, enum: [coordination, tolerance, sequence, safety, missing-information, other] }
+                title: { type: string, minLength: 1, maxLength: 120 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exact replay of an earlier identical command.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDrawingSiteNoteEnvelope' }
+        '201':
+          description: Note created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDrawingSiteNoteEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes/{noteId}/commands/withdraw:
+    post:
+      operationId: withdrawFieldDrawingSiteNote
+      summary: Withdraw a site-attention note as the Resident Engineer (spec 300).
+      description: >-
+        Same authority as adding a note. The note stays listed as withdrawn with its
+        reason; it is never edited or deleted. Withdrawing a note that is already
+        withdrawn returns it unchanged with 200.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: shopDrawingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: noteId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Note withdrawn, or already withdrawn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDrawingSiteNoteEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence:
     post:
       operationId: attachExactDesignRevisionEvidence
@@ -2582,6 +2880,97 @@ components:
         command_id: { type: string, format: uuid }
         file_version_id: { type: string, format: uuid }
       additionalProperties: false
+    DesignSiteNoteAnchor:
+      type: object
+      description: A point in the drawing's model coordinates where the note is pinned.
+      required: [x, y, z]
+      properties:
+        x: { type: number }
+        y: { type: number }
+        z: { type: number }
+      additionalProperties: false
+    DesignSiteNoteMeta:
+      type: object
+      required: [correlation_id, data_as_of]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+    DesignSiteNote:
+      type: object
+      required: [note_id, revision_id, category, title, body, anchor, status, created_by_customer_account_id, created_at, withdrawn_at, withdraw_reason, record_version]
+      properties:
+        note_id: { type: string, format: uuid }
+        revision_id: { type: string, format: uuid }
+        category: { type: string, enum: [coordination, tolerance, sequence, safety, missing-information, other] }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        anchor:
+          oneOf:
+          - type: 'null'
+          - { $ref: '#/components/schemas/DesignSiteNoteAnchor' }
+        status: { type: string, enum: [active, withdrawn] }
+        created_by_customer_account_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        withdrawn_at: { type: [string, 'null'], format: date-time }
+        withdraw_reason: { type: [string, 'null'], maxLength: 500 }
+        record_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DesignSiteNoteEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [note]
+          properties:
+            note: { $ref: '#/components/schemas/DesignSiteNote' }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/DesignSiteNoteMeta' }
+    FieldDrawingSiteNote:
+      type: object
+      description: A site-attention note on the Design revision behind a current field drawing (spec 300).
+      required: [note_id, revision_id, category, title, body, anchor, status, created_by_customer_account_id, created_at, withdrawn_at, withdraw_reason, record_version]
+      properties:
+        note_id: { type: string, format: uuid }
+        revision_id: { type: string, format: uuid }
+        category: { type: string, enum: [coordination, tolerance, sequence, safety, missing-information, other] }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        anchor:
+          description: Model coordinates of the pin set on the Design drawing, or null when the note is not pinned.
+          oneOf:
+          - { type: 'null' }
+          - type: object
+            required: [x, y, z]
+            properties:
+              x: { type: number }
+              y: { type: number }
+              z: { type: number }
+            additionalProperties: false
+        status: { type: string, enum: [active, withdrawn] }
+        created_by_customer_account_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        withdrawn_at: { type: [string, 'null'], format: date-time }
+        withdraw_reason: { type: [string, 'null'], maxLength: 500 }
+        record_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    FieldDrawingSiteNoteMeta:
+      type: object
+      required: [correlation_id, data_as_of]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+    FieldDrawingSiteNoteEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [note]
+          properties:
+            note: { $ref: '#/components/schemas/FieldDrawingSiteNote' }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/FieldDrawingSiteNoteMeta' }
     DesignRevisionEnvelope:
       type: object
       required: [data, meta]
@@ -2671,6 +3060,9 @@ components:
                   can_approve_ceo: { type: boolean }
                   can_reject_ceo: { type: boolean }
                   file_version_id: { type: [string, 'null'], format: uuid }
+                  viewer_available:
+                    type: boolean
+                    description: True only when the Autodesk viewer is configured and the attached original is a CAD drawing the viewer supports (spec 300).
                   evidence_uploader_actor_id: { type: [string, 'null'], format: uuid }
                   evidence_uploaded_at: { type: [string, 'null'], format: date-time }
                   record_version: { type: integer, minimum: 1 }

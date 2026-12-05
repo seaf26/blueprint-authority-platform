@@ -44,6 +44,7 @@ use App\Modules\Design\Http\Controllers\DesignConceptHistoryController;
 use App\Modules\Design\Http\Controllers\DesignConsultantAppointmentsController;
 use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
 use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
+use App\Modules\Design\Http\Controllers\DesignSiteNoteController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReceiptInboxController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReviewQueueController;
@@ -55,12 +56,13 @@ use App\Modules\Design\Http\Controllers\FreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\IssueDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\ListDesignCeoDecisionQueueController;
 use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
-use App\Modules\Design\Http\Controllers\ListDesignDisciplineLeadCandidatesController;
 use App\Modules\Design\Http\Controllers\ListDesignDependencyResponsiblesController;
+use App\Modules\Design\Http\Controllers\ListDesignDisciplineLeadCandidatesController;
 use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
 use App\Modules\Design\Http\Controllers\ListEligibleDesignReviewersController;
 use App\Modules\Design\Http\Controllers\ListProjectDesignCommentsController;
 use App\Modules\Design\Http\Controllers\ListProjectDesignDrawingsController;
+use App\Modules\Design\Http\Controllers\OpenDesignDrawingRevisionViewerController;
 use App\Modules\Design\Http\Controllers\RaiseDesignCommentController;
 use App\Modules\Design\Http\Controllers\ReadDesignProjectConceptGateController;
 use App\Modules\Design\Http\Controllers\ReadDesignProjectDrawingPrefixController;
@@ -125,9 +127,9 @@ use App\Modules\Payments\Http\Controllers\ReadContractorIpcClaimHistoryControlle
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimDraftsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcMoneyPreviewController;
+use App\Modules\Payments\Http\Controllers\ReadIpcPaymentDueDateController;
 use App\Modules\Payments\Http\Controllers\ReadIpcPaymentPositionController;
 use App\Modules\Payments\Http\Controllers\RecordIpcPaymentInstallmentController;
-use App\Modules\Payments\Http\Controllers\ReadIpcPaymentDueDateController;
 use App\Modules\Payments\Http\Controllers\RecordIpcQuantityDisputeController;
 use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeController;
 use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeReReviewController;
@@ -217,6 +219,7 @@ use App\Modules\Site\Http\Controllers\ReviewGradeDSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReviewManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
+use App\Modules\Site\Http\Controllers\SiteFieldDrawingNotesController;
 use App\Modules\Site\Http\Controllers\StreamSiteNotificationsController;
 use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
@@ -490,12 +493,12 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-position', ReadIpcPaymentPositionController::class)
             ->whereUuid('contractId')->whereUuid('ipcVersionId')
             ->name('payments.ipc-payment-position.read');
-        Route::post('ipc-versions/{ipcVersionId}/commands/confirm-receipt', ConfirmIpcPaymentReceiptController::class)
-            ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
-            ->name('payments.ipc-payment-receipt.confirm');
         Route::get('contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date', ReadIpcPaymentDueDateController::class)
             ->whereUuid('contractId')->whereUuid('ipcVersionId')
             ->name('payments.ipc-payment-due-date.read');
+        Route::post('ipc-versions/{ipcVersionId}/commands/confirm-receipt', ConfirmIpcPaymentReceiptController::class)
+            ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-payment-receipt.confirm');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
         Route::get('me/access-grants', ReadCurrentScopedAccessGrantsController::class)
             ->name('identity-access.me.access-grants');
@@ -623,6 +626,19 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')
             ->whereUuid('shopDrawingId')
             ->name('site.field-documents.content');
+        Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/site-notes', [SiteFieldDrawingNotesController::class, 'index'])
+            ->whereUuid('contractId')
+            ->whereUuid('shopDrawingId')
+            ->name('site.field-documents.site-notes.index');
+        Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/site-notes', [SiteFieldDrawingNotesController::class, 'store'])
+            ->whereUuid('contractId')
+            ->whereUuid('shopDrawingId')
+            ->name('site.field-documents.site-notes.store');
+        Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/site-notes/{noteId}/commands/withdraw', [SiteFieldDrawingNotesController::class, 'withdraw'])
+            ->whereUuid('contractId')
+            ->whereUuid('shopDrawingId')
+            ->whereUuid('noteId')
+            ->name('site.field-documents.site-notes.withdraw');
         Route::get('contracts/{contractId}/field-documents/history', ListScopedFieldDocumentHistoryController::class)
             ->whereUuid('contractId')
             ->name('contracts.field-documents.history');
@@ -991,6 +1007,27 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('drawingId')
             ->whereUuid('revisionId')
             ->name('design.drawing-revisions.evidence.download');
+        Route::get('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/viewer', OpenDesignDrawingRevisionViewerController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->name('design.drawing-revisions.viewer');
+        Route::get('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes', [DesignSiteNoteController::class, 'index'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->name('design.drawing-revisions.site-notes.index');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes', [DesignSiteNoteController::class, 'store'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->name('design.drawing-revisions.site-notes.store');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes/{noteId}/commands/withdraw', [DesignSiteNoteController::class, 'withdraw'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->whereUuid('noteId')
+            ->name('design.drawing-revisions.site-notes.withdraw');
         Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions', ReserveDesignDrawingRevisionController::class)
             ->whereUuid('projectId')
             ->whereUuid('drawingId')

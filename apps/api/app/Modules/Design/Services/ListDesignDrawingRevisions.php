@@ -23,6 +23,7 @@ final readonly class ListDesignDrawingRevisions
         private DesignDecisionRepository $decisions,
         private CurrentCustomerAuthority $authority,
         private DesignDecisionService $decisionService,
+        private DesignRevisionViewerEligibility $viewer,
     ) {}
 
     /** @return array{project_id: string, drawing_id: string, can_submit:bool, revisions: list<array<string, mixed>>}|null */
@@ -101,6 +102,7 @@ final readonly class ListDesignDrawingRevisions
                 'superseded_by' => null,
                 'status' => 'awaiting_evidence',
                 'file_version_id' => null,
+                'viewer_available' => false,
                 'evidence_uploader_actor_id' => null,
                 'evidence_uploaded_at' => null,
                 'submission_id' => null,
@@ -135,6 +137,7 @@ final readonly class ListDesignDrawingRevisions
                 'can_approve_ceo' => $canApproveAsCeo && $canCurrentUserDecide,
                 'can_reject_ceo' => $canRejectAsCeo && $canCurrentUserDecide,
                 'file_version_id' => $revision->file_version_id,
+                'viewer_available' => $this->viewer->revisionIsViewable($projectId, $revision),
                 'evidence_uploader_actor_id' => $revision->evidence_uploader_actor_id,
                 'evidence_uploaded_at' => $revision->getRawOriginal('evidence_uploaded_at') === null
                     ? null

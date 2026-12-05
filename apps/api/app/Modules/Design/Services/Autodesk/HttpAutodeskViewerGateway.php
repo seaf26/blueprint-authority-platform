@@ -55,6 +55,11 @@ final class HttpAutodeskViewerGateway implements AutodeskViewerGateway
         return rtrim(strtr(base64_encode($objectId), '+/', '-_'), '=');
     }
 
+    public function viewerRegion(): string
+    {
+        return strtoupper($this->setting('region') ?? 'US') === 'EMEA' ? 'EMEA' : 'US';
+    }
+
     public function startTranslation(string $urn): void
     {
         $token = $this->token(self::SERVER_SCOPE)['access_token'];
@@ -128,7 +133,7 @@ final class HttpAutodeskViewerGateway implements AutodeskViewerGateway
     private function api(string $token): PendingRequest
     {
         return Http::withToken($token)
-            ->withHeaders(['x-ads-region' => $this->setting('region') ?? 'US'])
+            ->withHeaders(['x-ads-region' => $this->viewerRegion()])
             ->acceptJson()
             ->timeout(60);
     }
