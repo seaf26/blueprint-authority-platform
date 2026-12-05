@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# Production settings template only (no values); the filled-in copy stays ignored.
+!deploy/.env.production.example
 *.key
 *.pem
 
