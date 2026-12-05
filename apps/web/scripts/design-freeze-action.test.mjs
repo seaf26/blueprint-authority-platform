@@ -72,7 +72,7 @@ test("a confirmed freeze refreshes the server-owned five-discipline readiness pr
 
   assert.match(
     source,
-    /response\.status === 201 && body\?\.status === "frozen"[\s\S]{0,140}router\.refresh\(\)/,
+    /response\.status === 201 && body\?\.status === "frozen"[\s\S]{0,200}refreshPage\(\)/,
   );
   assert.match(source, /freezeAllowedDisciplines\.includes\(item\.discipline\)/);
   assert.match(source, /setFreezeTarget\(\{/);
@@ -96,4 +96,21 @@ test("unfreeze retries retain their command ID only through ambiguous outcomes",
   assert.equal(nextIntent.commandId, "00000000-0000-4000-8000-000000000101");
   assert.equal(isTerminalUnfreezeResponse(502), false);
   assert.equal(isTerminalUnfreezeResponse(409), true);
+});
+
+test("freeze and reopen buttons leave 'Working…' as soon as the server answers, not when the page refresh ends", async () => {
+  const source = await readFile(componentPath, "utf8");
+
+  // The request has its own busy flag, always cleared when the request settles.
+  assert.match(source, /const \[pending, setPending\] = useState\(false\)/);
+  assert.equal((source.match(/setPending\(true\);\n    try \{/g) ?? []).length, 2);
+  assert.equal((source.match(/\} finally \{\n      setPending\(false\);\n    \}/g) ?? []).length, 2);
+  // The refresh that follows runs in a separate transition that does not drive the buttons.
+  assert.match(source, /const \[, startRefresh\] = useTransition\(\)/);
+  assert.match(source, /startRefresh\(\(\) => router\.refresh\(\)\)/);
+  assert.doesNotMatch(source, /startTransition\(async/);
+  // A confirmed freeze or reopen shows immediately, until the refreshed data replaces it.
+  assert.match(source, /confirmState\(discipline, "frozen"\)/);
+  assert.match(source, /confirmState\(discipline, "open"\)/);
+  assert.match(source, /confirmedStates\.result === result/);
 });

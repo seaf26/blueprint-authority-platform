@@ -62,7 +62,21 @@ export function DisciplineReadiness({
   const router = useRouter();
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const dirtyKey = `design-discipline-unfreeze-${projectId}`;
-  const [pending, startTransition] = useTransition();
+  // "Working…" covers only the freeze/reopen request itself. The page refresh that follows runs in its own
+  // transition, so a slow refresh can no longer leave the buttons stuck after the server has confirmed the change.
+  const [pending, setPending] = useState(false);
+  const [, startRefresh] = useTransition();
+  // Confirmed results shown at once, until the refreshed page data arrives.
+  const [confirmedStates, setConfirmedStates] = useState<{ result: ProjectDesignTenderReadinessResult; states: Record<string, "frozen" | "open"> }>({ result, states: {} });
+  const confirmed = confirmedStates.result === result ? confirmedStates.states : {};
+
+  function refreshPage() {
+    startRefresh(() => router.refresh());
+  }
+
+  function confirmState(discipline: string, state: "frozen" | "open") {
+    setConfirmedStates({ result, states: { ...confirmed, [discipline]: state } });
+  }
   const [message, setMessage] = useState<string | null>(null);
   const unfreezeCommand = useRef<{ intent: string; commandId: string } | null>(null);
   const [freezeTarget, setFreezeTarget] = useState<{
@@ -131,66 +145,68 @@ export function DisciplineReadiness({
     }
     setMessage(null);
     setBlockers([]);
-    startTransition(async () => {
-      try {
-        const response = await fetch(
-          `/api/design/projects/${encodeURIComponent(projectId)}/disciplines/${encodeURIComponent(discipline)}/freeze`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-            body: JSON.stringify({
-              record_id: recordId,
-              business_version: businessVersion,
-              concurrency_version: concurrencyVersion,
-            }),
-          },
+    setPending(true);
+    try {
+      const response = await fetch(
+        `/api/design/projects/${encodeURIComponent(projectId)}/disciplines/${encodeURIComponent(discipline)}/freeze`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({
+            record_id: recordId,
+            business_version: businessVersion,
+            concurrency_version: concurrencyVersion,
+          }),
+        },
+      );
+      const body = await response.json().catch(() => null);
+      if (response.status === 201 && body?.status === "frozen") {
+        setMessage(interpolate(copy.frozen, { discipline: disciplineLabel(discipline) }));
+        confirmState(discipline, "frozen");
+        refreshPage();
+      } else if (body?.status === "blocked") {
+        setMessage(interpolate(copy.blocked, { discipline: disciplineLabel(discipline) }));
+        const items = Array.isArray(body.blockers) ? body.blockers : [];
+        setBlockers(
+          items.filter(
+            (
+              item: unknown,
+            ): item is {
+              type: string;
+              drawingId: string;
+              drawingNumber: string;
+              commentId?: string;
+              status: string;
+            } =>
+              !!item &&
+              typeof item === "object" &&
+              "type" in item &&
+              typeof item.type === "string" &&
+              "drawingNumber" in item &&
+              typeof item.drawingNumber === "string" &&
+              "drawingId" in item &&
+              typeof item.drawingId === "string" &&
+              "status" in item &&
+              typeof item.status === "string",
+          ),
         );
-        const body = await response.json().catch(() => null);
-        if (response.status === 201 && body?.status === "frozen") {
-          setMessage(interpolate(copy.frozen, { discipline: disciplineLabel(discipline) }));
-          router.refresh();
-        } else if (body?.status === "blocked") {
-          setMessage(interpolate(copy.blocked, { discipline: disciplineLabel(discipline) }));
-          const items = Array.isArray(body.blockers) ? body.blockers : [];
-          setBlockers(
-            items.filter(
-              (
-                item: unknown,
-              ): item is {
-                type: string;
-                drawingId: string;
-                drawingNumber: string;
-                commentId?: string;
-                status: string;
-              } =>
-                !!item &&
-                typeof item === "object" &&
-                "type" in item &&
-                typeof item.type === "string" &&
-                "drawingNumber" in item &&
-                typeof item.drawingNumber === "string" &&
-                "drawingId" in item &&
-                typeof item.drawingId === "string" &&
-                "status" in item &&
-                typeof item.status === "string",
-            ),
-          );
-        } else if (response.status === 422) {
-          setMessage(copy.invalidFreeze);
-        } else if (response.status === 409) {
-          setMessage(copy.changedFreeze);
-          router.refresh();
-        } else if (response.status === 401) {
-          setMessage(copy.sessionExpired);
-        } else if (response.status === 403 || response.status === 404) {
-          setMessage(copy.deniedFreeze);
-        } else {
-          setMessage(copy.failedFreeze);
-        }
-      } catch {
-        setMessage(copy.networkFreeze);
+      } else if (response.status === 422) {
+        setMessage(copy.invalidFreeze);
+      } else if (response.status === 409) {
+        setMessage(copy.changedFreeze);
+        refreshPage();
+      } else if (response.status === 401) {
+        setMessage(copy.sessionExpired);
+      } else if (response.status === 403 || response.status === 404) {
+        setMessage(copy.deniedFreeze);
+      } else {
+        setMessage(copy.failedFreeze);
       }
-    });
+    } catch {
+      setMessage(copy.networkFreeze);
+    } finally {
+      setPending(false);
+    }
   }
 
   async function unfreeze() {
@@ -218,47 +234,49 @@ export function DisciplineReadiness({
     });
     const command = commandForUnfreezeIntent(unfreezeCommand.current, intent);
     unfreezeCommand.current = command;
-    startTransition(async () => {
-      try {
-        const response = await fetch(
-          `/api/design/projects/${encodeURIComponent(projectId)}/disciplines/${encodeURIComponent(discipline)}/unfreeze`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-            body: JSON.stringify({
-              record_id: recordId,
-              business_version: businessVersion,
-              concurrency_version: concurrencyVersion,
-              reason: reason.trim(),
-              command_id: command.commandId,
-            }),
-          },
-        );
-        const body = await response.json().catch(() => null);
-        if (isTerminalUnfreezeResponse(response.status) && unfreezeCommand.current?.commandId === command.commandId)
-          unfreezeCommand.current = null;
-        if (response.status === 201 && body?.status === "unfrozen") {
-          setMessage(interpolate(copy.reopened, { discipline: disciplineLabel(discipline) }));
-          setUnfreezeTarget(null);
-          setUnfreezeReason("");
-          clearDirty(dirtyKey);
-          router.refresh();
-        } else if (response.status === 422) {
-          setMessage(copy.invalidUnfreeze);
-        } else if (response.status === 409) {
-          setMessage(copy.changedUnfreeze);
-          router.refresh();
-        } else if (response.status === 401) {
-          setMessage(copy.sessionExpired);
-        } else if (response.status === 403 || response.status === 404) {
-          setMessage(copy.deniedUnfreeze);
-        } else {
-          setMessage(copy.failedUnfreeze);
-        }
-      } catch {
-        setMessage(copy.networkUnfreeze);
+    setPending(true);
+    try {
+      const response = await fetch(
+        `/api/design/projects/${encodeURIComponent(projectId)}/disciplines/${encodeURIComponent(discipline)}/unfreeze`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({
+            record_id: recordId,
+            business_version: businessVersion,
+            concurrency_version: concurrencyVersion,
+            reason: reason.trim(),
+            command_id: command.commandId,
+          }),
+        },
+      );
+      const body = await response.json().catch(() => null);
+      if (isTerminalUnfreezeResponse(response.status) && unfreezeCommand.current?.commandId === command.commandId)
+        unfreezeCommand.current = null;
+      if (response.status === 201 && body?.status === "unfrozen") {
+        setMessage(interpolate(copy.reopened, { discipline: disciplineLabel(discipline) }));
+        setUnfreezeTarget(null);
+        setUnfreezeReason("");
+        clearDirty(dirtyKey);
+        confirmState(discipline, "open");
+        refreshPage();
+      } else if (response.status === 422) {
+        setMessage(copy.invalidUnfreeze);
+      } else if (response.status === 409) {
+        setMessage(copy.changedUnfreeze);
+        refreshPage();
+      } else if (response.status === 401) {
+        setMessage(copy.sessionExpired);
+      } else if (response.status === 403 || response.status === 404) {
+        setMessage(copy.deniedUnfreeze);
+      } else {
+        setMessage(copy.failedUnfreeze);
       }
-    });
+    } catch {
+      setMessage(copy.networkUnfreeze);
+    } finally {
+      setPending(false);
+    }
   }
 
   function readinessContent() {
@@ -291,8 +309,11 @@ export function DisciplineReadiness({
             const canFreeze = result.freezeAllowedDisciplines.includes(item.discipline);
             const canUnfreeze = result.unfreezeAllowedDisciplines.includes(item.discipline);
             const readinessBlocker = result.blockers.find((blocker) => blocker.discipline === item.discipline);
-            const frozen = item.state === "frozen" && !result.missing.includes(item.discipline);
-            const stale = item.state === "frozen" && result.missing.includes(item.discipline);
+            const confirmedState = confirmed[item.discipline];
+            const frozen = confirmedState !== undefined
+              ? confirmedState === "frozen"
+              : item.state === "frozen" && !result.missing.includes(item.discipline);
+            const stale = confirmedState === undefined && item.state === "frozen" && result.missing.includes(item.discipline);
             let statusLabel = copy.statuses.open;
             if (frozen) statusLabel = copy.statuses.frozen;
             else if (stale) statusLabel = copy.statuses.needsReview;
