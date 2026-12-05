@@ -3,7 +3,6 @@
 namespace App\Modules\Design\Services;
 
 use App\Models\User;
-use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
@@ -19,7 +18,7 @@ final readonly class DownloadDesignDrawingRevisionEvidence
         private DesignWorkspaceAccess $workspaceAccess,
         private DesignDrawingRepository $drawings,
         private DesignDrawingRevisionRepository $revisions,
-        private FileVersionRepository $fileVersions,
+        private DesignRevisionEvidenceFile $evidenceFile,
         private PrivateEvidenceObjectStore $objects,
     ) {}
 
@@ -43,13 +42,7 @@ final readonly class DownloadDesignDrawingRevisionEvidence
 
         $fileVersionId = (string) $revision->file_version_id;
         $businessVersion = (int) $revision->business_revision;
-        $metadata = $this->fileVersions->findOriginalDesignRevisionVersion(
-            $fileVersionId,
-            $projectId,
-            (string) $revision->uploader_company_id,
-            $revisionId,
-            $businessVersion,
-        );
+        $metadata = $this->evidenceFile->find($projectId, $revision);
         if ($metadata === null) {
             return ['status' => 'not-found'];
         }

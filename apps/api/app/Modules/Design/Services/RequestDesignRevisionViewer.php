@@ -3,7 +3,6 @@
 namespace App\Modules\Design\Services;
 
 use App\Models\User;
-use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Design\Jobs\ConvertDesignRevisionForViewer;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
@@ -24,7 +23,7 @@ final readonly class RequestDesignRevisionViewer
         private DesignWorkspaceAccess $workspaceAccess,
         private DesignDrawingRepository $drawings,
         private DesignDrawingRevisionRepository $revisions,
-        private FileVersionRepository $fileVersions,
+        private DesignRevisionEvidenceFile $evidenceFile,
         private DesignViewerDerivativeRepository $derivatives,
         private AutodeskViewerGateway $gateway,
     ) {}
@@ -50,13 +49,7 @@ final readonly class RequestDesignRevisionViewer
 
         $fileVersionId = (string) $revision->file_version_id;
         $businessVersion = (int) $revision->business_revision;
-        $metadata = $this->fileVersions->findOriginalDesignRevisionVersion(
-            $fileVersionId,
-            $projectId,
-            (string) $revision->uploader_company_id,
-            $revisionId,
-            $businessVersion,
-        );
+        $metadata = $this->evidenceFile->find($projectId, $revision);
         if ($metadata === null) {
             return ['status' => 'not-found'];
         }

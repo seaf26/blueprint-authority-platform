@@ -159,6 +159,34 @@ final class DesignRevisionViewerTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_an_approved_cad_revision_stays_viewable_after_review_advanced_its_business_version(): void
+    {
+        Queue::fake();
+        DB::table('design_drawing_submissions')->insert([
+            'id' => 'c0000000-0000-0000-0000-000000000301',
+            'project_id' => self::PROJECT_ID,
+            'drawing_id' => self::DRAWING_ID,
+            'revision_id' => self::DWG_REVISION_ID,
+            'file_version_id' => self::DWG_FILE_VERSION_ID,
+            'business_version' => 1,
+            'expected_concurrency_version' => 1,
+            'submitted_by_customer_account_id' => self::OWNER_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_reference' => 'consultant-discipline-engineer',
+            'command_id' => 'c1000000-0000-0000-0000-000000000301',
+            'command_fingerprint' => hash('sha256', 'synthetic-viewer-submission'),
+            'result_id' => 'c2000000-0000-0000-0000-000000000301',
+            'event_id' => 'c3000000-0000-0000-0000-000000000301',
+            'submitted_at' => now(),
+        ]);
+        DB::table('design_drawing_revisions')->where('id', self::DWG_REVISION_ID)->update(['status' => 'approved', 'business_revision' => 2]);
+        Passport::actingAs($this->owner);
+
+        self::assertTrue($this->eligibility()->revisionIsViewable(self::PROJECT_ID, $this->revisionRow(self::DWG_REVISION_ID)));
+        $this->getJson($this->url(self::DWG_REVISION_ID))->assertOk()->assertJsonPath('data.status', 'preparing');
+        Queue::assertPushed(ConvertDesignRevisionForViewer::class, 1);
+    }
+
     public function test_first_open_converts_once_then_serves_a_short_lived_read_only_token_and_audits(): void
     {
         Queue::fake();

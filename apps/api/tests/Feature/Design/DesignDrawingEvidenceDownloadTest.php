@@ -233,6 +233,27 @@ final class DesignDrawingEvidenceDownloadTest extends TestCase
         self::assertNotSame(self::LATER_BYTES, $bytes);
     }
 
+    public function test_approved_revision_still_streams_the_file_attached_before_review_advanced_its_business_version(): void
+    {
+        // The technical sign-off and CEO decision advance the revision's business version after the file was
+        // attached; the exact file stays owned by the version recorded on the submission of that same file.
+        $this->advanceAfterSubmission(self::FIRST_REVISION_ID, self::FIRST_FILE_VERSION_ID, 1, 2);
+        Passport::actingAs($this->owner);
+
+        $response = $this->get($this->url(self::FIRST_REVISION_ID))->assertOk()->assertStreamed();
+
+        self::assertSame(self::FIRST_BYTES, $response->streamedContent());
+    }
+
+    public function test_a_submission_of_another_file_never_unlocks_an_advanced_revision(): void
+    {
+        $this->advanceAfterSubmission(self::FIRST_REVISION_ID, self::LATER_FILE_VERSION_ID, 1, 2);
+        Passport::actingAs($this->owner);
+
+        $this->assertInaccessible($this->getJson($this->url(self::FIRST_REVISION_ID)));
+        self::assertSame(0, DB::table('design_audits')->where('record_id', self::FIRST_REVISION_ID)->count());
+    }
+
     public function test_guessed_foreign_and_mismatched_revision_evidence_records_are_non_disclosing_and_unaudited(): void
     {
         Passport::actingAs($this->owner);
@@ -401,6 +422,32 @@ final class DesignDrawingEvidenceDownloadTest extends TestCase
             'created_at' => now(),
         ], $metadataOverrides));
         Storage::disk('local')->put('controlled-evidence/originals/'.$objectVersionId, $bytes);
+    }
+
+    private function advanceAfterSubmission(string $revisionId, string $submittedFileVersionId, int $submittedVersion, int $currentVersion): void
+    {
+        DB::table('design_drawing_submissions')->insert([
+            'id' => 'c0000000-0000-0000-0000-'.substr($revisionId, -12),
+            'project_id' => self::PROJECT_ID,
+            'drawing_id' => self::DRAWING_ID,
+            'revision_id' => $revisionId,
+            'file_version_id' => $submittedFileVersionId,
+            'business_version' => $submittedVersion,
+            'expected_concurrency_version' => 1,
+            'submitted_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_reference' => 'consultant-discipline-engineer',
+            'command_id' => 'c1000000-0000-0000-0000-'.substr($revisionId, -12),
+            'command_fingerprint' => hash('sha256', 'synthetic-submission-'.$revisionId),
+            'result_id' => 'c2000000-0000-0000-0000-'.substr($revisionId, -12),
+            'event_id' => 'c3000000-0000-0000-0000-'.substr($revisionId, -12),
+            'submitted_at' => now(),
+        ]);
+        DB::table('design_drawing_revisions')->where('id', $revisionId)->update([
+            'status' => 'approved',
+            'business_revision' => $currentVersion,
+            'record_version' => 3,
+        ]);
     }
 
     private function url(string $revisionId): string

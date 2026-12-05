@@ -2,7 +2,6 @@
 
 namespace App\Modules\Design\Services;
 
-use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Design\Services\Autodesk\AutodeskViewerGateway;
 
 /** Decides whether a revision's attached file may be offered to the Autodesk viewer (spec 300). */
@@ -13,7 +12,7 @@ final readonly class DesignRevisionViewerEligibility
 
     public function __construct(
         private AutodeskViewerGateway $gateway,
-        private FileVersionRepository $fileVersions,
+        private DesignRevisionEvidenceFile $evidenceFile,
     ) {}
 
     public function enabled(): bool
@@ -33,13 +32,7 @@ final readonly class DesignRevisionViewerEligibility
             return false;
         }
 
-        $metadata = $this->fileVersions->findOriginalDesignRevisionVersion(
-            $revision->file_version_id,
-            $projectId,
-            (string) $revision->uploader_company_id,
-            (string) $revision->id,
-            (int) $revision->business_revision,
-        );
+        $metadata = $this->evidenceFile->find($projectId, $revision);
 
         return $metadata !== null && self::supportsFilename((string) $metadata->filename);
     }
