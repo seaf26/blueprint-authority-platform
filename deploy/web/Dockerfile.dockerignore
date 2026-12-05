@@ -1,0 +1,16 @@
+# Build context is the repository root. Send only what the web image needs.
+*
+!apps/web/
+!deploy/web/
+
+# Never send local settings, keys, dependencies or build output.
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/tsconfig.tsbuildinfo
+apps/web/media/
+tmp/

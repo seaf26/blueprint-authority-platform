@@ -1,0 +1,174 @@
+# Blueprint Authority — production stack (one server, Docker Compose).
+#
+# Nothing here picks a hosting provider. Any Linux server with Docker Engine
+# and the Compose plugin can run it. Run every command from the repository root:
+#
+#   docker compose --env-file deploy/.env.production \
+#     -f deploy/docker-compose.production.yml <command>
+#
+# The full order of steps is in docs/go-live-runbook.md.
+#
+# Ports are published on 127.0.0.1 only. An HTTPS front door (owner choice:
+# the host's load balancer, or a reverse proxy on the server) must forward:
+#   https://<web domain>  -> 127.0.0.1:${WEB_HTTP_PORT}
+#   https://<api domain>  -> 127.0.0.1:${API_HTTP_PORT}
+# and send the X-Forwarded-Proto: https header.
+
+name: ${COMPOSE_PROJECT_NAME:-blueprint}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-api-build: &api-build
+  context: ..
+  dockerfile: deploy/api/Dockerfile
+
+x-api-common: &api-common
+  image: blueprint-authority-api:${RELEASE_TAG:-local}
+  build: *api-build
+  env_file:
+    - .env.production
+  volumes:
+    - private-storage:/var/www/api/storage
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+  logging: *default-logging
+
+services:
+  mysql:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --skip-name-resolve
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?set DB_DATABASE in deploy/.env.production}
+      MYSQL_USER: ${DB_USERNAME:?set DB_USERNAME in deploy/.env.production}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env.production}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in deploy/.env.production}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # The root password is read inside the container, not placed on the command line.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?set REDIS_PASSWORD in deploy/.env.production}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Laravel API: nginx + php-fpm on port 8080 inside the container.
+  api:
+    <<: *api-common
+    ports:
+      - "127.0.0.1:${API_HTTP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  # Runs queued jobs (emails, Autodesk drawing conversion, ...).
+  queue:
+    <<: *api-common
+    user: www-data
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --sleep=3
+      - --tries=3
+      - --backoff=10
+      - --max-time=3600
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "php", "/usr/local/bin/healthcheck-deps.php"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Runs the schedule in bootstrap/app.php every minute:
+  #   site:notifications:scan-overdue and outbox:relay --limit=100
+  # Run exactly one scheduler.
+  scheduler:
+    <<: *api-common
+    user: www-data
+    command: ["php", "artisan", "schedule:work"]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "php", "/usr/local/bin/healthcheck-deps.php"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Next.js web app. It talks to the API over the private Docker network.
+  web:
+    image: blueprint-authority-web:${RELEASE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${WEB_APP_URL:?set WEB_APP_URL in deploy/.env.production}
+    # Only the settings the web app needs; it never sees database or app keys.
+    environment:
+      IDENTITY_API_BASE_URL: ${IDENTITY_API_BASE_URL:-http://api:8080}
+      IDENTITY_ACCESS_BFF_SHARED_SECRET: ${IDENTITY_ACCESS_BFF_SHARED_SECRET:?set IDENTITY_ACCESS_BFF_SHARED_SECRET}
+      PASSPORT_BFF_CLIENT_ID: ${PASSPORT_BFF_CLIENT_ID:-}
+      PASSPORT_BFF_CLIENT_SECRET: ${PASSPORT_BFF_CLIENT_SECRET:-}
+      PASSPORT_BFF_REDIRECT_URI: ${PASSPORT_BFF_REDIRECT_URI:?set PASSPORT_BFF_REDIRECT_URI}
+      NEXT_PUBLIC_SITE_URL: ${WEB_APP_URL}
+    ports:
+      - "127.0.0.1:${WEB_HTTP_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  # The database. Back up with deploy/backup/backup.sh.
+  mysql-data:
+  # Queue and cache data. Can be rebuilt; not part of backups.
+  redis-data:
+  # API storage: private evidence files (storage/app/private) and the OAuth
+  # signing keys (storage/oauth-*.key). Back up with deploy/backup/backup.sh.
+  private-storage:

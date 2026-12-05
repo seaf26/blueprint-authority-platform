@@ -1,0 +1,24 @@
+# Build context is the repository root. Send only what the API image needs.
+*
+!apps/api/
+!deploy/api/
+
+# Never send local settings, keys, dependencies, caches or test data.
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+apps/api/vendor/
+apps/api/node_modules/
+apps/api/storage/app/
+apps/api/storage/framework/
+apps/api/storage/logs/
+apps/api/storage/pail/
+apps/api/bootstrap/cache/
+apps/api/public/build/
+apps/api/public/hot
+apps/api/public/storage
+apps/api/tests/
+apps/api/.phpunit.cache/
+apps/api/.phpunit.result.cache
+tmp/
