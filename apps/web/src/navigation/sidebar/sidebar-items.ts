@@ -1,4 +1,16 @@
-import { Building2, ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon, Settings, ShieldCheck, Users } from "lucide-react";
+import {
+  ClipboardCheck,
+  ClipboardList,
+  CreditCard,
+  FolderOpen,
+  Handshake,
+  LayoutDashboard,
+  type LucideIcon,
+  Building2,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
 
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
@@ -14,7 +26,12 @@ interface NavAccessRequirement {
   permissionId: string;
 }
 
-export interface NavSubItem {
+interface NavVisibility {
+  visibleForCompanyTypes?: readonly string[];
+  visibleForGrants?: readonly NavAccessRequirement[];
+}
+
+export interface NavSubItem extends NavVisibility {
   id: string;
   title: string;
   url: string;
@@ -24,15 +41,13 @@ export interface NavSubItem {
   newTab?: boolean;
 }
 
-interface NavItemBase {
+interface NavItemBase extends NavVisibility {
   id: string;
   title: string;
   icon?: LucideIcon;
   badge?: NavBadge;
   disabled?: boolean;
   newTab?: boolean;
-  visibleForCompanyTypes?: readonly string[];
-  visibleForGrants?: readonly NavAccessRequirement[];
 }
 
 export interface NavMainLinkItem extends NavItemBase {
@@ -52,96 +67,146 @@ export interface NavGroup {
   items: NavMainItem[];
 }
 
+/** The project and contract currently open, read from the page address. Workflow links follow them. */
+export interface NavWorkContext {
+  projectId?: string;
+  contractId?: string;
+}
+
+const UUID = "[0-9a-fA-F-]{36}";
+const PROJECT_PATH = new RegExp(`^/dashboard/projects/(${UUID})(?:/|$)`);
+const CONTRACT_PATH = new RegExp(`^/dashboard/projects/(${UUID})/contracts/(${UUID})(?:/|$)`);
+
+export function navWorkContextFromPath(pathname: string): NavWorkContext {
+  const contract = CONTRACT_PATH.exec(pathname);
+  if (contract) return { projectId: contract[1], contractId: contract[2] };
+  const project = PROJECT_PATH.exec(pathname);
+  return project ? { projectId: project[1] } : {};
+}
+
+// Workflow entries without a project open point at the Overview and are shown disabled.
+const PICK_A_PROJECT = "/dashboard/projects";
+
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
-    label: "Workspace",
+    label: "Core",
     items: [
       {
         id: "projects",
-        title: "Projects",
+        title: "Overview",
         url: "/dashboard/projects",
-        icon: FolderOpen,
-      },
-      {
-        id: "site-command-center",
-        title: "Site command center",
-        url: "/dashboard/site",
-        icon: ClipboardCheck,
-        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+        icon: LayoutDashboard,
       },
     ],
   },
   {
     id: 2,
-    label: "Procurement",
+    label: "Workflow",
     items: [
       {
-        id: "tenders",
-        title: "My Tenders",
-        url: "/dashboard/tenders",
-        icon: ClipboardList,
-        visibleForCompanyTypes: ["Contractor"],
-        visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
+        id: "drawings",
+        title: "Drawings",
+        url: PICK_A_PROJECT,
+        icon: FolderOpen,
       },
       {
-        id: "browse-tenders",
-        title: "Browse Tenders",
-        url: "/dashboard/tenders/browse",
+        id: "tender",
+        title: "Tender",
         icon: ClipboardList,
-        visibleForCompanyTypes: ["Contractor"],
-        visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
+        subItems: [
+          {
+            id: "this-project-tender",
+            title: "This project's tender",
+            url: PICK_A_PROJECT,
+          },
+          {
+            id: "tenders",
+            title: "My Tenders",
+            url: "/dashboard/tenders",
+            visibleForCompanyTypes: ["Contractor"],
+            visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
+          },
+          {
+            id: "browse-tenders",
+            title: "Browse Tenders",
+            url: "/dashboard/tenders/browse",
+            visibleForCompanyTypes: ["Contractor"],
+            visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
+          },
+          {
+            id: "tender-setup",
+            title: "Tender setup",
+            url: "/dashboard/tenders/setup",
+            visibleForCompanyTypes: ["Platform"],
+            visibleForGrants: [{ roleId: "platform-tender-operations", permissionId: "tender.setup.manage" }],
+          },
+          {
+            id: "tender-reviews",
+            title: "Prequalification review",
+            url: "/dashboard/tenders/review",
+            visibleForCompanyTypes: ["Owner", "Client"],
+            visibleForGrants: [{ roleId: "owner-technical-evaluator", permissionId: "tender.prequalification.evaluate" }],
+          },
+          {
+            id: "tender-technical-reviews",
+            title: "Technical bid review",
+            url: "/dashboard/tenders/technical-review",
+            visibleForCompanyTypes: ["Owner", "Client", "Consultant"],
+            visibleForGrants: [
+              { roleId: "owner-technical-evaluator", permissionId: "tender.evaluation.score" },
+              { roleId: "owner-tender-committee-chair", permissionId: "tender.evaluation.score" },
+              { roleId: "owner-tender-committee-member", permissionId: "tender.evaluation.score" },
+              { roleId: "design-project-director", permissionId: "tender.evaluation.score" },
+            ],
+          },
+          {
+            id: "tender-openings",
+            title: "Tender openings",
+            url: "/dashboard/tenders/openings",
+            visibleForCompanyTypes: ["Owner", "Client"],
+            visibleForGrants: [
+              { roleId: "owner-procurement-manager", permissionId: "tender.opening.configure" },
+              { roleId: "owner-tender-committee-chair", permissionId: "tender.opening.attend" },
+              { roleId: "owner-tender-committee-member", permissionId: "tender.opening.attend" },
+            ],
+          },
+        ],
       },
       {
-        id: "tender-setup",
-        title: "Tender setup",
-        url: "/dashboard/tenders/setup",
-        icon: ClipboardList,
-        visibleForCompanyTypes: ["Platform"],
-        visibleForGrants: [{ roleId: "platform-tender-operations", permissionId: "tender.setup.manage" }],
+        id: "contract",
+        title: "Contract",
+        url: PICK_A_PROJECT,
+        icon: Handshake,
       },
       {
-        id: "tender-reviews",
-        title: "Prequalification review",
-        url: "/dashboard/tenders/review",
-        icon: ClipboardList,
-        visibleForCompanyTypes: ["Owner", "Client"],
-        visibleForGrants: [{ roleId: "owner-technical-evaluator", permissionId: "tender.prequalification.evaluate" }],
-      },
-      {
-        id: "tender-technical-reviews",
-        title: "Technical bid review",
-        url: "/dashboard/tenders/technical-review",
+        id: "site-command-center",
+        title: "Inspections",
+        url: "/dashboard/site",
         icon: ClipboardCheck,
-        visibleForCompanyTypes: ["Owner", "Client", "Consultant"],
-        visibleForGrants: [
-          { roleId: "owner-technical-evaluator", permissionId: "tender.evaluation.score" },
-          { roleId: "owner-tender-committee-chair", permissionId: "tender.evaluation.score" },
-          { roleId: "owner-tender-committee-member", permissionId: "tender.evaluation.score" },
-          { roleId: "design-project-director", permissionId: "tender.evaluation.score" },
-        ],
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
       },
       {
-        id: "tender-openings",
-        title: "Tender openings",
-        url: "/dashboard/tenders/openings",
-        icon: ClipboardList,
-        visibleForCompanyTypes: ["Owner", "Client"],
-        visibleForGrants: [
-          { roleId: "owner-procurement-manager", permissionId: "tender.opening.configure" },
-          { roleId: "owner-tender-committee-chair", permissionId: "tender.opening.attend" },
-          { roleId: "owner-tender-committee-member", permissionId: "tender.opening.attend" },
-        ],
+        id: "payments",
+        title: "Payments",
+        url: PICK_A_PROJECT,
+        icon: Wallet,
       },
     ],
   },
   {
     id: 3,
-    label: "Administration",
+    label: "Governance",
     items: [
       {
+        id: "billing",
+        title: "Subscription",
+        url: "/dashboard/billing",
+        icon: CreditCard,
+      },
+      {
         id: "access-administration",
-        title: "Access administration",
+        title: "Role access",
         url: "/dashboard/access",
         icon: ShieldCheck,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
@@ -162,68 +227,133 @@ export const sidebarItems: NavGroup[] = [
       },
     ],
   },
-  {
-    id: 4,
-    label: "Account",
-    items: [
-      {
-        id: "account-settings",
-        title: "Account settings",
-        url: "/dashboard/account",
-        icon: Settings,
-      },
-      {
-        id: "billing",
-        title: "Company billing",
-        url: "/dashboard/billing",
-        icon: CreditCard,
-      },
-    ],
-  },
 ];
+
+function isVisible(
+  item: NavVisibility,
+  companyTypes: readonly string[],
+  accessGrants: readonly NavAccessGrant[],
+): boolean {
+  if (item.visibleForCompanyTypes && !item.visibleForCompanyTypes.some((type) => companyTypes.includes(type))) {
+    return false;
+  }
+  return (
+    !item.visibleForGrants ||
+    item.visibleForGrants.some((requirement) =>
+      accessGrants.some(
+        (grant) => grant.roleId === requirement.roleId && grant.permissionIds.includes(requirement.permissionId),
+      ),
+    )
+  );
+}
+
+function contractSubItems(locale: DashboardLocale, projectId: string, contractId: string): NavSubItem[] {
+  const messages = dashboardMessages[locale].nav;
+  const base = `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`;
+  return [
+    { id: "contract-draft", title: messages.contractDraft, url: `${base}/draft` },
+    { id: "contract-handover", title: messages.contractHandover, url: `${base}/handover` },
+    { id: "contract-team", title: messages.contractTeam, url: `${base}/team` },
+    { id: "contract-appointments", title: messages.contractAppointments, url: `${base}/appointments` },
+    { id: "contract-programme", title: messages.contractProgramme, url: `${base}/programme` },
+    { id: "contract-completion", title: messages.contractCompletion, url: `${base}/completion` },
+  ];
+}
+
+/** Points the project-scoped workflow entries at the open project or contract; without one they stay disabled. */
+function withWorkContext(item: NavMainItem, locale: DashboardLocale, context: NavWorkContext): NavMainItem {
+  const project = context.projectId ? `/dashboard/projects/${encodeURIComponent(context.projectId)}` : null;
+  const contract =
+    project && context.contractId ? `${project}/contracts/${encodeURIComponent(context.contractId)}` : null;
+
+  // Tender is the only group with sub-entries; its project shortcut appears only when a project is open.
+  if (item.subItems) {
+    if (item.id !== "tender") return item;
+    return {
+      ...item,
+      subItems: item.subItems.flatMap((sub) => {
+        if (sub.id !== "this-project-tender") return [sub];
+        return project ? [{ ...sub, url: `${project}#tender` }] : [];
+      }),
+    };
+  }
+
+  const link: NavMainLinkItem = item;
+  switch (link.id) {
+    case "drawings":
+      return project ? { ...link, url: `${project}/design` } : { ...link, disabled: true };
+    case "contract":
+      if (context.projectId && context.contractId) {
+        return {
+          id: link.id,
+          title: link.title,
+          icon: link.icon,
+          subItems: contractSubItems(locale, context.projectId, context.contractId),
+        };
+      }
+      return project ? { ...link, url: `${project}#contracts` } : { ...link, disabled: true };
+    case "payments":
+      if (contract) return { ...link, url: `${contract}/payments` };
+      return project ? { ...link, url: `${project}#contracts` } : { ...link, disabled: true };
+    case "site-command-center":
+      if (context.projectId && context.contractId) {
+        return {
+          ...link,
+          url: `/dashboard/site?contractId=${encodeURIComponent(context.contractId)}&projectId=${encodeURIComponent(context.projectId)}`,
+        };
+      }
+      return link;
+    default:
+      return link;
+  }
+}
 
 export function sidebarItemsFor(
   locale: DashboardLocale,
   companyTypes: readonly string[] = [],
   accessGrants: readonly NavAccessGrant[] = [],
+  context: NavWorkContext = {},
 ): NavGroup[] {
   const messages = dashboardMessages[locale].nav;
   const groupLabels: Record<string, string> = {
-    Workspace: messages.workspace,
-    Procurement: messages.procurement,
-    Administration: messages.administration,
-    Account: messages.account,
+    Core: messages.core,
+    Workflow: messages.workflow,
+    Governance: messages.governance,
   };
   const titles: Record<string, string> = {
-    projects: messages.projects,
-    "site-command-center": messages.siteCommandCenter,
+    projects: messages.overview,
+    drawings: messages.drawings,
+    tender: messages.tender,
+    "this-project-tender": messages.thisProjectTender,
+    contract: messages.contract,
+    "site-command-center": messages.workflowInspections,
+    payments: messages.payments,
     tenders: messages.myTenders,
     "browse-tenders": messages.browseTenders,
     "tender-setup": messages.setup,
     "tender-reviews": messages.prequalification,
     "tender-technical-reviews": messages.technicalReview,
     "tender-openings": messages.openings,
-    "access-administration": messages.accessAdministration,
+    billing: messages.subscription,
+    "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
     "platform-companies": messages.platformCompanies,
-    "account-settings": messages.accountSettings,
-    billing: messages.billing,
   };
   return sidebarItems
     .map((group) => ({
       ...group,
       label: group.label ? groupLabels[group.label] : undefined,
       items: group.items
-        .filter((item) => !item.visibleForCompanyTypes || item.visibleForCompanyTypes.some((type) => companyTypes.includes(type)))
-        .filter((item) =>
-          !item.visibleForGrants ||
-          item.visibleForGrants.some((requirement) =>
-            accessGrants.some(
-              (grant) => grant.roleId === requirement.roleId && grant.permissionIds.includes(requirement.permissionId),
-            ),
-          ),
-        )
-        .map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
+        .filter((item) => isVisible(item, companyTypes, accessGrants))
+        .map((item) => withWorkContext(item, locale, context))
+        .flatMap((item): NavMainItem[] => {
+          const title = titles[item.id] ?? item.title;
+          if (!item.subItems) return [{ ...item, title }];
+          const subItems = item.subItems
+            .filter((sub) => isVisible(sub, companyTypes, accessGrants))
+            .map((sub) => ({ ...sub, title: titles[sub.id] ?? sub.title }));
+          return subItems.length > 0 ? [{ ...item, title, subItems }] : [];
+        }),
     }))
     .filter((group) => group.items.length > 0);
 }

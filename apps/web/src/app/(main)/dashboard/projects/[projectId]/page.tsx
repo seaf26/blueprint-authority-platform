@@ -18,8 +18,11 @@ import {
   draftContractSiteInspectionSlaConfiguration,
   permittedProjectDetails,
   projectContracts,
+  projectDesignTenderReadiness,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
+import { StatCards } from "../../_components/stat-cards";
+import { DESIGN_DISCIPLINES, disciplineFreezeState, openFreezeBlockers, projectStage } from "../portfolio-overview.mjs";
 
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
@@ -85,7 +88,8 @@ export default async function Page({ params, searchParams }: PageProps) {
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <WorkspaceHeader
         locale={locale}
-        title={copy.title}
+        eyebrow={copy.eyebrow}
+        title={result.status === "ready" ? <bdi dir="auto">{result.project.label}</bdi> : copy.title}
         description={copy.description}
         action={
           <Button asChild variant="outline">
@@ -132,13 +136,18 @@ async function ProjectOverviewContent({
     ),
   );
   // The Owner Project Manager also sees the Design Consultant panel; everyone else gets a 403 and no panel.
-  const [designAppointments, consultantCompanies] =
+  const [designAppointments, consultantCompanies, readinessResult] =
     result.status === "ready"
       ? await Promise.all([
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`),
           onboardingSessionRequest(handle, "GET", "/api/v1/consultant-companies"),
+          projectDesignTenderReadiness(handle, result.project.id),
         ])
-      : [null, null];
+      : [null, null, null];
+  // Read with the viewer's own permissions; a role that cannot see design status gets "—".
+  const readiness = readinessResult?.status === "ready" ? readinessResult : null;
+  const contracts = contractsResult.status === "ready" ? contractsResult.contracts : null;
+  const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
   if (result.status === "inaccessible") {
     return (
       <Card>
@@ -172,68 +181,50 @@ async function ProjectOverviewContent({
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle><bdi dir="auto">{result.project.label}</bdi></CardTitle>
-          <CardDescription>
-            {copy.projectId} <ShortRef id={result.project.id} /> · {copy.recordVersion} <bdi dir="ltr">{result.project.recordVersion}</bdi>
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <p className="text-muted-foreground -mt-2 text-xs">
+        {copy.projectId} <ShortRef id={result.project.id} /> · {copy.recordVersion} <bdi dir="ltr">{result.project.recordVersion}</bdi>
+      </p>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.regionalSettings}</CardTitle>
-          <CardDescription>{copy.regionalSettingsDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">{copy.presentationLanguage}</p>
-            <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>
-            {result.project.settings.canManage ? <ProjectLocaleControl
-              key={result.project.settings.settingsVersion}
-              projectId={result.project.id}
-              settingsVersion={result.project.settings.settingsVersion}
-              locale={result.project.settings.uiLocale}
-              copy={copy}
-            /> : <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>}
-          </div>
-          {result.project.settings.canManage ? <ProjectRegionalSettingsControl
-            key={result.project.settings.settingsVersion}
-            projectId={result.project.id}
-            settingsVersion={result.project.settings.settingsVersion}
-            timezone={result.project.settings.timezone}
-            currency={result.project.settings.currency}
-            country={result.project.settings.country}
-            copy={copy}
-          /> : <>
-            <div className="space-y-1">
-              <p className="text-muted-foreground text-xs">{copy.timezone}</p>
-              <p className="text-sm font-medium" dir="ltr">
-                {result.project.settings.timezone ?? copy.regionalUnset}
-              </p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-muted-foreground text-xs">{copy.country}</p>
-              <p className="text-sm font-medium" dir="ltr">
-                {result.project.settings.country ?? copy.regionalUnset}
-              </p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-muted-foreground text-xs">{copy.currency}</p>
-              <p className="text-sm font-medium" dir="ltr">
-                {result.project.settings.currency ?? copy.regionalUnset}
-              </p>
-            </div>
-          </>}
-          <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">{copy.settingsVersion}</p>
-            <Badge variant="secondary">v{result.project.settings.settingsVersion}</Badge>
-          </div>
-        </CardContent>
-      </Card>
+      <StatCards
+        label={copy.statsLabel}
+        cards={[
+          {
+            id: "frozen",
+            label: copy.statFrozen,
+            value: readiness
+              ? `${numbers.format(DESIGN_DISCIPLINES.filter((discipline) => disciplineFreezeState(readiness, discipline) === "frozen").length)} / ${numbers.format(DESIGN_DISCIPLINES.length)}`
+              : copy.notVisible,
+            note: copy.statFrozenNote,
+          },
+          {
+            id: "blockers",
+            label: copy.statBlockers,
+            value: readiness ? numbers.format(openFreezeBlockers(readiness)) : copy.notVisible,
+            note: copy.statBlockersNote,
+          },
+          {
+            id: "contracts",
+            label: copy.statContracts,
+            value: contracts ? numbers.format(contracts.length) : copy.notVisible,
+            note: contracts
+              ? interpolate(copy.statContractsNote, {
+                  active: numbers.format(contracts.filter((contract) => contract.state === "Active").length),
+                  sites: numbers.format(
+                    contracts.filter((contract) => contract.state === "Active" && contract.siteActivation === "Available").length,
+                  ),
+                })
+              : undefined,
+          },
+          {
+            id: "stage",
+            label: copy.statStage,
+            value: <span className="text-lg">{dashboardMessages[locale].workspace.projectList.stages[projectStage(readiness, contracts)]}</span>,
+            note: copy.statStageNote,
+          },
+        ]}
+      />
 
-      <Card>
+      <Card id="drawings" className="scroll-mt-16">
         <CardHeader>
           <CardTitle>{copy.design}</CardTitle>
           <CardDescription>{copy.designDescription}</CardDescription>
@@ -247,7 +238,7 @@ async function ProjectOverviewContent({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="tender" className="scroll-mt-16">
         <CardHeader>
           <CardTitle>{copy.tender}</CardTitle>
           <CardDescription>{copy.tenderDescription}</CardDescription>
@@ -266,7 +257,7 @@ async function ProjectOverviewContent({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="contracts" className="scroll-mt-16">
         <CardHeader>
           <CardTitle>{copy.contracts}</CardTitle>
           <CardDescription>{copy.contractsDescription}</CardDescription>
@@ -406,6 +397,58 @@ async function ProjectOverviewContent({
           companies={consultantCompanies?.status === "ok" ? ((consultantCompanies.data as { items?: ConsultantCompany[] } | null)?.items ?? []) : []}
         />
       ) : null}
+
+      <Card id="settings" className="scroll-mt-16">
+        <CardHeader>
+          <CardTitle>{copy.regionalSettings}</CardTitle>
+          <CardDescription>{copy.regionalSettingsDescription}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <p className="text-muted-foreground text-xs">{copy.presentationLanguage}</p>
+            <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>
+            {result.project.settings.canManage ? <ProjectLocaleControl
+              key={result.project.settings.settingsVersion}
+              projectId={result.project.id}
+              settingsVersion={result.project.settings.settingsVersion}
+              locale={result.project.settings.uiLocale}
+              copy={copy}
+            /> : <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>}
+          </div>
+          {result.project.settings.canManage ? <ProjectRegionalSettingsControl
+            key={result.project.settings.settingsVersion}
+            projectId={result.project.id}
+            settingsVersion={result.project.settings.settingsVersion}
+            timezone={result.project.settings.timezone}
+            currency={result.project.settings.currency}
+            country={result.project.settings.country}
+            copy={copy}
+          /> : <>
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs">{copy.timezone}</p>
+              <p className="text-sm font-medium" dir="ltr">
+                {result.project.settings.timezone ?? copy.regionalUnset}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs">{copy.country}</p>
+              <p className="text-sm font-medium" dir="ltr">
+                {result.project.settings.country ?? copy.regionalUnset}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs">{copy.currency}</p>
+              <p className="text-sm font-medium" dir="ltr">
+                {result.project.settings.currency ?? copy.regionalUnset}
+              </p>
+            </div>
+          </>}
+          <div className="space-y-1">
+            <p className="text-muted-foreground text-xs">{copy.settingsVersion}</p>
+            <Badge variant="secondary">v{result.project.settings.settingsVersion}</Badge>
+          </div>
+        </CardContent>
+      </Card>
 
       <p className="text-muted-foreground text-sm">{copy.otherPhases}</p>
     </>

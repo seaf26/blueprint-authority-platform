@@ -8,6 +8,9 @@ export function isPathWithinHref(currentPathname, href) {
   const currentPath = normalizePathname(currentPathname);
   const hrefPath = normalizePathname(href);
 
+  // A link to a section of a page (#anchor) is a shortcut, never the current page: the address alone cannot tell which section is shown.
+  if (href.includes("#")) return false;
+
   return (
     currentPath === hrefPath ||
     (hrefPath !== "/" && currentPath.startsWith(`${hrefPath}/`))
@@ -18,7 +21,19 @@ export function isDashboardNavRouteActive(id, pathname) {
   const path = normalizePathname(pathname);
 
   if (id === "projects") {
-    return path === "/dashboard/default" || isPathWithinHref(path, "/dashboard/projects");
+    // Overview covers the project list, new project and a project's own page; its workflow pages light up their own entries.
+    return (
+      path === "/dashboard/default" ||
+      path === "/dashboard/projects" ||
+      isPathWithinHref(path, "/dashboard/projects/new") ||
+      /^\/dashboard\/projects\/[^/]+$/.test(path)
+    );
+  }
+  if (id === "drawings") {
+    return /^\/dashboard\/projects\/[^/]+\/design(?:\/|$)/.test(path);
+  }
+  if (id === "payments") {
+    return /^\/dashboard\/projects\/[^/]+\/contracts\/[^/]+\/payments(?:\/|$)/.test(path);
   }
   if (id === "site-command-center") {
     return isPathWithinHref(path, "/dashboard/site");

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { cn } from "cn";
 import { FolderOpen } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
@@ -11,9 +12,21 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
+import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { permittedProjects, projectContracts, projectDesignTenderReadiness, SESSION_COOKIE } from "@/server/auth/bff";
+
+import { RuleBanner } from "../_components/rule-banner";
+import { StatCards } from "../_components/stat-cards";
+import { WorkspaceHeader } from "../_components/workspace-header";
 import { PermittedProjectSiteQualitySummaries } from "../projects/permitted-project-site-quality-summaries";
+import {
+  DESIGN_DISCIPLINES,
+  type DisciplineFreezeState,
+  disciplineFreezeState,
+  openFreezeBlockers,
+  portfolioTotals,
+  projectStage,
+} from "../projects/portfolio-overview.mjs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
@@ -83,15 +96,32 @@ export default async function Page({ searchParams }: PageProps) {
     return <ProjectStatus locale={locale} message={copy.unavailable} />;
   }
 
+  // Each project's design readiness and contracts, read with the viewer's own permissions; anything they cannot see stays null.
+  const rows = await Promise.all(
+    result.projects.map(async (project) => {
+      const [readiness, contracts] = await Promise.all([
+        projectDesignTenderReadiness(handle, project.id),
+        projectContracts(handle, project.id),
+      ]);
+      return {
+        project,
+        readiness: readiness.status === "ready" ? readiness : null,
+        contracts: contracts.status === "ready" ? contracts.contracts : null,
+      };
+    }),
+  );
+  const totals = portfolioTotals(rows);
+  const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
+
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-balance font-semibold text-2xl tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
-        </div>
-        <Button asChild><Link href="/dashboard/projects/new">{copy.createProject}</Link></Button>
-      </header>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <WorkspaceHeader
+        locale={locale}
+        eyebrow={copy.overviewEyebrow}
+        title={copy.overviewTitle}
+        description={copy.overviewDescription}
+        action={<Button asChild><Link href="/dashboard/projects/new">{copy.createProject}</Link></Button>}
+      />
 
       {showTemplateNotice ? (
         <Alert>
@@ -100,69 +130,124 @@ export default async function Page({ searchParams }: PageProps) {
         </Alert>
       ) : null}
 
-      <nav className="flex flex-wrap items-center gap-2" aria-label={copy.filterLabel}>
-        <Button asChild size="sm" variant={selectedDiscipline === null ? "default" : "outline"}>
-          <Link href="/dashboard/projects">{copy.allAccess}</Link>
-        </Button>
-        {designDisciplines.map((code) => (
-          <Button asChild key={code} size="sm" variant={selectedDiscipline === code ? "default" : "outline"}>
-            <Link href={`/dashboard/projects?phase=Design&design_discipline=${encodeURIComponent(code)}`}>
-              {copy.disciplines[code]}
-            </Link>
-          </Button>
-        ))}
-      </nav>
+      <RuleBanner title={copy.ruleTitle}>{copy.ruleText}</RuleBanner>
 
-      <PermittedProjectSiteQualitySummaries
-        key={JSON.stringify(result.projects.map(({ id, label }) => [id, label]))}
-        locale={locale}
-        projects={result.projects.map(({ id, label }) => ({ id, label }))}
+      <StatCards
+        label={copy.statsLabel}
+        cards={[
+          {
+            id: "projects",
+            label: copy.statProjects,
+            value: result.nextCursor
+              ? interpolate(copy.statProjectsMore, { count: numbers.format(result.projects.length) })
+              : numbers.format(result.projects.length),
+            note: copy.statProjectsNote,
+          },
+          {
+            id: "frozen",
+            label: copy.statFrozen,
+            value: totals.disciplines > 0 ? `${numbers.format(totals.frozen)} / ${numbers.format(totals.disciplines)}` : copy.notVisible,
+            note: copy.statFrozenNote,
+          },
+          { id: "contracts", label: copy.statContracts, value: numbers.format(totals.activeContracts), note: copy.statContractsNote },
+          { id: "sites", label: copy.statSites, value: numbers.format(totals.sitesActive), note: copy.statSitesNote },
+        ]}
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle>{copy.yourProjects}</CardTitle>
-          <CardDescription>{copy.accessDescription}</CardDescription>
+        <CardHeader className="gap-3">
+          <div className="space-y-1">
+            <CardTitle>{copy.registerTitle}</CardTitle>
+            <CardDescription>{copy.registerDescription}</CardDescription>
+          </div>
+          <nav className="flex flex-wrap items-center gap-2" aria-label={copy.filterLabel}>
+            <Button asChild size="sm" variant={selectedDiscipline === null ? "default" : "outline"}>
+              <Link href="/dashboard/projects">{copy.allAccess}</Link>
+            </Button>
+            {designDisciplines.map((code) => (
+              <Button asChild key={code} size="sm" variant={selectedDiscipline === code ? "default" : "outline"}>
+                <Link href={`/dashboard/projects?phase=Design&design_discipline=${encodeURIComponent(code)}`}>
+                  {copy.disciplines[code]}
+                </Link>
+              </Button>
+            ))}
+          </nav>
         </CardHeader>
         <CardContent>
           {result.projects.length === 0 ? (
             <EmptyState description={copy.noProjectsHelp} icon={FolderOpen} title={copy.noProjects} />
           ) : (
-            <ul className="grid gap-3 md:grid-cols-2">
-              {result.projects.map((project) => (
-                <li key={project.id}>
-                  <Card className="h-full transition-colors hover:border-primary/40">
-                    <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
-                      <div className="min-w-0 space-y-2">
-                        <Link
-                          className="block truncate text-base font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}
-                        >
-                          {project.label}
-                        </Link>
-                        <details className="text-xs">
-                          <summary className="text-muted-foreground w-fit cursor-pointer">{copy.projectIdentifier}</summary>
-                          <bdi className="mt-1 block break-all text-muted-foreground" dir="ltr">{project.id}</bdi>
-                        </details>
-                        <Badge variant="secondary">
-                          {dashboardMessages[locale].workspace.projectList.recordVersion.replace(
-                            "{version}",
-                            String(project.recordVersion),
-                          )}
-                        </Badge>
-                      </div>
-                      <div className="flex justify-end">
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}>
-                            {copy.open}
-                          </Link>
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-3">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead>
+                    <tr className="text-muted-foreground border-b text-start text-xs uppercase tracking-wide">
+                      <th className="py-2 pe-4 text-start font-medium">{copy.columnProject}</th>
+                      <th className="py-2 pe-4 text-start font-medium">{copy.columnFreeze}</th>
+                      <th className="py-2 pe-4 text-start font-medium">{copy.columnBlockers}</th>
+                      <th className="py-2 pe-4 text-start font-medium">{copy.columnStage}</th>
+                      <th className="py-2 text-end font-medium">{copy.columnAction}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(({ project, readiness, contracts }) => {
+                      const blockers = readiness ? openFreezeBlockers(readiness) : null;
+                      return (
+                        <tr key={project.id} className="border-b align-top last:border-0">
+                          <td className="py-3 pe-4">
+                            <div className="min-w-0 space-y-1">
+                              <Link
+                                className="block truncate font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}
+                              >
+                                {project.label}
+                              </Link>
+                              <details className="text-xs">
+                                <summary className="text-muted-foreground w-fit cursor-pointer">{copy.projectIdentifier}</summary>
+                                <bdi className="mt-1 block break-all text-muted-foreground" dir="ltr">{project.id}</bdi>
+                              </details>
+                              <Badge variant="secondary">
+                                {interpolate(copy.recordVersion, { version: project.recordVersion })}
+                              </Badge>
+                            </div>
+                          </td>
+                          <td className="py-3 pe-4">
+                            {readiness ? (
+                              <ul className="flex flex-wrap gap-1.5">
+                                {DESIGN_DISCIPLINES.map((discipline) => (
+                                  <li key={discipline}>
+                                    <FreezeChip
+                                      locale={locale}
+                                      label={copy.disciplineShort[discipline]}
+                                      fullLabel={copy.disciplines[discipline]}
+                                      state={disciplineFreezeState(readiness, discipline)}
+                                    />
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="text-muted-foreground">{copy.notVisible}</span>
+                            )}
+                          </td>
+                          <td className="py-3 pe-4">
+                            <BlockersCell locale={locale} blockers={blockers} />
+                          </td>
+                          <td className="py-3 pe-4">{copy.stages[projectStage(readiness, contracts)]}</td>
+                          <td className="py-3 text-end">
+                            <Button asChild size="sm" variant="outline">
+                              <Link href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}>
+                                {copy.open}
+                              </Link>
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-muted-foreground text-xs leading-5">{copy.legend}</p>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -178,7 +263,52 @@ export default async function Page({ searchParams }: PageProps) {
           </Button>
         </div>
       ) : null}
+
+      <PermittedProjectSiteQualitySummaries
+        key={JSON.stringify(result.projects.map(({ id, label }) => [id, label]))}
+        locale={locale}
+        projects={result.projects.map(({ id, label }) => ({ id, label }))}
+      />
     </div>
+  );
+}
+
+/** Open freeze blockers for one project; "—" when the viewer's role cannot see its design status. */
+function BlockersCell({ locale, blockers }: { locale: DashboardLocale; blockers: number | null }) {
+  const copy = dashboardMessages[locale].workspace.projectList;
+  if (blockers === null) return <span className="text-muted-foreground">{copy.notVisible}</span>;
+  if (blockers === 0) return <span className="text-muted-foreground">{copy.noBlockers}</span>;
+  const count = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(blockers);
+  return <span className="font-medium">{interpolate(copy.blockersCount, { count })}</span>;
+}
+
+/** One discipline's freeze state as a black-and-white chip: solid when frozen, outlined otherwise, dashed when not started. */
+function FreezeChip({
+  locale,
+  label,
+  fullLabel,
+  state,
+}: {
+  locale: DashboardLocale;
+  label: string;
+  fullLabel: string;
+  state: DisciplineFreezeState;
+}) {
+  const stateLabel = dashboardMessages[locale].workspace.projectList.freezeStates[state];
+  return (
+    <span
+      title={`${fullLabel}: ${stateLabel}`}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs",
+        state === "frozen" && "border-foreground bg-foreground text-background",
+        (state === "blocked" || state === "stale") && "border-foreground font-semibold",
+        state === "none" && "text-muted-foreground border-dashed",
+      )}
+    >
+      <span className="font-medium">{label}</span>
+      <span aria-hidden="true">·</span>
+      <span>{stateLabel}</span>
+    </span>
   );
 }
 

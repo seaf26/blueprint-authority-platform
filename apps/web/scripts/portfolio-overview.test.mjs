@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+import { isDashboardNavRouteActive, isPathWithinHref } from "../src/navigation/sidebar/path-match.mjs";
+import {
+  disciplineFreezeState,
+  openFreezeBlockers,
+  portfolioTotals,
+  projectStage,
+} from "../src/app/(main)/dashboard/projects/portfolio-overview.mjs";
+
+const root = new URL("../src/", import.meta.url);
+const source = (path) => readFile(new URL(path, root), "utf8");
+
+const readiness = {
+  ready: false,
+  packages: [
+    { discipline: "architectural", state: "frozen" },
+    { discipline: "structural", state: "frozen" },
+    { discipline: "mep", state: "draft" },
+    { discipline: "low-current", state: "draft" },
+    { discipline: "civil", state: null },
+  ],
+  blockers: [
+    { discipline: "structural", reasons: [{ type: "freeze-snapshot-stale" }] },
+    {
+      discipline: "mep",
+      reasons: [
+        {
+          type: "freeze-conditions-blocked",
+          blockers: [
+            { type: "drawing-not-approved", drawingId: "d1", drawingNumber: "M-101", currentRevisionId: null, currentRevisionStatus: "draft" },
+            { type: "major-comment-not-closed", drawingId: "d1", drawingNumber: "M-101", commentId: "c1", commentState: "open" },
+          ],
+        },
+      ],
+    },
+    { discipline: "civil", reasons: [{ type: "package-missing" }] },
+  ],
+};
+
+test("discipline freeze state reads the readiness record without inventing states", () => {
+  assert.equal(disciplineFreezeState(readiness, "architectural"), "frozen");
+  assert.equal(disciplineFreezeState(readiness, "structural"), "stale");
+  assert.equal(disciplineFreezeState(readiness, "mep"), "blocked");
+  assert.equal(disciplineFreezeState(readiness, "low-current"), "draft");
+  assert.equal(disciplineFreezeState(readiness, "civil"), "none");
+  assert.equal(openFreezeBlockers(readiness), 2);
+});
+
+test("project stage is the furthest point the records show", () => {
+  assert.equal(projectStage(null, null), "design");
+  assert.equal(projectStage({ ready: true }, []), "tenderReady");
+  assert.equal(projectStage({ ready: true }, [{ state: "Draft", siteActivation: "Locked" }]), "contractDraft");
+  assert.equal(projectStage(null, [{ state: "Active", siteActivation: "Locked" }]), "contractActive");
+  assert.equal(
+    projectStage(null, [
+      { state: "Draft", siteActivation: "Locked" },
+      { state: "Active", siteActivation: "Available" },
+    ]),
+    "siteActive",
+  );
+});
+
+test("portfolio totals only count design for projects whose design the viewer can see", () => {
+  assert.deepEqual(
+    portfolioTotals([
+      { readiness, contracts: [{ state: "Active", siteActivation: "Available" }, { state: "Draft", siteActivation: "Locked" }] },
+      { readiness: null, contracts: null },
+    ]),
+    { frozen: 1, disciplines: 5, activeContracts: 1, sitesActive: 1 },
+  );
+});
+
+test("sidebar groups follow the Stitch order and workflow links follow the open project and contract", async () => {
+  const items = await source("navigation/sidebar/sidebar-items.ts");
+  const order = ["label: \"Core\"", "label: \"Workflow\"", "id: \"drawings\"", "id: \"tender\"", "id: \"contract\"", "id: \"site-command-center\"", "id: \"payments\"", "label: \"Governance\"", "id: \"billing\""];
+  let last = -1;
+  for (const marker of order) {
+    const at = items.indexOf(marker);
+    assert.ok(at > last, `${marker} is in Stitch order`);
+    last = at;
+  }
+  assert.match(items, /case "drawings":\s*return project \? \{ \.\.\.link, url: `\$\{project\}\/design` \} : \{ \.\.\.link, disabled: true \}/);
+  assert.match(items, /contractSubItems\(locale, context\.projectId, context\.contractId\)/);
+  assert.match(items, /if \(contract\) return \{ \.\.\.link, url: `\$\{contract\}\/payments` \}/);
+  // Tender keeps every role filter on its sub-entries and disappears when none apply.
+  assert.match(items, /return subItems\.length > 0 \? \[\{ \.\.\.item, title, subItems \}\] : \[\]/);
+  assert.doesNotMatch(items, /dashboard\/analytics/);
+
+  const navMain = await source("app/(main)/dashboard/_components/sidebar/nav-main.tsx");
+  assert.match(navMain, /if \(item\.disabled\) return false;/);
+});
+
+test("overview is current only on the list and project page; section shortcuts never are", () => {
+  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects"), true);
+  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects/abc"), true);
+  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects/abc/design"), false);
+  assert.equal(isDashboardNavRouteActive("drawings", "/dashboard/projects/abc/design/review"), true);
+  assert.equal(isDashboardNavRouteActive("payments", "/dashboard/projects/abc/contracts/def/payments"), true);
+  assert.equal(isPathWithinHref("/dashboard/projects/abc", "/dashboard/projects/abc#tender"), false);
+});
+
+test("overview and project pages use the shared header, banner and summary cards in EN and AR", async () => {
+  const [overview, project, locales] = await Promise.all([
+    source("app/(main)/dashboard/default/page.tsx"),
+    source("app/(main)/dashboard/projects/[projectId]/page.tsx"),
+    source("lib/i18n/dashboard-locale.ts"),
+  ]);
+  assert.match(overview, /<RuleBanner title=\{copy\.ruleTitle\}>/);
+  assert.match(overview, /<StatCards/);
+  assert.match(overview, /projectDesignTenderReadiness\(handle, project\.id\)/);
+  assert.match(project, /eyebrow=\{copy\.eyebrow\}/);
+  for (const anchor of ["drawings", "tender", "contracts", "settings"]) {
+    assert.match(project, new RegExp(`<Card id="${anchor}"`));
+  }
+  assert.ok(project.indexOf('id="contracts"') < project.indexOf('id="settings"'), "settings come after the workflow sections");
+  assert.match(locales, /overviewTitle: "Portfolio overview"/);
+  assert.match(locales, /overviewTitle: "نظرة عامة على المحفظة"/);
+  assert.match(locales, /activeHierarchy: "Active hierarchy"/);
+  assert.match(locales, /activeHierarchy: "النطاق الحالي"/);
+});

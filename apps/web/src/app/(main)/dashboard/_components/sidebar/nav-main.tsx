@@ -92,6 +92,8 @@ export function NavMain({ items }: NavMainProps) {
       return item.subItems.some((sub) => isPathWithinHref(path, sub.url));
     }
 
+    // Disabled workflow entries point at the Overview until a project is open; they are never the current page.
+    if (item.disabled) return false;
     return path === item.url || isDashboardNavRouteActive(item.id, path);
   };
 

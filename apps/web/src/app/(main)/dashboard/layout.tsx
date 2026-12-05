@@ -65,6 +65,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         locale={locale}
         companyTypes={account.customer.companyTypes}
         accessGrants={accessGrants}
+        projects={permittedProjectList.status === "ready" ? permittedProjectList.projects.map(({ id, label }) => ({ id, label })) : []}
         user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
       />
       <SidebarInset
@@ -99,6 +100,14 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
             </div>
             <div className="flex items-center gap-2">
+              {account.customer.companyTypes.length > 0 ? (
+                <span className="text-muted-foreground hidden rounded-full border px-2.5 py-0.5 text-xs md:inline">
+                  {dashboardMessages[locale].nav.scope}:{" "}
+                  <span className="text-foreground font-medium">
+                    {account.customer.companyTypes.map((type) => dashboardMessages[locale].nav.companyTypes[type]).join(" · ")}
+                  </span>
+                </span>
+              ) : null}
               <Button asChild size="sm" variant="ghost">
                 <Link aria-label={dashboardMessages[locale].nav.accountSettings} href="/dashboard/account" prefetch={false}>
                   <Settings2 aria-hidden="true" />
