@@ -1,0 +1,12 @@
+# Blueprint Authority backup schedule (cron format).
+# Install on the server as /etc/cron.d/blueprint-backup, after replacing
+# /opt/blueprint-authority-platform with the folder where the repository lives.
+#
+# Default: every day at 02:15 UTC, local copies kept for BACKUP_KEEP_DAYS days.
+# How often to back up and how long to keep copies are owner choices; change
+# the time below and BACKUP_KEEP_DAYS in deploy/.env.production if needed.
+CRON_TZ=UTC
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+15 2 * * * root /opt/blueprint-authority-platform/deploy/backup/backup.sh >> /var/log/blueprint-backup.log 2>&1
