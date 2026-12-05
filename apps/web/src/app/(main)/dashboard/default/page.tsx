@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
-import { cn } from "cn";
 import { FolderOpen } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
@@ -15,13 +14,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjects, projectContracts, projectDesignTenderReadiness, SESSION_COOKIE } from "@/server/auth/bff";
 
+import { FreezeChip } from "../_components/freeze-chip";
 import { RuleBanner } from "../_components/rule-banner";
 import { StatCards } from "../_components/stat-cards";
 import { WorkspaceHeader } from "../_components/workspace-header";
 import { PermittedProjectSiteQualitySummaries } from "../projects/permitted-project-site-quality-summaries";
 import {
   DESIGN_DISCIPLINES,
-  type DisciplineFreezeState,
   disciplineFreezeState,
   openFreezeBlockers,
   portfolioTotals,
@@ -280,36 +279,6 @@ function BlockersCell({ locale, blockers }: { locale: DashboardLocale; blockers:
   if (blockers === 0) return <span className="text-muted-foreground">{copy.noBlockers}</span>;
   const count = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(blockers);
   return <span className="font-medium">{interpolate(copy.blockersCount, { count })}</span>;
-}
-
-/** One discipline's freeze state as a black-and-white chip: solid when frozen, outlined otherwise, dashed when not started. */
-function FreezeChip({
-  locale,
-  label,
-  fullLabel,
-  state,
-}: {
-  locale: DashboardLocale;
-  label: string;
-  fullLabel: string;
-  state: DisciplineFreezeState;
-}) {
-  const stateLabel = dashboardMessages[locale].workspace.projectList.freezeStates[state];
-  return (
-    <span
-      title={`${fullLabel}: ${stateLabel}`}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs",
-        state === "frozen" && "border-foreground bg-foreground text-background",
-        (state === "blocked" || state === "stale") && "border-foreground font-semibold",
-        state === "none" && "text-muted-foreground border-dashed",
-      )}
-    >
-      <span className="font-medium">{label}</span>
-      <span aria-hidden="true">·</span>
-      <span>{stateLabel}</span>
-    </span>
-  );
 }
 
 function ProjectStatus({ message, locale }: { message: string; locale: "en" | "ar" }) {
