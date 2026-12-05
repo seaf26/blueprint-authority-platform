@@ -6,6 +6,7 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\Design\Repositories\Contracts\DesignViewerDerivativeRepository;
 use App\Modules\Design\Services\Autodesk\AutodeskViewerException;
 use App\Modules\Design\Services\Autodesk\AutodeskViewerGateway;
+use App\Modules\Design\Services\DesignRevisionViewerEligibility;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -23,7 +24,8 @@ final class ConvertDesignRevisionForViewer implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly string $derivativeId) {}
+    /** @param string $extension the verified source extension (dwg or dxf); Autodesk reads the format from it */
+    public function __construct(public readonly string $derivativeId, public readonly string $extension = '') {}
 
     public function handle(
         DesignViewerDerivativeRepository $derivatives,
@@ -48,7 +50,11 @@ final class ConvertDesignRevisionForViewer implements ShouldQueue
         }
 
         try {
-            $urn = $gateway->uploadObject($derivative->file_version_id.'-'.substr((string) $derivative->checksum_sha256, 0, 16), $stream);
+            $objectKey = $derivative->file_version_id.'-'.substr((string) $derivative->checksum_sha256, 0, 16);
+            if (in_array($this->extension, DesignRevisionViewerEligibility::EXTENSIONS, true)) {
+                $objectKey .= '.'.$this->extension;
+            }
+            $urn = $gateway->uploadObject($objectKey, $stream);
             $gateway->startTranslation($urn);
             $derivatives->markTranslating($this->derivativeId, $urn);
         } catch (AutodeskViewerException $exception) {

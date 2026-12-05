@@ -173,6 +173,7 @@ final class DesignRevisionViewerTest extends TestCase
         $this->runConversion();
         self::assertCount(1, $this->gateway->uploads);
         self::assertSame(self::DWG_BYTES, $this->gateway->uploads[0]['bytes']);
+        self::assertStringEndsWith('.dwg', $this->gateway->uploads[0]['key'], 'Autodesk reads the drawing format from the object name.');
         self::assertSame('translating', DB::table('design_revision_viewer_derivatives')->value('status'));
 
         $this->gateway->state = 'pending';
@@ -259,7 +260,7 @@ final class DesignRevisionViewerTest extends TestCase
     private function runConversion(): void
     {
         $id = (string) DB::table('design_revision_viewer_derivatives')->value('id');
-        $this->app->call([new ConvertDesignRevisionForViewer($id), 'handle']);
+        $this->app->call([new ConvertDesignRevisionForViewer($id, 'dwg'), 'handle']);
     }
 
     private function eligibility(): DesignRevisionViewerEligibility

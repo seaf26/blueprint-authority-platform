@@ -68,6 +68,8 @@ final readonly class RequestDesignRevisionViewer
         if (! DesignRevisionViewerEligibility::supportsFilename((string) $metadata->filename)) {
             return ['status' => 'unsupported'];
         }
+        // Autodesk detects the drawing format from the object name, so the conversion keeps the extension.
+        $extension = strtolower(pathinfo((string) $metadata->filename, PATHINFO_EXTENSION));
 
         $evidence = $metadata->evidenceRef;
         $objectVersionId = $evidence['objectVersionId'] ?? null;
@@ -103,7 +105,7 @@ final readonly class RequestDesignRevisionViewer
             ]);
             if ($created) {
                 $this->audit('design.drawing-revision.viewer.requested', $audit);
-                ConvertDesignRevisionForViewer::dispatch($id);
+                ConvertDesignRevisionForViewer::dispatch($id, $extension);
             }
 
             return ['status' => 'preparing'];
@@ -115,7 +117,7 @@ final readonly class RequestDesignRevisionViewer
             }
             if ($this->derivatives->resetFailedToPending($derivative->id)) {
                 $this->audit('design.drawing-revision.viewer.requested', $audit);
-                ConvertDesignRevisionForViewer::dispatch($derivative->id);
+                ConvertDesignRevisionForViewer::dispatch($derivative->id, $extension);
             }
 
             return ['status' => 'preparing'];

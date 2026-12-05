@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -175,7 +177,8 @@ function RevisionListContent({
             }[revision.status] ?? copy.unknown;
 
             return (
-              <tr id={`revision-${revision.revisionId}`} className="border-b last:border-0" key={revision.revisionId}>
+              <Fragment key={revision.revisionId}>
+              <tr id={`revision-${revision.revisionId}`} className={revision.fileVersionId ? "" : "border-b last:border-0"}>
                 <td className="py-3 pe-4 font-medium" dir="auto">
                   {revision.revisionCode}
                   {revision.supersedesRevisionId ? <p className="text-muted-foreground mt-1 text-xs">{copy.supersedesRevision}: <Link className="underline" href={`#revision-${revision.supersedesRevisionId}`}>{result.revisions.find((candidate) => candidate.revisionId === revision.supersedesRevisionId)?.revisionCode ?? revision.supersedesRevisionId}</Link></p> : null}
@@ -261,18 +264,6 @@ function RevisionListContent({
                         copy={copy}
                       />
                     ) : null}
-                    {revision.fileVersionId ? (
-                      <DesignRevisionSiteTools
-                        projectId={result.projectId}
-                        drawingId={result.drawingId}
-                        revisionId={revision.revisionId}
-                        revisionCode={revision.revisionCode}
-                        locale={locale}
-                        viewerAvailable={revision.viewerAvailable === true}
-                        viewerCopy={copy.viewer}
-                        notesCopy={copy.siteNotes}
-                      />
-                    ) : null}
                   </div>
                 </td>
                 <td className="py-3 ps-4">
@@ -305,6 +296,24 @@ function RevisionListContent({
                   </div>
                 </td>
               </tr>
+              {revision.fileVersionId ? (
+                // The drawing viewer and Site notes need the full table width; a table cell would squeeze them.
+                <tr className="border-b last:border-0">
+                  <td colSpan={9} className="pb-4">
+                    <DesignRevisionSiteTools
+                      projectId={result.projectId}
+                      drawingId={result.drawingId}
+                      revisionId={revision.revisionId}
+                      revisionCode={revision.revisionCode}
+                      locale={locale}
+                      viewerAvailable={revision.viewerAvailable === true}
+                      viewerCopy={copy.viewer}
+                      notesCopy={copy.siteNotes}
+                    />
+                  </td>
+                </tr>
+              ) : null}
+              </Fragment>
             );
           })}
         </tbody>
