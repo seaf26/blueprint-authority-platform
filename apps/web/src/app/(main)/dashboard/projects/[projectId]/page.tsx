@@ -281,8 +281,13 @@ async function ProjectOverviewContent({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
                 >
                   <div className="space-y-1">
-                    <p className="font-medium" dir="auto">
-                      {interpolate(copy.contract, { id: contract.id.slice(0, 8), version: contract.businessVersion })}
+                    <p className="font-medium">
+                      <Link
+                        className="underline-offset-4 hover:underline"
+                        href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}`}
+                        dir="auto">
+                        {interpolate(copy.contract, { id: contract.id.slice(0, 8), version: contract.businessVersion })}
+                      </Link>
                     </p>
                     <p className="text-muted-foreground text-xs" dir="auto">
                       {interpolate(copy.programme, {

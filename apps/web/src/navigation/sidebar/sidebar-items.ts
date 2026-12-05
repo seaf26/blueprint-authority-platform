@@ -251,6 +251,7 @@ function contractSubItems(locale: DashboardLocale, projectId: string, contractId
   const messages = dashboardMessages[locale].nav;
   const base = `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`;
   return [
+    { id: "contract-overview", title: messages.contractOverview, url: base },
     { id: "contract-draft", title: messages.contractDraft, url: `${base}/draft` },
     { id: "contract-handover", title: messages.contractHandover, url: `${base}/handover` },
     { id: "contract-team", title: messages.contractTeam, url: `${base}/team` },
