@@ -10,9 +10,13 @@ import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i1
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { mySealedTenderBid, permittedProjectDetails, projectNotifications, SESSION_COOKIE, tenderStatus } from "@/server/auth/bff";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
+import type { LetterData } from "../letter-of-award/letter-of-award-response";
+import type { OpeningSessionData } from "../opening-session/opening-session-workspace";
 import { DeadlineExtensionForm } from "./deadline-extension-form";
+import { OwnerTenderHub } from "./owner-tender-hub";
 
 type Locale = "en" | "ar";
 const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended", "tender-prequalification-decision-recorded", "tender-alternative-decision-recorded"] as const;
@@ -44,6 +48,39 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const result = await tenderStatus(handle, tenderId);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
+  // Owner side: the Procurement Manager reads the status record; the Owner CEO and the committee read the
+  // opening-session and award records instead. Each part of the page shows only what the viewer may read.
+  const ownerSide = result.status === "denied" || (result.status === "ready" && result.workspace.audience === "owner");
+  const [openingRead, letterRead] = ownerSide
+    ? await Promise.all([
+        onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/opening-session`),
+        onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/letter-of-award`),
+      ])
+    : [null, null];
+  if (openingRead?.status === "unauthenticated" || letterRead?.status === "unauthenticated") redirect("/auth/v2/login");
+  const opening = openingRead?.status === "ok" ? (openingRead.data as OpeningSessionData) : null;
+  const letter = letterRead?.status === "ok" ? (letterRead.data as LetterData) : null;
+
+  if (result.status !== "ready" && opening !== null) {
+    const openingProject = await permittedProjectDetails(handle, opening.project_id);
+    const hubLocale = openingProject.status === "ready" ? resolveDashboardLocale(openingProject.project.settings.uiLocale ?? locale) : locale;
+    return (
+      <div lang={hubLocale} dir={hubLocale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+        <OwnerTenderHub
+          locale={hubLocale}
+          timeZone={openingProject.status === "ready" ? openingProject.project.settings.timezone ?? "UTC" : "UTC"}
+          tenderId={tenderId}
+          projectId={opening.project_id}
+          projectLabel={openingProject.status === "ready" ? openingProject.project.label : null}
+          status={null}
+          opening={opening}
+          letter={letter}
+          now={Date.now()}
+        />
+      </div>
+    );
+  }
+
   if (result.status !== "ready") {
     const copy = dashboardMessages[locale].tenderStatus;
     const title = result.status === "denied" ? copy.deniedTitle : result.status === "inaccessible" ? copy.notFound : copy.unavailableTitle;
@@ -70,7 +107,20 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const backHref = isOwner ? "/dashboard/tenders/openings" : "/dashboard/tenders";
   const backLabel = isOwner ? copy.backOwner : copy.backContractor;
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className={isOwner ? "mx-auto flex w-full max-w-6xl flex-col gap-6" : "mx-auto flex w-full max-w-5xl flex-col gap-6"}>
+      {workspace.audience === "owner" ? (
+        <OwnerTenderHub
+          locale={locale}
+          timeZone={timeZone}
+          tenderId={tenderId}
+          projectId={workspace.projectId}
+          projectLabel={project.status === "ready" ? project.project.label : null}
+          status={workspace}
+          opening={opening}
+          letter={letter}
+          now={Date.now()}
+        />
+      ) : (
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-balance font-semibold text-2xl tracking-tight">{copy.title}</h1>
@@ -90,14 +140,10 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/letter-of-award`}>{onboardingMessages[locale].tenderAward.letter.link}</Link>
             </Button>
           ) : null}
-          {workspace.audience === "owner" ? (
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/opening-session`}>{onboardingMessages[locale].tenderAward.session.link}</Link>
-            </Button>
-          ) : null}
           <Button asChild variant="outline"><Link href={backHref}>{backLabel}</Link></Button>
         </div>
       </header>
+      )}
       {workspace.audience === "owner" ? (
         <>
           <Card>
