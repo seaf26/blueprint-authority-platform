@@ -82,11 +82,11 @@ test("regional settings control keeps technical values LTR and provides EN/AR co
   assert.match(control, /settings\/regional/);
   assert.match(route, /requestHasTrustedOrigin/);
   assert.match(route, /requestHasValidCsrf/);
-  assert.match(dictionary, /regionalTimezoneHint: "IANA timezone/);
-  assert.match(dictionary, /regionalTimezoneHint: "منطقة IANA الزمنية/);
+  assert.match(dictionary, /regionalTimezoneHint: "Africa\/Cairo — Cairo time/);
+  assert.match(dictionary, /regionalTimezoneHint: "Africa\/Cairo — توقيت القاهرة/);
   assert.match(control, /regionalCountryInvalid/);
-  assert.match(dictionary, /regionalCountryInvalid: "Enter a valid two-letter ISO 3166-1 country code/);
-  assert.match(dictionary, /regionalCountryInvalid: "أدخل رمز دولة صحيحًا من حرفين/);
+  assert.match(dictionary, /regionalCountryInvalid: "Enter a two-letter country code/);
+  assert.match(dictionary, /regionalCountryInvalid: "أدخل رمز دولة من حرفين/);
 });
 
 test("project locale control refreshes stale settings and restores the latest language in EN and AR", () => {

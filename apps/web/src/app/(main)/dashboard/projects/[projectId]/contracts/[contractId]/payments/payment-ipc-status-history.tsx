@@ -73,7 +73,7 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { cont
         <Card key={item.instructionRef.recordId}>
           <CardHeader>
             <CardTitle className="text-base">
-              {copy.instruction} <bdi dir="ltr">{item.instructionRef.recordId}</bdi> · {copy.version} <bdi dir="ltr">{item.instructionRef.businessVersion}</bdi>
+              {copy.instruction} <ShortRef id={item.instructionRef.recordId} /> · {copy.version} <bdi dir="ltr">{item.instructionRef.businessVersion}</bdi>
             </CardTitle>
             <CardDescription>
               {copy.issued} <time dateTime={item.issuedAt} dir="auto">{formatProjectDateTime(item.issuedAt, locale, timeZone)}</time>

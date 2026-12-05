@@ -77,10 +77,10 @@ test("Contractor payment dashboard provides bilingual copy for its interface and
   assert.match(source, /metadataTitle: "مدفوعات العقد \| Blueprint Authority"/);
   assert.match(source, /metadataDescription: "Submit and review quantity-only claims against accepted Site inspection records\."/);
   assert.match(source, /metadataDescription: "قدّم وراجع المطالبات القائمة على الكميات فقط مقابل سجلات فحص الموقع المقبولة\."/);
-  assert.match(source, /closeoutGateTitle: "Later-stage closeout actions are unavailable"/);
-  assert.match(source, /closeoutGateDescription: "This workspace supports quantity claims, reviews, and a versioned variation proposal with separate RE and Owner CEO decisions\. Variation IPC inclusion, advance and retention calculations, completion and defect-liability actions, and final-account reconciliation remain unavailable until their Contract sources and consumption rules are defined\."/);
-  assert.match(source, /closeoutGateTitle: "إجراءات الإقفال اللاحقة غير متاحة"/);
-  assert.match(source, /closeoutGateDescription: "تدعم مساحة العمل مطالبات الكميات ومراجعتها ومقترح تغيير ذي إصدارات وقراري المهندس المقيم والرئيس التنفيذي للمالك بصورة منفصلة\. يظل إدراج أمر التغيير في مطالبة الدفع وحساب السلفة والاستقطاع وإجراءات الإنجاز وعيوب الضمان وتسوية الحساب الختامي غير متاح حتى تحديد مصادر العقد وقواعد الاستهلاك\."/);
+  assert.match(source, /closeoutGateTitle: "Later steps are not available yet"/);
+  assert.match(source, /closeoutGateDescription: "For now you can claim and review quantities and propose variations\.[^"]*Contract rules for them are set up\."/);
+  assert.match(source, /closeoutGateTitle: "الخطوات اللاحقة غير متاحة بعد"/);
+  assert.match(source, /closeoutGateDescription: "يمكنك حاليًا تقديم الكميات ومراجعتها واقتراح أوامر التغيير\.[^"]*بعد ضبط قواعد العقد الخاصة بها\."/);
   assert.match(source, /Claim accepted quantities from this Contract\.[^\n]*This does not certify or pay a claim\./);
   assert.match(source, /لا تعتمد هذه الخطوة المطالبة ولا تسددها\./);
   assert.match(source, /Quantity claim submitted\. It is not certified or paid\./);

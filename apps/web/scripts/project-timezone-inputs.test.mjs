@@ -32,8 +32,8 @@ test("project regional settings accept a valid zone or cleared value and block i
   assert.match(control, /isValidProjectTimeZone\(normalizedTimezone\)/);
   assert.match(control, /disabled=\{saving \|\| !timezoneValid/);
   assert.match(control, /regionalTimezoneInvalid: string/);
-  assert.match(dictionary, /regionalTimezoneInvalid: "Enter a valid IANA timezone/);
-  assert.match(dictionary, /regionalTimezoneInvalid: "أدخل منطقة زمنية صالحة/);
+  assert.match(dictionary, /regionalTimezoneInvalid: "Enter a timezone like Africa\/Cairo/);
+  assert.match(dictionary, /regionalTimezoneInvalid: "أدخل منطقة زمنية مثل Africa\/Cairo/);
 });
 
 test("Site and Tender date-time forms use scoped project time zones and localized guidance", async () => {
@@ -71,7 +71,7 @@ test("Site and Tender date-time forms use scoped project time zones and localize
   assert.match(statusPage, /timeZone=\{timeZone\}/);
   assert.match(locale, /projectTimeZoneInput: "Times use the project time zone: \{timeZone\}\."/);
   assert.match(locale, /projectTimeZoneInput: "تُفسَّر الأوقات حسب المنطقة الزمنية للمشروع: \{timeZone\}\."/);
-  assert.match(locale, /regionalTimezoneInvalid: "Enter a valid IANA timezone/);
-  assert.match(locale, /regionalTimezoneInvalid: "أدخل منطقة زمنية صالحة/);
+  assert.match(locale, /regionalTimezoneInvalid: "Enter a timezone like Africa\/Cairo/);
+  assert.match(locale, /regionalTimezoneInvalid: "أدخل منطقة زمنية مثل Africa\/Cairo/);
   assert.match(note, /<bdi dir="ltr">\{timeZone\}<\/bdi>/);
 });

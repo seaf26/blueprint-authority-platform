@@ -179,7 +179,7 @@ test("payment-status history and exact IPC position are private, localized, and 
   assert.doesNotMatch(positionRouteSource, /randomUUID/);
   assert.match(positionRouteSource, /confirmIpcPaymentReceipt\(handle/);
   assert.match(positionRouteSource, /Cache-Control": "private, no-store"/);
-  assert.match(panelSource, /<bdi dir="ltr">\{item\.instructionRef\.recordId\}<\/bdi>/);
+  assert.match(panelSource, /<ShortRef id=\{item\.instructionRef\.recordId\} \/>/);
   assert.match(localeSource, /positionTitle: "Verified payment position"/);
   assert.match(localeSource, /positionTitle: "مركز السداد المتحقق"/);
   assert.match(localeSource, /receiptConfirmed:/);

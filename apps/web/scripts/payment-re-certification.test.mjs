@@ -96,7 +96,7 @@ test("RE dashboard retains retry identity and describes only the certified amoun
   assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /formatProjectDateTime\(item\.qsCertifiedAt, locale, timeZone\)/);
   assert.match(source, /<bdi dir="ltr">\{formatQuantity\(item\.certifiedQuantity, locale\)\}<\/bdi>/);
-  assert.match(source, /copy\.acceptedSource\} <bdi dir="ltr">\{line\.acceptedQuantityRef\.recordId\}<\/bdi>/);
+  assert.match(source, /copy\.acceptedSource\} <ShortRef id=\{line\.acceptedQuantityRef\.recordId\} \/>/);
   assert.match(source, /<bdi dir="ltr">\{line\.acceptedQuantityRef\.businessVersion\}<\/bdi>/);
   assert.match(source, /<bdi dir="ltr">\{formatQuantity\(line\.acceptedQuantity, locale\)\} \{line\.unit\}<\/bdi>/);
   assert.match(localeSource, /Payment clock starts \{date\}\. No due date is calculated here\./);

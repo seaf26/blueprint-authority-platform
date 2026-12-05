@@ -378,7 +378,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                         <p className="text-xs text-muted-foreground">{copy.evidencePinned}: {evidenceIds[item.claimId]?.[line.claimLineId]?.map((id) => <bdi key={id} dir="ltr" className="me-1">{id}</bdi>)}</p>
                       </div>
                       <p>
-                        {copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.version}{" "}
+                        {copy.acceptedSource} <ShortRef id={line.acceptedQuantityRef.recordId} /> · {copy.version}{" "}
                         <bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.acceptedQuantity}{" "}
                         <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi>
                       </p>

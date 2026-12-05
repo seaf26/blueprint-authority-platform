@@ -112,7 +112,7 @@ test("QS dashboard retains the idempotency key across ambiguous outcomes and onl
   assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /formatProjectDateTime\(item\.submittedAt, locale, timeZone\)/);
   assert.match(source, /<bdi dir="ltr">\{formatQuantity\(item\.submittedQuantity, locale\)\}<\/bdi>/);
-  assert.match(source, /copy\.acceptedSource\} <bdi dir="ltr">\{line\.acceptedQuantityRef\.recordId\}<\/bdi>/);
+  assert.match(source, /copy\.acceptedSource\} <ShortRef id=\{line\.acceptedQuantityRef\.recordId\} \/>/);
   assert.match(source, /<bdi dir="ltr">\{line\.acceptedQuantityRef\.businessVersion\}<\/bdi>/);
   assert.match(source, /<bdi dir="ltr">\{formatQuantity\(line\.acceptedQuantity, locale\)\} \{line\.unit\}<\/bdi>/);
   assert.match(localeSource, /acceptedSource: "Accepted Site quantity"/);
@@ -193,8 +193,8 @@ test("Contractor and RE quantity dispute forms are localized, session-bound, and
   assert.match(api, /payment-ipc-claims\/\$\{encodeURIComponent\(value\.targetId\)\}\/lines/);
   assert.match(localeSource, /quantityDisputeContractor/);
   assert.match(localeSource, /quantityDisputeRe/);
-  assert.match(localeSource, /quantityDisputeContractorGate: "يتطلب تقديم المقاول والتصعيد قدرات صريحة للعقد/);
-  assert.match(localeSource, /quantityDisputeReGate: "تتطلب مراجعة المهندس المقيم مدة مراجعة مضبوطة/);
+  assert.match(localeSource, /quantityDisputeContractorGate: "يمكن للمقاول تقديم اعتراض عندما يسمح العقد بذلك/);
+  assert.match(localeSource, /quantityDisputeReGate: "يمكن للمهندس المقيم المراجعة بعد تحديد مدة المراجعة/);
 });
 
 test("Owner determination form is localized, idempotent, and only active under current projected authority", async () => {

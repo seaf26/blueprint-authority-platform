@@ -238,7 +238,7 @@ export function ReIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                     <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi>
                   </p>
                   <p>
-                    {copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.version}{" "}
+                    {copy.acceptedSource} <ShortRef id={line.acceptedQuantityRef.recordId} /> · {copy.version}{" "}
                     <bdi dir="ltr">{line.acceptedQuantityRef.businessVersion}</bdi> · {copy.acceptedQuantity}{" "}
                     <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi>
                   </p>

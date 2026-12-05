@@ -35,15 +35,15 @@ test("project overview uses the authorized recorded regional settings with local
   assert.match(page, /result\.project\.settings\.country/);
   assert.match(page, /dir="ltr"/);
   for (const copy of [
-    "Regional presentation",
-    "Owners can record or clear project country, timezone, and currency without changing canonical project data.",
-    "Country is presentation context only; it does not set contract terms.",
-    "Enter a three-letter ISO 4217 currency code, such as EGP.",
+    "Region and currency",
+    "Owners can set the project's country, timezone and currency. This only changes how things are shown.",
+    "Country is for display only and does not set contract terms.",
+    "Enter a three-letter currency code, like EGP.",
     "Country/region (display)",
-    "العرض الإقليمي",
-    "يمكن للمالك تسجيل الدولة والمنطقة الزمنية والعملة للمشروع أو مسحها دون تغيير بيانات المشروع الأساسية.",
-    "الدولة سياق عرض فقط ولا تحدد شروط العقد.",
-    "أدخل رمز عملة ISO 4217 مكوّنًا من ثلاثة أحرف، مثل EGP.",
+    "المنطقة والعملة",
+    "يمكن للمالك ضبط دولة المشروع ومنطقته الزمنية وعملته. يغيّر هذا طريقة العرض فقط.",
+    "الدولة للعرض فقط ولا تحدد شروط العقد.",
+    "أدخل رمز عملة من ثلاثة أحرف، مثل EGP.",
     "الدولة/المنطقة (للعرض)",
   ]) {
     assert.ok(dictionary.includes(copy), `Missing localized copy: ${copy}`);
