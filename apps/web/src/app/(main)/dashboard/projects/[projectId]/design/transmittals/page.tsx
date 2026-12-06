@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,7 +74,7 @@ export default async function Page({ params, searchParams }: Props) {
   const design = `/dashboard/projects/${encodeURIComponent(projectId)}/design`;
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <PageFrame locale={locale}>
       <WorkspaceHeader
         locale={locale}
         eyebrow={copy.eyebrow}
@@ -108,7 +109,7 @@ export default async function Page({ params, searchParams }: Props) {
           </CardHeader>
         </Card>
       )}
-    </div>
+    </PageFrame>
   );
 }
 

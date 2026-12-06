@@ -32,7 +32,7 @@ test("inbox and detail pages use project language with account-cookie fallback",
   assert.match(detailSource, /project\.project\.settings\.uiLocale \?\? locale/);
   for (const source of [inboxSource, detailSource]) {
     assert.match(source, /resolveDashboardLocale\(cookieStore\.get\("ba_locale"\)/);
-    assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+    assert.match(source, /<PageFrame locale={locale}>/);
     assert.match(source, /<bdi[^>]*dir="ltr"/);
   }
   assert.match(inboxSource, /role="status"/);

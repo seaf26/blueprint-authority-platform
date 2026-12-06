@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,18 +61,19 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground text-sm" dir="auto">{interpolate(copy.drawing, { drawingId })}</p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design${scopeQuery}`}>
-            {copy.backToRegister}
-          </Link>
-        </Button>
-      </div>
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        title={copy.title}
+        description={<bdi dir="auto">{interpolate(copy.drawing, { drawingId })}</bdi>}
+        actions={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design${scopeQuery}`}>
+              {copy.backToRegister}
+            </Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -81,7 +84,7 @@ export default async function Page({ params, searchParams }: PageProps) {
           <RevisionListContent locale={locale} timeZone={timeZone} result={result} />
         </CardContent>
       </Card>
-    </div>
+    </PageFrame>
   );
 }
 

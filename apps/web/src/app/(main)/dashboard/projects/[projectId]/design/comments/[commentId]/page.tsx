@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,16 +95,17 @@ export default async function Page({ params }: PageProps) {
     : null;
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.detailTitle}</h1>
-          <p className="text-muted-foreground text-sm">{copy.project} <bdi dir="auto">{projectLabel}</bdi></p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>{copy.backToInbox}</Link>
-        </Button>
-      </div>
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        title={copy.detailTitle}
+        description={<>{copy.project} <bdi dir="auto">{projectLabel}</bdi></>}
+        actions={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>{copy.backToInbox}</Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -234,6 +237,6 @@ export default async function Page({ params }: PageProps) {
           ) : null}
         </CardContent>
       </Card>
-    </div>
+    </PageFrame>
   );
 }

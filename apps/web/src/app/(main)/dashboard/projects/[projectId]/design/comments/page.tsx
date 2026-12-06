@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,19 +44,22 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.inboxTitle}</h1>
-          <p className="text-muted-foreground text-sm">
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        title={copy.inboxTitle}
+        description={
+          <>
             {copy.project} <bdi dir="ltr">{projectId}</bdi>
-          </p>
-          {drawingId ? <p className="text-sm">{copy.filteredDrawingBefore}<bdi dir="ltr">{drawingId}</bdi>{copy.filteredDrawingAfter}</p> : null}
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.drawingRegister}</Link>
-        </Button>
-      </div>
+            {drawingId ? <span className="mt-1 block">{copy.filteredDrawingBefore}<bdi dir="ltr">{drawingId}</bdi>{copy.filteredDrawingAfter}</span> : null}
+          </>
+        }
+        actions={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.drawingRegister}</Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -79,7 +84,7 @@ export default async function Page({ params, searchParams }: PageProps) {
           ) : null}
         </CardContent>
       </Card>
-    </div>
+    </PageFrame>
   );
 }
 

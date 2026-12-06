@@ -9,6 +9,7 @@ import { Lock, LockOpen } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -118,7 +119,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const drawings = result.status === "ready" ? result.drawings : [];
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <PageFrame locale={locale}>
       <WorkspaceHeader
         locale={locale}
         eyebrow={overview.eyebrow}
@@ -240,7 +241,7 @@ export default async function Page({ params, searchParams }: PageProps) {
       <DrawingPrefixSettings projectId={projectId} locale={locale} result={drawingPrefix} copy={copy.drawingPrefixSettings} />
 
       {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
-    </div>
+    </PageFrame>
   );
 }
 

@@ -140,7 +140,7 @@ test("transmittal revision choices localize Design enum labels and preserve revi
   assert.match(composer, /previewCopy: \(typeof dashboardMessages\)\[DashboardLocale\]\["workspace"\]\["design"\]\["revisionHistory"\]/);
   assert.match(page, /drawingId: drawing\.id/);
   assert.match(page, /previewCopy=\{dashboardMessages\[locale\]\.workspace\.design\.revisionHistory\}/);
-  assert.match(page, /<div lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(page, /<PageFrame locale={locale}>/);
   assert.match(page, /const copy = dashboardMessages\[locale\]\.workspace\.design\.transmittalComposer;/);
   assert.match(page, /<TransmittalComposer[^>]*locale=\{locale\}[^>]*copy=\{copy\}/);
   assert.match(composer, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
