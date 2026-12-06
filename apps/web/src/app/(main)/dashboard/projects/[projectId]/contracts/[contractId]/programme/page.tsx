@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -47,7 +48,7 @@ export default async function Page({ params }: Props) {
   const contractStates = dashboardMessages[locale].workspace.projectOverview.contractStates as Record<string, string>;
   const contractState = contractStates[contract.state] ?? contract.state;
   return (
-    <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <PageFrame locale={locale}>
       <WorkspaceHeader locale={locale} title={programmeCopy[locale].title} description={programmeCopy[locale].description} action={<Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{programmeCopy[locale].project}</Link></Button>} />
       <Card><CardHeader><CardTitle>{programmeCopy[locale].contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi></CardTitle><CardDescription><bdi dir="auto">{contractState}</bdi></CardDescription></CardHeader></Card>
       <ContractTermsPreview contractId={contractId} locale={locale} />
@@ -61,7 +62,7 @@ export default async function Page({ params }: Props) {
         copy={programmeCopy[locale].notifications}
       />
       <ProgrammeWorkspace contractId={contractId} projectId={projectId} locale={locale} timeZone={timeZone} initial={result.workspace as unknown as ProgrammeWorkspaceData} />
-    </main>
+    </PageFrame>
   );
 }
 

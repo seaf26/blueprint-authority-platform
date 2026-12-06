@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -33,13 +35,16 @@ export default async function ExecutionConsultantPage({ params }: { params: Prom
   if (appointments.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{copy.appointments.execution.title}</h1>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{copy.appointments.execution.back}</Link>
-        </Button>
-      </header>
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        title={copy.appointments.execution.title}
+        actions={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{copy.appointments.execution.back}</Link>
+          </Button>
+        }
+      />
       {appointments.status === "ok" ? (
         <ConsultantAppointmentsPanel
           kind="execution"
@@ -57,6 +62,6 @@ export default async function ExecutionConsultantPage({ params }: { params: Prom
           </CardHeader>
         </Card>
       )}
-    </main>
+    </PageFrame>
   );
 }

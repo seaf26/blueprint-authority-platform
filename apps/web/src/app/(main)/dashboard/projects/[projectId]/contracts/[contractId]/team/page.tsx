@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -42,7 +43,7 @@ export default async function Page({ params }: Props) {
   const contract = contractResult.contract;
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <PageFrame locale={locale}>
       <WorkspaceHeader
         locale={locale}
         title={copy.title}
@@ -60,7 +61,7 @@ export default async function Page({ params }: Props) {
         </CardHeader>
       </Card>
       <SiteTeamWorkspace contractId={contractId} locale={locale} />
-    </div>
+    </PageFrame>
   );
 }
 

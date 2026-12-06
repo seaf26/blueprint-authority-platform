@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -52,11 +54,13 @@ export default async function Page({ params }: Props) {
     timeZone: "UTC",
   }).format(new Date(value));
   return (
-    <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="font-semibold text-2xl tracking-tight">{copy.title}</h1><p className="text-muted-foreground">{copy.description}</p></div>
-        <Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`}>{copy.contractLabel}</Link></Button>
-      </header>
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        title={copy.title}
+        description={copy.description}
+        actions={<Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`}>{copy.contractLabel}</Link></Button>}
+      />
       <Card><CardHeader><CardTitle>{copy.certificateTitle}</CardTitle><CardDescription><bdi dir="ltr">{contractId}</bdi></CardDescription></CardHeader><CardContent>
         {workspace.certificate ? <div className="space-y-3">
           <p>{workspace.certificate.effective ? copy.certificateEffective : copy.certificatePending} <bdi dir="ltr">· v{workspace.certificate.certificate_version}</bdi></p>
@@ -99,7 +103,7 @@ export default async function Page({ params }: Props) {
       </CardContent></Card>
       <CompletionActions contractId={contractId} locale={locale} workspace={workspace} />
       <p className="text-sm text-muted-foreground">{copy.readOnlyBoundary}</p>
-    </main>
+    </PageFrame>
   );
 }
 

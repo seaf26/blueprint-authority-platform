@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { cn } from "cn";
 import { Check } from "lucide-react";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -96,7 +97,7 @@ export default async function ContractOverviewPage({ params }: Props) {
     : hidden;
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <PageFrame locale={locale}>
       <WorkspaceHeader
         locale={locale}
         eyebrow={copy.eyebrow}
@@ -226,7 +227,7 @@ export default async function ContractOverviewPage({ params }: Props) {
         <TermsCard copy={copy} locale={locale} timeZone={timeZone} draft={draft} retentionPercent={retentionPercent} base={base} format={format} />
         <AppointmentsCard copy={copy} locale={locale} timeZone={timeZone} appointments={appointments} base={base} />
       </div>
-    </div>
+    </PageFrame>
   );
 }
 
