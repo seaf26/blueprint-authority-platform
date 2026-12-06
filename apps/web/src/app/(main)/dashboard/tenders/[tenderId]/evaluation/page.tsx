@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE, tenderEvaluationQueue } from "@/server/auth/bff";
@@ -38,14 +39,14 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   if (result.status !== "ready") {
     const denied = result.status === "denied";
     return (
-      <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl">
+      <PageFrame locale={locale}>
         <Card>
           <CardHeader>
             <CardTitle>{denied ? copy.queueAccessTitle : copy.queueUnavailableTitle}</CardTitle>
             <CardDescription>{denied ? copy.queueAccessDescription : copy.queueUnavailableDescription}</CardDescription>
           </CardHeader>
         </Card>
-      </div>
+      </PageFrame>
     );
   }
 
@@ -55,7 +56,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const projectCopy = dashboardMessages[projectLocale].technical;
 
   return (
-    <div lang={projectLocale} dir={projectLocale === "ar" ? "rtl" : "ltr"} className="grid gap-3">
+    <PageFrame locale={projectLocale}>
       <Link
         className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
         href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/technical`}
@@ -69,6 +70,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         {projectCopy.backToReviewQueue}
       </Link>
       <TenderReviewWorkspace locale={projectLocale} queue={result.queue} tenderId={tenderId} timeZone={timeZone} />
-    </div>
+    </PageFrame>
   );
 }

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, projectNotifications, SESSION_COOKIE, tenderCommitteeClarificationHistory, tenderTechnicalReview } from "@/server/auth/bff";
@@ -43,14 +44,14 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   if (review.status === "unauthenticated" || history.status === "unauthenticated") redirect("/auth/v2/login");
   if (review.status !== "ready") {
     return (
-      <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <PageFrame locale={locale}>
         <Card>
           <CardHeader>
             <CardTitle>{review.status === "denied" ? copy.reviewAccessTitle : copy.reviewUnavailableTitle}</CardTitle>
             <CardDescription>{copy.reviewAccessDescription}</CardDescription>
           </CardHeader>
         </Card>
-      </div>
+      </PageFrame>
     );
   }
   const project = await permittedProjectDetails(handle, review.workspace.projectId);
@@ -61,9 +62,9 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const notifications = await projectNotifications(handle, review.workspace.projectId);
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   return (
-    <div lang={projectLocale} dir={projectLocale === "ar" ? "rtl" : "ltr"} className="flex flex-col gap-6">
+    <PageFrame locale={projectLocale}>
       {notifications.status !== "inaccessible" ? (
-        <div className="mx-auto w-full max-w-7xl">
+        <div>
           <ProjectNotificationsPanel
             projectId={review.workspace.projectId}
             locale={projectLocale}
@@ -82,6 +83,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         locale={projectLocale}
         timeZone={timeZone}
       />
-    </div>
+    </PageFrame>
   );
 }

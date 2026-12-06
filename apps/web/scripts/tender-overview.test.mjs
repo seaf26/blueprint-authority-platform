@@ -89,7 +89,7 @@ test("status page shows the Stitch W-03 hub to Owner readers, including the CEO 
   assert.match(page, /\/api\/v1\/tenders\/\$\{encodeURIComponent\(tenderId\)\}\/opening-session/);
   assert.match(page, /if \(result\.status !== "ready" && opening !== null\)/);
   assert.match(page, /status=\{null\}/);
-  for (const marker of ["<WorkspaceHeader", "<StatCards", "TENDER_STEPS.map", "<BidderTable", "<CommitteeCard", "<AwardCard"]) {
+  for (const marker of ["<PageHeader", "<StatCards", "TENDER_STEPS.map", "<BidderTable", "<CommitteeCard", "<AwardCard"]) {
     assert.ok(hub.includes(marker), `${marker} is rendered`);
   }
   assert.match(hub, /bid\.minutes_entry \?/, "prices come only from the minutes");

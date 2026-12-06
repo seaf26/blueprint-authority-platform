@@ -11,7 +11,7 @@ import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { TenderStatusWorkspace } from "@/server/auth/dashboard-data.mjs";
 
 import { StatCards } from "../../../_components/stat-cards";
-import { WorkspaceHeader } from "../../../_components/workspace-header";
+import { PageHeader } from "@/components/app/page-header";
 import type { LetterData } from "../letter-of-award/letter-of-award-response";
 import type { OpeningSessionData } from "../opening-session/opening-session-workspace";
 import {
@@ -101,16 +101,28 @@ export function OwnerTenderHub({
 
   return (
     <>
-      <WorkspaceHeader
+      <PageHeader
         locale={locale}
-        eyebrow={copy.eyebrow}
+        breadcrumb={[{ label: copy.backOpenings, href: "/dashboard/tenders/openings" }, { label: copy.title }]}
         title={copy.title}
         description={copy.description}
-        action={
+        meta={
           <>
-            <span className="border-foreground self-center rounded-full border px-3 py-1 text-xs font-medium">
+            <span className="border-foreground rounded-full border px-3 py-1 text-xs font-medium">
               {current ? interpolate(copy.phase, { step: copy.steps[current] }) : copy.phaseDone}
             </span>
+            {projectLabel ? (
+              <span>
+                {copy.project}:{" "}
+                <Link className="text-foreground font-medium underline-offset-4 hover:underline" href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
+                  <bdi dir="auto">{projectLabel}</bdi>
+                </Link>
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
             {opening ? (
               <Button asChild>
                 <Link href={`${tenderPath}/opening-session`}>{copy.openSession}</Link>
@@ -119,20 +131,9 @@ export function OwnerTenderHub({
             <Button asChild variant="outline">
               <Link href={`${tenderPath}/addenda`}>{copy.addenda}</Link>
             </Button>
-            <Button asChild variant="outline">
-              <Link href="/dashboard/tenders/openings">{copy.backOpenings}</Link>
-            </Button>
           </>
         }
       />
-      {projectLabel ? (
-        <p className="text-muted-foreground -mt-3 text-sm">
-          {copy.project}:{" "}
-          <Link className="text-foreground font-medium underline-offset-4 hover:underline" href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
-            <bdi dir="auto">{projectLabel}</bdi>
-          </Link>
-        </p>
-      ) : null}
 
       <StatCards
         label={copy.statsLabel}
