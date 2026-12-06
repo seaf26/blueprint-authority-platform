@@ -109,7 +109,8 @@ test("overview and project pages use the shared header, banner and summary cards
     source("lib/i18n/dashboard-locale.ts"),
   ]);
   assert.match(overview, /<RuleBanner title=\{copy\.ruleTitle\}>/);
-  assert.match(overview, /<StatCards/);
+  assert.match(overview, /<PageHeader/);
+  assert.match(overview, /<StatStrip/);
   assert.match(overview, /projectDesignTenderReadiness\(handle, project\.id\)/);
   assert.match(project, /eyebrow=\{copy\.eyebrow\}/);
   for (const anchor of ["drawings", "tender", "contracts", "settings"]) {

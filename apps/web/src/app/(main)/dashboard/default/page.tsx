@@ -6,9 +6,11 @@ import type { Metadata } from "next";
 
 import { FolderOpen } from "lucide-react";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
+import { StatStrip } from "@/components/app/stat-strip";
 import { EmptyState } from "@/components/empty-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -16,8 +18,6 @@ import { permittedProjects, projectContracts, projectDesignTenderReadiness, SESS
 
 import { FreezeChip } from "../_components/freeze-chip";
 import { RuleBanner } from "../_components/rule-banner";
-import { StatCards } from "../_components/stat-cards";
-import { WorkspaceHeader } from "../_components/workspace-header";
 import { PermittedProjectSiteQualitySummaries } from "../projects/permitted-project-site-quality-summaries";
 import {
   DESIGN_DISCIPLINES,
@@ -113,13 +113,12 @@ export default async function Page({ searchParams }: PageProps) {
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <WorkspaceHeader
+    <PageFrame locale={locale}>
+      <PageHeader
         locale={locale}
-        eyebrow={copy.overviewEyebrow}
         title={copy.overviewTitle}
         description={copy.overviewDescription}
-        action={<Button asChild><Link href="/dashboard/projects/new">{copy.createProject}</Link></Button>}
+        actions={<Button asChild><Link href="/dashboard/projects/new">{copy.createProject}</Link></Button>}
       />
 
       {showTemplateNotice ? (
@@ -131,9 +130,9 @@ export default async function Page({ searchParams }: PageProps) {
 
       <RuleBanner title={copy.ruleTitle}>{copy.ruleText}</RuleBanner>
 
-      <StatCards
+      <StatStrip
         label={copy.statsLabel}
-        cards={[
+        tiles={[
           {
             id: "projects",
             label: copy.statProjects,
@@ -149,7 +148,6 @@ export default async function Page({ searchParams }: PageProps) {
             note: copy.statFrozenNote,
           },
           { id: "contracts", label: copy.statContracts, value: numbers.format(totals.activeContracts), note: copy.statContractsNote },
-          { id: "sites", label: copy.statSites, value: numbers.format(totals.sitesActive), note: copy.statSitesNote },
         ]}
       />
 
@@ -205,9 +203,9 @@ export default async function Page({ searchParams }: PageProps) {
                                 <summary className="text-muted-foreground w-fit cursor-pointer">{copy.projectIdentifier}</summary>
                                 <bdi className="mt-1 block break-all text-muted-foreground" dir="ltr">{project.id}</bdi>
                               </details>
-                              <Badge variant="secondary">
+                              <p className="text-muted-foreground text-xs">
                                 {interpolate(copy.recordVersion, { version: project.recordVersion })}
-                              </Badge>
+                              </p>
                             </div>
                           </td>
                           <td className="py-3 pe-4">
@@ -268,7 +266,7 @@ export default async function Page({ searchParams }: PageProps) {
         locale={locale}
         projects={result.projects.map(({ id, label }) => ({ id, label }))}
       />
-    </div>
+    </PageFrame>
   );
 }
 
