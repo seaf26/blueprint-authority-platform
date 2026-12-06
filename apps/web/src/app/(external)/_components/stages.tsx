@@ -25,6 +25,10 @@ export function Stages({ copy, locale }: { copy: (typeof landingCopy)["en"]["sta
               </span>
               <h3 className="font-semibold text-lg tracking-tight">{stage.name}</h3>
               <p className="text-muted-foreground text-sm leading-6">{stage.body}</p>
+              <p className="mt-auto border-t pt-3 text-sm leading-6">
+                <span className="block font-medium text-muted-foreground text-xs">{copy.keptLabel}</span>
+                {stage.kept}
+              </p>
             </li>
           ))}
         </ol>

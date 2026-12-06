@@ -24,6 +24,16 @@ export function Roles({ copy }: { copy: (typeof landingCopy)["en"]["roles"] }) {
                 </span>
                 <h3 className="font-semibold text-lg tracking-tight">{role.name}</h3>
                 <p className="text-muted-foreground text-sm leading-6">{role.body}</p>
+                <div className="mt-auto border-t pt-3">
+                  <p className="font-medium text-muted-foreground text-xs">{copy.worksInLabel}</p>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {role.works.map((area) => (
+                      <li className="rounded-md border bg-muted/60 px-2 py-0.5 text-xs" key={area}>
+                        {area}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </li>
             );
           })}
