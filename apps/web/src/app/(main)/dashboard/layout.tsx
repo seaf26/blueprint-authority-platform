@@ -86,7 +86,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           )}
         >
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
-            <div className="flex items-center gap-1 lg:gap-2">
+            <div className="flex min-w-0 items-center gap-1 lg:gap-2">
               <SidebarTrigger aria-label={dashboardMessages[locale].nav.toggleSidebar} className="-ms-1" />
               <Separator
                 orientation="vertical"
@@ -99,8 +99,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               />
               <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
             </div>
-            <div className="flex items-center gap-2">
-              <Button asChild size="icon-sm" variant="ghost">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
                 <Link aria-label={dashboardMessages[locale].nav.accountSettings} href="/dashboard/account" prefetch={false}>
                   <Settings2 aria-hidden="true" />
                 </Link>
