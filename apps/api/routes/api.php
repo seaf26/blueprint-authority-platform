@@ -159,6 +159,7 @@ use App\Modules\Projects\Http\Controllers\CreateProjectController;
 use App\Modules\Projects\Http\Controllers\DownloadProjectDocumentVersionController;
 use App\Modules\Projects\Http\Controllers\ProjectActivityLogController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
+use App\Modules\Projects\Http\Controllers\ProjectProfileController;
 use App\Modules\Projects\Http\Controllers\RecordProjectExportController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
@@ -577,6 +578,11 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')->name('projects.settings.locale');
         Route::put('projects/{projectId}/settings/regional', SetProjectRegionalSettingsController::class)
             ->whereUuid('projectId')->name('projects.settings.regional');
+        // Stitch M1 project profile (type, location, budget envelope, site area, GFA); owner decision 2026-12-06.
+        Route::get('projects/{projectId}/profile', [ProjectProfileController::class, 'show'])
+            ->whereUuid('projectId')->name('projects.profile.show');
+        Route::put('projects/{projectId}/profile', [ProjectProfileController::class, 'update'])
+            ->whereUuid('projectId')->name('projects.profile.update');
         Route::get('projects/{projectId}/documents', [ProjectDocumentRegisterController::class, 'index'])
             ->whereUuid('projectId')->name('projects.documents.index');
         Route::get('projects/{projectId}/documents/{documentId}/versions/{businessVersion}/files/{fileVersionId}/content', DownloadProjectDocumentVersionController::class)

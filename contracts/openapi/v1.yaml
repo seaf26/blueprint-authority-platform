@@ -288,6 +288,8 @@ paths:
     $ref: './project-activity.yaml#/paths/~1api~1v1~1projects~1{projectId}~1activity'
   /api/v1/projects/{projectId}/exports:
     $ref: './project-activity.yaml#/paths/~1api~1v1~1projects~1{projectId}~1exports'
+  /api/v1/projects/{projectId}/profile:
+    $ref: './project-activity.yaml#/paths/~1api~1v1~1projects~1{projectId}~1profile'
   /api/v1/projects/{projectId}/settings/locale:
     put:
       operationId: setProjectUiLocale

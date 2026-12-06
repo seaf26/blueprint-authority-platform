@@ -94,6 +94,59 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/profile:
+    get:
+      operationId: getProjectProfile
+      summary: Read the project profile (Stitch M1 project setup).
+      description: >-
+        Anyone who can open the project reads it: the owner company by its project read access, the appointed design
+        consultant through the Design phase. Owner decision 2026-12-06: only people in the owner's company see the budget
+        envelope; for everyone else budget_visible is false and budget is null. can_edit says whether this caller may change
+        the profile. Everyone else gets the same 404 as for an unknown project.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The profile.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProjectProfileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setProjectProfile
+      summary: Replace the project profile.
+      description: >-
+        The owner company's CEO or Project Manager with project.settings.manage on the project, as for the project
+        settings. Every field must be sent; null clears it. The change applies only to the version read
+        (expected_profile_version) and is kept, with the values before and after, for the project activity log
+        (action project.profile.changed). Saving the same values changes nothing.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_profile_version, project_type, location, budget, site_area_m2, gfa_m2]
+              properties:
+                expected_profile_version: { type: integer, minimum: 1 }
+                project_type: { $ref: '#/components/schemas/ProjectType' }
+                location: { type: [string, 'null'], minLength: 1, maxLength: 200 }
+                budget: { $ref: '#/components/schemas/ProjectBudget' }
+                site_area_m2: { $ref: '#/components/schemas/ProjectArea' }
+                gfa_m2: { $ref: '#/components/schemas/ProjectArea' }
+      responses:
+        '200':
+          description: The profile after the change.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProjectProfileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:
@@ -101,6 +154,41 @@ components:
       description: Error envelope with a stable code.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   schemas:
+    ProjectType:
+      type: [string, 'null']
+      description: Owner decision 2026-12-06, a fixed list.
+      enum: [residential, commercial, mixed-use, hospitality, healthcare, education, industrial, infrastructure, other, null]
+    ProjectBudget:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [amount_minor, currency]
+      properties:
+        amount_minor: { type: integer, minimum: 0, maximum: 1000000000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+    ProjectArea:
+      type: [number, 'null']
+      description: Square metres, more than 0, at most two decimals.
+      exclusiveMinimum: 0
+      maximum: 100000000
+    ProjectProfileEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [project_id, profile_version, project_type, location, budget_visible, budget, site_area_m2, gfa_m2, can_edit]
+          properties:
+            project_id: { type: string, format: uuid }
+            profile_version: { type: integer, minimum: 1 }
+            project_type: { $ref: '#/components/schemas/ProjectType' }
+            location: { type: [string, 'null'], maxLength: 200 }
+            budget_visible: { type: boolean }
+            budget: { $ref: '#/components/schemas/ProjectBudget' }
+            site_area_m2: { $ref: '#/components/schemas/ProjectArea' }
+            gfa_m2: { $ref: '#/components/schemas/ProjectArea' }
+            can_edit: { type: boolean }
+        meta: { type: object }
     ErrorEnvelope:
       type: object
       required: [error]

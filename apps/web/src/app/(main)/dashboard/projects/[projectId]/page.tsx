@@ -33,6 +33,8 @@ import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompan
 import { parseDesignMetrics } from "./design/design-metrics.mjs";
 import { DesignProgressSummary } from "./design/design-progress-panel";
 import { ProjectLocaleControl } from "./project-locale-control";
+import { parseProjectProfile } from "./project-profile.mjs";
+import { ProjectProfileCard } from "./project-profile-card";
 import { ProjectRegionalSettingsControl } from "./project-regional-settings-control";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
@@ -144,17 +146,23 @@ async function ProjectOverviewContent({
     ),
   );
   // The Owner Project Manager also sees the Design Consultant panel; everyone else gets a 403 and no panel.
-  const [designAppointments, consultantCompanies, readinessResult, metricsResult] =
+  const [designAppointments, consultantCompanies, readinessResult, metricsResult, profileResult] =
     result.status === "ready"
       ? await Promise.all([
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`),
           onboardingSessionRequest(handle, "GET", "/api/v1/consultant-companies"),
           projectDesignTenderReadiness(handle, result.project.id),
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/metrics`),
+          // Stitch M1 project profile; the API leaves the budget out for people outside the owner's company.
+          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/profile`),
         ])
-      : [null, null, null, null];
+      : [null, null, null, null, null];
   // Stitch diagram M6/M7 design numbers, counted over the disciplines this reader can see.
   const designMetrics = metricsResult?.status === "ok" ? parseDesignMetrics(metricsResult.data) : null;
+  const profile =
+    profileResult?.status === "ok" && result.status === "ready"
+      ? parseProjectProfile(profileResult.data, result.project.id)
+      : null;
   // Read with the viewer's own permissions; a role that cannot see design status gets "—".
   const readiness = readinessResult?.status === "ready" ? readinessResult : null;
   const contracts = contractsResult.status === "ready" ? contractsResult.contracts : null;
@@ -224,6 +232,15 @@ async function ProjectOverviewContent({
           },
         ]}
       />
+
+      {profile && result.status === "ready" ? (
+        <ProjectProfileCard
+          locale={locale}
+          projectId={result.project.id}
+          profile={profile}
+          defaultCurrency={result.project.settings.currency}
+        />
+      ) : null}
 
       <Card id="drawings" className="scroll-mt-16">
         <CardHeader>

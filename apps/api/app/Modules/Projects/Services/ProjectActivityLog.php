@@ -35,6 +35,7 @@ final readonly class ProjectActivityLog
     private const SOURCES = [
         ['table' => 'project_creation_audits', 'phase' => 'project', 'record' => 'project_id', 'contract' => null, 'company' => 'company_id'],
         ['table' => 'project_settings_audits', 'phase' => 'project', 'record' => 'project_id', 'contract' => null, 'company' => 'company_id'],
+        ['table' => 'project_profile_audits', 'phase' => 'project', 'record' => 'project_id', 'contract' => null, 'company' => 'company_id'],
         ['table' => 'consultant_appointment_audits', 'phase' => 'project', 'record' => 'appointment_id', 'contract' => 'contract_id', 'company' => null],
         ['table' => 'design_audits', 'phase' => 'design', 'record' => 'record_id', 'contract' => null, 'company' => 'company_id'],
         ['table' => 'tender_package_audits', 'phase' => 'tender', 'record' => 'tender_package_id', 'contract' => null, 'company' => 'company_id'],

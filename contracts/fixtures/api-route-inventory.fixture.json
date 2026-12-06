@@ -628,6 +628,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/profile",
+      "name": "projects.profile.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/projects/{projectId}/site/inspection-coordination",
       "name": "site.inspection-coordination.index"
     },
@@ -1695,6 +1700,11 @@
       "method": "PUT",
       "uri": "api/v1/projects/{projectId}/design/transmittals/review-sla/commands/configure",
       "name": "design.transmittals.review-sla.configure"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/projects/{projectId}/profile",
+      "name": "projects.profile.update"
     },
     {
       "method": "PUT",
