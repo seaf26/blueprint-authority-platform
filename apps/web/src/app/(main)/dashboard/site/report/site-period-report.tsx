@@ -7,6 +7,8 @@ import { useSearchParams } from "next/navigation";
 
 import { createPortal } from "react-dom";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -466,16 +468,18 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
   }
 
   return (
-    <main dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-      <div data-site-print-hide className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{copy.description}</p>
-          <p className="text-muted-foreground mt-1 text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/site?${context}`}>{dashboardMessages[locale].siteCommandCenter.title}</Link>
-        </Button>
+    <PageFrame locale={locale}>
+      <div data-site-print-hide>
+        <PageHeader
+          locale={locale}
+          title={copy.title}
+          description={copy.description}
+          breadcrumb={[
+            { label: dashboardMessages[locale].siteCommandCenter.title, href: `/dashboard/site?${context}` },
+            { label: copy.title },
+          ]}
+          meta={<span className="text-muted-foreground text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</span>}
+        />
       </div>
       <Card data-site-print-hide>
         <CardContent className="flex flex-wrap items-end gap-4 pt-6">
@@ -532,7 +536,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
       ) : null}
       <div className="bg-card rounded-xl border p-4 shadow-sm md:p-6">{printPaper}</div>
       {mounted ? createPortal(<div data-site-print-root>{printPaper}</div>, document.body) : null}
-    </main>
+    </PageFrame>
   );
 }
 

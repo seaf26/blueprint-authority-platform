@@ -597,8 +597,8 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
         title={copy.title}
         description={
           <>
-            <p>{copy.description}</p>
-            <p className="mt-1 text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</p>
+            {copy.description}
+            <span className="mt-1 block text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</span>
           </>
         }
         action={

@@ -23,6 +23,7 @@ import { SiteRfiForm } from "./site-rfi-form";
 import { SiteRfiHistory } from "./site-rfi-history";
 import { SiteRfiResponseQueue } from "./site-rfi-response-queue";
 import { SiteRfiRoutingQueue } from "./site-rfi-routing-queue";
+import { PageFrame } from "@/components/app/page-frame";
 
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies();
@@ -62,7 +63,7 @@ export default async function Page({
   }
   const groups = dashboardMessages[locale].siteWorkspaceGroups;
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+    <PageFrame locale={locale}>
       {overview && projectId && contractId ? (
         <InspectionsOverview
           locale={locale}
@@ -135,6 +136,6 @@ export default async function Page({
           </section>
         </div>
       </details>
-    </div>
+    </PageFrame>
   );
 }

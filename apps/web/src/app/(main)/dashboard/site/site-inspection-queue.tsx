@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -139,11 +141,10 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
   if (!items.length)
     return <Status locale={locale} title={copy.emptyTitle} detail={claimMessage || copy.emptyDetail} />;
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <PageFrame locale={locale}>
+      <PageHeader locale={locale} title={copy.title} description={copy.description} />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-        <p className="text-muted-foreground text-sm">{copy.description}</p>
-        <fieldset className="mt-3 flex flex-wrap items-center gap-2">
+        <fieldset className="flex flex-wrap items-center gap-2">
           <legend className="text-sm font-medium">{copy.queueSortLabel}</legend>
           <Button type="button" size="sm" variant={sortMode === "submitted" ? "default" : "outline"} aria-pressed={sortMode === "submitted"} onClick={() => setSortMode("submitted")}>{copy.sortBySubmission}</Button>
           <Button type="button" size="sm" variant={sortMode === "deadline" ? "default" : "outline"} aria-pressed={sortMode === "deadline"} onClick={() => setSortMode("deadline")}>{copy.sortByDeadline}</Button>
@@ -252,7 +253,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
           </CardHeader>
         </Card>
       ))}
-    </div>
+    </PageFrame>
   );
 }
 function Status({ detail, locale, title }: { detail: string; locale: DashboardLocale; title: string }) {
