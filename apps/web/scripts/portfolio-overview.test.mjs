@@ -112,7 +112,8 @@ test("overview and project pages use the shared header, banner and summary cards
   assert.match(overview, /<PageHeader/);
   assert.match(overview, /<StatStrip/);
   assert.match(overview, /projectDesignTenderReadiness\(handle, project\.id\)/);
-  assert.match(project, /eyebrow=\{copy\.eyebrow\}/);
+  assert.match(project, /<PageHeader/);
+  assert.match(project, /<StatStrip/);
   for (const anchor of ["drawings", "tender", "contracts", "settings"]) {
     assert.match(project, new RegExp(`<Card id="${anchor}"`));
   }

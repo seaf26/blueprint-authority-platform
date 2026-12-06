@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
+import { StatStrip } from "@/components/app/stat-strip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,14 +24,12 @@ import {
   projectDesignTenderReadiness,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
-import { StatCards } from "../../_components/stat-cards";
 import { DESIGN_DISCIPLINES, disciplineFreezeState, openFreezeBlockers, projectStage } from "../portfolio-overview.mjs";
 
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompany } from "../../_components/consultant-appointments-panel";
-import { WorkspaceHeader } from "../../_components/workspace-header";
 import { ProjectLocaleControl } from "./project-locale-control";
 import { ProjectRegionalSettingsControl } from "./project-regional-settings-control";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
@@ -85,17 +86,22 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (contractsResult.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <WorkspaceHeader
+    <PageFrame locale={locale}>
+      <PageHeader
         locale={locale}
-        eyebrow={copy.eyebrow}
+        breadcrumb={[
+          { label: dashboardMessages[locale].workspace.projectList.yourProjects, href: `/dashboard/projects${scopeQuery}` },
+          { label: result.status === "ready" ? <bdi dir="auto">{result.project.label}</bdi> : copy.title },
+        ]}
         title={result.status === "ready" ? <bdi dir="auto">{result.project.label}</bdi> : copy.title}
-        description={copy.description}
-        action={
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/projects${scopeQuery}`}>{copy.action}</Link>
-          </Button>
+        meta={
+          result.status === "ready" ? (
+            <span className="text-xs">
+              {copy.projectId} <ShortRef id={result.project.id} /> · {copy.recordVersion} <bdi dir="ltr">{result.project.recordVersion}</bdi>
+            </span>
+          ) : undefined
         }
+        description={copy.description}
       />
 
       <ProjectOverviewContent
@@ -105,7 +111,7 @@ export default async function Page({ params, searchParams }: PageProps) {
         locale={locale}
         handle={handle}
       />
-    </div>
+    </PageFrame>
   );
 }
 
@@ -181,13 +187,9 @@ async function ProjectOverviewContent({
 
   return (
     <>
-      <p className="text-muted-foreground -mt-2 text-xs">
-        {copy.projectId} <ShortRef id={result.project.id} /> · {copy.recordVersion} <bdi dir="ltr">{result.project.recordVersion}</bdi>
-      </p>
-
-      <StatCards
+      <StatStrip
         label={copy.statsLabel}
-        cards={[
+        tiles={[
           {
             id: "frozen",
             label: copy.statFrozen,
@@ -214,12 +216,6 @@ async function ProjectOverviewContent({
                   ),
                 })
               : undefined,
-          },
-          {
-            id: "stage",
-            label: copy.statStage,
-            value: <span className="text-lg">{dashboardMessages[locale].workspace.projectList.stages[projectStage(readiness, contracts)]}</span>,
-            note: copy.statStageNote,
           },
         ]}
       />

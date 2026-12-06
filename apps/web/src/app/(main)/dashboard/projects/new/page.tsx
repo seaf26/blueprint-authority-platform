@@ -1,9 +1,8 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
-
 import type { Metadata } from "next";
 
-import { Button } from "@/components/ui/button";
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 import { NewProjectForm } from "../new-project-form";
@@ -18,15 +17,14 @@ export default async function NewProjectPage() {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
   const copy = dashboardMessages[locale].workspace.projectList;
   return (
-    <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.createProject}</h1>
-          <p className="text-muted-foreground text-sm">{copy.createProjectDescription}</p>
-        </div>
-        <Button asChild variant="outline"><Link href="/dashboard/projects">{copy.yourProjects}</Link></Button>
-      </header>
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        breadcrumb={[{ label: copy.yourProjects, href: "/dashboard/projects" }, { label: copy.createProject }]}
+        title={copy.createProject}
+        description={copy.createProjectDescription}
+      />
       <NewProjectForm locale={locale} copy={copy} />
-    </main>
+    </PageFrame>
   );
 }

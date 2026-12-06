@@ -81,7 +81,8 @@ test("project creation page is bilingual and submits optional regional settings 
   assert.match(form, /currencyShapeIsValid/);
   assert.match(form, /new-project-currency-error/);
   assert.match(form, /copy\.regionalCurrencyInvalid/);
-  assert.match(page, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(page, /<PageFrame locale={locale}>/);
+  assert.match(page, /<PageHeader/);
   assert.match(locales, /createProjectTitle: "Start a project record"/);
   assert.match(locales, /createProjectTitle: "إنشاء سجل مشروع"/);
   assert.match(locales, /projectCreateRegionalSettings: "Regional settings \(optional\)"/);
