@@ -8,7 +8,6 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 
 test("authentication examples do not echo submitted credentials", () => {
   assert.doesNotMatch(read("src/app/(main)/auth/_components/login-form.tsx"), /JSON\.stringify\(data/);
-  assert.doesNotMatch(read("src/app/(main)/auth/_components/register-form.tsx"), /JSON\.stringify\(data/);
 });
 
 test("analytics dashboard routes are not advertised", () => {

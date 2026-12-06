@@ -1,4 +1,6 @@
-User-Agent: *
+import { APP_CONFIG } from "@/config/app-config";
+
+const RULES = `User-Agent: *
 Allow: /
 Disallow: /api/
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
@@ -62,5 +64,14 @@ User-Agent: Applebot-Extended
 Allow: /
 Disallow: /api/
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
+`;
 
-Sitemap: https://studio-admin.arhamkhnz.com/sitemap.xml
+/** robots.txt with the sitemap pointing at this deployment's own address (NEXT_PUBLIC_SITE_URL). */
+export function GET() {
+  return new Response(`${RULES}
+
+Sitemap: ${APP_CONFIG.siteUrl}/sitemap.xml
+`, {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
