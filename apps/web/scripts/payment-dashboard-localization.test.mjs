@@ -105,7 +105,7 @@ test("Contract payment page resolves project-localized metadata and passes local
   assert.match(source, /<QsIpcDecisionHistory contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
   assert.match(source, /<ReIpcCertificationQueue contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
   assert.match(source, /<ReIpcCertificationHistory contractId=\{contractId\} locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
-  assert.match(source, /<div lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(source, /<PageFrame locale=\{locale\}>/);
   assert.match(source, /<Card lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /<Card>\s*<CardHeader>\s*<CardTitle>\{copy\.closeoutGateTitle\}<\/CardTitle>\s*<CardDescription>\{copy\.closeoutGateDescription\}<\/CardDescription>/);
 });

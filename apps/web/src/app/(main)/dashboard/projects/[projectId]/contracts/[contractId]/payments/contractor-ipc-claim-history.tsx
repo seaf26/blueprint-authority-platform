@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ReceiptText } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShortRef } from "@/components/short-ref";
@@ -18,6 +18,14 @@ type Response = { status: string; items?: ContractorIpcClaimHistoryItem[]; page?
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_HISTORY_PAGE = 1_000_000;
 const MAX_AUTOMATIC_TARGET_SEARCH_PAGE = 20;
+
+const STAGE_STATUS: Record<ContractorIpcClaimHistoryItem["stage"], StatusKey> = {
+  submitted: "pending",
+  "qs-certified": "in-review",
+  "returned-to-qs": "at-risk",
+  "re-certified": "in-review",
+  "owner-instructed": "approved",
+};
 
 export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
   const copy = dashboardMessages[locale].workspace.payments.claimHistory;
@@ -119,7 +127,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base">
               <span>{copy.claim} <ShortRef id={item.claimRef.recordId} /></span>
-              <Badge variant="secondary">{stageCopy(item.stage)}</Badge>
+              <StatusBadge locale={locale} status={STAGE_STATUS[item.stage]}>{stageCopy(item.stage)}</StatusBadge>
             </CardTitle>
             <CardDescription>
               {copy.contractVersion} <bdi dir="ltr">{item.contractBusinessVersion}</bdi> · {copy.submittedQuantity} <bdi dir="auto">{formatQuantity(item.submittedQuantity, locale)}</bdi>

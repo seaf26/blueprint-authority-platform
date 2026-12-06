@@ -5,8 +5,16 @@ import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 
-import { StatCards } from "../../../../../_components/stat-cards";
+import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
+import { StatStrip } from "@/components/app/stat-strip";
 import type { PaymentFigures } from "./payment-figures.mjs";
+
+/** Payment ledger state mapped onto the shared status vocabulary. */
+function ledgerStatus(status: string, overdue: boolean): StatusKey {
+  if (status === "Paid") return "approved";
+  if (overdue) return "overdue";
+  return status === "PartiallyPaid" ? "in-review" : "pending";
+}
 
 const STEPS = ["claim", "qs", "re", "owner", "paid"] as const;
 
@@ -58,20 +66,14 @@ export function PaymentsOverview({
         ))}
       </section>
 
-      <StatCards
+      <StatStrip
         label={copy.statsLabel}
-        cards={[
+        tiles={[
           {
             id: "waiting",
             label: copy.statWaiting,
             value: count.format(figures.counts.waiting),
             note: figures.counts.waiting > 0 ? <>{copy.statWaitingNote} {money(figures.waitingNetMinor)}</> : copy.statWaitingNone,
-          },
-          {
-            id: "approved",
-            label: copy.statApproved,
-            value: money(figures.approvedMinor),
-            note: interpolate(copy.statApprovedNote, { count: count.format(figures.rows.length) }),
           },
           {
             id: "paid",
@@ -198,14 +200,9 @@ export function PaymentsOverview({
                         {row.overdue ? <> · {copy.overdue}</> : null}
                       </td>
                       <td className="py-2.5 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "inline-flex rounded-md border px-2 py-0.5 text-xs font-medium",
-                            row.status === "Paid" && "border-foreground bg-foreground text-background",
-                          )}
-                        >
+                        <StatusBadge locale={locale} status={ledgerStatus(row.status, row.overdue)}>
                           {copy.statuses[row.status]}
-                        </span>
+                        </StatusBadge>
                       </td>
                     </tr>
                   ))}

@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -80,6 +80,12 @@ function emptyDraft(): Draft {
 }
 
 type VariationOrderCopy = (typeof dashboardMessages)[DashboardLocale]["workspace"]["payments"]["variationOrders"];
+
+function stateStatus(state: ProposalVersion["state"]): StatusKey {
+  if (state === "rejected") return "rejected";
+  if (state === "approvals-recorded-work-start-unverified") return "at-risk";
+  return state === "re-scope-approved" || state === "owner-value-approved" ? "in-review" : "pending";
+}
 
 function stateCopy(state: ProposalVersion["state"], copy: VariationOrderCopy) {
   return state === "rejected" ? copy.rejected
@@ -240,7 +246,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
                   <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <CardTitle className="text-base"><ShortRef id={item.variationOrderId} /> · {copy.version} <bdi dir="ltr">{version.businessVersion}</bdi></CardTitle>
-                      <Badge variant={version.state === "rejected" ? "destructive" : "secondary"}>{stateCopy(version.state, copy)}</Badge>
+                      <StatusBadge locale={locale} status={stateStatus(version.state)}>{stateCopy(version.state, copy)}</StatusBadge>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4 text-sm">

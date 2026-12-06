@@ -81,7 +81,7 @@ test("the Payments page shows the Owner overview from real records only", async 
   assert.match(page, /const overview = await ownerPaymentsOverview\(handle, contractId, timeZone\)/);
   assert.match(page, /if \(history\.status !== "ready" \|\| !history\.items\) return null/);
   assert.ok(page.indexOf("<PaymentsOverview") < page.indexOf("<PaymentWorkspaceTabs"), "the overview comes before the tabs");
-  for (const marker of ["<StatCards", "copy.rules.map", "figures.waiting", "figures.rows.map", "href={`#ipc-payment-"]) {
+  for (const marker of ["<StatStrip", "copy.rules.map", "figures.waiting", "figures.rows.map", "href={`#ipc-payment-"]) {
     assert.ok(overview.includes(marker), `${marker} is rendered`);
   }
   assert.doesNotMatch(overview, /MT103|SWIFT|Paymob|Dispute Ledger|Audit Bundle|Export|ZIP/);

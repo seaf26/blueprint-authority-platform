@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { ShortRef } from "@/components/short-ref";
 import { Button } from "@/components/ui/button";
@@ -24,7 +26,6 @@ import {
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
-import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { ContractorIpcClaims } from "./contractor-ipc-claims";
 import { ContractorIpcClaimHistory } from "./contractor-ipc-claim-history";
 import { PaymentIpcStatusHistory } from "./payment-ipc-status-history";
@@ -82,27 +83,22 @@ export default async function Page({ params }: Props) {
   const overview = await ownerPaymentsOverview(handle, contractId, timeZone);
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <WorkspaceHeader
+    <PageFrame locale={locale}>
+      <PageHeader
         locale={locale}
-        eyebrow={dashboardMessages[locale].workspace.paymentsOverview.eyebrow}
+        breadcrumb={[
+          { label: project.status === "ready" ? <bdi dir="auto">{project.project.label}</bdi> : dashboardMessages[locale].workspace.projectOverview.title, href: `/dashboard/projects/${encodeURIComponent(projectId)}` },
+          { label: copy.contract + " " + contract.id.slice(0, 8), href: `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}` },
+          { label: overview ? dashboardMessages[locale].workspace.paymentsOverview.title : dashboardMessages[locale].workspace.payments.title },
+        ]}
         title={overview ? dashboardMessages[locale].workspace.paymentsOverview.title : dashboardMessages[locale].workspace.payments.title}
+        meta={
+          <span className="text-xs">
+            {copy.contract} <ShortRef id={contract.id} /> · {copy.contractVersion} <bdi dir="ltr">{contract.businessVersion}</bdi>
+          </span>
+        }
         description={
           overview ? dashboardMessages[locale].workspace.paymentsOverview.description : dashboardMessages[locale].workspace.payments.description
-        }
-        action={
-          <>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
-                {dashboardMessages[locale].workspace.projectOverview.action}
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`}>
-                {dashboardMessages[locale].workspace.paymentsOverview.openContract}
-              </Link>
-            </Button>
-          </>
         }
       />
       {overview ? (
@@ -116,9 +112,6 @@ export default async function Page({ params }: Props) {
         initialItems={notifications.status === "ready" ? notifications.items : []}
         copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
       />
-      <p className="text-muted-foreground text-sm">
-        {copy.contract} <ShortRef id={contract.id} /> · {copy.contractVersion} <bdi dir="ltr">{contract.businessVersion}</bdi>
-      </p>
       <PaymentWorkspaceTabs
         labels={copy.tabs}
         todo={
@@ -175,7 +168,7 @@ export default async function Page({ params }: Props) {
           </>
         }
       />
-    </div>
+    </PageFrame>
   );
 }
 
