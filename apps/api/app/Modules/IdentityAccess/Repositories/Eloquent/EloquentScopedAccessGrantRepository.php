@@ -245,6 +245,27 @@ final class EloquentScopedAccessGrantRepository implements ScopedAccessGrantRepo
             ->all();
     }
 
+    /** @return list<string> */
+    public function activeCandidateCustomerAccountIdsForContractAcrossCompanies(
+        string $projectId,
+        string $contractId,
+        string $permissionId,
+        Carbon $at,
+    ): array {
+        return ScopedAccessGrant::query()
+            ->where('scope_kind', 'contract')
+            ->where('scope_project_id', $projectId)
+            ->where('scope_contract_id', $contractId)
+            ->where('status', 'active')
+            ->where('effective_from', '<=', $at)
+            ->where('effective_until', '>', $at)
+            ->whereJsonContains('permission_ids', $permissionId)
+            ->distinct()
+            ->orderBy('customer_account_id')
+            ->pluck('customer_account_id')
+            ->all();
+    }
+
     public function save(ScopedAccessGrant $grant): ScopedAccessGrant
     {
         $grant->save();

@@ -771,7 +771,8 @@ The standing authorization approves process and development work; it does not ap
   - **Next dependency:** the coordinated bulk verification, fresh independent review, and later authenticated EN/AR Design walkthrough. No task is marked Done and no Notion status/evidence was changed.
   - **Verification explicitly deferred:** no tests or regression sources were executed; no lint, static/type checks, builds, migrations, database commands, contract/route validators, seeders, or browser checks were run in this coding wave.
 - [ ] Implement CAD source/version and safe unavailable/fallback behavior, with external derivative/viewer calls disabled until provider settings are approved.
-- [ ] Keep direct chat optional and disabled until audience, retention, and formal-record boundaries are accepted.
+- [x] Keep direct chat optional and disabled until audience, retention, and formal-record boundaries are accepted.
+  - **Owner decision 2026-12-06:** build contract team chat (Stitch W-09). Audience: one channel per contract, read and post only by people who can currently open the contract (same `contract.read` rule; consultants only while their execution appointment is in effect). Retention: append-only messages, no automatic deletion until the owner sets a rule. Formal-record boundary: a message may point at one shop drawing, inspection request, RFI or payment claim of the same contract and never approves or changes it. No edit/delete, reactions, read receipts, exports or retention jobs without asking. API: `GET /api/v1/contracts/{contractId}/team-chat`, `POST …/team-chat/messages` (`contracts/openapi/contract-team-chat.yaml`).
 
 ### Wave 3: Tender
 

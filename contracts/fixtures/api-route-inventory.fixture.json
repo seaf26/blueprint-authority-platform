@@ -982,6 +982,16 @@
       "name": "contracts.signatures.record"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/team-chat",
+      "name": "contracts.team-chat.read"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/team-chat/messages",
+      "name": "contracts.team-chat.messages.post"
+    },
+    {
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site-handovers",
       "name": "contracts.site-handovers.store"

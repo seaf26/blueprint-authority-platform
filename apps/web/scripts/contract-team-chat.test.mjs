@@ -1,0 +1,220 @@
+import {
+  mergeTeamChatMessages,
+  parseRecordReference,
+  parseTeamChat,
+  TEAM_CHAT_LINK_KINDS,
+  teamChatDayKey,
+  teamChatRecordHref,
+} from "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/chat/team-chat-records.mjs";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const CHAT = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/chat/", import.meta.url);
+const read = (path, base = CHAT) => readFile(new URL(path, base), "utf8");
+const P = "11111111-1111-4111-8111-111111111111";
+const C = "22222222-2222-4222-8222-222222222222";
+const R = "33333333-3333-4333-8333-333333333333";
+const A = "44444444-4444-4444-8444-444444444444";
+
+const apiMessage = (id, postedAt, extra = {}) => ({
+  message_id: id,
+  body: "Pour moved to Thursday",
+  posted_at: postedAt,
+  author: {
+    account_id: A,
+    label: "Site Manager",
+    company_label: "Builder Co",
+    side: "contractor",
+    role_reference: "contractor-site-manager",
+    current_member: true,
+  },
+  linked_record: null,
+  ...extra,
+});
+
+test("record links open the same pages the notifications use", () => {
+  assert.deepEqual([...TEAM_CHAT_LINK_KINDS], ["site-drawing", "site-inspection", "site-rfi", "payment-claim"]);
+  assert.equal(
+    teamChatRecordHref({ kind: "site-inspection", id: R, projectId: P, contractId: C }),
+    `/dashboard/site/inspections/${R}?projectId=${P}&contractId=${C}`,
+  );
+  assert.equal(
+    teamChatRecordHref({ kind: "site-rfi", id: R, projectId: P, contractId: C }),
+    `/dashboard/site?projectId=${P}&contractId=${C}#site-rfi-${R}`,
+  );
+  assert.equal(
+    teamChatRecordHref({ kind: "site-drawing", id: R, projectId: P, contractId: C }),
+    `/dashboard/site?projectId=${P}&contractId=${C}#site-drawing-${R}`,
+  );
+  assert.equal(
+    teamChatRecordHref({ kind: "payment-claim", id: R, projectId: P, contractId: C }),
+    `/dashboard/projects/${P}/contracts/${C}/payments#ipc-claim-${R}`,
+  );
+  assert.equal(teamChatRecordHref({ kind: "site-ncr", id: R, projectId: P, contractId: C }), null);
+});
+
+test("a pasted record address names its kind; a bare ID needs the kind chosen", () => {
+  const upper = R.toUpperCase();
+  assert.deepEqual(
+    parseRecordReference(`https://app.example.test/dashboard/site/inspections/${upper}?projectId=${P}`),
+    { kind: "site-inspection", id: R },
+  );
+  assert.deepEqual(parseRecordReference(`/dashboard/projects/${P}/contracts/${C}/payments#ipc-claim-${R}`), {
+    kind: "payment-claim",
+    id: R,
+  });
+  assert.deepEqual(parseRecordReference(`/dashboard/site?projectId=${P}#site-rfi-${R}`), { kind: "site-rfi", id: R });
+  assert.deepEqual(parseRecordReference(`  ${R}  `), { kind: null, id: R });
+  assert.equal(parseRecordReference("SD-001 Rev 03"), null);
+  assert.equal(parseRecordReference(""), null);
+});
+
+test("the channel read is used only when every part has the documented shape", () => {
+  const good = {
+    contract_id: C,
+    project_id: P,
+    contract_state: "Active",
+    viewer: { account_id: A, can_post: true },
+    members: [
+      {
+        account_id: A,
+        label: "Site Manager",
+        company_label: "Builder Co",
+        side: "contractor",
+        roles: ["contractor-site-manager"],
+      },
+    ],
+    former_members: [],
+    messages: [apiMessage(R, "2026-12-06T09:00:00.000001Z", { linked_record: { kind: "payment-claim", id: R } })],
+    has_more: false,
+    link_kinds: [...TEAM_CHAT_LINK_KINDS],
+  };
+  const chat = parseTeamChat(good);
+  assert.equal(chat.messages[0].linkedRecord.kind, "payment-claim");
+  assert.equal(chat.members[0].side, "contractor");
+  assert.equal(
+    parseTeamChat({
+      ...good,
+      messages: [apiMessage(R, "2026-12-06T09:00:00Z", { linked_record: { kind: "approval", id: R } })],
+    }),
+    null,
+  );
+  assert.equal(parseTeamChat({ ...good, members: [{ ...good.members[0], side: "platform" }] }), null);
+  assert.equal(parseTeamChat({ ...good, viewer: { account_id: A } }), null);
+});
+
+test("new and older pages merge without duplicates, in posting order to the microsecond", () => {
+  const parse = (items) =>
+    parseTeamChat({
+      contract_id: C,
+      project_id: P,
+      contract_state: "Active",
+      viewer: { account_id: A, can_post: true },
+      members: [],
+      former_members: [],
+      has_more: false,
+      messages: items,
+    }).messages;
+  const ids = ["a", "b", "c"].map((letter) => `${letter.repeat(8)}-0000-4000-8000-000000000000`);
+  const first = parse([
+    apiMessage(ids[0], "2026-12-06T09:00:00.000002Z"),
+    apiMessage(ids[1], "2026-12-06T09:00:00.000003Z"),
+  ]);
+  const next = parse([
+    apiMessage(ids[1], "2026-12-06T09:00:00.000003Z"),
+    apiMessage(ids[2], "2026-12-06T09:00:00.000001Z"),
+  ]);
+  assert.deepEqual(
+    mergeTeamChatMessages(first, next).map((message) => message.id),
+    [ids[2], ids[0], ids[1]],
+  );
+  assert.equal(
+    teamChatDayKey("2026-12-06T22:30:00Z", "Africa/Cairo"),
+    "2026-12-07",
+    "days follow the project time zone",
+  );
+});
+
+test("the page follows Stitch W-09 with real records only and no invented features", async () => {
+  const [page, workspace] = await Promise.all([read("page.tsx"), read("team-chat-workspace.tsx")]);
+  assert.match(page, /onboardingSessionRequest\(handle, "GET", `\/api\/v1\/contracts\/\$\{contractId\}\/team-chat`\)/);
+  assert.match(page, /copy\.noticeTitle[\s\S]*copy\.noticeBody/);
+  assert.match(page, /chat\.contractId !== contractId \|\| chat\.projectId !== projectId/);
+  for (const marker of [
+    'role="log"',
+    "copy.membersTitle",
+    "copy.formerTitle",
+    "copy.accessTitle",
+    "copy.recordsTitle",
+    "copy.keepingTitle",
+    '"Idempotency-Key": draftKey.current.key',
+    "copy.loadOlder",
+  ]) {
+    assert.ok(workspace.includes(marker), `${marker} is rendered`);
+  }
+  // Stitch shows an export button, several channels, online dots and unread counts; the app has none of them.
+  assert.doesNotMatch(
+    page + workspace,
+    /Export Ledger|exportLedger|Audit Sync|isOnline|unreadCount|#mep-|#site-ir|dangerouslySetInnerHTML/,
+  );
+});
+
+test("posting goes through the CSRF-checked BFF with one Idempotency-Key per message", async () => {
+  const api = new URL("../src/app/api/contracts/[contractId]/team-chat/", import.meta.url);
+  const [readRoute, postRoute, helpers] = await Promise.all([
+    read("route.ts", api),
+    read("messages/route.ts", api),
+    readFile(new URL("../src/server/onboarding/route-helpers.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(readRoute, /sessionRead\(request, `\/api\/v1\/contracts\/\$\{contractId\}\/team-chat\$\{query\}`\)/);
+  assert.match(
+    postRoute,
+    /sessionCommand\([\s\S]*`\/api\/v1\/contracts\/\$\{contractId\}\/team-chat\/messages`[\s\S]*\{ "Idempotency-Key": key \}/,
+  );
+  assert.match(
+    helpers,
+    /if \(!requestHasTrustedOrigin\(request\) \|\| !requestHasValidCsrf\(request\)\)[\s\S]*onboardingSessionRequest\(handle, method, path, body, headers\)/,
+  );
+});
+
+test("the API keeps chat readable only to people who can open the contract and outside the subscription check", async () => {
+  const [routes, service] = await Promise.all([
+    readFile(new URL("../../api/routes/api.php", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/Contracts/Services/ContractTeamChat.php", import.meta.url), "utf8"),
+  ]);
+  const chatRoutes = routes
+    .split(/(?=Route::(?:get|post|put|patch|delete)\()/)
+    .filter((statement) => statement.startsWith("Route::") && statement.includes("ContractTeamChatController"));
+  assert.equal(chatRoutes.length, 2);
+  for (const statement of chatRoutes) assert.doesNotMatch(statement, /RequireCompanyMutationEntitlement/);
+  assert.match(service, /'contract\.read',[\s\S]*AppointmentRequirement::None : AppointmentRequirement::Execution/);
+  assert.doesNotMatch(service, /->update\(|->delete\(/, "messages are never edited or removed");
+});
+
+test("Team chat sits under Governance and opens only once a contract is open", async () => {
+  const nav = await readFile(new URL("../src/navigation/sidebar/sidebar-items.ts", import.meta.url), "utf8");
+  const governance = nav.slice(nav.indexOf('label: "Governance"'), nav.indexOf("function isVisible"));
+  assert.ok(
+    governance.indexOf('id: "billing"') < governance.indexOf('id: "team-chat"'),
+    "after Subscription, as in Stitch",
+  );
+  assert.match(
+    governance,
+    /id: "team-chat",[\s\S]*?url: PICK_A_PROJECT,[\s\S]*?visibleForCompanyTypes: \["Owner", "Client", "Consultant", "Contractor"\]/,
+  );
+  assert.match(
+    nav,
+    /case "team-chat":\n\s+if \(contract\) return \{ \.\.\.link, url: `\$\{contract\}\/chat` \};\n\s+return project \? \{ \.\.\.link, url: `\$\{project\}#contracts` \} : \{ \.\.\.link, disabled: true \};/,
+  );
+  assert.match(nav, /"team-chat": messages\.teamChat,/);
+
+  const copy = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
+  for (const text of [
+    'noticeTitle: "Chat never decides anything."',
+    'noticeTitle: "المحادثة لا تقرر أي شيء."',
+    'teamChat: "Team chat"',
+  ]) {
+    assert.ok(copy.includes(text), text);
+  }
+});

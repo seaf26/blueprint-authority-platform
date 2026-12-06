@@ -388,6 +388,10 @@ paths:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft~1commercial-terms'
   /api/v1/contracts/{contractId}/signatures:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1signatures'
+  /api/v1/contracts/{contractId}/team-chat:
+    $ref: './contract-team-chat.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1team-chat'
+  /api/v1/contracts/{contractId}/team-chat/messages:
+    $ref: './contract-team-chat.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1team-chat~1messages'
   /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:sign:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1commands:sign'
   /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date:

@@ -6,6 +6,7 @@ import {
   Handshake,
   LayoutDashboard,
   type LucideIcon,
+  MessagesSquare,
   Building2,
   ShieldCheck,
   Users,
@@ -220,6 +221,13 @@ export const sidebarItems: NavGroup[] = [
         icon: CreditCard,
       },
       {
+        id: "team-chat",
+        title: "Team chat",
+        url: PICK_A_PROJECT,
+        icon: MessagesSquare,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
         id: "access-administration",
         title: "Role access",
         url: "/dashboard/access",
@@ -311,6 +319,10 @@ function withWorkContext(item: NavMainItem, locale: DashboardLocale, context: Na
     case "payments":
       if (contract) return { ...link, url: `${contract}/payments` };
       return project ? { ...link, url: `${project}#contracts` } : { ...link, disabled: true };
+    // Team chat belongs to one contract: it opens once a contract is open.
+    case "team-chat":
+      if (contract) return { ...link, url: `${contract}/chat` };
+      return project ? { ...link, url: `${project}#contracts` } : { ...link, disabled: true };
     case "site-command-center":
       if (context.projectId && context.contractId) {
         return {
@@ -351,6 +363,7 @@ export function sidebarItemsFor(
     "tender-technical-reviews": messages.technicalReview,
     "tender-openings": messages.openings,
     billing: messages.subscription,
+    "team-chat": messages.teamChat,
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
     "platform-companies": messages.platformCompanies,

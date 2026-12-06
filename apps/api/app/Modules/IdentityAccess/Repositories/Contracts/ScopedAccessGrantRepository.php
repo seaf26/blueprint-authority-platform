@@ -71,5 +71,15 @@ interface ScopedAccessGrantRepository
         Carbon $at,
     ): array;
 
+    /** Accounts of any company holding an active contract-scoped grant with this permission.
+     * @return list<string>
+     */
+    public function activeCandidateCustomerAccountIdsForContractAcrossCompanies(
+        string $projectId,
+        string $contractId,
+        string $permissionId,
+        Carbon $at,
+    ): array;
+
     public function save(ScopedAccessGrant $grant): ScopedAccessGrant;
 }

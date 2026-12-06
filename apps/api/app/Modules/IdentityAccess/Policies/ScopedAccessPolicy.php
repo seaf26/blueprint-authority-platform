@@ -83,6 +83,18 @@ final readonly class ScopedAccessPolicy implements ScopedAccessAuthorizer
         );
     }
 
+    /** Candidate accounts only: callers must still check each one with allows().
+     * @return list<string>
+     */
+    public function candidateCustomerAccountIdsForContractAcrossCompanies(
+        string $projectId,
+        string $contractId,
+        string $permissionId,
+        Carbon $at,
+    ): array {
+        return $this->grants->activeCandidateCustomerAccountIdsForContractAcrossCompanies($projectId, $contractId, $permissionId, $at);
+    }
+
     /** @return list<string> Active role references whose grants satisfy this full scoped request. */
     public function authorizedRoleIds(ScopedAccessRequest $request): array
     {

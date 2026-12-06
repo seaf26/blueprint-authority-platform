@@ -1,0 +1,170 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority contract team chat contract
+  version: 0.1.0-contract-team-chat
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Optional, informal team chat for one contract (owner decision 2026-12-06). Anyone who can currently open the contract may
+    read and post: the Owner and the awarded contractor through their contract grants, consultants only while their execution
+    appointment is in effect. Everyone else gets the same 404 as for an unknown contract. Messages are append only and kept with
+    no automatic deletion. A message may point at one formal record of the same contract (shop drawing, inspection request, RFI
+    or payment claim); it never approves, grades, certifies or changes that record, and no workflow waits on chat.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/team-chat:
+    get:
+      operationId: readContractTeamChat
+      summary: Read the contract's team chat, newest page first, with the people who can currently see it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: before
+          in: query
+          required: false
+          description: Load the page of messages posted before this message.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Up to 100 messages in posting order, oldest first.
+          content: { application/json: { schema: { $ref: '#/components/schemas/TeamChatEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/team-chat/messages:
+    post:
+      operationId: postContractTeamChatMessage
+      summary: Post a plain-text message, optionally pointing at one record of the same contract.
+      description: >-
+        Repeatable with the same Idempotency-Key and the same content (200). The same key with different content is refused (409).
+        Not behind the subscription check, because chat changes no contract record.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PostMessageRequest' } } }
+      responses:
+        '200':
+          description: Identical retry of an earlier message.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MessageEnvelope' } } }
+        '201':
+          description: Message saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MessageEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details: { type: object, additionalProperties: true }
+        meta: { $ref: '#/components/schemas/Meta' }
+    Meta:
+      type: object
+      required: [correlation_id, data_as_of]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+    LinkKind:
+      type: string
+      enum: [site-drawing, site-inspection, site-rfi, payment-claim]
+    LinkedRecord:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { $ref: '#/components/schemas/LinkKind' }
+        id: { type: string, format: uuid }
+    PostMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, description: 'Plain text; trimmed, then 1 to 4000 characters.' }
+        linked_record:
+          oneOf:
+            - { $ref: '#/components/schemas/LinkedRecord' }
+            - { type: 'null' }
+    Person:
+      type: object
+      required: [account_id, label, company_label, side]
+      properties:
+        account_id: { type: string, format: uuid }
+        label: { type: string }
+        company_label: { type: string }
+        side: { type: string, enum: [owner, contractor, consultant] }
+    Member:
+      allOf:
+        - { $ref: '#/components/schemas/Person' }
+        - type: object
+          required: [roles]
+          properties:
+            roles: { type: array, items: { type: string } }
+    Message:
+      type: object
+      required: [message_id, body, posted_at, author, linked_record]
+      properties:
+        message_id: { type: string, format: uuid }
+        body: { type: string }
+        posted_at: { type: string, format: date-time }
+        author:
+          allOf:
+            - { $ref: '#/components/schemas/Person' }
+            - type: object
+              required: [role_reference, current_member]
+              properties:
+                role_reference: { type: string }
+                current_member: { type: boolean, description: False once the author can no longer open the contract. }
+        linked_record:
+          oneOf:
+            - { $ref: '#/components/schemas/LinkedRecord' }
+            - { type: 'null' }
+    MessageEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/Message' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    TeamChatEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id, project_id, contract_state, viewer, members, former_members, messages, has_more, link_kinds]
+          properties:
+            contract_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            contract_state: { type: string }
+            viewer:
+              type: object
+              required: [account_id, can_post]
+              properties:
+                account_id: { type: string, format: uuid }
+                can_post: { type: boolean }
+            members: { type: array, items: { $ref: '#/components/schemas/Member' } }
+            former_members:
+              description: Authors on this page who can no longer open the contract.
+              type: array
+              items: { $ref: '#/components/schemas/Person' }
+            messages: { type: array, items: { $ref: '#/components/schemas/Message' } }
+            has_more: { type: boolean }
+            link_kinds: { type: array, items: { $ref: '#/components/schemas/LinkKind' } }
+        meta: { $ref: '#/components/schemas/Meta' }

@@ -36,6 +36,7 @@ export async function onboardingSessionRequest(
   method: "GET" | "POST" | "PUT",
   path: string,
   body?: Record<string, unknown>,
+  extraHeaders: Record<string, string> = {},
 ): Promise<OnboardingResult> {
   let url: URL;
   try {
@@ -52,6 +53,7 @@ export async function onboardingSessionRequest(
         Accept: "application/json",
         Authorization: `Bearer ${accessToken}`,
         ...(body ? { "Content-Type": "application/json" } : {}),
+        ...extraHeaders,
       },
       body: body ? JSON.stringify(body) : undefined,
     }),

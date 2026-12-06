@@ -48,7 +48,13 @@ async function readBody(request: Request, spec: FieldSpec): Promise<Record<strin
 }
 
 /** A signed-in command: same-origin, CSRF token, session cookie, exact body. */
-export async function sessionCommand(request: Request, path: string, spec: FieldSpec = {}, method: "POST" | "PUT" = "POST"): Promise<NextResponse> {
+export async function sessionCommand(
+  request: Request,
+  path: string,
+  spec: FieldSpec = {},
+  method: "POST" | "PUT" = "POST",
+  headers: Record<string, string> = {},
+): Promise<NextResponse> {
   if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
   const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
   if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
@@ -59,7 +65,7 @@ export async function sessionCommand(request: Request, path: string, spec: Field
     if (parsed instanceof NextResponse) return parsed;
     body = parsed;
   }
-  return respond(await onboardingSessionRequest(handle, method, path, body));
+  return respond(await onboardingSessionRequest(handle, method, path, body, headers));
 }
 
 /** A signed-in read. */

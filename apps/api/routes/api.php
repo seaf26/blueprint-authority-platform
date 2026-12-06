@@ -8,6 +8,7 @@ use App\Modules\Contracts\Http\Controllers\ConfigureDraftContractSiteInspectionS
 use App\Modules\Contracts\Http\Controllers\ContractCompletionController;
 use App\Modules\Contracts\Http\Controllers\ContractDraftController;
 use App\Modules\Contracts\Http\Controllers\ContractSigningController;
+use App\Modules\Contracts\Http\Controllers\ContractTeamChatController;
 use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractCompletionEvidenceController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractProgrammeSourceController;
@@ -340,6 +341,11 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.terms.set');
         Route::post('contracts/{contractId}/signatures', ContractSigningController::class)
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.signatures.record');
+        // Informal and non-binding: not a Contract change, so it is not behind the subscription check.
+        Route::get('contracts/{contractId}/team-chat', [ContractTeamChatController::class, 'read'])
+            ->whereUuid('contractId')->name('contracts.team-chat.read');
+        Route::post('contracts/{contractId}/team-chat/messages', [ContractTeamChatController::class, 'post'])
+            ->whereUuid('contractId')->name('contracts.team-chat.messages.post');
         Route::get('contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview', ReadIpcMoneyPreviewController::class)
             ->whereUuid('contractId')->whereUuid('claimId')->name('payments.ipc-money-preview');
         Route::get('consultant-companies', ConsultantCompaniesController::class)->name('identity-access.consultant-companies.index');
