@@ -146,7 +146,7 @@ async function ProjectOverviewContent({
     ),
   );
   // The Owner Project Manager also sees the Design Consultant panel; everyone else gets a 403 and no panel.
-  const [designAppointments, consultantCompanies, readinessResult, metricsResult, profileResult] =
+  const [designAppointments, consultantCompanies, readinessResult, metricsResult, profileResult, workloadResult] =
     result.status === "ready"
       ? await Promise.all([
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`),
@@ -155,8 +155,11 @@ async function ProjectOverviewContent({
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/metrics`),
           // Stitch M1 project profile; the API leaves the budget out for people outside the owner's company.
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/profile`),
+          // Stitch team workload: answers only for the company's managers (owner decision 2026-12-06).
+          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/team-workload`),
         ])
-      : [null, null, null, null, null];
+      : [null, null, null, null, null, null];
+  const canSeeWorkload = workloadResult?.status === "ok";
   // Stitch diagram M6/M7 design numbers, counted over the disciplines this reader can see.
   const designMetrics = metricsResult?.status === "ok" ? parseDesignMetrics(metricsResult.data) : null;
   const profile =
@@ -257,6 +260,13 @@ async function ProjectOverviewContent({
               {copy.openDrawings}
             </Link>
           </Button>
+          {canSeeWorkload ? (
+            <Button asChild variant="outline" className="ms-2">
+              <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design/workload`}>
+                {dashboardMessages[locale].teamWorkload.openLink}
+              </Link>
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
 

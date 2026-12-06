@@ -1956,6 +1956,36 @@ paths:
           $ref: '#/components/responses/InvalidRequest'
         '429':
           description: Too many searches; try again shortly.
+  /api/v1/projects/{projectId}/design/team-workload:
+    get:
+      operationId: getDesignTeamWorkload
+      summary: Read the open design work of each person in the caller's own company on this project.
+      description: >-
+        Stitch team workload. Owner decision 2026-12-06: each company sees only its own people, and only its managers may
+        open it (Owner CEO or Project Manager; the appointed consultant's Project Director). Work is counted only in the
+        disciplines where the caller holds that manager role. Comments to answer are assigned to the person as engineer
+        and open, in progress or disputed; comments to close are assigned to them as reviewer and resolved; reviews
+        waiting are transmittals under the Owner's review assigned to them. People with a current grant on the project
+        are listed even with nothing waiting. No per-person target or limit is applied. Read-only.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: One row per person, most open items first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTeamWorkloadEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
   /api/v1/projects/{projectId}/design/reviewers:
     get:
       operationId: listEligibleDesignReviewers
@@ -4357,6 +4387,45 @@ components:
               allOf:
               - $ref: '#/components/schemas/DesignSearchGroup'
               - description: Items have transmittalId, issueNumber, stage, consultantLabel, recipientLabel, disciplines.
+        meta: { type: object }
+    DesignTeamWorkloadEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, disciplines, people, totals]
+          properties:
+            project_id: { type: string, format: uuid }
+            disciplines:
+              type: array
+              description: The disciplines counted (where the caller is a manager).
+              items: { type: string, enum: [architectural, structural, mep, low-current, civil] }
+            people:
+              type: array
+              items:
+                type: object
+                required: [person_id, name, roles, comments_to_answer, major_comments_to_answer, comments_to_close, reviews_waiting, open_items, oldest_waiting_since, leads, disciplines]
+                properties:
+                  person_id: { type: string, format: uuid }
+                  name: { type: string }
+                  roles: { type: array, items: { type: string } }
+                  comments_to_answer: { type: integer, minimum: 0 }
+                  major_comments_to_answer: { type: integer, minimum: 0 }
+                  comments_to_close: { type: integer, minimum: 0 }
+                  reviews_waiting: { type: integer, minimum: 0 }
+                  open_items: { type: integer, minimum: 0 }
+                  oldest_waiting_since: { type: [string, 'null'], format: date-time }
+                  leads: { type: array, items: { type: string } }
+                  disciplines: { type: array, items: { type: string } }
+            totals:
+              type: object
+              required: [people, comments_to_answer, comments_to_close, reviews_waiting]
+              properties:
+                people: { type: integer, minimum: 0 }
+                comments_to_answer: { type: integer, minimum: 0 }
+                comments_to_close: { type: integer, minimum: 0 }
+                reviews_waiting: { type: integer, minimum: 0 }
         meta: { type: object }
     DesignProgressMetricsEnvelope:
       type: object

@@ -506,6 +506,8 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1approval-log'
   /api/v1/projects/{projectId}/design/search:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1search'
+  /api/v1/projects/{projectId}/design/team-workload:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1team-workload'
   /api/v1/projects/{projectId}/design/exports:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1exports'
   /api/v1/projects/{projectId}/design/metrics:

@@ -49,6 +49,7 @@ use App\Modules\Design\Http\Controllers\DesignProgressMetricsController;
 use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
 use App\Modules\Design\Http\Controllers\DesignSearchController;
 use App\Modules\Design\Http\Controllers\DesignSiteNoteController;
+use App\Modules\Design\Http\Controllers\DesignTeamWorkloadController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReceiptInboxController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalRegisterController;
@@ -1134,6 +1135,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')
             ->middleware('throttle:60,1')
             ->name('design.search');
+        // Stitch team workload; owner decision 2026-12-06: own company's people only, managers only.
+        Route::get('projects/{projectId}/design/team-workload', DesignTeamWorkloadController::class)
+            ->whereUuid('projectId')
+            ->name('design.team-workload.show');
         // Owner decision 2026-12-06: each design list download or print is recorded for the activity log.
         Route::post('projects/{projectId}/design/exports', RecordDesignExportController::class)
             ->whereUuid('projectId')
