@@ -24,7 +24,10 @@ final readonly class DesignProgressMetrics
 
     private const IN_REVIEW = ['under-review', 'pending-ceo-approval'];
 
-    public function __construct(private DesignWorkspaceAccess $access) {}
+    public function __construct(
+        private DesignWorkspaceAccess $access,
+        private DesignRevisionReceipts $receipts,
+    ) {}
 
     /** @return array{status:'available',disciplines:list<array<string,mixed>>,totals:array<string,mixed>}|array{status:'not-found'} */
     public function read(User $user, string $projectId): array
@@ -134,25 +137,7 @@ final readonly class DesignProgressMetrics
      */
     private function reviewDays(string $projectId, array $visible): array
     {
-        $received = [];
-        $transmittals = DB::table('design_transmittals as transmittals')
-            ->join('design_transmittal_receipts as receipts', 'receipts.transmittal_id', '=', 'transmittals.id')
-            ->where('transmittals.project_id', $projectId)
-            ->where('transmittals.status', 'sent')
-            ->get(['transmittals.included_revision_snapshot', 'receipts.received_at']);
-        foreach ($transmittals as $row) {
-            $snapshot = json_decode((string) $row->included_revision_snapshot, true);
-            if (! is_array($snapshot)) {
-                continue;
-            }
-            $at = CarbonImmutable::parse((string) $row->received_at);
-            foreach ($snapshot as $entry) {
-                $revisionId = is_array($entry) ? ($entry['revision_id'] ?? null) : null;
-                if (is_string($revisionId) && (! isset($received[$revisionId]) || $at->lt($received[$revisionId]))) {
-                    $received[$revisionId] = $at;
-                }
-            }
-        }
+        $received = $this->receipts->firstReceivedAt($projectId);
         if ($received === []) {
             return [];
         }

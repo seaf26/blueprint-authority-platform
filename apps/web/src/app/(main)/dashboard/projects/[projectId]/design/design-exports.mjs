@@ -1,7 +1,7 @@
 // Owner decision 2026-12-06 (reports and exports): anyone who can see a design list may download exactly those rows
 // as CSV, and every download is recorded in the activity log. These helpers only shape what the list reads returned.
 
-export const EXPORT_LISTS = Object.freeze(["drawings", "comments", "transmittals", "approval-log"]);
+export const EXPORT_LISTS = Object.freeze(["drawings", "comments", "transmittals", "approval-log", "review-times"]);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DISCIPLINES = ["architectural", "structural", "mep", "low-current", "civil"];
@@ -64,6 +64,11 @@ export function parseApprovalLog(value) {
     if (!nullableText(row.reason) || !nullableText(row.technicalSignerLabel) || !nullableText(row.decidedByLabel))
       return null;
     if (typeof row.decidedAt !== "string" || !Number.isFinite(Date.parse(row.decidedAt))) return null;
+    const received = row.receivedAt ?? null;
+    if (received !== null && (typeof received !== "string" || !Number.isFinite(Date.parse(received)))) return null;
+    const days = row.reviewDays ?? null;
+    if (days !== null && (typeof days !== "number" || !Number.isFinite(days) || days < 0)) return null;
+    if ((received === null) !== (days === null)) return null;
     items.push({
       decisionId: row.decisionId,
       drawingId: row.drawingId,
@@ -77,7 +82,34 @@ export function parseApprovalLog(value) {
       technicalSignerLabel: row.technicalSignerLabel,
       decidedByLabel: row.decidedByLabel,
       decidedAt: row.decidedAt,
+      receivedAt: received,
+      reviewDays: days,
     });
   }
   return { projectId: value.projectId, disciplines: value.disciplines, truncated: value.truncated, items };
+}
+
+/**
+ * The review-time report: decided reviews with a recorded receipt, per discipline and overall. Review time runs from
+ * the Owner's first recorded receipt of the revision to the CEO's decision, the same rule as the dashboard average.
+ */
+export function reviewTimeSummary(items) {
+  const reviewed = items.filter((item) => item.reviewDays !== null);
+  const summarise = (rows) =>
+    rows.length === 0
+      ? { decided: 0, averageDays: null, longestDays: null }
+      : {
+          decided: rows.length,
+          averageDays: Math.round((rows.reduce((sum, row) => sum + row.reviewDays, 0) / rows.length) * 1000) / 1000,
+          longestDays: Math.max(...rows.map((row) => row.reviewDays)),
+        };
+  return {
+    disciplines: DISCIPLINES.map((discipline) => ({
+      discipline,
+      ...summarise(reviewed.filter((row) => row.discipline === discipline)),
+    })).filter((row) => row.decided > 0),
+    overall: summarise(reviewed),
+    reviews: reviewed,
+    withoutReceipt: items.length - reviewed.length,
+  };
 }

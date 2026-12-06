@@ -26,7 +26,7 @@ final class RecordDesignExportController extends Controller
             || array_diff(array_keys($input), ['list', 'format', 'rowCount']) !== []
             || ! is_string($list) || ! in_array($list, RecordDesignExport::LISTS, true)
             || ! is_string($format) || ! in_array($format, RecordDesignExport::FORMATS, true)
-            || ($format === 'print' && $list !== 'comments')
+            || ($format === 'print' && ! in_array($list, RecordDesignExport::PRINTABLE, true))
             || ! is_int($rowCount) || $rowCount < 0 || $rowCount > RecordDesignExport::MAX_ROWS) {
             return response()->json(['error' => ['code' => 'VALIDATION_FAILED', 'message' => 'The export record is invalid.', 'retryable' => false]], 422);
         }

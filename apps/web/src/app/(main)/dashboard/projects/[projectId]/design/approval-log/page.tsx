@@ -62,9 +62,16 @@ export default async function Page({ params }: Props) {
         title={copy.title}
         description={copy.description}
         action={
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.backToDrawings}</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review-times`}>
+                {dashboardMessages[locale].designExports.reviewTimes.open}
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.backToDrawings}</Link>
+            </Button>
+          </div>
         }
       />
       <ApprovalTable locale={locale} timeZone={timeZone} projectId={projectId} log={log} />

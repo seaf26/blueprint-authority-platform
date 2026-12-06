@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Only the disciplines the caller can already read in the design workspace are listed, the same rule as the
  * revision history, which already shows these decisions and their reasons. Names replace the account IDs that
- * history shows. Nothing here approves or changes a record.
+ * history shows. Each decision also carries its review time (Owner's first receipt to decision), which the
+ * review-time report summarises. Nothing here approves or changes a record.
  */
 final readonly class DesignApprovalLog
 {
@@ -19,7 +20,10 @@ final readonly class DesignApprovalLog
 
     private const DISCIPLINES = ['architectural', 'structural', 'mep', 'low-current', 'civil'];
 
-    public function __construct(private DesignWorkspaceAccess $access) {}
+    public function __construct(
+        private DesignWorkspaceAccess $access,
+        private DesignRevisionReceipts $receipts,
+    ) {}
 
     /** @return array{status:'available',items:list<array<string,mixed>>,truncated:bool,disciplines:int}|array{status:'not-found'} */
     public function read(User $user, string $projectId): array
@@ -57,8 +61,11 @@ final readonly class DesignApprovalLog
                 'signer.label as signer_label',
             ]);
 
+        $received = $this->receipts->firstReceivedAt($projectId);
         $items = [];
         foreach ($rows->take(self::LIST_LIMIT) as $row) {
+            $decidedAt = CarbonImmutable::parse((string) $row->decided_at);
+            $receivedAt = $received[(string) $row->revision_id] ?? null;
             $items[] = [
                 'decisionId' => (string) $row->id,
                 'drawingId' => (string) $row->drawing_id,
@@ -72,7 +79,10 @@ final readonly class DesignApprovalLog
                 'reason' => $row->reason === null || trim((string) $row->reason) === '' ? null : (string) $row->reason,
                 'technicalSignerLabel' => $row->signer_label === null ? null : (string) $row->signer_label,
                 'decidedByLabel' => $row->decider_label === null ? null : (string) $row->decider_label,
-                'decidedAt' => CarbonImmutable::parse((string) $row->decided_at)->toISOString(),
+                'decidedAt' => $decidedAt->toISOString(),
+                // Review time: from the Owner's first recorded receipt of the revision to this decision.
+                'receivedAt' => $receivedAt?->toISOString(),
+                'reviewDays' => $receivedAt === null ? null : DesignRevisionReceipts::days($receivedAt, $decidedAt),
             ];
         }
 

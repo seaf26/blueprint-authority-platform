@@ -6,6 +6,7 @@ import {
   type ExportList,
   exportFileName,
   parseApprovalLog,
+  reviewTimeSummary,
   toCsv,
 } from "@/app/(main)/dashboard/projects/[projectId]/design/design-exports.mjs";
 import { latestRevision } from "@/app/(main)/dashboard/projects/[projectId]/design/drawings-overview.mjs";
@@ -170,6 +171,23 @@ async function readRows(
   if (result.status === "failed" && result.httpStatus === 404) return "inaccessible";
   const log = result.status === "ok" ? parseApprovalLog(result.data) : null;
   if (!log || log.projectId !== projectId) return "unavailable";
+  if (list === "review-times") {
+    // The same reviews the report page lists: decided, with a recorded receipt. Days to two decimals.
+    const c = copy.reviewColumns;
+    return {
+      header: [c.drawing, c.title, c.discipline, c.revision, c.received, c.decided, c.decision, c.days],
+      rows: reviewTimeSummary(log.items).reviews.map((item) => [
+        item.drawingNumber,
+        item.drawingTitle,
+        disciplines[item.discipline],
+        item.revisionCode,
+        csvDateTime(item.receivedAt, timeZone),
+        csvDateTime(item.decidedAt, timeZone),
+        copy.decisions[item.decision],
+        item.reviewDays.toFixed(2),
+      ]),
+    };
+  }
   const rows: Rows["rows"] = log.items.map((item) => [
     csvDateTime(item.decidedAt, timeZone),
     item.drawingNumber,

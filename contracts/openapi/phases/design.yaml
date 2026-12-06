@@ -1893,7 +1893,7 @@ paths:
       description: >-
         Owner decision 2026-12-06: anyone who can see a design list may download exactly those rows, and each download is
         written to the design audit trail, which the project activity log reads. The caller must be able to read the named
-        list now. Only the list, format and row count are kept. Print is offered only for the comment register. Callers who
+        list now. Only the list, format and row count are kept. Print is offered only for the comment register and the review-time report. Callers who
         cannot read the list get 404 and nothing is recorded.
       security:
       - BearerAuth: []
@@ -4247,7 +4247,7 @@ components:
               maxItems: 500
               items:
                 type: object
-                required: [decisionId, drawingId, drawingNumber, drawingTitle, discipline, revisionId, revisionCode, decision, reason, technicalSignerLabel, decidedByLabel, decidedAt]
+                required: [decisionId, drawingId, drawingNumber, drawingTitle, discipline, revisionId, revisionCode, decision, reason, technicalSignerLabel, decidedByLabel, decidedAt, receivedAt, reviewDays]
                 properties:
                   decisionId: { type: string, format: uuid }
                   drawingId: { type: string, format: uuid }
@@ -4261,13 +4261,21 @@ components:
                   technicalSignerLabel: { type: [string, 'null'] }
                   decidedByLabel: { type: [string, 'null'] }
                   decidedAt: { type: string, format: date-time }
+                  receivedAt:
+                    type: [string, 'null']
+                    format: date-time
+                    description: The Owner's first recorded receipt of a sent transmittal carrying this revision; null when none was recorded.
+                  reviewDays:
+                    type: [number, 'null']
+                    minimum: 0
+                    description: Days from receivedAt to decidedAt, to three decimals (the review time on the dashboard); null without a receipt.
         meta: { type: object }
     RecordDesignExportRequest:
       type: object
       additionalProperties: false
       required: [list, format, rowCount]
       properties:
-        list: { type: string, enum: [drawings, comments, transmittals, approval-log] }
+        list: { type: string, enum: [drawings, comments, transmittals, approval-log, review-times] }
         format: { type: string, enum: [csv, print] }
         rowCount: { type: integer, minimum: 0, maximum: 100000 }
     RecordDesignExportEnvelope:

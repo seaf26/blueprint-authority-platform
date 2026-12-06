@@ -1,4 +1,4 @@
-export type ExportList = "drawings" | "comments" | "transmittals" | "approval-log";
+export type ExportList = "drawings" | "comments" | "transmittals" | "approval-log" | "review-times";
 
 export type ApprovalLogItem = {
   decisionId: string;
@@ -13,6 +13,8 @@ export type ApprovalLogItem = {
   technicalSignerLabel: string | null;
   decidedByLabel: string | null;
   decidedAt: string;
+  receivedAt: string | null;
+  reviewDays: number | null;
 };
 
 export type ApprovalLog = { projectId: string; disciplines: number; truncated: boolean; items: ApprovalLogItem[] };
@@ -23,3 +25,12 @@ export declare function toCsv(header: string[], rows: (string | number | null)[]
 export declare function csvDateTime(iso: string | null | undefined, timeZone: string): string;
 export declare function exportFileName(list: ExportList, projectId: string, at: Date): string;
 export declare function parseApprovalLog(value: unknown): ApprovalLog | null;
+
+export type ReviewTimeFigures = { decided: number; averageDays: number | null; longestDays: number | null };
+export type ReviewTimeSummary = {
+  disciplines: (ReviewTimeFigures & { discipline: ApprovalLogItem["discipline"] })[];
+  overall: ReviewTimeFigures;
+  reviews: (ApprovalLogItem & { receivedAt: string; reviewDays: number })[];
+  withoutReceipt: number;
+};
+export declare function reviewTimeSummary(items: ApprovalLogItem[]): ReviewTimeSummary;

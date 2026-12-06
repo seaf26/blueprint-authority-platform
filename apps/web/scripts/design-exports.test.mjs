@@ -4,6 +4,7 @@ import {
   EXPORT_LISTS,
   exportFileName,
   parseApprovalLog,
+  reviewTimeSummary,
   toCsv,
 } from "../src/app/(main)/dashboard/projects/[projectId]/design/design-exports.mjs";
 import assert from "node:assert/strict";
@@ -40,7 +41,7 @@ test("dates are written in the project time zone and file names stay ASCII", () 
     exportFileName("approval-log", P, new Date("2026-12-06T10:00:00Z")),
     "approval-log-11111111-2026-12-06.csv",
   );
-  assert.deepEqual([...EXPORT_LISTS], ["drawings", "comments", "transmittals", "approval-log"]);
+  assert.deepEqual([...EXPORT_LISTS], ["drawings", "comments", "transmittals", "approval-log", "review-times"]);
 });
 
 test("the approval log is read only when every row is understood", () => {
@@ -57,6 +58,8 @@ test("the approval log is read only when every row is understood", () => {
     technicalSignerLabel: "Nile Evaluator",
     decidedByLabel: "Nile CEO",
     decidedAt: "2026-12-05T09:00:00.000000Z",
+    receivedAt: null,
+    reviewDays: null,
   };
   const log = parseApprovalLog({ projectId: P, disciplines: 5, truncated: false, items: [row] });
   assert.equal(log.items[0].drawingNumber, "S-101");
@@ -67,6 +70,10 @@ test("the approval log is read only when every row is understood", () => {
     { ...row, decisionId: "nope" },
     { ...row, reason: 4 },
     { ...row, decidedAt: "yesterday" },
+    { ...row, receivedAt: "2026-12-04T09:00:00Z" },
+    { ...row, reviewDays: 1 },
+    { ...row, receivedAt: "2026-12-04T09:00:00Z", reviewDays: -1 },
+    { ...row, receivedAt: "soon", reviewDays: 1 },
   ]) {
     assert.equal(parseApprovalLog({ projectId: P, disciplines: 5, truncated: false, items: [bad] }), null);
   }
@@ -93,7 +100,7 @@ test("the download route reads with the session, records the export first and se
   }
 
   const print = await source("app/api/projects/[projectId]/design/exports/route.ts");
-  assert.match(print, /isOneOf\(\["comments"\]\)/);
+  assert.match(print, /isOneOf\(\["comments", "review-times"\]\)/);
   assert.match(print, /isOneOf\(\["print"\]\)/);
   const printable = await source(
     "app/(main)/dashboard/projects/[projectId]/design/comments/print/printable-comment-register.tsx",
@@ -153,4 +160,53 @@ test("the activity log downloads with the reader's own filter, recorded first, a
   const locale = await source("lib/i18n/dashboard-locale.ts");
   assert.equal(locale.match(/"project\.export\.activity-log": /g)?.length, 2);
   assert.equal(locale.match(/ {6}csvColumns: \{\n {8}when: /g)?.length, 2);
+});
+
+test("the review-time report counts only decided reviews with a recorded receipt, per discipline and overall", () => {
+  const item = (discipline, reviewDays) => ({
+    decisionId: D,
+    drawingId: D,
+    drawingNumber: "S-101",
+    drawingTitle: "Slab",
+    discipline,
+    revisionId: D,
+    revisionCode: "P01",
+    decision: "approved",
+    reason: null,
+    technicalSignerLabel: null,
+    decidedByLabel: null,
+    decidedAt: "2026-12-05T09:00:00Z",
+    receivedAt: reviewDays === null ? null : "2026-12-01T09:00:00Z",
+    reviewDays,
+  });
+  const report = reviewTimeSummary([
+    item("structural", 1),
+    item("structural", 2.5),
+    item("mep", 4),
+    item("civil", null),
+  ]);
+  assert.deepEqual(report.disciplines, [
+    { discipline: "structural", decided: 2, averageDays: 1.75, longestDays: 2.5 },
+    { discipline: "mep", decided: 1, averageDays: 4, longestDays: 4 },
+  ]);
+  assert.deepEqual(report.overall, { decided: 3, averageDays: 2.5, longestDays: 4 });
+  assert.equal(report.reviews.length, 3);
+  assert.equal(report.withoutReceipt, 1);
+  assert.deepEqual(reviewTimeSummary([]).overall, { decided: 0, averageDays: null, longestDays: null });
+});
+
+test("the review-time report has its page, CSV and recorded print, reached from the approval log", async () => {
+  const base = "app/(main)/dashboard/projects/[projectId]/design";
+  const printable = await source(`${base}/review-times/printable-review-times.tsx`);
+  assert.ok(
+    printable.indexOf('list: "review-times"') < printable.indexOf("window.print()"),
+    "recorded before printing",
+  );
+  assert.match(printable, /data-site-print-root/);
+  assert.match(printable, /<ExportCsvButton locale=\{locale\} projectId=\{projectId\} list="review-times" \/>/);
+  assert.match(await source(`${base}/approval-log/page.tsx`), /\/design\/review-times`/);
+  const route = await source("app/api/projects/[projectId]/design/exports/[list]/route.ts");
+  assert.match(route, /if \(list === "review-times"\)/);
+  const locale = await source("lib/i18n/dashboard-locale.ts");
+  assert.equal(locale.match(/"design\.export\.review-times": /g)?.length, 2);
 });

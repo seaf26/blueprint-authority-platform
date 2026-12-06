@@ -17,7 +17,10 @@ use Illuminate\Support\Str;
  */
 final readonly class RecordDesignExport
 {
-    public const LISTS = ['drawings', 'comments', 'transmittals', 'approval-log'];
+    public const LISTS = ['drawings', 'comments', 'transmittals', 'approval-log', 'review-times'];
+
+    /** Lists that also have a printable page (printed or saved as PDF by the browser). */
+    public const PRINTABLE = ['comments', 'review-times'];
 
     public const FORMATS = ['csv', 'print'];
 

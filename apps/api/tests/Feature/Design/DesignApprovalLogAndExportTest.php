@@ -73,7 +73,9 @@ final class DesignApprovalLogAndExportTest extends TestCase
         $this->grant('structural', ['structural']);
 
         Schema::disableForeignKeyConstraints();
-        $this->ceoDecision($this->drawing('structural', 'S-101', 'approved'), 'approved', null, '2026-12-04 09:00:00');
+        $s101 = $this->drawing('structural', 'S-101', 'approved');
+        $this->transmittal([$s101], '2026-12-02 21:00:00');
+        $this->ceoDecision($s101, 'approved', null, '2026-12-04 09:00:00');
         $this->ceoDecision($this->drawing('architectural', 'A-101', 'rejected'), 'rejected', 'Stair widths do not match the fire plan.', '2026-12-05 09:00:00');
         $this->drawing('structural', 'S-102', 'pending-ceo-approval');
         Schema::enableForeignKeyConstraints();
@@ -101,6 +103,10 @@ final class DesignApprovalLogAndExportTest extends TestCase
             ->assertJsonPath('data.items.0.decidedByLabel', 'Reviewer')
             ->assertJsonPath('data.items.0.technicalSignerLabel', 'Reviewer')
             ->assertJsonPath('data.items.0.decidedAt', '2026-12-05T09:00:00.000000Z')
+            ->assertJsonPath('data.items.0.receivedAt', null)
+            ->assertJsonPath('data.items.0.reviewDays', null)
+            ->assertJsonPath('data.items.1.receivedAt', '2026-12-02T21:00:00.000000Z')
+            ->assertJsonPath('data.items.1.reviewDays', 1.5)
             ->assertJsonPath('data.items.1.drawingNumber', 'S-101')
             ->assertJsonPath('data.items.1.decision', 'approved')
             ->assertJsonPath('data.items.1.reason', null);
@@ -125,6 +131,8 @@ final class DesignApprovalLogAndExportTest extends TestCase
             ->json('data.exportId');
         $this->postJson('/api/v1/projects/'.self::PROJECT.'/design/exports', ['list' => 'comments', 'format' => 'print', 'rowCount' => 0])
             ->assertCreated();
+        $this->postJson('/api/v1/projects/'.self::PROJECT.'/design/exports', ['list' => 'review-times', 'format' => 'print', 'rowCount' => 1])
+            ->assertCreated();
 
         $audit = DB::table('design_audits')->where('action', 'design.export.approval-log')->sole();
         self::assertSame($exportId, $audit->record_id);
@@ -135,6 +143,7 @@ final class DesignApprovalLogAndExportTest extends TestCase
         $actions = collect($this->getJson('/api/v1/projects/'.self::PROJECT.'/activity')->assertOk()->json('data.items'))->pluck('action')->all();
         self::assertContains('design.export.approval-log', $actions);
         self::assertContains('design.export.comments', $actions);
+        self::assertContains('design.export.review-times', $actions);
     }
 
     public function test_exports_are_refused_for_outsiders_and_malformed_records(): void
@@ -148,6 +157,7 @@ final class DesignApprovalLogAndExportTest extends TestCase
             ['list' => 'drawings', 'format' => 'csv', 'rowCount' => 1, 'extra' => true],
             ['list' => 'bids', 'format' => 'csv', 'rowCount' => 1],
             ['list' => 'drawings', 'format' => 'print', 'rowCount' => 1],
+            ['list' => 'approval-log', 'format' => 'print', 'rowCount' => 1],
             ['list' => 'drawings', 'format' => 'pdf', 'rowCount' => 1],
             ['list' => 'drawings', 'format' => 'csv', 'rowCount' => -1],
             ['list' => 'drawings', 'format' => 'csv', 'rowCount' => '3'],
@@ -252,6 +262,27 @@ final class DesignApprovalLogAndExportTest extends TestCase
         ]);
 
         return ['drawing' => $drawing['drawing'], 'revision' => $id, 'discipline' => $discipline];
+    }
+
+    /** @param list<array{drawing:string,revision:string|null,discipline:string}> $drawings */
+    private function transmittal(array $drawings, string $receivedAt): void
+    {
+        $id = (string) Str::uuid();
+        DB::table('design_transmittals')->insert([
+            'id' => $id, 'project_id' => self::PROJECT, 'consultant_company_id' => self::CONSULTANT, 'recipient_company_id' => self::OWNER,
+            'created_by_customer_account_id' => $this->accounts['engineer'],
+            'included_revision_snapshot' => json_encode(array_map(static fn (array $d): array => [
+                'revision_id' => $d['revision'], 'drawing_id' => $d['drawing'], 'discipline' => $d['discipline'], 'revision_code' => 'P01',
+            ], $drawings), JSON_THROW_ON_ERROR),
+            'status' => 'sent', 'issue_number' => 'BA-TR-0001', 'sent_at' => $receivedAt, 'create_command_id' => (string) Str::uuid(),
+            'create_command_fingerprint' => str_repeat('d', 64), 'record_version' => 2, 'business_revision' => 2,
+            'created_at' => $receivedAt, 'updated_at' => $receivedAt,
+        ]);
+        DB::table('design_transmittal_receipts')->insert([
+            'id' => (string) Str::uuid(), 'transmittal_id' => $id, 'owner_company_id' => self::OWNER,
+            'received_by_customer_account_id' => $this->accounts['reviewer'], 'source_business_version' => 2,
+            'received_at' => $receivedAt, 'status' => 'received', 'record_version' => 1, 'created_at' => $receivedAt, 'updated_at' => $receivedAt,
+        ]);
     }
 
     /** @param array{drawing:string,revision:string|null,discipline:string} $drawing */
