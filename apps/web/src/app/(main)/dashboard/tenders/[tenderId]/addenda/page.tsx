@@ -8,7 +8,8 @@ import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i1
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { permittedProjectDetails, SESSION_COOKIE, tenderAddendumWorkspace } from "@/server/auth/bff";
 
-import { WorkspaceHeader } from "../../../_components/workspace-header";
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { ProjectDocumentFilePreview } from "../documents/private-file-preview";
 import { TenderAddendumActions } from "./tender-addendum-actions";
 
@@ -53,8 +54,8 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   copy = dashboardMessages[locale].workspace.documents;
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <WorkspaceHeader locale={locale} title={copy.addendaTitle} description={copy.addendaDescription} />
+    <PageFrame locale={locale}>
+      <PageHeader locale={locale} title={copy.addendaTitle} description={copy.addendaDescription} />
       <Card>
         <CardHeader>
           <CardTitle>{copy.currentTenderDocuments}</CardTitle>
@@ -153,6 +154,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           })}
         </p>
       ) : null}
-    </div>
+    </PageFrame>
   );
 }

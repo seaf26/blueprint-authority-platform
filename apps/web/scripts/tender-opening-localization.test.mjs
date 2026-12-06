@@ -47,7 +47,7 @@ test("opening workspace has an accessible localized loading state", () => {
 
 test("opening page uses the localized readiness title and keeps official opening unavailable", () => {
   assert.match(pageSource, /return \{ title: dashboardMessages\[locale\]\.tenderOpeningWorkspace\.metadataTitle \};/);
-  assert.match(pageSource, /<h1 className="text-2xl font-semibold tracking-tight">\{copy\.title\}<\/h1>/);
+  assert.match(pageSource, /<PageHeader locale=\{projectLocale\} title=\{copy\.title\} description=\{copy\.description\} \/>/);
   assert.match(pageSource, /<CardTitle>\{copy\.officialUnavailable\}<\/CardTitle>/);
   assert.match(pageSource, /<CardDescription>\{copy\.officialUnavailableDescription\}<\/CardDescription>/);
   assert.match(pageSource, /evaluation\/configure/);

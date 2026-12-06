@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
@@ -28,11 +30,8 @@ export default async function LetterOfAwardPage({ params }: { params: Promise<{ 
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{text.title}</h1>
-        <p className="max-w-3xl text-muted-foreground text-sm">{text.description}</p>
-      </header>
+    <PageFrame locale={locale}>
+      <PageHeader locale={locale} title={text.title} description={text.description} />
       {result.status === "ok" ? (
         <LetterOfAwardResponse locale={locale} copy={copy} tenderId={tenderId} letter={result.data as LetterData} />
       ) : (
@@ -43,6 +42,6 @@ export default async function LetterOfAwardPage({ params }: { params: Promise<{ 
           </CardHeader>
         </Card>
       )}
-    </main>
+    </PageFrame>
   );
 }

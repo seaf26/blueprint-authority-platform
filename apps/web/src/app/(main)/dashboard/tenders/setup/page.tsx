@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE, tenderSetupWorkFields } from "@/server/auth/bff";
@@ -27,18 +29,15 @@ export default async function Page() {
   if (result.status !== "ready") {
     const denied = result.status === "denied";
     return (
-      <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground text-sm">{copy.description}</p>
-        </div>
+      <PageFrame locale={locale}>
+        <PageHeader locale={locale} title={copy.title} description={copy.description} />
         <Card>
           <CardHeader>
             <CardTitle>{denied ? copy.accessRequired : copy.loadFailed}</CardTitle>
             <CardDescription>{denied ? copy.accessDescription : copy.unavailableDescription}</CardDescription>
           </CardHeader>
         </Card>
-      </div>
+      </PageFrame>
     );
   }
 

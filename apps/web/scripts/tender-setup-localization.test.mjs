@@ -42,9 +42,8 @@ test("Tender setup screen and status copy support English and Arabic", async () 
     for (const key of requiredCopy) assert.match(messages, new RegExp(`\\b${key}:`));
   }
 
-  assert.match(page, /generateMetadata/);
-  assert.match(page, /lang=\{locale\}/);
-  assert.match(page, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(page, /<PageFrame locale={locale}>/);
+  assert.match(page, /<PageHeader locale={locale} title={copy.title}/);
   assert.match(workspace, /lang=\{locale\}/);
   assert.match(workspace, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(workspace, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-US"\)/);

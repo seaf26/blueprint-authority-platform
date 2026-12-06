@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -81,11 +83,8 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   };
 
   return (
-    <div lang={projectLocale} dir={projectLocale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-        <p className="text-muted-foreground text-sm">{copy.description}</p>
-      </div>
+    <PageFrame locale={projectLocale}>
+      <PageHeader locale={projectLocale} title={copy.title} description={copy.description} />
       {canConfigure ? <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/configure`}>{copy.evaluationSetupLink}</Link> : null}
       <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/opening-session`}>{onboardingMessages[projectLocale].tenderAward.session.link}</Link>
       <Card>
@@ -179,6 +178,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           <CardDescription>{copy.officialUnavailableDescription}</CardDescription>
         </CardHeader>
       </Card>
-    </div>
+    </PageFrame>
   );
 }
