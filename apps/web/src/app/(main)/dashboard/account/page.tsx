@@ -9,9 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { currentAccessGrants, currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { LayoutControls } from "../_components/header/layout-controls";
 import { LocaleSwitcher } from "../_components/header/locale-switcher";
+import { parseDailyDigestPreference, sendTimeLabel } from "./_components/daily-digest.mjs";
+import { DailyDigestSwitch } from "./_components/daily-digest-switch";
 import { LogoutButton } from "./_components/logout-button";
 import { PasswordChangeForm } from "./_components/password-change-form";
 
@@ -50,7 +53,12 @@ export default async function AccountSettingsPage() {
   }
 
   const customer = result.customer;
-  const accessResult = await currentAccessGrants(handle);
+  const [accessResult, digestResult] = await Promise.all([
+    currentAccessGrants(handle),
+    // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
+    onboardingSessionRequest(handle, "GET", "/api/v1/me/daily-digest"),
+  ]);
+  const digest = digestResult.status === "ok" ? parseDailyDigestPreference(digestResult.data) : null;
   const formatAccessDate = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -151,6 +159,25 @@ export default async function AccountSettingsPage() {
               <p className="text-muted-foreground text-sm">{copy.appearanceDescription}</p>
             </div>
             <LayoutControls locale={locale} showLabel />
+          </div>
+          <div className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
+            <div className="max-w-2xl space-y-1">
+              <h2 className="text-sm font-medium">{copy.dailyDigest}</h2>
+              <p className="text-muted-foreground text-sm">
+                {copy.dailyDigestDescription.replace("{time}", sendTimeLabel(digest?.sendHour ?? 8, locale))}
+              </p>
+              <p className="text-muted-foreground text-xs">{copy.dailyDigestPrivacy}</p>
+              {digest && !digest.emailOnFile ? (
+                <p className="text-muted-foreground text-xs">{copy.dailyDigestNoEmail}</p>
+              ) : null}
+            </div>
+            {digest ? (
+              <DailyDigestSwitch locale={locale} initial={digest} />
+            ) : (
+              <p className="text-muted-foreground text-sm" role="status">
+                {copy.dailyDigestUnavailable}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

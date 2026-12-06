@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\ProjectNotifications\Services\DailyDigests;
 use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
 use Database\Seeders\LocalDesignRevisionPreviewSeeder;
 use Database\Seeders\LocalSiteAcceptancePreviewSeeder;
@@ -9,6 +10,11 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('notifications:send-daily-digests', function (DailyDigests $digests): void {
+    $sent = $digests->sendDue();
+    $this->info("Daily digests: {$sent['queued']} queued, {$sent['empty']} with nothing to send, {$sent['no_email']} without an e-mail address.");
+})->purpose('Send the opt-in daily digest e-mails that are due (08:00 project time, never when empty)');
 
 Artisan::command('site:notifications:scan-overdue', function (ScanSiteNotificationDeadlines $scan): void {
     $contracts = $scan->scanActiveContracts();

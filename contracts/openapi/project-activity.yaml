@@ -94,6 +94,46 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/me/daily-digest:
+    get:
+      operationId: getMyDailyDigestPreference
+      summary: Read the caller's own daily digest e-mail switch.
+      description: >-
+        Stitch daily digest. Owner decision 2026-12-06: opt-in; nobody receives it until they turn it on for themselves.
+        Once a day per project at 08:00 in the project's time zone, only when something is new or waiting; counts and
+        notification titles only, with a link, in English and Arabic together. record_version is 0 until first saved.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The switch.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DailyDigestPreferenceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setMyDailyDigestPreference
+      summary: Turn the caller's own daily digest e-mail on or off.
+      description: Only the caller's own switch. Unknown keys are refused. A stale expected_record_version gets 409.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, expected_record_version]
+              properties:
+                enabled: { type: boolean }
+                expected_record_version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: The saved switch.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DailyDigestPreferenceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /api/v1/projects/{projectId}/profile:
     get:
       operationId: getProjectProfile
@@ -170,6 +210,20 @@ components:
       description: Square metres, more than 0, at most two decimals.
       exclusiveMinimum: 0
       maximum: 100000000
+    DailyDigestPreferenceEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [enabled, record_version, email_on_file, send_hour]
+          properties:
+            enabled: { type: boolean }
+            record_version: { type: integer, minimum: 0 }
+            email_on_file: { type: boolean, description: Whether the account has an e-mail address to send to. }
+            send_hour: { type: integer, minimum: 0, maximum: 23, description: Local hour in each project's time zone. }
+        meta: { type: object }
     ProjectProfileEnvelope:
       type: object
       required: [data, meta]

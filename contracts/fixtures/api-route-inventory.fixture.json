@@ -418,6 +418,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/me/daily-digest",
+      "name": "notifications.daily-digest.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/platform/companies",
       "name": "identity-access.platform.companies.index"
     },
@@ -1695,6 +1700,11 @@
       "method": "PUT",
       "uri": "api/v1/contracts/{contractId}/site/notification-preferences",
       "name": "site.notifications.preferences.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/me/daily-digest",
+      "name": "notifications.daily-digest.update"
     },
     {
       "method": "PUT",

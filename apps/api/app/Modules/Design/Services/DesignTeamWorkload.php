@@ -74,10 +74,41 @@ final readonly class DesignTeamWorkload
     }
 
     /**
+     * The caller's own open design work (for their daily digest), in the disciplines they can read; null when they
+     * cannot read this project's design. Same counting rules as the team view.
+     *
+     * @return array{comments_to_answer:int,comments_to_close:int,reviews_waiting:int}|null
+     */
+    public function ownQueue(User $user, string $projectId): ?array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null || $this->projects->find($projectId) === null) {
+            return null;
+        }
+        $readable = $this->access->visibleDisciplinesForCurrentUser($user, $projectId);
+        $visible = array_values(array_filter(DesignProgressMetrics::DISCIPLINES, static fn (string $d): bool => in_array($d, $readable, true)));
+        if ($visible === []) {
+            return null;
+        }
+        $row = null;
+        foreach ($this->workload($projectId, (string) $account->company_id, $visible, (string) $account->id)['people'] as $person) {
+            if (is_array($person) && ($person['person_id'] ?? null) === (string) $account->id) {
+                $row = $person;
+            }
+        }
+
+        return [
+            'comments_to_answer' => (int) ($row['comments_to_answer'] ?? 0),
+            'comments_to_close' => (int) ($row['comments_to_close'] ?? 0),
+            'reviews_waiting' => (int) ($row['reviews_waiting'] ?? 0),
+        ];
+    }
+
+    /**
      * @param  list<string>  $disciplines
      * @return array<string,mixed>
      */
-    private function workload(string $projectId, string $companyId, array $disciplines): array
+    private function workload(string $projectId, string $companyId, array $disciplines, ?string $onlyAccountId = null): array
     {
         $now = CarbonImmutable::now();
         $people = [];
@@ -93,7 +124,8 @@ final readonly class DesignTeamWorkload
                 $people[$id]['oldest'] = $time;
             }
         };
-        $members = DB::table('customer_accounts')->where('company_id', $companyId);
+        $members = DB::table('customer_accounts')->where('company_id', $companyId)
+            ->when($onlyAccountId !== null, static fn ($query) => $query->where('id', $onlyAccountId));
 
         // Everyone in the company with a current grant on this project, so people with nothing waiting still show.
         $grants = DB::table('scoped_access_grants')

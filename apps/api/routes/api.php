@@ -151,6 +151,7 @@ use App\Modules\Penalties\Http\Controllers\ListConsultantSlaPenaltyCandidatesCon
 use App\Modules\Penalties\Http\Controllers\ListMilestoneDateVarianceSourcesController;
 use App\Modules\Penalties\Http\Controllers\ListNcrResponseDeadlineCandidatesController;
 use App\Modules\Penalties\Http\Controllers\ListShopDrawingRejectionCandidatesController;
+use App\Modules\ProjectNotifications\Http\Controllers\DailyDigestPreferenceController;
 use App\Modules\ProjectNotifications\Http\Controllers\ListProjectNotificationsController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkAllProjectNotificationsReadController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkProjectNotificationReadController;
@@ -515,6 +516,11 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-payment-receipt.confirm');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
+        // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
+        Route::get('me/daily-digest', [DailyDigestPreferenceController::class, 'show'])->name('notifications.daily-digest.show');
+        Route::put('me/daily-digest', [DailyDigestPreferenceController::class, 'update'])
+            ->middleware('throttle:20,1')
+            ->name('notifications.daily-digest.update');
         Route::get('me/access-grants', ReadCurrentScopedAccessGrantsController::class)
             ->name('identity-access.me.access-grants');
         Route::post('me/password', ChangeCurrentUserPasswordController::class)

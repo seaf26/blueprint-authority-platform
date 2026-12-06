@@ -144,6 +144,8 @@ paths:
         '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/me/access-grants:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1me~1access-grants'
+  /api/v1/me/daily-digest:
+    $ref: './project-activity.yaml#/paths/~1api~1v1~1me~1daily-digest'
   /api/v1/me/password:
     post:
       operationId: changeCurrentUserPassword

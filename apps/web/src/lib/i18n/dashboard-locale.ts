@@ -3169,6 +3169,19 @@ export const dashboardMessages = {
       reset: "Reset preferences",
     },
     accountSettings: {
+      dailyDigest: "Daily email summary",
+      dailyDigestDescription:
+        "One email a day per project at {time} project time, only when something is new or waiting for you. Off until you turn it on.",
+      dailyDigestPrivacy:
+        "It lists counts and notification titles with a link, in English and Arabic. It never includes comment text, prices or bid details.",
+      dailyDigestNoEmail: "Your account has no email address, so the summary cannot be turned on.",
+      dailyDigestUnavailable: "The summary setting could not be loaded. Refresh the page to try again.",
+      dailyDigestStateOn: "On",
+      dailyDigestStateOff: "Off",
+      dailyDigestOn: "Saved. Your first summary arrives at the next send time when something is new or waiting.",
+      dailyDigestOff: "Saved. You will not receive the daily summary.",
+      dailyDigestConflict: "The setting changed in another window. Refresh the page and try again.",
+      dailyDigestFailed: "The setting could not be saved. Try again.",
       title: "Account & settings",
       description: "Manage your account preferences and sign-in session.",
       companyAccount: "Company account",
@@ -8525,6 +8538,19 @@ export const dashboardMessages = {
       reset: "إعادة ضبط التفضيلات",
     },
     accountSettings: {
+      dailyDigest: "الملخص اليومي بالبريد الإلكتروني",
+      dailyDigestDescription:
+        "رسالة واحدة يوميًا لكل مشروع في الساعة {time} بتوقيت المشروع، فقط عند وجود جديد أو ما ينتظرك. متوقف حتى تفعّله بنفسك.",
+      dailyDigestPrivacy:
+        "يعرض الأعداد وعناوين الإشعارات مع رابط، بالعربية والإنجليزية. لا يتضمن أبدًا نص الملاحظات أو الأسعار أو تفاصيل العروض.",
+      dailyDigestNoEmail: "لا يوجد بريد إلكتروني في حسابك، لذلك لا يمكن تفعيل الملخص.",
+      dailyDigestUnavailable: "تعذر تحميل إعداد الملخص. حدّث الصفحة وحاول مرة أخرى.",
+      dailyDigestStateOn: "مفعّل",
+      dailyDigestStateOff: "متوقف",
+      dailyDigestOn: "تم الحفظ. يصلك أول ملخص في موعد الإرسال التالي عند وجود جديد أو ما ينتظرك.",
+      dailyDigestOff: "تم الحفظ. لن يصلك الملخص اليومي.",
+      dailyDigestConflict: "تغيّر الإعداد في نافذة أخرى. حدّث الصفحة وحاول مرة أخرى.",
+      dailyDigestFailed: "تعذر حفظ الإعداد. حاول مرة أخرى.",
       title: "الحساب والإعدادات",
       description: "أدِر تفضيلات حسابك وجلسة تسجيل الدخول.",
       companyAccount: "حساب الشركة",
