@@ -112,7 +112,7 @@ export const sidebarItems: NavGroup[] = [
       {
         id: "projects",
         title: "Overview",
-        url: "/dashboard/projects",
+        url: "/dashboard",
         icon: LayoutDashboard,
       },
     ],

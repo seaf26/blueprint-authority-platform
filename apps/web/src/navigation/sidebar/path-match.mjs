@@ -23,6 +23,7 @@ export function isDashboardNavRouteActive(id, pathname) {
   if (id === "projects") {
     // Overview covers the project list, new project and a project's own page; its workflow pages light up their own entries.
     return (
+      path === "/dashboard" ||
       path === "/dashboard/default" ||
       path === "/dashboard/projects" ||
       isPathWithinHref(path, "/dashboard/projects/new") ||

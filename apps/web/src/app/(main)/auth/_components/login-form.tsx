@@ -37,7 +37,7 @@ export function LoginForm({ copy }: { copy: LoginFormCopy }) {
       return;
     }
 
-    window.location.assign("/dashboard/projects");
+    window.location.assign("/dashboard");
   }
 
   return (

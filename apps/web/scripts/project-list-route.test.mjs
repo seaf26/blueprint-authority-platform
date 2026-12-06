@@ -17,7 +17,9 @@ test("Projects navigation resolves to the authenticated permitted-project list",
   ]);
 
   assert.match(routeSource, /export \{ default, generateMetadata \} from "\.\.\/default\/page"/);
-  assert.match(sidebarSource, /id: "projects",[\s\S]*?url: "\/dashboard\/projects"/);
-  assert.match(shellSource, /href="\/dashboard\/projects"/);
-  assert.match(rootSource, /permanentRedirect\("\/dashboard\/projects"\)/);
+  assert.match(sidebarSource, /id: "projects",[\s\S]*?url: "\/dashboard"/);
+  assert.match(shellSource, /href="\/dashboard"/);
+  // The role home sends accounts without one to the portfolio with a temporary redirect, never a cached 308.
+  assert.match(rootSource, /redirect\("\/dashboard\/projects"\)/);
+  assert.doesNotMatch(rootSource, /permanentRedirect/);
 });

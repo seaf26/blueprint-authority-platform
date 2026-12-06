@@ -56,7 +56,7 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link prefetch={false} href="/dashboard/projects">
+              <Link prefetch={false} href="/dashboard">
                 <BrandMark className="size-5!" />
                 <span className="text-base font-semibold">{APP_CONFIG.name}</span>
               </Link>
