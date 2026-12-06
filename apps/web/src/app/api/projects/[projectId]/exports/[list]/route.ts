@@ -7,10 +7,13 @@ import {
   activityApiPath,
   parseActivityLog,
 } from "@/app/(main)/dashboard/projects/[projectId]/activity/activity-log.mjs";
+import { approvedPaymentLedger } from "@/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/payment-ledger";
 import { csvDateTime, toCsv } from "@/app/(main)/dashboard/projects/[projectId]/design/design-exports.mjs";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { currencyDecimals } from "@/lib/i18n/money.mjs";
 import {
   permittedProjectDetails,
+  projectContracts,
   readCookie,
   requestHasTrustedOrigin,
   requestHasValidCsrf,
@@ -19,19 +22,20 @@ import {
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LISTS = ["activity-log"] as const;
+const LISTS = ["activity-log", "payment-ledger"] as const;
 type ProjectList = (typeof LISTS)[number];
 // The log is read 50 at a time; a log longer than 10,000 actions is refused rather than cut short silently.
 const MAX_ACTIVITY_PAGES = 200;
 
 type Rows = { header: string[]; rows: (string | number | null)[][] };
+type Failure = "unauthenticated" | "inaccessible" | "unavailable";
 
 const json = (status: string, httpStatus: number) =>
   NextResponse.json({ status }, { status: httpStatus, headers: { "Cache-Control": "private, no-store" } });
 
 /**
- * Owner decision 2026-12-06: a project-wide list downloaded as CSV holds exactly the rows the reader's own session can
- * read on screen, with the same filter. The download is recorded first; when it cannot be recorded, nothing is sent.
+ * Owner decision 2026-12-06: a project-wide list (the activity log) or a contract list (the payment ledger) downloaded
+ * as CSV holds exactly the rows the reader's own session can read on screen, with the same filter. The download is recorded first; when it cannot be recorded, nothing is sent.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ projectId: string; list: string }> }) {
   if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return json("invalid", 403);
@@ -39,33 +43,43 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   if (!handle) return json("unauthenticated", 401);
   const { projectId, list } = await params;
   if (!UUID.test(projectId) || !LISTS.includes(list as ProjectList)) return json("invalid", 404);
-  const requested = new URL(request.url).searchParams.get("phase");
+  const search = new URL(request.url).searchParams;
+  const requested = list === "activity-log" ? search.get("phase") : null;
   if (requested !== null && !ACTIVITY_PHASES.includes(requested as ActivityPhase)) return json("invalid", 404);
   const phase = requested as ActivityPhase | null;
+  // The payment ledger belongs to one contract of the project, named in the address.
+  const contractId = list === "payment-ledger" ? search.get("contract") : null;
+  if (list === "payment-ledger" && (contractId === null || !UUID.test(contractId))) return json("invalid", 404);
 
   const project = await permittedProjectDetails(handle, projectId);
   if (project.status === "unauthenticated") return json("unauthenticated", 401);
-  if (project.status !== "ready") return json("inaccessible", 404);
+  // Like the screens, the project's language and time zone are used when the reader can open the project; a contract
+  // party who reads only the contract (a contractor) gets their own language and UTC. The list read decides access.
+  const settings = project.status === "ready" ? project.project.settings : null;
   const locale =
-    project.project.settings.uiLocale ??
-    resolveDashboardLocale(readCookie(request.headers.get("cookie"), "ba_locale") ?? undefined);
-  const timeZone = project.project.settings.timezone ?? "UTC";
+    settings?.uiLocale ?? resolveDashboardLocale(readCookie(request.headers.get("cookie"), "ba_locale") ?? undefined);
+  const timeZone = settings?.timezone ?? "UTC";
 
-  const outcome = await activityRows(handle, projectId, phase, locale, timeZone);
+  const outcome = contractId
+    ? await ledgerRows(handle, projectId, contractId, locale, timeZone)
+    : await activityRows(handle, projectId, phase, locale, timeZone);
   if (typeof outcome === "string") {
     return json(outcome, { unauthenticated: 401, inaccessible: 404, unavailable: 502 }[outcome]);
   }
 
   const recorded = await onboardingSessionRequest(handle, "POST", `/api/v1/projects/${projectId}/exports`, {
-    list: "activity-log",
+    list,
     rowCount: outcome.rows.length,
     ...(phase ? { phase } : {}),
+    ...(contractId ? { contractId } : {}),
   });
   if (recorded.status === "unauthenticated") return json("unauthenticated", 401);
   if (recorded.status !== "ok") return json("not-recorded", 502);
 
   const date = csvDateTime(new Date().toISOString(), timeZone).slice(0, 10);
-  const name = `activity-log${phase ? `-${phase}` : ""}-${projectId.slice(0, 8)}-${date}.csv`;
+  const name = contractId
+    ? `payment-ledger-${contractId.slice(0, 8)}-${date}.csv`
+    : `activity-log${phase ? `-${phase}` : ""}-${projectId.slice(0, 8)}-${date}.csv`;
   return new NextResponse(toCsv(outcome.header, outcome.rows), {
     status: 200,
     headers: {
@@ -78,13 +92,58 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   });
 }
 
+/** Minor units as plain main-unit text for a spreadsheet: 14250050 EGP -> "142500.50". */
+function amount(minor: number | null, currency: string | null) {
+  if (minor === null || !Number.isSafeInteger(minor)) return null;
+  const decimals = currencyDecimals(currency);
+  const digits = String(Math.abs(minor)).padStart(decimals + 1, "0");
+  const whole = decimals === 0 ? digits : digits.slice(0, -decimals);
+  return `${minor < 0 ? "-" : ""}${whole}${decimals === 0 ? "" : `.${digits.slice(-decimals)}`}`;
+}
+
+/** The Owner-approved certificate ledger, exactly the rows the Payments page shows this reader. */
+async function ledgerRows(
+  handle: string,
+  projectId: string,
+  contractId: string,
+  locale: "en" | "ar",
+  timeZone: string,
+): Promise<Rows | Failure> {
+  const contracts = await projectContracts(handle, projectId);
+  if (contracts.status === "unauthenticated") return "unauthenticated";
+  if (contracts.status !== "ready" || !contracts.contracts.some((item) => item.id === contractId))
+    return "inaccessible";
+  const ledger = await approvedPaymentLedger(handle, contractId, timeZone);
+  if (ledger.status !== "ready") return ledger.status;
+  const copy = dashboardMessages[locale].workspace.paymentsOverview;
+  const yesNo = dashboardMessages[locale].designExports;
+  const c = copy.ledgerCsv;
+  return {
+    header: [c.ipc, c.approved, c.currency, c.amount, c.paid, c.balance, c.due, c.overdue, c.status],
+    rows: ledger.rows.map((row) => [
+      row.ipcId,
+      csvDateTime(row.issuedAt, timeZone),
+      row.currency,
+      amount(row.approvedMinor, row.currency),
+      amount(row.paidMinor, row.currency),
+      amount(row.balanceMinor, row.currency),
+      // A due date is a calendar day; keep it as written (2026-12-31), or the day in the project time zone.
+      row.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(row.dueDate)
+        ? row.dueDate
+        : csvDateTime(row.dueDate, timeZone).slice(0, 10) || null,
+      row.overdue ? yesNo.yes : yesNo.no,
+      copy.statuses[row.status],
+    ]),
+  };
+}
+
 async function activityRows(
   handle: string,
   projectId: string,
   phase: ActivityPhase | null,
   locale: "en" | "ar",
   timeZone: string,
-): Promise<Rows | "unauthenticated" | "inaccessible" | "unavailable"> {
+): Promise<Rows | Failure> {
   const copy = dashboardMessages[locale].activityLog;
   const columns = copy.csvColumns;
   const rows: Rows["rows"] = [];

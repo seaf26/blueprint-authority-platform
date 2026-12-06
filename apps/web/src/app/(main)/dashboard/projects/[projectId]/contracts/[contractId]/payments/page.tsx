@@ -102,7 +102,7 @@ export default async function Page({ params }: Props) {
         }
       />
       {overview ? (
-        <PaymentsOverview locale={locale} timeZone={timeZone} contractId={contractId} figures={overview.figures} terms={overview.terms} />
+        <PaymentsOverview locale={locale} timeZone={timeZone} projectId={projectId} contractId={contractId} figures={overview.figures} terms={overview.terms} />
       ) : null}
       <ProjectNotificationsPanel
         projectId={projectId}

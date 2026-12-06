@@ -8,6 +8,7 @@ import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-dat
 import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
 import { StatStrip } from "@/components/app/stat-strip";
 import type { PaymentFigures } from "./payment-figures.mjs";
+import { ExportCsvButton } from "../../../design/export-csv-button";
 
 /** Payment ledger state mapped onto the shared status vocabulary. */
 function ledgerStatus(status: string, overdue: boolean): StatusKey {
@@ -22,12 +23,14 @@ const STEPS = ["claim", "qs", "re", "owner", "paid"] as const;
 export function PaymentsOverview({
   locale,
   timeZone,
+  projectId,
   contractId,
   figures,
   terms,
 }: {
   locale: DashboardLocale;
   timeZone: string;
+  projectId: string;
   contractId: string;
   figures: PaymentFigures;
   terms: { currency: string | null; retentionBasisPoints: number; paymentPeriodDays: number | null } | null;
@@ -158,9 +161,18 @@ export function PaymentsOverview({
       ) : null}
 
       <Card>
-        <CardHeader>
-          <CardTitle>{copy.ledgerTitle}</CardTitle>
-          <CardDescription>{copy.ledgerDescription}</CardDescription>
+        <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1.5">
+            <CardTitle>{copy.ledgerTitle}</CardTitle>
+            <CardDescription>{copy.ledgerDescription}</CardDescription>
+          </div>
+          {/* Owner decision 2026-12-06: whoever sees this ledger may download it; the download is logged. */}
+          <ExportCsvButton
+            locale={locale}
+            projectId={projectId}
+            list="payment-ledger"
+            endpoint={`/api/projects/${encodeURIComponent(projectId)}/exports/payment-ledger?contract=${encodeURIComponent(contractId)}`}
+          />
         </CardHeader>
         <CardContent>
           {figures.rows.length === 0 ? (

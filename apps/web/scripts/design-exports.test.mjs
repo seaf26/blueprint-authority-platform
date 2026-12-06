@@ -210,3 +210,27 @@ test("the review-time report has its page, CSV and recorded print, reached from 
   const locale = await source("lib/i18n/dashboard-locale.ts");
   assert.equal(locale.match(/"design\.export\.review-times": /g)?.length, 2);
 });
+
+test("the payment ledger downloads the Payments page ledger for that contract, recorded first, in both languages", async () => {
+  const route = await source("app/api/projects/[projectId]/exports/[list]/route.ts");
+  assert.match(route, /const LISTS = \["activity-log", "payment-ledger"\] as const;/);
+  assert.match(route, /approvedPaymentLedger\(handle, contractId, timeZone\)/, "same reader as the Payments page");
+  assert.match(
+    route,
+    /contracts\.contracts\.some\(\(item\) => item\.id === contractId\)/,
+    "the contract must be on this project",
+  );
+  assert.match(route, /\.\.\.\(contractId \? \{ contractId \} : \{\}\)/, "the record names the contract");
+  const ledger = await source(
+    "app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/payment-ledger.ts",
+  );
+  assert.match(ledger, /paymentIpcStatusHistory\(handle, contractId\)/);
+  const overview = await source(
+    "app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/payments-overview.tsx",
+  );
+  assert.match(overview, /list="payment-ledger"/);
+  assert.match(overview, /exports\/payment-ledger\?contract=\$\{encodeURIComponent\(contractId\)\}/);
+  const locale = await source("lib/i18n/dashboard-locale.ts");
+  assert.equal(locale.match(/"payments\.export\.payment-ledger": /g)?.length, 2);
+  assert.equal(locale.match(/ {8}ledgerCsv: \{\n/g)?.length, 2);
+});

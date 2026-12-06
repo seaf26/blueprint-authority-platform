@@ -201,6 +201,55 @@ final class DesignApprovalLogAndExportTest extends TestCase
         self::assertNotContains('project.export.activity-log', $design->pluck('action')->all());
     }
 
+    public function test_a_payment_ledger_download_is_recorded_under_payments_for_contract_readers_only(): void
+    {
+        $contractId = '89000000-0000-0000-0000-000000000001';
+        Schema::disableForeignKeyConstraints();
+        DB::table('contracts')->insert([
+            'id' => $contractId, 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER, 'awarded_company_id' => self::CONSULTANT,
+            'tender_package_id' => (string) Str::uuid(), 'tender_business_version' => 1,
+            'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => (string) Str::uuid(), 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'terms_file_version_id' => (string) Str::uuid(), 'state' => 'Active', 'programme_status' => 'PendingApproval', 'site_activation' => 'Available',
+            'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Schema::enableForeignKeyConstraints();
+        ScopedAccessGrant::query()->create([
+            'id' => (string) Str::uuid(), 'customer_account_id' => $this->accounts['reviewer'], 'company_id' => self::OWNER,
+            'role_id' => 'execution-resident-engineer', 'permission_ids' => ['contract.read'], 'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null,
+            'scope_contract_id' => $contractId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $this->accounts['reviewer'], 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        $path = '/api/v1/projects/'.self::PROJECT.'/exports';
+
+        Passport::actingAs($this->users['engineer']);
+        $this->postJson($path, ['list' => 'payment-ledger', 'rowCount' => 1, 'contractId' => $contractId])->assertNotFound();
+
+        Passport::actingAs($this->users['reviewer']);
+        $this->postJson($path, ['list' => 'payment-ledger', 'rowCount' => 1, 'contractId' => (string) Str::uuid()])->assertNotFound();
+        foreach ([
+            ['list' => 'payment-ledger', 'rowCount' => 1],
+            ['list' => 'payment-ledger', 'rowCount' => 1, 'contractId' => 'nope'],
+            ['list' => 'payment-ledger', 'rowCount' => 1, 'contractId' => $contractId, 'phase' => 'payments'],
+            ['list' => 'activity-log', 'rowCount' => 1, 'contractId' => $contractId],
+        ] as $body) {
+            $this->postJson($path, $body)->assertUnprocessable();
+        }
+        self::assertSame(0, DB::table('project_export_audits')->count());
+
+        $this->postJson($path, ['list' => 'payment-ledger', 'rowCount' => 2, 'contractId' => $contractId])->assertCreated();
+        $audit = DB::table('project_export_audits')->sole();
+        self::assertSame('payments', $audit->phase);
+        self::assertSame('payments.export.payment-ledger', $audit->action);
+        self::assertSame($contractId, $audit->contract_id);
+
+        $payments = $this->getJson('/api/v1/projects/'.self::PROJECT.'/activity?phase=payments')->assertOk();
+        $payments->assertJsonPath('data.items.0.action', 'payments.export.payment-ledger')
+            ->assertJsonPath('data.items.0.phase', 'payments')
+            ->assertJsonPath('data.items.0.contractId', $contractId);
+    }
+
     /** @param list<string>|null $disciplines */
     private function grant(string $key, ?array $disciplines): void
     {

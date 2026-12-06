@@ -84,7 +84,9 @@ test("the Payments page shows the Owner overview from real records only", async 
   for (const marker of ["<StatStrip", "copy.rules.map", "figures.waiting", "figures.rows.map", "href={`#ipc-payment-"]) {
     assert.ok(overview.includes(marker), `${marker} is rendered`);
   }
-  assert.doesNotMatch(overview, /MT103|SWIFT|Paymob|Dispute Ledger|Audit Bundle|Export|ZIP/);
+  // The only export is the real, logged ledger CSV (owner decision 2026-12-06); no other Stitch sample control.
+  assert.doesNotMatch(overview.replaceAll("ExportCsvButton", ""), /MT103|SWIFT|Paymob|Dispute Ledger|Audit Bundle|Export|ZIP/);
+  assert.equal(overview.match(/<ExportCsvButton/g)?.length, 1);
   assert.match(history, /id=\{`ipc-payment-\$\{item\.ipcVersionRef\.recordId\}`\}/);
   assert.match(locales, /title: "Paid means verified"/);
   assert.match(locales, /title: "المدفوع يعني الموثَّق"/);

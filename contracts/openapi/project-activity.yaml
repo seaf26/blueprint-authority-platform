@@ -40,12 +40,13 @@ paths:
   /api/v1/projects/{projectId}/exports:
     post:
       operationId: recordProjectExport
-      summary: Record that the caller downloaded a project-wide list.
+      summary: Record that the caller downloaded a project-wide or contract list.
       description: >-
         Owner decision 2026-12-06: anyone who can see a list may download exactly those rows, and each download is recorded
-        and shown in the project activity log. The caller must be able to read the named list now (for the activity log,
-        by the rule of getProjectActivityLog). Only the list, row count and phase filter are kept. Callers who cannot read
-        the list get 404 and nothing is recorded.
+        and shown in the project activity log (activity-log under the project phase, payment-ledger under payments). The
+        caller must be able to read the named list now: the activity log by the rule of getProjectActivityLog, the payment
+        ledger by the rule of the contract's payment-ipc-status-history read. Only the list, contract, row count and phase
+        filter are kept. Callers who cannot read the list get 404 and nothing is recorded.
       security: [ { BearerAuth: [] } ]
       parameters:
         - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -58,11 +59,15 @@ paths:
               additionalProperties: false
               required: [list, rowCount]
               properties:
-                list: { type: string, enum: [activity-log] }
+                list: { type: string, enum: [activity-log, payment-ledger] }
                 rowCount: { type: integer, minimum: 0, maximum: 100000 }
+                contractId:
+                  type: string
+                  format: uuid
+                  description: Required for payment-ledger (a contract of this project) and not accepted for activity-log.
                 phase:
                   type: string
-                  description: The activity-log phase filter the downloaded rows were read with, if any.
+                  description: The activity-log phase filter the downloaded rows were read with, if any (activity-log only).
                   enum: [project, design, tender, contract, site, payments]
       responses:
         '201':

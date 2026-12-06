@@ -23,15 +23,18 @@ final class RecordProjectExportController extends Controller
         $list = $input['list'] ?? null;
         $rowCount = $input['rowCount'] ?? null;
         $phase = $input['phase'] ?? null;
+        $contractId = $input['contractId'] ?? null;
+        $forContract = is_string($list) && in_array($list, RecordProjectExport::CONTRACT_LISTS, true);
         if (! $request->isJson()
-            || array_diff(array_keys($input), ['list', 'rowCount', 'phase']) !== []
+            || array_diff(array_keys($input), ['list', 'rowCount', 'phase', 'contractId']) !== []
             || ! is_string($list) || ! array_key_exists($list, RecordProjectExport::LISTS)
             || ! is_int($rowCount) || $rowCount < 0 || $rowCount > RecordProjectExport::MAX_ROWS
-            || ($phase !== null && (! is_string($phase) || ! in_array($phase, ProjectActivityLog::PHASES, true)))) {
+            || ($phase !== null && ($list !== 'activity-log' || ! is_string($phase) || ! in_array($phase, ProjectActivityLog::PHASES, true)))
+            || ($forContract ? ! is_string($contractId) || ! Str::isUuid($contractId) : $contractId !== null)) {
             return response()->json(['error' => ['code' => 'VALIDATION_FAILED', 'message' => 'The export record is invalid.', 'retryable' => false]], 422);
         }
 
-        $result = $exports->record($user, strtolower($projectId), $list, $rowCount, $phase === null ? [] : ['phase' => $phase]);
+        $result = $exports->record($user, strtolower($projectId), $list, $forContract ? strtolower((string) $contractId) : null, $rowCount, $phase === null ? [] : ['phase' => $phase]);
         if ($result['status'] !== 'recorded') {
             return response()->json(['error' => ['code' => 'NOT_FOUND', 'message' => 'This list is unavailable.', 'retryable' => false]], 404);
         }

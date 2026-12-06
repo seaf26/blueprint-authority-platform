@@ -3,7 +3,9 @@
 namespace App\Modules\Projects\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Payments\Services\ListIpcPaymentStatusHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,24 +20,29 @@ use Illuminate\Support\Str;
 final readonly class RecordProjectExport
 {
     /** List => the activity-log phase its download is shown under. */
-    public const LISTS = ['activity-log' => 'project'];
+    public const LISTS = ['activity-log' => 'project', 'payment-ledger' => 'payments'];
+
+    /** Lists that belong to one contract of the project. */
+    public const CONTRACT_LISTS = ['payment-ledger'];
 
     public const MAX_ROWS = 100000;
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ProjectActivityLog $activityLog,
+        private SiteContractSourceReader $contracts,
+        private ListIpcPaymentStatusHistory $paymentHistory,
     ) {}
 
     /**
      * @param  array<string,string>  $filter
      * @return array{status:'recorded',exportId:string,recordedAt:string}|array{status:'not-found'}
      */
-    public function record(User $user, string $projectId, string $list, int $rowCount, array $filter): array
+    public function record(User $user, string $projectId, string $list, ?string $contractId, int $rowCount, array $filter): array
     {
         $account = $this->authority->customerAccountFor($user);
         $phase = self::LISTS[$list] ?? null;
-        if ($account === null || $phase === null || ! $this->canSee($user, $projectId, $list)) {
+        if ($account === null || $phase === null || ! $this->canSee($user, $projectId, $list, $contractId)) {
             return ['status' => 'not-found'];
         }
 
@@ -48,7 +55,7 @@ final readonly class RecordProjectExport
             'actor_customer_account_id' => $account->id,
             'company_id' => $account->company_id,
             'project_id' => $projectId,
-            'contract_id' => null,
+            'contract_id' => $contractId,
             'record_id' => $exportId,
             'metadata' => json_encode(['list' => $list, 'format' => 'csv', 'row_count' => $rowCount, 'filter' => (object) $filter], JSON_THROW_ON_ERROR),
             'occurred_at' => $at,
@@ -58,10 +65,19 @@ final readonly class RecordProjectExport
         return ['status' => 'recorded', 'exportId' => $exportId, 'recordedAt' => $at->toISOString()];
     }
 
-    private function canSee(User $user, string $projectId, string $list): bool
+    private function canSee(User $user, string $projectId, string $list, ?string $contractId): bool
     {
+        if (in_array($list, self::CONTRACT_LISTS, true)) {
+            $contract = $contractId === null ? null : $this->contracts->contractForSite($contractId);
+            if ($contract === null || $contract->projectId !== $projectId) {
+                return false;
+            }
+        }
+
         return match ($list) {
             'activity-log' => $this->activityLog->viewerSide($user, $projectId) !== null,
+            // The ledger on the Payments page is built from the approved-certificate history; same reader, same rule.
+            'payment-ledger' => $this->paymentHistory->execute($user, (string) $contractId)['status'] === 'ready',
             default => false,
         };
     }
