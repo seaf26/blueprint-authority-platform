@@ -7,7 +7,9 @@ import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
 import { currentCustomer, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 
+import { loadConsultantGroups } from "./_home/load-consultant";
 import { loadContractorGroups } from "./_home/load-contractor";
+import { loadOwnerGroups } from "./_home/load-owner";
 import { RoleHome } from "./_home/role-home";
 import { homeKindFor } from "./role-home.mjs";
 
@@ -27,11 +29,18 @@ export default async function Page() {
   if (account.status === "unauthenticated") redirect("/auth/v2/login");
   if (account.status !== "ready") redirect("/dashboard/projects");
   const kind = homeKindFor(account.customer.companyTypes);
-  if (kind !== "contractor") redirect("/dashboard/projects");
+  if (kind === "portfolio") redirect("/dashboard/projects");
 
-  const [groups, projects] = await Promise.all([loadContractorGroups(handle, locale, Date.now()), permittedProjects(handle)]);
+  const projects = await permittedProjects(handle);
   if (projects.status === "unauthenticated") redirect("/auth/v2/login");
   const list = projects.status === "ready" ? projects.projects.map(({ id, label }) => ({ id, label })) : [];
+  const now = Date.now();
+  const groups =
+    kind === "contractor"
+      ? await loadContractorGroups(handle, locale, now)
+      : kind === "consultant"
+        ? await loadConsultantGroups(handle, locale, now, list)
+        : await loadOwnerGroups(handle, locale, now, list);
 
   return (
     <RoleHome

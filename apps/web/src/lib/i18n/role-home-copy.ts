@@ -35,6 +35,9 @@ const en = {
     evaluations: { title: "Tender evaluations", context: "Qualification due {date}" },
     technicalReviews: { title: "Technical reviews", context: "Qualification due {date}" },
     openings: { title: "Tender openings", context: "Opening {date}" },
+    reviews: { title: "Transmittals to review", item: "Issue {number}", context: "{project} · received {date}", due: "{project} · review due {date}" },
+    receipts: { title: "Transmittals to receive", item: "Issue {number}", context: "{project} · sent {date}" },
+    ceo: { title: "Drawings awaiting your decision", item: "{number} · {title}", context: "{project} · revision {revision}" },
   },
 };
 
@@ -72,6 +75,9 @@ const ar: DashboardLocaleCopy<typeof en> = {
     evaluations: { title: "تقييم المناقصات", context: "موعد التأهيل {date}" },
     technicalReviews: { title: "المراجعات الفنية", context: "موعد التأهيل {date}" },
     openings: { title: "فتح المناقصات", context: "الفتح {date}" },
+    reviews: { title: "إرساليات تنتظر المراجعة", item: "الإصدار {number}", context: "{project} · وردت {date}", due: "{project} · موعد المراجعة {date}" },
+    receipts: { title: "إرساليات تنتظر الاستلام", item: "الإصدار {number}", context: "{project} · أُرسلت {date}" },
+    ceo: { title: "رسومات تنتظر قرارك", item: "{number} · {title}", context: "{project} · المراجعة {revision}" },
   },
 };
 
