@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { Badge } from "@/components/ui/badge";
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -96,21 +98,18 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   }
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground text-sm">{copy.intro}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <PageFrame locale={locale}>
+      <PageHeader
+        locale={locale}
+        title={copy.title}
+        description={copy.intro}
+        breadcrumb={[{ label: copy.myTenders, href: "/dashboard/tenders" }, { label: copy.title }]}
+        actions={
           <Button asChild variant="outline">
             <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/status`}>{copy.statusOverview}</Link>
           </Button>
-          <Button asChild variant="outline">
-            <Link href="/dashboard/tenders">{copy.myTenders}</Link>
-          </Button>
-        </div>
-      </div>
+        }
+      />
       {result.status === "ready" ? (
         <ProjectNotificationsPanel
           projectId={result.package.projectId}
@@ -281,6 +280,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           </CardHeader>
         </Card>
       )}
-    </div>
+    </PageFrame>
   );
 }

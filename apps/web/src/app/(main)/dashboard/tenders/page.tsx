@@ -12,7 +12,8 @@ import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i1
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { myTenderRegistrations, permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 
-import { WorkspaceHeader } from "../_components/workspace-header";
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies();
@@ -109,19 +110,19 @@ export default async function Page() {
   }
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <WorkspaceHeader
+    <PageFrame locale={locale}>
+      <PageHeader
         locale={locale}
         title={dashboardMessages[locale].nav.myTenders}
         description={copy.myRegistrationsIntro}
-        action={
-          <Button asChild variant="outline">
+        actions={
+          <Button asChild>
             <Link href="/dashboard/tenders/browse">{copy.title}</Link>
           </Button>
         }
       />
 
       {tenderContent}
-    </div>
+    </PageFrame>
   );
 }

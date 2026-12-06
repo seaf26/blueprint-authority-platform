@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -89,14 +91,9 @@ export default async function Page() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{copy.queueHeading}</h1>
-        <p className="text-muted-foreground text-sm">
-          {copy.queueIntro}
-        </p>
-      </div>
+    <PageFrame locale={locale}>
+      <PageHeader locale={locale} title={copy.queueHeading} description={copy.queueIntro} />
       {reviewList}
-    </div>
+    </PageFrame>
   );
 }

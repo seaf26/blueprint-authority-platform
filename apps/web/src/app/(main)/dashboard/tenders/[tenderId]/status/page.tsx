@@ -4,6 +4,8 @@ import Link from "next/link";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -107,7 +109,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const backHref = isOwner ? "/dashboard/tenders/openings" : "/dashboard/tenders";
   const backLabel = isOwner ? copy.backOwner : copy.backContractor;
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className={isOwner ? "mx-auto flex w-full max-w-6xl flex-col gap-6" : "mx-auto flex w-full max-w-5xl flex-col gap-6"}>
+    <PageFrame locale={locale}>
       {workspace.audience === "owner" ? (
         <OwnerTenderHub
           locale={locale}
@@ -121,28 +123,29 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           now={Date.now()}
         />
       ) : (
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-balance font-semibold text-2xl tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {workspace.audience === "contractor" &&
-          workspace.stage === "published" &&
-          workspace.registration === "registered" &&
-          workspace.qualification === "Pass" ? (
-            <Button asChild>
-              <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/documents`}>{copy.openBidWorkspace}</Link>
-            </Button>
-          ) : null}
-          {workspace.audience === "contractor" && workspace.registration === "registered" ? (
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/letter-of-award`}>{onboardingMessages[locale].tenderAward.letter.link}</Link>
-            </Button>
-          ) : null}
-          <Button asChild variant="outline"><Link href={backHref}>{backLabel}</Link></Button>
-        </div>
-      </header>
+      <PageHeader
+        locale={locale}
+        title={copy.title}
+        description={copy.description}
+        actions={
+          <>
+            {workspace.audience === "contractor" &&
+            workspace.stage === "published" &&
+            workspace.registration === "registered" &&
+            workspace.qualification === "Pass" ? (
+              <Button asChild>
+                <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/documents`}>{copy.openBidWorkspace}</Link>
+              </Button>
+            ) : null}
+            {workspace.audience === "contractor" && workspace.registration === "registered" ? (
+              <Button asChild variant="outline">
+                <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/letter-of-award`}>{onboardingMessages[locale].tenderAward.letter.link}</Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline"><Link href={backHref}>{backLabel}</Link></Button>
+          </>
+        }
+      />
       )}
       {workspace.audience === "owner" ? (
         <>
@@ -220,6 +223,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         </>
       )}
       <p className="text-muted-foreground text-xs">{copy.tenderId}: <bdi dir="ltr">{workspace.packageId}</bdi></p>
-    </div>
+    </PageFrame>
   );
 }
