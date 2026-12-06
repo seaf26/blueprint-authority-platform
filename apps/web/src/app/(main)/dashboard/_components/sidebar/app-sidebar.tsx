@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { useShallow } from "zustand/react/shallow";
 
@@ -47,7 +47,7 @@ export function AppSidebar({
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
-  const context = navWorkContextFromPath(usePathname());
+  const context = navWorkContextFromPath(usePathname(), useSearchParams());
   const items = sidebarItemsFor(locale, companyTypes, accessGrants, context);
 
   return (

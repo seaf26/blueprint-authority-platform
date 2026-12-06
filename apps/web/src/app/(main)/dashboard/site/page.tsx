@@ -4,9 +4,11 @@ import type { Metadata } from "next";
 
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectDateInputValue } from "@/lib/i18n/project-date";
-import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
+import { permittedProjectDetails, projectSiteQualityDashboard, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { DailyProgressReportForm } from "./daily-progress-report-form";
+import { InspectionsOverview } from "./inspections-overview";
+import { overviewPeriod, type QualityReport } from "./inspection-figures.mjs";
 import { SiteCommandCenter } from "./site-command-center";
 import { SiteContractorDrawingForm } from "./site-contractor-drawing-form";
 import { SiteContractorDrawingEscalations } from "./site-contractor-drawing-escalations";
@@ -28,7 +30,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: dashboardMessages[locale].sitePageMetadata.workspaceTitle };
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ projectId?: string | string[]; section?: string | string[] }> }) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string | string[]; contractId?: string | string[]; section?: string | string[] }>;
+}) {
   const cookieStore = await cookies();
   let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   let timeZone = "UTC";
@@ -36,17 +44,35 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const projectIdValue = params.projectId;
   const openReview = params.section === "review";
   const projectId = typeof projectIdValue === "string" ? projectIdValue : null;
+  const contractId = typeof params.contractId === "string" && UUID.test(params.contractId) ? params.contractId : null;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
-  if (handle && projectId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) {
+  // The Owner overview (Stitch W-05) appears only when the project's Site quality report is readable to this account.
+  let overview: { report: QualityReport; period: { from: string; to: string } } | null = null;
+  if (handle && projectId && UUID.test(projectId)) {
     const project = await permittedProjectDetails(handle, projectId);
     if (project.status === "ready") {
       locale = project.project.settings.uiLocale ?? locale;
       timeZone = project.project.settings.timezone ?? "UTC";
     }
+    if (contractId && project.status === "ready") {
+      const period = overviewPeriod(projectDateInputValue(timeZone));
+      const quality = await projectSiteQualityDashboard(handle, projectId, period.from, period.to);
+      if (quality.status === "ready") overview = { report: quality.data as unknown as QualityReport, period };
+    }
   }
   const groups = dashboardMessages[locale].siteWorkspaceGroups;
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+      {overview && projectId && contractId ? (
+        <InspectionsOverview
+          locale={locale}
+          timeZone={timeZone}
+          projectId={projectId}
+          contractId={contractId}
+          report={overview.report}
+          period={overview.period}
+        />
+      ) : null}
       <SiteCommandCenter locale={locale} timeZone={timeZone} />
       <details className="group border-b py-3">
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">

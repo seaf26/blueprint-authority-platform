@@ -77,11 +77,26 @@ const UUID = "[0-9a-fA-F-]{36}";
 const PROJECT_PATH = new RegExp(`^/dashboard/projects/(${UUID})(?:/|$)`);
 const CONTRACT_PATH = new RegExp(`^/dashboard/projects/(${UUID})/contracts/(${UUID})(?:/|$)`);
 
-export function navWorkContextFromPath(pathname: string): NavWorkContext {
+const SITE_PATH = /^\/dashboard\/site(?:\/|$)/;
+const UUID_VALUE = new RegExp(`^${UUID}$`);
+
+/** Site pages carry the project and contract in the query (`?projectId=…&contractId=…`) rather than the path. */
+export function navWorkContextFromPath(
+  pathname: string,
+  search?: { get(name: string): string | null } | null,
+): NavWorkContext {
   const contract = CONTRACT_PATH.exec(pathname);
   if (contract) return { projectId: contract[1], contractId: contract[2] };
   const project = PROJECT_PATH.exec(pathname);
-  return project ? { projectId: project[1] } : {};
+  if (project) return { projectId: project[1] };
+  if (search && SITE_PATH.test(pathname)) {
+    const projectId = search.get("projectId");
+    const contractId = search.get("contractId");
+    if (projectId && UUID_VALUE.test(projectId)) {
+      return contractId && UUID_VALUE.test(contractId) ? { projectId, contractId } : { projectId };
+    }
+  }
+  return {};
 }
 
 // Workflow entries without a project open point at the Overview and are shown disabled.

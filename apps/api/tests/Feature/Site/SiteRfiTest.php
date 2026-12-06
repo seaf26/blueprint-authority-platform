@@ -186,6 +186,11 @@ final class SiteRfiTest extends TestCase
             'execution_appointment_id' => '82000000-0000-0000-0000-000000000001', 'reason' => 'Superseded handover inspection',
             'inspection_photo_evidence_refs' => '[]', 'inspected_at' => now(), 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        // With no open NCR yet, the severity map must still be a JSON object: the web reader rejects `[]`.
+        Passport::actingAs($ownerUser);
+        $today = Carbon::now('Africa/Cairo')->toDateString();
+        $emptyReport = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/site/quality-dashboard?from='.$today.'&to='.$today)->assertOk();
+        self::assertStringContainsString('"openNcrsBySeverity":{}', (string) $emptyReport->getContent());
         DB::table('site_ncrs')->insert([
             'id' => $staleHandoverNcrId, 'grade_d_decision_id' => $staleHandoverDecisionId, 'inspection_request_id' => $staleHandoverInspectionId,
             'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'contract_work_item_id' => $workItemId,

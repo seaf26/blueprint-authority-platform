@@ -36,7 +36,7 @@ test("sidebar and command search share company-type and current role-permission 
   assert.match(items, /"tender-technical-reviews"[\s\S]*?roleId: "design-project-director", permissionId: "tender\.evaluation\.score"/);
   assert.match(items, /"tender-openings"[\s\S]*?roleId: "owner-tender-committee-chair", permissionId: "tender\.opening\.attend"/);
   assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes, accessGrants, context\)/);
-  assert.match(sidebar, /navWorkContextFromPath\(usePathname\(\)\)/);
+  assert.match(sidebar, /navWorkContextFromPath\(usePathname\(\), useSearchParams\(\)\)/);
   assert.match(search, /sidebarItemsFor\(locale, companyTypes, accessGrants\)/);
   assert.match(layout, /companyTypes=\{account\.customer\.companyTypes\}/);
   assert.match(layout, /currentAccessGrants\(sessionHandle\)/);

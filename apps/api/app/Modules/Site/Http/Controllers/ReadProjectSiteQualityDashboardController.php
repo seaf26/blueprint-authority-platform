@@ -34,8 +34,12 @@ final class ReadProjectSiteQualityDashboardController extends Controller
             return $this->notFound();
         }
 
+        // The severity map is a JSON object even when it is empty; PHP would otherwise send `[]`.
+        $report = $result['report'];
+        $report['openNcrsBySeverity'] = (object) $report['openNcrsBySeverity'];
+
         return response()->json([
-            'data' => $result['report'],
+            'data' => $report,
             'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toISOString()],
         ], 200, ['Cache-Control' => 'private, no-store']);
     }
