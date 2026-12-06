@@ -28,8 +28,7 @@ test("account settings exposes localized account data, preferences, password cha
   assert.match(page, /customer\.label/);
   assert.match(page, /customer\.companyId/);
   assert.match(page, /dir="ltr"/);
-  assert.match(page, /lang=\{locale\}/);
-  assert.match(page, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(page, /<PageFrame locale={locale}>/);
   assert.match(page, /<LocaleSwitcher locale=\{locale\} \/>/);
   assert.match(page, /<LayoutControls locale=\{locale\} showLabel \/>/);
   assert.match(page, /<LogoutButton/);

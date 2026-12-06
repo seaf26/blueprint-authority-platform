@@ -33,7 +33,7 @@ test("period progress counts whole days from the recorded dates only", () => {
 
 test("the subscription page follows Stitch W-07 with real records and no payment gateway", async () => {
   const source = await readFile(page, "utf8");
-  for (const marker of ["<WorkspaceHeader", "copy.separateBody", "<StatCards", 'role="progressbar"', "copy.rules.map", "copy.stops.map", "copy.keeps.map", "copy.graceNote"]) {
+  for (const marker of ["<PageHeader", "copy.separateBody", "<StatCards", 'role="progressbar"', "copy.rules.map", "copy.stops.map", "copy.keeps.map", "copy.graceNote"]) {
     assert.ok(source.includes(marker), `${marker} is rendered`);
   }
   assert.match(source, /subscriptionPeriodProgress\(\{ startsAt: period\.startsAt, endsAt: period\.endsAt, now: Date\.now\(\) \}\)/);

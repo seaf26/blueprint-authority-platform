@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
@@ -30,18 +32,15 @@ export default async function AccessAdministrationPage() {
 
   if (result.status === "unavailable" || !result.customer.companyTypes.some((type) => ["Owner", "Consultant", "Contractor"].includes(type))) {
     return (
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-        <header className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground text-sm">{copy.description}</p>
-        </header>
+      <PageFrame locale={locale}>
+      <PageHeader locale={locale} title={copy.title} description={copy.description} />
         <Card>
           <CardHeader>
             <CardTitle>{result.status === "unavailable" ? copy.unavailableTitle : copy.deniedTitle}</CardTitle>
             <CardDescription>{result.status === "unavailable" ? copy.unavailableDescription : copy.deniedDescription}</CardDescription>
           </CardHeader>
         </Card>
-      </main>
+      </PageFrame>
     );
   }
 
@@ -57,11 +56,8 @@ export default async function AccessAdministrationPage() {
   const simple = onboardingMessages[locale].giveRole;
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{simple.title}</h1>
-        <p className="max-w-3xl text-muted-foreground text-sm">{roleOptions === "denied" ? simple.adminOnlyDescription : simple.description}</p>
-      </header>
+    <PageFrame locale={locale}>
+      <PageHeader locale={locale} title={simple.title} description={roleOptions === "denied" ? simple.adminOnlyDescription : simple.description} />
       <AccessAdministrationWorkspace
         roleOptions={roleOptions}
         locale={locale}
@@ -69,6 +65,6 @@ export default async function AccessAdministrationPage() {
         initialGrantCursor={managedGrants.status === "ready" ? managedGrants.nextCursor : null}
         grantListUnavailable={managedGrants.status !== "ready"}
       />
-    </main>
+    </PageFrame>
   );
 }

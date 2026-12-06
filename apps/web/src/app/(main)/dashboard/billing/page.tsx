@@ -12,7 +12,8 @@ import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { companySubscription, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { StatCards } from "../_components/stat-cards";
-import { WorkspaceHeader } from "../_components/workspace-header";
+import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { subscriptionPeriodProgress } from "./subscription-period.mjs";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -133,8 +134,8 @@ export default async function Page() {
   const progress = period ? subscriptionPeriodProgress({ startsAt: period.startsAt, endsAt: period.endsAt, now: Date.now() }) : null;
 
   return (
-    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <WorkspaceHeader locale={locale} eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+    <PageFrame locale={locale}>
+      <PageHeader locale={locale} breadcrumb={[{ label: copy.eyebrow }]} title={copy.title} description={copy.description} />
 
       <p className="rounded-md border px-4 py-3 text-sm leading-6">
         <span className="font-medium">{copy.separateTitle}</span> {copy.separateBody}
@@ -351,6 +352,6 @@ export default async function Page() {
       ) : null}
 
       <p className="text-muted-foreground text-xs">{copy.readOnly}</p>
-    </div>
+    </PageFrame>
   );
 }

@@ -47,7 +47,7 @@ test("Company Billing page follows locale, preserves the existing read-only API 
   const source = await readFile(page, "utf8");
 
   assert.match(source, /resolveDashboardLocale\(cookieStore\.get\("ba_locale"\)\?\.value\)/);
-  assert.match(source, /<div lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(source, /<PageFrame locale={locale}>/);
   assert.match(source, /new Intl\.DateTimeFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
   assert.match(source, /timeZone: "UTC"/);
   assert.match(source, /year: "numeric"/);
