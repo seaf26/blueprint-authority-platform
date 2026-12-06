@@ -548,8 +548,18 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/transmittals",
+      "name": "design.transmittals.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/projects/{projectId}/design/transmittals/receipt-inbox",
       "name": "design.transmittals.receipt-inbox"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/transmittals/{transmittalId}",
+      "name": "design.transmittals.show"
     },
     {
       "method": "GET",

@@ -129,6 +129,9 @@ export default async function Page({ params, searchParams }: PageProps) {
             <Button asChild variant="outline">
               <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>{overview.openComments}</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/transmittals`}>{overview.openTransmittals}</Link>
+            </Button>
             <Button asChild>
               <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>{overview.openReview}</Link>
             </Button>

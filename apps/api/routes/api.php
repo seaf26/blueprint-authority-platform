@@ -48,6 +48,7 @@ use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterControlle
 use App\Modules\Design\Http\Controllers\DesignSiteNoteController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReceiptInboxController;
+use App\Modules\Design\Http\Controllers\DesignTransmittalRegisterController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReviewQueueController;
 use App\Modules\Design\Http\Controllers\DisputeDesignCommentController;
 use App\Modules\Design\Http\Controllers\DownloadAssignedDesignTransmittalFileController;
@@ -1092,6 +1093,14 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/transmittals/receipt-inbox', DesignTransmittalReceiptInboxController::class)
             ->whereUuid('projectId')
             ->name('design.transmittals.receipt-inbox');
+        // Stitch S05 / S06: read-only register; the receipt inbox above stays a separate, narrower route.
+        Route::get('projects/{projectId}/design/transmittals', [DesignTransmittalRegisterController::class, 'index'])
+            ->whereUuid('projectId')
+            ->name('design.transmittals.index');
+        Route::get('projects/{projectId}/design/transmittals/{transmittalId}', [DesignTransmittalRegisterController::class, 'show'])
+            ->whereUuid('projectId')
+            ->whereUuid('transmittalId')
+            ->name('design.transmittals.show');
         Route::get('projects/{projectId}/design/reviewers', ListEligibleDesignReviewersController::class)
             ->whereUuid('projectId')
             ->name('design.reviewers.index');

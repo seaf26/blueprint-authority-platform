@@ -3632,6 +3632,100 @@ final class DesignTransmittalTest extends TestCase
         $this->assertDatabaseCount('design_comment_history', 0);
     }
 
+    public function test_transmittal_register_shows_drafts_only_to_the_consultant_company(): void
+    {
+        Passport::actingAs($this->documentController);
+        $transmittalId = $this->createDraft()->json('data.id');
+        $register = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals';
+
+        $this->getJson($register)
+            ->assertOk()
+            ->assertJsonPath('data.viewerSide', 'consultant')
+            ->assertJsonPath('data.items.0.transmittalId', $transmittalId)
+            ->assertJsonPath('data.items.0.stage', 'draft')
+            ->assertJsonPath('data.items.0.issueNumber', null)
+            ->assertJsonPath('data.items.0.drawingCount', 1)
+            ->assertJsonPath('data.items.0.disciplines', ['architectural'])
+            ->assertJsonPath('data.items.0.consultantLabel', 'Synthetic Design Consultant')
+            ->assertJsonPath('data.truncated', false);
+
+        Passport::actingAs($this->ownerDocumentController);
+        $this->getJson($register)->assertOk()->assertJsonPath('data.viewerSide', 'owner')->assertJsonCount(0, 'data.items');
+        $this->getJson($register.'/'.$transmittalId)->assertNotFound();
+    }
+
+    public function test_transmittal_register_and_record_follow_receipt_and_hide_owner_reviewers_from_the_consultant(): void
+    {
+        Passport::actingAs($this->documentController);
+        $transmittalId = $this->createIssuedTransmittal();
+        $register = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals';
+
+        Passport::actingAs($this->ownerDocumentController);
+        $this->getJson($register)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.transmittalId', $transmittalId)
+            ->assertJsonPath('data.items.0.issueNumber', 'BA-TR-0001')
+            ->assertJsonPath('data.items.0.stage', 'awaiting-receipt')
+            ->assertJsonPath('data.items.0.receivedAt', null);
+        $this->postJson($register.'/'.$transmittalId.'/commands/receive', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000170',
+            'commandType' => 'design.transmittal.receive',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 3,
+            'fileVersionIds' => [],
+            'reviewerCustomerAccountIds' => [self::OWNER_REVIEWER_ACCOUNT_ID],
+        ])->assertCreated();
+
+        $owner = $this->getJson($register.'/'.strtoupper($transmittalId))
+            ->assertOk()
+            ->assertJsonPath('data.transmittal.stage', 'under-review')
+            ->assertJsonPath('data.transmittal.recipientLabel', 'Synthetic Owner Company')
+            ->assertJsonPath('data.transmittal.createdByLabel', 'Synthetic Consultant Document Controller')
+            ->assertJsonPath('data.transmittal.issuedByLabel', 'Synthetic Consultant Document Controller')
+            ->assertJsonPath('data.transmittal.receivedByLabel', 'Synthetic Owner Document Controller')
+            ->assertJsonPath('data.transmittal.hasCoverLetter', true)
+            ->assertJsonPath('data.transmittal.documents.0.drawingNumber', 'ARC-101')
+            ->assertJsonPath('data.transmittal.documents.0.title', 'North Elevation')
+            ->assertJsonPath('data.transmittal.documents.0.revisionCode', 'A')
+            ->assertJsonPath('data.transmittal.reviewers.0.label', 'Synthetic Owner Technical Reviewer')
+            ->assertJsonMissingPath('data.transmittal.documents.0.fileVersionId')
+            ->assertJsonMissingPath('data.transmittal.coverLetterFileVersionId');
+        self::assertNotNull($owner->json('data.transmittal.receivedAt'));
+
+        Passport::actingAs($this->ownerReviewer);
+        $this->getJson($register)->assertOk()->assertJsonCount(1, 'data.items');
+
+        Passport::actingAs($this->documentController);
+        $this->getJson($register.'/'.$transmittalId)
+            ->assertOk()
+            ->assertJsonPath('data.viewerSide', 'consultant')
+            ->assertJsonPath('data.transmittal.stage', 'under-review')
+            ->assertJsonPath('data.transmittal.reviewers', []);
+    }
+
+    public function test_transmittal_register_hides_packages_outside_the_viewers_disciplines_and_from_outsiders(): void
+    {
+        Passport::actingAs($this->documentController);
+        $transmittalId = $this->createIssuedTransmittal();
+        $register = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals';
+
+        $structuralId = '65000000-0000-0000-0000-000000000170';
+        $structural = $this->createMappedAccount($structuralId, self::OWNER_COMPANY_ID, 'Structural Reviewer');
+        $this->createProjectGrant('95000000-0000-0000-0000-000000000170', $structuralId, self::OWNER_COMPANY_ID, 'owner-technical-reviewer', ['design.workspace.read']);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000170')->update([
+            'context' => ['phase' => 'Design', 'designDisciplines' => ['structural']],
+            'restrictions' => ['recordStates' => ['ALL_RECORD_STATES']],
+        ]);
+        Passport::actingAs($structural);
+        $this->getJson($register)->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson($register.'/'.$transmittalId)->assertNotFound();
+
+        $outsider = $this->createMappedAccount('65000000-0000-0000-0000-000000000171', self::CONSULTANT_COMPANY_ID, 'No Grant');
+        Passport::actingAs($outsider);
+        $this->getJson($register)->assertNotFound();
+        $this->getJson($register.'/'.$transmittalId)->assertNotFound();
+    }
+
     private function changeActorCompanyWhenRevisionIsLocked(string $accountId, string $grantId, bool &$changed): void
     {
         $repository = app(DesignDecisionRepository::class);

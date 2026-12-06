@@ -88,7 +88,8 @@ function parseDocument(value) {
 
 /** One transmittal record (S06); null when it does not have the documented shape. */
 export function parseTransmittalRecord(value) {
-  if (!value || typeof value !== "object" || !SIDES.has(value.viewerSide) || typeof value.projectId !== "string") return null;
+  if (!value || typeof value !== "object" || !SIDES.has(value.viewerSide) || typeof value.projectId !== "string")
+    return null;
   const t = value.transmittal;
   const summary = parseTransmittalSummary(t);
   if (!summary) return null;
@@ -130,13 +131,16 @@ export function parseTransmittalRecord(value) {
 export function transmittalFilters(query) {
   const stage = typeof query?.stage === "string" && TRANSMITTAL_STAGES.includes(query.stage) ? query.stage : null;
   const discipline =
-    typeof query?.discipline === "string" && TRANSMITTAL_DISCIPLINES.includes(query.discipline) ? query.discipline : null;
+    typeof query?.discipline === "string" && TRANSMITTAL_DISCIPLINES.includes(query.discipline)
+      ? query.discipline
+      : null;
   return { stage, discipline };
 }
 
 export function filterTransmittals(items, { stage, discipline }) {
   return items.filter(
-    (item) => (stage === null || item.stage === stage) && (discipline === null || item.disciplines.includes(discipline)),
+    (item) =>
+      (stage === null || item.stage === stage) && (discipline === null || item.disciplines.includes(discipline)),
   );
 }
 

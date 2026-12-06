@@ -49,7 +49,9 @@ export function parseTransmittalRegister(
 export function parseTransmittalRecord(
   value: unknown,
 ): { projectId: string; viewerSide: TransmittalViewerSide; transmittal: TransmittalRecord } | null;
-export function transmittalFilters(query: Record<string, string | string[] | undefined> | undefined): TransmittalFilters;
+export function transmittalFilters(
+  query: Record<string, string | string[] | undefined> | undefined,
+): TransmittalFilters;
 export function filterTransmittals(items: TransmittalSummary[], filters: TransmittalFilters): TransmittalSummary[];
 export function daysInReview(item: TransmittalSummary, now: number): number | null;
 export function transmittalCounts(items: TransmittalSummary[]): Record<TransmittalStage | "overdue", number>;
