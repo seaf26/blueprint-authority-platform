@@ -1,7 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
-import { type DesignMetricCounts, type DesignMetrics, metricsCoverage, reviewDuration } from "./design-metrics.mjs";
+import {
+  type CombinedDesignMetrics,
+  type DesignMetricCounts,
+  type DesignMetrics,
+  metricsCoverage,
+  reviewDuration,
+} from "./design-metrics.mjs";
 
 function formatters(locale: DashboardLocale, timeZone: string) {
   const intlLocale = locale === "ar" ? "ar-EG" : "en-GB";
@@ -13,12 +19,12 @@ function formatters(locale: DashboardLocale, timeZone: string) {
   };
 }
 
-function percentText(counts: DesignMetricCounts, percent: Intl.NumberFormat) {
+function percentText(counts: Pick<DesignMetricCounts, "approvedPercent">, percent: Intl.NumberFormat) {
   return counts.approvedPercent === null ? "—" : percent.format(counts.approvedPercent / 100);
 }
 
 function daysText(
-  counts: DesignMetricCounts,
+  counts: Pick<DesignMetricCounts, "averageReviewDays">,
   days: Intl.NumberFormat,
   copy: { daysValue: string; hoursValue: string; underHour: string },
 ) {
@@ -164,5 +170,101 @@ export function DesignProgressSummary({ locale, metrics }: { locale: DashboardLo
         </div>
       ))}
     </dl>
+  );
+}
+
+/** All-projects numbers on the portfolio page: a separate card, so the shared stat strip keeps its three tiles. */
+export function PortfolioDesignNumbers({
+  locale,
+  combined,
+  listedProjects,
+  morePages,
+}: {
+  locale: DashboardLocale;
+  combined: CombinedDesignMetrics | null;
+  listedProjects: number;
+  morePages: boolean;
+}) {
+  if (!combined) return null;
+  const copy = dashboardMessages[locale].designMetrics;
+  const { number, days, percent } = formatters(locale, "UTC");
+  const tiles = [
+    {
+      label: copy.totalDrawings,
+      value: number.format(combined.drawings),
+      note: interpolate(copy.totalDrawingsNote, {
+        count: number.format(combined.projects),
+        total: number.format(listedProjects),
+      }),
+    },
+    {
+      label: copy.approved,
+      value: percentText(combined, percent),
+      note:
+        combined.drawings === 0
+          ? copy.noDrawings
+          : interpolate(copy.approvedNote, {
+              approved: number.format(combined.approved),
+              drawings: number.format(combined.drawings),
+            }),
+    },
+    {
+      label: copy.averageReview,
+      value: daysText(combined, days, copy),
+      note:
+        combined.decidedReviews === 0
+          ? copy.noDecided
+          : interpolate(copy.averageReviewNote, { count: number.format(combined.decidedReviews) }),
+    },
+    {
+      label: copy.awaitingCeo,
+      value: number.format(combined.awaitingCeo),
+      note: interpolate(copy.awaitingCeoNote, { count: number.format(combined.inReview) }),
+    },
+  ];
+  return (
+    <Card id="portfolio-design-numbers">
+      <CardHeader>
+        <CardTitle>{copy.portfolioTitle}</CardTitle>
+        <CardDescription>
+          {copy.portfolioDescription}
+          {combined.partial ? ` ${copy.portfolioPartial}` : ""}
+          {morePages ? ` ${copy.portfolioNextPage}` : ""}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {tiles.map((tile) => (
+            <div key={tile.label} className="rounded-md border px-4 py-3">
+              <dt className="text-muted-foreground text-xs">{tile.label}</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">{tile.value}</dd>
+              <dd className="text-muted-foreground mt-1 text-xs">{tile.note}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-muted-foreground text-xs leading-5">{copy.portfolioMethod}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** One project's design progress in the portfolio table; a dash when the reader cannot see its design work. */
+export function DesignProgressCell({ locale, metrics }: { locale: DashboardLocale; metrics: DesignMetrics | null }) {
+  const copy = dashboardMessages[locale].designMetrics;
+  if (!metrics) return <span className="text-muted-foreground">—</span>;
+  const { days, percent } = formatters(locale, "UTC");
+  return (
+    <div className="space-y-0.5 whitespace-nowrap">
+      <p className="font-medium tabular-nums">
+        {metrics.totals.drawings === 0
+          ? copy.noDrawings
+          : interpolate(copy.approvedShort, { value: percentText(metrics.totals, percent) })}
+      </p>
+      {metrics.totals.decidedReviews > 0 ? (
+        <p className="text-muted-foreground text-xs tabular-nums">
+          {interpolate(copy.reviewShort, { value: daysText(metrics.totals, days, copy) })}
+        </p>
+      ) : null}
+    </div>
   );
 }

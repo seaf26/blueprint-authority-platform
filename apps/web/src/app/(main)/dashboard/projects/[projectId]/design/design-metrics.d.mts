@@ -27,3 +27,19 @@ export declare function reviewDuration(
   days: number | null,
 ): { unit: "days" | "hours" | "under-hour"; value: number } | null;
 export declare function metricsCoverage(metrics: DesignMetrics): "all" | "some";
+
+export type CombinedDesignMetrics = {
+  projects: number;
+  partial: boolean;
+  drawings: number;
+  approved: number;
+  inReview: number;
+  awaitingCeo: number;
+  needsResubmission: number;
+  openComments: number;
+  decidedReviews: number;
+  approvedPercent: number | null;
+  averageReviewDays: number | null;
+};
+
+export declare function combineDesignMetrics(list: DesignMetrics[]): CombinedDesignMetrics | null;

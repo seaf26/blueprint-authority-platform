@@ -1,4 +1,5 @@
 import {
+  combineDesignMetrics,
   metricsCoverage,
   parseDesignMetrics,
   reviewDuration,
@@ -127,4 +128,66 @@ test("both pages read the numbers through the session and both languages have ev
       assert.ok(body.includes(`        ${discipline}: "`));
     assert.ok(body.includes('        "low-current": "'));
   }
+});
+
+test("all-projects numbers add up the readable projects and weight review time by decided reviews", () => {
+  assert.equal(combineDesignMetrics([]), null);
+  const Q = "22222222-2222-4222-8222-222222222222";
+  const first = parseDesignMetrics(read());
+  const secondCounts = counts({
+    drawings: 3,
+    approved: 3,
+    inReview: 0,
+    awaitingCeo: 0,
+    needsResubmission: 0,
+    inProgress: 0,
+    approvedPercent: 100,
+    decidedReviews: 3,
+    averageReviewDays: 1,
+  });
+  const second = parseDesignMetrics({
+    projectId: Q,
+    totals: { ...secondCounts, disciplines: 1 },
+    disciplines: [{ discipline: "mep", ...secondCounts }],
+  });
+  const combined = combineDesignMetrics([first, second]);
+  assert.equal(combined.projects, 2);
+  assert.equal(combined.partial, true, "a project counted only some disciplines");
+  assert.equal(combined.drawings, 8);
+  assert.equal(combined.approved, 4);
+  assert.equal(combined.approvedPercent, 50, "recounted from summed drawings, not averaged percentages");
+  assert.equal(combined.awaitingCeo, 1);
+  assert.equal(combined.decidedReviews, 4);
+  assert.equal(combined.averageReviewDays, 1.5, "(3 days x 1 + 1 day x 3) / 4 decided");
+
+  const empty = counts({
+    drawings: 0,
+    approved: 0,
+    inReview: 0,
+    awaitingCeo: 0,
+    needsResubmission: 0,
+    inProgress: 0,
+    approvedPercent: null,
+    averageReviewDays: null,
+    decidedReviews: 0,
+    lastSubmissionAt: null,
+  });
+  const none = combineDesignMetrics([
+    parseDesignMetrics(read({ totals: { ...empty, disciplines: 1 }, disciplines: [{ discipline: "mep", ...empty }] })),
+  ]);
+  assert.equal(none.approvedPercent, null);
+  assert.equal(none.averageReviewDays, null);
+});
+
+test("the portfolio page reads each project's numbers and keeps the stat strip at three tiles", async () => {
+  const page = await source("app/(main)/dashboard/default/page.tsx");
+  assert.match(
+    page,
+    /onboardingSessionRequest\(handle, "GET", `\/api\/v1\/projects\/\$\{encodeURIComponent\(project\.id\)\}\/design\/metrics`\)/,
+  );
+  assert.match(page, /metrics: metrics && metrics\.projectId === project\.id \? metrics : null/);
+  assert.match(page, /<PortfolioDesignNumbers/);
+  assert.match(page, /<DesignProgressCell locale=\{locale\} metrics=\{metrics\} \/>/);
+  const strip = page.slice(page.indexOf("<StatStrip"), page.indexOf("<PortfolioDesignNumbers"));
+  assert.equal([...strip.matchAll(/id: "/g)].length, 3);
 });

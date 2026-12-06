@@ -223,6 +223,18 @@ export const dashboardMessages = {
       columnComments: "Open comments",
       columnReview: "Avg. review",
       columnLastSubmission: "Last submission",
+      portfolioTitle: "Design numbers across projects",
+      portfolioDescription: "Added up from each project on this page whose design work you can read.",
+      portfolioPartial: "Some projects count only the disciplines you can read.",
+      portfolioNextPage: "Projects on later pages are not counted here.",
+      portfolioMethod:
+        "Each drawing counts once, by its newest revision. Average review time is weighted by the number of decided reviews in each project.",
+      totalDrawings: "Total drawings",
+      totalDrawingsNote: "Across {count} of {total} projects",
+      awaitingCeoNote: "{count} drawings in review",
+      columnProgress: "Design progress",
+      approvedShort: "{value} approved",
+      reviewShort: "Avg. review {value}",
       method:
         "Each drawing counts once, by its newest revision. Review time runs from the Owner's recorded receipt of the transmittal to the CEO's decision. No target is applied: the project has no agreed review deadline beyond each package's review time setting.",
       disciplines: {
@@ -5258,6 +5270,18 @@ export const dashboardMessages = {
       columnComments: "ملاحظات مفتوحة",
       columnReview: "متوسط المراجعة",
       columnLastSubmission: "آخر تقديم",
+      portfolioTitle: "أرقام التصميم عبر المشروعات",
+      portfolioDescription: "مجمّعة من كل مشروع في هذه الصفحة يمكنك الاطلاع على أعمال تصميمه.",
+      portfolioPartial: "بعض المشروعات تُحسب فيها التخصصات التي يمكنك الاطلاع عليها فقط.",
+      portfolioNextPage: "مشروعات الصفحات التالية غير محسوبة هنا.",
+      portfolioMethod:
+        "يُحسب كل مخطط مرة واحدة بأحدث إصدار له. متوسط مدة المراجعة مرجّح بعدد المراجعات المنتهية في كل مشروع.",
+      totalDrawings: "إجمالي المخططات",
+      totalDrawingsNote: "في {count} من {total} مشروع",
+      awaitingCeoNote: "{count} مخطط قيد المراجعة",
+      columnProgress: "تقدم التصميم",
+      approvedShort: "{value} معتمد",
+      reviewShort: "متوسط المراجعة {value}",
       method:
         "يُحسب كل مخطط مرة واحدة بأحدث إصدار له. تبدأ مدة المراجعة من تسجيل المالك لاستلام الإحالة وتنتهي بقرار الرئيس التنفيذي. لا يُطبق هدف زمني: لا توجد مهلة مراجعة متفق عليها غير إعداد مدة المراجعة لكل حزمة.",
       disciplines: {

@@ -15,9 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjects, projectContracts, projectDesignTenderReadiness, SESSION_COOKIE } from "@/server/auth/bff";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { FreezeChip } from "../_components/freeze-chip";
 import { RuleBanner } from "../_components/rule-banner";
+import { combineDesignMetrics, parseDesignMetrics } from "../projects/[projectId]/design/design-metrics.mjs";
+import { DesignProgressCell, PortfolioDesignNumbers } from "../projects/[projectId]/design/design-progress-panel";
 import { PermittedProjectSiteQualitySummaries } from "../projects/permitted-project-site-quality-summaries";
 import {
   DESIGN_DISCIPLINES,
@@ -98,18 +101,22 @@ export default async function Page({ searchParams }: PageProps) {
   // Each project's design readiness and contracts, read with the viewer's own permissions; anything they cannot see stays null.
   const rows = await Promise.all(
     result.projects.map(async (project) => {
-      const [readiness, contracts] = await Promise.all([
+      const [readiness, contracts, metricsResult] = await Promise.all([
         projectDesignTenderReadiness(handle, project.id),
         projectContracts(handle, project.id),
+        onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(project.id)}/design/metrics`),
       ]);
+      const metrics = metricsResult.status === "ok" ? parseDesignMetrics(metricsResult.data) : null;
       return {
         project,
         readiness: readiness.status === "ready" ? readiness : null,
         contracts: contracts.status === "ready" ? contracts.contracts : null,
+        metrics: metrics && metrics.projectId === project.id ? metrics : null,
       };
     }),
   );
   const totals = portfolioTotals(rows);
+  const designNumbers = combineDesignMetrics(rows.flatMap((row) => (row.metrics ? [row.metrics] : [])));
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
 
   return (
@@ -151,6 +158,13 @@ export default async function Page({ searchParams }: PageProps) {
         ]}
       />
 
+      <PortfolioDesignNumbers
+        locale={locale}
+        combined={designNumbers}
+        listedProjects={result.projects.length}
+        morePages={Boolean(result.nextCursor)}
+      />
+
       <Card>
         <CardHeader className="gap-3">
           <div className="space-y-1">
@@ -176,18 +190,21 @@ export default async function Page({ searchParams }: PageProps) {
           ) : (
             <div className="space-y-3">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
+                <table className="w-full min-w-[880px] text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b text-start text-xs uppercase tracking-wide">
                       <th className="py-2 pe-4 text-start font-medium">{copy.columnProject}</th>
                       <th className="py-2 pe-4 text-start font-medium">{copy.columnFreeze}</th>
                       <th className="py-2 pe-4 text-start font-medium">{copy.columnBlockers}</th>
+                      <th className="py-2 pe-4 text-start font-medium">
+                        {dashboardMessages[locale].designMetrics.columnProgress}
+                      </th>
                       <th className="py-2 pe-4 text-start font-medium">{copy.columnStage}</th>
                       <th className="py-2 text-end font-medium">{copy.columnAction}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map(({ project, readiness, contracts }) => {
+                    {rows.map(({ project, readiness, contracts, metrics }) => {
                       const blockers = readiness ? openFreezeBlockers(readiness) : null;
                       return (
                         <tr key={project.id} className="border-b align-top last:border-0">
@@ -228,6 +245,9 @@ export default async function Page({ searchParams }: PageProps) {
                           </td>
                           <td className="py-3 pe-4">
                             <BlockersCell locale={locale} blockers={blockers} />
+                          </td>
+                          <td className="py-3 pe-4">
+                            <DesignProgressCell locale={locale} metrics={metrics} />
                           </td>
                           <td className="py-3 pe-4">{copy.stages[projectStage(readiness, contracts)]}</td>
                           <td className="py-3 text-end">

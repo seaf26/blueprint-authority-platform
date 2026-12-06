@@ -64,3 +64,36 @@ export function reviewDuration(days) {
 export function metricsCoverage(metrics) {
   return metrics.totals.disciplines === METRIC_DISCIPLINES.length ? "all" : "some";
 }
+
+/**
+ * All-projects numbers (Stitch portfolio overview): adds up the readable projects' totals. Approved share is
+ * recounted from the summed drawings; average review time is weighted by each project's decided reviews.
+ * Null when no project's design numbers can be read.
+ */
+export function combineDesignMetrics(list) {
+  if (list.length === 0) return null;
+  const sum = (key) => list.reduce((total, metrics) => total + metrics.totals[key], 0);
+  const drawings = sum("drawings");
+  const approved = sum("approved");
+  const decidedReviews = sum("decidedReviews");
+  const weighted = list.reduce(
+    (total, metrics) =>
+      metrics.totals.averageReviewDays === null
+        ? total
+        : total + metrics.totals.averageReviewDays * metrics.totals.decidedReviews,
+    0,
+  );
+  return {
+    projects: list.length,
+    partial: list.some((metrics) => metricsCoverage(metrics) === "some"),
+    drawings,
+    approved,
+    inReview: sum("inReview"),
+    awaitingCeo: sum("awaitingCeo"),
+    needsResubmission: sum("needsResubmission"),
+    openComments: sum("openComments"),
+    decidedReviews,
+    approvedPercent: drawings === 0 ? null : Math.floor((approved * 100) / drawings),
+    averageReviewDays: decidedReviews === 0 ? null : Math.round((weighted / decidedReviews) * 1000) / 1000,
+  };
+}
