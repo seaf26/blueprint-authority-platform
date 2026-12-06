@@ -356,7 +356,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
           </Card>
         </details>
       ))}
-      {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-sm font-medium text-amber-700 dark:text-amber-300">{copy.unsavedChanges}</p> : null}
+      {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-sm font-medium text-warning">{copy.unsavedChanges}</p> : null}
       <PaymentMutationStatus message={message} locale={locale} />
     </section>
   );

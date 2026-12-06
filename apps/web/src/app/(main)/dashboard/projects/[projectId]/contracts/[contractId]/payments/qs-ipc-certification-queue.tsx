@@ -267,7 +267,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
               <Card className="rounded-none border-0 border-t shadow-none">
               <CardContent className="space-y-4">
             {item.revisionContext && (
-              <Alert className="border-amber-500/50 bg-amber-500/5">
+              <Alert className="border-warning/50 bg-warning-bg">
                 <TriangleAlert className="size-4" />
                 <AlertTitle>{copy.returnedRevision}</AlertTitle>
                 <AlertDescription className="space-y-1">

@@ -118,7 +118,7 @@ export function SiteRfiHistory({ locale, timeZone }: { locale: DashboardLocale; 
                   <bdi dir="ltr">{numberFormatter.format(item.answer.designRevisionRef.businessVersion)}</bdi>
                 </p>
                 {item.answer.requiresReinspection ? (
-                  <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-50 p-3 text-sm dark:bg-amber-950/20">
+                  <div className="mt-3 rounded-md border border-warning/40 bg-warning-bg p-3 text-sm">
                     <p className="font-medium" role="status">
                       {item.answer.reinspectionStatus === "required"
                         ? reinspectionCopy.required

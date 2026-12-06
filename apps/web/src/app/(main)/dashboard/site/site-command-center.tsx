@@ -693,7 +693,7 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
               <p role="status" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span
                   aria-hidden="true"
-                  className={`size-2 rounded-full ${notificationStream === "connected" ? "bg-emerald-500" : "bg-muted-foreground"}`}
+                  className={`size-2 rounded-full ${notificationStream === "connected" ? "bg-success" : "bg-muted-foreground"}`}
                 />
                 {notificationStreamCopy}
               </p>

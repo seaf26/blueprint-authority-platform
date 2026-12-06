@@ -721,7 +721,7 @@ export function TenderTechnicalReviewWorkspace({
                         })}
                       </p>
                       {hasUnsavedScores ? (
-                        <p className="mt-1 text-amber-700 text-xs dark:text-amber-300" role="status">
+                        <p className="mt-1 text-warning text-xs" role="status">
                           {copy.unsavedChanges}
                         </p>
                       ) : null}

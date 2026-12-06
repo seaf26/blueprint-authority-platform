@@ -100,18 +100,9 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
             </div>
             <div className="flex items-center gap-2">
-              {account.customer.companyTypes.length > 0 ? (
-                <span className="text-muted-foreground hidden rounded-full border px-2.5 py-0.5 text-xs md:inline">
-                  {dashboardMessages[locale].nav.scope}:{" "}
-                  <span className="text-foreground font-medium">
-                    {account.customer.companyTypes.map((type) => dashboardMessages[locale].nav.companyTypes[type]).join(" · ")}
-                  </span>
-                </span>
-              ) : null}
-              <Button asChild size="sm" variant="ghost">
+              <Button asChild size="icon-sm" variant="ghost">
                 <Link aria-label={dashboardMessages[locale].nav.accountSettings} href="/dashboard/account" prefetch={false}>
                   <Settings2 aria-hidden="true" />
-                  <span className="hidden lg:inline">{dashboardMessages[locale].nav.accountSettings}</span>
                 </Link>
               </Button>
               <LocaleSwitcher locale={locale} />

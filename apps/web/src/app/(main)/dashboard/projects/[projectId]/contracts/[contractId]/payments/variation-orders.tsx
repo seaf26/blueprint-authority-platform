@@ -222,7 +222,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
       </CardHeader>
       <CardContent className="space-y-6">
         <Alert><AlertDescription>{copy.paymentGate}</AlertDescription></Alert>
-        {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-sm font-medium text-amber-700 dark:text-amber-300">{copy.unsavedChanges}</p> : null}
+        {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-sm font-medium text-warning">{copy.unsavedChanges}</p> : null}
         {message ? <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{message}</p> : null}
         {failed || denied ? <p role="status" className="text-sm text-muted-foreground">{denied ? copy.denied : copy.unavailable}</p> : null}
         {history.status === "ready" && history.items.length === 0 ? <p className="text-sm text-muted-foreground">{copy.empty}</p> : null}

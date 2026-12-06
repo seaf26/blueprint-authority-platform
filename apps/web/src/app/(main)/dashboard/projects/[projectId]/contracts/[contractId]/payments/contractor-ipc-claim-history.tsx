@@ -147,7 +147,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
               </div>
             ) : null}
             {item.reCertification ? <p>{copy.reCertified}: <time dateTime={item.reCertification.certifiedAt}>{formatDate(item.reCertification.certifiedAt)}</time></p> : null}
-            {item.reReturn ? <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
+            {item.reReturn ? <div className="rounded-md border border-warning/30 bg-warning-bg p-3">
               <p>{copy.returnedToQs}: <time dateTime={item.reReturn.returnedAt}>{formatDate(item.reReturn.returnedAt)}</time></p>
               <p dir="auto" className="mt-1 whitespace-pre-wrap">{item.reReturn.comments}</p>
             </div> : null}

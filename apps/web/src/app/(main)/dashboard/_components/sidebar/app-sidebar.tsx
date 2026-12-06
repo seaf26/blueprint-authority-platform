@@ -88,28 +88,23 @@ function ActiveHierarchy({
   const copy = dashboardMessages[locale].nav;
   const project = context.projectId ? projects.find(({ id }) => id === context.projectId) : undefined;
 
+  if (!context.projectId) return null;
+
   return (
     <div className="mx-2 rounded-md border px-3 py-2 text-xs group-data-[collapsible=icon]:hidden">
       <p className="text-muted-foreground font-medium uppercase tracking-wide">{copy.activeHierarchy}</p>
-      {context.projectId ? (
-        <ul className="mt-1 space-y-0.5">
-          <li className="truncate font-medium">
-            <Link className="hover:underline" href={`/dashboard/projects/${encodeURIComponent(context.projectId)}`} prefetch={false}>
-              <bdi dir="auto">{project?.label ?? copy.projectContext}</bdi>
-            </Link>
+      <ul className="mt-1 space-y-0.5">
+        <li className="truncate font-medium">
+          <Link className="hover:underline" href={`/dashboard/projects/${encodeURIComponent(context.projectId)}`} prefetch={false}>
+            <bdi dir="auto">{project?.label ?? copy.projectContext}</bdi>
+          </Link>
+        </li>
+        {context.contractId ? (
+          <li className="text-muted-foreground truncate">
+            {interpolate(copy.contractShort, { ref: context.contractId.slice(0, 8) })}
           </li>
-          {context.contractId ? (
-            <li className="text-muted-foreground truncate">
-              {interpolate(copy.contractShort, { ref: context.contractId.slice(0, 8) })}
-            </li>
-          ) : null}
-        </ul>
-      ) : (
-        <>
-          <p className="mt-1 font-medium">{copy.noProjectSelected}</p>
-          <p className="text-muted-foreground mt-0.5 leading-snug">{copy.openProjectHint}</p>
-        </>
-      )}
+        ) : null}
+      </ul>
     </div>
   );
 }

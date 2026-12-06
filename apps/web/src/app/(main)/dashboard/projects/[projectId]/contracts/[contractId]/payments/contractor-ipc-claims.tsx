@@ -350,7 +350,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedDraftChanges}</AlertDescription></Alert> : null}
-      {revisionOf ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+      {revisionOf ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/30 bg-warning-bg p-3 text-sm">
         <p>{copy.revisionSelected} <ShortRef id={revisionOf.claimId} /> · {copy.version} <bdi dir="ltr">{revisionOf.businessVersion}</bdi></p>
         <Button type="button" variant="outline" size="sm" onClick={() => setRevisionOf(null)}>{copy.cancelRevision}</Button>
       </div> : null}

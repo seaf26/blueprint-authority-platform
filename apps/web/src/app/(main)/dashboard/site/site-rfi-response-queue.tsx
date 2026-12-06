@@ -249,7 +249,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
                 </div>
               </div>
             ) : (
-              <p role="status" className="mt-3 text-sm text-amber-700">
+              <p role="status" className="mt-3 text-sm text-warning">
                 {responseCopy.sourceOutdated}
               </p>
             )}

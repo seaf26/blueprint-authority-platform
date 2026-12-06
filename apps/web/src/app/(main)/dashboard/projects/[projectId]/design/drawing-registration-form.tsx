@@ -147,7 +147,7 @@ export function DrawingRegistrationForm({
           <Input id="design-drawing-number" name="drawing_number" required maxLength={128} dir="auto" disabled={pending} onChange={(event) => { edited(); setNumber(event.target.value); }} className={inputClass} />
         </label>
         {prefix && number.trim() && !number.trim().toUpperCase().startsWith(prefix.toUpperCase()) ? (
-          <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm sm:col-span-2" role="status">
+          <p className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm sm:col-span-2" role="status">
             {interpolate(copy.prefixWarning, { prefix })}
           </p>
         ) : null}
