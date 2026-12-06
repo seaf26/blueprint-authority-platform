@@ -30,6 +30,8 @@ import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompany } from "../../_components/consultant-appointments-panel";
+import { parseDesignMetrics } from "./design/design-metrics.mjs";
+import { DesignProgressSummary } from "./design/design-progress-panel";
 import { ProjectLocaleControl } from "./project-locale-control";
 import { ProjectRegionalSettingsControl } from "./project-regional-settings-control";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
@@ -142,14 +144,17 @@ async function ProjectOverviewContent({
     ),
   );
   // The Owner Project Manager also sees the Design Consultant panel; everyone else gets a 403 and no panel.
-  const [designAppointments, consultantCompanies, readinessResult] =
+  const [designAppointments, consultantCompanies, readinessResult, metricsResult] =
     result.status === "ready"
       ? await Promise.all([
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`),
           onboardingSessionRequest(handle, "GET", "/api/v1/consultant-companies"),
           projectDesignTenderReadiness(handle, result.project.id),
+          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/metrics`),
         ])
-      : [null, null, null];
+      : [null, null, null, null];
+  // Stitch diagram M6/M7 design numbers, counted over the disciplines this reader can see.
+  const designMetrics = metricsResult?.status === "ok" ? parseDesignMetrics(metricsResult.data) : null;
   // Read with the viewer's own permissions; a role that cannot see design status gets "—".
   const readiness = readinessResult?.status === "ready" ? readinessResult : null;
   const contracts = contractsResult.status === "ready" ? contractsResult.contracts : null;
@@ -225,7 +230,11 @@ async function ProjectOverviewContent({
           <CardTitle>{copy.design}</CardTitle>
           <CardDescription>{copy.designDescription}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <DesignProgressSummary
+            locale={locale}
+            metrics={designMetrics && designMetrics.projectId === result.project.id ? designMetrics : null}
+          />
           <Button asChild>
             <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design${scopeQuery}`}>
               {copy.openDrawings}

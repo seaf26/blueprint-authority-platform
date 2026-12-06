@@ -1839,6 +1839,30 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/metrics:
+    get:
+      operationId: getDesignProgressMetrics
+      summary: Read the project's design progress numbers (Stitch diagram M6/M7 dashboard).
+      description: >-
+        Read-only. Counted only over the disciplines the caller can read in the design workspace, so no other discipline's
+        drawings are revealed. Each drawing counts once, by its newest revision that is not superseded. Review days run from the
+        Owner's recorded receipt of the transmittal that carried a revision to the CEO's decision on it. Percentages and averages
+        are null when there is nothing to count. Callers who cannot read any discipline get 404.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: The design progress numbers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignProgressMetricsEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
   /api/v1/projects/{projectId}/design/reviewers:
     get:
       operationId: listEligibleDesignReviewers
@@ -4136,6 +4160,50 @@ components:
               type: boolean
         meta:
           type: object
+    DesignProgressMetricsCounts:
+      type: object
+      required: [drawings, approved, inReview, awaitingCeo, needsResubmission, inProgress, approvedPercent, openComments, openMajorComments, decidedReviews, averageReviewDays, lastSubmissionAt]
+      properties:
+        drawings: { type: integer, minimum: 0 }
+        approved: { type: integer, minimum: 0 }
+        inReview: { type: integer, minimum: 0, description: "Submitted, under the Owner's review, or waiting for the CEO." }
+        awaitingCeo: { type: integer, minimum: 0 }
+        needsResubmission: { type: integer, minimum: 0, description: Newest revision rejected. }
+        inProgress: { type: integer, minimum: 0, description: "Registered, not yet submitted." }
+        approvedPercent: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        openComments: { type: integer, minimum: 0, description: Comments not yet closed. }
+        openMajorComments: { type: integer, minimum: 0 }
+        decidedReviews: { type: integer, minimum: 0 }
+        averageReviewDays: { type: [number, 'null'], minimum: 0 }
+        lastSubmissionAt: { type: [string, 'null'], format: date-time }
+    DesignProgressMetricsEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, totals, disciplines]
+          properties:
+            projectId: { type: string, format: uuid }
+            totals:
+              allOf:
+              - $ref: '#/components/schemas/DesignProgressMetricsCounts'
+              - type: object
+                required: [disciplines]
+                properties:
+                  disciplines: { type: integer, minimum: 1, maximum: 5 }
+            disciplines:
+              type: array
+              minItems: 1
+              maxItems: 5
+              items:
+                allOf:
+                - $ref: '#/components/schemas/DesignProgressMetricsCounts'
+                - type: object
+                  required: [discipline]
+                  properties:
+                    discipline: { type: string, enum: [architectural, structural, mep, low-current, civil] }
+        meta: { type: object }
     DesignTransmittalRecordEnvelope:
       type: object
       required: [data, meta]

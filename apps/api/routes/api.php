@@ -44,6 +44,7 @@ use App\Modules\Design\Http\Controllers\DecideDesignRevisionAsCeoController;
 use App\Modules\Design\Http\Controllers\DesignConceptHistoryController;
 use App\Modules\Design\Http\Controllers\DesignConsultantAppointmentsController;
 use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
+use App\Modules\Design\Http\Controllers\DesignProgressMetricsController;
 use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
 use App\Modules\Design\Http\Controllers\DesignSiteNoteController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
@@ -153,9 +154,9 @@ use App\Modules\ProjectNotifications\Http\Controllers\OpenProjectNotificationCon
 use App\Modules\ProjectNotifications\Http\Controllers\StreamProjectNotificationsController;
 use App\Modules\Projects\Http\Controllers\CreateProjectController;
 use App\Modules\Projects\Http\Controllers\DownloadProjectDocumentVersionController;
+use App\Modules\Projects\Http\Controllers\ProjectActivityLogController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
-use App\Modules\Projects\Http\Controllers\ProjectActivityLogController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
@@ -1106,6 +1107,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')
             ->whereUuid('transmittalId')
             ->name('design.transmittals.show');
+        // Stitch diagram M6/M7: read-only design progress numbers over the caller's visible disciplines.
+        Route::get('projects/{projectId}/design/metrics', DesignProgressMetricsController::class)
+            ->whereUuid('projectId')
+            ->name('design.metrics.show');
         Route::get('projects/{projectId}/design/reviewers', ListEligibleDesignReviewersController::class)
             ->whereUuid('projectId')
             ->name('design.reviewers.index');

@@ -31,6 +31,8 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { FreezeChip } from "../../../_components/freeze-chip";
+import { parseDesignMetrics } from "./design-metrics.mjs";
+import { DesignProgressPanel } from "./design-progress-panel";
 import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { DESIGN_DISCIPLINES, type DesignDiscipline, disciplineFreezeState } from "../../portfolio-overview.mjs";
 import { ProjectNotificationsPanel } from "../project-notifications-panel";
@@ -86,7 +88,7 @@ export default async function Page({ params, searchParams }: PageProps) {
       ? `?phase=Design&design_discipline=${encodeURIComponent(query.design_discipline)}`
       : "";
   const disciplineFilter = DESIGN_DISCIPLINES.find((discipline) => discipline === query.discipline) ?? null;
-  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates, comments] = await Promise.all([
+  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates, comments, metricsResult] = await Promise.all([
     projectDesignDrawings(handle, projectId),
     projectDesignTenderReadiness(handle, projectId),
     projectDesignConceptGate(handle, projectId),
@@ -97,7 +99,10 @@ export default async function Page({ params, searchParams }: PageProps) {
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/register`),
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/disciplines/lead-candidates`),
     projectDesignComments(handle, projectId, null, 100),
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/metrics`),
   ]);
+  // Stitch diagram M6/M7 numbers; a reader who cannot see any discipline simply gets no panel.
+  const metrics = metricsResult.status === "ok" ? parseDesignMetrics(metricsResult.data) : null;
   const teamRows = teamRegister.status === "ok" ? ((teamRegister.data as { disciplines?: RegisterRow[] } | null)?.disciplines ?? null) : null;
   const teamCandidatesData = teamCandidates.status === "ok" ? ((teamCandidates.data as { disciplines?: LeadCandidates } | null)?.disciplines ?? null) : null;
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
@@ -141,6 +146,7 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <TenderGateBanner locale={locale} readiness={readinessRecord} />
       <DisciplineStrip locale={locale} readiness={readinessRecord} drawings={drawings} leads={teamRows} />
+      <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
 
       <Card id="register" className="scroll-mt-16">
         <CardHeader>
