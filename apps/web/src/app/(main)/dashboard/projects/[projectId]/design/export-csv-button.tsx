@@ -12,15 +12,20 @@ import type { ExportList } from "./design-exports.mjs";
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "done"; rows: number } | { kind: "failed" };
 
-/** Downloads one design list as CSV through the same-origin route, which records the download before sending it. */
+/**
+ * Downloads one list as CSV through a same-origin route, which records the download before sending it. Design lists
+ * use the design route; other lists pass their own route in `endpoint`.
+ */
 export function ExportCsvButton({
   locale,
   projectId,
   list,
+  endpoint,
 }: {
   locale: DashboardLocale;
   projectId: string;
-  list: ExportList;
+  list: ExportList | "activity-log" | "payment-ledger";
+  endpoint?: string;
 }) {
   const copy = dashboardMessages[locale].designExports;
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -34,7 +39,7 @@ export function ExportCsvButton({
     setState({ kind: "busy" });
     try {
       const response = await fetch(
-        `/api/projects/${encodeURIComponent(projectId)}/design/exports/${encodeURIComponent(list)}`,
+        endpoint ?? `/api/projects/${encodeURIComponent(projectId)}/design/exports/${encodeURIComponent(list)}`,
         { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": csrf } },
       );
       if (!response.ok || !(response.headers.get("content-type") ?? "").startsWith("text/csv")) {

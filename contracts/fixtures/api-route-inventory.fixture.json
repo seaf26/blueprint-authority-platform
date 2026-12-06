@@ -602,6 +602,11 @@
       "name": "controlled-evidence.exact-content"
     },
     {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/exports",
+      "name": "projects.exports.record"
+    },
+    {
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/notifications",
       "name": "projects.notifications.index"

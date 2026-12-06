@@ -158,6 +158,7 @@ use App\Modules\Projects\Http\Controllers\CreateProjectController;
 use App\Modules\Projects\Http\Controllers\DownloadProjectDocumentVersionController;
 use App\Modules\Projects\Http\Controllers\ProjectActivityLogController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
+use App\Modules\Projects\Http\Controllers\RecordProjectExportController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
@@ -567,6 +568,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/activity', ProjectActivityLogController::class)
             ->whereUuid('projectId')
             ->name('projects.activity');
+        // Owner decision 2026-12-06: each project-wide list download is recorded for the activity log.
+        Route::post('projects/{projectId}/exports', RecordProjectExportController::class)
+            ->whereUuid('projectId')
+            ->name('projects.exports.record');
         Route::put('projects/{projectId}/settings/locale', SetProjectUiLocaleController::class)
             ->whereUuid('projectId')->name('projects.settings.locale');
         Route::put('projects/{projectId}/settings/regional', SetProjectRegionalSettingsController::class)

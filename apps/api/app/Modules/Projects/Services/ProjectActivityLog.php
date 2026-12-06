@@ -28,9 +28,9 @@ final readonly class ProjectActivityLog
 
     /**
      * Audit tables read, with how each one names its record, contract and company.
-     * A null company column means the actor's company is used.
+     * A null company column means the actor's company is used; a null phase means the table has a phase column.
      *
-     * @var list<array{table:string,phase:string,record:string,contract:string|null,company:string|null}>
+     * @var list<array{table:string,phase:string|null,record:string,contract:string|null,company:string|null}>
      */
     private const SOURCES = [
         ['table' => 'project_creation_audits', 'phase' => 'project', 'record' => 'project_id', 'contract' => null, 'company' => 'company_id'],
@@ -44,6 +44,8 @@ final readonly class ProjectActivityLog
         ['table' => 'site_audits', 'phase' => 'site', 'record' => 'record_id', 'contract' => null, 'company' => 'company_id'],
         ['table' => 'payment_ipc_audits', 'phase' => 'payments', 'record' => 'record_id', 'contract' => 'contract_id', 'company' => 'company_id'],
         ['table' => 'payment_variation_order_audits', 'phase' => 'payments', 'record' => 'variation_order_id', 'contract' => 'contract_id', 'company' => 'company_id'],
+        // List downloads: each row names its own phase (project for the activity log, payments for a ledger).
+        ['table' => 'project_export_audits', 'phase' => null, 'record' => 'record_id', 'contract' => 'contract_id', 'company' => 'company_id'],
     ];
 
     public function __construct(
@@ -58,17 +60,13 @@ final readonly class ProjectActivityLog
      */
     public function read(User $user, string $projectId, ?string $phase, ?string $before): array
     {
+        $viewerSide = $this->viewerSide($user, $projectId);
         $account = $this->authority->customerAccountFor($user);
         $project = $this->projects->find($projectId);
-        if ($account === null || $project === null) {
+        if ($viewerSide === null || $account === null || $project === null) {
             return ['status' => 'not-found'];
         }
-        $isOwner = $project->ownerCompanyId !== null && $account->company_id === $project->ownerCompanyId;
-        $hasProjectRole = $this->grants->activeForCustomerAccountAt($account->id, now())
-            ->contains(static fn ($grant): bool => $grant->scope_project_id === $projectId);
-        if (! $hasProjectRole && ! ($isOwner && $this->projectAccess->allows($user, $project, []))) {
-            return ['status' => 'not-found'];
-        }
+        $isOwner = $viewerSide === 'owner';
 
         $cursor = null;
         if ($before !== null) {
@@ -136,31 +134,54 @@ final readonly class ProjectActivityLog
         ];
     }
 
+    /**
+     * Who may read this project's activity log: anyone with a role on the project, or the owner company's
+     * people who may open the project. Null when the caller may not read it.
+     *
+     * @return 'owner'|'participant'|null
+     */
+    public function viewerSide(User $user, string $projectId): ?string
+    {
+        $account = $this->authority->customerAccountFor($user);
+        $project = $this->projects->find($projectId);
+        if ($account === null || $project === null) {
+            return null;
+        }
+        $isOwner = $project->ownerCompanyId !== null && $account->company_id === $project->ownerCompanyId;
+        $hasProjectRole = $this->grants->activeForCustomerAccountAt($account->id, now())
+            ->contains(static fn ($grant): bool => $grant->scope_project_id === $projectId);
+        if (! $hasProjectRole && ! ($isOwner && $this->projectAccess->allows($user, $project, []))) {
+            return null;
+        }
+
+        return $isOwner ? 'owner' : 'participant';
+    }
+
     private function union(string $projectId, ?string $phase): Builder
     {
         $union = null;
         foreach (self::SOURCES as $source) {
-            if ($phase !== null && $source['phase'] !== $phase) {
+            if ($phase !== null && $source['phase'] !== null && $source['phase'] !== $phase) {
                 continue;
             }
             $select = DB::table($source['table'])
                 ->where('project_id', $projectId)
+                ->when($source['phase'] === null && $phase !== null, static fn (Builder $q) => $q->where('phase', $phase))
                 // Viewer "requested/started" rows always pair with an "opened/completed" row; keep one of each.
                 ->where('action', 'not like', '%.requested')
                 ->where('action', 'not like', '%.started')
                 ->selectRaw(
-                    'id, ? as phase, ? as source, action, actor_customer_account_id, '
+                    'id, '.($source['phase'] === null ? 'phase' : '?').' as phase, ? as source, action, actor_customer_account_id, '
                     .($source['company'] === null ? 'NULL' : $source['company']).' as company_id, '
                     .$source['record'].' as record_id, '
                     .($source['contract'] === null ? 'NULL' : $source['contract']).' as contract_id, occurred_at',
-                    [$source['phase'], $source['table']],
+                    $source['phase'] === null ? [$source['table']] : [$source['phase'], $source['table']],
                 );
             $union = $union === null ? $select : $union->unionAll($select);
         }
 
-        return $union ?? DB::table('design_audits')->whereRaw('1 = 0')->selectRaw(
-            "id, 'design' as phase, 'design_audits' as source, action, actor_customer_account_id, company_id, record_id, NULL as contract_id, occurred_at",
-        );
+        // The export table names its own phase, so every filter reads at least one table.
+        return $union;
     }
 
     private function encodeCursor(string $at, string $id): string

@@ -158,6 +158,39 @@ final class DesignApprovalLogAndExportTest extends TestCase
         self::assertSame(0, DB::table('design_audits')->where('action', 'like', 'design.export.%')->count());
     }
 
+    public function test_an_activity_log_download_is_recorded_under_the_project_phase_for_readers_only(): void
+    {
+        Passport::actingAs($this->users['engineer']);
+        $this->postJson('/api/v1/projects/'.self::PROJECT.'/exports', ['list' => 'activity-log', 'rowCount' => 1])->assertNotFound();
+
+        Passport::actingAs($this->users['reviewer']);
+        foreach ([
+            ['list' => 'activity-log', 'rowCount' => 1, 'extra' => true],
+            ['list' => 'drawings', 'rowCount' => 1],
+            ['list' => 'activity-log', 'rowCount' => -1],
+            ['list' => 'activity-log', 'rowCount' => 1, 'phase' => 'bids'],
+            ['list' => 'activity-log'],
+        ] as $body) {
+            $this->postJson('/api/v1/projects/'.self::PROJECT.'/exports', $body)->assertUnprocessable();
+        }
+        self::assertSame(0, DB::table('project_export_audits')->count());
+
+        $exportId = $this->postJson('/api/v1/projects/'.self::PROJECT.'/exports', ['list' => 'activity-log', 'rowCount' => 7, 'phase' => 'design'])
+            ->assertCreated()
+            ->json('data.exportId');
+        $audit = DB::table('project_export_audits')->sole();
+        self::assertSame($exportId, $audit->record_id);
+        self::assertSame('project', $audit->phase);
+        self::assertSame('project.export.activity-log', $audit->action);
+        self::assertEquals(['list' => 'activity-log', 'format' => 'csv', 'row_count' => 7, 'filter' => ['phase' => 'design']], json_decode((string) $audit->metadata, true));
+
+        $project = collect($this->getJson('/api/v1/projects/'.self::PROJECT.'/activity?phase=project')->assertOk()->json('data.items'));
+        self::assertSame(['project.export.activity-log'], $project->pluck('action')->unique()->values()->all());
+        self::assertSame('project', $project->first()['phase']);
+        $design = collect($this->getJson('/api/v1/projects/'.self::PROJECT.'/activity?phase=design')->assertOk()->json('data.items'));
+        self::assertNotContains('project.export.activity-log', $design->pluck('action')->all());
+    }
+
     /** @param list<string>|null $disciplines */
     private function grant(string $key, ?array $disciplines): void
     {

@@ -28,6 +28,7 @@ export const ACTIVITY_ACTION_KEYS = Object.freeze([
   "design.export.comments",
   "design.export.transmittals",
   "design.export.approval-log",
+  "project.export.activity-log",
   "design.comment.raise",
   "design.comment.respond",
   "design.comment.close",

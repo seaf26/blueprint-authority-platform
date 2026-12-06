@@ -37,6 +37,52 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/exports:
+    post:
+      operationId: recordProjectExport
+      summary: Record that the caller downloaded a project-wide list.
+      description: >-
+        Owner decision 2026-12-06: anyone who can see a list may download exactly those rows, and each download is recorded
+        and shown in the project activity log. The caller must be able to read the named list now (for the activity log,
+        by the rule of getProjectActivityLog). Only the list, row count and phase filter are kept. Callers who cannot read
+        the list get 404 and nothing is recorded.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [list, rowCount]
+              properties:
+                list: { type: string, enum: [activity-log] }
+                rowCount: { type: integer, minimum: 0, maximum: 100000 }
+                phase:
+                  type: string
+                  description: The activity-log phase filter the downloaded rows were read with, if any.
+                  enum: [project, design, tender, contract, site, payments]
+      responses:
+        '201':
+          description: The download was recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [exportId, recordedAt]
+                    properties:
+                      exportId: { type: string, format: uuid }
+                      recordedAt: { type: string, format: date-time }
+                  meta: { type: object }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:

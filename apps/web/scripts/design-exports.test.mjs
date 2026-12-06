@@ -127,3 +127,30 @@ test("each design list has its export, and both languages carry every export lab
   assert.equal(keys[0], keys[1], "English and Arabic have the same export labels");
   assert.ok(keys[0].includes("downloadCsv") && keys[0].includes("approvalColumns") && keys[0].includes("print"));
 });
+
+test("the activity log downloads with the reader's own filter, recorded first, and both languages label it", async () => {
+  const route = await source("app/api/projects/[projectId]/exports/[list]/route.ts");
+  assert.match(route, /requestHasTrustedOrigin\(request\) \|\| !requestHasValidCsrf\(request\)/);
+  const recordAt = route.indexOf("/api/v1/projects/${projectId}/exports`, {");
+  const sendAt = route.indexOf("new NextResponse(toCsv(");
+  assert.ok(recordAt > 0 && sendAt > recordAt, "the download is recorded before the file is sent");
+  assert.match(route, /if \(recorded\.status !== "ok"\) return json\("not-recorded", 502\)/);
+  assert.match(
+    route,
+    /activityApiPath\(projectId, \{ phase, before \}\)/,
+    "reads the same filtered log the screen shows",
+  );
+  assert.match(
+    route,
+    /if \(page >= MAX_ACTIVITY_PAGES\) return "unavailable"/,
+    "a log too long is refused, not cut short",
+  );
+
+  const page = await source("app/(main)/dashboard/projects/[projectId]/activity/page.tsx");
+  assert.match(page, /list="activity-log"/);
+  assert.match(page, /exports\/activity-log\$\{query\.phase \? `\?phase=\$\{query\.phase\}` : ""\}/);
+
+  const locale = await source("lib/i18n/dashboard-locale.ts");
+  assert.equal(locale.match(/"project\.export\.activity-log": /g)?.length, 2);
+  assert.equal(locale.match(/ {6}csvColumns: \{\n {8}when: /g)?.length, 2);
+});

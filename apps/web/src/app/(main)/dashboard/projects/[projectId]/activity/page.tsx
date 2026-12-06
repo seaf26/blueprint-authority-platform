@@ -18,6 +18,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { WorkspaceHeader } from "../../../_components/workspace-header";
+import { ExportCsvButton } from "../design/export-csv-button";
 import {
   ACTIVITY_PHASES,
   type ActivityItem,
@@ -130,9 +131,17 @@ function ActivityList({
 
   return (
     <>
-      <p className="text-muted-foreground text-sm leading-6">
-        {viewerSide === "owner" ? copy.ownerNote : copy.participantNote}
-      </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-muted-foreground text-sm leading-6">
+          {viewerSide === "owner" ? copy.ownerNote : copy.participantNote} {copy.exportNote}
+        </p>
+        <ExportCsvButton
+          locale={locale}
+          projectId={projectId}
+          list="activity-log"
+          endpoint={`/api/projects/${encodeURIComponent(projectId)}/exports/activity-log${query.phase ? `?phase=${query.phase}` : ""}`}
+        />
+      </div>
 
       <nav aria-label={copy.filterPhase} className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground w-24 text-xs">{copy.filterPhase}</span>

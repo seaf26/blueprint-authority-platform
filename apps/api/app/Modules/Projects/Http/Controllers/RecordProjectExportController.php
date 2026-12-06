@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Modules\Projects\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Modules\Projects\Services\ProjectActivityLog;
+use App\Modules\Projects\Services\RecordProjectExport;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+/** Records that the caller downloaded a project-wide list, so it appears in the project activity log. */
+final class RecordProjectExportController extends Controller
+{
+    public function __invoke(Request $request, string $projectId, RecordProjectExport $exports): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return response()->json(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Authentication is required.', 'retryable' => false]], 401);
+        }
+        $input = $request->json()->all();
+        $list = $input['list'] ?? null;
+        $rowCount = $input['rowCount'] ?? null;
+        $phase = $input['phase'] ?? null;
+        if (! $request->isJson()
+            || array_diff(array_keys($input), ['list', 'rowCount', 'phase']) !== []
+            || ! is_string($list) || ! array_key_exists($list, RecordProjectExport::LISTS)
+            || ! is_int($rowCount) || $rowCount < 0 || $rowCount > RecordProjectExport::MAX_ROWS
+            || ($phase !== null && (! is_string($phase) || ! in_array($phase, ProjectActivityLog::PHASES, true)))) {
+            return response()->json(['error' => ['code' => 'VALIDATION_FAILED', 'message' => 'The export record is invalid.', 'retryable' => false]], 422);
+        }
+
+        $result = $exports->record($user, strtolower($projectId), $list, $rowCount, $phase === null ? [] : ['phase' => $phase]);
+        if ($result['status'] !== 'recorded') {
+            return response()->json(['error' => ['code' => 'NOT_FOUND', 'message' => 'This list is unavailable.', 'retryable' => false]], 404);
+        }
+
+        return response()->json([
+            'data' => ['exportId' => $result['exportId'], 'recordedAt' => $result['recordedAt']],
+            'meta' => ['correlationId' => (string) Str::uuid()],
+        ], 201);
+    }
+}
