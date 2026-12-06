@@ -32,7 +32,11 @@ final class ReadCompanySubscriptionController extends Controller
             return $this->notFound();
         }
 
-        return response()->json(['data' => $result['data'], 'meta' => $this->metadata($result['data']['accepted_plan']['version'])]);
+        $data = $result['data'];
+        // Plan terms are a JSON object; an empty PHP array would otherwise be sent as [].
+        $data['accepted_plan']['entitlements'] = (object) $data['accepted_plan']['entitlements'];
+
+        return response()->json(['data' => $data, 'meta' => $this->metadata($data['accepted_plan']['version'])]);
     }
 
     /** @return array{correlation_id:string,data_as_of:string,source_version:int} */

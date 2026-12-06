@@ -83,7 +83,10 @@ final class ReadCompanySubscriptionTest extends TestCase
             'currency' => 'EGP',
             'interval_count' => 1,
             'interval_unit' => 'month',
-            'entitlements' => json_encode(['projects' => 12], JSON_THROW_ON_ERROR),
+            // Plan versions are append only, so the no-terms case is seeded rather than updated.
+            'entitlements' => $this->name() === 'test_a_plan_with_no_terms_sends_an_empty_object_not_a_list'
+                ? '[]'
+                : json_encode(['projects' => 12], JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -137,6 +140,17 @@ final class ReadCompanySubscriptionTest extends TestCase
             ->assertJsonPath('data.mutation_access.access_until', null)
             ->assertJsonMissingPath('data.company_id')
             ->assertJsonMissingPath('data.storage_locator');
+    }
+
+    public function test_a_plan_with_no_terms_sends_an_empty_object_not_a_list(): void
+    {
+        // Earlier tests may have cached this company's projection with the seeded terms.
+        app(CompanySubscriptionReadProjectionCache::class)->invalidateCompany(self::COMPANY_A);
+        Passport::actingAs($this->billingUser);
+
+        $response = $this->getJson('/api/v1/billing/subscription')->assertOk();
+
+        $this->assertStringContainsString('"entitlements":{}', $response->getContent());
     }
 
     public function test_mutation_access_is_current_and_is_not_part_of_the_cached_subscription_projection(): void
