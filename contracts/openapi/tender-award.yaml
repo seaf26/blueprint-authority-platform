@@ -309,9 +309,10 @@ components:
       properties:
         data:
           type: object
-          required: [tender_id, project_id, contract_id, session, blockers, technical_pass_mark_percentage, bids, minutes, letter_of_award, viewer]
+          required: [tender_id, package_number, project_id, contract_id, session, blockers, technical_pass_mark_percentage, bids, minutes, letter_of_award, viewer]
           properties:
             tender_id: { type: string, format: uuid }
+            package_number: { type: string, maxLength: 64, description: "The tender package number the Owner gave when publishing, for reports such as the printed award report." }
             project_id: { type: string, format: uuid }
             contract_id: { type: [string, 'null'], format: uuid, description: 'The Draft or signed contract created from the active Letter of Award, when one exists.' }
             technical_pass_mark_percentage: { type: [number, 'null'], description: "The evaluation setup's minimum technical score in percent, when one is set. The setup request carries it as the optional technicalPassMarkPercentage (0 to 100); phases/tender.yaml is pinned by PL-01 evidence BA-T09 and has not yet been updated with it." }

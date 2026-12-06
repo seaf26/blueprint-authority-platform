@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
-/** Records that the caller downloaded a project-wide list, so it appears in the project activity log. */
+/** Records that the caller downloaded or printed a project list, so it appears in the project activity log. */
 final class RecordProjectExportController extends Controller
 {
     public function __invoke(Request $request, string $projectId, RecordProjectExport $exports): JsonResponse
@@ -24,17 +24,20 @@ final class RecordProjectExportController extends Controller
         $rowCount = $input['rowCount'] ?? null;
         $phase = $input['phase'] ?? null;
         $contractId = $input['contractId'] ?? null;
+        $tenderId = $input['tenderId'] ?? null;
         $forContract = is_string($list) && in_array($list, RecordProjectExport::CONTRACT_LISTS, true);
+        $forTender = is_string($list) && in_array($list, RecordProjectExport::TENDER_LISTS, true);
         if (! $request->isJson()
-            || array_diff(array_keys($input), ['list', 'rowCount', 'phase', 'contractId']) !== []
+            || array_diff(array_keys($input), ['list', 'rowCount', 'phase', 'contractId', 'tenderId']) !== []
             || ! is_string($list) || ! array_key_exists($list, RecordProjectExport::LISTS)
             || ! is_int($rowCount) || $rowCount < 0 || $rowCount > RecordProjectExport::MAX_ROWS
             || ($phase !== null && ($list !== 'activity-log' || ! is_string($phase) || ! in_array($phase, ProjectActivityLog::PHASES, true)))
-            || ($forContract ? ! is_string($contractId) || ! Str::isUuid($contractId) : $contractId !== null)) {
+            || ($forContract ? ! is_string($contractId) || ! Str::isUuid($contractId) : $contractId !== null)
+            || ($forTender ? ! is_string($tenderId) || ! Str::isUuid($tenderId) : $tenderId !== null)) {
             return response()->json(['error' => ['code' => 'VALIDATION_FAILED', 'message' => 'The export record is invalid.', 'retryable' => false]], 422);
         }
 
-        $result = $exports->record($user, strtolower($projectId), $list, $forContract ? strtolower((string) $contractId) : null, $rowCount, $phase === null ? [] : ['phase' => $phase]);
+        $result = $exports->record($user, strtolower($projectId), $list, $forContract ? strtolower((string) $contractId) : null, $forTender ? strtolower((string) $tenderId) : null, $rowCount, $phase === null ? [] : ['phase' => $phase]);
         if ($result['status'] !== 'recorded') {
             return response()->json(['error' => ['code' => 'NOT_FOUND', 'message' => 'This list is unavailable.', 'retryable' => false]], 404);
         }

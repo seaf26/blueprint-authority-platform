@@ -49,6 +49,7 @@ export const ACTIVITY_ACTION_KEYS = Object.freeze([
   "tender.technical-assessment.record",
   "tender.opening.configure",
   "tender.opening.attend",
+  "tender.export.award-report",
   "contracts.site-handover.create",
   "contracts.site-handover.attach",
   "contracts.site-handover.revise",

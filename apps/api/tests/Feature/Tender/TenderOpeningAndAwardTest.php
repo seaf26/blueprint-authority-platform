@@ -84,7 +84,7 @@ final class TenderOpeningAndAwardTest extends TestCase
     {
         // Before opening: the chair is ready, a plain member may not open.
         Passport::actingAs($this->chair);
-        $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.session', null)->assertJsonPath('data.viewer.can_open', true)->assertJsonPath('data.blockers', []);
+        $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.session', null)->assertJsonPath('data.package_number', DB::table('tender_packages')->where('id', $this->tender)->value('package_number'))->assertJsonPath('data.viewer.can_open', true)->assertJsonPath('data.blockers', []);
         Passport::actingAs($this->member);
         $this->postJson($this->url('opening-session'))->assertForbidden();
         Passport::actingAs($this->directorA);
@@ -237,6 +237,38 @@ final class TenderOpeningAndAwardTest extends TestCase
         // Lowering the mark below the score lets the same bid through.
         $this->seedEvaluationPassMark($this->tender, $this->accounts['ceo'], 75.0);
         $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Lowest price'])->assertCreated();
+    }
+
+    public function test_the_award_report_print_is_recorded_only_for_people_who_can_read_the_opened_tender(): void
+    {
+        $exports = '/api/v1/projects/'.$this->project.'/exports';
+        $record = ['list' => 'award-report', 'rowCount' => 2, 'tenderId' => $this->tender];
+
+        // Before the bids are opened there is no report to print.
+        Passport::actingAs($this->ceo);
+        $this->postJson($exports, $record)->assertNotFound();
+
+        Passport::actingAs($this->chair);
+        $this->postJson($this->url('opening-session'))->assertCreated();
+
+        Passport::actingAs($this->ceo);
+        $this->postJson($exports, ['list' => 'award-report', 'rowCount' => 2])->assertUnprocessable();
+        $this->postJson($exports, [...$record, 'tenderId' => 'not-a-uuid'])->assertUnprocessable();
+        $this->postJson($exports, [...$record, 'contractId' => (string) Str::uuid()])->assertUnprocessable();
+        $this->postJson('/api/v1/projects/'.Str::uuid().'/exports', $record)->assertNotFound();
+        $this->postJson($exports, $record)->assertCreated()->assertJsonStructure(['data' => ['exportId', 'recordedAt']]);
+
+        $row = DB::table('project_export_audits')->sole();
+        self::assertSame('tender', $row->phase);
+        self::assertSame('tender.export.award-report', $row->action);
+        self::assertSame($this->accounts['ceo'], $row->actor_customer_account_id);
+        self::assertNull($row->contract_id);
+        self::assertEquals(['list' => 'award-report', 'format' => 'print', 'row_count' => 2, 'filter' => ['tender' => $this->tender]], json_decode((string) $row->metadata, true));
+
+        // A bidder cannot read the opening session, so cannot record a print of it either.
+        Passport::actingAs($this->directorB);
+        $this->postJson($exports, $record)->assertNotFound();
+        self::assertSame(1, DB::table('project_export_audits')->count());
     }
 
     private function url(string $suffix): string

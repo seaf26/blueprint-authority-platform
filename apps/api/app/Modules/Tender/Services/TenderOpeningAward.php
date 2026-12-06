@@ -72,6 +72,7 @@ final readonly class TenderOpeningAward
 
         return ['status' => 'ok', 'data' => [
             'tender_id' => $tenderId,
+            'package_number' => (string) DB::table('tender_packages')->where('id', $tenderId)->value('package_number'),
             'project_id' => $package->project_id,
             'contract_id' => $loa === null ? null : DB::table('contracts')->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(accepted_loa_ref, '$.recordId')) = ?", [$loa->id])->value('id'),
             'session' => $session === null ? null : [
