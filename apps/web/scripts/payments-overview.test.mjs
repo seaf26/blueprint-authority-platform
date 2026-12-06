@@ -99,7 +99,7 @@ test("payment certificate links open the History tab on the certificate, apart f
   let focused = null;
   const id = "ipc-payment-716a2ee9-a14f-44f3-80d6-9259bbe1ffec";
   const card = { focus: () => { focused = id; }, scrollIntoView: () => undefined };
-  class Observer { observe() {} disconnect() {} }
+  class Observer { observe() { return undefined; } disconnect() { return undefined; } }
   observePaymentHistoryHash(
     { location: { hash: `#${id}` }, MutationObserver: Observer },
     { body: {}, getElementById: (target) => (target === id ? card : null) },
