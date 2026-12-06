@@ -1,0 +1,86 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority project activity log contract
+  version: 0.1.0-project-activity
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Read-only project activity log (Stitch S15), built from the audit records each phase already keeps. Owner decision
+    2026-12-06 ("Owner sees all"): the project owner's company sees every company's recorded actions except other companies'
+    tender actions, so sealed bids and bidder identities are never revealed; any other company sees only its own company's
+    actions. Only who did what, when and on which record is returned; audit details are never returned.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/projects/{projectId}/activity:
+    get:
+      operationId: getProjectActivityLog
+      summary: Read the project's activity log, newest first, 50 per page.
+      description: >-
+        The caller needs an active role on the project (or, for the owner company, project read access). Everyone else gets
+        the same 404 as for an unknown project. Only the phase and before query parameters are accepted.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: phase
+          in: query
+          required: false
+          schema: { type: string, enum: [project, design, tender, contract, site, payments] }
+        - name: before
+          in: query
+          required: false
+          description: The nextCursor of the previous page.
+          schema: { type: string, maxLength: 200, pattern: '^[A-Za-z0-9_-]+$' }
+      responses:
+        '200':
+          description: One page of activity.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProjectActivityLogEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details: { type: object, additionalProperties: true }
+    ProjectActivityLogEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, viewerSide, items, nextCursor]
+          properties:
+            projectId: { type: string, format: uuid }
+            viewerSide: { type: string, enum: [owner, participant] }
+            nextCursor: { type: [string, 'null'] }
+            items:
+              type: array
+              maxItems: 50
+              items:
+                type: object
+                required: [eventId, phase, action, occurredAt, actorLabel, companyLabel, side, recordId, contractId]
+                properties:
+                  eventId: { type: string, format: uuid }
+                  phase: { type: string, enum: [project, design, tender, contract, site, payments] }
+                  action: { type: string, description: The audit action code recorded by the phase. }
+                  occurredAt: { type: string, format: date-time }
+                  actorLabel: { type: [string, 'null'] }
+                  companyLabel: { type: [string, 'null'] }
+                  side: { type: string, enum: [owner, other] }
+                  recordId: { type: [string, 'null'] }
+                  contractId: { type: [string, 'null'] }
+        meta: { type: object }

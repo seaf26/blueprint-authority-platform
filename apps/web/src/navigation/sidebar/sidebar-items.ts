@@ -4,6 +4,7 @@ import {
   CreditCard,
   FolderOpen,
   Handshake,
+  History,
   LayoutDashboard,
   type LucideIcon,
   MessagesSquare,
@@ -228,6 +229,13 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
       },
       {
+        id: "activity-log",
+        title: "Activity log",
+        url: PICK_A_PROJECT,
+        icon: History,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
         id: "access-administration",
         title: "Role access",
         url: "/dashboard/access",
@@ -323,6 +331,9 @@ function withWorkContext(item: NavMainItem, locale: DashboardLocale, context: Na
     case "team-chat":
       if (contract) return { ...link, url: `${contract}/chat` };
       return project ? { ...link, url: `${project}#contracts` } : { ...link, disabled: true };
+    // The activity log belongs to one project; the API decides which companies' actions are shown.
+    case "activity-log":
+      return project ? { ...link, url: `${project}/activity` } : { ...link, disabled: true };
     case "site-command-center":
       if (context.projectId && context.contractId) {
         return {
@@ -364,6 +375,7 @@ export function sidebarItemsFor(
     "tender-openings": messages.openings,
     billing: messages.subscription,
     "team-chat": messages.teamChat,
+    "activity-log": messages.activityLog,
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
     "platform-companies": messages.platformCompanies,

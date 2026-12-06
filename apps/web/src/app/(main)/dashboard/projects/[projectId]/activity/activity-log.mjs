@@ -1,0 +1,190 @@
+// Stitch S15: project activity log helpers. The API decides who sees what (owner decision 2026-12-06:
+// the owner company sees every company's actions, others only their own); these helpers only read and present it.
+
+export const ACTIVITY_PHASES = Object.freeze(["project", "design", "tender", "contract", "site", "payments"]);
+
+/** Action codes with their own plain-language label. Anything else falls back to a phase label plus the code. */
+export const ACTIVITY_ACTION_KEYS = Object.freeze([
+  "project.created",
+  "project.settings.locale.changed",
+  "project.settings.regional.changed",
+  "appointed",
+  "ended",
+  "design.discipline.configure",
+  "design.discipline.freeze",
+  "design.discipline.unfreeze",
+  "design.drawing.register",
+  "design.drawing.submit",
+  "design.revision.reserve",
+  "design.revision.attach-evidence",
+  "design.signoff.record",
+  "design.ceo.approve",
+  "design.ceo.reject",
+  "design.transmittal.draft.create",
+  "design.transmittal.cover-letter.attach",
+  "design.transmittal.issue",
+  "design.transmittal.receive",
+  "design.comment.raise",
+  "design.comment.respond",
+  "design.comment.close",
+  "design.concept.submit",
+  "design.concept.approve",
+  "design.dependency.record",
+  "design.dependency.close",
+  "tender.publish",
+  "tender.register",
+  "tender.prequalification.submit",
+  "tender.prequalification.evidence-upload",
+  "tender.prequalification.evaluate",
+  "tender.bid.submit",
+  "tender.bid.evidence-upload",
+  "tender.bid.financial-envelope-upload",
+  "tender.evaluation.configure",
+  "tender.technical-assessment.record",
+  "tender.opening.configure",
+  "tender.opening.attend",
+  "contracts.site-handover.create",
+  "contracts.site-handover.attach",
+  "contracts.site-handover.revise",
+  "contracts.site-handover.sign",
+  "site.ir.submit",
+  "site.ir.claim",
+  "site.ir.reassign",
+  "site.ir.grade-a",
+  "site.ir.grade-b",
+  "site.ir.grade-c",
+  "site.ir.grade-d",
+  "site.drawing.submit",
+  "site.drawing.review",
+  "site.daily-report.submit",
+  "payments.ipc.submit",
+  "payments.ipc.qs-certify",
+  "payments.ipc.re-certify",
+  "payments.ipc.owner-approve",
+  "payments.ipc.payment.installment.verify",
+  "payments.ipc.receipt.confirm",
+  "payments.variation-order.propose",
+]);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CURSOR = /^[A-Za-z0-9_-]{1,200}$/;
+const VIEWER_SIDES = new Set(["owner", "participant"]);
+const SIDES = new Set(["owner", "other"]);
+
+const isUuid = (value) => typeof value === "string" && UUID.test(value);
+const isNullableUuid = (value) => value === null || isUuid(value);
+const isNullableString = (value) => value === null || typeof value === "string";
+
+/** One activity row; null when it does not have the documented shape. */
+export function parseActivityItem(value) {
+  if (!value || typeof value !== "object") return null;
+  const v = value;
+  if (
+    !isUuid(v.eventId) ||
+    !ACTIVITY_PHASES.includes(v.phase) ||
+    typeof v.action !== "string" ||
+    v.action.length === 0 ||
+    typeof v.occurredAt !== "string" ||
+    !Number.isFinite(Date.parse(v.occurredAt)) ||
+    !isNullableString(v.actorLabel) ||
+    !isNullableString(v.companyLabel) ||
+    !SIDES.has(v.side) ||
+    !isNullableUuid(v.recordId) ||
+    !isNullableUuid(v.contractId)
+  ) {
+    return null;
+  }
+  return {
+    id: v.eventId,
+    phase: v.phase,
+    action: v.action,
+    occurredAt: v.occurredAt,
+    actorLabel: v.actorLabel,
+    companyLabel: v.companyLabel,
+    side: v.side,
+    recordId: v.recordId,
+    contractId: v.contractId,
+  };
+}
+
+/** One page of the log; null when any part is not understood, so the page never shows half an answer. */
+export function parseActivityLog(value) {
+  if (!value || typeof value !== "object" || !VIEWER_SIDES.has(value.viewerSide) || !Array.isArray(value.items)) {
+    return null;
+  }
+  if (typeof value.projectId !== "string" || !(value.nextCursor === null || CURSOR.test(value.nextCursor))) return null;
+  const items = value.items.map(parseActivityItem);
+  if (items.includes(null)) return null;
+  return { projectId: value.projectId, viewerSide: value.viewerSide, items, nextCursor: value.nextCursor };
+}
+
+/** The phase filter and page cursor from the address bar; anything unexpected is ignored. */
+export function activityQuery(searchParams) {
+  const first = (value) => (Array.isArray(value) ? value[0] : value);
+  const phase = first(searchParams?.phase);
+  const before = first(searchParams?.before);
+  return {
+    phase: typeof phase === "string" && ACTIVITY_PHASES.includes(phase) ? phase : null,
+    before: typeof before === "string" && CURSOR.test(before) ? before : null,
+  };
+}
+
+export function activityLogHref(projectId, { phase = null, before = null } = {}) {
+  const params = new URLSearchParams();
+  if (phase) params.set("phase", phase);
+  if (before) params.set("before", before);
+  const query = params.toString();
+  return `/dashboard/projects/${encodeURIComponent(projectId)}/activity${query ? `?${query}` : ""}`;
+}
+
+/** The API path for one page; only known values are passed on. */
+export function activityApiPath(projectId, query) {
+  const params = new URLSearchParams();
+  if (query.phase) params.set("phase", query.phase);
+  if (query.before) params.set("before", query.before);
+  const suffix = params.toString();
+  return `/api/v1/projects/${encodeURIComponent(projectId)}/activity${suffix ? `?${suffix}` : ""}`;
+}
+
+/** Which copy entry names this action: its own label, a generic file label, or null for the phase fallback. */
+export function activityActionKey(action) {
+  if (ACTIVITY_ACTION_KEYS.includes(action)) return action;
+  if (action.endsWith(".download.completed")) return "file-downloaded";
+  if (action.endsWith(".preview.completed") || action.endsWith(".viewer.opened")) return "file-opened";
+  return null;
+}
+
+/** Where a row can take the reader. Pages still check access themselves; this only builds the address. */
+export function activityRecordHref(projectId, item) {
+  const project = `/dashboard/projects/${encodeURIComponent(projectId)}`;
+  if (item.action.startsWith("design.transmittal.") && item.recordId) {
+    return `${project}/design/transmittals/${encodeURIComponent(item.recordId)}`;
+  }
+  if (item.contractId) {
+    const contract = `${project}/contracts/${encodeURIComponent(item.contractId)}`;
+    return item.phase === "payments" ? `${contract}/payments` : contract;
+  }
+  return null;
+}
+
+function dayKeyFormatter(timeZone) {
+  const options = { year: "numeric", month: "2-digit", day: "2-digit" };
+  try {
+    return new Intl.DateTimeFormat("en-CA", { ...options, timeZone });
+  } catch {
+    return new Intl.DateTimeFormat("en-CA", { ...options, timeZone: "UTC" });
+  }
+}
+
+/** Rows grouped by calendar day in the project time zone, keeping the API's newest-first order. */
+export function groupActivityByDay(items, timeZone) {
+  const format = dayKeyFormatter(timeZone);
+  const groups = [];
+  for (const item of items) {
+    const day = format.format(new Date(item.occurredAt));
+    const last = groups.at(-1);
+    if (last && last.day === day) last.items.push(item);
+    else groups.push({ day, items: [item] });
+  }
+  return groups;
+}

@@ -155,6 +155,7 @@ use App\Modules\Projects\Http\Controllers\CreateProjectController;
 use App\Modules\Projects\Http\Controllers\DownloadProjectDocumentVersionController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
+use App\Modules\Projects\Http\Controllers\ProjectActivityLogController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
@@ -559,6 +560,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}', PermittedProjectController::class)
             ->whereUuid('projectId')
             ->name('identity-access.projects.show');
+        // Stitch S15: read-only activity log (owner decision 2026-12-06: owner sees all, others only their own company).
+        Route::get('projects/{projectId}/activity', ProjectActivityLogController::class)
+            ->whereUuid('projectId')
+            ->name('projects.activity');
         Route::put('projects/{projectId}/settings/locale', SetProjectUiLocaleController::class)
             ->whereUuid('projectId')->name('projects.settings.locale');
         Route::put('projects/{projectId}/settings/regional', SetProjectRegionalSettingsController::class)

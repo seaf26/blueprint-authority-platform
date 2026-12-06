@@ -433,6 +433,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/activity",
+      "name": "projects.activity"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/projects/{projectId}/contracts",
       "name": "contracts.index"
     },
