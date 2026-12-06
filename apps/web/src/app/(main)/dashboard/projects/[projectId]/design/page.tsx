@@ -34,6 +34,7 @@ import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { FreezeChip } from "../../../_components/freeze-chip";
 import { parseDesignMetrics } from "./design-metrics.mjs";
 import { DesignProgressPanel } from "./design-progress-panel";
+import { ExportCsvButton } from "./export-csv-button";
 import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { DESIGN_DISCIPLINES, type DesignDiscipline, disciplineFreezeState } from "../../portfolio-overview.mjs";
 import { ProjectNotificationsPanel } from "../project-notifications-panel";
@@ -138,6 +139,11 @@ export default async function Page({ params, searchParams }: PageProps) {
             <Button asChild variant="outline">
               <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/transmittals`}>{overview.openTransmittals}</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/approval-log`}>
+                {dashboardMessages[locale].designExports.openApprovalLog}
+              </Link>
+            </Button>
             <Button asChild>
               <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>{overview.openReview}</Link>
             </Button>
@@ -150,9 +156,12 @@ export default async function Page({ params, searchParams }: PageProps) {
       <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
 
       <Card id="register" className="scroll-mt-16">
-        <CardHeader>
-          <CardTitle>{overview.registerTitle}</CardTitle>
-          <CardDescription>{overview.registerDescription}</CardDescription>
+        <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1.5">
+            <CardTitle>{overview.registerTitle}</CardTitle>
+            <CardDescription>{overview.registerDescription}</CardDescription>
+          </div>
+          <ExportCsvButton locale={locale} projectId={projectId} list="drawings" />
         </CardHeader>
         <CardContent className="space-y-4">
           <DisciplineFilter locale={locale} projectId={projectId} scopeQuery={scopeQuery} drawings={drawings} active={disciplineFilter} />

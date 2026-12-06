@@ -1863,6 +1863,61 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/approval-log:
+    get:
+      operationId: getDesignApprovalLog
+      summary: Read the project's approval log of CEO decisions on drawing revisions (Stitch M5/M7).
+      description: >-
+        Read-only, newest first, at most 500 rows (truncated is true when more exist). Only disciplines the caller can read
+        in the design workspace are listed, the same rule as revision history, which already shows these decisions. Reason
+        is null for an approval; decision is approved or rejected. Callers who cannot read any discipline get 404.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: The approval log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignApprovalLogEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/exports:
+    post:
+      operationId: recordDesignExport
+      summary: Record that the caller downloaded or printed a design list.
+      description: >-
+        Owner decision 2026-12-06: anyone who can see a design list may download exactly those rows, and each download is
+        written to the design audit trail, which the project activity log reads. The caller must be able to read the named
+        list now. Only the list, format and row count are kept. Print is offered only for the comment register. Callers who
+        cannot read the list get 404 and nothing is recorded.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordDesignExportRequest'
+      responses:
+        '201':
+          description: The export was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordDesignExportEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
   /api/v1/projects/{projectId}/design/reviewers:
     get:
       operationId: listEligibleDesignReviewers
@@ -4176,6 +4231,56 @@ components:
         decidedReviews: { type: integer, minimum: 0 }
         averageReviewDays: { type: [number, 'null'], minimum: 0 }
         lastSubmissionAt: { type: [string, 'null'], format: date-time }
+    DesignApprovalLogEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, disciplines, truncated, items]
+          properties:
+            projectId: { type: string, format: uuid }
+            disciplines: { type: integer, minimum: 1, maximum: 5 }
+            truncated: { type: boolean }
+            items:
+              type: array
+              maxItems: 500
+              items:
+                type: object
+                required: [decisionId, drawingId, drawingNumber, drawingTitle, discipline, revisionId, revisionCode, decision, reason, technicalSignerLabel, decidedByLabel, decidedAt]
+                properties:
+                  decisionId: { type: string, format: uuid }
+                  drawingId: { type: string, format: uuid }
+                  drawingNumber: { type: string }
+                  drawingTitle: { type: string }
+                  discipline: { type: string, enum: [architectural, structural, mep, low-current, civil] }
+                  revisionId: { type: string, format: uuid }
+                  revisionCode: { type: string }
+                  decision: { type: string, enum: [approved, rejected] }
+                  reason: { type: [string, 'null'] }
+                  technicalSignerLabel: { type: [string, 'null'] }
+                  decidedByLabel: { type: [string, 'null'] }
+                  decidedAt: { type: string, format: date-time }
+        meta: { type: object }
+    RecordDesignExportRequest:
+      type: object
+      additionalProperties: false
+      required: [list, format, rowCount]
+      properties:
+        list: { type: string, enum: [drawings, comments, transmittals, approval-log] }
+        format: { type: string, enum: [csv, print] }
+        rowCount: { type: integer, minimum: 0, maximum: 100000 }
+    RecordDesignExportEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [exportId, recordedAt]
+          properties:
+            exportId: { type: string, format: uuid }
+            recordedAt: { type: string, format: date-time }
+        meta: { type: object }
     DesignProgressMetricsEnvelope:
       type: object
       required: [data, meta]

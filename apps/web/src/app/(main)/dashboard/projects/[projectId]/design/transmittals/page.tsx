@@ -19,6 +19,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { WorkspaceHeader } from "../../../../_components/workspace-header";
+import { ExportCsvButton } from "../export-csv-button";
 import {
   daysInReview,
   filterTransmittals,
@@ -181,6 +182,10 @@ function Register({
           }
         />
       </nav>
+
+      <div className="flex justify-end">
+        <ExportCsvButton locale={locale} projectId={projectId} list="transmittals" />
+      </div>
 
       <Card className="overflow-hidden p-0">
         {visible.length === 0 ? (

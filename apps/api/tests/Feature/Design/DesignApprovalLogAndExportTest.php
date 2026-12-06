@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Feature\Design;
+
+use App\Models\User;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\Projects\Models\Project;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Laravel\Passport\Passport;
+use Tests\TestCase;
+
+/** Stitch M5/M7 approval log and the owner's 2026-12-06 export rule: see it, export it, and every export is logged. */
+final class DesignApprovalLogAndExportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const OWNER = '59000000-0000-0000-0000-000000000001';
+
+    private const CONSULTANT = '59000000-0000-0000-0000-000000000002';
+
+    private const PROJECT = '79000000-0000-0000-0000-000000000001';
+
+    private string $keyPath;
+
+    /** @var array<string,User> */
+    private array $users = [];
+
+    /** @var array<string,string> */
+    private array $accounts = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-12-06 10:00:00');
+        $this->keyPath = sys_get_temp_dir().'/passport-design-exports-'.bin2hex(random_bytes(8));
+        mkdir($this->keyPath, 0700, true);
+        Passport::loadKeysFrom($this->keyPath);
+        Artisan::call('passport:keys');
+
+        Company::query()->create(['id' => self::OWNER, 'label' => 'Nile Owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
+        Company::query()->create(['id' => self::CONSULTANT, 'label' => 'Delta Design', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        $n = 0;
+        foreach (['reviewer' => self::OWNER, 'structural' => self::OWNER, 'outsider' => self::OWNER, 'engineer' => self::CONSULTANT] as $key => $company) {
+            $n++;
+            $this->accounts[$key] = sprintf('69000000-0000-0000-0000-%012d', $n);
+            $this->users[$key] = User::factory()->create();
+            CustomerAccount::query()->create(['id' => $this->accounts[$key], 'company_id' => $company, 'label' => ucfirst($key), 'status' => 'active', 'record_version' => 1]);
+            CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $this->accounts[$key], 'user_id' => $this->users[$key]->id]);
+        }
+        Project::query()->create([
+            'id' => self::PROJECT,
+            'label' => 'Exports Project',
+            'owner_company_id' => self::OWNER,
+            'creator_customer_user_id' => $this->users['reviewer']->id,
+            'status' => 'active',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'settings_version' => 1,
+            'timezone' => 'Africa/Cairo',
+            'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:project-settings:v1'],
+        ]);
+        $this->grant('reviewer', null);
+        $this->grant('structural', ['structural']);
+
+        Schema::disableForeignKeyConstraints();
+        $this->ceoDecision($this->drawing('structural', 'S-101', 'approved'), 'approved', null, '2026-12-04 09:00:00');
+        $this->ceoDecision($this->drawing('architectural', 'A-101', 'rejected'), 'rejected', 'Stair widths do not match the fire plan.', '2026-12-05 09:00:00');
+        $this->drawing('structural', 'S-102', 'pending-ceo-approval');
+        Schema::enableForeignKeyConstraints();
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->keyPath);
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_the_approval_log_lists_decisions_newest_first_only_in_readable_disciplines(): void
+    {
+        Passport::actingAs($this->users['reviewer']);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/design/approval-log')
+            ->assertOk()
+            ->assertJsonPath('data.projectId', self::PROJECT)
+            ->assertJsonPath('data.disciplines', 5)
+            ->assertJsonPath('data.truncated', false)
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.items.0.drawingNumber', 'A-101')
+            ->assertJsonPath('data.items.0.decision', 'rejected')
+            ->assertJsonPath('data.items.0.reason', 'Stair widths do not match the fire plan.')
+            ->assertJsonPath('data.items.0.decidedByLabel', 'Reviewer')
+            ->assertJsonPath('data.items.0.technicalSignerLabel', 'Reviewer')
+            ->assertJsonPath('data.items.0.decidedAt', '2026-12-05T09:00:00.000000Z')
+            ->assertJsonPath('data.items.1.drawingNumber', 'S-101')
+            ->assertJsonPath('data.items.1.decision', 'approved')
+            ->assertJsonPath('data.items.1.reason', null);
+
+        Passport::actingAs($this->users['structural']);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/design/approval-log')
+            ->assertOk()
+            ->assertJsonPath('data.disciplines', 1)
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.discipline', 'structural');
+
+        Passport::actingAs($this->users['outsider']);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/design/approval-log')->assertNotFound();
+    }
+
+    public function test_an_export_is_recorded_for_a_reader_and_shows_in_the_activity_log(): void
+    {
+        Passport::actingAs($this->users['reviewer']);
+        $exportId = $this->postJson('/api/v1/projects/'.self::PROJECT.'/design/exports', ['list' => 'approval-log', 'format' => 'csv', 'rowCount' => 2])
+            ->assertCreated()
+            ->assertJsonPath('data.recordedAt', '2026-12-06T10:00:00.000000Z')
+            ->json('data.exportId');
+        $this->postJson('/api/v1/projects/'.self::PROJECT.'/design/exports', ['list' => 'comments', 'format' => 'print', 'rowCount' => 0])
+            ->assertCreated();
+
+        $audit = DB::table('design_audits')->where('action', 'design.export.approval-log')->sole();
+        self::assertSame($exportId, $audit->record_id);
+        self::assertSame($this->accounts['reviewer'], $audit->actor_customer_account_id);
+        self::assertSame(self::OWNER, $audit->company_id);
+        self::assertSame(['list' => 'approval-log', 'format' => 'csv', 'row_count' => 2], json_decode((string) $audit->metadata, true));
+
+        $actions = collect($this->getJson('/api/v1/projects/'.self::PROJECT.'/activity')->assertOk()->json('data.items'))->pluck('action')->all();
+        self::assertContains('design.export.approval-log', $actions);
+        self::assertContains('design.export.comments', $actions);
+    }
+
+    public function test_exports_are_refused_for_outsiders_and_malformed_records(): void
+    {
+        Passport::actingAs($this->users['outsider']);
+        $this->postJson('/api/v1/projects/'.self::PROJECT.'/design/exports', ['list' => 'drawings', 'format' => 'csv', 'rowCount' => 1])
+            ->assertNotFound();
+
+        Passport::actingAs($this->users['reviewer']);
+        foreach ([
+            ['list' => 'drawings', 'format' => 'csv', 'rowCount' => 1, 'extra' => true],
+            ['list' => 'bids', 'format' => 'csv', 'rowCount' => 1],
+            ['list' => 'drawings', 'format' => 'print', 'rowCount' => 1],
+            ['list' => 'drawings', 'format' => 'pdf', 'rowCount' => 1],
+            ['list' => 'drawings', 'format' => 'csv', 'rowCount' => -1],
+            ['list' => 'drawings', 'format' => 'csv', 'rowCount' => '3'],
+            ['list' => 'drawings', 'format' => 'csv'],
+        ] as $body) {
+            $this->postJson('/api/v1/projects/'.self::PROJECT.'/design/exports', $body)->assertUnprocessable();
+        }
+        self::assertSame(0, DB::table('design_audits')->where('action', 'like', 'design.export.%')->count());
+    }
+
+    /** @param list<string>|null $disciplines */
+    private function grant(string $key, ?array $disciplines): void
+    {
+        ScopedAccessGrant::query()->create([
+            'id' => (string) Str::uuid(),
+            'customer_account_id' => $this->accounts[$key],
+            'company_id' => self::OWNER,
+            'role_id' => 'owner-technical-reviewer',
+            'permission_ids' => ['design.workspace.read'],
+            'context' => $disciplines === null ? [] : ['phase' => 'Design', 'designDisciplines' => $disciplines],
+            'restrictions' => $disciplines === null
+                ? ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']]
+                : ['recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $this->accounts['reviewer'],
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+    }
+
+    /** @return array{drawing:string,revision:string|null,discipline:string} */
+    private function drawing(string $discipline, string $number, ?string $status, string $at = '2026-12-01 08:00:00'): array
+    {
+        $id = (string) Str::uuid();
+        DB::table('design_drawings')->insert([
+            'id' => $id, 'project_id' => self::PROJECT, 'discipline' => $discipline, 'drawing_number' => $number,
+            'drawing_number_normalized' => $number, 'title' => $number, 'drawing_type' => 'plan', 'status' => 'registered',
+            'command_id' => (string) Str::uuid(), 'command_fingerprint' => str_repeat('a', 64),
+            'registered_by_customer_account_id' => $this->accounts['engineer'], 'record_version' => 1, 'business_revision' => 1,
+            'registered_at' => $at, 'created_at' => $at, 'updated_at' => $at,
+        ]);
+        $drawing = ['drawing' => $id, 'revision' => null, 'discipline' => $discipline];
+
+        return $status === null ? $drawing : $this->revision($drawing, $discipline, $status, $at);
+    }
+
+    /**
+     * @param  array{drawing:string,revision:string|null,discipline:string}  $drawing
+     * @return array{drawing:string,revision:string,discipline:string}
+     */
+    private function revision(array $drawing, string $discipline, string $status, string $at): array
+    {
+        $id = (string) Str::uuid();
+        DB::table('design_drawing_revisions')->insert([
+            'id' => $id, 'project_id' => self::PROJECT, 'drawing_id' => $drawing['drawing'], 'discipline' => $discipline,
+            'revision_code' => 'P'.substr($id, 0, 4), 'revision_code_normalized' => 'P'.substr($id, 0, 4),
+            'file_version_id' => (string) Str::uuid(), 'evidence_ref' => json_encode(['synthetic' => true], JSON_THROW_ON_ERROR),
+            'recorded_by_customer_account_id' => $this->accounts['engineer'], 'uploader_company_id' => self::CONSULTANT,
+            'status' => $status, 'record_version' => 1, 'business_revision' => 1, 'command_id' => (string) Str::uuid(),
+            'command_fingerprint' => str_repeat('b', 64), 'recorded_at' => $at, 'created_at' => $at, 'updated_at' => $at,
+        ]);
+
+        return ['drawing' => $drawing['drawing'], 'revision' => $id, 'discipline' => $discipline];
+    }
+
+    /** @param array{drawing:string,revision:string|null,discipline:string} $drawing */
+    private function ceoDecision(array $drawing, string $decision, ?string $reason, string $at): void
+    {
+        DB::table('design_revision_ceo_decisions')->insert([
+            'id' => (string) Str::uuid(), 'project_id' => self::PROJECT, 'drawing_id' => $drawing['drawing'], 'revision_id' => $drawing['revision'],
+            'owner_company_id' => self::OWNER, 'technical_signer_customer_account_id' => $this->accounts['reviewer'],
+            'decided_by_customer_account_id' => $this->accounts['reviewer'], 'decision' => $decision, 'reason' => $reason, 'source_business_version' => 3,
+            'result_record_version' => 4, 'command_id' => (string) Str::uuid(), 'command_fingerprint' => str_repeat('e', 64),
+            'result' => json_encode(['synthetic' => true], JSON_THROW_ON_ERROR), 'decided_at' => $at, 'created_at' => $at, 'updated_at' => $at,
+        ]);
+    }
+}

@@ -13,6 +13,8 @@ import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardL
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { projectDesignComments, SESSION_COOKIE } from "@/server/auth/bff";
 
+import { ExportCsvButton } from "../export-csv-button";
+
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
   const locale = await projectDashboardLocale(cookieStore.get(SESSION_COOKIE)?.value, projectId, resolveDashboardLocale(cookieStore.get("ba_locale")?.value));
@@ -68,6 +70,14 @@ export default async function Page({ params, searchParams }: PageProps) {
             <Badge variant="secondary">{copy.accessBadge}</Badge>
           </div>
           <CardDescription>{copy.accessDescription}</CardDescription>
+          <div className="flex flex-wrap items-start gap-2 pt-2">
+            <ExportCsvButton locale={locale} projectId={projectId} list="comments" />
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments/print`}>
+                {dashboardMessages[locale].designExports.openPrint}
+              </Link>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <InboxContent locale={locale} projectId={projectId} drawingId={drawingId} result={result} />

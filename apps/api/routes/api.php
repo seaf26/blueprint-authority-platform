@@ -41,6 +41,7 @@ use App\Modules\Design\Http\Controllers\ConfigureDesignProjectDrawingPrefixContr
 use App\Modules\Design\Http\Controllers\ConfigureDesignProjectTransmittalReviewSlaController;
 use App\Modules\Design\Http\Controllers\CreateDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\DecideDesignRevisionAsCeoController;
+use App\Modules\Design\Http\Controllers\DesignApprovalLogController;
 use App\Modules\Design\Http\Controllers\DesignConceptHistoryController;
 use App\Modules\Design\Http\Controllers\DesignConsultantAppointmentsController;
 use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
@@ -72,6 +73,7 @@ use App\Modules\Design\Http\Controllers\ReadDesignProjectDrawingPrefixController
 use App\Modules\Design\Http\Controllers\ReceiveDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\RecordDesignConceptDecisionController;
 use App\Modules\Design\Http\Controllers\RecordDesignDependencyController;
+use App\Modules\Design\Http\Controllers\RecordDesignExportController;
 use App\Modules\Design\Http\Controllers\RecordDesignTechnicalSignoffController;
 use App\Modules\Design\Http\Controllers\RegisterDesignDrawingController;
 use App\Modules\Design\Http\Controllers\ReserveDesignDrawingRevisionController;
@@ -1111,6 +1113,14 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/metrics', DesignProgressMetricsController::class)
             ->whereUuid('projectId')
             ->name('design.metrics.show');
+        // Stitch M5/M7: read-only approval log of CEO decisions over the caller's visible disciplines.
+        Route::get('projects/{projectId}/design/approval-log', DesignApprovalLogController::class)
+            ->whereUuid('projectId')
+            ->name('design.approval-log.index');
+        // Owner decision 2026-12-06: each design list download or print is recorded for the activity log.
+        Route::post('projects/{projectId}/design/exports', RecordDesignExportController::class)
+            ->whereUuid('projectId')
+            ->name('design.exports.record');
         Route::get('projects/{projectId}/design/reviewers', ListEligibleDesignReviewersController::class)
             ->whereUuid('projectId')
             ->name('design.reviewers.index');

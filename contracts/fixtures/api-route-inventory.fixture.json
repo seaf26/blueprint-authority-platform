@@ -573,6 +573,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/approval-log",
+      "name": "design.approval-log.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/exports",
+      "name": "design.exports.record"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content",
       "name": "design.transmittals.files.content"
     },
