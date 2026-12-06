@@ -1,0 +1,220 @@
+import { cn } from "cn";
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
+import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
+
+import { StatCards } from "../../../../../_components/stat-cards";
+import type { PaymentFigures } from "./payment-figures.mjs";
+
+const STEPS = ["claim", "qs", "re", "owner", "paid"] as const;
+
+/** Stitch's W-06 payments ledger for the Owner side, built from approved certificates and the Owner approval queue. */
+export function PaymentsOverview({
+  locale,
+  timeZone,
+  contractId,
+  figures,
+  terms,
+}: {
+  locale: DashboardLocale;
+  timeZone: string;
+  contractId: string;
+  figures: PaymentFigures;
+  terms: { currency: string | null; retentionBasisPoints: number; paymentPeriodDays: number | null } | null;
+}) {
+  const copy = dashboardMessages[locale].workspace.paymentsOverview;
+  const count = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
+  const percent = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", { style: "percent", maximumFractionDigits: 2 });
+  const money = (minor: number | null, currency: string | null = figures.currency) => (
+    <bdi dir="ltr">{formatMoneyMinor(minor, currency, locale)}</bdi>
+  );
+  const date = (value: string | null) => (value ? formatProjectDate(value, locale, timeZone) : "—");
+
+  return (
+    <>
+      {terms ? (
+        <p className="text-muted-foreground -mt-3 text-sm">
+          {interpolate(copy.scope, {
+            ref: contractId.slice(0, 8),
+            currency: terms.currency ?? copy.notSet,
+            retention: percent.format(terms.retentionBasisPoints / 10000),
+            period:
+              terms.paymentPeriodDays === null
+                ? copy.notSet
+                : interpolate(copy.periodDays, { days: count.format(terms.paymentPeriodDays) }),
+          })}
+        </p>
+      ) : null}
+
+      <section aria-label={copy.rulesLabel} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {copy.rules.map((rule, index) => (
+          <div key={rule.title} className="space-y-1.5 rounded-md border p-4">
+            <p className="text-muted-foreground text-xs font-medium">{interpolate(copy.ruleNumber, { number: count.format(index + 1) })}</p>
+            <p className="text-sm font-medium">{rule.title}</p>
+            <p className="text-muted-foreground text-xs leading-5">{rule.body}</p>
+          </div>
+        ))}
+      </section>
+
+      <StatCards
+        label={copy.statsLabel}
+        cards={[
+          {
+            id: "waiting",
+            label: copy.statWaiting,
+            value: count.format(figures.counts.waiting),
+            note: figures.counts.waiting > 0 ? <>{copy.statWaitingNote} {money(figures.waitingNetMinor)}</> : copy.statWaitingNone,
+          },
+          {
+            id: "approved",
+            label: copy.statApproved,
+            value: money(figures.approvedMinor),
+            note: interpolate(copy.statApprovedNote, { count: count.format(figures.rows.length) }),
+          },
+          {
+            id: "paid",
+            label: copy.statPaid,
+            value: money(figures.paidMinor),
+            note: interpolate(copy.statPaidNote, { count: count.format(figures.counts.paid) }),
+          },
+          {
+            id: "balance",
+            label: copy.statBalance,
+            value: money(figures.balanceMinor),
+            note: interpolate(copy.statBalanceNote, { count: count.format(figures.overdueCount) }),
+          },
+        ]}
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.pathTitle}</CardTitle>
+          <CardDescription className="max-w-3xl leading-6">{copy.pathDescription}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {STEPS.map((step, index) => (
+              <li key={step} className="space-y-1.5 rounded-md border p-3">
+                <p className="text-muted-foreground text-xs">{interpolate(copy.stepNumber, { number: count.format(index + 1) })}</p>
+                <p className="text-sm font-medium">{copy.steps[step].title}</p>
+                <p className="text-muted-foreground text-xs leading-5">{copy.steps[step].body}</p>
+                {step === "owner" ? (
+                  <p className="text-xs font-medium">{interpolate(copy.stepWaiting, { count: count.format(figures.counts.waiting) })}</p>
+                ) : null}
+                {step === "paid" ? (
+                  <p className="text-xs font-medium">
+                    {interpolate(copy.stepPaid, {
+                      unpaid: count.format(figures.counts.unpaid),
+                      partly: count.format(figures.counts.partlyPaid),
+                      paid: count.format(figures.counts.paid),
+                    })}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+
+      {figures.waiting.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{copy.waitingTitle}</CardTitle>
+            <CardDescription>{copy.waitingDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-xs">
+                    <th className="py-2 pe-4 text-start font-medium">{copy.waitingColumns.claim}</th>
+                    <th className="py-2 pe-4 text-start font-medium">{copy.waitingColumns.certified}</th>
+                    <th className="py-2 pe-4 text-end font-medium">{copy.waitingColumns.gross}</th>
+                    <th className="py-2 pe-4 text-end font-medium">{copy.waitingColumns.retention}</th>
+                    <th className="py-2 pe-4 text-end font-medium">{copy.waitingColumns.net}</th>
+                    <th className="py-2 text-start font-medium">{copy.waitingColumns.due}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {figures.waiting.map((row) => (
+                    <tr key={row.claimId} className="border-b last:border-0">
+                      <td className="py-2.5 pe-4 font-mono text-xs" dir="ltr">{row.claimId.slice(0, 8)}</td>
+                      <td className="py-2.5 pe-4 whitespace-nowrap">{formatProjectDateTime(row.reCertifiedAt, locale, timeZone)}</td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.grossMinor, row.currency)}</td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.retentionMinor, row.currency)}</td>
+                      <td className="py-2.5 pe-4 text-end font-medium whitespace-nowrap tabular-nums">{money(row.netMinor, row.currency)}</td>
+                      <td className="py-2.5 whitespace-nowrap">{date(row.dueDate)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.ledgerTitle}</CardTitle>
+          <CardDescription>{copy.ledgerDescription}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {figures.rows.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{copy.ledgerEmpty}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-xs">
+                    <th className="py-2 pe-4 text-start font-medium">{copy.ledgerColumns.ipc}</th>
+                    <th className="py-2 pe-4 text-start font-medium">{copy.ledgerColumns.approved}</th>
+                    <th className="py-2 pe-4 text-end font-medium">{copy.ledgerColumns.amount}</th>
+                    <th className="py-2 pe-4 text-end font-medium">{copy.ledgerColumns.paid}</th>
+                    <th className="py-2 pe-4 text-end font-medium">{copy.ledgerColumns.balance}</th>
+                    <th className="py-2 pe-4 text-start font-medium">{copy.ledgerColumns.due}</th>
+                    <th className="py-2 text-start font-medium">{copy.ledgerColumns.status}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {figures.rows.map((row) => (
+                    <tr key={row.ipcId} className="border-b last:border-0">
+                      <td className="py-2.5 pe-4">
+                        <a
+                          className="font-mono text-xs font-medium underline-offset-4 hover:underline"
+                          dir="ltr"
+                          href={`#ipc-payment-${row.ipcId}`}
+                        >
+                          {row.ipcId.slice(0, 8)}
+                        </a>
+                      </td>
+                      <td className="py-2.5 pe-4 whitespace-nowrap">{formatProjectDateTime(row.issuedAt, locale, timeZone)}</td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.approvedMinor, row.currency)}</td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.paidMinor, row.currency)}</td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.balanceMinor, row.currency)}</td>
+                      <td className={cn("py-2.5 pe-4 whitespace-nowrap", row.overdue && "font-semibold")}>
+                        {date(row.dueDate)}
+                        {row.overdue ? <> · {copy.overdue}</> : null}
+                      </td>
+                      <td className="py-2.5 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-md border px-2 py-0.5 text-xs font-medium",
+                            row.status === "Paid" && "border-foreground bg-foreground text-background",
+                          )}
+                        >
+                          {copy.statuses[row.status]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}

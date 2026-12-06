@@ -70,7 +70,12 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { cont
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       {items.map((item) => (
-        <Card key={item.instructionRef.recordId}>
+        <Card
+          id={`ipc-payment-${item.ipcVersionRef.recordId}`}
+          key={item.instructionRef.recordId}
+          tabIndex={-1}
+          className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring"
+        >
           <CardHeader>
             <CardTitle className="text-base">
               {copy.instruction} <ShortRef id={item.instructionRef.recordId} /> · {copy.version} <bdi dir="ltr">{item.instructionRef.businessVersion}</bdi>

@@ -9,8 +9,20 @@ import { ShortRef } from "@/components/short-ref";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { projectDateInputValue } from "@/lib/i18n/project-date";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
-import { contractCompletionWorkspace, permittedProjectDetails, projectContracts, projectNotifications, SESSION_COOKIE, variationOrderHistory } from "@/server/auth/bff";
+import {
+  contractCompletionWorkspace,
+  ipcPaymentPosition,
+  paymentIpcStatusHistory,
+  pendingOwnerIpcClaims,
+  permittedProjectDetails,
+  projectContracts,
+  projectNotifications,
+  SESSION_COOKIE,
+  variationOrderHistory,
+} from "@/server/auth/bff";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { ContractorIpcClaims } from "./contractor-ipc-claims";
@@ -29,6 +41,8 @@ import { ContractorIpcQuantityDisputes } from "./contractor-ipc-quantity-dispute
 import { ReIpcQuantityDisputes } from "./re-ipc-quantity-disputes";
 import { CompletionDefectsHistory } from "./completion-defects-history";
 import { VariationOrders } from "./variation-orders";
+import { type MoneyPreview, paymentFigures } from "./payment-figures.mjs";
+import { PaymentsOverview } from "./payments-overview";
 import { ProjectNotificationsPanel } from "../../../project-notifications-panel";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string; contractId: string }> }): Promise<Metadata> {
@@ -65,21 +79,35 @@ export default async function Page({ params }: Props) {
   if (variationHistory.status === "unauthenticated") redirect("/auth/v2/login");
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (completionHistory.status === "unauthenticated") redirect("/auth/v2/login");
+  const overview = await ownerPaymentsOverview(handle, contractId, timeZone);
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <WorkspaceHeader
         locale={locale}
-        title={dashboardMessages[locale].workspace.payments.title}
-        description={dashboardMessages[locale].workspace.payments.description}
+        eyebrow={dashboardMessages[locale].workspace.paymentsOverview.eyebrow}
+        title={overview ? dashboardMessages[locale].workspace.paymentsOverview.title : dashboardMessages[locale].workspace.payments.title}
+        description={
+          overview ? dashboardMessages[locale].workspace.paymentsOverview.description : dashboardMessages[locale].workspace.payments.description
+        }
         action={
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
-              {dashboardMessages[locale].workspace.projectOverview.action}
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
+                {dashboardMessages[locale].workspace.projectOverview.action}
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`}>
+                {dashboardMessages[locale].workspace.paymentsOverview.openContract}
+              </Link>
+            </Button>
+          </>
         }
       />
+      {overview ? (
+        <PaymentsOverview locale={locale} timeZone={timeZone} contractId={contractId} figures={overview.figures} terms={overview.terms} />
+      ) : null}
       <ProjectNotificationsPanel
         projectId={projectId}
         locale={locale}
@@ -149,6 +177,55 @@ export default async function Page({ params }: Props) {
       />
     </div>
   );
+}
+
+/** Shown only to accounts that can read the Owner's approved certificates; others keep the page as before. */
+async function ownerPaymentsOverview(handle: string, contractId: string, timeZone: string) {
+  const history = await paymentIpcStatusHistory(handle, contractId);
+  if (history.status !== "ready" || !history.items) return null;
+  const contractPath = `/api/v1/contracts/${encodeURIComponent(contractId)}`;
+  const [queue, draft, approved] = await Promise.all([
+    pendingOwnerIpcClaims(handle, contractId),
+    onboardingSessionRequest(handle, "GET", `${contractPath}/draft`),
+    Promise.all(
+      history.items.map(async (item) => {
+        const ipcId = item.ipcVersionRef.recordId;
+        const [position, due] = await Promise.all([
+          ipcPaymentPosition(handle, contractId, ipcId),
+          onboardingSessionRequest(handle, "GET", `${contractPath}/ipc-versions/${encodeURIComponent(ipcId)}/payment-due-date`),
+        ]);
+        const dueDate = due.status === "ok" ? (due.data as { payment_due_date?: unknown } | null)?.payment_due_date : null;
+        return {
+          ipcId,
+          issuedAt: item.issuedAt,
+          paymentStatus: item.paymentStatus,
+          position: position.status === "ready" && position.position ? position.position : null,
+          dueDate: typeof dueDate === "string" ? dueDate : null,
+        };
+      }),
+    ),
+  ]);
+  const claims = queue.status === "ready" ? (queue.items ?? []) : [];
+  const pending = await Promise.all(
+    claims.map(async (claim) => {
+      const preview = await onboardingSessionRequest(
+        handle,
+        "GET",
+        `${contractPath}/payment-ipc-claims/${encodeURIComponent(claim.claimId)}/money-preview`,
+      );
+      return { claimId: claim.claimId, reCertifiedAt: claim.reCertifiedAt, preview: preview.status === "ok" ? (preview.data as MoneyPreview) : null };
+    }),
+  );
+  const terms =
+    draft.status === "ok"
+      ? (draft.data as { currency: string | null; retention_basis_points: number; payment_period_days: number | null })
+      : null;
+  return {
+    figures: paymentFigures({ approved, pending, today: projectDateInputValue(timeZone) }),
+    terms: terms
+      ? { currency: terms.currency, retentionBasisPoints: terms.retention_basis_points, paymentPeriodDays: terms.payment_period_days }
+      : null,
+  };
 }
 
 function Unavailable({ locale }: { locale: "en" | "ar" }) {
