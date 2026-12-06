@@ -187,7 +187,11 @@ test("the API keeps chat readable only to people who can open the contract and o
     .split(/(?=Route::(?:get|post|put|patch|delete)\()/)
     .filter((statement) => statement.startsWith("Route::") && statement.includes("ContractTeamChatController"));
   assert.equal(chatRoutes.length, 2);
+  // Owner decision 2026-12-06: chat stays open when a subscription lapses, and the Subscription page says so.
   for (const statement of chatRoutes) assert.doesNotMatch(statement, /RequireCompanyMutationEntitlement/);
+  const copy = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
+  assert.ok(copy.includes("Each contract's team chat, which changes no contract record."));
+  assert.ok(copy.includes("محادثة الفريق في كل عقد، فهي لا تغيّر أي سجل في العقد."));
   assert.match(service, /'contract\.read',[\s\S]*AppointmentRequirement::None : AppointmentRequirement::Execution/);
   assert.doesNotMatch(service, /->update\(|->delete\(/, "messages are never edited or removed");
 });
