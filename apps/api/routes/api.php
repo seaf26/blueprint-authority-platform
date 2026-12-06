@@ -47,6 +47,7 @@ use App\Modules\Design\Http\Controllers\DesignConsultantAppointmentsController;
 use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
 use App\Modules\Design\Http\Controllers\DesignProgressMetricsController;
 use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
+use App\Modules\Design\Http\Controllers\DesignSearchController;
 use App\Modules\Design\Http\Controllers\DesignSiteNoteController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReceiptInboxController;
@@ -1122,6 +1123,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/approval-log', DesignApprovalLogController::class)
             ->whereUuid('projectId')
             ->name('design.approval-log.index');
+        // Stitch shared navigation: search the drawings, comments and transmittals the caller can already read.
+        Route::get('projects/{projectId}/design/search', DesignSearchController::class)
+            ->whereUuid('projectId')
+            ->middleware('throttle:60,1')
+            ->name('design.search');
         // Owner decision 2026-12-06: each design list download or print is recorded for the activity log.
         Route::post('projects/{projectId}/design/exports', RecordDesignExportController::class)
             ->whereUuid('projectId')

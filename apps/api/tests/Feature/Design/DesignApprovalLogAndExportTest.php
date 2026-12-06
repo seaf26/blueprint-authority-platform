@@ -168,6 +168,37 @@ final class DesignApprovalLogAndExportTest extends TestCase
         self::assertSame(0, DB::table('design_audits')->where('action', 'like', 'design.export.%')->count());
     }
 
+    public function test_search_finds_only_what_the_reader_can_already_see(): void
+    {
+        $path = '/api/v1/projects/'.self::PROJECT.'/design/search';
+
+        Passport::actingAs($this->users['reviewer']);
+        $this->getJson($path.'?q=s-10')
+            ->assertOk()
+            ->assertJsonPath('data.query', 's-10')
+            ->assertJsonPath('data.drawings.available', true)
+            ->assertJsonCount(2, 'data.drawings.items')
+            ->assertJsonPath('data.drawings.more', false)
+            ->assertJsonPath('data.transmittals.available', true);
+        $this->getJson($path.'?q='.urlencode('  ba-tr  '))
+            ->assertOk()
+            ->assertJsonPath('data.query', 'ba-tr')
+            ->assertJsonCount(0, 'data.drawings.items')
+            ->assertJsonCount(1, 'data.transmittals.items')
+            ->assertJsonPath('data.transmittals.items.0.issueNumber', 'BA-TR-0001');
+
+        Passport::actingAs($this->users['structural']);
+        $numbers = collect($this->getJson($path.'?q=-10')->assertOk()->json('data.drawings.items'))->pluck('drawingNumber')->sort()->values()->all();
+        self::assertSame(['S-101', 'S-102'], $numbers, 'the architectural drawing A-101 stays hidden');
+
+        foreach (['?q=a', '?q='.str_repeat('x', 101), '', '?q=s-1&extra=1'] as $query) {
+            $this->getJson($path.$query)->assertUnprocessable();
+        }
+
+        Passport::actingAs($this->users['outsider']);
+        $this->getJson($path.'?q=s-10')->assertNotFound();
+    }
+
     public function test_an_activity_log_download_is_recorded_under_the_project_phase_for_readers_only(): void
     {
         Passport::actingAs($this->users['engineer']);

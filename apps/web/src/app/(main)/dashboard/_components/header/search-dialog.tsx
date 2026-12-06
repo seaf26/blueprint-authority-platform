@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { Search } from "lucide-react";
 
@@ -18,9 +18,15 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { NavAccessGrant, NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
+
+import {
+  normaliseSearch,
+  projectIdFromPath,
+  projectSearchHref,
+} from "../../projects/[projectId]/search/project-search.mjs";
 
 type SearchItem = {
   id: string;
@@ -87,7 +93,11 @@ export function SearchDialog({ locale, companyTypes, accessGrants }: {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
+  const pathname = usePathname();
   const copy = dashboardMessages[locale].search;
+  // On a project's pages, typed words can also search that project's drawings, comments and transmittals.
+  const projectId = projectIdFromPath(pathname);
+  const projectQuery = projectId ? normaliseSearch(query) : null;
   const searchItems = React.useMemo(
     () => getSearchItems(locale, companyTypes, accessGrants),
     [locale, companyTypes, accessGrants],
@@ -165,7 +175,25 @@ export function SearchDialog({ locale, companyTypes, accessGrants }: {
         <Command>
           <CommandInput placeholder={copy.placeholder} value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>{copy.empty}</CommandEmpty>
+            {projectId && projectQuery ? null : <CommandEmpty>{copy.empty}</CommandEmpty>}
+            {projectId && projectQuery ? (
+              <>
+                <CommandGroup forceMount heading={copy.projectGroup}>
+                  <CommandItem
+                    forceMount
+                    value={`project-search ${projectQuery}`}
+                    onSelect={() => {
+                      handleOpenChange(false);
+                      router.push(projectSearchHref(projectId, projectQuery));
+                    }}
+                  >
+                    <Search />
+                    <span className="truncate">{interpolate(copy.projectAction, { query: projectQuery })}</span>
+                  </CommandItem>
+                </CommandGroup>
+                <CommandSeparator />
+              </>
+            ) : null}
             {query ? renderGroups(searchItems) : renderGroups(recommendations)}
           </CommandList>
         </Command>

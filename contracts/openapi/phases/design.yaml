@@ -1918,6 +1918,44 @@ paths:
           $ref: '#/components/responses/NotFoundOrInaccessible'
         '422':
           $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/search:
+    get:
+      operationId: searchProjectDesign
+      summary: Search the project's drawings, comments and transmittals the caller can read.
+      description: >-
+        Stitch shared navigation search. Results come from the same reads as the drawing register, the comment register
+        and the transmittal register, so only records those screens already show the caller are found. Case-insensitive
+        "contains" on drawing number and title, comment drawing number and text, and transmittal issue number and company
+        names. At most 20 matches per group; "more" says there were more, "complete" is false when the group stopped
+        looking before the end of the list. A group the caller cannot read is returned with available false. Callers who
+        can read none of the three get 404. Limited to 60 searches a minute.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: q
+        in: query
+        required: true
+        description: 2 to 100 characters after trimming; runs of spaces count as one.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 300
+      responses:
+        '200':
+          description: Matches by group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignSearchEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          description: Too many searches; try again shortly.
   /api/v1/projects/{projectId}/design/reviewers:
     get:
       operationId: listEligibleDesignReviewers
@@ -4288,6 +4326,37 @@ components:
           properties:
             exportId: { type: string, format: uuid }
             recordedAt: { type: string, format: date-time }
+        meta: { type: object }
+    DesignSearchGroup:
+      type: object
+      required: [available, items, more, complete]
+      properties:
+        available: { type: boolean }
+        more: { type: boolean }
+        complete: { type: boolean }
+        items: { type: array, maxItems: 20, items: { type: object } }
+    DesignSearchEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, query, drawings, comments, transmittals]
+          properties:
+            projectId: { type: string, format: uuid }
+            query: { type: string }
+            drawings:
+              allOf:
+              - $ref: '#/components/schemas/DesignSearchGroup'
+              - description: Items have drawingId, drawingNumber, title, discipline.
+            comments:
+              allOf:
+              - $ref: '#/components/schemas/DesignSearchGroup'
+              - description: Items have commentId, drawingId, drawingNumber, discipline, classification, state, text.
+            transmittals:
+              allOf:
+              - $ref: '#/components/schemas/DesignSearchGroup'
+              - description: Items have transmittalId, issueNumber, stage, consultantLabel, recipientLabel, disciplines.
         meta: { type: object }
     DesignProgressMetricsEnvelope:
       type: object
