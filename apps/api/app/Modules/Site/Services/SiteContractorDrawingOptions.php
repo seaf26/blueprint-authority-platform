@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 
 /** Lists exact current Design revisions a current Contractor engineer may use for a proposed Site drawing. */
@@ -36,13 +37,17 @@ final readonly class SiteContractorDrawingOptions
 
         $items = [];
         foreach ($this->designRevisions->currentApprovedForProject($contract->projectId) as $revision) {
-            if (! $this->canSubmit($account->id, $contract->projectId, $contract->id, $revision->discipline)) {
-                continue;
+            // An MEP revision is offered once for each of Mechanical, Electrical and Plumbing the engineer may submit for.
+            foreach (SiteDisciplineMap::siteDisciplines($revision->discipline) as $discipline) {
+                if (! SiteDisciplineMap::covers($revision->discipline, $discipline)
+                    || ! $this->canSubmit($account->id, $contract->projectId, $contract->id, $discipline)) {
+                    continue;
+                }
+                $items[] = [
+                    'discipline' => $discipline,
+                    'designRevisionRef' => ['recordType' => 'design-drawing-revision', 'recordId' => $revision->revisionId, 'businessVersion' => $revision->businessVersion],
+                ];
             }
-            $items[] = [
-                'discipline' => $revision->discipline,
-                'designRevisionRef' => ['recordType' => 'design-drawing-revision', 'recordId' => $revision->revisionId, 'businessVersion' => $revision->businessVersion],
-            ];
         }
 
         $resubmissionOptions = [];

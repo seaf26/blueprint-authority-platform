@@ -6,23 +6,17 @@ use App\Modules\Design\DTOs\ApprovedDesignRevisionSnapshot;
 use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 
 /**
- * Design records disciplines as codes (architectural, structural, mep, low-current, civil) while Site, its API contract
- * and discipline grants use Architectural, Structural, Mechanical, Electrical and Plumbing. Only the two names that
- * mean the same thing in both lists are translated; every other code passes through unchanged, so Site keeps refusing
- * it exactly as before until the Owner decides how mep, low-current and civil map onto Site.
+ * Site reads approved Design revisions under its own trade names, using {@see SiteDisciplineMap}. One-to-one codes
+ * are renamed (low-current reads as Electrical, civil as Structural); an MEP revision keeps its "mep" code because it
+ * serves Mechanical, Electrical and Plumbing alike, and Site services check it with SiteDisciplineMap::covers().
  */
 final readonly class SiteDisciplineApprovedDesignRevisionReader implements ApprovedDesignRevisionReader
 {
-    private const DESIGN_TO_SITE = [
-        'architectural' => 'Architectural',
-        'structural' => 'Structural',
-    ];
-
     public function __construct(private ApprovedDesignRevisionReader $design) {}
 
     public static function siteDiscipline(string $designDiscipline): string
     {
-        return self::DESIGN_TO_SITE[$designDiscipline] ?? $designDiscipline;
+        return SiteDisciplineMap::singleSiteDiscipline($designDiscipline);
     }
 
     public function findCurrentApproved(

@@ -327,6 +327,9 @@ export function DesignRevisionDrawingViewer({
   useEffect(
     () => () => {
       if (animationFrame.current !== null) cancelAnimationFrame(animationFrame.current);
+      // Clear the handle too: a cancelled frame left here would make scheduleReproject skip every later redraw
+      // (React's development double-mount runs this cleanup and then reuses the same refs).
+      animationFrame.current = null;
     },
     [],
   );
@@ -393,7 +396,8 @@ export function DesignRevisionDrawingViewer({
           {state.status === "ready" ? (
             <div className="relative h-[min(75vh,900px)] w-full overflow-hidden rounded-lg border bg-white" dir="ltr">
               <section ref={container} aria-label={copy.title.replace("{name}", revisionCode)} className="absolute inset-0" />
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {/* Autodesk's stylesheet puts its viewer at z-index 1; pins and the pin-capture layer must sit above it. */}
+              <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 {pins.map((pin) => {
                   const position = positions[pin.id];
                   if (!position) return null;
@@ -427,7 +431,7 @@ export function DesignRevisionDrawingViewer({
                   type="button"
                   aria-label={copy.placeHint}
                   onClick={capturePoint}
-                  className="absolute inset-0 cursor-crosshair bg-primary/5 outline-2 -outline-offset-2 outline-primary"
+                  className="absolute inset-0 z-20 cursor-crosshair bg-primary/5 outline-2 -outline-offset-2 outline-primary"
                 />
               ) : null}
             </div>

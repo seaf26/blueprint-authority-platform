@@ -132,7 +132,8 @@ function inspectionReadyState() {
     [],
     "",
     "",
-    workItemId,
+    // The selected work item is keyed with its Site trade: an MEP BOQ line is offered once per trade.
+    `${workItemId}:${workItem.discipline}`,
     drawingId,
     "Foundation pour complete",
     "Grid A2",

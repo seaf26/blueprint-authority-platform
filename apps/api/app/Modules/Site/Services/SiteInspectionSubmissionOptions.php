@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
@@ -63,7 +64,7 @@ final readonly class SiteInspectionSubmissionOptions
                 $ownerVersion,
                 $contract->id,
             );
-            if ($source === null || $source->discipline !== $drawing->discipline || $evidence === null
+            if ($source === null || ! SiteDisciplineMap::covers($source->discipline, $drawing->discipline) || $evidence === null
                 || $evidence->uploaderCompanyId !== $contract->awardedCompanyId) {
                 continue;
             }
@@ -79,32 +80,37 @@ final readonly class SiteInspectionSubmissionOptions
         $items = [];
         $hasCurrentAuthority = false;
         foreach ($this->contracts->workItemsForSite($contract->id, $contract->businessVersion) as $item) {
-            $authorized = $item->projectId === $contract->projectId
-                && $item->sourceFileVersionId === $contract->termsFileVersionId
-                && $this->access->allows(new ScopedAccessRequest(
-                    $account->id,
-                    'site.ir.submit',
-                    ScopedGrantScope::contract($contract->projectId, $contract->id),
-                    AppointmentRequirement::None,
-                    now(),
-                    ['contractor-site-engineer'],
-                    phase: 'Execution',
-                    discipline: $item->discipline,
-                    recordState: 'draft',
-                ));
-            $hasCurrentAuthority = $hasCurrentAuthority || $authorized;
-            if (! $authorized || ! isset($drawingsByDiscipline[$item->discipline])) {
+            if ($item->projectId !== $contract->projectId || $item->sourceFileVersionId !== $contract->termsFileVersionId) {
                 continue;
             }
-            $items[] = [
-                'id' => $item->id,
-                'itemCode' => $item->itemCode,
-                'description' => $item->description,
-                'discipline' => $item->discipline,
-                'unit' => $item->unit,
-                'location' => $item->location,
-                'drawings' => $drawingsByDiscipline[$item->discipline],
-            ];
+            // An MEP BOQ line is offered once for each of Mechanical, Electrical and Plumbing, each under its own grant.
+            foreach (SiteDisciplineMap::siteDisciplines($item->discipline) as $discipline) {
+                $authorized = SiteDisciplineMap::covers($item->discipline, $discipline)
+                    && $this->access->allows(new ScopedAccessRequest(
+                        $account->id,
+                        'site.ir.submit',
+                        ScopedGrantScope::contract($contract->projectId, $contract->id),
+                        AppointmentRequirement::None,
+                        now(),
+                        ['contractor-site-engineer'],
+                        phase: 'Execution',
+                        discipline: $discipline,
+                        recordState: 'draft',
+                    ));
+                $hasCurrentAuthority = $hasCurrentAuthority || $authorized;
+                if (! $authorized || ! isset($drawingsByDiscipline[$discipline])) {
+                    continue;
+                }
+                $items[] = [
+                    'id' => $item->id,
+                    'itemCode' => $item->itemCode,
+                    'description' => $item->description,
+                    'discipline' => $discipline,
+                    'unit' => $item->unit,
+                    'location' => $item->location,
+                    'drawings' => $drawingsByDiscipline[$discipline],
+                ];
+            }
         }
 
         if (! $hasCurrentAuthority) {

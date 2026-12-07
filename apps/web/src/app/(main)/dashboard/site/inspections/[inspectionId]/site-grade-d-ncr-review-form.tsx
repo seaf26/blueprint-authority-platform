@@ -83,7 +83,9 @@ export function SiteGradeDNcrReviewForm({
             reason: reason.trim(),
             responseBusinessVersion,
             responseId,
-            ...(closeMode && redoInspectionRef ? { redoInspectionRef } : {}),
+            ...(closeMode && redoInspectionRef
+              ? { redoInspectionRef: { recordType: "inspection-request", ...redoInspectionRef } }
+              : {}),
           }),
         },
       );

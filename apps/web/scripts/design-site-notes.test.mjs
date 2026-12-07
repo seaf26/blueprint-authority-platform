@@ -188,6 +188,8 @@ test("routes require session, CSRF and exact fields; the panel keeps drafts guar
   assert.doesNotMatch(tools, /localStorage|sessionStorage/);
   assert.match(viewer, /clientToWorld/);
   assert.match(viewer, /worldToClient/);
+  // A cancelled frame handle left in the ref would stop every later pin redraw.
+  assert.match(viewer, /cancelAnimationFrame\(animationFrame\.current\);[\s\S]*?animationFrame\.current = null;/);
   assert.match(page, /<DesignRevisionSiteTools/);
   assert.match(page, /notesCopy=\{copy\.siteNotes\}/);
 

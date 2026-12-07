@@ -7,18 +7,45 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\Site\Contracts\SiteDisciplineApprovedDesignRevisionReader;
 use App\Modules\Site\Contracts\SiteDisciplineContractSourceReader;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use Mockery;
 use Tests\TestCase;
 
+/** Owner decision 2026-12-07: mep → Mechanical, Electrical and Plumbing; low-current → Electrical; civil → Structural. */
 final class SiteDisciplineTranslationTest extends TestCase
 {
-    public function test_only_the_design_codes_with_an_exact_site_name_are_translated(): void
+    public function test_every_design_package_reaches_the_agreed_site_trades(): void
     {
-        self::assertSame('Architectural', SiteDisciplineApprovedDesignRevisionReader::siteDiscipline('architectural'));
-        self::assertSame('Structural', SiteDisciplineApprovedDesignRevisionReader::siteDiscipline('structural'));
-        // Site names pass through, and codes without an agreed Site name stay as they are so Site keeps refusing them.
-        foreach (['Structural', 'Mechanical', 'mep', 'low-current', 'civil'] as $unchanged) {
-            self::assertSame($unchanged, SiteDisciplineApprovedDesignRevisionReader::siteDiscipline($unchanged));
+        self::assertSame(['Architectural'], SiteDisciplineMap::siteDisciplines('architectural'));
+        self::assertSame(['Structural'], SiteDisciplineMap::siteDisciplines('structural'));
+        self::assertSame(['Mechanical', 'Electrical', 'Plumbing'], SiteDisciplineMap::siteDisciplines('mep'));
+        self::assertSame(['Electrical'], SiteDisciplineMap::siteDisciplines('low-current'));
+        self::assertSame(['Structural'], SiteDisciplineMap::siteDisciplines('civil'));
+        self::assertSame(['Plumbing'], SiteDisciplineMap::siteDisciplines('Plumbing'));
+        self::assertSame([], SiteDisciplineMap::siteDisciplines('landscape'));
+    }
+
+    public function test_covers_accepts_only_the_mapped_trades(): void
+    {
+        foreach (['Mechanical', 'Electrical', 'Plumbing'] as $trade) {
+            self::assertTrue(SiteDisciplineMap::covers('mep', $trade));
+        }
+        self::assertFalse(SiteDisciplineMap::covers('mep', 'Structural'));
+        self::assertFalse(SiteDisciplineMap::covers('mep', 'mep'));
+        self::assertTrue(SiteDisciplineMap::covers('low-current', 'Electrical'));
+        self::assertFalse(SiteDisciplineMap::covers('low-current', 'Mechanical'));
+        self::assertTrue(SiteDisciplineMap::covers('civil', 'Structural'));
+        self::assertFalse(SiteDisciplineMap::covers('civil', 'Architectural'));
+        self::assertTrue(SiteDisciplineMap::covers('Electrical', 'Electrical'));
+        self::assertFalse(SiteDisciplineMap::covers('Structural', 'Mechanical'));
+        self::assertFalse(SiteDisciplineMap::covers('landscape', 'Structural'));
+    }
+
+    public function test_one_to_one_codes_are_renamed_and_mep_keeps_its_code(): void
+    {
+        $expected = ['architectural' => 'Architectural', 'structural' => 'Structural', 'low-current' => 'Electrical', 'civil' => 'Structural', 'mep' => 'mep', 'Mechanical' => 'Mechanical'];
+        foreach ($expected as $code => $name) {
+            self::assertSame($name, SiteDisciplineApprovedDesignRevisionReader::siteDiscipline($code));
         }
     }
 
@@ -30,11 +57,13 @@ final class SiteDisciplineTranslationTest extends TestCase
         $inner->shouldReceive('workItemsForSite')->with('contract', 1)->andReturn([
             $this->item('structural'),
             $this->item('mep'),
+            $this->item('low-current'),
+            $this->item('civil'),
         ]);
         $inner->shouldReceive('workItemForSite')->with('contract', 'item', 1)->andReturn($this->item('architectural'));
         $reader = new SiteDisciplineContractSourceReader($inner);
 
-        self::assertSame(['Structural', 'mep'], array_map(
+        self::assertSame(['Structural', 'mep', 'Electrical', 'Structural'], array_map(
             fn (ContractWorkItemSnapshot $item): string => $item->discipline,
             $reader->workItemsForSite('contract', 1),
         ));

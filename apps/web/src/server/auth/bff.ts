@@ -6769,7 +6769,7 @@ export async function reviewGradeDSiteNcr(
     reason: string;
     decision: "further-instructions" | "closed";
     furtherInstructions: string | null;
-    redoInspectionRef?: { recordId: string; businessVersion: number };
+    redoInspectionRef?: { recordType?: "inspection-request"; recordId: string; businessVersion: number };
   },
 ) {
   return reviewGradeDSiteNcrCommand(

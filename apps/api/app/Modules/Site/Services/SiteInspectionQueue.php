@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use Illuminate\Support\Carbon;
 
@@ -78,7 +79,7 @@ final readonly class SiteInspectionQueue
 
             $item = $this->contracts->workItemForSite($contract->id, $row->contract_work_item_id, $contract->businessVersion);
             if ($item === null || $item->contractBusinessVersion !== (int) $row->contract_business_version
-                || $item->sourceFileVersionId !== $contract->termsFileVersionId || $item->discipline !== $row->discipline) {
+                || $item->sourceFileVersionId !== $contract->termsFileVersionId || ! SiteDisciplineMap::covers($item->discipline, $row->discipline)) {
                 continue;
             }
             if (! $this->currentDrawingSourceIsExact($contract, $row)) {
@@ -165,7 +166,7 @@ final readonly class SiteInspectionQueue
             (int) $drawing->design_revision_business_version,
             $drawing->design_file_version_id,
         );
-        if ($design === null || $design->discipline !== $drawing->discipline) {
+        if ($design === null || ! SiteDisciplineMap::covers($design->discipline, $drawing->discipline)) {
             return false;
         }
 

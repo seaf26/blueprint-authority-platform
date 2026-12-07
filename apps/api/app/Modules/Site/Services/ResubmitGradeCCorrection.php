@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -275,7 +276,7 @@ final readonly class ResubmitGradeCCorrection
     {
         if ($handover === null || $workItem === null || (int) $inspection->contract_business_version !== $contract->businessVersion
             || $handover->handoverId !== $inspection->handover_id || $handover->revisionId !== $inspection->handover_revision_id
-            || $handover->businessVersion !== (int) $inspection->handover_business_version || $workItem->discipline !== $inspection->discipline
+            || $handover->businessVersion !== (int) $inspection->handover_business_version || ! SiteDisciplineMap::covers($workItem->discipline, $inspection->discipline)
             || $workItem->contractBusinessVersion !== $contract->businessVersion || $workItem->sourceFileVersionId !== $contract->termsFileVersionId) {
             return false;
         }
@@ -288,7 +289,7 @@ final readonly class ResubmitGradeCCorrection
 
         $design = $this->designRevisions->findCurrentApproved($contract->projectId, $drawing->design_drawing_id, $drawing->design_revision_id, (int) $drawing->design_revision_business_version, $drawing->design_file_version_id);
 
-        return $design !== null && $design->discipline === $drawing->discipline;
+        return $design !== null && SiteDisciplineMap::covers($design->discipline, $drawing->discipline);
     }
 
     private function drawingEvidenceIsExact(object $drawing, SiteContractSnapshot $contract): bool

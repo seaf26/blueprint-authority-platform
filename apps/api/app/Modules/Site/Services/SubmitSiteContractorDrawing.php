@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\DTOs\SiteContractorDrawingSnapshot;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use Illuminate\Support\Facades\DB;
@@ -87,7 +88,7 @@ final readonly class SubmitSiteContractorDrawing
                 $input['design_revision_business_version'],
             );
             $evidence = $this->contractorEvidence($input['file_version_id'], $contract, $account->id, $input);
-            if ($design === null || $design->discipline !== $input['discipline'] || $evidence === null) {
+            if ($design === null || ! SiteDisciplineMap::covers($design->discipline, $input['discipline']) || $evidence === null) {
                 return ['status' => 'selected-source-changed'];
             }
             $series = $this->seriesForSubmission($input, $contract);

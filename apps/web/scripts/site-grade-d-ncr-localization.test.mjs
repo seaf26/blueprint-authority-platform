@@ -49,6 +49,7 @@ const sharedMocks = {
     projectDateTimeIsoToInput: (value) => value.slice(0, 16),
   },
   "@/lib/i18n/project-time-zone-note": { ProjectTimeZoneNote: () => null },
+  "../../api-date-time.mjs": { apiDateTime: (value) => value ?? null },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
     useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => undefined, clearDirty: () => undefined }),
   },

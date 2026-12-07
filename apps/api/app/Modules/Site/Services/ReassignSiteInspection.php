@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -219,7 +220,7 @@ final readonly class ReassignSiteInspection
     {
         $item = $this->contracts->workItemForSite($contract->id, $inspection->contract_work_item_id, $contract->businessVersion);
         $drawing = $this->inspections->contractorDrawing($inspection->site_contractor_drawing_id);
-        if ($item === null || $item->discipline !== $inspection->discipline
+        if ($item === null || ! SiteDisciplineMap::covers($item->discipline, $inspection->discipline)
             || $item->contractBusinessVersion !== $contract->businessVersion
             || $item->sourceFileVersionId !== $contract->termsFileVersionId
             || $drawing === null || $drawing->contract_id !== $contract->id || $drawing->project_id !== $contract->projectId
@@ -231,7 +232,7 @@ final readonly class ReassignSiteInspection
         }
         $design = $this->designRevisions->findCurrentApproved($contract->projectId, $drawing->design_drawing_id,
             $drawing->design_revision_id, (int) $drawing->design_revision_business_version, $drawing->design_file_version_id);
-        if ($design === null || $design->discipline !== $drawing->discipline) {
+        if ($design === null || ! SiteDisciplineMap::covers($design->discipline, $drawing->discipline)) {
             return false;
         }
         $evidence = is_string($drawing->evidence_ref) ? json_decode($drawing->evidence_ref, true) : $drawing->evidence_ref;
@@ -255,7 +256,6 @@ final readonly class ReassignSiteInspection
             && is_array($fileOwner) && ($fileOwner['recordType'] ?? null) === 'shop-drawing'
             && ($fileOwner['recordId'] ?? null) === $drawing->id && (int) ($fileOwner['businessVersion'] ?? 0) === $evidenceVersion
             && $this->sameEvidence($evidence, $fileEvidence)
-            && $item->discipline === $inspection->discipline
             && $item->contractBusinessVersion === $contract->businessVersion
             && $handover->handoverId === $inspection->handover_id;
     }

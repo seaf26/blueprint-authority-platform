@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 
 /** Lists routed questions and the exact Design source they may be answered against. */
@@ -95,7 +96,7 @@ final readonly class SiteRfiResponseOptions
             $sourceIsCurrent = $drawing->status === 'approved-for-field'
                 && (int) $drawing->contract_business_version === $contract->businessVersion
                 && (int) $drawing->business_version === $drawingRefs[0]['businessVersion']
-                && $design !== null && $design->discipline === $drawing->discipline;
+                && $design !== null && SiteDisciplineMap::covers($design->discipline, $drawing->discipline);
 
             $items[] = [
                 'id' => $rfi->id,

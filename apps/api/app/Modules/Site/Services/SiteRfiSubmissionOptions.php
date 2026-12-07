@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 
 /** Lists only current approved Contractor drawings usable for a scoped Site RFI. */
@@ -93,7 +94,7 @@ final readonly class SiteRfiSubmissionOptions
                 $ownerVersion,
                 $contract->id,
             );
-            if ($design === null || $design->discipline !== $drawing->discipline || $file === null
+            if ($design === null || ! SiteDisciplineMap::covers($design->discipline, $drawing->discipline) || $file === null
                 || $file->uploaderCompanyId !== $contract->awardedCompanyId) {
                 continue;
             }

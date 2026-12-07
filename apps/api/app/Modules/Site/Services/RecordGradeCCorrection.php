@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Support\Json;
 use Illuminate\Support\Facades\DB;
@@ -85,7 +86,7 @@ final readonly class RecordGradeCCorrection
             $workItem = $this->contracts->workItemForSite($contract->id, $inspection->contract_work_item_id, $contract->businessVersion);
             if ($handover === null || $workItem === null || (int) $inspection->contract_business_version !== $contract->businessVersion
                 || $handover->handoverId !== $inspection->handover_id || $handover->revisionId !== $inspection->handover_revision_id
-                || $handover->businessVersion !== (int) $inspection->handover_business_version || $workItem->discipline !== $inspection->discipline
+                || $handover->businessVersion !== (int) $inspection->handover_business_version || ! SiteDisciplineMap::covers($workItem->discipline, $inspection->discipline)
                 || $workItem->sourceFileVersionId !== $contract->termsFileVersionId || ! $this->drawingIsCurrent($drawing, $inspection, $contract, $input)
                 || ! $this->drawingEvidenceIsExact($drawing, $contract) || $photos === null) {
                 return ['status' => 'source-changed'];
@@ -264,7 +265,7 @@ final readonly class RecordGradeCCorrection
 
         $design = $this->designRevisions->findCurrentApproved($contract->projectId, $drawing->design_drawing_id, $drawing->design_revision_id, (int) $drawing->design_revision_business_version, $drawing->design_file_version_id);
 
-        return $design !== null && $design->discipline === $drawing->discipline;
+        return $design !== null && SiteDisciplineMap::covers($design->discipline, $drawing->discipline);
     }
 
     private function drawingEvidenceIsExact(object $drawing, SiteContractSnapshot $contract): bool

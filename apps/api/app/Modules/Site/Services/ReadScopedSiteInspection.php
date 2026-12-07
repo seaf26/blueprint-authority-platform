@@ -208,7 +208,8 @@ final readonly class ReadScopedSiteInspection
     {
         $seen = [];
         $root = $inspection;
-        while ($root->predecessor_inspection_request_id !== null) {
+        // A Grade D re-inspection points at the graded request only to name its NCR; its own correction history starts here.
+        while ($root->predecessor_inspection_request_id !== null && ! $this->startsGradeDRedo($root)) {
             if (isset($seen[$root->id])) {
                 return null;
             }
@@ -344,6 +345,18 @@ final readonly class ReadScopedSiteInspection
         unset($entry);
 
         return $history;
+    }
+
+    /** True when the request is the re-inspection of a Grade D NCR raised on its predecessor, not a Grade C correction. */
+    private function startsGradeDRedo(object $inspection): bool
+    {
+        if ($inspection->grade_d_ncr_id === null || $inspection->predecessor_inspection_request_id === null) {
+            return false;
+        }
+        $ncr = $this->inspections->ncrForInspection($inspection->predecessor_inspection_request_id);
+
+        return $ncr !== null && $ncr->id === $inspection->grade_d_ncr_id
+            && $this->inspections->gradeCDecisionForInspection($inspection->predecessor_inspection_request_id) === null;
     }
 
     private function validCorrectionLink(object $predecessor, object $followUp, object $decision, object $contract): bool

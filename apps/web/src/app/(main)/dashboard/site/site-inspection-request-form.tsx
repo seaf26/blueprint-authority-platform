@@ -40,6 +40,8 @@ type RfiAnswer = {
   requiresReinspection: boolean;
 };
 type OptionsResponse = { status: string; items?: WorkItem[]; redoNcrs?: RedoNcr[]; rfiAnswers?: RfiAnswer[] };
+// An MEP BOQ line is offered once per site trade (Mechanical, Electrical, Plumbing), so a choice is item + trade.
+const workItemKey = (item: Pick<WorkItem, "id" | "discipline">) => `${item.id}:${item.discipline}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function SiteInspectionRequestForm({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
@@ -77,7 +79,10 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const item = useMemo(() => items.find((candidate) => candidate.id === workItemId) ?? null, [items, workItemId]);
+  const item = useMemo(
+    () => items.find((candidate) => workItemKey(candidate) === workItemId) ?? null,
+    [items, workItemId],
+  );
   const drawings = item?.drawings ?? [];
   const drawing = drawings.find((candidate) => candidate.id === drawingId) ?? null;
   const selectedRfiAnswer = useMemo(
@@ -120,7 +125,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
             answer.requiresReinspection,
         );
         setRfiAnswerId(requestedAnswer?.answerRef.recordId ?? "");
-        setWorkItemId(body.items[0]?.id ?? "");
+        setWorkItemId(body.items[0] ? workItemKey(body.items[0]) : "");
         setDrawingId(body.items[0]?.drawings[0]?.id ?? "");
         setLocationGrid(body.items[0]?.location ?? "");
         setState("ready");
@@ -302,8 +307,10 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
                 const selected = redoNcrs.find((candidate) => candidate.id === event.target.value) ?? null;
                 setRedoNcrId(selected?.id ?? "");
                 if (selected) {
-                  const selectedItem = items.find((candidate) => candidate.id === selected.workItemId);
-                  setWorkItemId(selected.workItemId);
+                  const selectedItem = items.find(
+                    (candidate) => candidate.id === selected.workItemId && candidate.discipline === selected.discipline,
+                  );
+                  setWorkItemId(selectedItem ? workItemKey(selectedItem) : "");
                   setDrawingId(selectedItem?.drawings[0]?.id ?? "");
                   setLocationGrid(selected.locationGrid);
                   setActivity(`${copy.reinspectionActivityPrefix}: ${selected.reason}`.slice(0, 255));
@@ -352,15 +359,18 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
             disabled={staged}
             value={workItemId}
             onChange={(event) => {
-              const next = items.find((candidate) => candidate.id === event.target.value);
+              const next = items.find((candidate) => workItemKey(candidate) === event.target.value);
               setWorkItemId(event.target.value);
               setDrawingId(next?.drawings[0]?.id ?? "");
               setLocationGrid(next?.location ?? "");
             }}
           >
             {items.map((candidate) => (
-              <option key={candidate.id} value={candidate.id} dir="auto">
+              <option key={workItemKey(candidate)} value={workItemKey(candidate)} dir="auto">
                 {candidate.itemCode} · {candidate.description}
+                {items.filter((other) => other.id === candidate.id).length > 1
+                  ? ` · ${disciplineLabels[candidate.discipline as keyof typeof disciplineLabels] ?? candidate.discipline}`
+                  : ""}
               </option>
             ))}
           </NativeSelect>

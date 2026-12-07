@@ -10,7 +10,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Contract work items carry Design's discipline codes. Site reads them under its own names, using the same
- * translation as {@see SiteDisciplineApprovedDesignRevisionReader}, so a structural BOQ line meets a Structural drawing.
+ * translation as {@see SiteDisciplineApprovedDesignRevisionReader}, so a structural BOQ line meets a Structural drawing
+ * and an MEP line keeps "mep" for Mechanical, Electrical and Plumbing work ({@see SiteDisciplineMap::covers()}).
  */
 final readonly class SiteDisciplineContractSourceReader implements SiteContractSourceReader
 {

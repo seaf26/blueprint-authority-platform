@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use Illuminate\Http\UploadedFile;
 
@@ -61,7 +62,7 @@ final readonly class UploadSiteRfiAnswerAttachment
             return null;
         }
         $design = $this->designRevisions->findCurrentApproved($contract->projectId, $drawing->design_drawing_id, $drawing->design_revision_id, (int) $drawing->design_revision_business_version, $drawing->design_file_version_id);
-        if ($design === null || $design->discipline !== $drawing->discipline
+        if ($design === null || ! SiteDisciplineMap::covers($design->discipline, $drawing->discipline)
             || ! $this->access->allows(new ScopedAccessRequest($account->id, 'site.rfi.respond', ScopedGrantScope::project($contract->projectId), AppointmentRequirement::Design, now(), self::ROLES, phase: 'Execution', discipline: $drawing->discipline, recordState: 'routed'))) {
             return null;
         }

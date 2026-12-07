@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -171,7 +172,7 @@ final readonly class SubmitSiteRfi
                 $ownerVersion,
                 $contract->id,
             );
-            if ($design === null || $design->discipline !== $drawing->discipline || $evidence === null
+            if ($design === null || ! SiteDisciplineMap::covers($design->discipline, $drawing->discipline) || $evidence === null
                 || $evidence->uploaderCompanyId !== $contract->awardedCompanyId) {
                 return false;
             }

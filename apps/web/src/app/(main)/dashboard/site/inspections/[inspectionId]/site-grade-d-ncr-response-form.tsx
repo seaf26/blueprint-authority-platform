@@ -14,6 +14,8 @@ import { projectDateTimeInputToIso, projectDateTimeIsoToInput } from "@/lib/i18n
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { apiDateTime } from "../../api-date-time.mjs";
+
 type GradeDNcrResponseCopy = (typeof dashboardMessages)[DashboardLocale]["siteInspection"]["gradeDNcrResponse"];
 
 const csrf = () =>
@@ -73,7 +75,7 @@ export function SiteGradeDNcrResponseForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file || !actionTaken.trim() || !completedAt || busy) return;
-    const completedAtIso = projectDateTimeInputToIso(completedAt, timeZone);
+    const completedAtIso = apiDateTime(projectDateTimeInputToIso(completedAt, timeZone));
     if (!completedAtIso) {
       setMessage(dashboardMessages[locale].projectTimeInputInvalid);
       return;

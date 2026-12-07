@@ -57,6 +57,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
@@ -1358,6 +1359,71 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.items.0.discipline', 'Structural')
             ->assertJsonPath('data.items.0.designRevisionRef.recordId', '87000000-0000-0000-0000-000000000002')
             ->assertJsonMissingPath('data.items.0.fileVersionId');
+    }
+
+    /** Owner decision 2026-12-07: one MEP package serves Mechanical, Electrical and Plumbing site work. */
+    public function test_an_mep_design_revision_and_boq_line_are_offered_to_mechanical_electrical_and_plumbing_work(): void
+    {
+        $this->seedClaimableSiteInspection(designDiscipline: 'mep', siteDiscipline: 'Mechanical');
+        $this->actAsContractorSubmitter();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Mechanical', 'Electrical', 'Plumbing'], 'recordStates' => ['draft', 'correction-required']],
+        ]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-options')
+            ->assertOk()
+            ->assertJsonCount(3, 'data.items')
+            ->assertJsonPath('data.items.0.discipline', 'Mechanical')
+            ->assertJsonPath('data.items.1.discipline', 'Electrical')
+            ->assertJsonPath('data.items.2.discipline', 'Plumbing')
+            ->assertJsonPath('data.items.2.designRevisionRef.recordId', '87000000-0000-0000-0000-000000000002');
+
+        // Only Mechanical has a shop drawing approved for field use, so the BOQ line is offered under Mechanical alone.
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-options')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', '85000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.items.0.discipline', 'Mechanical')
+            ->assertJsonPath('data.items.0.drawings.0.id', '86000000-0000-0000-0000-000000000001');
+
+        $this->claimSeededInspection();
+        self::assertSame('claimed', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
+    }
+
+    /** @return array<string,array{string,string}> */
+    public static function mappedDesignPackages(): array
+    {
+        return [
+            'mep as plumbing' => ['mep', 'Plumbing'],
+            'low current as electrical' => ['low-current', 'Electrical'],
+            'civil as structural' => ['civil', 'Structural'],
+        ];
+    }
+
+    #[DataProvider('mappedDesignPackages')]
+    public function test_each_mapped_design_package_can_be_inspected_under_its_site_trade(string $designCode, string $siteTrade): void
+    {
+        $this->seedClaimableSiteInspection(designDiscipline: $designCode, siteDiscipline: $siteTrade);
+        $this->actAsContractorSubmitter();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => [$siteTrade], 'recordStates' => ['draft', 'correction-required']],
+        ]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-options')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.discipline', $siteTrade);
+        $this->claimSeededInspection();
+    }
+
+    public function test_a_site_trade_outside_the_mapping_cannot_use_the_design_source(): void
+    {
+        $this->seedClaimableSiteInspection(designDiscipline: 'low-current', siteDiscipline: 'Mechanical');
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/81000000-0000-0000-0000-000000000001/commands:claim', [], [
+            'Idempotency-Key' => '82000000-0000-0000-0000-000000000091',
+        ])->assertStatus(409)->assertJsonPath('error.code', 'INSPECTION_SOURCE_CHANGED');
+        self::assertSame('submitted', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
     }
 
     public function test_contractor_uploads_one_private_drawing_version_for_an_exact_current_design_source(): void
@@ -7331,6 +7397,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ?array $evidenceRefs = null,
         ?string $dueAt = '2026-10-27 10:30:00',
         string $handoverCreatedBy = self::CONSULTANT_ACCOUNT_ID,
+        string $designDiscipline = 'Structural',
+        string $siteDiscipline = 'Structural',
     ): void {
         $ownerAccountId = '65000000-0000-0000-0000-000000000004';
         $contractorAccountId = '65000000-0000-0000-0000-000000000005';
@@ -7369,11 +7437,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         DB::table('contract_work_items')->insert([
             'id' => '85000000-0000-0000-0000-000000000001', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
             'contract_business_version' => 1, 'source_file_version_id' => '79000000-0000-0000-0000-000000000001', 'source_locator' => 'BOQ 3 / STR-01',
-            'item_code' => 'STR-01', 'description' => 'Reinforced concrete column', 'discipline' => 'Structural', 'unit' => 'm3', 'contracted_quantity' => $contractedQuantity, 'location' => 'Grid A1',
+            'item_code' => 'STR-01', 'description' => 'Reinforced concrete column', 'discipline' => $designDiscipline, 'unit' => 'm3', 'contracted_quantity' => $contractedQuantity, 'location' => 'Grid A1',
             'record_version' => 1, 'created_at' => '2026-10-26 10:15:00', 'updated_at' => '2026-10-26 10:15:00',
         ]);
         DB::table('design_drawings')->insert([
-            'id' => '87000000-0000-0000-0000-000000000001', 'project_id' => self::PROJECT_ID, 'discipline' => 'Structural', 'drawing_number' => 'S-01',
+            'id' => '87000000-0000-0000-0000-000000000001', 'project_id' => self::PROJECT_ID, 'discipline' => $designDiscipline, 'drawing_number' => 'S-01',
             'drawing_number_normalized' => 'S-01', 'title' => 'Column design', 'drawing_type' => 'Construction', 'status' => 'draft',
             'command_id' => '87000000-0000-0000-0000-000000000003', 'command_fingerprint' => str_repeat('c', 64),
             'registered_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'record_version' => 1, 'business_revision' => 1,
@@ -7381,7 +7449,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
         DB::table('design_drawing_revisions')->insert([
             'id' => '87000000-0000-0000-0000-000000000002', 'project_id' => self::PROJECT_ID, 'drawing_id' => '87000000-0000-0000-0000-000000000001',
-            'discipline' => 'Structural', 'revision_code' => 'A', 'revision_code_normalized' => 'A', 'file_version_id' => '88000000-0000-0000-0000-000000000001',
+            'discipline' => $designDiscipline, 'revision_code' => 'A', 'revision_code_normalized' => 'A', 'file_version_id' => '88000000-0000-0000-0000-000000000001',
             'evidence_ref' => json_encode(['fileVersionId' => '88000000-0000-0000-0000-000000000001'], JSON_THROW_ON_ERROR), 'recorded_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
             'uploader_company_id' => self::CONSULTANT_COMPANY_ID, 'evidence_uploader_actor_id' => self::CONSULTANT_ACCOUNT_ID,
             'evidence_uploaded_at' => '2026-10-26 09:10:00', 'status' => 'approved', 'record_version' => 3, 'business_revision' => 2,
@@ -7423,7 +7491,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
                 'checksumSha256' => str_repeat('2', 64),
                 'scope' => ['projectId' => self::PROJECT_ID, 'companyId' => self::CONTRACTOR_COMPANY_ID, 'contractId' => self::CONTRACT_ID],
                 'owningBusinessVersion' => ['recordType' => 'shop-drawing', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 2],
-            ], JSON_THROW_ON_ERROR), 'discipline' => 'Structural', 'drawing_number' => 'SD-01',
+            ], JSON_THROW_ON_ERROR), 'discipline' => $siteDiscipline, 'drawing_number' => 'SD-01',
             'title' => 'Column reinforcement', 'status' => 'approved-for-field', 'submitted_by_customer_account_id' => $contractorAccountId,
             'reviewed_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'review_reason' => 'Approved for construction', 'submitted_at' => '2026-10-26 10:20:00',
             'reviewed_at' => '2026-10-26 10:25:00', 'business_version' => 2, 'record_version' => 2, 'created_at' => '2026-10-26 10:20:00', 'updated_at' => '2026-10-26 10:25:00',
@@ -7432,7 +7500,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'id' => '81000000-0000-0000-0000-000000000001', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
             'contract_business_version' => 1, 'handover_id' => $handoverId, 'handover_revision_id' => $handoverRevisionId, 'handover_business_version' => 1,
             'contract_work_item_id' => '85000000-0000-0000-0000-000000000001', 'site_contractor_drawing_id' => '86000000-0000-0000-0000-000000000001',
-            'drawing_business_version' => 2, 'location_grid' => 'A1', 'activity' => 'Column reinforcement before pour', 'discipline' => 'Structural',
+            'drawing_business_version' => 2, 'location_grid' => 'A1', 'activity' => 'Column reinforcement before pour', 'discipline' => $siteDiscipline,
             'inspection_type' => 'standard', 'state' => 'submitted', 'submitted_by_customer_account_id' => $contractorAccountId, 'submitted_at' => '2026-10-26 10:30:00',
             'evidence_refs' => $evidenceRefs === null ? null : json_encode($evidenceRefs, JSON_THROW_ON_ERROR),
             'due_at' => $dueAt, 'business_version' => 1, 'record_version' => 1, 'created_at' => '2026-10-26 10:30:00', 'updated_at' => '2026-10-26 10:30:00',

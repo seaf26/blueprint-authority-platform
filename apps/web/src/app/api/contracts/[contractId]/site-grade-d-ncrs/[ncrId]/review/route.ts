@@ -80,10 +80,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     decisionBusinessVersion: Number(value.decisionBusinessVersion),
     decision: value.decision as "further-instructions" | "closed",
     reason: value.reason,
-    furtherInstructions: value.furtherInstructions as string | null,
+    // Closing carries no instructions: the server session layer expects null there, the browser sends "".
+    furtherInstructions: value.decision === "closed" ? null : (value.furtherInstructions as string | null),
     ...(redoInspectionRef
       ? {
           redoInspectionRef: {
+            recordType: "inspection-request",
             recordId: String(redoInspectionRef.recordId),
             businessVersion: Number(redoInspectionRef.businessVersion),
           },

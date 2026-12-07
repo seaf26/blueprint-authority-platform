@@ -17,6 +17,7 @@ import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { apiDateTime } from "./api-date-time.mjs";
 import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type Ncr = {
@@ -55,7 +56,7 @@ const disciplines = ["Architectural", "Structural", "Mechanical", "Electrical", 
 type Discipline = (typeof disciplines)[number];
 const csrf = () =>
   typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
-const isoNow = () => new Date().toISOString().replace(/\.000Z$/, "+00:00");
+const isoNow = () => apiDateTime(Date.now()) ?? "";
 const failureMessage = (status: number, forbidden: string, conflict: string, fallback: string) => {
   if (status === 403) return forbidden;
   if (status === 409) return conflict;
@@ -184,7 +185,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   async function raise(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!observationFile || !deadline || busy) return;
-    const deadlineAt = projectDateTimeInputToIso(deadline, timeZone);
+    const deadlineAt = apiDateTime(projectDateTimeInputToIso(deadline, timeZone));
     if (!deadlineAt) {
       setMessage(dashboardMessages[locale].projectTimeInputInvalid);
       return;
@@ -397,7 +398,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       return;
     }
     if (busy) return;
-    const deadlineAtIso = projectDateTimeInputToIso(deadlineAt, timeZone);
+    const deadlineAtIso = apiDateTime(projectDateTimeInputToIso(deadlineAt, timeZone));
     if (!deadlineAtIso) {
       setMessage(dashboardMessages[locale].projectTimeInputInvalid);
       return;

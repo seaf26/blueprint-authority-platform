@@ -15,6 +15,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Events\SiteCommittedEventEnvelope;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
@@ -117,7 +118,7 @@ final readonly class SubmitSiteInspection
             $gradeDNcr = $input['ncr_id'] === null ? null : $this->gradeDNcrs->ncrForUpdate($input['ncr_id']);
             if ($workItem === null
                 || $workItem->projectId !== $contract->projectId
-                || $workItem->discipline !== $input['discipline']
+                || ! SiteDisciplineMap::covers($workItem->discipline, $input['discipline'])
                 || $workItem->contractBusinessVersion !== $contract->businessVersion
                 || $workItem->sourceFileVersionId !== $contract->termsFileVersionId
                 || ! $this->approvedCurrentDesignSourceIsExact($contract, $drawing, $input)
@@ -462,7 +463,7 @@ final readonly class SubmitSiteInspection
             $drawing->design_file_version_id,
         );
 
-        return $design !== null && $design->discipline === $drawing->discipline;
+        return $design !== null && SiteDisciplineMap::covers($design->discipline, $drawing->discipline);
     }
 
     private function contractorDrawingEvidenceIsExact(SiteContractSnapshot $contract, ?object $drawing): bool

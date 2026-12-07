@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -97,7 +98,7 @@ final readonly class ClaimSiteInspection
 
             $workItem = $this->contracts->workItemForSite($contract->id, $request->contract_work_item_id, $contract->businessVersion);
             $drawing = $this->inspections->contractorDrawing($request->site_contractor_drawing_id);
-            if ($workItem === null || $workItem->discipline !== $request->discipline
+            if ($workItem === null || ! SiteDisciplineMap::covers($workItem->discipline, $request->discipline)
                 || $workItem->contractBusinessVersion !== $contract->businessVersion
                 || $workItem->sourceFileVersionId !== $contract->termsFileVersionId
                 || ! $this->approvedCurrentDesignSourceIsExact($contract, $drawing, $request)
@@ -231,7 +232,7 @@ final readonly class ClaimSiteInspection
             $drawing->design_file_version_id,
         );
 
-        return $design !== null && $design->discipline === $drawing->discipline;
+        return $design !== null && SiteDisciplineMap::covers($design->discipline, $drawing->discipline);
     }
 
     private function contractorDrawingEvidenceIsExact(SiteContractSnapshot $contract, ?object $drawing): bool
