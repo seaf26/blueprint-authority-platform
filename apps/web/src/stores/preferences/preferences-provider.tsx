@@ -89,3 +89,10 @@ export function usePreferencesStore<T>(selector: (state: PreferencesState) => T)
   if (!store) throw new Error("Missing PreferencesStoreProvider");
   return useStore(store, selector);
 }
+
+/** The store itself, for components that react to changes outside rendering (such as saving to the account). */
+export function usePreferencesStoreApi(): StoreApi<PreferencesState> {
+  const store = use(PreferencesStoreContext) as StoreApi<PreferencesState> | null;
+  if (!store) throw new Error("Missing PreferencesStoreProvider");
+  return store;
+}

@@ -1,0 +1,105 @@
+/*
+label: Blueprint
+value: blueprint
+*/
+
+/* Matches the public website: square corners, hairlines instead of shadows, ink on paper, one soft blue accent. */
+:root[data-theme-preset="blueprint"] {
+  --radius: 0rem;
+  --background: #fafaf8;
+  --foreground: #141413;
+  --card: #fafaf8;
+  --card-foreground: #141413;
+  --popover: #ffffff;
+  --popover-foreground: #141413;
+  --primary: #141413;
+  --primary-foreground: #fafaf8;
+  --secondary: #ebebe6;
+  --secondary-foreground: #141413;
+  --muted: #ebebe6;
+  --muted-foreground: #5c5c57;
+  --accent: #e8eefc;
+  --accent-foreground: #1f4fb8;
+  --destructive: #a3261c;
+  --border: #d6d6d0;
+  --input: #85857e;
+  --ring: #2457d6;
+  --chart-1: #2457d6;
+  --chart-2: #141413;
+  --chart-3: #85857e;
+  --chart-4: #9bb8ff;
+  --chart-5: #d6d6d0;
+  --sidebar: #f2f2ee;
+  --sidebar-foreground: #141413;
+  --sidebar-primary: #2457d6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8eefc;
+  --sidebar-accent-foreground: #1f4fb8;
+  --sidebar-border: #d6d6d0;
+  --sidebar-ring: #2457d6;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: 0px 8px 24px 0px rgb(20 20 19 / 0.12);
+  --shadow-xl: 0px 12px 32px 0px rgb(20 20 19 / 0.14);
+  --shadow-2xl: 0px 16px 40px 0px rgb(20 20 19 / 0.16);
+}
+
+.dark:root[data-theme-preset="blueprint"] {
+  --background: #121211;
+  --foreground: #f5f5f2;
+  --card: #121211;
+  --card-foreground: #f5f5f2;
+  --popover: #1b1b1a;
+  --popover-foreground: #f5f5f2;
+  --primary: #f5f5f2;
+  --primary-foreground: #121211;
+  --secondary: #2a2a28;
+  --secondary-foreground: #f5f5f2;
+  --muted: #1b1b1a;
+  --muted-foreground: #a8a8a1;
+  --accent: #1d2433;
+  --accent-foreground: #9bb8ff;
+  --destructive: #ff9a8f;
+  --border: #2c2c2a;
+  --input: #444441;
+  --ring: #9bb8ff;
+  --chart-1: #9bb8ff;
+  --chart-2: #f5f5f2;
+  --chart-3: #8a8a84;
+  --chart-4: #5c7ccc;
+  --chart-5: #444441;
+  --sidebar: #121211;
+  --sidebar-foreground: #d6d6d0;
+  --sidebar-primary: #9bb8ff;
+  --sidebar-primary-foreground: #121211;
+  --sidebar-accent: #1d2433;
+  --sidebar-accent-foreground: #9bb8ff;
+  --sidebar-border: #2c2c2a;
+  --sidebar-ring: #9bb8ff;
+  --shadow-lg: 0px 8px 24px 0px rgb(0 0 0 / 0.5);
+  --shadow-xl: 0px 12px 32px 0px rgb(0 0 0 / 0.55);
+  --shadow-2xl: 0px 16px 40px 0px rgb(0 0 0 / 0.6);
+}
+
+/* Section labels in the website's drawing-sheet style: small mono capitals. */
+:root[data-theme-preset="blueprint"] [data-slot="card-description"],
+:root[data-theme-preset="blueprint"] [data-slot="sidebar-group-label"] {
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme-preset="blueprint"] [data-slot="sidebar-group-label"] {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+html[lang="ar"]:root[data-theme-preset="blueprint"] [data-slot="sidebar-group-label"] {
+  font-family: inherit;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}

@@ -6,6 +6,16 @@
 @import "../styles/presets/brutalist.css";
 @import "../styles/presets/soft-pop.css";
 @import "../styles/presets/tangerine.css";
+@import "../styles/presets/ocean.css";
+@import "../styles/presets/emerald.css";
+@import "../styles/presets/royal.css";
+@import "../styles/presets/rose.css";
+@import "../styles/presets/fuchsia.css";
+@import "../styles/presets/nile.css";
+@import "../styles/presets/desert-gold.css";
+@import "../styles/presets/copper.css";
+@import "../styles/presets/blueprint.css";
+@import "../styles/personal-style.css";
 
 @custom-variant dark (&:is(.dark *));
 

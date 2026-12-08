@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings } from "lucide-react";
+import { Check, Settings } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
   const {
     theme_mode: themeMode,
     theme_preset: themePreset,
+    corner_style: cornerStyle,
+    sidebar_tone: sidebarTone,
     content_layout: contentLayout,
     navbar_style: navbarStyle,
     sidebar_variant: variant,
@@ -40,6 +42,18 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
     const preset = PREFERENCE_REGISTRY.theme_preset.values.find((preset) => preset === value);
     if (!preset) return;
     setPreference("theme_preset", preset);
+  };
+
+  const onCornerStyleChange = (value: string) => {
+    const style = PREFERENCE_REGISTRY.corner_style.values.find((style) => style === value);
+    if (!style) return;
+    setPreference("corner_style", style);
+  };
+
+  const onSidebarToneChange = (value: string) => {
+    const tone = PREFERENCE_REGISTRY.sidebar_tone.values.find((tone) => tone === value);
+    if (!tone) return;
+    setPreference("sidebar_tone", tone);
   };
 
   const onThemeModeChange = (value: string) => {
@@ -86,35 +100,89 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
           {showLabel ? copy.title : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end">
+      <PopoverContent align="end" className="max-h-[min(80vh,40rem)] w-80 overflow-y-auto">
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
             <h4 className="font-medium text-sm leading-none">{copy.title}</h4>
             <p className="text-muted-foreground text-xs">{copy.description}</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
+            <fieldset className="space-y-1.5">
+              <legend className="mb-1.5 font-medium text-xs">{copy.colorTheme}</legend>
+              <div className="grid grid-cols-4 gap-1.5">
+                {THEME_PRESET_OPTIONS.map((preset) => {
+                  const selected = preset.value === themePreset;
+                  const name = copy.presetNames[preset.value];
+                  return (
+                    <button
+                      key={preset.value}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={name}
+                      title={name}
+                      onClick={() => onThemePresetChange(preset.value)}
+                      className={`flex flex-col items-center gap-1 rounded-md border p-1.5 text-[10px] leading-tight transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "border-primary bg-accent" : ""}`}
+                    >
+                      <span
+                        className="flex size-6 items-center justify-center rounded-full shadow-sm ring-1 ring-black/10"
+                        style={{
+                          backgroundColor: resolvedThemeMode === "dark" ? preset.primary.dark : preset.primary.light,
+                        }}
+                      >
+                        {selected ? <Check className="size-3.5 text-white mix-blend-difference" /> : null}
+                      </span>
+                      <span className="line-clamp-2 w-full break-words text-center">{name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{copy.preset}</Label>
-              <Select value={themePreset} onValueChange={onThemePresetChange}>
-                <SelectTrigger size="sm" className="w-full text-xs">
-                  <SelectValue placeholder={copy.preset} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {THEME_PRESET_OPTIONS.map((preset) => (
-                      <SelectItem key={preset.value} className="text-xs" value={preset.value}>
-                        <span
-                          className="size-2.5 rounded-full"
-                          style={{
-                            backgroundColor: resolvedThemeMode === "dark" ? preset.primary.dark : preset.primary.light,
-                          }}
-                        />
-                        {preset.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <Label className="font-medium text-xs">{copy.cornerStyle}</Label>
+              <ToggleGroup
+                size="sm"
+                spacing={0}
+                variant="outline"
+                type="single"
+                value={cornerStyle}
+                onValueChange={onCornerStyleChange}
+              >
+                <ToggleGroupItem value="preset" aria-label={copy.cornerPreset}>
+                  {copy.cornerPreset}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="sharp" aria-label={copy.cornerSharp}>
+                  {copy.cornerSharp}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="soft" aria-label={copy.cornerSoft}>
+                  {copy.cornerSoft}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="round" aria-label={copy.cornerRound}>
+                  {copy.cornerRound}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="font-medium text-xs">{copy.sidebarTone}</Label>
+              <ToggleGroup
+                size="sm"
+                spacing={0}
+                variant="outline"
+                type="single"
+                value={sidebarTone}
+                onValueChange={onSidebarToneChange}
+              >
+                <ToggleGroupItem value="plain" aria-label={copy.tonePlain}>
+                  {copy.tonePlain}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="tinted" aria-label={copy.toneTinted}>
+                  {copy.toneTinted}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="bold" aria-label={copy.toneBold}>
+                  {copy.toneBold}
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
 
             <div className="space-y-1">
@@ -236,6 +304,7 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
               </ToggleGroup>
             </div>
 
+            <p className="text-muted-foreground text-xs">{copy.savedOnDevice}</p>
             <Button type="button" size="sm" variant="outline" className="w-full text-xs" onClick={resetPreferences}>
               {copy.reset}
             </Button>

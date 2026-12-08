@@ -15,8 +15,16 @@ export const THEME_PRESET_OPTIONS = [
     label: "Default",
     value: "default",
     primary: {
-      light: "oklch(0.205 0 0)",
-      dark: "oklch(0.922 0 0)",
+      light: "#141413",
+      dark: "#f5f5f2",
+    },
+  },
+  {
+    label: "Blueprint",
+    value: "blueprint",
+    primary: {
+      light: "#141413",
+      dark: "#f5f5f2",
     },
   },
   {
@@ -25,6 +33,70 @@ export const THEME_PRESET_OPTIONS = [
     primary: {
       light: "oklch(0.6489 0.237 26.9728)",
       dark: "oklch(0.7044 0.1872 23.1858)",
+    },
+  },
+  {
+    label: "Copper",
+    value: "copper",
+    primary: {
+      light: "oklch(0.6 0.14 50)",
+      dark: "oklch(0.7 0.12600000000000003 50)",
+    },
+  },
+  {
+    label: "Desert Gold",
+    value: "desert-gold",
+    primary: {
+      light: "oklch(0.78 0.16 80)",
+      dark: "oklch(0.82 0.14400000000000002 80)",
+    },
+  },
+  {
+    label: "Emerald",
+    value: "emerald",
+    primary: {
+      light: "oklch(0.56 0.15 160)",
+      dark: "oklch(0.66 0.135 160)",
+    },
+  },
+  {
+    label: "Fuchsia",
+    value: "fuchsia",
+    primary: {
+      light: "oklch(0.6 0.24 330)",
+      dark: "oklch(0.7 0.216 330)",
+    },
+  },
+  {
+    label: "Nile Teal",
+    value: "nile",
+    primary: {
+      light: "oklch(0.56 0.12 195)",
+      dark: "oklch(0.66 0.108 195)",
+    },
+  },
+  {
+    label: "Ocean Blue",
+    value: "ocean",
+    primary: {
+      light: "oklch(0.55 0.19 252)",
+      dark: "oklch(0.65 0.171 252)",
+    },
+  },
+  {
+    label: "Rose",
+    value: "rose",
+    primary: {
+      light: "oklch(0.6 0.2 8)",
+      dark: "oklch(0.7 0.18000000000000002 8)",
+    },
+  },
+  {
+    label: "Royal Violet",
+    value: "royal",
+    primary: {
+      light: "oklch(0.52 0.22 295)",
+      dark: "oklch(0.62 0.198 295)",
     },
   },
   {

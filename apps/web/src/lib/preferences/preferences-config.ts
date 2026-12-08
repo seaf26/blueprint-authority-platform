@@ -15,8 +15,10 @@ import { fontKeys } from "@/lib/fonts/registry";
 
 import {
   CONTENT_LAYOUT_VALUES,
+  CORNER_STYLE_VALUES,
   NAVBAR_STYLE_VALUES,
   SIDEBAR_COLLAPSIBLE_VALUES,
+  SIDEBAR_TONE_VALUES,
   SIDEBAR_VARIANT_VALUES,
 } from "./layout";
 import { THEME_MODE_VALUES, THEME_PRESET_VALUES } from "./theme";
@@ -55,14 +57,14 @@ function defineSSRPreference<
 export const PREFERENCE_REGISTRY = {
   theme_mode: definePreference({
     values: THEME_MODE_VALUES,
-    defaultValue: "light",
+    defaultValue: "dark",
     persistence: "client-cookie",
     attribute: "data-theme-mode",
   }),
 
   theme_preset: definePreference({
     values: THEME_PRESET_VALUES,
-    defaultValue: "default",
+    defaultValue: "blueprint",
     persistence: "client-cookie",
     attribute: "data-theme-preset",
   }),
@@ -72,6 +74,20 @@ export const PREFERENCE_REGISTRY = {
     defaultValue: "geist",
     persistence: "client-cookie",
     attribute: "data-font",
+  }),
+
+  corner_style: definePreference({
+    values: CORNER_STYLE_VALUES,
+    defaultValue: "preset",
+    persistence: "client-cookie",
+    attribute: "data-corner-style",
+  }),
+
+  sidebar_tone: definePreference({
+    values: SIDEBAR_TONE_VALUES,
+    defaultValue: "plain",
+    persistence: "client-cookie",
+    attribute: "data-sidebar-tone",
   }),
 
   content_layout: definePreference({

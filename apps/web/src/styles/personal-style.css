@@ -1,0 +1,36 @@
+/* Personal style choices from the Preferences popover.
+   Selectors use html:root[attr][attr] so they win over theme presets (incl. .dark:root[preset]). */
+
+/* Corner style */
+html:root[data-corner-style="sharp"][data-corner-style] {
+  --radius: 0.25rem;
+}
+html:root[data-corner-style="soft"][data-corner-style] {
+  --radius: 0.75rem;
+}
+html:root[data-corner-style="round"][data-corner-style] {
+  --radius: 1.25rem;
+}
+
+/* Sidebar colour */
+html:root[data-sidebar-tone="tinted"][data-sidebar-tone] {
+  --sidebar: color-mix(in oklch, var(--primary) 12%, var(--background));
+  --sidebar-accent: color-mix(in oklch, var(--primary) 22%, var(--background));
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: color-mix(in oklch, var(--primary) 20%, var(--border));
+}
+html:root[data-sidebar-tone="bold"][data-sidebar-tone] {
+  --sidebar: var(--primary);
+  --sidebar-foreground: var(--primary-foreground);
+  --sidebar-primary: var(--primary-foreground);
+  --sidebar-primary-foreground: var(--primary);
+  --sidebar-accent: color-mix(in oklch, var(--primary-foreground) 18%, var(--primary));
+  --sidebar-accent-foreground: var(--primary-foreground);
+  --sidebar-border: color-mix(in oklch, var(--primary-foreground) 22%, var(--primary));
+  --sidebar-ring: var(--primary-foreground);
+}
+
+/* Keep secondary sidebar text readable on a bold sidebar */
+html:root[data-sidebar-tone="bold"] [data-sidebar="sidebar"] {
+  --muted-foreground: color-mix(in oklch, var(--primary-foreground) 78%, var(--primary));
+}
