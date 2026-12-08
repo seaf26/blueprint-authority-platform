@@ -4,21 +4,146 @@ import test from "node:test";
 
 const root = new URL("../src/", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
+const count = (source, pattern) => (source.match(pattern) ?? []).length;
 
-// The Arabic object is typed against the English one, so this guards the list lengths and the new fields in source.
-test("every landing stage and role carries its extra line in English and Arabic", async () => {
+/** Every screen exists as the phone, tablet and desktop view, each at two sharpness steps. */
+const hasScreens = async (shot, locale) => {
+  const widths = { desktop: [1440, 2880], tablet: [1024, 2048], phone: [780, 1170] };
+  for (const [device, sizes] of Object.entries(widths)) {
+    for (const width of sizes) {
+      await readFile(new URL(`../public/website/screens/${shot}-${locale}-${device}-${width}.webp`, import.meta.url));
+    }
+  }
+};
+
+// The Arabic object is typed against the English one, so this guards the list lengths in source.
+test("the homepage wording carries every stage, role and model line in English and Arabic", async () => {
   const copy = await read("lib/i18n/landing-copy.ts");
-  assert.equal((copy.match(/kept: "/g) ?? []).length, 12, "six stages in each language have a kept line");
-  assert.equal((copy.match(/works: \[/g) ?? []).length, 6, "three roles in each language list where they work");
-  assert.equal((copy.match(/keptLabel: "/g) ?? []).length, 2);
-  assert.equal((copy.match(/worksInLabel: "/g) ?? []).length, 2);
+  assert.equal(count(copy, /points: \[/g), 10, "five platform stages in each language list their points");
+  assert.equal(count(copy, /does: "/g), 6, "three roles in each language say what they do");
+  assert.equal(count(copy, /captions: \[/g), 2, "the model has stage captions in each language");
+  assert.equal(count(copy, /bids: \[/g), 2, "the model names its three bids in each language");
+  assert.equal(count(copy, /comingSoon: "/g), 2);
+  assert.equal(count(copy, /sample: "/g), 2);
 });
 
-test("landing stages and roles render the extra lines", async () => {
-  const stages = await read("app/(external)/_components/stages.tsx");
+test("the homepage renders the stages, roles and sample labels from the wording file", async () => {
+  const platform = await read("app/(external)/_components/platform.tsx");
   const roles = await read("app/(external)/_components/roles.tsx");
-  assert.match(stages, /\{stage\.kept\}/);
-  assert.match(stages, /copy\.keptLabel/);
-  assert.match(roles, /role\.works\.map/);
-  assert.match(roles, /copy\.worksInLabel/);
+  const evidence = await read("app/(external)/_components/evidence.tsx");
+  const onSite = await read("app/(external)/_components/on-site.tsx");
+  assert.match(platform, /stage\.points\.map/);
+  assert.match(platform, /variant="figure"/);
+  assert.match(roles, /role\.does/);
+  assert.match(evidence, /sample=\{sample\}/, "every evidence panel is labelled as sample data");
+  assert.equal(count(evidence, /<CardHead\b/g), 4);
+  assert.match(onSite, /copy\.comingSoon/, "the Site Assistant is marked as not live yet");
+});
+
+test("the public pages only offer to book a demo when a contact address is set", async () => {
+  const header = await read("app/(external)/_components/site-header.tsx");
+  const config = await read("config/app-config.ts");
+  assert.match(config, /NEXT_PUBLIC_CONTACT_EMAIL/);
+  assert.match(header, /APP_CONFIG\.contact/);
+  assert.match(header, /label: copy\.signIn, external: false/);
+  for (const page of [
+    "app/(external)/page.tsx",
+    "app/(external)/features/page.tsx",
+    "app/(external)/use-cases/page.tsx",
+    "app/(external)/works-with/page.tsx",
+  ]) {
+    assert.match(await read(page), /contactTarget\(/, `${page} uses the shared contact rule`);
+  }
+});
+
+test("the Features page lists every group in English and Arabic with a real screen per language", async () => {
+  const copy = await read("lib/i18n/features-copy.ts");
+  const ids = [...copy.matchAll(/^ {6}id: "([a-z]+)",$/gm)].map((match) => match[1]);
+  assert.deepEqual(ids.slice(0, 6), ids.slice(6), "Arabic has the same groups in the same order");
+  assert.equal(ids.length, 12);
+  const shots = [...new Set([...copy.matchAll(/shot: "([a-z]+)"/g)].map((match) => match[1]))];
+  for (const shot of [...shots, "programme"]) {
+    for (const locale of ["en", "ar"]) {
+      await hasScreens(shot, locale);
+    }
+  }
+  assert.equal(
+    count(copy, /soon: true/g),
+    8,
+    "three features and the Autodesk viewer are marked Soon in each language",
+  );
+  const figure = await read("app/(external)/_components/screen-figure.tsx");
+  assert.match(figure, /copy\.practice/, "every screen is labelled as practice data");
+});
+
+test("the Use cases page tells the same six stories in English and Arabic, each with a real screen", async () => {
+  const copy = await read("lib/i18n/use-cases-copy.ts");
+  const ids = [...copy.matchAll(/^ {6}id: "([a-z]+)",$/gm)].map((match) => match[1]);
+  assert.equal(ids.length, 12);
+  assert.deepEqual(ids.slice(0, 6), ids.slice(6), "Arabic has the same stories in the same order");
+  const steps = (block) => count(block, /^ {10}when: "/gm);
+  const arStart = copy.indexOf("const ar: UseCasesCopy");
+  assert.equal(
+    steps(copy.slice(0, arStart)),
+    steps(copy.slice(arStart)),
+    "every story has the same steps in both languages",
+  );
+  for (const shot of new Set([...copy.matchAll(/shot: "([a-z]+)"/g)].map((match) => match[1]))) {
+    for (const locale of ["en", "ar"]) {
+      await hasScreens(shot, locale);
+    }
+  }
+  const header = await read("app/(external)/_components/site-header.tsx");
+  assert.match(header, /href: "\/use-cases"/, "the menu links the page");
+});
+
+test("the Works with page covers the same four tools in English and Arabic and keeps the AI rules", async () => {
+  const copy = await read("lib/i18n/works-with-copy.ts");
+  const ids = [...copy.matchAll(/^ {6}id: "([a-z0-9]+)",$/gm)].map((match) => match[1]);
+  assert.deepEqual(ids, ["autodesk", "p6", "downloads", "ai", "autodesk", "p6", "downloads", "ai"]);
+  for (const locale of ["en", "ar"]) {
+    await hasScreens("programme", locale);
+  }
+  const arStart = copy.indexOf("const ar: WorksWithCopy");
+  assert.equal(
+    count(copy.slice(0, arStart), /soon: true/g),
+    count(copy.slice(arStart), /soon: true/g),
+    "the same tools are marked Soon in both languages",
+  );
+  assert.doesNotMatch(copy.slice(arStart), /\.xer/, "Arabic names the P6 file as XER so it reads the right way round");
+  const page = await read("app/(external)/works-with/page.tsx");
+  assert.match(page, /<SiteHeader [^>]*current="works-with"/);
+  const header = await read("app/(external)/_components/site-header.tsx");
+  assert.match(header, /href: "\/works-with"/, "the menu links the page");
+});
+
+test("the site menu marks the page you are on", async () => {
+  const header = await read("app/(external)/_components/site-header.tsx");
+  const styles = await read("app/(external)/landing.module.css");
+  assert.match(header, /aria-current=\{page\.id === current \? "page" : undefined\}/);
+  assert.match(styles, /\.navLink\[aria-current="page"\]/);
+});
+
+test("the moving model can be paused and respects reduced motion", async () => {
+  const model = await read("app/(external)/_components/project-model.tsx");
+  assert.match(model, /prefers-reduced-motion: reduce/);
+  assert.match(model, /copy\.pause/);
+  assert.match(model, /aria-pressed/);
+});
+
+test("the scroll highlight covers the manifesto and section headlines and respects reduced motion", async () => {
+  const lines = await read("app/(external)/_components/reading-lines.tsx");
+  const manifesto = await read("app/(external)/_components/manifesto.tsx");
+  const parts = await read("app/(external)/_components/section-parts.tsx");
+  assert.match(lines, /prefers-reduced-motion: reduce/);
+  assert.match(lines, /removeAttribute\("data-state"\)/, "with reduced motion the text is simply shown");
+  assert.match(manifesto, /<ReadingLines\b/);
+  assert.match(parts, /<ReadingLines\b/);
+});
+
+test("the local-preview notice is hidden on the public homepage", async () => {
+  const layout = await read("app/layout.tsx");
+  const globals = await read("app/globals.css");
+  assert.match(layout, /data-preview-notice/);
+  assert.match(globals, /body:has\(\[data-landing-page\]\) \[data-preview-notice\]/);
 });

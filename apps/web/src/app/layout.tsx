@@ -56,7 +56,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <TooltipProvider>
           <PreferencesStoreProvider initialValues={PREFERENCE_DEFAULTS}>
             {process.env.NODE_ENV === "development" ? (
-              <div className="border-b bg-muted px-4 py-2 text-center text-muted-foreground text-sm" role="status">
+              <div
+                className="border-b bg-muted px-4 py-2 text-center text-muted-foreground text-sm"
+                data-preview-notice
+                role="status"
+              >
                 {dashboardMessages[locale].previewNotice}
               </div>
             ) : null}

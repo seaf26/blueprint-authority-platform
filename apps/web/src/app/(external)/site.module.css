@@ -1,0 +1,702 @@
+/*
+ * Parts used by the public website's inner pages (Features first). The page tokens, type
+ * and header come from landing.module.css; this file only adds what those pages need.
+ */
+
+/* Page opening */
+.pageHero {
+  padding: 120px var(--gutter) 96px;
+}
+
+.pageHeroInner {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  max-width: 1080px;
+}
+
+.pageTitle {
+  font-size: clamp(44px, 6.4vw, 96px);
+}
+
+.pageTitle:lang(ar) {
+  font-size: clamp(40px, 5.6vw, 84px);
+}
+
+.pageBody {
+  max-width: 620px;
+  color: var(--landing-soft);
+  font-size: 18px;
+  line-height: 30px;
+}
+
+/* Jump links to each group */
+.jump {
+  padding-inline: var(--gutter);
+  border-block: 1px solid var(--border);
+}
+
+.jumpList {
+  display: flex;
+  flex-wrap: wrap;
+  border-inline-start: 1px solid var(--border);
+}
+
+.jumpList > li {
+  display: flex;
+  flex: 1 1 150px;
+}
+
+.jumpLink {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 44px;
+  padding: 22px clamp(16px, 2vw, 28px);
+  border-inline-end: 1px solid var(--border);
+}
+
+.jumpName {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+
+.jumpName:lang(ar) {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* A real screen from the app, in a thin frame */
+.figureWrap {
+  padding: 0 var(--gutter) 48px;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.screenFrame {
+  border: 1px solid var(--landing-line-strong);
+  background: #171716;
+}
+
+.screenBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--landing-line-strong);
+}
+
+.screenLive {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.screenDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.screenLink {
+  display: block;
+}
+
+.screenImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* Tablets get the app as it looks on a tablet */
+@media (max-width: 1100px) {
+  .screenImage {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+.screenCaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted-foreground);
+}
+
+.screenCaptionMain {
+  color: var(--foreground);
+}
+
+/* The grid of features in a group */
+.grid {
+  padding-inline: var(--gutter);
+}
+
+.gridInner {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  border-inline-start: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 28px clamp(20px, 2.4vw, 32px) 32px;
+  border-top: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
+}
+
+.itemNumber {
+  color: var(--muted-foreground);
+}
+
+.itemName {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.itemName:lang(ar) {
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: 0;
+}
+
+.itemBody {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.chip {
+  margin-inline-start: 8px;
+}
+
+.chipPlain {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--landing-line-strong);
+  border-radius: 4px;
+  color: var(--landing-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Works with your tools */
+.toolRow {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+}
+
+.toolCard {
+  display: flex;
+  flex: 1 1 440px;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 56px var(--gutter);
+  border-inline-end: 1px solid var(--border);
+}
+
+.toolCard:last-child {
+  border-inline-end: 0;
+}
+
+.toolBody {
+  max-width: 460px;
+  color: var(--landing-soft);
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.toolPoints {
+  max-width: 460px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolPoints li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.toolFigure {
+  padding: 56px var(--gutter) 48px;
+  border-top: 1px solid var(--border);
+}
+
+/* On the way */
+.roadmap {
+  padding: 0 var(--gutter) 24px;
+}
+
+.roadmapList {
+  border-bottom: 1px solid var(--border);
+}
+
+.roadmapRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  align-items: baseline;
+  padding: 26px 0;
+  border-top: 1px solid var(--border);
+}
+
+.roadmapNumber {
+  flex: 0 0 40px;
+  color: var(--muted-foreground);
+}
+
+.roadmapName {
+  flex: 1 1 320px;
+  font-size: clamp(24px, 2.6vw, 34px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.roadmapName:lang(ar) {
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.roadmapBody {
+  flex: 1 1 320px;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.closingActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-items: center;
+  margin-block-start: 56px;
+}
+
+/* Use cases: the list of stories */
+.caseIndex {
+  padding: 0 var(--gutter) 96px;
+}
+
+.caseIndexList {
+  border-bottom: 1px solid var(--border);
+}
+
+.caseIndexLink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  align-items: baseline;
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+}
+
+.caseIndexNumber {
+  flex: 0 0 40px;
+}
+
+.caseIndexTitle {
+  flex: 1 1 360px;
+  font-size: clamp(24px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.caseIndexTitle:lang(ar) {
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.caseIndexRest {
+  color: var(--landing-dim);
+}
+
+.caseIndexWho {
+  flex: 0 1 300px;
+}
+
+/* Use cases: one story, its steps beside it and its screen under it */
+.caseRow {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.caseText {
+  display: flex;
+  flex: 5 1 380px;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding: 72px var(--gutter);
+}
+
+.caseTitle {
+  font-size: clamp(32px, 3.6vw, 52px);
+}
+
+.caseTitle:lang(ar) {
+  font-size: clamp(30px, 3.3vw, 48px);
+}
+
+.caseSummary {
+  max-width: 460px;
+  color: var(--landing-soft);
+  font-size: 17px;
+  line-height: 28px;
+}
+
+.outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 460px;
+  padding-block-start: 20px;
+  border-top: 1px solid var(--landing-line-strong);
+}
+
+.outcomeText {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 30px;
+  letter-spacing: -0.01em;
+}
+
+.outcomeText:lang(ar) {
+  font-weight: 600;
+  line-height: 34px;
+  letter-spacing: 0;
+}
+
+.caseSteps {
+  flex: 7 1 520px;
+  min-width: 0;
+  padding: 72px var(--gutter);
+  border-inline-start: 1px solid var(--border);
+}
+
+.stepsHead {
+  margin-block-end: 20px;
+}
+
+.steps {
+  border-bottom: 1px solid var(--border);
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+  gap: 8px 24px;
+  padding-block: 20px;
+  padding-inline-start: 28px;
+  border-top: 1px solid var(--border);
+}
+
+/* A small square marks each step; the last one is blue. */
+.step::before {
+  position: absolute;
+  inset-block-start: 26px;
+  inset-inline-start: 0;
+  width: 9px;
+  height: 9px;
+  background: var(--foreground);
+  content: "";
+}
+
+.step:last-child::before {
+  background: var(--info);
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stepAction {
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.stepRecorded {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--info);
+}
+
+.caseFigure {
+  padding: 0 var(--gutter) 88px;
+}
+
+/* Use cases: your week, by role */
+.roleRow {
+  padding-inline: var(--gutter);
+  border-top: 1px solid var(--border);
+}
+
+.roleRowInner {
+  display: flex;
+  flex-wrap: wrap;
+  border-inline-start: 1px solid var(--border);
+}
+
+.roleCard {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 48px clamp(20px, 3vw, 40px);
+  border-inline-end: 1px solid var(--border);
+}
+
+.roleTitle {
+  font-size: clamp(34px, 3.6vw, 52px);
+  line-height: 1;
+}
+
+.rolePoints {
+  border-bottom: 1px solid var(--border);
+}
+
+.rolePoints li {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  color: var(--landing-soft);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Works with: one tool beside a picture of it */
+.toolText {
+  justify-content: center;
+}
+
+.toolVisual {
+  display: flex;
+  flex: 7 1 520px;
+  align-items: center;
+  min-width: 0;
+  padding: 56px var(--gutter);
+  border-inline-start: 1px solid var(--border);
+}
+
+.toolVisual > * {
+  width: 100%;
+}
+
+/* A drawn sample panel */
+.panel {
+  border: 1px solid var(--landing-line-strong);
+  background: #171716;
+}
+
+.panelBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--landing-line-strong);
+}
+
+.panelNote {
+  padding: 12px 16px;
+}
+
+.toneWait {
+  color: var(--warning);
+}
+
+.drawingBody {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.drawingPlan {
+  flex: 3 1 300px;
+  min-width: 0;
+  border-inline-end: 1px solid var(--landing-line-strong);
+}
+
+.drawingNotes {
+  flex: 2 1 200px;
+  min-width: 0;
+}
+
+.drawingNotes li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--landing-line-strong);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.drawingNotes li:last-child {
+  border-bottom: 0;
+}
+
+.downloadRow {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px;
+}
+
+.assistantHead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.assistantButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.assistantName {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.assistantFields {
+  border: 1px solid var(--landing-line-strong);
+}
+
+.assistantFields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 110px) minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.assistantFields > div:last-child {
+  border-bottom: 0;
+}
+
+.assistantActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.assistantSend,
+.assistantHand {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 18px;
+}
+
+.assistantSend {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.assistantHand {
+  border: 1px solid var(--landing-line-strong);
+}
+
+/* Works with: rows of short cards (the AI rules, the everyday tools) */
+.rules {
+  padding-inline: var(--gutter);
+  border-top: 1px solid var(--border);
+}
+
+.rulesInner {
+  display: flex;
+  flex-wrap: wrap;
+  border-inline-start: 1px solid var(--border);
+}
+
+.ruleItem {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 32px clamp(20px, 2.4vw, 32px) 40px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.everydayName {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 30px;
+  letter-spacing: -0.01em;
+}
+
+.everydayName:lang(ar) {
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: 0;
+}
+
+@media (max-width: 720px) {
+  .toolVisual {
+    padding-block-start: 0;
+    border-inline-start: 0;
+  }
+
+  .caseSteps {
+    padding-block-start: 0;
+    border-inline-start: 0;
+  }
+
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Phones get the app as it looks on a phone: its top part, at a readable size. */
+  .screenImage {
+    aspect-ratio: 3 / 4;
+  }
+}

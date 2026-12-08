@@ -278,6 +278,11 @@ html:has([data-landing-page]) {
   view-transition-name: none;
 }
 
+/* The local-preview notice is about the app's practice data; the public homepage does not show it. */
+body:has([data-landing-page]) [data-preview-notice] {
+  display: none;
+}
+
 [data-landing-dashboard-preview] {
   view-transition-name: landing-dashboard-preview;
 }
