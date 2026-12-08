@@ -27,6 +27,17 @@ const en = {
     practice: "Practice project · made-up companies and people",
     alt: "{caption}. Screenshot from the Blueprint Authority app, practice project Sanabel Residence B, New Cairo.",
   },
+  /** Search and link-preview title and description of the homepage. */
+  meta: {
+    title: "Blueprint Authority | Construction Project Delivery",
+    description:
+      "One shared record for construction projects: owners, design consultants and contractors run design, tender, contract, site and payment in one place, in English and Arabic.",
+  },
+  /** The screen shown while a public page opens. */
+  loading: {
+    status: "Loading the record",
+    figure: "Fig. 00 / Opening the record",
+  },
   hero: {
     kicker: "(01) One record / Design to payment",
     titleLead: "One project,",
@@ -285,6 +296,15 @@ const ar: DashboardLocaleCopy<typeof en> = {
     seenBy: "يراها: {viewer}",
     practice: "مشروع تجريبي · شركات وأشخاص غير حقيقيين",
     alt: "{caption}. لقطة شاشة من تطبيق Blueprint Authority، المشروع التجريبي Sanabel Residence B في القاهرة الجديدة.",
+  },
+  meta: {
+    title: "Blueprint Authority | إدارة تنفيذ مشاريع البناء",
+    description:
+      "سجل واحد مشترك لمشاريع البناء: المالك والاستشاري والمقاول يديرون التصميم والمناقصة والعقد والموقع والدفع في مكان واحد، بالعربية والإنجليزية.",
+  },
+  loading: {
+    status: "جارٍ تحميل السجل",
+    figure: "شكل ٠٠ / فتح السجل",
   },
   hero: {
     kicker: "(٠١) سجل واحد / من التصميم إلى الدفع",

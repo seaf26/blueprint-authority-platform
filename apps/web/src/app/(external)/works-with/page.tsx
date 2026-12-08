@@ -10,6 +10,7 @@ import { worksWithCopy } from "@/lib/i18n/works-with-copy";
 
 import { Footer } from "../_components/footer";
 import { PageHero } from "../_components/page-hero";
+import { pageMetadata, StructuredData } from "../_components/page-metadata";
 import { ScreenFigure } from "../_components/screen-figure";
 import { CallToAction, FigureLabel, SectionHead } from "../_components/section-parts";
 import { contactTarget, SiteHeader } from "../_components/site-header";
@@ -23,12 +24,14 @@ async function currentLocale() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const copy = worksWithCopy[await currentLocale()];
-  return {
-    title: { absolute: `${copy.metaTitle} | ${APP_CONFIG.name}` },
+  const locale = await currentLocale();
+  const copy = worksWithCopy[locale];
+  return pageMetadata({
+    path: "/works-with",
+    title: `${copy.metaTitle} | ${APP_CONFIG.name}`,
     description: copy.metaDescription,
-    alternates: { canonical: "/works-with" },
-  };
+    locale,
+  });
 }
 
 export default async function WorksWithPage() {
@@ -62,6 +65,13 @@ export default async function WorksWithPage() {
   // data-landing-page keeps the public pages' font and colours independent from saved dashboard preferences.
   return (
     <div className={styles.landing} data-landing-page>
+      <StructuredData
+        crumbs={[
+          { name: shared.pages.home, path: "/" },
+          { name: shared.pages.worksWith, path: "/works-with" },
+        ]}
+        description={copy.metaDescription}
+      />
       <a className={styles.skip} href="#main">
         {shared.skipToContent}
       </a>

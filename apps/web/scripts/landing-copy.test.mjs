@@ -117,6 +117,33 @@ test("the Works with page covers the same four tools in English and Arabic and k
   assert.match(header, /href: "\/works-with"/, "the menu links the page");
 });
 
+test("the public pages show a loading screen that tells screen readers and respects reduced motion", async () => {
+  const loading = await read("app/(external)/loading.tsx");
+  const styles = await read("app/(external)/loading.module.css");
+  assert.match(loading, /role="status"/);
+  assert.match(loading, /copy\.loading\.status/);
+  assert.match(styles, /prefers-reduced-motion: reduce/);
+  const copy = await read("lib/i18n/landing-copy.ts");
+  assert.equal(count(copy, /^ {2}loading: \{/gm), 2, "the loading wording exists in English and Arabic");
+});
+
+test("every public page has its own search details and the sitemap lists them", async () => {
+  const sitemap = await read("app/sitemap.ts");
+  for (const [page, path] of [
+    ["app/(external)/page.tsx", "/"],
+    ["app/(external)/features/page.tsx", "/features"],
+    ["app/(external)/use-cases/page.tsx", "/use-cases"],
+    ["app/(external)/works-with/page.tsx", "/works-with"],
+  ]) {
+    const source = await read(page);
+    assert.match(source, /pageMetadata\(/, `${page} sets its own title, description and share card`);
+    assert.match(source, /<StructuredData/, `${page} describes itself to search engines`);
+    assert.match(sitemap, new RegExp(`path: "${path}"`), `the sitemap lists ${path}`);
+  }
+  const robots = await read("app/robots.txt/route.ts");
+  assert.match(robots, /Disallow: \/dashboard\//, "the signed-in app is kept out of search");
+});
+
 test("the site menu marks the page you are on", async () => {
   const header = await read("app/(external)/_components/site-header.tsx");
   const styles = await read("app/(external)/landing.module.css");

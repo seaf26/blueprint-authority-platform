@@ -10,6 +10,7 @@ import { landingCopy } from "@/lib/i18n/landing-copy";
 import { Footer } from "../_components/footer";
 import { formatPlural, twoDigits } from "../_components/format";
 import { PageHero } from "../_components/page-hero";
+import { pageMetadata, StructuredData } from "../_components/page-metadata";
 import { CallToAction, FigureLabel } from "../_components/section-parts";
 import { contactTarget, SiteHeader } from "../_components/site-header";
 import styles from "../landing.module.css";
@@ -22,12 +23,14 @@ async function currentLocale() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const copy = featuresCopy[await currentLocale()];
-  return {
-    title: { absolute: `${copy.metaTitle} | ${APP_CONFIG.name}` },
+  const locale = await currentLocale();
+  const copy = featuresCopy[locale];
+  return pageMetadata({
+    path: "/features",
+    title: `${copy.metaTitle} | ${APP_CONFIG.name}`,
     description: copy.metaDescription,
-    alternates: { canonical: "/features" },
-  };
+    locale,
+  });
 }
 
 export default async function FeaturesPage() {
@@ -47,6 +50,13 @@ export default async function FeaturesPage() {
   // data-landing-page keeps the public pages' font and colours independent from saved dashboard preferences.
   return (
     <div className={styles.landing} data-landing-page>
+      <StructuredData
+        crumbs={[
+          { name: shared.pages.home, path: "/" },
+          { name: shared.pages.features, path: "/features" },
+        ]}
+        description={copy.metaDescription}
+      />
       <a className={styles.skip} href="#main">
         {shared.skipToContent}
       </a>

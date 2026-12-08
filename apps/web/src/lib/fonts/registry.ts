@@ -24,17 +24,23 @@ import { GeistPixelSquare } from "geist/font/pixel";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const roboto = Roboto({
   subsets: ["latin"],
   weight: ["400", "500", "700"],
   variable: "--font-roboto",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const geist = Geist({
@@ -45,6 +51,8 @@ const geist = Geist({
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const geistMono = Geist_Mono({
@@ -55,57 +63,79 @@ const geistMono = Geist_Mono({
 const dmSans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-dm-sans",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const nunitoSans = Nunito_Sans({
   subsets: ["latin"],
   variable: "--font-nunito-sans",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const figtree = Figtree({
   subsets: ["latin"],
   variable: "--font-figtree",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const raleway = Raleway({
   subsets: ["latin"],
   variable: "--font-raleway",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const publicSans = Public_Sans({
   subsets: ["latin"],
   variable: "--font-public-sans",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const jetBrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains-mono",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const notoSerif = Noto_Serif({
   subsets: ["latin"],
   variable: "--font-noto-serif",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const robotoSlab = Roboto_Slab({
   subsets: ["latin"],
   variable: "--font-roboto-slab",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const merriweather = Merriweather({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-merriweather",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const lora = Lora({
   subsets: ["latin"],
   variable: "--font-lora",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-playfair-display",
+  // Only for people who pick it in their display settings; not fetched up front on every page.
+  preload: false,
 });
 
 export const fontRegistry = {

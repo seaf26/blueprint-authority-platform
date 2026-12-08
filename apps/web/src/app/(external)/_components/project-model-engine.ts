@@ -73,6 +73,24 @@ const BID_POSITIONS: ReadonlyArray<readonly [number, number]> = [
   [0, 2.7],
   [2.2, 1.4],
 ];
+/*
+ * The rest of the site around the main block (hero only), in left-to-right coordinates;
+ * x is mirrored for Arabic. A finished neighbour tower behind, a second block still at frame
+ * stage, site cabins by the gate, the hoarding, and a road with trees along the back.
+ */
+const TOWER = { x: 1.8, z: 5.3, halfX: 1.1, halfZ: 0.9, floors: 7 } as const;
+const FRAME = { x: -5.0, z: 3.4, halfX: 1.5, halfZ: 1.1, floors: 2 } as const;
+const CABINS: ReadonlyArray<readonly [number, number, number]> = [
+  // x, z, level (0 on the ground, 1 stacked)
+  [-5.2, 0.9, 0],
+  [-5.2, 0.9, 1],
+  [-5.2, -0.1, 0],
+];
+const CABIN_HALF = [0.38, 0.26, 0.42] as const;
+/** The site hoarding; the gate is in its left side (minX), facing the cabins. */
+const HOARDING = { minX: -4.0, maxX: 3.9, minZ: -2.7, maxZ: 3.7, gateFrom: -0.2, gateTo: 1.3 } as const;
+const ROAD = { z: 7.4, half: 0.6, fromX: -9.4, toX: 9.4 } as const;
+const TRUCK_LOOP = 26000;
 const CUBE_EDGES: ReadonlyArray<readonly [number, number]> = [
   [0, 1],
   [1, 3],
@@ -131,9 +149,10 @@ function ease(t: number) {
 
 /**
  * Points are stored as x, y, z, key, class. "key" is how early the point gets built (0..1);
- * class is 0 ground scatter, 1 site grid, 3 structure, 4 facade, 5 slab fill.
+ * class is 0 ground scatter, 1 site grid, 3 structure, 4 facade, 5 slab fill,
+ * 6 the rest of the site (neighbour buildings, cabins), 7 trees.
  */
-function buildPoints(quality: number) {
+function buildPoints(quality: number, site: boolean, mirror: number) {
   const random = seededRandom(11);
   const points: number[] = [];
   const add = (x: number, y: number, z: number, key: number, cls: number) => {
@@ -209,7 +228,103 @@ function buildPoints(quality: number) {
     else if (side === 1) z = 0.5;
     add(-1.2 + x, y, z, Math.min(0.8, (y / TOP) * 0.8), 3);
   }
+  if (site) addSite(add, random, quality, mirror);
   return new Float32Array(points);
+}
+
+type AddPoint = (x: number, y: number, z: number, key: number, cls: number) => void;
+
+/** Dots along the twelve edges of a box. */
+function addBoxEdges(add: AddPoint, x: number, y: number, z: number, hx: number, hy: number, hz: number, step: number) {
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      for (let v = -hy; v <= hy + 0.001; v += step) add(x + sx * hx, y + v, z + sz * hz, 0, 6);
+    }
+  }
+  for (const sy of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      for (let u = -hx; u <= hx + 0.001; u += step) add(x + u, y + sy * hy, z + sz * hz, 0, 6);
+    }
+    for (const sx of [-1, 1]) {
+      for (let w = -hz; w <= hz + 0.001; w += step) add(x + sx * hx, y + sy * hy, z + w, 0, 6);
+    }
+  }
+}
+
+function addSite(add: AddPoint, random: () => number, quality: number, mirror: number) {
+  // Finished neighbour tower: facade with window bands, like the main block.
+  const towerTop = TOWER.floors * FLOOR_HEIGHT;
+  const tx = TOWER.x * mirror;
+  for (let i = 0; i < 6500 * quality; i++) {
+    const y = random() * towerTop;
+    const inFloor = (y % FLOOR_HEIGHT) / FLOOR_HEIGHT;
+    const windowBand = inFloor > 0.3 && inFloor < 0.82;
+    if (random() < 0.55) {
+      const u = (random() * 2 - 1) * TOWER.halfX;
+      const bay = ((u + TOWER.halfX) % 0.55) / 0.55;
+      if (windowBand && bay > 0.2 && bay < 0.8 && random() < 0.94) continue;
+      add(tx + u, y, TOWER.z + (random() < 0.5 ? -TOWER.halfZ : TOWER.halfZ), 0, 6);
+    } else {
+      const w = (random() * 2 - 1) * TOWER.halfZ;
+      const bay = ((w + TOWER.halfZ) % 0.6) / 0.6;
+      if (windowBand && bay > 0.2 && bay < 0.8 && random() < 0.94) continue;
+      add(tx + (random() < 0.5 ? -TOWER.halfX : TOWER.halfX), y, TOWER.z + w, 0, 6);
+    }
+  }
+  for (let i = 0; i < 700 * quality; i++) {
+    add(tx + (random() * 2 - 1) * TOWER.halfX, towerTop, TOWER.z + (random() * 2 - 1) * TOWER.halfZ, 0, 6);
+  }
+
+  // Second block at frame stage: columns, two slabs, starter bars above.
+  const fx = FRAME.x * mirror;
+  const frameTop = FRAME.floors * FLOOR_HEIGHT;
+  const step = 0.045 / quality;
+  for (let cx = -FRAME.halfX; cx <= FRAME.halfX + 0.01; cx += FRAME.halfX) {
+    for (let cz = -FRAME.halfZ; cz <= FRAME.halfZ + 0.01; cz += FRAME.halfZ) {
+      for (let y = 0; y <= frameTop + 0.35; y += step) add(fx + cx, y, FRAME.z + cz, 0, 6);
+    }
+  }
+  for (let floor = 1; floor <= FRAME.floors; floor++) {
+    const y = floor * FLOOR_HEIGHT;
+    for (let u = -FRAME.halfX; u <= FRAME.halfX + 0.01; u += step) {
+      add(fx + u, y, FRAME.z - FRAME.halfZ, 0, 6);
+      add(fx + u, y, FRAME.z + FRAME.halfZ, 0, 6);
+    }
+    for (let w = -FRAME.halfZ; w <= FRAME.halfZ + 0.01; w += step) {
+      add(fx - FRAME.halfX, y, FRAME.z + w, 0, 6);
+      add(fx + FRAME.halfX, y, FRAME.z + w, 0, 6);
+    }
+    for (let i = 0; i < 260 * quality; i++) {
+      add(fx + (random() * 2 - 1) * FRAME.halfX, y, FRAME.z + (random() * 2 - 1) * FRAME.halfZ, 0, 6);
+    }
+  }
+
+  // Site cabins by the gate.
+  for (const [x, z, level] of CABINS) {
+    const [hx, hy, hz] = CABIN_HALF;
+    addBoxEdges(add, x * mirror, hy + level * hy * 2, z, hx, hy, hz, 0.05);
+  }
+
+  // Trees along the road at the back (the road itself is drawn as lines).
+  for (let x = ROAD.fromX + 0.8; x <= ROAD.toX - 0.8; x += 1.55) {
+    if (Math.abs(x - TOWER.x) < TOWER.halfX + 0.7) continue;
+    const treeX = x * mirror;
+    const treeZ = ROAD.z - ROAD.half - 0.55;
+    const crown = 0.42 + random() * 0.18;
+    for (let y = 0; y < 0.5; y += 0.06) add(treeX, y, treeZ, 0, 7);
+    for (let i = 0; i < 170 * quality; i++) {
+      const a = random() * TAU;
+      const b = Math.acos(random() * 2 - 1);
+      const r = crown * (0.75 + random() * 0.25);
+      add(
+        treeX + r * Math.sin(b) * Math.cos(a),
+        0.5 + crown + r * Math.cos(b),
+        treeZ + r * Math.sin(b) * Math.sin(a),
+        0,
+        7,
+      );
+    }
+  }
 }
 
 function buildCrane() {
@@ -281,7 +396,9 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
   const mirror = rtl ? -1 : 1;
   const palette = readPalette(canvas);
   let fonts = readFonts(canvas, rtl);
-  const points = buildPoints(hero ? 1 : 0.6);
+  // Phones and small tablets get fewer dots: lighter to draw, and at that size more would blur together.
+  const compact = canvas.clientWidth > 0 && canvas.clientWidth < 700;
+  const points = buildPoints(hero && !compact ? 1 : 0.6, hero, mirror);
   const crane = buildCrane();
   const pointCount = points.length / 5;
 
@@ -296,6 +413,9 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     [1, palette.warning, 1.75], // 7 claimed, in review
     [1, palette.ink, 1.6], // 8 paid
     [0.5, palette.ink, 1.3], // 9 not yet claimed
+    [0.3, palette.ink, 1.05], // 10 rest of the site, far
+    [0.48, palette.ink, 1.25], // 11 rest of the site, near
+    [0.5, palette.muted, 1.25], // 12 trees
   ];
   const buckets: Bucket[] = bucketStyles.map(([alpha, color, size]) => ({
     alpha,
@@ -378,8 +498,8 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
   function draw(now: number) {
     if (!visible) return;
     frameCount += 1;
-    // The small figures do not need every frame.
-    if (!hero && frameCount % 2 === 0) return;
+    // The small figures, and the hero on a phone, do not need every frame: the motion is slow.
+    if ((!hero || compact) && frameCount % 2 === 0) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
@@ -459,13 +579,14 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     let centreX = width * 0.5;
     let centreY = height * 0.76;
     if (hero && wide) {
-      scale = Math.min(width * 0.058, height * 0.096);
+      // A little further back than the single block, so the whole site fits.
+      scale = Math.min(width * 0.05, height * 0.082);
       centreX = width * (rtl ? 0.35 : 0.65);
-      centreY = height * 0.66;
+      centreY = height * 0.68;
     } else if (hero) {
       // Small screen: the model (about 6 units above its centre, 2.2 below) fits between the overlays.
       const free = Math.max(160, height - insetTop - insetBottom);
-      scale = Math.min(width * 0.082, 46, free / 8.2);
+      scale = Math.min(width * 0.072, 42, free / 8.2);
       centreY = insetTop + (free - scale * 8.2) / 2 + scale * 6;
     }
     // On a wide hero the headline sits beside the model, so flags stay out of that half.
@@ -545,6 +666,8 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     traceFootprint(0);
     ctx.stroke();
 
+    if (hero) drawSite();
+
     // Points, sorted into a few styles so each style is one fill.
     for (const bucket of buckets) bucket.count = 0;
     const reviewPlaneX = scene === 0 ? Math.sin(clock * 0.0007) * (HALF_X + 0.7) : 99;
@@ -562,6 +685,8 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       if (depth < -1.2) index = 5;
       else if (depth >= 1.6) index = 3;
       if (cls < 2) index = cls;
+      else if (cls === 6) index = depth < 0 ? 11 : 10;
+      else if (cls === 7) index = 12;
       else if (key > built) {
         if (scene === 0 && Math.abs(x - reviewPlaneX) < 0.075) index = 6;
         else if (ghost > 0.02) index = 2;
@@ -579,11 +704,13 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       bucket.buffer[bucket.count++] = centreY - (y * PITCH_COS + turnedZ * PITCH_SIN) * scale * perspective;
     }
     const sizeFactor = hero ? 1 : 0.86;
+    // On a small screen the rest of the site packs into fewer pixels; keep it lighter there.
+    const siteFade = Math.min(1, Math.max(0.4, (scale - 20) / 50));
     buckets.forEach((bucket, index) => {
       if (!bucket.count) return;
       const size = bucket.size * sizeFactor;
       const half = size / 2;
-      ctx.globalAlpha = index === 2 ? Math.min(0.5, ghost) : bucket.alpha;
+      ctx.globalAlpha = index === 2 ? Math.min(0.5, ghost) : bucket.alpha * (index >= 10 ? siteFade : 1);
       ctx.fillStyle = bucket.color;
       ctx.beginPath();
       for (let i = 0; i < bucket.count; i += 2)
@@ -661,6 +788,120 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       ctx.setLineDash([]);
       ctx.globalAlpha = 0.95 * craneAlpha;
       ctx.strokeRect(screenX - 5, screenY, 10, 7);
+    }
+
+    // The rest of the site: hoarding, crisp edges on the neighbours, and a truck on the road.
+    function drawSite() {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = palette.muted;
+      ctx.globalAlpha = 0.55;
+      ctx.setLineDash([3, 4]);
+      const { minX, maxX, minZ, maxZ, gateFrom, gateTo } = HOARDING;
+      const m = (x: number) => x * mirror;
+      ctx.beginPath();
+      tracePath([
+        [m(minX), 0, gateTo],
+        [m(minX), 0, maxZ],
+        [m(maxX), 0, maxZ],
+        [m(maxX), 0, minZ],
+        [m(minX), 0, minZ],
+        [m(minX), 0, gateFrom],
+      ]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Gate posts.
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      for (const gz of [gateFrom, gateTo]) {
+        project(m(minX), 0, gz);
+        ctx.moveTo(screenX, screenY);
+        project(m(minX), 0.55, gz);
+        ctx.lineTo(screenX, screenY);
+      }
+      ctx.stroke();
+
+      // The road: two kerbs and a dashed centre line.
+      ctx.strokeStyle = palette.lineStrong;
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      for (const edge of [-ROAD.half, ROAD.half]) {
+        tracePath([
+          [m(ROAD.fromX), 0, ROAD.z + edge],
+          [m(ROAD.toX), 0, ROAD.z + edge],
+        ]);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = palette.muted;
+      ctx.globalAlpha = 0.6;
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+      tracePath([
+        [m(ROAD.fromX), 0, ROAD.z],
+        [m(ROAD.toX), 0, ROAD.z],
+      ]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Floor lines on the finished tower and the frame.
+      ctx.strokeStyle = palette.ink;
+      const box = (cx: number, cz: number, hx: number, hz: number, y: number) => {
+        tracePath([
+          [cx - hx, y, cz - hz],
+          [cx + hx, y, cz - hz],
+          [cx + hx, y, cz + hz],
+          [cx - hx, y, cz + hz],
+        ]);
+        ctx.closePath();
+      };
+      ctx.globalAlpha = 0.2;
+      ctx.beginPath();
+      for (let floor = 0; floor <= TOWER.floors; floor++)
+        box(m(TOWER.x), TOWER.z, TOWER.halfX, TOWER.halfZ, floor * FLOOR_HEIGHT);
+      for (let floor = 0; floor <= FRAME.floors; floor++)
+        box(m(FRAME.x), FRAME.z, FRAME.halfX, FRAME.halfZ, floor * FLOOR_HEIGHT);
+      ctx.stroke();
+      ctx.globalAlpha = 0.32;
+      ctx.beginPath();
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          tracePath([
+            [m(TOWER.x) + sx * TOWER.halfX, 0, TOWER.z + sz * TOWER.halfZ],
+            [m(TOWER.x) + sx * TOWER.halfX, TOWER.floors * FLOOR_HEIGHT, TOWER.z + sz * TOWER.halfZ],
+          ]);
+        }
+      }
+      ctx.stroke();
+
+      // Delivery truck driving along the road.
+      const run = still ? 0.38 : (clock % TRUCK_LOOP) / TRUCK_LOOP;
+      const fade = Math.min(1, run * 10, (1 - run) * 10);
+      if (fade <= 0.02) return;
+      const truckX = m(ROAD.fromX + (ROAD.toX - ROAD.fromX) * run);
+      const lane = ROAD.z - ROAD.half / 2;
+      const parts: ReadonlyArray<readonly [number, number, number, number]> = [
+        // offset along the road, half length, height, half width
+        [-0.25, 0.5, 0.42, 0.24],
+        [0.45, 0.18, 0.34, 0.22],
+      ];
+      ctx.globalAlpha = 0.75 * fade;
+      ctx.strokeStyle = palette.ink;
+      ctx.beginPath();
+      for (const [offset, hx, h, hz] of parts) {
+        const corners: Array<[number, number]> = [];
+        for (let corner = 0; corner < 8; corner++) {
+          project(
+            truckX + m(offset + (corner & 1 ? hx : -hx)),
+            0.08 + (corner & 2 ? h : 0),
+            lane + (corner & 4 ? hz : -hz),
+          );
+          corners.push([screenX, screenY]);
+        }
+        for (const [from, to] of CUBE_EDGES) {
+          ctx.moveTo(corners[from][0], corners[from][1]);
+          ctx.lineTo(corners[to][0], corners[to][1]);
+        }
+      }
+      ctx.stroke();
     }
 
     // Review plane (design) and work front (site).

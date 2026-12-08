@@ -84,18 +84,29 @@ export function ProjectModel({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const model = startProjectModel(canvas, {
-      hero,
-      rtl,
-      labels,
-      read: () => stateRef.current,
-      overlays: { top: topRef.current, bottom: bottomRef.current },
-      onStageEnd: () => setHeroScene((current) => (current + 1) % STAGE_COUNT),
-      onProgress: (value) => {
-        if (progressRef.current) progressRef.current.style.transform = `scaleX(${value.toFixed(4)})`;
-      },
-    });
-    return () => model.destroy();
+    const running: { model?: ReturnType<typeof startProjectModel> } = {};
+    const start = () => {
+      running.model = startProjectModel(canvas, {
+        hero,
+        rtl,
+        labels,
+        read: () => stateRef.current,
+        overlays: { top: topRef.current, bottom: bottomRef.current },
+        onStageEnd: () => setHeroScene((current) => (current + 1) % STAGE_COUNT),
+        onProgress: (value) => {
+          if (progressRef.current) progressRef.current.style.transform = `scaleX(${value.toFixed(4)})`;
+        },
+      });
+    };
+    // Build the model once the page has painted and the browser is free, so the headline and
+    // buttons respond first (most noticeable on phones).
+    const idle = typeof window.requestIdleCallback === "function";
+    const handle = idle ? window.requestIdleCallback(start, { timeout: 700 }) : window.setTimeout(start, 120);
+    return () => {
+      if (idle) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+      running.model?.destroy();
+    };
   }, [hero, rtl, labels]);
 
   const stageName = copy.stages[scene];
