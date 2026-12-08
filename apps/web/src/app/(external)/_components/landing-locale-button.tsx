@@ -2,12 +2,13 @@
 
 import { type ReactNode, useTransition } from "react";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { saveDashboardLocale } from "@/app/(main)/dashboard/_components/header/locale-actions";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { otherLanguagePath } from "@/lib/site-paths";
 
-/** Switches the whole site to the given language and remembers the choice. */
+/** Switches to the same page in the other language (each has its own address) and remembers the choice. */
 export function LandingLocaleButton({
   target,
   label,
@@ -20,12 +21,15 @@ export function LandingLocaleButton({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
 
   function switchLocale() {
     startTransition(async () => {
       await saveDashboardLocale(target);
-      router.refresh();
+      const next = otherLanguagePath(pathname, target);
+      if (next) router.push(next);
+      else router.refresh();
     });
   }
 

@@ -94,7 +94,7 @@ test("the Use cases page tells the same six stories in English and Arabic, each 
     }
   }
   const header = await read("app/(external)/_components/site-header.tsx");
-  assert.match(header, /href: "\/use-cases"/, "the menu links the page");
+  assert.match(header, /href: sitePath\(locale, "\/use-cases"\)/, "the menu links the page");
 });
 
 test("the Works with page covers the same four tools in English and Arabic and keeps the AI rules", async () => {
@@ -114,7 +114,7 @@ test("the Works with page covers the same four tools in English and Arabic and k
   const page = await read("app/(external)/works-with/page.tsx");
   assert.match(page, /<SiteHeader [^>]*current="works-with"/);
   const header = await read("app/(external)/_components/site-header.tsx");
-  assert.match(header, /href: "\/works-with"/, "the menu links the page");
+  assert.match(header, /href: sitePath\(locale, "\/works-with"\)/, "the menu links the page");
 });
 
 test("the public pages show a loading screen that tells screen readers and respects reduced motion", async () => {
@@ -173,4 +173,50 @@ test("the local-preview notice is hidden on the public homepage", async () => {
   const globals = await read("app/globals.css");
   assert.match(layout, /data-preview-notice/);
   assert.match(globals, /body:has\(\[data-landing-page\]\) \[data-preview-notice\]/);
+});
+
+test("each public page has an Arabic address that search engines can find", async () => {
+  const { sitePath, englishPathOf, otherLanguagePath } = await import(new URL("lib/site-paths.ts", root));
+  assert.equal(sitePath("ar", "/"), "/ar");
+  assert.equal(sitePath("ar", "/features"), "/ar/features");
+  assert.equal(sitePath("en", "/features"), "/features");
+  assert.equal(englishPathOf("/ar"), "/");
+  assert.equal(englishPathOf("/ar/use-cases"), "/use-cases");
+  assert.equal(englishPathOf("/ar/dashboard"), null, "only public pages have Arabic addresses");
+  assert.equal(englishPathOf("/features"), null);
+  assert.equal(
+    otherLanguagePath("/ar/works-with", "en"),
+    "/works-with",
+    "the language button keeps you on the same page",
+  );
+  assert.equal(otherLanguagePath("/features", "ar"), "/ar/features");
+  assert.equal(otherLanguagePath("/dashboard", "ar"), null, "the signed-in app keeps its addresses");
+
+  for (const page of ["ar/page.tsx", "ar/features/page.tsx", "ar/use-cases/page.tsx", "ar/works-with/page.tsx"]) {
+    const source = await read(`app/(external)/${page}`);
+    assert.match(
+      source,
+      /export \{ default, generateMetadata \} from/,
+      `${page} shows the same page and search details`,
+    );
+  }
+
+  const proxy = await read("proxy.ts");
+  assert.match(proxy, /"\/ar", "\/ar\/:path\*"/, "the Arabic addresses go through the language check");
+  assert.match(
+    proxy,
+    /request\.cookies\.set\(LOCALE_COOKIE|request\.cookies\.set\("ba_locale"/,
+    "an Arabic address shows the page in Arabic",
+  );
+
+  const metadata = await read("app/(external)/_components/page-metadata.tsx");
+  assert.match(
+    metadata,
+    /languages: \{[^}]*ar: sitePath\("ar", path\)/s,
+    "each page tells search engines about its other language",
+  );
+  const sitemap = await read("app/sitemap.ts");
+  assert.match(sitemap, /alternates: { languages }/, "the sitemap pairs each English page with its Arabic one");
+  const button = await read("app/(external)/_components/landing-locale-button.tsx");
+  assert.match(button, /otherLanguagePath\(/, "the language button moves to the other language's address");
 });

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { sitePath } from "@/lib/site-paths";
 
 /**
  * Search and share details for one public page: its own title, description and address,
- * also used for link previews (Open Graph and X cards).
+ * also used for link previews (Open Graph and X cards). `path` is the English address.
  */
 export function pageMetadata({
   path,
@@ -18,16 +19,21 @@ export function pageMetadata({
   description: string;
   locale: DashboardLocale;
 }): Metadata {
+  const address = sitePath(locale, path);
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: path },
+    // Each language has its own address; tell search engines about the other one.
+    alternates: {
+      canonical: address,
+      languages: { en: path, ar: sitePath("ar", path), "x-default": path },
+    },
     openGraph: {
       type: "website",
       siteName: APP_CONFIG.name,
       title,
       description,
-      url: path,
+      url: address,
       locale: locale === "ar" ? "ar_EG" : "en_GB",
       alternateLocale: locale === "ar" ? ["en_GB"] : ["ar_EG"],
     },

@@ -6,6 +6,7 @@ import { APP_CONFIG } from "@/config/app-config";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { featuresCopy } from "@/lib/i18n/features-copy";
 import { landingCopy } from "@/lib/i18n/landing-copy";
+import { sitePath } from "@/lib/site-paths";
 
 import { Footer } from "../_components/footer";
 import { formatPlural, twoDigits } from "../_components/format";
@@ -40,10 +41,10 @@ export default async function FeaturesPage() {
   const target = contactTarget(shared);
   const total = copy.groups.reduce((sum, group) => sum + group.features.length, 0);
   const index = [
-    { name: shared.pages.home, href: "/" },
+    { name: shared.pages.home, href: sitePath(locale, "/") },
     { name: shared.pages.features, href: "#top" },
-    { name: shared.pages.useCases, href: "/use-cases" },
-    { name: shared.pages.worksWith, href: "/works-with" },
+    { name: shared.pages.useCases, href: sitePath(locale, "/use-cases") },
+    { name: shared.pages.worksWith, href: sitePath(locale, "/works-with") },
     ...copy.groups.map((group) => ({ name: group.name, href: `#${group.id}` })),
   ];
 
@@ -52,8 +53,8 @@ export default async function FeaturesPage() {
     <div className={styles.landing} data-landing-page>
       <StructuredData
         crumbs={[
-          { name: shared.pages.home, path: "/" },
-          { name: shared.pages.features, path: "/features" },
+          { name: shared.pages.home, path: sitePath(locale, "/") },
+          { name: shared.pages.features, path: sitePath(locale, "/features") },
         ]}
         description={copy.metaDescription}
       />

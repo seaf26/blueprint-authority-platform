@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { FeaturesCopy } from "@/lib/i18n/features-copy";
 import type { LandingCopy } from "@/lib/i18n/landing-copy";
+import { sitePath } from "@/lib/site-paths";
 
 import { twoDigits } from "../../_components/format";
 import { ScreenFigure } from "../../_components/screen-figure";
@@ -56,7 +57,7 @@ export function ToolsBand({
             </ul>
             <Link
               className={`${styles.label} ${styles.link} ${styles.underlineLink} self-start`}
-              href="/works-with"
+              href={sitePath(locale, "/works-with")}
               prefetch={false}
             >
               {tools.more}

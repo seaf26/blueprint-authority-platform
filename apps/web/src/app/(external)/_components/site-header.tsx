@@ -4,6 +4,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { APP_CONFIG } from "@/config/app-config";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { LandingCopy } from "@/lib/i18n/landing-copy";
+import { sitePath } from "@/lib/site-paths";
 
 import styles from "../landing.module.css";
 import { twoDigits } from "./format";
@@ -15,12 +16,15 @@ export const SIGN_IN = "/auth/v2/login";
 export type SitePage = "home" | "features" | "use-cases" | "works-with";
 
 /** The public website's pages, in menu order. Add a page here once it is built. */
-export function sitePages(copy: LandingCopy): { id: SitePage; name: string; href: string }[] {
+export function sitePages(
+  copy: LandingCopy,
+  locale: DashboardLocale = "en",
+): { id: SitePage; name: string; href: string }[] {
   return [
-    { id: "home", name: copy.pages.home, href: "/" },
-    { id: "features", name: copy.pages.features, href: "/features" },
-    { id: "use-cases", name: copy.pages.useCases, href: "/use-cases" },
-    { id: "works-with", name: copy.pages.worksWith, href: "/works-with" },
+    { id: "home", name: copy.pages.home, href: sitePath(locale, "/") },
+    { id: "features", name: copy.pages.features, href: sitePath(locale, "/features") },
+    { id: "use-cases", name: copy.pages.useCases, href: sitePath(locale, "/use-cases") },
+    { id: "works-with", name: copy.pages.worksWith, href: sitePath(locale, "/works-with") },
   ];
 }
 
@@ -50,12 +54,18 @@ export function SiteHeader({
   const otherLocale = locale === "en" ? "ar" : "en";
   return (
     <header className={styles.header}>
-      <Link aria-label={copy.homeLabel} className={styles.brand} href="/" lang="en" prefetch={false}>
+      <Link
+        aria-label={copy.homeLabel}
+        className={styles.brand}
+        href={sitePath(locale, "/")}
+        lang="en"
+        prefetch={false}
+      >
         <BrandMark className="size-[22px] shrink-0" />
         {APP_CONFIG.name}
       </Link>
       <nav aria-label={copy.nav.label} className={styles.nav}>
-        {sitePages(copy).map((page, index) => (
+        {sitePages(copy, locale).map((page, index) => (
           <Link
             aria-current={page.id === current ? "page" : undefined}
             className={`${styles.label} ${styles.link} ${styles.navLink}`}

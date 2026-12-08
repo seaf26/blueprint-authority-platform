@@ -7,6 +7,7 @@ import { APP_CONFIG } from "@/config/app-config";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { landingCopy } from "@/lib/i18n/landing-copy";
 import { useCasesCopy } from "@/lib/i18n/use-cases-copy";
+import { sitePath } from "@/lib/site-paths";
 
 import { Footer } from "../_components/footer";
 import { twoDigits } from "../_components/format";
@@ -39,10 +40,10 @@ export default async function UseCasesPage() {
   const copy = useCasesCopy[locale];
   const target = contactTarget(shared);
   const index = [
-    { name: shared.pages.home, href: "/" },
-    { name: shared.pages.features, href: "/features" },
+    { name: shared.pages.home, href: sitePath(locale, "/") },
+    { name: shared.pages.features, href: sitePath(locale, "/features") },
     { name: shared.pages.useCases, href: "#top" },
-    { name: shared.pages.worksWith, href: "/works-with" },
+    { name: shared.pages.worksWith, href: sitePath(locale, "/works-with") },
     ...copy.cases.map((item) => ({ name: item.titleLead.replace(/[,،]$/, ""), href: `#${item.id}` })),
   ];
 
@@ -51,8 +52,8 @@ export default async function UseCasesPage() {
     <div className={styles.landing} data-landing-page>
       <StructuredData
         crumbs={[
-          { name: shared.pages.home, path: "/" },
-          { name: shared.pages.useCases, path: "/use-cases" },
+          { name: shared.pages.home, path: sitePath(locale, "/") },
+          { name: shared.pages.useCases, path: sitePath(locale, "/use-cases") },
         ]}
         description={copy.metaDescription}
       />
@@ -104,7 +105,9 @@ export default async function UseCasesPage() {
             {copy.closing.titleLead} <span className={styles.second}>{copy.closing.titleRest}</span>
           </h2>
           <div className={site.closingActions}>
-            <CallToAction target={{ href: "/features", label: copy.closing.action, external: false }} />
+            <CallToAction
+              target={{ href: sitePath(locale, "/features"), label: copy.closing.action, external: false }}
+            />
             <Link
               className={`${styles.label} ${styles.link} ${styles.underlineLink}`}
               href={target.href}

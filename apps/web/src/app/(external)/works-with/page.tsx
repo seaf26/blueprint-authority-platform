@@ -7,6 +7,7 @@ import { APP_CONFIG } from "@/config/app-config";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { landingCopy } from "@/lib/i18n/landing-copy";
 import { worksWithCopy } from "@/lib/i18n/works-with-copy";
+import { sitePath } from "@/lib/site-paths";
 
 import { Footer } from "../_components/footer";
 import { PageHero } from "../_components/page-hero";
@@ -55,9 +56,9 @@ export default async function WorksWithPage() {
     ai: <AssistantPanel copy={copy.assistant} sample={copy.sample} />,
   };
   const index = [
-    { name: shared.pages.home, href: "/" },
-    { name: shared.pages.features, href: "/features" },
-    { name: shared.pages.useCases, href: "/use-cases" },
+    { name: shared.pages.home, href: sitePath(locale, "/") },
+    { name: shared.pages.features, href: sitePath(locale, "/features") },
+    { name: shared.pages.useCases, href: sitePath(locale, "/use-cases") },
     { name: shared.pages.worksWith, href: "#top" },
     ...copy.tools.map((tool) => ({ name: tool.name, href: `#${tool.id}` })),
   ];
@@ -67,8 +68,8 @@ export default async function WorksWithPage() {
     <div className={styles.landing} data-landing-page>
       <StructuredData
         crumbs={[
-          { name: shared.pages.home, path: "/" },
-          { name: shared.pages.worksWith, path: "/works-with" },
+          { name: shared.pages.home, path: sitePath(locale, "/") },
+          { name: shared.pages.worksWith, path: sitePath(locale, "/works-with") },
         ]}
         description={copy.metaDescription}
       />
@@ -143,10 +144,12 @@ export default async function WorksWithPage() {
             {copy.closing.titleLead} <span className={styles.second}>{copy.closing.titleRest}</span>
           </h2>
           <div className={site.closingActions}>
-            <CallToAction target={{ href: "/features", label: copy.closing.action, external: false }} />
+            <CallToAction
+              target={{ href: sitePath(locale, "/features"), label: copy.closing.action, external: false }}
+            />
             <Link
               className={`${styles.label} ${styles.link} ${styles.underlineLink}`}
-              href="/use-cases"
+              href={sitePath(locale, "/use-cases")}
               prefetch={false}
             >
               {copy.closing.secondary}

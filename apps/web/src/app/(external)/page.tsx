@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { landingCopy } from "@/lib/i18n/landing-copy";
+import { sitePath } from "@/lib/site-paths";
 
 import { Closing } from "./_components/closing";
 import { Evidence } from "./_components/evidence";
@@ -34,16 +35,19 @@ export default async function Home() {
     { name: copy.nav.roles, href: "#roles" },
     { name: copy.nav.evidence, href: "#evidence" },
     { name: copy.nav.site, href: "#site" },
-    { name: copy.pages.features, href: "/features" },
-    { name: copy.pages.useCases, href: "/use-cases" },
-    { name: copy.pages.worksWith, href: "/works-with" },
+    { name: copy.pages.features, href: sitePath(locale, "/features") },
+    { name: copy.pages.useCases, href: sitePath(locale, "/use-cases") },
+    { name: copy.pages.worksWith, href: sitePath(locale, "/works-with") },
     { name: copy.footer.contactLink, href: "#demo" },
   ];
 
   // data-landing-page keeps this page's font and colours independent from saved dashboard preferences.
   return (
     <div className={styles.landing} data-landing-page>
-      <StructuredData crumbs={[{ name: copy.pages.home, path: "/" }]} description={copy.meta.description} />
+      <StructuredData
+        crumbs={[{ name: copy.pages.home, path: sitePath(locale, "/") }]}
+        description={copy.meta.description}
+      />
       <a className={styles.skip} href="#main">
         {copy.skipToContent}
       </a>
