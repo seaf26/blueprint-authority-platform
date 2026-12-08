@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 import { SiteEvidencePreview } from "../site-evidence-preview";
+import { SiteVoiceNotesPlayer } from "../site-voice-notes";
 import { createSiteMeetingFallback, deriveSitePeriodReport, formatSiteReportDate } from "../site-period-report-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -630,6 +631,14 @@ function ReportPaper({
                   />
                 </div>
               ))}
+              <div className="mt-2 print:hidden">
+                <SiteVoiceNotesPlayer
+                  contractId={contractId}
+                  recordType="daily-report"
+                  recordId={item.ref.recordId}
+                  locale={locale}
+                />
+              </div>
               <Link
                 className="mt-2 inline-block text-sm underline"
                 href={`/dashboard/site?${context}#site-daily-progress-report`}

@@ -26,6 +26,8 @@ use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteInspectionRepository;
 use App\Modules\Site\Services\ApproveSiteContractorDrawing;
+use App\Modules\Site\Services\Assistant\SiteAssistantModel;
+use App\Modules\Site\Services\Assistant\SiteAssistantUnavailable;
 use App\Modules\Site\Services\ClaimSiteInspection;
 use App\Modules\Site\Services\DownloadGradeCCorrectionEvidence;
 use App\Modules\Site\Services\DownloadGradeDSiteNcrResponseEvidence;
@@ -7390,6 +7392,257 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'owning_record_type' => 'system-outage', 'owning_record_id' => $outageId, 'owning_business_version' => 1,
             'lifecycle' => 'original', 'evidence_kind' => 'system-outage', 'created_at' => '2026-10-26 11:59:00',
         ]);
+    }
+
+    /** Spec 301: the Site Assistant is off until the owner enables it; nothing is sent and nothing is offered. */
+    public function test_site_assistant_is_off_by_default_and_sends_nothing(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $fake = $this->fakeSiteAssistantModel(configured: false);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant')
+            ->assertOk()
+            ->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.remainingThisMonth', 0);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', ['message' => 'Column ready'], ['Accept' => 'application/json'])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ASSISTANT_DISABLED');
+        self::assertSame([], $fake->calls);
+        self::assertSame(0, DB::table('site_assistant_uses')->count());
+    }
+
+    /** Spec 301: choices are mapped from short refs to the engineer's own options; anything else is dropped. */
+    public function test_site_assistant_drafts_only_from_the_engineers_own_options_and_records_use(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        $fake = $this->fakeSiteAssistantModel(output: [
+            'reply' => 'Filled in. Check the photo note.',
+            'workItemRef' => 'W1', 'drawingRef' => 'D1',
+            'locationGrid' => 'Level 3, grid A1-B2', 'activity' => 'Column reinforcement ready for pour',
+            'inspectionType' => 'standard', 'windowStart' => now('UTC')->addDay()->toDateString(), 'windowEnd' => now('UTC')->addDay()->toDateString(),
+            'observations' => ['Spacers may be missing near the base.'],
+        ]);
+
+        $response = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', [
+            'message' => 'العمود A1 جاهز للاستلام بكرة',
+            'history' => json_encode([['role' => 'engineer', 'text' => 'Column A1'], ['role' => 'assistant', 'text' => 'Which level?']]),
+            'locale' => 'ar',
+            'photo' => UploadedFile::fake()->image('column.jpg', 40, 40),
+        ], ['Accept' => 'application/json'])->assertOk()
+            ->assertJsonPath('data.reply', 'Filled in. Check the photo note.')
+            ->assertJsonPath('data.draft.workItem.workItemId', '85000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.draft.workItem.discipline', 'Structural')
+            ->assertJsonPath('data.draft.drawing.id', '86000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.draft.locationGrid', 'Level 3, grid A1-B2')
+            ->assertJsonPath('data.draft.inspectionType', 'standard')
+            ->assertJsonPath('data.observations.0', 'Spacers may be missing near the base.')
+            ->assertJsonPath('data.remainingThisMonth', 4);
+        self::assertNotNull($response->json('data.draft.inspectionWindow.startDate'));
+
+        self::assertCount(1, $fake->calls);
+        [$system, $messages] = $fake->calls[0];
+        self::assertStringContainsString('W1 | STR-01 | Reinforced concrete column', $system);
+        self::assertStringNotContainsString('85000000-0000-0000-0000-000000000001', $system, 'Record ids never reach the model.');
+        self::assertSame('user', $messages[0]['role']);
+        $last = $messages[array_key_last($messages)];
+        self::assertSame('image', $last['content'][0]['type']);
+        self::assertSame('العمود A1 جاهز للاستلام بكرة', $last['content'][1]['text']);
+        self::assertSame(1, DB::table('site_assistant_uses')->where('company_id', self::CONTRACTOR_COMPANY_ID)->where('outcome', 'answered')->count());
+        self::assertSame(0, DB::table('site_inspection_requests')->where('activity', 'Column reinforcement ready for pour')->count(), 'The assistant never submits.');
+
+        // A ref that is not in the engineer's list, or a drawing from another line, is dropped rather than trusted.
+        $fake->output = ['reply' => 'Done', 'workItemRef' => 'W9', 'drawingRef' => 'D7', 'locationGrid' => null, 'activity' => null,
+            'inspectionType' => 'urgent', 'windowStart' => '2020-01-01', 'windowEnd' => '2020-01-02', 'observations' => []];
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', ['message' => 'Use W9'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.draft.workItem', null)
+            ->assertJsonPath('data.draft.drawing', null)
+            ->assertJsonPath('data.draft.inspectionType', null)
+            ->assertJsonPath('data.draft.inspectionWindow', null);
+    }
+
+    public function test_site_assistant_is_hidden_from_people_outside_the_contractor_submitter_role(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $fake = $this->fakeSiteAssistantModel();
+        Passport::actingAs($this->consultantUser);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'INSPECTION_ASSISTANT_NOT_FOUND');
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', ['message' => 'Show me the BOQ'], ['Accept' => 'application/json'])
+            ->assertNotFound();
+        self::assertSame([], $fake->calls);
+    }
+
+    public function test_site_assistant_stops_at_the_company_monthly_cap(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        config(['services.site_assistant.monthly_drafts_per_company' => 1]);
+        $fake = $this->fakeSiteAssistantModel();
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', ['message' => 'Column ready'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.remainingThisMonth', 0);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant')
+            ->assertOk()
+            ->assertJsonPath('data.available', false);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', ['message' => 'Again'], ['Accept' => 'application/json'])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'ASSISTANT_LIMIT_REACHED');
+        self::assertCount(1, $fake->calls);
+    }
+
+    public function test_site_assistant_reports_a_model_failure_without_a_draft(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $fake = $this->fakeSiteAssistantModel();
+        $fake->fail = true;
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-assistant/drafts', ['message' => 'Column ready'], ['Accept' => 'application/json'])
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'ASSISTANT_UNAVAILABLE')
+            ->assertJsonPath('error.retryable', true);
+        self::assertSame(1, DB::table('site_assistant_uses')->where('outcome', 'failed')->count());
+    }
+
+    /** @param array<string,mixed>|null $output */
+    private function fakeSiteAssistantModel(bool $configured = true, ?array $output = null): object
+    {
+        $fake = new class($configured, $output) implements SiteAssistantModel
+        {
+            /** @var list<array{string,array<int,mixed>}> */
+            public array $calls = [];
+
+            public bool $fail = false;
+
+            /** @param array<string,mixed>|null $output */
+            public function __construct(public bool $configured, public ?array $output) {}
+
+            public function isConfigured(): bool
+            {
+                return $this->configured;
+            }
+
+            public function modelName(): string
+            {
+                return 'fake-model';
+            }
+
+            public function complete(string $system, array $messages, array $schema): array
+            {
+                $this->calls[] = [$system, $messages];
+                if ($this->fail) {
+                    throw new SiteAssistantUnavailable('fake failure');
+                }
+
+                return ['outcome' => 'answered', 'output' => $this->output ?? ['reply' => 'Which drawing?', 'workItemRef' => null, 'drawingRef' => null,
+                    'locationGrid' => null, 'activity' => null, 'inspectionType' => null, 'windowStart' => null, 'windowEnd' => null, 'observations' => []],
+                    'inputTokens' => 1200, 'outputTokens' => 150, 'cacheReadTokens' => 0];
+            }
+        };
+        $this->app->instance(SiteAssistantModel::class, $fake);
+
+        return $fake;
+    }
+
+    public function test_site_voice_notes_attach_only_before_an_inspection_request_is_sent_and_play_for_its_readers(): void
+    {
+        Storage::fake('local');
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000301';
+        $notesUrl = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/voice-notes/inspection-request/'.$inspectionId;
+        $voice = $this->fakeVoiceNote();
+        $expectedBytes = file_get_contents($voice->getRealPath());
+
+        $this->post($notesUrl, ['file' => UploadedFile::fake()->image('not-audio.jpg')], ['Idempotency-Key' => 'voice-ir-image-01'])
+            ->assertStatus(422);
+        $noteId = $this->post($notesUrl, ['file' => $voice], ['Idempotency-Key' => 'voice-ir-01'])
+            ->assertCreated()->json('data.file_version_id');
+        self::assertIsString($noteId);
+        $metadata = DB::table('controlled_file_versions')->where('file_version_id', $noteId)->first();
+        self::assertNotNull($metadata);
+        self::assertSame('ir-voice-note', $metadata->owning_record_type);
+        self::assertSame($inspectionId, $metadata->owning_record_id);
+        self::assertSame(self::CONTRACT_ID, $metadata->scope_contract_id);
+        // Nobody can listen before the request is sent.
+        $this->getJson($notesUrl)->assertNotFound();
+
+        $photoId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-requests/'.$inspectionId.'/evidence', [
+            'workItemId' => '85000000-0000-0000-0000-000000000001',
+            'drawingId' => '86000000-0000-0000-0000-000000000001',
+            'drawingBusinessVersion' => 2,
+            'file' => UploadedFile::fake()->image('completed-work.jpg', 1, 1),
+        ], ['Idempotency-Key' => 'voice-ir-photo-01'])->assertCreated()->json('data.file_version_id');
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayloadForEvidence($inspectionId, $photoId), $this->submissionHeaders('voice-ir-submit-01'))
+            ->assertCreated();
+
+        // Once sent, no note can be added.
+        $this->post($notesUrl, ['file' => $this->fakeVoiceNote()], ['Idempotency-Key' => 'voice-ir-late-01'])->assertNotFound();
+        $this->getJson($notesUrl)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.fileVersionId', $noteId);
+        $own = $this->get($notesUrl.'/'.$noteId)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertStringStartsWith('audio/', (string) $own->headers->get('Content-Type'));
+        self::assertSame($expectedBytes, $own->streamedContent());
+
+        // The consultant hears it only after claiming the request.
+        Passport::actingAs($this->consultantUser);
+        $this->getJson($notesUrl)->assertNotFound();
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:claim', [], [
+            'Idempotency-Key' => '82000000-0000-0000-0000-000000000301',
+        ])->assertCreated();
+        $this->grantGradeCAuthority();
+        $this->getJson($notesUrl)->assertOk()->assertJsonCount(1, 'data');
+        self::assertSame($expectedBytes, $this->get($notesUrl.'/'.$noteId)->assertOk()->streamedContent());
+        $this->get($notesUrl.'/'.$photoId)->assertNotFound();
+    }
+
+    public function test_site_voice_notes_on_daily_reports_are_capped_locked_on_issue_and_follow_report_access(): void
+    {
+        Storage::fake('local');
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $this->grantDailyReportSubmissionAuthority();
+        $reportId = '81000000-0000-0000-0000-000000000302';
+        $notesUrl = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/voice-notes/daily-report/'.$reportId;
+
+        $noteIds = [];
+        foreach ([1, 2, 3] as $index) {
+            $noteIds[] = $this->post($notesUrl, ['file' => $this->fakeVoiceNote($index)], ['Idempotency-Key' => 'voice-daily-0'.$index])
+                ->assertCreated()->json('data.file_version_id');
+        }
+        $this->post($notesUrl, ['file' => $this->fakeVoiceNote()], ['Idempotency-Key' => 'voice-daily-04'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'VOICE_NOTE_LIMIT_REACHED');
+
+        $this->postJson('/api/v1/site/daily-reports', $this->dailyReportPayload($reportId), ['Idempotency-Key' => 'voice-daily-issue-01'])
+            ->assertCreated();
+        $this->assertDatabaseHas('site_daily_reports', ['id' => $reportId, 'state' => 'issued']);
+        $this->post($notesUrl, ['file' => $this->fakeVoiceNote()], ['Idempotency-Key' => 'voice-daily-late-01'])->assertNotFound();
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.daily-report.read'],
+        ]);
+        Passport::actingAs($this->consultantUser);
+        $this->getJson($notesUrl)->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('data.0.fileVersionId', $noteIds[0]);
+        $this->get($notesUrl.'/'.$noteIds[2])->assertOk()->assertHeader('Cache-Control');
+        // A note id from another record type never plays through this report.
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/voice-notes/inspection-request/'.$reportId.'/'.$noteIds[0])->assertNotFound();
+    }
+
+    /** A real, tiny WAV file so the server's content sniffing sees audio. */
+    private function fakeVoiceNote(int $number = 1): UploadedFile
+    {
+        $samples = str_repeat(pack('v', 0), 800);
+        $wav = 'RIFF'.pack('V', 36 + strlen($samples)).'WAVE'
+            .'fmt '.pack('VvvVVvv', 16, 1, 1, 8000, 16000, 2, 16)
+            .'data'.pack('V', strlen($samples)).$samples;
+
+        return UploadedFile::fake()->createWithContent('voice-note-'.$number.'.wav', $wav);
     }
 
     private function seedClaimableSiteInspection(

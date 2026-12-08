@@ -50,4 +50,18 @@ return [
         'base_url' => env('AUTODESK_BASE_URL', 'https://developer.api.autodesk.com'),
     ],
 
+    // Site Assistant (spec 301): drafts an inspection request from the engineer's photo and words with the Claude API.
+    // Disabled by default: until SITE_ASSISTANT_ENABLED=true and ANTHROPIC_API_KEY are set, nothing is sent to
+    // Anthropic and the screen offers no assistant. The owner has not yet decided data consent or a spending cap.
+    'site_assistant' => [
+        'enabled' => filter_var(env('SITE_ASSISTANT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'api_key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('SITE_ASSISTANT_MODEL', 'claude-sonnet-5-5'),
+        'effort' => env('SITE_ASSISTANT_EFFORT', 'low'),
+        // "off" answers faster; ignored on models that cannot turn thinking off (Opus 5.5).
+        'thinking' => env('SITE_ASSISTANT_THINKING', 'off'),
+        // Technical safety cap per customer company per calendar month (UTC); 0 blocks all drafts.
+        'monthly_drafts_per_company' => (int) env('SITE_ASSISTANT_MONTHLY_DRAFTS_PER_COMPANY', 300),
+    ],
+
 ];

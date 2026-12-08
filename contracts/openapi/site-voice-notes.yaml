@@ -1,0 +1,129 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Site voice notes contract
+  version: 0.1.0-site-voice-notes
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 302 (owner request 2026-12-07). The Contractor's site engineer may record up to three short voice notes and keep
+    them with an inspection request or a daily report. A note can only be added before the record is sent (the inspection
+    request does not exist yet, or the daily report is still the engineer's draft), by the person who sends it, using the
+    same record id the browser later sends. Once the record is sent nobody can add, change or delete a note. Anyone who
+    may read the sent record (and the sender) may list and play its notes; everyone else gets the same 404 as for an
+    unknown record. Audio is kept in the private controlled-evidence store. The pinned Site phase contract is not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: recordType, in: path, required: true, schema: { type: string, enum: [inspection-request, daily-report] } }
+      - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listSiteVoiceNotes
+      summary: The voice notes kept with one sent inspection request or daily report, in recording order.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Notes, possibly none.
+          content: { application/json: { schema: { $ref: '#/components/schemas/VoiceNoteListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addSiteVoiceNote
+      summary: Keep one voice note with a record that has not been sent yet.
+      description: >-
+        Up to three notes per record. Accepted audio is what phone browsers record (WebM/Opus, MP4/AAC, Ogg, MP3, WAV), up to
+        5 MB. Replays with the same Idempotency-Key return the same note.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Replay of an earlier identical request.
+          content: { application/json: { schema: { $ref: '#/components/schemas/VoiceNoteUploadEnvelope' } } }
+        '201':
+          description: Note kept.
+          content: { application/json: { schema: { $ref: '#/components/schemas/VoiceNoteUploadEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown contract, no right to send this record, or the record was already sent (VOICE_NOTE_NOT_FOUND).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '409':
+          description: The Idempotency-Key was used for a different upload (IDEMPOTENCY_CONFLICT).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Not accepted audio or too large (VALIDATION_FAILED), or three notes already kept (VOICE_NOTE_LIMIT_REACHED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}:
+    get:
+      operationId: playSiteVoiceNote
+      summary: The audio of one voice note of a sent record.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: recordType, in: path, required: true, schema: { type: string, enum: [inspection-request, daily-report] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The audio bytes, with an audio media type, private and not cached.
+          content:
+            audio/*: { schema: { type: string, format: binary } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503':
+          description: Stored audio could not be read (VOICE_NOTE_UNAVAILABLE, retryable).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    VoiceNoteUploadEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [file_version_id]
+          properties:
+            file_version_id: { type: string, format: uuid }
+    VoiceNoteListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [fileVersionId, mediaType, recordedAt]
+            properties:
+              fileVersionId: { type: string, format: uuid }
+              mediaType: { type: string }
+              recordedAt: { type: string }

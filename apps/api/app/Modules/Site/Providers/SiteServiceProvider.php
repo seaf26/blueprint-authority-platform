@@ -10,6 +10,8 @@ use App\Modules\Site\Contracts\EloquentApprovedContractFieldDocumentReader;
 use App\Modules\Site\Contracts\EloquentSiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Contracts\SiteDisciplineApprovedDesignRevisionReader;
+use App\Modules\Site\Services\Assistant\ClaudeSiteAssistantModel;
+use App\Modules\Site\Services\Assistant\SiteAssistantModel;
 use App\Modules\Site\Contracts\SiteDisciplineContractSourceReader;
 use App\Modules\Site\Repositories\Contracts\ManualNcrDeadlineSourceReader;
 use App\Modules\Site\Repositories\Contracts\NegativeDrawingReviewSourceReader;
@@ -44,6 +46,7 @@ final class SiteServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(SiteAssistantModel::class, ClaudeSiteAssistantModel::class);
         $this->app->tag(MaterializeInAppNotification::class, 'workflow.outbox.consumer');
         $this->app->tag(MaterializeSiteRfiAnswerProjectNotification::class, 'workflow.outbox.consumer');
         $this->app->tag(MaterializeSiteMeetingActionProjectNotification::class, 'workflow.outbox.consumer');

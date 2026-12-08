@@ -796,6 +796,14 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1correction-follow-ups~1{correctionId}~1evidence~1{fileVersionId}'
   /api/v1/contracts/{contractId}/site/inspection-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspection-options'
+  /api/v1/contracts/{contractId}/site/inspection-assistant:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1inspection-assistant'
+  /api/v1/contracts/{contractId}/site/inspection-assistant/drafts:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1inspection-assistant~1drafts'
+  /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}:
+    $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}'
+  /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}:
+    $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}~1{fileVersionId}'
   /api/v1/contracts/{contractId}/site/rfi-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-options'
   /api/v1/contracts/{contractId}/site/rfi-routing-options:

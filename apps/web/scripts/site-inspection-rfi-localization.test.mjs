@@ -72,6 +72,21 @@ const mocks = {
   "@/components/ui/label": { Label: element("label") },
   "@/components/ui/native-select": { NativeSelect: element("select") },
   "@/components/ui/textarea": { Textarea: element("textarea") },
+  "./site-inspection-assistant": { SiteInspectionAssistant: () => null },
+  "./site-assistant-copy": {
+    siteAssistantCopy: Object.fromEntries(
+      ["en", "ar"].map((locale) => [
+        locale,
+        { rows: { area: "", workItem: "", drawing: "", activity: "", typeAndWindow: "" }, noWindow: "" },
+      ]),
+    ),
+  },
+  "./site-voice-notes": {
+    SiteVoiceNoteRecorder: () => null,
+    saveSiteVoiceNotes: async ({ notes }) => notes,
+    siteVoiceNoteCopy: { en: { uploadFailed: "" }, ar: { uploadFailed: "" } },
+  },
+  "@/components/voice-textarea": { VoiceTextarea: element("textarea") },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
     useUnsavedDashboardNavigation: () => ({
       hasUnsavedChanges: false,
@@ -192,9 +207,7 @@ for (const locale of ["en", "ar"]) {
     assert.ok(copy, "RFI routing copy exists in the dashboard dictionary");
     if (!copy) return;
 
-    const html = renderToStaticMarkup(
-      renderWithState(SiteRfiRoutingQueue, locale, rfiRoutingReadyState()),
-    );
+    const html = renderToStaticMarkup(renderWithState(SiteRfiRoutingQueue, locale, rfiRoutingReadyState()));
     assert.ok(html.includes(copy.empty));
     if (locale === "ar") assert.doesNotMatch(html, /No submitted questions are waiting/);
   });
@@ -395,8 +408,14 @@ test("Site page passes the active locale into both request forms", () => {
 test("inspection request protects drafts and preserves retry after uncertain outcomes", () => {
   assert.match(inspectionRequestSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(inspectionRequestSource, /onChange=\{\(\) => navigation\.markDirty\("site-inspection-request"\)\}/);
-  assert.match(inspectionRequestSource, /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*navigation\.clearDirty\("site-inspection-request"\);/);
-  assert.match(inspectionRequestSource, /catch \{\s*setMessage\(copy\.messages\.interrupted\);\s*\} finally \{\s*setBusy\(false\);/);
+  assert.match(
+    inspectionRequestSource,
+    /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*navigation\.clearDirty\("site-inspection-request"\);/,
+  );
+  assert.match(
+    inspectionRequestSource,
+    /catch \{\s*setMessage\(copy\.messages\.interrupted\);\s*\} finally \{\s*setBusy\(false\);/,
+  );
   assert.match(
     inspectionRequestSource,
     /if \(requiresExactRfiAnswer && !selectedRfiAnswer\) \{[\s\S]*?return;\s*\}\s*setBusy\(true\)/,
@@ -414,10 +433,19 @@ test("RFI composer guards drafts and clears only after explicit reset or a confi
   assert.match(rfiComposeSource, /onChange=\{\(\) => navigation\.markDirty\("site-rfi-compose"\)\}/);
   assert.match(rfiComposeSource, /navigation\.clearDirty\("site-rfi-compose"\)/);
   assert.match(rfiComposeSource, /const fileInputRef = useRef<HTMLInputElement \| null>\(null\)/);
-  assert.match(rfiComposeSource, /function reset\(\) \{[\s\S]*?fileInputRef\.current\.value = "";[\s\S]*?setFile\(null\);/);
+  assert.match(
+    rfiComposeSource,
+    /function reset\(\) \{[\s\S]*?fileInputRef\.current\.value = "";[\s\S]*?setFile\(null\);/,
+  );
   assert.match(rfiComposeSource, /<Input\s+ref=\{fileInputRef\}\s+id="site-rfi-attachment"\s+type="file"/);
-  assert.match(rfiComposeSource, /if \(!evidenceId && file\) \{\s*const body = new FormData\(\);\s*body\.append\("file", file, file\.name\);/);
-  assert.match(rfiComposeSource, /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*setMessage\(copy\.messages\.submitted\);\s*navigation\.clearDirty\("site-rfi-compose"\)/);
+  assert.match(
+    rfiComposeSource,
+    /if \(!evidenceId && file\) \{\s*const body = new FormData\(\);\s*body\.append\("file", file, file\.name\);/,
+  );
+  assert.match(
+    rfiComposeSource,
+    /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*setMessage\(copy\.messages\.submitted\);\s*navigation\.clearDirty\("site-rfi-compose"\)/,
+  );
   assert.match(rfiComposeSource, /navigation\.hasUnsavedChanges \? \([\s\S]*?<p role="status"/);
   assert.ok(messages.en.siteInspection.rfiCompose.unsavedChanges);
   assert.ok(messages.ar.siteInspection.rfiCompose.unsavedChanges);

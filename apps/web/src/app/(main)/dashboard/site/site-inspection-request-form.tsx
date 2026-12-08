@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
@@ -10,10 +10,20 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
+import { VoiceTextarea } from "@/components/voice-textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate } from "@/lib/i18n/project-date";
+
+import { siteAssistantCopy } from "./site-assistant-copy";
+import { type SiteAssistantDraft, type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
+import {
+  MAX_VOICE_NOTES,
+  type PendingVoiceNote,
+  SiteVoiceNoteRecorder,
+  saveSiteVoiceNotes,
+  siteVoiceNoteCopy,
+} from "./site-voice-notes";
 
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type WorkItem = {
@@ -72,6 +82,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
   const [inspectionWindowEnd, setInspectionWindowEnd] = useState("");
   const [inspectionType, setInspectionType] = useState<"standard" | "complex">("standard");
   const [photo, setPhoto] = useState<File | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [requestId, setRequestId] = useState("");
   const [uploadCommandId, setUploadCommandId] = useState("");
   const [submitCommandId, setSubmitCommandId] = useState("");
@@ -79,6 +90,12 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [voiceNotes, setVoiceNotes] = useState<PendingVoiceNote[]>([]);
+  // Design C (owner 8 Dec 2026): with the assistant on, the full form sits behind "Fill in by hand".
+  const [assistantOn, setAssistantOn] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [assistantNotes, setAssistantNotes] = useState<SiteAssistantNotes | null>(null);
+  const assistantCopy = siteAssistantCopy[locale];
   const item = useMemo(
     () => items.find((candidate) => workItemKey(candidate) === workItemId) ?? null,
     [items, workItemId],
@@ -99,6 +116,47 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
   if (busy) submitLabel = copy.buttons.sending;
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
+  const manualHidden = assistantOn && !manualOpen && !staged && !submitted;
+  const showReview = manualHidden && assistantNotes !== null;
+  const shortDate = (value: string) =>
+    new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(`${value}T00:00:00Z`));
+  const reviewRows = [
+    { field: "site-ir-location", label: assistantCopy.rows.area, value: locationGrid.trim() },
+    {
+      field: "site-ir-work-item",
+      label: assistantCopy.rows.workItem,
+      value: item ? `${item.itemCode} · ${item.description}` : "",
+    },
+    {
+      field: "site-ir-drawing",
+      label: assistantCopy.rows.drawing,
+      value: drawing ? `${drawing.drawingNumber} · ${drawing.title} (v${drawing.businessVersion})` : "",
+    },
+    { field: "site-ir-activity", label: assistantCopy.rows.activity, value: activity.trim() },
+    {
+      field: "site-ir-type",
+      label: assistantCopy.rows.typeAndWindow,
+      value: `${inspectionType === "complex" ? copy.complex : copy.standard} · ${
+        inspectionWindowStart && inspectionWindowEnd && !inspectionWindowInvalid
+          ? `${shortDate(inspectionWindowStart)} – ${shortDate(inspectionWindowEnd)}`
+          : assistantCopy.noWindow
+      }`,
+    },
+  ];
+
+  // Tapping a review line opens the full form at that field.
+  function editField(id: string) {
+    setManualOpen(true);
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id);
+      field?.scrollIntoView({ block: "center" });
+      field?.focus();
+    });
+  }
 
   useEffect(() => {
     let alive = true;
@@ -135,6 +193,64 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
       alive = false;
     };
   }, [contractId, requiredRfiAnswerId, requiredRfiAnswerVersion]);
+
+  // Spec 301: a photo taken in the assistant panel is also the request's evidence photo.
+  function takeAssistantPhoto(file: File) {
+    setPhoto(file);
+    navigation.markDirty("site-inspection-request");
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      if (photoInput.current) photoInput.current.files = transfer.files;
+    } catch {
+      // Older browsers cannot set a file input; the photo is still kept in state for sending.
+    }
+  }
+
+  // Owner 8 Dec 2026: the voice held down on Snap and speak is kept as a voice note; a new hold replaces the last one.
+  function takeAssistantRecording(note: PendingVoiceNote, replaces: string | null) {
+    setVoiceNotes((current) => {
+      const kept = current.filter((candidate) => candidate.id !== replaces);
+      for (const old of current) if (old.id === replaces) URL.revokeObjectURL(old.url);
+      if (kept.length >= MAX_VOICE_NOTES) {
+        URL.revokeObjectURL(note.url);
+        return kept;
+      }
+      return [...kept, note];
+    });
+    navigation.markDirty("site-inspection-request");
+  }
+
+  // Spec 301: the assistant only fills in fields; every choice was already checked against this form's options.
+  function applyAssistantDraft(draft: SiteAssistantDraft, notes?: SiteAssistantNotes) {
+    setAssistantNotes(notes ?? { observations: [] });
+    const nextItem = draft.workItem
+      ? items.find(
+          (candidate) =>
+            candidate.id === draft.workItem?.workItemId && candidate.discipline === draft.workItem?.discipline,
+        )
+      : undefined;
+    if (nextItem) {
+      setWorkItemId(workItemKey(nextItem));
+      const nextDrawing = draft.drawing
+        ? nextItem.drawings.find(
+            (candidate) =>
+              candidate.id === draft.drawing?.id && candidate.businessVersion === draft.drawing?.businessVersion,
+          )
+        : undefined;
+      setDrawingId((nextDrawing ?? nextItem.drawings[0])?.id ?? "");
+      setLocationGrid(draft.locationGrid ?? nextItem.location ?? "");
+    } else if (draft.locationGrid) {
+      setLocationGrid(draft.locationGrid);
+    }
+    if (draft.activity) setActivity(draft.activity);
+    if (draft.inspectionType) setInspectionType(draft.inspectionType);
+    if (draft.inspectionWindow) {
+      setInspectionWindowStart(draft.inspectionWindow.startDate);
+      setInspectionWindowEnd(draft.inspectionWindow.endDate);
+    }
+    navigation.markDirty("site-inspection-request");
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,6 +296,20 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         }
         evidenceId = uploaded.fileVersionId;
         setFileVersionId(evidenceId);
+      }
+      if (voiceNotes.length) {
+        const savedNotes = await saveSiteVoiceNotes({
+          contractId,
+          recordType: "inspection-request",
+          recordId: targetId,
+          notes: voiceNotes,
+          csrf,
+        });
+        if (!savedNotes) {
+          setMessage(siteVoiceNoteCopy[locale].uploadFailed);
+          return;
+        }
+        setVoiceNotes(savedNotes);
       }
       const response = await fetch(
         requiresExactRfiAnswer
@@ -290,188 +420,291 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
       <form
         className="flex flex-col gap-4 px-6 pb-6"
         onChange={() => navigation.markDirty("site-inspection-request")}
+        onInvalidCapture={() => setManualOpen(true)}
         onSubmit={submit}
       >
         {navigation.hasUnsavedChanges ? (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-muted-foreground text-sm">
             {copy.unsavedChanges}
           </p>
         ) : null}
-        {redoNcrs.length ? (
+        {contractId && !staged && !submitted ? (
+          <SiteInspectionAssistant
+            contractId={contractId}
+            locale={locale}
+            csrf={csrf}
+            photo={photo}
+            onPhoto={takeAssistantPhoto}
+            onDraft={applyAssistantDraft}
+            onAvailability={setAssistantOn}
+            onFallback={() => setManualOpen(true)}
+            onRecording={takeAssistantRecording}
+          />
+        ) : null}
+        {showReview ? (
+          <section aria-labelledby="site-ir-review-title" className="flex flex-col gap-2 rounded-lg border p-3">
+            <div className="flex flex-col gap-0.5">
+              <h3 id="site-ir-review-title" className="font-medium">
+                {assistantCopy.reviewTitle}
+              </h3>
+              <p className="text-muted-foreground text-xs">{assistantCopy.reviewHelp}</p>
+            </div>
+            <ul className="flex flex-col divide-y rounded-md border">
+              {reviewRows.map((row) => (
+                <li key={row.field}>
+                  <button
+                    type="button"
+                    onClick={() => editField(row.field)}
+                    className="hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col gap-0.5 px-3 py-2 text-start focus-visible:ring-3 focus-visible:outline-none"
+                  >
+                    <span className="text-muted-foreground text-xs">{row.label}</span>
+                    <span dir="auto" className={row.value ? "text-sm" : "text-destructive text-sm"}>
+                      {row.value || assistantCopy.missing}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {voiceNotes.length ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-muted-foreground text-xs">{siteVoiceNoteCopy[locale].listTitle}</p>
+                {voiceNotes.map((note, index) => (
+                  // biome-ignore lint/a11y/useMediaCaption: the engineer's own spoken note, no captions exist
+                  <audio
+                    key={note.id}
+                    controls
+                    preload="metadata"
+                    src={note.url}
+                    aria-label={siteVoiceNoteCopy[locale].note.replace("{number}", String(index + 1))}
+                    className="h-9 w-full"
+                  />
+                ))}
+              </div>
+            ) : null}
+            {assistantNotes?.observations.length ? (
+              <div className="text-sm" role="note">
+                <p className="font-medium">{assistantCopy.checkPhoto}</p>
+                <ul className="list-disc ps-5">
+                  {assistantNotes.observations.map((note) => (
+                    <li key={note} dir="auto">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+        {manualHidden ? (
+          <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>
+            {showReview ? assistantCopy.editAll : assistantCopy.byHand}
+          </Button>
+        ) : null}
+        <div hidden={manualHidden} className="flex flex-col gap-4">
+          {redoNcrs.length ? (
+            <Label>
+              {copy.reinspectIssue}
+              <NativeSelect
+                disabled={staged}
+                value={redoNcrId}
+                onChange={(event) => {
+                  const selected = redoNcrs.find((candidate) => candidate.id === event.target.value) ?? null;
+                  setRedoNcrId(selected?.id ?? "");
+                  if (selected) {
+                    const selectedItem = items.find(
+                      (candidate) =>
+                        candidate.id === selected.workItemId && candidate.discipline === selected.discipline,
+                    );
+                    setWorkItemId(selectedItem ? workItemKey(selectedItem) : "");
+                    setDrawingId(selectedItem?.drawings[0]?.id ?? "");
+                    setLocationGrid(selected.locationGrid);
+                    setActivity(`${copy.reinspectionActivityPrefix}: ${selected.reason}`.slice(0, 255));
+                  }
+                }}
+              >
+                <option value="">{copy.newInspection}</option>
+                {redoNcrs.map((ncr) => (
+                  <option key={ncr.id} value={ncr.id} dir="auto">
+                    {ncr.locationGrid} · {ncr.reason}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Label>
+          ) : null}
+          {redoNcrId ? <p className="text-muted-foreground text-sm">{copy.reinspectionDetail}</p> : null}
+          {rfiAnswers.length ? (
+            <Label>
+              {copy.relatedAnswer}
+              <NativeSelect
+                disabled={staged || requiresExactRfiAnswer}
+                value={rfiAnswerId}
+                onChange={(event) => setRfiAnswerId(event.target.value)}
+              >
+                {!requiresExactRfiAnswer ? <option value="">{copy.noRelatedAnswer}</option> : null}
+                {rfiAnswers.map((answer) => (
+                  <option
+                    key={`${answer.answerRef.recordId}:${answer.answerRef.businessVersion}`}
+                    value={answer.answerRef.recordId}
+                    dir="auto"
+                  >
+                    {answer.subject} · {formatProjectDate(answer.issuedAt, locale, timeZone)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Label>
+          ) : null}
+          {rfiAnswerId ? (
+            <p className="text-muted-foreground text-sm">
+              {selectedRfiAnswer?.requiresReinspection ? reinspectionCopy.requiredDetail : copy.answerContext}
+            </p>
+          ) : null}
           <Label>
-            {copy.reinspectIssue}
+            {copy.workItem}
             <NativeSelect
+              id="site-ir-work-item"
               disabled={staged}
-              value={redoNcrId}
+              value={workItemId}
               onChange={(event) => {
-                const selected = redoNcrs.find((candidate) => candidate.id === event.target.value) ?? null;
-                setRedoNcrId(selected?.id ?? "");
-                if (selected) {
-                  const selectedItem = items.find(
-                    (candidate) => candidate.id === selected.workItemId && candidate.discipline === selected.discipline,
-                  );
-                  setWorkItemId(selectedItem ? workItemKey(selectedItem) : "");
-                  setDrawingId(selectedItem?.drawings[0]?.id ?? "");
-                  setLocationGrid(selected.locationGrid);
-                  setActivity(`${copy.reinspectionActivityPrefix}: ${selected.reason}`.slice(0, 255));
-                }
+                const next = items.find((candidate) => workItemKey(candidate) === event.target.value);
+                setWorkItemId(event.target.value);
+                setDrawingId(next?.drawings[0]?.id ?? "");
+                setLocationGrid(next?.location ?? "");
               }}
             >
-              <option value="">{copy.newInspection}</option>
-              {redoNcrs.map((ncr) => (
-                <option key={ncr.id} value={ncr.id} dir="auto">
-                  {ncr.locationGrid} · {ncr.reason}
+              {items.map((candidate) => (
+                <option key={workItemKey(candidate)} value={workItemKey(candidate)} dir="auto">
+                  {candidate.itemCode} · {candidate.description}
+                  {items.filter((other) => other.id === candidate.id).length > 1
+                    ? ` · ${disciplineLabels[candidate.discipline as keyof typeof disciplineLabels] ?? candidate.discipline}`
+                    : ""}
                 </option>
               ))}
             </NativeSelect>
           </Label>
-        ) : null}
-        {redoNcrId ? <p className="text-muted-foreground text-sm">{copy.reinspectionDetail}</p> : null}
-        {rfiAnswers.length ? (
+          {item ? (
+            <p className="text-muted-foreground text-sm">
+              {disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline}
+              {item.unit ? (
+                <>
+                  {" · "}
+                  <bdi dir="ltr">{item.unit}</bdi>
+                </>
+              ) : null}
+            </p>
+          ) : null}
           <Label>
-            {copy.relatedAnswer}
+            {copy.approvedDrawing}
             <NativeSelect
-              disabled={staged || requiresExactRfiAnswer}
-              value={rfiAnswerId}
-              onChange={(event) => setRfiAnswerId(event.target.value)}
+              id="site-ir-drawing"
+              disabled={staged}
+              value={drawingId}
+              onChange={(event) => setDrawingId(event.target.value)}
             >
-              {!requiresExactRfiAnswer ? <option value="">{copy.noRelatedAnswer}</option> : null}
-              {rfiAnswers.map((answer) => (
-                <option
-                  key={`${answer.answerRef.recordId}:${answer.answerRef.businessVersion}`}
-                  value={answer.answerRef.recordId}
-                  dir="auto"
-                >
-                  {answer.subject} · {formatProjectDate(answer.issuedAt, locale, timeZone)}
+              {drawings.map((candidate) => (
+                <option key={candidate.id} value={candidate.id} dir="auto">
+                  {candidate.drawingNumber} · {candidate.title} (v{candidate.businessVersion})
                 </option>
               ))}
             </NativeSelect>
           </Label>
-        ) : null}
-        {rfiAnswerId ? (
-          <p className="text-muted-foreground text-sm">
-            {selectedRfiAnswer?.requiresReinspection ? reinspectionCopy.requiredDetail : copy.answerContext}
-          </p>
-        ) : null}
-        <Label>
-          {copy.workItem}
-          <NativeSelect
-            disabled={staged}
-            value={workItemId}
-            onChange={(event) => {
-              const next = items.find((candidate) => workItemKey(candidate) === event.target.value);
-              setWorkItemId(event.target.value);
-              setDrawingId(next?.drawings[0]?.id ?? "");
-              setLocationGrid(next?.location ?? "");
+          <Label>
+            {copy.locationGrid}
+            <Input
+              id="site-ir-location"
+              disabled={staged}
+              dir="auto"
+              value={locationGrid}
+              onChange={(event) => setLocationGrid(event.target.value)}
+              maxLength={128}
+              required
+            />
+          </Label>
+          <fieldset className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-medium">{copy.proposedWindow}</legend>
+            <p className="text-muted-foreground text-sm sm:col-span-2">{copy.proposedWindowHelp}</p>
+            <Label>
+              {copy.windowStart}
+              <Input
+                disabled={staged}
+                type="date"
+                value={inspectionWindowStart}
+                onChange={(event) => setInspectionWindowStart(event.target.value)}
+              />
+            </Label>
+            <Label>
+              {copy.windowEnd}
+              <Input
+                disabled={staged}
+                type="date"
+                min={inspectionWindowStart || undefined}
+                value={inspectionWindowEnd}
+                onChange={(event) => setInspectionWindowEnd(event.target.value)}
+              />
+            </Label>
+          </fieldset>
+          {inspectionWindowInvalid ? (
+            <p role="alert" className="text-destructive text-sm">
+              {copy.messages.invalidInspectionWindow}
+            </p>
+          ) : null}
+          <Label>
+            {copy.activity}
+            <VoiceTextarea
+              locale={locale}
+              id="site-ir-activity"
+              disabled={staged}
+              dir="auto"
+              value={activity}
+              onChange={(event) => setActivity(event.target.value)}
+              maxLength={255}
+              required
+            />
+          </Label>
+          <Label>
+            {copy.inspectionType}
+            <NativeSelect
+              id="site-ir-type"
+              disabled={staged}
+              value={inspectionType}
+              onChange={(event) => setInspectionType(event.target.value as "standard" | "complex")}
+            >
+              <option value="standard">{copy.standard}</option>
+              <option value="complex">{copy.complex}</option>
+            </NativeSelect>
+          </Label>
+          <Label>
+            {copy.completedWorkPhoto}
+            <Input
+              disabled={staged || Boolean(fileVersionId)}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              ref={photoInput}
+              capture="environment"
+              required={!fileVersionId && !photo}
+              onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+            />
+          </Label>
+          {fileVersionId ? <p className="text-muted-foreground text-sm">{copy.evidenceSaved}</p> : null}
+          <SiteVoiceNoteRecorder
+            locale={locale}
+            disabled={staged || busy}
+            notes={voiceNotes}
+            onChange={(notes) => {
+              setVoiceNotes(notes);
+              navigation.markDirty("site-inspection-request");
             }}
-          >
-            {items.map((candidate) => (
-              <option key={workItemKey(candidate)} value={workItemKey(candidate)} dir="auto">
-                {candidate.itemCode} · {candidate.description}
-                {items.filter((other) => other.id === candidate.id).length > 1
-                  ? ` · ${disciplineLabels[candidate.discipline as keyof typeof disciplineLabels] ?? candidate.discipline}`
-                  : ""}
-              </option>
-            ))}
-          </NativeSelect>
-        </Label>
-        {item ? (
-          <p className="text-muted-foreground text-sm">
-            {disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline}
-            {item.unit ? (
-              <>
-                {" · "}
-                <bdi dir="ltr">{item.unit}</bdi>
-              </>
-            ) : null}
-          </p>
-        ) : null}
-        <Label>
-          {copy.approvedDrawing}
-          <NativeSelect disabled={staged} value={drawingId} onChange={(event) => setDrawingId(event.target.value)}>
-            {drawings.map((candidate) => (
-              <option key={candidate.id} value={candidate.id} dir="auto">
-                {candidate.drawingNumber} · {candidate.title} (v{candidate.businessVersion})
-              </option>
-            ))}
-          </NativeSelect>
-        </Label>
-        <Label>
-          {copy.locationGrid}
-          <Input
-            disabled={staged}
-            dir="auto"
-            value={locationGrid}
-            onChange={(event) => setLocationGrid(event.target.value)}
-            maxLength={128}
-            required
           />
-        </Label>
-        <fieldset className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-medium">{copy.proposedWindow}</legend>
-          <p className="text-muted-foreground text-sm sm:col-span-2">{copy.proposedWindowHelp}</p>
-          <Label>
-            {copy.windowStart}
-            <Input
-              disabled={staged}
-              type="date"
-              value={inspectionWindowStart}
-              onChange={(event) => setInspectionWindowStart(event.target.value)}
-            />
-          </Label>
-          <Label>
-            {copy.windowEnd}
-            <Input
-              disabled={staged}
-              type="date"
-              min={inspectionWindowStart || undefined}
-              value={inspectionWindowEnd}
-              onChange={(event) => setInspectionWindowEnd(event.target.value)}
-            />
-          </Label>
-        </fieldset>
-        {inspectionWindowInvalid ? (
-          <p role="alert" className="text-destructive text-sm">
-            {copy.messages.invalidInspectionWindow}
-          </p>
-        ) : null}
-        <Label>
-          {copy.activity}
-          <Textarea
-            disabled={staged}
-            dir="auto"
-            value={activity}
-            onChange={(event) => setActivity(event.target.value)}
-            maxLength={255}
-            required
-          />
-        </Label>
-        <Label>
-          {copy.inspectionType}
-          <NativeSelect
-            disabled={staged}
-            value={inspectionType}
-            onChange={(event) => setInspectionType(event.target.value as "standard" | "complex")}
-          >
-            <option value="standard">{copy.standard}</option>
-            <option value="complex">{copy.complex}</option>
-          </NativeSelect>
-        </Label>
-        <Label>
-          {copy.completedWorkPhoto}
-          <Input
-            disabled={staged || Boolean(fileVersionId)}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required={!fileVersionId}
-            onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
-          />
-        </Label>
-        {fileVersionId ? <p className="text-muted-foreground text-sm">{copy.evidenceSaved}</p> : null}
+        </div>
         <Button
           type="submit"
+          hidden={manualHidden && !showReview}
           disabled={
-            busy || submitted || !drawing || !activity.trim() || !locationGrid.trim() || (!fileVersionId && !photo) ||
+            busy ||
+            submitted ||
+            !drawing ||
+            !activity.trim() ||
+            !locationGrid.trim() ||
+            (!fileVersionId && !photo) ||
             inspectionWindowInvalid
           }
         >

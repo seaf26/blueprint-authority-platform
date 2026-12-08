@@ -236,6 +236,8 @@ use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingDisputeController;
 use App\Modules\Site\Http\Controllers\SubmitSiteGradeDisputeController;
+use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
+use App\Modules\Site\Http\Controllers\SiteVoiceNoteController;
 use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiReinspectionController;
@@ -783,6 +785,21 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/inspection-options', ListSiteInspectionSubmissionOptionsController::class)
             ->whereUuid('contractId')
             ->name('site.inspections.submission-options');
+        Route::get('contracts/{contractId}/site/inspection-assistant', [SiteInspectionAssistantController::class, 'show'])
+            ->whereUuid('contractId')
+            ->name('site.inspections.assistant.show');
+        Route::post('contracts/{contractId}/site/inspection-assistant/drafts', [SiteInspectionAssistantController::class, 'draft'])
+            ->whereUuid('contractId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.inspections.assistant.draft');
+        Route::get('contracts/{contractId}/site/voice-notes/{recordType}/{recordId}', [SiteVoiceNoteController::class, 'index'])
+            ->whereUuid('contractId')->whereIn('recordType', ['inspection-request', 'daily-report'])->whereUuid('recordId')
+            ->name('site.voice-notes.index');
+        Route::post('contracts/{contractId}/site/voice-notes/{recordType}/{recordId}', [SiteVoiceNoteController::class, 'store'])
+            ->whereUuid('contractId')->whereIn('recordType', ['inspection-request', 'daily-report'])->whereUuid('recordId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:30,1'])->name('site.voice-notes.store');
+        Route::get('contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}', [SiteVoiceNoteController::class, 'show'])
+            ->whereUuid('contractId')->whereIn('recordType', ['inspection-request', 'daily-report'])->whereUuid('recordId')->whereUuid('fileVersionId')
+            ->name('site.voice-notes.show');
         Route::get('contracts/{contractId}/site/contractor-drawing-options', ListSiteContractorDrawingOptionsController::class)
             ->whereUuid('contractId')
             ->name('site.contractor-drawings.submission-options');

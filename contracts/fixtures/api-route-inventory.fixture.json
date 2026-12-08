@@ -308,6 +308,31 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/inspection-assistant",
+      "name": "site.inspections.assistant.show"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/inspection-assistant/drafts",
+      "name": "site.inspections.assistant.draft"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}",
+      "name": "site.voice-notes.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}",
+      "name": "site.voice-notes.store"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}",
+      "name": "site.voice-notes.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/inspections/queue",
       "name": "site.inspections.queue"
     },

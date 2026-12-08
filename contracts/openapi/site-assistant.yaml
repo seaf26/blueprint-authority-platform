@@ -1,0 +1,147 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Site Assistant contract
+  version: 0.1.0-site-assistant
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 301 (owner go-ahead 2026-12-07). The Site Assistant drafts a Contractor inspection request from the site engineer's
+    words and one photo, using the Claude API on the server. It only drafts: it never submits, approves, grades or certifies,
+    and nothing it returns changes a record. It sees only the work items and approved drawings the caller may already use for
+    an inspection request, and every choice it returns is checked against that list. Disabled by default
+    (SITE_ASSISTANT_ENABLED); while disabled nothing is sent to Anthropic. Callers who cannot request inspections on the
+    contract get the same 404 as for an unknown contract.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/site/inspection-assistant:
+    get:
+      operationId: readSiteInspectionAssistant
+      summary: Whether the assistant is on for this engineer and contract, and how many drafts the company has left this month.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability. available is false while the assistant is turned off or the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/inspection-assistant/drafts:
+    post:
+      operationId: draftSiteInspectionWithAssistant
+      summary: Ask the assistant to fill in an inspection request draft. Nothing is stored except a usage row.
+      description: >-
+        Counts towards the company's monthly cap (SITE_ASSISTANT_MONTHLY_DRAFTS_PER_COMPANY). Each call records one usage
+        row with token counts but no text or photo. Behind the subscription check because it has a running cost.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 2000 }
+                history:
+                  type: string
+                  maxLength: 30000
+                  description: JSON list (max 24) of earlier turns, each {role engineer|assistant, text up to 2000 characters}.
+                locale: { type: string, enum: [en, ar] }
+                photo: { type: string, format: binary, description: 'One JPEG, PNG or WebP photo, up to 5 MB. Not stored.' }
+      responses:
+        '200':
+          description: Reply and checked draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible contract (INSPECTION_ASSISTANT_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    AvailabilityEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, remainingThisMonth]
+          properties:
+            available: { type: boolean }
+            remainingThisMonth: { type: integer, minimum: 0 }
+    DraftEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [reply, draft, observations, remainingThisMonth]
+          properties:
+            reply: { type: string, maxLength: 1500 }
+            observations: { type: array, maxItems: 3, items: { type: string, maxLength: 300 } }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            draft:
+              type: object
+              additionalProperties: false
+              required: [workItem, drawing, locationGrid, activity, inspectionType, inspectionWindow]
+              properties:
+                workItem:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      additionalProperties: false
+                      required: [workItemId, discipline]
+                      properties:
+                        workItemId: { type: string, format: uuid }
+                        discipline: { type: string, enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+                drawing:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      additionalProperties: false
+                      required: [id, businessVersion]
+                      properties:
+                        id: { type: string, format: uuid }
+                        businessVersion: { type: integer, minimum: 1 }
+                locationGrid: { type: [string, 'null'], maxLength: 128 }
+                activity: { type: [string, 'null'], maxLength: 255 }
+                inspectionType: { type: [string, 'null'], enum: [standard, complex, null] }
+                inspectionWindow:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      additionalProperties: false
+                      required: [startDate, endDate]
+                      properties:
+                        startDate: { type: string, format: date }
+                        endDate: { type: string, format: date }

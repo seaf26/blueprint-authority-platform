@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { VoiceTextarea } from "@/components/voice-textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
 
 import { SiteEvidencePreview } from "./site-evidence-preview";
+import { type PendingVoiceNote, SiteVoiceNoteRecorder, saveSiteVoiceNotes, siteVoiceNoteCopy } from "./site-voice-notes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const values = (value: string) =>
@@ -64,6 +65,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   const [correctionPhotoFileVersionIds, setCorrectionPhotoFileVersionIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [voiceNotes, setVoiceNotes] = useState<PendingVoiceNote[]>([]);
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -192,6 +194,21 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         }
         nextPhotos = [uploaded.fileVersionId];
         setPhotoFileVersionIds(nextPhotos);
+      }
+      if (voiceNotes.length) {
+        const savedNotes = await saveSiteVoiceNotes({
+          contractId,
+          recordType: "daily-report",
+          recordId: nextReportId,
+          notes: voiceNotes,
+          csrf,
+        });
+        if (!savedNotes) {
+          setBusy(false);
+          setMessage(siteVoiceNoteCopy[locale].uploadFailed);
+          return;
+        }
+        setVoiceNotes(savedNotes);
       }
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/submit`, {
         method: "POST",
@@ -420,7 +437,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
           </Label>
           <Label>
             {copy.equipment}
-            <Textarea
+            <VoiceTextarea
+              locale={locale}
               value={equipment}
               disabled={Boolean(history.length) || Boolean(submitCommandId)}
               onChange={(event) => setEquipment(event.target.value)}
@@ -429,7 +447,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         </div>
         <Label>
           {copy.completedActivities}
-          <Textarea
+          <VoiceTextarea
+            locale={locale}
             value={completedActivities}
             disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setCompletedActivities(event.target.value)}
@@ -458,7 +477,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         ) : null}
         <Label>
           {copy.ongoingActivities}
-          <Textarea
+          <VoiceTextarea
+            locale={locale}
             value={ongoingActivities}
             disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setOngoingActivities(event.target.value)}
@@ -466,7 +486,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         </Label>
         <Label>
           {copy.issues}
-          <Textarea
+          <VoiceTextarea
+            locale={locale}
             value={issues}
             disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setIssues(event.target.value)}
@@ -474,17 +495,28 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         </Label>
         <Label>
           {copy.delays}
-          <Textarea
+          <VoiceTextarea
+            locale={locale}
             value={delays}
             disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setDelays(event.target.value)}
           />
         </Label>
+        <SiteVoiceNoteRecorder
+          locale={locale}
+          disabled={busy || Boolean(history.length) || Boolean(submitCommandId)}
+          notes={voiceNotes}
+          onChange={(notes) => {
+            setVoiceNotes(notes);
+            navigation.markDirty("site-daily-report-draft");
+          }}
+        />
         <Label>
           {copy.photograph}
           <Input
             type="file"
             accept="image/jpeg,image/png,image/webp"
+            capture="environment"
             disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => {
               if (photoFileVersionIds.length && !window.confirm(copy.replaceDraftPhotographConfirm)) {
@@ -526,7 +558,8 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
           >
             <Label>
               {copy.correctionReason}
-              <Textarea
+              <VoiceTextarea
+                locale={locale}
                 value={correctionReason}
                 disabled={busy || Boolean(correctionCommandId)}
                 onChange={(event) => setCorrectionReason(event.target.value)}
@@ -538,6 +571,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
                 key={correctionReportId || "new-correction"}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                capture="environment"
                 disabled={busy || Boolean(correctionCommandId)}
                 onChange={(event) => {
                   setCorrectionPhoto(event.target.files?.[0] ?? null);

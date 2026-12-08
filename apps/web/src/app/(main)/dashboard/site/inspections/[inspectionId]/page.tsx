@@ -30,6 +30,7 @@ import type {
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { SiteEvidencePreview } from "../../site-evidence-preview";
+import { SiteVoiceNotesPlayer } from "../../site-voice-notes";
 import { SiteCorrectionResubmissionForm } from "./site-correction-resubmission-form";
 import { SiteGradeDNcrResponseForm } from "./site-grade-d-ncr-response-form";
 import { SiteGradeDNcrReviewForm } from "./site-grade-d-ncr-review-form";
@@ -202,6 +203,12 @@ export default async function Page({
               <p>{copy.noEvidenceAttached}</p>
             )}
           </div>
+          <SiteVoiceNotesPlayer
+            contractId={contractId}
+            recordType="inspection-request"
+            recordId={inspectionId}
+            locale={locale}
+          />
           {item.decision ? (
             <p>
               {copy.decision}: <bdi dir="auto">{item.decision.reason}</bdi>
