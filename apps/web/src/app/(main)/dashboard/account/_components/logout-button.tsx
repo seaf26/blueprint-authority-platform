@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { wipeOfflineData } from "@/lib/offline/idb-store.mjs";
 
 type LogoutButtonProps = {
   label: string;
@@ -51,6 +52,8 @@ export function LogoutButton({ label, pendingLabel, errorLabel, missingCsrfLabel
         setPending(false);
         return;
       }
+      // Spec 347 (owner decision 9 Dec 2026): signing out wipes everything kept on this phone for offline use.
+      await wipeOfflineData();
       window.location.assign("/auth/v2/login");
     } catch {
       setError(errorLabel);

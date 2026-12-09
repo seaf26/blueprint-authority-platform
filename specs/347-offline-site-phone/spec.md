@@ -1,0 +1,47 @@
+# 347 — Offline site phone
+
+Gap-closing plan step 2 (competitor comparison, 9 Dec 2026). Site staff can fill in their site forms with no signal; the
+phone keeps them and sends them by itself when signal returns.
+
+## Owner decisions (9 Dec 2026, "go with your recommendations")
+
+1. **Technology:** offline is added to the existing installable web app (service worker + on-phone store + outbox). No
+   Flutter or React Native. A store app, if wanted later, is a Capacitor wrapper of this same app (plan step 7).
+2. **What the phone may keep:** the person's own unsent work (forms, photos, voice notes) and the lists they need on site
+   (open inspections, NCRs, current field drawings) for their own projects only. Everything is wiped on sign-out, and
+   when the phone has not synced for 7 days. Signed-in pages and every other response are still never cached
+   (`public/sw.js` rule stays for everything not listed here).
+3. **Access removed while offline:** the server checks access when the item arrives. If it is gone, the item is refused
+   and stays on the phone as an unsent draft showing the reason.
+4. **Deadline passed while offline:** the server's arrival time is the official time (it may be late). The record also
+   shows "saved on site at", the phone's time, for disputes. The phone clock never decides a deadline or access.
+
+## How it works
+
+- **Outbox** (`apps/web/src/lib/offline/outbox.mjs`): each unsent item is a list of steps sent in order: file uploads
+  first, then the command. A step may use an earlier step's answer (for example an uploaded `fileVersionId`). Every step
+  keeps its own idempotency key from the moment it is saved, so a resend after a lost answer can never file twice; the
+  API already accepts these keys on inspection requests, NCR raise, daily reports, photos and voice notes.
+- **Outcomes:** sent (2xx) · waiting (no signal or server error, tried again later with growing gaps) · needs sign-in
+  (401: the person signs in again, then sending resumes) · refused (403, 404, 409, 422: kept as a draft with the
+  server's reason; decision 3).
+- **Store** (`apps/web/src/lib/offline/idb-store.mjs`): one IndexedDB database on the phone, `ba-offline`. Sign-out and
+  the 7-day rule delete the whole database.
+- **Session:** the sign-in refresh lasts about 2 hours. After a longer time without signal the first send gets 401 and
+  the person is asked to sign in; nothing is lost.
+
+## Phases
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Outbox engine, phone store, wipe on sign-out, 7-day wipe rule, tests | Built 9 Dec 2026 |
+| 2 | Inspection request form saves to the outbox when offline (photos and voice notes included); "Waiting to send" list on the Site page | To do |
+| 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | To do |
+| 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | To do |
+| 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | To do |
+| 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | To do |
+
+## Not offline
+
+The Site Assistant (spec 301) needs the AI service, so it is not available without signal; the form still works by hand.
+Meeting minutes, approvals and payments stay online-only.
