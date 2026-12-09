@@ -285,6 +285,16 @@ final readonly class FieldDrawingMarkups
         return ['ncr' => $ncr, 'rfi' => $rfi, 'discipline' => $discipline];
     }
 
+    /**
+     * The caller's access to this field drawing (same check as the markups), for the compare sources.
+     *
+     * @return array{account: CustomerAccount, contract: SiteContractSnapshot, document: ApprovedContractFieldDocument}|null
+     */
+    public function readable(User $user, string $contractId, string $shopDrawingId): ?array
+    {
+        return $this->context($user, $contractId, $shopDrawingId);
+    }
+
     /** @return array{account: CustomerAccount, contract: SiteContractSnapshot, document: ApprovedContractFieldDocument}|null */
     private function context(User $user, string $contractId, string $shopDrawingId): ?array
     {

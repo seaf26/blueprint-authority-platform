@@ -4,11 +4,13 @@ namespace App\Modules\Site\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Site\Services\FieldDrawingCompareSources;
 use App\Modules\Site\Services\FieldDrawingMarkups;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Markups on a contract's field drawing (spec 348). */
 final class FieldDrawingMarkupController extends Controller
@@ -25,6 +27,51 @@ final class FieldDrawingMarkupController extends Controller
         $items = $markups->list($user, $contractId, $shopDrawingId);
 
         return $items === null ? $this->error('FIELD_DRAWING_NOT_FOUND', 404) : $this->data($items);
+    }
+
+    /** Spec 348 phase 6: what this field drawing can be compared with. */
+    public function compareSources(Request $request, string $contractId, string $shopDrawingId, FieldDrawingCompareSources $sources): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
+        $result = $sources->list($user, $contractId, $shopDrawingId);
+
+        return $result === null ? $this->error('FIELD_DRAWING_NOT_FOUND', 404) : $this->data($result);
+    }
+
+    /** Spec 348 phase 6: the file of one compare source. */
+    public function compareSourceContent(Request $request, string $contractId, string $shopDrawingId, string $kind, string $sourceId, FieldDrawingCompareSources $sources): JsonResponse|StreamedResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
+        $result = $sources->open($user, $contractId, $shopDrawingId, $kind, $sourceId);
+        if ($result['status'] === 'unavailable') {
+            return $this->error('EVIDENCE_UNAVAILABLE', 503);
+        }
+        if ($result['status'] !== 'ready') {
+            return $this->error('FIELD_DRAWING_NOT_FOUND', 404);
+        }
+        $stream = $result['stream'];
+
+        return response()->streamDownload(function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }
+        }, 'compare-source.pdf', [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Length' => (string) $result['expectedBytes'],
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     /** Spec 348 phase 5: may a pin on this drawing start an NCR or an RFI for the caller. */

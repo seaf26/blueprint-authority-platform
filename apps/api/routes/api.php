@@ -741,6 +741,12 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/markups', [FieldDrawingMarkupController::class, 'index'])
             ->whereUuid('contractId')->whereUuid('shopDrawingId')
             ->name('site.field-documents.markups.index');
+        Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/compare-sources', [FieldDrawingMarkupController::class, 'compareSources'])
+            ->whereUuid(['contractId', 'shopDrawingId'])
+            ->middleware('throttle:120,1')->name('site.field-documents.compare-sources');
+        Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/compare-sources/{kind}/{sourceId}/content', [FieldDrawingMarkupController::class, 'compareSourceContent'])
+            ->whereUuid(['contractId', 'shopDrawingId', 'sourceId'])->whereIn('kind', ['earlier', 'design'])
+            ->middleware('throttle:120,1')->name('site.field-documents.compare-sources.content');
         Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/raise-options', [FieldDrawingMarkupController::class, 'raiseOptions'])
             ->whereUuid(['contractId', 'shopDrawingId'])
             ->middleware('throttle:120,1')->name('site.field-documents.raise-options');

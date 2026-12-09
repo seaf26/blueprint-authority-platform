@@ -38,7 +38,7 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 | 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | Built 9 Dec 2026 |
 | 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | Built 9 Dec 2026 |
 | 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | Built 9 Dec 2026 |
-| 6 | Compare two revisions side by side, markups on each; phone pass, EN and AR | To do |
+| 6 | Compare two revisions side by side, markups on each; phone pass, EN and AR | Built 9 Dec 2026 |
 
 ## Phase 1 notes
 
@@ -119,6 +119,26 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
   person. Wording in English and Arabic, with Arabic digits in Arabic.
 - Checked in the browser at phone size in Arabic (RFI) and English (NCR) with practice answers; the picture came out
   680 px before the size cap was raised.
+
+## Phase 6 notes
+
+- Owner decision (9 Dec 2026): Compare offers the earlier sent-back submissions of the same drawing number AND the
+  design drawing the field drawing is based on. Earlier submissions open only for the awarded Contractor and a Consultant
+  with an Execution appointment, never the Owner; the design drawing opens for everyone who can open the field drawing.
+- "Revision" here means what the app has: an approved shop drawing never gets a newer revision under its number, so the
+  older sheets are the submissions that were rejected or sent back for changes (same contract, discipline and number).
+- Server: `GET .../field-documents/{sd}/compare-sources` lists them (earlier ones oldest first, then the design
+  drawing); `GET .../compare-sources/{earlier|design}/{id}/content` streams the exact file. Both use the field drawing
+  access check; the file lookups are the same exact-owner-scope ones the existing downloads use; each opening is
+  written to the Site audit (`site.field-drawing.compare-source.opened`). Only ids from the list can be opened.
+- Viewer: a **Compare** button (not while marking up) opens a full-screen compare: pick the other sheet, shared page
+  and zoom (a shorter file stays on its last page and says so), scrolling moves both, stacked on a phone and side by
+  side on a wide screen. The current sheet shows its marks; the other sheet shows none, because marks belong to one
+  exact file version and earlier submissions are not field drawings (this replaces the original idea of showing the
+  old revision's marks). Escape closes compare only.
+- Checked in the browser at phone size in Arabic and English and at 1100 px wide, with practice PDFs. The server test
+  covers who sees which source and that strangers and the Owner get "not found"; streaming a real file is not covered
+  because the practice data holds no stored drawing files.
 
 ## Not in this spec
 

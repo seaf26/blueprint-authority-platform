@@ -78,3 +78,25 @@ export async function callMarkupApi(
   if (!json || typeof json !== "object" || !("data" in json)) return { status: "unavailable" };
   return { status: "ready", body: json.data, httpStatus: response.status };
 }
+
+/** Spec 348 phase 6: one binary call (a compare source's PDF); the response body is passed on as it is. */
+export async function streamMarkupApi(
+  handle: string,
+  path: string,
+): Promise<{ status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }> {
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(path), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result as { status: "unauthenticated" | "unavailable" };
+  const response = result.response;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (!response.ok || !response.body) return { status: "unavailable" };
+  return { status: "ready", response };
+}

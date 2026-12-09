@@ -2,7 +2,19 @@
 
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { ChevronLeft, ChevronRight, CopyPlus, Eye, EyeOff, Maximize2, Minus, PenLine, Plus, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  CopyPlus,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Minus,
+  PenLine,
+  Plus,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -10,6 +22,7 @@ import { keptDrawingFile } from "@/lib/offline/client";
 import type { FieldDrawingMarkup, MarkupShape } from "@/server/auth/field-drawing-markups";
 
 import { markupApi } from "./markup-api";
+import { MarkupCompare } from "./markup-compare";
 import {
   clampZoom,
   fitsLimits,
@@ -32,6 +45,7 @@ import {
 } from "./markup-geometry.mjs";
 import { saveMarkupHandoff } from "./markup-handoff";
 import { blobToDataUrl, markedAreaPicture, screenArea } from "./markup-picture";
+import { ShapeList } from "./markup-shapes";
 import {
   MarkupActionBar,
   type MarkupColor,
@@ -62,30 +76,6 @@ function readScale(fileVersionId: string, page: number): Scale | null {
   }
 }
 type Confirm = { kind: "share" } | { kind: "discard" } | { kind: "leave"; then: "finish" | "close" };
-
-/** SVG attribute names as React expects them (stroke-width -> strokeWidth). */
-const reactAttributes = (attributes: Record<string, string | number>) =>
-  Object.fromEntries(
-    Object.entries(attributes).map(([key, value]) => [
-      key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()),
-      value,
-    ]),
-  );
-
-/** Draws a list of shapes as SVG children. */
-function ShapeList({ shapes, width, height }: { shapes: MarkupShape[]; width: number; height: number }) {
-  return shapes.flatMap((shape, index) =>
-    shapeElements(shape, width, height).map((element, part) => {
-      const Tag = element.tag;
-      return (
-        // biome-ignore lint/suspicious/noArrayIndexKey: shapes have no ids; the list only grows or shrinks at the end
-        <Tag key={`${index}-${part}`} {...reactAttributes(element.attributes)}>
-          {element.text}
-        </Tag>
-      );
-    }),
-  );
-}
 
 /** pdf.js is loaded only when a drawing is opened. The legacy build also runs on older phone browsers. */
 async function loadPdfjs() {
@@ -180,6 +170,8 @@ export function FieldDrawingViewer({
   const [pinCard, setPinCard] = useState<{ markup: FieldDrawingMarkup; shape: MarkupShape } | null>(null);
   const [raiseOptions, setRaiseOptions] = useState<RaiseOptions | null>(null);
   const [raising, setRaising] = useState(false);
+  // Phase 6: side-by-side compare with an earlier submission or the design drawing.
+  const [comparing, setComparing] = useState(false);
 
   // Open the drawing.
   useEffect(() => {
@@ -380,7 +372,8 @@ export function FieldDrawingViewer({
     else endEditing();
   };
   escapeAction.current = () => {
-    if (pinCard) {
+    if (comparing) setComparing(false);
+    else if (pinCard) {
       if (!raising) setPinCard(null);
     } else if (scalePanel) setScalePanel(null);
     else if (textAt) setTextAt(null);
@@ -784,6 +777,16 @@ export function FieldDrawingViewer({
           >
             {showMarks ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={editing || documentState.status !== "ready"}
+            onClick={() => setComparing(true)}
+          >
+            <Columns2 aria-hidden="true" />
+            {copy.compare}
+          </Button>
         </div>
       </div>
       {editing ? (
@@ -932,6 +935,19 @@ export function FieldDrawingViewer({
           </div>
         </div>
       </div>
+      {comparing && documentState.status === "ready" ? (
+        <MarkupCompare
+          locale={locale}
+          contractId={contractId}
+          shopDrawingId={shopDrawingId}
+          fileVersionId={fileVersionId}
+          label={label}
+          currentPdf={documentState.pdf}
+          currentMarkups={markups ?? []}
+          initialPage={page}
+          onClose={() => setComparing(false)}
+        />
+      ) : null}
       {pinCard && !editing ? (
         <MarkupPinCard
           copy={copy}

@@ -51,6 +51,59 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'MARKUP_CONFLICT (id reused differently, or the shared markup is already replaced).', $ref: '#/components/responses/Error' }
         '422': { description: VALIDATION_FAILED or MARKUP_INVALID., $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/compare-sources:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+    get:
+      operationId: listFieldDrawingCompareSources
+      summary: "What this field drawing can be compared with: earlier sent-back submissions of the same drawing number (Contractor and Consultant only) and the current approved design drawing it is based on."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Compare sources, earlier submissions oldest first, then the design drawing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [kind, id, label, revision, fileVersionId]
+                          properties:
+                            kind: { type: string, enum: [earlier, design] }
+                            id: { type: string, format: uuid }
+                            label: { type: string }
+                            revision: { type: [integer, 'null'] }
+                            fileVersionId: { type: string }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/compare-sources/{kind}/{sourceId}/content:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [earlier, design] } }
+      - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadFieldDrawingCompareSource
+      summary: The exact file of one compare source, streamed for viewing; the opening is audited.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The PDF.
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/raise-options:
     parameters:
       - { $ref: '#/components/parameters/ContractId' }

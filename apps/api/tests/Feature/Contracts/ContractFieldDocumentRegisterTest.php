@@ -623,6 +623,50 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_compare_sources_show_sent_back_submissions_only_to_contractor_and_consultant(): void
+    {
+        $this->setUpMarkupReaders();
+        $earlier = '5d000000-0000-0000-0000-000000000001';
+        $this->insertDrawing([
+            'id' => $earlier,
+            'series_id' => '56000000-0000-0000-0000-000000000021',
+            'series_revision' => 0,
+            'design_drawing_id' => self::NOTE_DESIGN_DRAWING,
+            'design_revision_id' => self::NOTE_DESIGN_REVISION,
+            'design_revision_business_version' => 4,
+            'design_file_version_id' => '64000000-0000-0000-0000-000000000021',
+            'file_version_id' => '5d000000-0000-0000-0000-0000000000f1',
+            'status' => 'revise-and-resubmit',
+            'business_version' => 2,
+            'drawing_number' => 'S-121',
+            'submitted_at' => now()->subDay(),
+        ]);
+        $base = '/api/v1/contracts/'.self::CONTRACT.'/field-documents/'.self::NOTE_SHOP_DRAWING.'/compare-sources';
+        $kinds = fn (string $reader): array => (function () use ($reader, $base): array {
+            Passport::actingAs($this->users[$reader]);
+
+            return collect($this->getJson($base)->assertOk()->json('data.items'))->pluck('kind')->all();
+        })();
+
+        $this->assertSame(['earlier', 'design'], $kinds(self::CONTRACTOR_READER));
+        $this->assertSame(['earlier', 'design'], $kinds(self::CONSULTANT_READER));
+        $ownerKinds = $kinds(self::OWNER_READER);
+        $this->assertNotContains('earlier', $ownerKinds, 'the Owner never sees sent-back submissions');
+
+        // Files: the Owner cannot open an earlier submission; a stranger cannot open anything.
+        Passport::actingAs($this->users[self::OWNER_READER]);
+        $this->getJson($base.'/earlier/'.$earlier.'/content')->assertNotFound();
+        Company::query()->create(['id' => self::OTHER_APPOINTED_COMPANY, 'label' => 'Secondary Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        $this->createReader(self::OTHER_APPOINTED_READER, self::OTHER_APPOINTED_COMPANY);
+        Passport::actingAs($this->users[self::OTHER_APPOINTED_READER]);
+        $this->getJson($base)->assertNotFound();
+        $this->getJson($base.'/earlier/'.$earlier.'/content')->assertNotFound();
+        // Unknown ids and the current drawing itself are not sources.
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $this->getJson($base.'/earlier/'.self::NOTE_SHOP_DRAWING.'/content')->assertNotFound();
+        $this->getJson($base.'/design/'.$earlier.'/content')->assertNotFound();
+    }
+
     /** A handover revision signed by all three roles and named by the contract, so Site work may start. */
     private function seedCompletedHandover(): void
     {

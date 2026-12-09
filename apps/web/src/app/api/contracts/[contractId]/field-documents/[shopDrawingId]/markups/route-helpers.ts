@@ -41,7 +41,7 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
   }
 }
 
-export function answer(result: MarkupResult, key: "markups" | "markup" | "options") {
+export function answer(result: MarkupResult, key: "markups" | "markup" | "options" | "sources") {
   if (result.status !== "ready") return NextResponse.json({ status: result.status }, { status: STATUS[result.status] });
   return NextResponse.json(
     { status: "ready", [key]: result.body },
