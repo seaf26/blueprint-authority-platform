@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 
 import { useShallow } from "zustand/react/shallow";
 
@@ -17,9 +16,10 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
-import { type NavAccessGrant, navWorkContextFromPath, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
+import { type NavAccessGrant, type NavWorkContext, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
+import { useWorkContext } from "../work-context";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 
@@ -47,7 +47,8 @@ export function AppSidebar({
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
-  const context = navWorkContextFromPath(usePathname(), useSearchParams());
+  // The open project, or the one chosen last when this page's address names none.
+  const context = useWorkContext();
   const items = sidebarItemsFor(locale, companyTypes, accessGrants, context);
 
   return (
@@ -82,7 +83,7 @@ function ActiveHierarchy({
   projects,
 }: {
   locale: DashboardLocale;
-  context: ReturnType<typeof navWorkContextFromPath>;
+  context: NavWorkContext;
   projects: ReadonlyArray<{ id: string; label: string }>;
 }) {
   const copy = dashboardMessages[locale].nav;

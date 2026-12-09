@@ -81,7 +81,8 @@ test("the Site page shows the Owner overview from the project quality report and
   assert.doesNotMatch(overview, /Export|CSV|Print|Share Audit/);
   assert.match(sidebar, /const SITE_PATH = \/\^\\\/dashboard\\\/site\(\?:\\\/\|\$\)\//);
   assert.match(sidebar, /search\.get\("projectId"\)/);
-  assert.match(switcher, /navWorkContextFromPath\(pathname, searchParams\)\.projectId/);
+  // The picker reads the shared work context, which follows the Site query (see project-picker-memory.test.mjs).
+  assert.match(switcher, /useWorkContext\(\)\.projectId/);
   assert.match(locales, /letters: \{ A: "أ", B: "ب", C: "ج", D: "د" \}/);
   assert.match(locales, /The clock runs in continuous hours from submission; only a verified system outage extends it\./);
 });

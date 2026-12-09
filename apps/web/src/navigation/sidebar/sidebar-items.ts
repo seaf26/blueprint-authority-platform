@@ -77,7 +77,7 @@ export interface NavGroup {
   items: NavMainItem[];
 }
 
-/** The project and contract currently open, read from the page address. Workflow links follow them. */
+/** The project and contract currently open (from the page address, else the last choice). Workflow links follow them. */
 export interface NavWorkContext {
   projectId?: string;
   contractId?: string;
@@ -429,7 +429,8 @@ function withWorkContext(item: NavMainItem, locale: DashboardLocale, context: Na
           url: `${link.url}?contractId=${encodeURIComponent(context.contractId)}&projectId=${encodeURIComponent(context.projectId)}`,
         };
       }
-      return link;
+      // A chosen project without a contract still travels along, so the page and the picker keep it.
+      return context.projectId ? { ...link, url: `${link.url}?projectId=${encodeURIComponent(context.projectId)}` } : link;
     case "site-command-center":
       if (context.projectId && context.contractId) {
         return {
@@ -437,7 +438,7 @@ function withWorkContext(item: NavMainItem, locale: DashboardLocale, context: Na
           url: `/dashboard/site?contractId=${encodeURIComponent(context.contractId)}&projectId=${encodeURIComponent(context.projectId)}`,
         };
       }
-      return link;
+      return context.projectId ? { ...link, url: `/dashboard/site?projectId=${encodeURIComponent(context.projectId)}` } : link;
     default:
       return link;
   }

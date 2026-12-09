@@ -13,6 +13,10 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { parseAccountDisplayPreferences } from "@/lib/preferences/account-preferences.mjs";
+import {
+  parseRememberedWorkContext,
+  REMEMBERED_WORK_CONTEXT_COOKIE,
+} from "@/navigation/sidebar/remembered-work-context.mjs";
 import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
@@ -26,6 +30,7 @@ import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
+import { WorkContextProvider } from "./_components/work-context";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
@@ -52,6 +57,15 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds }))
     : [];
 
+  // The project chosen last stays selected on pages whose address names no project (owner report 2026-12-09).
+  const rememberedWork = parseRememberedWorkContext(
+    cookieStore.get(REMEMBERED_WORK_CONTEXT_COOKIE)?.value,
+    account.customer.id,
+    permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null
+      ? permittedProjectList.projects.map(({ id }) => id)
+      : null,
+  );
+
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   const direction = locale === "ar" ? "rtl" : "ltr";
   const [variant, collapsible] = await Promise.all([
@@ -60,76 +74,78 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   ]);
 
   return (
-    <SidebarProvider
-      dir={direction}
-      defaultOpen={defaultOpen}
-      style={
-        {
-          "--sidebar-width": "calc(var(--spacing) * 68)",
-        } as React.CSSProperties
-      }
-    >
-      <AppSidebar
-        variant={variant}
-        collapsible={collapsible}
-        locale={locale}
-        companyTypes={account.customer.companyTypes}
-        accessGrants={accessGrants}
-        projects={permittedProjectList.status === "ready" ? permittedProjectList.projects.map(({ id, label }) => ({ id, label })) : []}
-        user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
-      />
-      <SidebarInset
-        className={cn(
-          "[html[data-content-layout=centered]_&>*]:mx-auto",
-          "[html[data-content-layout=centered]_&>*]:w-full",
-          "[html[data-content-layout=centered]_&>*]:max-w-screen-2xl",
-          "peer-data-[variant=inset]:border",
-          "[--dashboard-header-height:--spacing(12)]",
-          "min-w-0 overflow-x-clip",
-        )}
+    <WorkContextProvider accountId={account.customer.id} initial={rememberedWork}>
+      <SidebarProvider
+        dir={direction}
+        defaultOpen={defaultOpen}
+        style={
+          {
+            "--sidebar-width": "calc(var(--spacing) * 68)",
+          } as React.CSSProperties
+        }
       >
-        <header
+        <AppSidebar
+          variant={variant}
+          collapsible={collapsible}
+          locale={locale}
+          companyTypes={account.customer.companyTypes}
+          accessGrants={accessGrants}
+          projects={permittedProjectList.status === "ready" ? permittedProjectList.projects.map(({ id, label }) => ({ id, label })) : []}
+          user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
+        />
+        <SidebarInset
           className={cn(
-            "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
-            // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
-            "[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md",
+            "[html[data-content-layout=centered]_&>*]:mx-auto",
+            "[html[data-content-layout=centered]_&>*]:w-full",
+            "[html[data-content-layout=centered]_&>*]:max-w-screen-2xl",
+            "peer-data-[variant=inset]:border",
+            "[--dashboard-header-height:--spacing(12)]",
+            "min-w-0 overflow-x-clip",
           )}
         >
-          <div className="flex w-full items-center justify-between px-4 lg:px-6">
-            <div className="flex min-w-0 items-center gap-1 lg:gap-2">
-              <SidebarTrigger aria-label={dashboardMessages[locale].nav.toggleSidebar} className="-ms-1" />
-              <Separator
-                orientation="vertical"
-                className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
-              />
-              <ProjectContextSwitcher
-                locale={locale}
-                projects={permittedProjectList.status === "ready" ? permittedProjectList.projects : []}
-                hasMore={permittedProjectList.status === "ready" && permittedProjectList.nextCursor !== null}
-              />
-              <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
+          <header
+            className={cn(
+              "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
+              // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
+              "[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md",
+            )}
+          >
+            <div className="flex w-full items-center justify-between px-4 lg:px-6">
+              <div className="flex min-w-0 items-center gap-1 lg:gap-2">
+                <SidebarTrigger aria-label={dashboardMessages[locale].nav.toggleSidebar} className="-ms-1" />
+                <Separator
+                  orientation="vertical"
+                  className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+                />
+                <ProjectContextSwitcher
+                  locale={locale}
+                  projects={permittedProjectList.status === "ready" ? permittedProjectList.projects : []}
+                  hasMore={permittedProjectList.status === "ready" && permittedProjectList.nextCursor !== null}
+                />
+                <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
+              </div>
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
+                  <Link aria-label={dashboardMessages[locale].nav.accountSettings} href="/dashboard/account" prefetch={false}>
+                    <Settings2 aria-hidden="true" />
+                  </Link>
+                </Button>
+                <LocaleSwitcher locale={locale} />
+                <LayoutControls locale={locale} />
+                <ThemeSwitcher locale={locale} />
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
-                <Link aria-label={dashboardMessages[locale].nav.accountSettings} href="/dashboard/account" prefetch={false}>
-                  <Settings2 aria-hidden="true" />
-                </Link>
-              </Button>
-              <LocaleSwitcher locale={locale} />
-              <LayoutControls locale={locale} />
-              <ThemeSwitcher locale={locale} />
-            </div>
+          </header>
+          {/* Pages can set data-content-padding="false" to render full-bleed app layouts. */}
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0">
+            {children}
           </div>
-        </header>
-        {/* Pages can set data-content-padding="false" to render full-bleed app layouts. */}
-        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0">
-          {children}
-        </div>
-      </SidebarInset>
-      <ServiceWorkerRegistration />
-      <OutboxSender />
-      <AccountPreferencesSync accountId={account.customer.id} initial={accountLook} />
-    </SidebarProvider>
+        </SidebarInset>
+        <ServiceWorkerRegistration />
+        <OutboxSender />
+        <AccountPreferencesSync accountId={account.customer.id} initial={accountLook} />
+      </SidebarProvider>
+    </WorkContextProvider>
   );
 }
 

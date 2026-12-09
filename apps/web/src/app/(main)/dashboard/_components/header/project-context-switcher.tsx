@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 
 import { Check, FolderKanban } from "lucide-react";
 
@@ -15,10 +14,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
-import { navWorkContextFromPath } from "@/navigation/sidebar/sidebar-items";
 import type { PermittedProject } from "@/server/auth/dashboard-data.mjs";
 
-const PROJECT_PATH = /^\/dashboard\/projects\/([0-9a-f-]{36})(?:\/|$)/i;
+import { useWorkContext } from "../work-context";
 
 export function ProjectContextSwitcher({
   locale,
@@ -29,11 +27,9 @@ export function ProjectContextSwitcher({
   projects: ReadonlyArray<Pick<PermittedProject, "id" | "label">>;
   hasMore: boolean;
 }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const copy = dashboardMessages[locale].nav;
-  // Site pages name the project in the query instead of the path.
-  const activeProjectId = pathname.match(PROJECT_PATH)?.[1] ?? navWorkContextFromPath(pathname, searchParams).projectId ?? null;
+  // The open project, or the one chosen last when this page's address names none.
+  const activeProjectId = useWorkContext().projectId ?? null;
   const activeProject = projects.find((project) => project.id === activeProjectId);
 
   return (

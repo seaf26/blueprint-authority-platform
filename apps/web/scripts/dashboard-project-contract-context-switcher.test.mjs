@@ -12,7 +12,8 @@ test("dashboard project switcher uses only the current permitted-project project
 
   assert.match(layout, /permittedProjects\(sessionHandle\)/);
   assert.match(layout, /permittedProjectList\.status === "ready" \? permittedProjectList\.projects : \[\]/);
-  assert.match(switcher, /PROJECT_PATH/);
+  // The open project, or the one chosen last (owner report 2026-12-09; see project-picker-memory.test.mjs).
+  assert.match(switcher, /useWorkContext\(\)\.projectId/);
   assert.match(switcher, /project\.id === activeProjectId/);
   assert.match(switcher, /\/dashboard\/projects\/\$\{encodeURIComponent\(project\.id\)\}/);
   assert.match(switcher, /viewAllProjects/);
