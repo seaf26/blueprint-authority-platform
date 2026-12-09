@@ -51,8 +51,9 @@ export default async function Page({ params }: Props) {
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/team-workload`),
   ]);
   if (project.status === "unauthenticated" || result.status === "unauthenticated") redirect("/auth/v2/login");
-  if (project.status !== "ready") return <Unavailable locale={locale} reason="unavailable" />;
-  locale = project.project.settings.uiLocale ?? locale;
+  // The consultant's project director may read the workload but not the project's details record: use defaults then.
+  if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
+  const timeZone = project.status === "ready" ? (project.project.settings.timezone ?? "UTC") : "UTC";
   if (result.status === "failed" && result.httpStatus === 403) return <Unavailable locale={locale} reason="managers" />;
   const workload = result.status === "ok" ? parseTeamWorkload(result.data, projectId) : null;
   if (!workload) return <Unavailable locale={locale} reason="unavailable" />;
@@ -71,7 +72,7 @@ export default async function Page({ params }: Props) {
           </Button>
         }
       />
-      <Workload locale={locale} workload={workload} timeZone={project.project.settings.timezone ?? "UTC"} />
+      <Workload locale={locale} workload={workload} timeZone={timeZone} />
     </PageFrame>
   );
 }

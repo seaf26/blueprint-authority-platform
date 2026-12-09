@@ -15,3 +15,6 @@ export function rememberWorkContext(
   remembered: RememberedWorkContext,
   fromAddress: RememberedWorkContext,
 ): RememberedWorkContext;
+export function soleContractOf(
+  contracts: ReadonlyArray<{ id: string; state?: string }> | null | undefined,
+): string | undefined;

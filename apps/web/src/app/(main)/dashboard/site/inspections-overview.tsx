@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { cn } from "cn";
 
+import { WhenCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
@@ -169,13 +170,21 @@ export function InspectionsOverview({
                   {shown.map((item) => (
                     <tr key={item.ref.recordId} className="border-b last:border-0">
                       <td className="py-2.5 pe-4">
-                        <Link
-                          className="font-mono text-xs font-medium underline-offset-4 hover:underline"
-                          dir="ltr"
-                          href={`/dashboard/site/inspections/${encodeURIComponent(item.ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`}
+                        <WhenCanOpenSiteInspections
+                          fallback={
+                            <span className="font-mono text-xs font-medium" dir="ltr">
+                              {item.ref.recordId.slice(0, 8)}
+                            </span>
+                          }
                         >
-                          {item.ref.recordId.slice(0, 8)}
-                        </Link>
+                          <Link
+                            className="font-mono text-xs font-medium underline-offset-4 hover:underline"
+                            dir="ltr"
+                            href={`/dashboard/site/inspections/${encodeURIComponent(item.ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`}
+                          >
+                            {item.ref.recordId.slice(0, 8)}
+                          </Link>
+                        </WhenCanOpenSiteInspections>
                       </td>
                       <td className="py-2.5 pe-4 whitespace-nowrap">{formatProjectDateTime(item.submittedAt, locale, timeZone)}</td>
                       <td className="py-2.5 pe-4 whitespace-nowrap">

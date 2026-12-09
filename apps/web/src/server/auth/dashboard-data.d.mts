@@ -1,8 +1,12 @@
+import type { ProjectReach } from "../../navigation/sidebar/project-reach.mjs";
+
 export type PermittedProject = {
   id: string;
   label: string;
   recordVersion: number;
   canVerifyInstallment: boolean;
+  /** Project-wide when absent; a contract or tender when the person reaches the project only through that role. */
+  reach?: ProjectReach;
 };
 
 export type ProjectRegionalSettings = {

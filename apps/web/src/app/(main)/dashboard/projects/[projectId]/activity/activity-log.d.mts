@@ -33,7 +33,12 @@ export declare function activityLogHref(
 ): string;
 export declare function activityApiPath(projectId: string, query: ActivityQuery): string;
 export declare function activityActionKey(action: string): string | null;
-export declare function activityRecordHref(projectId: string, item: ActivityItem): string | null;
+export type ActivityLinkAccess = { canOpenTransmittals: boolean };
+export declare function activityRecordHref(
+  projectId: string,
+  item: ActivityItem,
+  links?: ActivityLinkAccess,
+): string | null;
 export declare function groupActivityByDay(
   items: ActivityItem[],
   timeZone: string,

@@ -11,7 +11,7 @@ import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sideb
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { parseAccountDisplayPreferences } from "@/lib/preferences/account-preferences.mjs";
 import {
   parseRememberedWorkContext,
@@ -19,18 +19,21 @@ import {
 } from "@/navigation/sidebar/remembered-work-context.mjs";
 import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
+import { listedProjects } from "@/server/auth/listed-projects";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { getPreference } from "@/server/server-actions";
 
 import { AccountPreferencesSync } from "./_components/account-preferences-sync";
 import { FormDraftKeeper } from "./_components/form-draft-keeper";
 import { LayoutControls } from "./_components/header/layout-controls";
+import { DashboardLocaleSync } from "./_components/header/locale-sync";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { ProjectContextSwitcher } from "./_components/header/project-context-switcher";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
+import { ViewerAccessProvider } from "./_components/viewer-access";
 import { WorkContextProvider } from "./_components/work-context";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
@@ -58,13 +61,21 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds }))
     : [];
 
+  // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too, and open there.
+  const projectListComplete = permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null;
+  const pickerProjects =
+    permittedProjectList.status === "ready"
+      ? await listedProjects(sessionHandle, permittedProjectList.projects, access.status === "ready" ? access.grants : null, {
+          complete: projectListComplete,
+          fallbackLabel: (projectId) => interpolate(dashboardMessages[locale].nav.projectFallbackLabel, { ref: projectId.slice(0, 8) }),
+        })
+      : [];
+
   // The project chosen last stays selected on pages whose address names no project (owner report 2026-12-09).
   const rememberedWork = parseRememberedWorkContext(
     cookieStore.get(REMEMBERED_WORK_CONTEXT_COOKIE)?.value,
     account.customer.id,
-    permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null
-      ? permittedProjectList.projects.map(({ id }) => id)
-      : null,
+    projectListComplete ? pickerProjects.map(({ id }) => id) : null,
   );
 
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
@@ -76,6 +87,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 
   return (
     <WorkContextProvider accountId={account.customer.id} initial={rememberedWork}>
+      <ViewerAccessProvider companyTypes={account.customer.companyTypes}>
       <SidebarProvider
         dir={direction}
         defaultOpen={defaultOpen}
@@ -91,7 +103,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           locale={locale}
           companyTypes={account.customer.companyTypes}
           accessGrants={accessGrants}
-          projects={permittedProjectList.status === "ready" ? permittedProjectList.projects.map(({ id, label }) => ({ id, label })) : []}
+          projects={pickerProjects.map(({ id, label }) => ({ id, label }))}
           user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
         />
         <SidebarInset
@@ -120,7 +132,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                 />
                 <ProjectContextSwitcher
                   locale={locale}
-                  projects={permittedProjectList.status === "ready" ? permittedProjectList.projects : []}
+                  projects={pickerProjects}
                   hasMore={permittedProjectList.status === "ready" && permittedProjectList.nextCursor !== null}
                 />
                 <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
@@ -146,7 +158,9 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         <OutboxSender />
         <FormDraftKeeper accountId={account.customer.id} locale={locale} />
         <AccountPreferencesSync accountId={account.customer.id} initial={accountLook} />
+        <DashboardLocaleSync locale={locale} />
       </SidebarProvider>
+      </ViewerAccessProvider>
     </WorkContextProvider>
   );
 }

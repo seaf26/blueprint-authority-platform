@@ -1,4 +1,5 @@
 import { parseSiteNotificationInbox } from "../../lib/site-notification-inbox.mjs";
+import { parseProjectReach } from "../../navigation/sidebar/project-reach.mjs";
 import { hasValidSiteQualitySeverityLabelLength } from "../../lib/site-quality-label-length.mjs";
 
 const TOKEN_EXPIRY_SKEW_MS = 30_000;
@@ -97,7 +98,10 @@ function parseProjectResponse(body) {
     ) {
       return null;
     }
-    projects.push({ id: item.id, label: item.label, recordVersion: item.record_version });
+    // How the person reaches it: project-wide, or only through one contract or tender (owner decision 2026-12-09).
+    const reach = parseProjectReach(item.reach);
+    if (reach === null) return null;
+    projects.push({ id: item.id, label: item.label, recordVersion: item.record_version, reach });
   }
 
   return { projects, nextCursor: body.page.next_cursor };

@@ -46,7 +46,8 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!sessionHandle) return failure("unauthenticated");
   const { contractId, shopDrawingId } = await params;
   if (![contractId, shopDrawingId].every((value) => UUID.test(value))) return failure("inaccessible");
-  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return failure("invalid");
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json"))
+    return failure("invalid");
 
   let body: unknown;
   try {

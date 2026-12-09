@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { useSearchParams } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -181,6 +182,7 @@ async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
 }
 
 export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
+  const canOpenInspections = useCanOpenSiteInspections();
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const projectId = search.get("projectId") ?? "";
@@ -510,7 +512,7 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
           .map((item) => (
             <ItemLink
               key={item.id}
-              href={`/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}`}
+              href={canOpenInspections ? `/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}` : null}
               title={item.activity}
               detail={copy.due.replace("{date}", formatDateTime(item.due_at))}
             />
@@ -906,15 +908,22 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
   );
 }
 
-function ItemLink({ href, title, detail }: { href: string; title: string; detail: string }) {
-  return (
-    <Link href={href} className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors">
+/** With no `href` (a record this person cannot open) the item is shown as plain text. */
+function ItemLink({ href, title, detail }: { href: string | null; title: string; detail: string }) {
+  const body = (
+    <>
       <span className="block truncate text-sm font-medium">
         <bdi dir="auto">{title}</bdi>
       </span>
       <span className="text-muted-foreground block truncate text-xs">
         <bdi dir="auto">{detail}</bdi>
       </span>
+    </>
+  );
+  if (href === null) return <div className="rounded-md border px-3 py-2">{body}</div>;
+  return (
+    <Link href={href} className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors">
+      {body}
     </Link>
   );
 }

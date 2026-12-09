@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { useSearchParams } from "next/navigation";
 
 import { PageFrame } from "@/components/app/page-frame";
@@ -37,6 +38,7 @@ type Item = {
 };
 
 export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
+  const canOpenInspections = useCanOpenSiteInspections();
   const copy = siteInspectionQueueMessages[locale];
   const disciplineLabels = dashboardMessages[locale].siteContractorDrawings.disciplines;
   const search = useSearchParams();
@@ -243,7 +245,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
                 ) : null}
               </div>
             )}
-            {projectId && UUID.test(projectId) ? (
+            {projectId && UUID.test(projectId) && canOpenInspections ? (
               <Button asChild variant="outline">
                 <Link href={`/dashboard/site/inspections/${item.id}?contractId=${contractId}&projectId=${projectId}`}>
                   {copy.viewDetails}

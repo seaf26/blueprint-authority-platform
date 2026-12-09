@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { useSearchParams } from "next/navigation";
 
 import { createPortal } from "react-dom";
@@ -561,6 +562,7 @@ function ReportPaper({
   context: string;
   formatDate: (value: string) => string;
 }) {
+  const canOpenInspections = useCanOpenSiteInspections();
   const sourceUnavailable = (...sources: string[]) =>
     sources.some((source) => report.unavailableSections.includes(source));
   const issuesIncomplete =
@@ -717,7 +719,7 @@ function ReportPaper({
               <RecordLine
                 title={item.activity}
                 detail={`${copy.submitted.replace("{date}", formatDate(item.submitted_at))}${item.due_at ? ` · ${copy.due.replace("{date}", formatDate(item.due_at))}` : ""}`}
-                href={`/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}`}
+                href={canOpenInspections ? `/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}` : null}
                 label={copy.openWorkflow}
               />
               {item.evidenceFileVersionIds.length ? (
@@ -853,14 +855,17 @@ function List({ values, empty }: { values: string[]; empty: string }) {
   );
 }
 
-function RecordLine({ title, detail, href, label }: { title: string; detail: string; href: string; label: string }) {
+/** With no `href` (a record this person cannot open) the line has no link. */
+function RecordLine({ title, detail, href, label }: { title: string; detail: string; href: string | null; label: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm">
       <span className="font-medium" dir="auto">{title}</span>
       <span className="text-muted-foreground" dir="auto">{detail}</span>
-      <Link className="underline" href={href}>
-        {label}
-      </Link>
+      {href === null ? null : (
+        <Link className="underline" href={href}>
+          {label}
+        </Link>
+      )}
     </div>
   );
 }

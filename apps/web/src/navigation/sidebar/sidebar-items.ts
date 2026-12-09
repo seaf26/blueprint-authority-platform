@@ -88,6 +88,8 @@ const PROJECT_PATH = new RegExp(`^/dashboard/projects/(${UUID})(?:/|$)`);
 const CONTRACT_PATH = new RegExp(`^/dashboard/projects/(${UUID})/contracts/(${UUID})(?:/|$)`);
 
 const SITE_PATH = /^\/dashboard\/site(?:\/|$)/;
+// A project reached only through a tender opens on the tender page, which carries the project in the query too.
+const TENDER_PATH = /^\/dashboard\/tenders\/[0-9a-fA-F-]{36}(?:\/|$)/;
 const UUID_VALUE = new RegExp(`^${UUID}$`);
 
 /** Site pages carry the project and contract in the query (`?projectId=…&contractId=…`) rather than the path. */
@@ -99,7 +101,7 @@ export function navWorkContextFromPath(
   if (contract) return { projectId: contract[1], contractId: contract[2] };
   const project = PROJECT_PATH.exec(pathname);
   if (project) return { projectId: project[1] };
-  if (search && SITE_PATH.test(pathname)) {
+  if (search && (SITE_PATH.test(pathname) || TENDER_PATH.test(pathname))) {
     const projectId = search.get("projectId");
     const contractId = search.get("contractId");
     if (projectId && UUID_VALUE.test(projectId)) {
@@ -449,6 +451,8 @@ export function sidebarItemsFor(
   companyTypes: readonly string[] = [],
   accessGrants: readonly NavAccessGrant[] = [],
   context: NavWorkContext = {},
+  // Owner decision 2026-12-09: Team chat is hidden once the chosen contract's chat is known to be closed to this person.
+  options: { hideTeamChat?: boolean } = {},
 ): NavGroup[] {
   const messages = dashboardMessages[locale].nav;
   const groupLabels: Record<string, string> = {
@@ -493,6 +497,7 @@ export function sidebarItemsFor(
       label: group.label ? groupLabels[group.label] : undefined,
       items: group.items
         .filter((item) => isVisible(item, companyTypes, accessGrants))
+        .filter((item) => !(options.hideTeamChat && item.id === "team-chat"))
         .map((item) => withWorkContext(item, locale, context))
         .flatMap((item): NavMainItem[] => {
           const title = titles[item.id] ?? item.title;

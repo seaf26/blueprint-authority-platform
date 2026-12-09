@@ -49,3 +49,16 @@ export function rememberWorkContext(remembered, fromAddress) {
   if (previous.projectId === address.projectId && previous.contractId) return previous;
   return address;
 }
+
+/**
+ * The contract to open on its own when a project is chosen and no contract is open yet: the project's only
+ * contract, else its only active one. With several active contracts the person picks one themselves.
+ * (Owner report 2026-12-09: after choosing a project, Team chat and Payments did not open until a contract was opened.)
+ */
+export function soleContractOf(contracts) {
+  if (!Array.isArray(contracts)) return undefined;
+  const usable = contracts.filter((contract) => typeof contract?.id === "string" && UUID.test(contract.id));
+  if (usable.length === 1) return usable[0].id;
+  const active = usable.filter((contract) => contract.state === "Active");
+  return active.length === 1 ? active[0].id : undefined;
+}

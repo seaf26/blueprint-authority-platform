@@ -1214,6 +1214,40 @@ components:
         label: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/label' }
         record_version: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/recordVersion' }
       additionalProperties: false
+    PermittedProjectListItem:
+      description: >-
+        A listed project and how the account reaches it (owner decision 2026-12-09). project means a current
+        project.read grant (the project page opens). contract or tender means only a current role on that one
+        contract or tender: the project is listed so it can be chosen, and it opens on that contract or tender.
+        A bidder's tender role stops listing the project once the tender is awarded to another company.
+        Older servers omit reach; treat a missing reach as project.
+      type: object
+      required: [id, label, record_version]
+      properties:
+        id: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/id' }
+        label: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/label' }
+        record_version: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/recordVersion' }
+        reach: { $ref: '#/components/schemas/PermittedProjectReach' }
+      additionalProperties: false
+    PermittedProjectReach:
+      oneOf:
+        - type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [project] }
+          additionalProperties: false
+        - type: object
+          required: [kind, contract_id]
+          properties:
+            kind: { type: string, enum: [contract] }
+            contract_id: { type: string, format: uuid }
+          additionalProperties: false
+        - type: object
+          required: [kind, tender_id]
+          properties:
+            kind: { type: string, enum: [tender] }
+            tender_id: { type: string, format: uuid }
+          additionalProperties: false
     ProjectRegionalSettings:
       type: object
       required: [settings_version, timezone, currency, country, ui_locale, can_manage]
@@ -1800,7 +1834,7 @@ components:
         data:
           type: array
           maxItems: 100
-          items: { $ref: '#/components/schemas/ProjectReadReference' }
+          items: { $ref: '#/components/schemas/PermittedProjectListItem' }
         page: { $ref: '#/components/schemas/PermittedProjectPage' }
         meta: { $ref: '#/components/schemas/RequestMetadata' }
       additionalProperties: false

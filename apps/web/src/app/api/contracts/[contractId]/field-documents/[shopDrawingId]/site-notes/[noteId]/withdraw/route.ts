@@ -32,7 +32,8 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!sessionHandle) return failure("unauthenticated");
   const { contractId, shopDrawingId, noteId } = await params;
   if (![contractId, shopDrawingId, noteId].every((value) => UUID.test(value))) return failure("inaccessible");
-  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return failure("invalid");
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json"))
+    return failure("invalid");
 
   let body: unknown;
   try {
@@ -53,7 +54,12 @@ export async function POST(request: Request, { params }: RouteContext) {
     return failure("invalid");
   }
 
-  const result = await withdrawFieldDrawingSiteNote(sessionHandle, { contractId, shopDrawingId, noteId, reason: input.reason });
+  const result = await withdrawFieldDrawingSiteNote(sessionHandle, {
+    contractId,
+    shopDrawingId,
+    noteId,
+    reason: input.reason,
+  });
   if (result.status !== "withdrawn") return failure(result.status);
   return NextResponse.json(result, { status: 200, headers: PRIVATE_HEADERS });
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { WhenCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,11 +94,13 @@ export function ConsultantSlaBreachHistory({ locale, projectId, contractId, page
                           </>
                         ) : <span className="text-muted-foreground">{copy.ungraded}</span>}
                       </div>
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={`/dashboard/site/inspections/${encodeURIComponent(item.inspection_ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`}>
-                          {copy.open}
-                        </Link>
-                      </Button>
+                      <WhenCanOpenSiteInspections>
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/dashboard/site/inspections/${encodeURIComponent(item.inspection_ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`}>
+                            {copy.open}
+                          </Link>
+                        </Button>
+                      </WhenCanOpenSiteInspections>
                     </div>
                   </CardContent>
                 </Card>

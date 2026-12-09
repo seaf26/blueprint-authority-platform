@@ -14,6 +14,7 @@ import {
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
+import { permittedProjectLabel } from "@/server/auth/project-label";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
@@ -51,9 +52,13 @@ export default async function Page({ params }: Props) {
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/approval-log`),
   ]);
   if (project.status === "unauthenticated" || result.status === "unauthenticated") redirect("/auth/v2/login");
-  if (project.status !== "ready") return <Unavailable locale={locale} />;
-  locale = project.project.settings.uiLocale ?? locale;
-  const timeZone = project.project.settings.timezone ?? "UTC";
+  // A design consultant may read the decisions but not the project's details record: use defaults then.
+  if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
+  const timeZone = project.status === "ready" ? (project.project.settings.timezone ?? "UTC") : "UTC";
+  const projectLabel =
+    project.status === "ready"
+      ? project.project.label
+      : ((await permittedProjectLabel(handle, projectId)) ?? projectId.slice(0, 8));
   const log = result.status === "ok" ? parseApprovalLog(result.data) : null;
   if (!log || log.projectId !== projectId) return <Unavailable locale={locale} />;
 
@@ -117,7 +122,7 @@ export default async function Page({ params }: Props) {
       <PrintableReviewTimes
         locale={locale}
         projectId={projectId}
-        projectLabel={project.project.label}
+        projectLabel={projectLabel}
         printedOn={csvDateTime(new Date().toISOString(), timeZone)}
         summary={summary}
         reviews={reviews}

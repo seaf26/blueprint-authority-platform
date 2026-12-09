@@ -22,6 +22,7 @@ import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 import { useWorkContext } from "../work-context";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
+import { useTeamChatAccess } from "./use-team-chat-access";
 
 export function AppSidebar({
   user,
@@ -49,7 +50,8 @@ export function AppSidebar({
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
   // The open project, or the one chosen last when this page's address names none.
   const context = useWorkContext();
-  const items = sidebarItemsFor(locale, companyTypes, accessGrants, context);
+  const canReadTeamChat = useTeamChatAccess(context.contractId);
+  const items = sidebarItemsFor(locale, companyTypes, accessGrants, context, { hideTeamChat: canReadTeamChat === false });
 
   return (
     <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>

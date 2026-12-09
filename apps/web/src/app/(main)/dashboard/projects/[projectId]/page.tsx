@@ -29,6 +29,9 @@ import { DESIGN_DISCIPLINES, disciplineFreezeState, openFreezeBlockers, projectS
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
+import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
+
+import { ChooseSoleContract } from "../../_components/work-context";
 import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompany } from "../../_components/consultant-appointments-panel";
 import { parseDesignMetrics } from "./design/design-metrics.mjs";
 import { DesignProgressSummary } from "./design/design-progress-panel";
@@ -91,6 +94,9 @@ export default async function Page({ params, searchParams }: PageProps) {
 
   return (
     <PageFrame locale={locale}>
+      {result.status === "ready" && contractsResult.status === "ready" ? (
+        <ChooseSoleContract projectId={result.project.id} contractId={soleContractOf(contractsResult.contracts)} />
+      ) : null}
       <PageHeader
         locale={locale}
         breadcrumb={[

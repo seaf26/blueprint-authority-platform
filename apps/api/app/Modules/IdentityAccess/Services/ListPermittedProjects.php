@@ -25,6 +25,7 @@ final readonly class ListPermittedProjects
         private ProjectReadReferenceReader $projects,
         private PermittedProjectAccess $projectAccess,
         private PermittedProjectListProjectionCache $projectionCache,
+        private RoleReachedProjects $roleReached,
     ) {}
 
     /** @return array{status:int,body:array<string,mixed>} */
@@ -70,8 +71,12 @@ final readonly class ListPermittedProjects
             ->sort()
             ->values()
             ->all();
+        // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too (plain list only;
+        // the Design filters keep listing project-wide readers).
+        $roleReached = $selectors === [] ? $this->roleReached->forAccount($account, $currentGrants) : [];
+        $candidateProjectIds = collect([...$candidateProjectIds, ...array_keys($roleReached)])->unique()->sort()->values()->all();
 
-        $currentAuthorizationFacts = $this->currentAuthorizationFacts($account, $currentGrants, $candidateProjectIds, $selectors);
+        $currentAuthorizationFacts = $this->currentAuthorizationFacts($account, $currentGrants, $candidateProjectIds, $selectors, $roleReached);
         $projectionKey = $this->projectionKey(
             $user,
             $account->id,
@@ -85,7 +90,7 @@ final readonly class ListPermittedProjects
         $cachedProjection = $this->projectionCache->get($account->id, $projectionKey);
         $currentCachedItems = $cachedProjection === null
             ? null
-            : $this->currentAuthorizedCachedItems($account, $currentGrants, $cachedProjection['data'], $selectors);
+            : $this->currentAuthorizedCachedItems($account, $currentGrants, $cachedProjection['data'], $selectors, $roleReached);
         if ($cachedProjection !== null && $currentCachedItems !== null) {
             return ['status' => 200, 'body' => [
                 'data' => $currentCachedItems,
@@ -103,8 +108,9 @@ final readonly class ListPermittedProjects
             }
             foreach ($batch as $project) {
                 $lastId = $project->id;
-                if ($this->projectAccess->allowsWithCurrentGrants($account, $currentGrants, $project, $selectors)) {
-                    $items[] = $this->projectData($project);
+                $reach = $this->reachFor($account, $currentGrants, $project, $selectors, $roleReached);
+                if ($reach !== null) {
+                    $items[] = $this->projectData($project, $reach);
                     if (count($items) >= $pageSize) {
                         break;
                     }
@@ -133,21 +139,41 @@ final readonly class ListPermittedProjects
      * @param  Collection<int,ScopedAccessGrant>  $grants
      * @param  list<array{id:string,label:string,record_version:int}>  $items
      * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
-     * @return list<array{id:string,label:string,record_version:int}>|null
+     * @param  array<string,array<string,string>>  $roleReached
+     * @return list<array<string,mixed>>|null
      */
-    private function currentAuthorizedCachedItems(CustomerAccount $account, Collection $grants, array $items, array $selectors): ?array
+    private function currentAuthorizedCachedItems(CustomerAccount $account, Collection $grants, array $items, array $selectors, array $roleReached): ?array
     {
         $currentItems = [];
         foreach ($items as $item) {
             $project = $this->projects->find($item['id']);
-            if ($project === null || ! $this->projectAccess->allowsWithCurrentGrants($account, $grants, $project, $selectors)) {
+            $reach = $project === null ? null : $this->reachFor($account, $grants, $project, $selectors, $roleReached);
+            if ($project === null || $reach === null) {
                 return null;
             }
 
-            $currentItems[] = $this->projectData($project);
+            $currentItems[] = $this->projectData($project, $reach);
         }
 
         return $currentItems;
+    }
+
+    /**
+     * How the account reaches the project: project-wide (it may open the project page), or only through one contract
+     * or tender (it opens there). Null when it no longer reaches it.
+     *
+     * @param  Collection<int,ScopedAccessGrant>  $grants
+     * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
+     * @param  array<string,array<string,string>>  $roleReached
+     * @return array<string,string>|null
+     */
+    private function reachFor(CustomerAccount $account, Collection $grants, ProjectReadReference $project, array $selectors, array $roleReached): ?array
+    {
+        if ($this->projectAccess->allowsWithCurrentGrants($account, $grants, $project, $selectors)) {
+            return ['kind' => 'project'];
+        }
+
+        return $roleReached[$project->id] ?? null;
     }
 
     /** @return array{status:int,body:array<string,mixed>} */
@@ -156,26 +182,33 @@ final readonly class ListPermittedProjects
         return ['status' => 503, 'body' => $this->error('SOURCE_UNAVAILABLE', 'Required source is unavailable.')];
     }
 
-    /** @return array{id:string,label:string,record_version:int} */
-    private function projectData(ProjectReadReference $project): array
+    /**
+     * @param  array<string,string>  $reach
+     * @return array{id:string,label:string,record_version:int,reach:array<string,string>}
+     */
+    private function projectData(ProjectReadReference $project, array $reach): array
     {
-        return ['id' => $project->id, 'label' => $project->label, 'record_version' => $project->recordVersion];
+        return ['id' => $project->id, 'label' => $project->label, 'record_version' => $project->recordVersion, 'reach' => $reach];
     }
 
     /**
      * @param  Collection<int, ScopedAccessGrant>  $grants
      * @param  list<string>  $candidateProjectIds
      * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
-     * @return list<array{project_id:string,authorized:bool}>
+     * @param  array<string,array<string,string>>  $roleReached
+     * @return list<array{project_id:string,authorized:bool,reach:array<string,string>|null}>
      */
-    private function currentAuthorizationFacts(CustomerAccount $account, Collection $grants, array $candidateProjectIds, array $selectors): array
+    private function currentAuthorizationFacts(CustomerAccount $account, Collection $grants, array $candidateProjectIds, array $selectors, array $roleReached): array
     {
         $facts = [];
         foreach ($candidateProjectIds as $projectId) {
             $project = $this->projects->find($projectId);
+            $reach = $project === null ? null : $this->reachFor($account, $grants, $project, $selectors, $roleReached);
             $facts[] = [
                 'project_id' => $projectId,
-                'authorized' => $project !== null && $this->projectAccess->allowsWithCurrentGrants($account, $grants, $project, $selectors),
+                'authorized' => $reach !== null,
+                // An award changes who still reaches a tender's project, so it must change the cached projection too.
+                'reach' => $reach,
             ];
         }
 
@@ -184,7 +217,7 @@ final readonly class ListPermittedProjects
 
     /**
      * @param  Collection<int, ScopedAccessGrant>  $grants
-     * @param  list<array{project_id:string,authorized:bool}>  $currentAuthorizationFacts
+     * @param  list<array{project_id:string,authorized:bool,reach:array<string,string>|null}>  $currentAuthorizationFacts
      * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
      */
     private function projectionKey(User $user, string $customerAccountId, string $companyId, Collection $grants, array $currentAuthorizationFacts, array $selectors, int $pageSize, ?string $cursor): string
@@ -204,7 +237,7 @@ final readonly class ListPermittedProjects
             'cursor' => $cursor,
         ];
 
-        return 'identity:permitted-projects:v1:'.hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        return 'identity:permitted-projects:v2:'.hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }
 
     /** @return array<string,mixed> */

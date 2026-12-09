@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 
 import { ReceiptText } from "lucide-react";
 
@@ -45,6 +46,7 @@ function csrf() {
 }
 
 export function ContractorIpcClaims({ contractId, locale, projectId }: { contractId: string; locale: DashboardLocale; projectId: string }) {
+  const canOpenInspections = useCanOpenSiteInspections();
   const copy = dashboardMessages[locale].workspace.payments.contractor;
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
@@ -394,12 +396,12 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
                 <div key={`${id}-${condition.description}`} className="rounded-md border p-3 text-sm">
                   <p>{copy.gradeBCondition}: <bdi dir="auto">{condition.description}</bdi> ({copy.open})</p>
                   <p className="mt-1 text-muted-foreground">{copy.conditionResponsibleCompany}: <ShortRef id={condition.responsibleCompanyId} /></p>
-                  <Link
+                  {canOpenInspections ? <Link
                     className="mt-2 inline-block text-primary underline underline-offset-4"
                     href={`/dashboard/site/inspections/${encodeURIComponent(item.inspectionRef.recordId)}?contractId=${encodeURIComponent(contractId)}&projectId=${encodeURIComponent(projectId)}`}
                   >
                     {copy.siteFollowUp}
-                  </Link>
+                  </Link> : null}
                 </div>
               ))}
               <div className="max-w-xs space-y-2">

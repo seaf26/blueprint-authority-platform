@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -34,6 +35,7 @@ type Inspection = {
 };
 
 export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
+  const canOpenInspections = useCanOpenSiteInspections();
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const projectId = search.get("projectId");
@@ -134,7 +136,7 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
                     <p className="mt-1 text-xs text-muted-foreground">{copy.recorded} {formatProjectDateTime(decision.recordedAt, locale, timeZone)}</p>
                   </div>
                 ))}
-                {projectId ? (
+                {projectId && canOpenInspections ? (
                   <Link
                     className="text-primary text-sm underline underline-offset-4"
                     href={`/dashboard/site/inspections/${encodeURIComponent(item.ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId ?? "")}`}

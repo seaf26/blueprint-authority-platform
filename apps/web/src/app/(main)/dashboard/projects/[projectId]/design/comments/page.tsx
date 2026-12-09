@@ -71,12 +71,17 @@ export default async function Page({ params, searchParams }: PageProps) {
           </div>
           <CardDescription>{copy.accessDescription}</CardDescription>
           <div className="flex flex-wrap items-start gap-2 pt-2">
-            <ExportCsvButton locale={locale} projectId={projectId} list="comments" />
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments/print`}>
-                {dashboardMessages[locale].designExports.openPrint}
-              </Link>
-            </Button>
+            {/* Export and print only for people who can read the list (owner decision 2026-12-09). */}
+            {result.status === "ready" ? (
+              <>
+                <ExportCsvButton locale={locale} projectId={projectId} list="comments" />
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments/print`}>
+                    {dashboardMessages[locale].designExports.openPrint}
+                  </Link>
+                </Button>
+              </>
+            ) : null}
           </div>
         </CardHeader>
         <CardContent>

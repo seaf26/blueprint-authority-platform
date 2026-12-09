@@ -5,6 +5,8 @@ import type { FormEvent } from "react";
 
 import Link from "next/link";
 
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,6 +56,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
   timeZone: string;
   reportPeriod: { from: string; to: string } | null;
 }) {
+  const canOpenInspections = useCanOpenSiteInspections();
   const copy = dashboardMessages[locale].siteCommandCenter.qualityDashboard;
   const fallbackPeriod = useMemo(() => {
     const end = new Date();
@@ -135,7 +138,8 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
     { key: "sla-unconfigured", label: copy.unconfigured, count: report.consultantSla.unconfigured, records: report.inspections.filter((item) => item.slaOutcome === "unconfigured") },
   ] : [];
   const inspectionHref = (item: Inspection) => `/dashboard/site/inspections/${encodeURIComponent(item.ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}`;
-  const ncrHref = (item: Ncr) => item.source === "grade-d" && item.linkedInspectionId
+  // Owner decision 2026-12-09: people who cannot open an inspection follow a Grade D NCR to the Site page instead.
+  const ncrHref = (item: Ncr) => item.source === "grade-d" && item.linkedInspectionId && canOpenInspections
     ? `/dashboard/site/inspections/${encodeURIComponent(item.linkedInspectionId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}`
     : item.source === "manual"
       ? `/dashboard/site?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}&section=review#site-ncr-${encodeURIComponent(item.ref.recordId)}`
@@ -283,7 +287,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
                 : copy.criticalNcrAlert.replace("{count}", number(alert.openCount ?? 0)).replace("{threshold}", number(alert.alertAboveCount ?? 0))}</p>
               <div className="flex flex-wrap gap-2">{alert.sourceRefs.map((ref) => {
                 const inspection = report.inspections.find((item) => item.ref.recordId === ref.recordId);
-                if (inspection) return <Button asChild key={ref.recordId} size="sm" variant="outline"><Link href={inspectionHref(inspection)}>{copy.openRecord}</Link></Button>;
+                if (inspection) return canOpenInspections ? <Button asChild key={ref.recordId} size="sm" variant="outline"><Link href={inspectionHref(inspection)}>{copy.openRecord}</Link></Button> : null;
                 const ncr = report.openNcrs.find((item) => item.ref.recordId === ref.recordId);
                 if (!ncr) return null;
                 return <Button asChild key={ref.recordId} size="sm" variant="outline"><Link href={ncrHref(ncr)}>{copy.openRecord}</Link></Button>;
@@ -302,9 +306,9 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
                 <div className="border-t p-3" id={`site-quality-${summary.key}-records`}>
                   {summary.records.length ? <ul className="grid gap-2">
                     {summary.records.map((item) => <li key={item.ref.recordId}>
-                      <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={inspectionHref(item)}>
+                      {canOpenInspections ? <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={inspectionHref(item)}>
                         <bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi> · {copy.openRecord}
-                      </Link>
+                      </Link> : <span className="text-sm"><bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi></span>}
                     </li>)}
                   </ul> : <p className="text-muted-foreground text-sm">{copy.noInspections}</p>}
                 </div>
@@ -325,9 +329,9 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
                 <div className="border-t p-3" id={`site-quality-${summary.key}-records`}>
                   {summary.records.length ? <ul className="grid gap-2">
                     {summary.records.map((item) => <li key={item.ref.recordId}>
-                      <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={inspectionHref(item)}>
+                      {canOpenInspections ? <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={inspectionHref(item)}>
                         <bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi> · {copy.openRecord}
-                      </Link>
+                      </Link> : <span className="text-sm"><bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi></span>}
                     </li>)}
                   </ul> : <p className="text-muted-foreground text-sm">{copy.noInspections}</p>}
                 </div>
@@ -372,7 +376,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={item.slaOutcome === "overdue" ? "destructive" : "outline"}>{statusLabel(item.slaOutcome)}</Badge>
-                <Button asChild size="sm" variant="outline"><Link href={inspectionHref(item)}>{copy.openRecord}</Link></Button>
+                {canOpenInspections ? <Button asChild size="sm" variant="outline"><Link href={inspectionHref(item)}>{copy.openRecord}</Link></Button> : null}
               </div>
             </div>) : <p className="text-muted-foreground text-sm">{copy.noInspections}</p>}
           </CardContent>

@@ -22,6 +22,7 @@ import { ExportCsvButton } from "../design/export-csv-button";
 import {
   ACTIVITY_PHASES,
   type ActivityItem,
+  type ActivityLinkAccess,
   type ActivityQuery,
   type ActivityViewerSide,
   activityActionKey,
@@ -58,10 +59,13 @@ export default async function Page({ params, searchParams }: Props) {
   if (!handle) redirect("/auth/v2/login");
 
   const query = activityQuery(search);
-  const [project, result] = await Promise.all([
+  const [project, result, transmittalsProbe] = await Promise.all([
     permittedProjectDetails(handle, projectId),
     onboardingSessionRequest(handle, "GET", activityApiPath(projectId, query)),
+    // Owner decision 2026-12-09: link transmittal rows only for people who can open transmittals.
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(projectId)}/design/transmittals`),
   ]);
+  const links = { canOpenTransmittals: transmittalsProbe.status === "ok" };
   if (project.status === "unauthenticated" || result.status === "unauthenticated") redirect("/auth/v2/login");
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
   const timeZone = project.status === "ready" ? (project.project.settings.timezone ?? "UTC") : "UTC";
@@ -93,6 +97,7 @@ export default async function Page({ params, searchParams }: Props) {
           items={log.items}
           nextCursor={log.nextCursor}
           query={query}
+          links={links}
         />
       ) : (
         <Card>
@@ -114,6 +119,7 @@ function ActivityList({
   items,
   nextCursor,
   query,
+  links,
 }: {
   locale: DashboardLocale;
   timeZone: string;
@@ -122,6 +128,7 @@ function ActivityList({
   items: ActivityItem[];
   nextCursor: string | null;
   query: ActivityQuery;
+  links: ActivityLinkAccess;
 }) {
   const copy = dashboardMessages[locale].activityLog;
   const intlLocale = locale === "ar" ? "ar-EG" : "en-GB";
@@ -194,6 +201,7 @@ function ActivityList({
                     projectId={projectId}
                     item={item}
                     showSide={viewerSide === "owner"}
+                    links={links}
                   />
                 ))}
               </ol>
@@ -220,12 +228,14 @@ function Row({
   projectId,
   item,
   showSide,
+  links,
 }: {
   locale: DashboardLocale;
   timeZone: string;
   projectId: string;
   item: ActivityItem;
   showSide: boolean;
+  links: ActivityLinkAccess;
 }) {
   const copy = dashboardMessages[locale].activityLog;
   const time = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { timeStyle: "short", timeZone });
@@ -234,7 +244,7 @@ function Row({
     key && key in copy.actions
       ? copy.actions[key as keyof typeof copy.actions]
       : interpolate(copy.actions.fallback, { phase: copy.phases[item.phase] });
-  const href = activityRecordHref(projectId, item);
+  const href = activityRecordHref(projectId, item, links);
 
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">

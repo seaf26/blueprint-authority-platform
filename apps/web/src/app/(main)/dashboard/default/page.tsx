@@ -14,7 +14,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { permittedProjects, projectContracts, projectDesignTenderReadiness, SESSION_COOKIE } from "@/server/auth/bff";
+import { currentAccessGrants, permittedProjects, projectContracts, projectDesignTenderReadiness, SESSION_COOKIE } from "@/server/auth/bff";
+import { listedProjects } from "@/server/auth/listed-projects";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { FreezeChip } from "../_components/freeze-chip";
@@ -98,9 +99,18 @@ export default async function Page({ searchParams }: PageProps) {
     return <ProjectStatus locale={locale} message={copy.unavailable} />;
   }
 
+  // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too and open there.
+  const grants = await currentAccessGrants(handle);
+  const projects = await listedProjects(handle, result.projects, grants.status === "ready" ? grants.grants : null, {
+    complete: !selectedDiscipline && result.nextCursor === null,
+    fallbackLabel: (projectId) => interpolate(dashboardMessages[locale].nav.projectFallbackLabel, { ref: projectId.slice(0, 8) }),
+  });
+
   // Each project's design readiness and contracts, read with the viewer's own permissions; anything they cannot see stays null.
   const rows = await Promise.all(
-    result.projects.map(async (project) => {
+    projects.map(async (project) => {
+      // A role-only project has no project-wide records to read for this person.
+      if (project.reach.kind !== "project") return { project, readiness: null, contracts: null, metrics: null };
       const [readiness, contracts, metricsResult] = await Promise.all([
         projectDesignTenderReadiness(handle, project.id),
         projectContracts(handle, project.id),
@@ -144,8 +154,8 @@ export default async function Page({ searchParams }: PageProps) {
             id: "projects",
             label: copy.statProjects,
             value: result.nextCursor
-              ? interpolate(copy.statProjectsMore, { count: numbers.format(result.projects.length) })
-              : numbers.format(result.projects.length),
+              ? interpolate(copy.statProjectsMore, { count: numbers.format(projects.length) })
+              : numbers.format(projects.length),
             note: copy.statProjectsNote,
           },
           {
@@ -161,7 +171,7 @@ export default async function Page({ searchParams }: PageProps) {
       <PortfolioDesignNumbers
         locale={locale}
         combined={designNumbers}
-        listedProjects={result.projects.length}
+        listedProjects={projects.length}
         morePages={Boolean(result.nextCursor)}
       />
 
@@ -185,7 +195,7 @@ export default async function Page({ searchParams }: PageProps) {
           </nav>
         </CardHeader>
         <CardContent>
-          {result.projects.length === 0 ? (
+          {projects.length === 0 ? (
             <EmptyState description={copy.noProjectsHelp} icon={FolderOpen} title={copy.noProjects} />
           ) : (
             <div className="space-y-3">
@@ -212,7 +222,7 @@ export default async function Page({ searchParams }: PageProps) {
                             <div className="min-w-0 space-y-1">
                               <Link
                                 className="block truncate font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}
+                                href={project.reach.kind === "project" ? `${project.href}${scopeQuery}` : project.href}
                               >
                                 {project.label}
                               </Link>
@@ -252,7 +262,7 @@ export default async function Page({ searchParams }: PageProps) {
                           <td className="py-3 pe-4">{copy.stages[projectStage(readiness, contracts)]}</td>
                           <td className="py-3 text-end">
                             <Button asChild size="sm" variant="outline">
-                              <Link href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}>
+                              <Link href={project.reach.kind === "project" ? `${project.href}${scopeQuery}` : project.href}>
                                 {copy.open}
                               </Link>
                             </Button>

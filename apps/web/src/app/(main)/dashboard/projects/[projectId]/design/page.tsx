@@ -90,7 +90,7 @@ export default async function Page({ params, searchParams }: PageProps) {
       ? `?phase=Design&design_discipline=${encodeURIComponent(query.design_discipline)}`
       : "";
   const disciplineFilter = DESIGN_DISCIPLINES.find((discipline) => discipline === query.discipline) ?? null;
-  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates, comments, metricsResult] = await Promise.all([
+  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates, comments, metricsResult, transmittalsProbe, approvalLogProbe] = await Promise.all([
     projectDesignDrawings(handle, projectId),
     projectDesignTenderReadiness(handle, projectId),
     projectDesignConceptGate(handle, projectId),
@@ -102,7 +102,13 @@ export default async function Page({ params, searchParams }: PageProps) {
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/disciplines/lead-candidates`),
     projectDesignComments(handle, projectId, null, 100),
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/metrics`),
+    // Owner decision 2026-12-09: show register links only to people who can open them.
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/transmittals`),
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/approval-log`),
   ]);
+  const canOpenComments = comments.status === "ready";
+  const canOpenTransmittals = transmittalsProbe.status === "ok";
+  const canOpenApprovalLog = approvalLogProbe.status === "ok";
   // Stitch diagram M6/M7 numbers; a reader who cannot see any discipline simply gets no panel.
   const metrics = metricsResult.status === "ok" ? parseDesignMetrics(metricsResult.data) : null;
   const teamRows = teamRegister.status === "ok" ? ((teamRegister.data as { disciplines?: RegisterRow[] } | null)?.disciplines ?? null) : null;
@@ -133,17 +139,23 @@ export default async function Page({ params, searchParams }: PageProps) {
                 {dashboardMessages[locale].workspace.projectOverview.action}
               </Link>
             </Button>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>{overview.openComments}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/transmittals`}>{overview.openTransmittals}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/approval-log`}>
-                {dashboardMessages[locale].designExports.openApprovalLog}
-              </Link>
-            </Button>
+            {canOpenComments ? (
+              <Button asChild variant="outline">
+                <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>{overview.openComments}</Link>
+              </Button>
+            ) : null}
+            {canOpenTransmittals ? (
+              <Button asChild variant="outline">
+                <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/transmittals`}>{overview.openTransmittals}</Link>
+              </Button>
+            ) : null}
+            {canOpenApprovalLog ? (
+              <Button asChild variant="outline">
+                <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/approval-log`}>
+                  {dashboardMessages[locale].designExports.openApprovalLog}
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild>
               <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>{overview.openReview}</Link>
             </Button>
@@ -231,19 +243,21 @@ export default async function Page({ params, searchParams }: PageProps) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.reviewComments}</CardTitle>
-          <CardDescription>{copy.reviewCommentsDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>
-              {copy.openCommentInbox}
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+      {canOpenComments ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{copy.reviewComments}</CardTitle>
+            <CardDescription>{copy.reviewCommentsDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>
+                {copy.openCommentInbox}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />
       <ConceptApprovalWorkspace projectId={projectId} locale={locale} timeZone={timeZone} result={conceptHistory} copy={copy.conceptApproval} />

@@ -164,11 +164,14 @@ export function activityActionKey(action) {
   return null;
 }
 
-/** Where a row can take the reader. Pages still check access themselves; this only builds the address. */
-export function activityRecordHref(projectId, item) {
+/**
+ * Where a row can take the reader. Pages still check access themselves; this only builds the address.
+ * Owner decision 2026-12-09: a transmittal row gets no link when the reader cannot open transmittals.
+ */
+export function activityRecordHref(projectId, item, links = { canOpenTransmittals: true }) {
   const project = `/dashboard/projects/${encodeURIComponent(projectId)}`;
   if (item.action.startsWith("design.transmittal.") && item.recordId) {
-    return `${project}/design/transmittals/${encodeURIComponent(item.recordId)}`;
+    return links.canOpenTransmittals ? `${project}/design/transmittals/${encodeURIComponent(item.recordId)}` : null;
   }
   if (item.contractId) {
     const contract = `${project}/contracts/${encodeURIComponent(item.contractId)}`;

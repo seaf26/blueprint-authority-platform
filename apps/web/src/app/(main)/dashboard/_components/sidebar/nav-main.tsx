@@ -38,6 +38,7 @@ import type {
   NavMainParentItem,
 } from "@/navigation/sidebar/sidebar-items";
 
+import { PROJECT_FIRST_HINT_ID } from "../header/project-context-switcher";
 import { useWorkContext } from "../work-context";
 import { type NavCounts, useNavCounts } from "./use-nav-counts";
 
@@ -233,7 +234,9 @@ function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen }: NavItem
 function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
   const count = React.useContext(NavCountsContext)[item.id];
   return (
-    <SidebarMenuItem>
+    // Hovering a locked entry highlights the header project picker (owner request 2026-12-09). The mark sits on the
+    // list item because locked links take no pointer events.
+    <SidebarMenuItem data-needs-project={item.disabled ? "" : undefined}>
       <SidebarMenuButton asChild aria-disabled={item.disabled} tooltip={item.title} isActive={isActive}>
         <Link
           prefetch={false}
@@ -241,6 +244,7 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
           target={item.newTab ? "_blank" : undefined}
           rel={item.newTab ? "noreferrer" : undefined}
           aria-current={isActive ? "page" : undefined}
+          aria-describedby={item.disabled ? PROJECT_FIRST_HINT_ID : undefined}
           className="relative"
         >
           {isActive ? (
