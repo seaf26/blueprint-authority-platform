@@ -38,7 +38,7 @@ phone keeps them and sends them by itself when signal returns.
 | 2 | Inspection request form saves to the outbox when offline (photos and voice notes included); "Waiting to send" list on the Site page | Built 9 Dec 2026 |
 | 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | Built 9 Dec 2026 |
 | 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | Built 9 Dec 2026 |
-| 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | To do |
+| 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | Built 9 Dec 2026 |
 | 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | To do |
 
 ## Phase 2 notes
@@ -77,6 +77,19 @@ phone keeps them and sends them by itself when signal returns.
   list. Once kept, every visit with signal brings the phone copy in line: new revisions downloaded, superseded ones
   deleted, so nobody works from an old revision. They open from "Drawings on this phone" on the Site page. Kept in
   the same offline database, so sign-out and the 7-day rule remove them too.
+
+## Phase 5 notes
+
+- New table `site_saved_on_site_times` and contract file `contracts/openapi/site-saved-on-site.yaml`
+  (`POST /contracts/{id}/site/saved-on-site/{recordType}/{recordId}`, `GET /contracts/{id}/site/saved-on-site`).
+  Record types: inspection-request, daily-report, ncr, ncr-response. Pinned `site.yaml` untouched.
+- Every outbox item now ends with a step that sends the time the work was saved on the phone. Only the sender may
+  set it, once, after the record arrived; it must lie between 8 days before arrival and 10 minutes after (a phone
+  clock running fast). A refusal of this step (404, 409, 422) counts as done, so sent work never becomes a draft.
+- Readers: anyone in a company that is a party to the contract (owner, awarded contractor, consultant with a current
+  Execution appointment). The server's arrival time stays the official time and is shown beside it.
+- Shown on: "my inspection requests", the inspection detail page (consultant review), the NCR list. Daily report
+  history and NCR responses are recorded but not yet displayed.
 
 ## Not offline
 

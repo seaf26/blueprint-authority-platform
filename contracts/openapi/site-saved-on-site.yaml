@@ -1,0 +1,102 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Site "saved on site at" contract
+  version: 0.1.0-site-saved-on-site
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 347 phase 5 (owner decision 2026-12-09). Site work saved on a phone without signal is sent later from the phone's
+    outbox. The server's arrival time on the record stays the official time; this contract keeps, beside it, the time the
+    work was saved on the phone, shown as "saved on site at". Only the person who sent the record sets it, once, right
+    after the record arrived, to a time no later than arrival plus 10 minutes (a phone clock running fast) and no earlier
+    than 8 days before arrival (a phone wipes unsent work after 7 days). Anyone in a company that is a party to the
+    contract (owner, awarded contractor, consultant with a current Execution appointment) may read it. The pinned Site
+    phase contract is not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/site/saved-on-site/{recordType}/{recordId}:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: recordType, in: path, required: true, schema: { $ref: '#/components/schemas/RecordType' } }
+      - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: recordSiteSavedOnSite
+      summary: Keep when this sent record was saved on the sender's phone. Repeating the same time is a replay.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [savedOnSiteAt]
+              properties:
+                savedOnSiteAt: { type: string, format: date-time, description: UTC, ending in Z. }
+      responses:
+        '201': { description: Kept., content: { application/json: { schema: { $ref: '#/components/schemas/SavedOnSiteEnvelope' } } } }
+        '200': { description: Replay of the same time., content: { application/json: { schema: { $ref: '#/components/schemas/SavedOnSiteEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { description: 'SITE_RECORD_NOT_FOUND: unknown, not yet sent, another contract, or not the sender.', $ref: '#/components/responses/Error' }
+        '409': { description: SAVED_ON_SITE_ALREADY_RECORDED with a different time., $ref: '#/components/responses/Error' }
+        '422': { description: VALIDATION_FAILED or SAVED_ON_SITE_OUT_OF_RANGE., $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/saved-on-site:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: recordType, in: query, required: true, schema: { $ref: '#/components/schemas/RecordType' } }
+      - { name: ids, in: query, required: true, description: Comma-separated record ids, at most 100., schema: { type: string } }
+    get:
+      operationId: listSiteSavedOnSite
+      summary: The kept times among the given records of this contract; records without one are left out.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Kept times, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/SavedOnSite' } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    RecordType: { type: string, enum: [inspection-request, daily-report, ncr, ncr-response] }
+    SavedOnSite:
+      type: object
+      additionalProperties: false
+      required: [recordId, savedOnSiteAt, arrivedAt]
+      properties:
+        recordId: { type: string, format: uuid }
+        savedOnSiteAt: { type: string, format: date-time }
+        arrivedAt: { type: string, format: date-time, description: The server's official arrival time. }
+    SavedOnSiteEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [savedOnSiteAt, arrivedAt]
+          properties:
+            savedOnSiteAt: { type: string, format: date-time }
+            arrivedAt: { type: string, format: date-time }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }

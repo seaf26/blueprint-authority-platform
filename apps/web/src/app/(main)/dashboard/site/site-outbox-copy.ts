@@ -1,3 +1,6 @@
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+
 /** Wording for offline saving on the Site page (spec 347), English and Arabic. */
 export const siteOutboxCopy = {
   en: {
@@ -5,6 +8,7 @@ export const siteOutboxCopy = {
     couldNotKeep: "No signal, and this phone could not keep the request. Try again when you have signal.",
     optionsFromPhone: "No signal: these choices are the copy kept on this phone at {when}.",
     listFromPhone: "No signal: showing the copy kept on this phone at {when}. It may be out of date.",
+    savedOnSiteRecord: "Saved on site at {saved} with no signal; arrived {arrived} (the official time).",
     drawings: {
       title: "Drawings on this phone",
       description:
@@ -54,6 +58,7 @@ export const siteOutboxCopy = {
     couldNotKeep: "لا توجد إشارة، وتعذّر حفظ الطلب على هذا الهاتف. حاول مرة أخرى عند توفر الإشارة.",
     optionsFromPhone: "لا توجد إشارة: هذه الخيارات من النسخة المحفوظة على الهاتف بتاريخ {when}.",
     listFromPhone: "لا توجد إشارة: تُعرض النسخة المحفوظة على الهاتف بتاريخ {when}، وقد لا تكون محدّثة.",
+    savedOnSiteRecord: "حُفظ في الموقع {saved} دون إشارة؛ ووصل {arrived} (الوقت الرسمي).",
     drawings: {
       title: "الرسومات على هذا الهاتف",
       description: "رسومات الموقع الحالية محفوظة على هذا الهاتف لتُفتح دون إشارة. تُحذف الإصدارات الأقدم تلقائياً.",
@@ -97,3 +102,12 @@ export const siteOutboxCopy = {
     wipeWarning: "لم يتصل هذا الهاتف بالخادم منذ مدة. تُحذف الأعمال غير المرسلة بعد {days} يوم.",
   },
 } as const;
+
+export type SavedOnSite = { savedOnSiteAt: string; arrivedAt: string };
+
+/** Spec 347 phase 5: "saved on site at" beside the server's official arrival time. Usable on server and client pages. */
+export function savedOnSiteText(time: SavedOnSite, locale: DashboardLocale, timeZone: string) {
+  return siteOutboxCopy[locale].savedOnSiteRecord
+    .replace("{saved}", formatProjectDateTime(time.savedOnSiteAt, locale, timeZone))
+    .replace("{arrived}", formatProjectDateTime(time.arrivedAt, locale, timeZone));
+}

@@ -1,6 +1,13 @@
-import type { OutboxItem } from "@/lib/offline/outbox.mjs";
+import type { OutboxItem, OutboxStepInput } from "@/lib/offline/outbox.mjs";
 
 type Base = { contractId: string; label: string; now: Date };
+
+export function savedOnSiteStep(
+  contractId: string,
+  recordType: "inspection-request" | "daily-report" | "ncr" | "ncr-response",
+  recordId: string,
+  now: Date,
+): OutboxStepInput;
 
 export function ncrRaiseOutboxItem(
   input: Base & {

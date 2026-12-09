@@ -38,6 +38,7 @@ test("an offline inspection request repeats the online sends: photo, unsaved voi
       ["/api/contracts/c-1/site-inspections/i-1/evidence", "up-1"],
       ["/api/contracts/c-1/site-voice-notes/inspection-request/i-1", "note-new"],
       ["/api/contracts/c-1/site-inspections/submit", null],
+      ["/api/contracts/c-1/site-saved-on-site/inspection-request/i-1", null],
     ],
   );
 
@@ -48,6 +49,7 @@ test("an offline inspection request repeats the online sends: photo, unsaved voi
     json(201, { fileVersionId: "fv-photo" }),
     json(201, { fileVersionId: "fv-voice" }),
     json(201, { inspectionNumber: 7 }),
+    json(201, { savedOnSiteAt: "x" }),
   ];
   const fetch = async (url, init) => {
     calls.push({ url, init });
@@ -63,7 +65,7 @@ test("an offline inspection request repeats the online sends: photo, unsaved voi
 
 test("a photo that already uploaded online is not sent again; no photo and no file id is refused at once", () => {
   const item = inspectionOutboxItem({ ...base, photo: null, fileVersionId: "fv-done", voiceNotes: [] });
-  assert.equal(item.steps.length, 1);
+  assert.equal(item.steps.length, 2, "the request, then its saved-on-site time");
   assert.deepEqual(item.steps[0].json.evidenceFileVersionIds, ["fv-done"]);
   assert.throws(() => inspectionOutboxItem({ ...base, photo: null, fileVersionId: null, voiceNotes: [] }));
 });

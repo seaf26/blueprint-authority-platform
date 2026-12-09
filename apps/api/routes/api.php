@@ -243,6 +243,7 @@ use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SiteFieldDrawingNotesController;
 use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
+use App\Modules\Site\Http\Controllers\SiteSavedOnSiteController;
 use App\Modules\Site\Http\Controllers\SiteVoiceNoteController;
 use App\Modules\Site\Http\Controllers\StreamSiteNotificationsController;
 use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
@@ -857,6 +858,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/site/inspection-assistant/drafts', [SiteInspectionAssistantController::class, 'draft'])
             ->whereUuid('contractId')
             ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.inspections.assistant.draft');
+        Route::get('contracts/{contractId}/site/saved-on-site', [SiteSavedOnSiteController::class, 'index'])
+            ->whereUuid('contractId')
+            ->middleware('throttle:120,1')->name('site.saved-on-site.index');
+        Route::post('contracts/{contractId}/site/saved-on-site/{recordType}/{recordId}', [SiteSavedOnSiteController::class, 'store'])
+            ->whereUuid('contractId')->whereIn('recordType', ['inspection-request', 'daily-report', 'ncr', 'ncr-response'])->whereUuid('recordId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:60,1'])->name('site.saved-on-site.store');
         Route::get('contracts/{contractId}/site/voice-notes/{recordType}/{recordId}', [SiteVoiceNoteController::class, 'index'])
             ->whereUuid('contractId')->whereIn('recordType', ['inspection-request', 'daily-report'])->whereUuid('recordId')
             ->name('site.voice-notes.index');

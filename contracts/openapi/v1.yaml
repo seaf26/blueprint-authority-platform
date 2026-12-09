@@ -882,6 +882,10 @@ paths:
     $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}'
   /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}:
     $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/site/saved-on-site:
+    $ref: './site-saved-on-site.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1saved-on-site'
+  /api/v1/contracts/{contractId}/site/saved-on-site/{recordType}/{recordId}:
+    $ref: './site-saved-on-site.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1saved-on-site~1{recordType}~1{recordId}'
   /api/v1/contracts/{contractId}/site/rfi-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-options'
   /api/v1/contracts/{contractId}/site/rfi-routing-options:

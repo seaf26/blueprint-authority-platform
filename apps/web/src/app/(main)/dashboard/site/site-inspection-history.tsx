@@ -11,6 +11,7 @@ import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { keepSiteList, readSiteList } from "@/lib/offline/client";
 
 import { siteOutboxCopy } from "./site-outbox-copy";
+import { SavedOnSiteLine, useSavedOnSite } from "./site-saved-on-site";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function localizedState(state: string, locale: DashboardLocale) {
@@ -42,6 +43,11 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<Inspection[]>([]);
   const [keptAt, setKeptAt] = useState<string | null>(null);
+  const savedOnSite = useSavedOnSite(
+    contractId ?? "",
+    "inspection-request",
+    items.map((item) => item.ref.recordId),
+  );
   const load = useCallback(async () => {
     if (!contractId || !UUID.test(contractId)) {
       setState("hidden");
@@ -92,6 +98,7 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
           ? items.map((item) => (
               <article className="rounded-md border p-3" key={item.ref.recordId}>
                 <p className="font-medium"><bdi dir="auto">{item.activity}</bdi></p>
+                <SavedOnSiteLine time={savedOnSite.get(item.ref.recordId)} locale={locale} timeZone={timeZone} />
                 {item.inspectionNumber !== null ? (
                   <p className="text-muted-foreground text-sm">
                     {copy.inspectionNumber} <bdi dir="ltr">{new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.inspectionNumber)}</bdi>

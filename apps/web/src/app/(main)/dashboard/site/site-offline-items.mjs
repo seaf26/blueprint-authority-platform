@@ -7,6 +7,19 @@ import { createItem } from "../../../../lib/offline/outbox.mjs";
 
 const contractPath = (contractId) => `/api/contracts/${encodeURIComponent(contractId)}`;
 
+/**
+ * Spec 347 phase 5: the last step of every kept item tells the server when the work was saved on the phone. The
+ * record has already arrived by then, so a refusal here (phone clock far off, time already kept) must not turn the
+ * item into a draft: those answers count as done.
+ */
+export function savedOnSiteStep(contractId, recordType, recordId, now) {
+  return {
+    url: `${contractPath(contractId)}/site-saved-on-site/${recordType}/${encodeURIComponent(recordId)}`,
+    json: { savedOnSiteAt: now.toISOString() },
+    acceptStatuses: [404, 409, 422],
+  };
+}
+
 /** The NCR evidence upload, exactly as the form sends it (the command id travels as a form field). */
 function ncrEvidenceStep({ contractId, ncrId, kind, recordId, file, commandId, discipline }) {
   return {
@@ -64,6 +77,7 @@ export function ncrRaiseOutboxItem({ contractId, ncrId, uploadKey, file, fileVer
     url: `${contractPath(contractId)}/site-ncrs/raise`,
     json: { ...command, evidenceFileVersionIds: [fileId] },
   });
+  steps.push(savedOnSiteStep(contractId, "ncr", ncrId, now));
   return createItem({ id: ncrId, kind: "ncr-raise", contractId, label, steps, now });
 }
 
@@ -86,6 +100,7 @@ export function ncrResponseOutboxItem({ contractId, ncrId, ids, file, command, l
     url: `${contractPath(contractId)}/site-ncrs/${encodeURIComponent(ncrId)}/respond`,
     json: { ...command, commandId: ids.commandId, responseId: ids.responseId, evidenceFileVersionIds: [fileId] },
   });
+  steps.push(savedOnSiteStep(contractId, "ncr-response", ids.responseId, now));
   return createItem({ id: ids.responseId, kind: "ncr-response", contractId, label, steps, now });
 }
 
@@ -126,5 +141,6 @@ export function dailyReportOutboxItem({
     });
   }
   steps.push({ url: `${base}/daily-reports/submit`, json: { ...command, photoFileVersionIds: photos } });
+  steps.push(savedOnSiteStep(contractId, "daily-report", reportId, now));
   return createItem({ id: reportId, kind: "daily-report", contractId, label, steps, now });
 }

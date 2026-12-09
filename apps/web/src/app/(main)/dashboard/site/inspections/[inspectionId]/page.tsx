@@ -36,6 +36,9 @@ import { SiteGradeDNcrResponseForm } from "./site-grade-d-ncr-response-form";
 import { SiteGradeDNcrReviewForm } from "./site-grade-d-ncr-review-form";
 import { SiteGradeDisputeActions } from "./site-grade-dispute-actions";
 import { SiteGradeDisputeForm } from "./site-grade-dispute-form";
+import { listSavedOnSite } from "@/server/auth/site-saved-on-site";
+
+import { savedOnSiteText } from "../../site-outbox-copy";
 import { SiteInspectionGradeForm } from "./site-inspection-grade-form";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,11 +102,13 @@ export default async function Page({
     return <Status detail={copy.invalidScopeDetail} locale={locale} title={copy.invalidScopeTitle} />;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const [projectResult, result, disputeContext, disputeHistory] = await Promise.all([
+  const [projectResult, result, disputeContext, disputeHistory, savedOnSite] = await Promise.all([
     permittedProjectDetails(handle, projectId),
     siteInspection(handle, { inspectionId, contractId, projectId }),
     siteGradeDisputeContext(handle, { inspectionId, contractId, projectId }),
     siteGradeDisputeReceipts(handle, { inspectionId, contractId, projectId }),
+    // Spec 347 phase 5: when a request sent from a phone's outbox was saved on site.
+    listSavedOnSite(handle, contractId, "inspection-request", [inspectionId]).catch(() => null),
   ]);
   if (projectResult.status === "ready") locale = projectResult.project.settings.uiLocale ?? locale;
   const timeZone = projectResult.status === "ready" ? projectResult.project.settings.timezone ?? "UTC" : "UTC";
@@ -166,6 +171,9 @@ export default async function Page({
                 {new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.inspectionNumber)}
               </bdi>
             </p>
+          ) : null}
+          {savedOnSite?.status === "ready" && savedOnSite.items[0] ? (
+            <p>{savedOnSiteText(savedOnSite.items[0], locale, timeZone)}</p>
           ) : null}
           <p>
             {copy.originalDue}:{" "}

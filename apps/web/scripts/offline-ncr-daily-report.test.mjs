@@ -37,7 +37,7 @@ test("an offline NCR repeats the online sends: evidence with its command id as a
     now: T0,
   });
   assert.equal(item.kind, "ncr-raise");
-  const { result, calls } = await send(item, [json(201, { fileVersionId: "fv-1" }), json(201, {})]);
+  const { result, calls } = await send(item, [json(201, { fileVersionId: "fv-1" }), json(201, {}), json(201, {})]);
   assert.equal(result.sent.length, 1);
   assert.equal(calls[0].url, "/api/contracts/c-1/site-ncrs/evidence");
   assert.equal(calls[0].init.body.get("commandId"), "up-1");
@@ -98,12 +98,14 @@ test("an offline daily report sends photo, voice note, sheet, then the report; a
       ["POST", "/api/contracts/c-1/site-voice-notes/daily-report/d-1"],
       ["PUT", "/api/contracts/c-1/daily-reports/d-1/sheet"],
       ["POST", "/api/contracts/c-1/daily-reports/submit"],
+      ["POST", "/api/contracts/c-1/site-saved-on-site/daily-report/d-1"],
     ],
   );
   const { result, calls } = await send(item, [
     json(201, { fileVersionId: "fv-p" }),
     json(201, { fileVersionId: "fv-v" }),
     json(409, { code: "STALE" }),
+    json(201, {}),
     json(201, {}),
   ]);
   assert.equal(result.sent.length, 1, "409 on the first sheet save is this phone's own earlier save");
@@ -125,7 +127,7 @@ test("a later sheet save that conflicts is not swallowed", () => {
     now: T0,
   });
   assert.deepEqual(item.steps[0].acceptStatuses, []);
-  assert.equal(item.steps.length, 2);
+  assert.equal(item.steps.length, 3);
 });
 
 test("the NCR response keeps one set of ids per NCR version, and all three forms save to the phone offline", async () => {
@@ -144,4 +146,22 @@ test("the NCR response keeps one set of ids per NCR version, and all three forms
   for (const kind of ["ncr-raise", "ncr-response", "daily-report"]) {
     assert.equal(copy.match(new RegExp(`"${kind}": `, "g"))?.length, 2, `${kind} named in English and Arabic`);
   }
+});
+
+test("the saved-on-site time goes last and a refusal of it never turns sent work into a draft", async () => {
+  const item = ncrRaiseOutboxItem({
+    contractId: "c-1",
+    ncrId: "n-9",
+    uploadKey: "up-9",
+    file: null,
+    fileVersionId: "fv-9",
+    command: { ncrId: "n-9", commandId: "cmd-9", discipline: "Structural" },
+    label: "",
+    now: T0,
+  });
+  const last = item.steps.at(-1);
+  assert.equal(last.url, "/api/contracts/c-1/site-saved-on-site/ncr/n-9");
+  assert.deepEqual(last.json, { savedOnSiteAt: "2026-12-09T08:00:00.000Z" });
+  const { result } = await send(item, [json(201, {}), json(422, { status: "invalid" })]);
+  assert.equal(result.sent.length, 1, "a phone clock far off must not undo the NCR that already arrived");
 });

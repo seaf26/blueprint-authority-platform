@@ -1,4 +1,5 @@
 import { createItem } from "../../../../lib/offline/outbox.mjs";
+import { savedOnSiteStep } from "./site-offline-items.mjs";
 
 /**
  * Spec 347 phase 2: an inspection request saved on the phone with no signal, as outbox steps that repeat exactly what
@@ -47,6 +48,7 @@ export function inspectionOutboxItem({
       });
     });
   steps.push({ url: commandUrl, json: { ...command, evidenceFileVersionIds: [evidence] } });
+  steps.push(savedOnSiteStep(contractId, "inspection-request", inspectionId, now));
   return createItem({ id: inspectionId, kind: "inspection-request", contractId, label, steps, now });
 }
 

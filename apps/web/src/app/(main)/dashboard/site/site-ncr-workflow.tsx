@@ -23,6 +23,7 @@ import { SiteEvidencePreview } from "./site-evidence-preview";
 import { isOfflineError } from "./site-inspection-offline.mjs";
 import { ncrRaiseOutboxItem, ncrResponseOutboxItem } from "./site-offline-items.mjs";
 import { siteOutboxCopy } from "./site-outbox-copy";
+import { SavedOnSiteLine, useSavedOnSite } from "./site-saved-on-site";
 
 type Ncr = {
   ref: { recordId: string; businessVersion: number };
@@ -122,6 +123,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   );
   const outboxCopy = siteOutboxCopy[locale];
   const [ncrsKeptAt, setNcrsKeptAt] = useState<string | null>(null);
+  const ncrSavedOnSite = useSavedOnSite(
+    contractId,
+    "ncr",
+    items.map((item) => item.ref.recordId),
+  );
 
   function markNcrDraft(key: string) {
     navigation.markDirty(key);
@@ -554,6 +560,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
               {item.severity} · {copy.history.states[item.state]} · {item.location}
             </summary>
             <div className="mt-3 flex flex-col gap-2 text-sm">
+              <SavedOnSiteLine time={ncrSavedOnSite.get(item.ref.recordId)} locale={locale} timeZone={timeZone} />
               <p dir="auto">{item.description}</p>
               <p>
                 {copy.history.requiredAction.replace("{action}", "")}
