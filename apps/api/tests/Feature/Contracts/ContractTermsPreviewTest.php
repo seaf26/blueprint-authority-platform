@@ -175,8 +175,22 @@ final class ContractTermsPreviewTest extends TestCase
 
     public function test_checksum_mismatch_returns_retryable_unavailable_without_delivery_audit(): void
     {
-        DB::table('controlled_file_versions')->where('file_version_id', self::TERMS)
-            ->update(['checksum_sha256' => hash('sha256', 'wrong synthetic terms')]);
+        // File version rows are database-immutable, so simulate a damaged stored file
+        // the way the real store reports it: opening fails the checksum check.
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('Not used.');
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return false;
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
         Passport::actingAs($this->user);
 
         $this->get('/api/v1/contracts/'.self::CONTRACT.'/terms/content')

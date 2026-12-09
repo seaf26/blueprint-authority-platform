@@ -153,11 +153,7 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         $shopFileVersionId = '59000000-0000-0000-0000-000000000009';
         $bytes = "%PDF-1.7\nSynthetic approved shop drawing\n";
         Storage::disk('local')->put('controlled-evidence/originals/m02-design-object-v4', $bytes);
-        $this->seedCurrentDesignSource($designDrawingId, $revisionId, $designFileVersionId, 4);
-        DB::table('controlled_file_versions')->where('file_version_id', $designFileVersionId)->update([
-            'object_version_id' => 'm02-design-object-v4',
-            'checksum_sha256' => hash('sha256', $bytes),
-        ]);
+        $this->seedCurrentDesignSource($designDrawingId, $revisionId, $designFileVersionId, 4, hash('sha256', $bytes));
         $this->insertDrawing([
             'id' => $drawingId,
             'series_id' => '56000000-0000-0000-0000-000000000009',
@@ -352,10 +348,11 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         $this->getJson('/api/v1/contracts/'.$otherContractId.'/field-documents/'.$drawingId.'/content')->assertNotFound();
         self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
 
-        DB::table('controlled_file_versions')->where('file_version_id', $shopFileVersionId)->update(['owning_business_version' => 1]);
+        // File version rows are database-immutable: move the drawing's version so it no longer matches the file's.
+        DB::table('site_contractor_drawings')->where('id', $drawingId)->update(['business_version' => 1]);
         $this->getJson($path)->assertNotFound();
         self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
-        DB::table('controlled_file_versions')->where('file_version_id', $shopFileVersionId)->update(['owning_business_version' => 2]);
+        DB::table('site_contractor_drawings')->where('id', $drawingId)->update(['business_version' => 2]);
         DB::table('design_drawing_revisions')->where('id', $revisionId)->update(['status' => 'rejected']);
         $this->getJson($path)->assertNotFound();
         self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
@@ -970,7 +967,7 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         $this->app->instance(PrivateEvidenceObjectStore::class, $originalObjectStore);
     }
 
-    private function seedCurrentDesignSource(string $drawingId, string $revisionId, string $fileVersionId, int $businessVersion): void
+    private function seedCurrentDesignSource(string $drawingId, string $revisionId, string $fileVersionId, int $businessVersion, ?string $checksum = null): void
     {
         DB::table('design_drawings')->insert([
             'id' => $drawingId,
@@ -1023,7 +1020,7 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             'uploader_company_id' => self::CONSULTANT_COMPANY,
             'server_recorded_at' => now(),
             'object_version_id' => 'm02-design-object-v4',
-            'checksum_sha256' => str_repeat('a', 64),
+            'checksum_sha256' => $checksum ?? str_repeat('a', 64),
             'project_id' => self::PROJECT,
             'scope_company_id' => self::CONSULTANT_COMPANY,
             'scope_contract_id' => null,
