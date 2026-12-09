@@ -1,0 +1,184 @@
+/**
+ * Spec 348: turns saved markup shapes (page coordinates 0..1) into SVG drawing instructions for a sheet shown at
+ * `width` x `height` CSS pixels. Pure, so it is tested without a browser.
+ */
+
+export const COLORS = { red: "#d92d20", blue: "#1570ef", green: "#079455", orange: "#dc6803", black: "#101828" };
+
+const round = (value) => Math.round(value * 10) / 10;
+
+/** Page point (0..1) to sheet pixels. */
+export function toPixels([x, y], width, height) {
+  return [round(x * width), round(y * height)];
+}
+
+/** Sheet pixels to page point (0..1), clamped to the sheet. */
+export function toPage([px, py], width, height) {
+  const clamp = (value) => Math.min(1, Math.max(0, value));
+  return [Math.round(clamp(px / width) * 1e5) / 1e5, Math.round(clamp(py / height) * 1e5) / 1e5];
+}
+
+/** A revision cloud: scallops along each side of the rectangle. */
+export function cloudPath([x1, y1], [x2, y2], scallop = 14) {
+  const left = Math.min(x1, x2);
+  const right = Math.max(x1, x2);
+  const top = Math.min(y1, y2);
+  const bottom = Math.max(y1, y2);
+  const corners = [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ];
+  let path = `M${round(left)} ${round(top)}`;
+  for (let side = 0; side < 4; side += 1) {
+    const [ax, ay] = corners[side];
+    const [bx, by] = corners[(side + 1) % 4];
+    const length = Math.hypot(bx - ax, by - ay);
+    const count = Math.max(1, Math.round(length / scallop));
+    for (let index = 1; index <= count; index += 1) {
+      const x = ax + ((bx - ax) * index) / count;
+      const y = ay + ((by - ay) * index) / count;
+      const radius = round(length / count / 2);
+      path += ` A${radius} ${radius} 0 0 1 ${round(x)} ${round(y)}`;
+    }
+  }
+  return `${path} Z`;
+}
+
+/** The two short strokes of an arrow head at `to`. */
+export function arrowHead([fx, fy], [tx, ty], size = 12) {
+  const angle = Math.atan2(ty - fy, tx - fx);
+  const wing = (offset) => [round(tx - size * Math.cos(angle + offset)), round(ty - size * Math.sin(angle + offset))];
+  const [ax, ay] = wing(Math.PI / 7);
+  const [bx, by] = wing(-Math.PI / 7);
+  return `M${ax} ${ay} L${round(tx)} ${round(ty)} L${bx} ${by}`;
+}
+
+/**
+ * One saved shape as a list of SVG elements: `{ tag, attributes, text? }`. Stroke widths scale with the sheet so a
+ * mark looks the same at any zoom relative to the drawing.
+ */
+export function shapeElements(shape, width, height) {
+  const color = COLORS[shape.color ?? "red"] ?? COLORS.red;
+  const scale = width / 1000;
+  const stroke = { stroke: color, "stroke-width": round((shape.width ?? 2) * Math.max(scale, 0.5)), fill: "none" };
+  const points = shape.points.map((point) => toPixels(point, width, height));
+  const [first, second] = points;
+  switch (shape.type) {
+    case "pen":
+      return [
+        {
+          tag: "polyline",
+          attributes: {
+            ...stroke,
+            points: points.map(([x, y]) => `${x},${y}`).join(" "),
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          },
+        },
+      ];
+    case "line":
+    case "measure":
+      return [
+        { tag: "line", attributes: { ...stroke, x1: first[0], y1: first[1], x2: second[0], y2: second[1] } },
+        ...(shape.text
+          ? [
+              label(
+                shape.text,
+                (first[0] + second[0]) / 2,
+                (first[1] + second[1]) / 2 - 6 * Math.max(scale, 0.6),
+                color,
+                scale,
+              ),
+            ]
+          : []),
+      ];
+    case "arrow":
+      return [
+        { tag: "line", attributes: { ...stroke, x1: first[0], y1: first[1], x2: second[0], y2: second[1] } },
+        { tag: "path", attributes: { ...stroke, d: arrowHead(first, second, 12 * Math.max(scale, 0.6)) } },
+      ];
+    case "rect":
+      return [
+        {
+          tag: "rect",
+          attributes: {
+            ...stroke,
+            x: Math.min(first[0], second[0]),
+            y: Math.min(first[1], second[1]),
+            width: round(Math.abs(second[0] - first[0])),
+            height: round(Math.abs(second[1] - first[1])),
+          },
+        },
+      ];
+    case "cloud":
+      return [{ tag: "path", attributes: { ...stroke, d: cloudPath(first, second, 14 * Math.max(scale, 0.6)) } }];
+    case "text":
+      return [label(shape.text ?? "", first[0], first[1], color, scale)];
+    case "pin": {
+      const radius = round(11 * Math.max(scale, 0.7));
+      return [
+        {
+          tag: "circle",
+          attributes: { cx: first[0], cy: first[1], r: radius, fill: color, stroke: "#ffffff", "stroke-width": 2 },
+        },
+        {
+          tag: "text",
+          attributes: {
+            x: first[0],
+            y: first[1],
+            fill: "#ffffff",
+            "font-size": round(radius * 1.1),
+            "font-weight": 700,
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+          },
+          text: String(shape.number ?? ""),
+        },
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
+function label(text, x, y, color, scale) {
+  return {
+    tag: "text",
+    attributes: {
+      x: round(x),
+      y: round(y),
+      fill: color,
+      "font-size": round(14 * Math.max(scale, 0.7)),
+      "font-weight": 600,
+      "paint-order": "stroke",
+      stroke: "#ffffff",
+      "stroke-width": 3,
+    },
+    text,
+  };
+}
+
+/**
+ * The markups to show on one page: the current file version only, never a shared markup already replaced by a newer
+ * shared one, shared ones first (oldest first) then the caller's own company's drafts.
+ */
+export function visibleMarkups(markups, fileVersionId, page) {
+  return markups
+    .filter((markup) => markup.fileVersionId === fileVersionId && markup.page === page && !markup.replacedByMarkupId)
+    .sort((a, b) => (a.state === b.state ? a.createdAt.localeCompare(b.createdAt) : a.state === "shared" ? -1 : 1));
+}
+
+/** Zoom kept between a whole sheet and 8x. */
+export function clampZoom(zoom) {
+  return Math.min(8, Math.max(1, Math.round(zoom * 100) / 100));
+}
+
+/** Canvas pixel ratio that keeps a rendered page under ~16 million pixels, so phones do not run out of memory. */
+export function safePixelRatio(cssWidth, cssHeight, devicePixelRatio) {
+  const limit = 16_000_000;
+  const wanted = Math.max(1, devicePixelRatio || 1);
+  const pixels = cssWidth * cssHeight * wanted * wanted;
+  return pixels <= limit ? wanted : Math.max(0.5, Math.sqrt(limit / (cssWidth * cssHeight)));
+}

@@ -22,6 +22,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { SiteNotesPanel } from "../../../../../_components/site-notes-panel";
 import { WorkspaceHeader } from "../../../../../_components/workspace-header";
+import { OpenFieldDrawingButton } from "../../../../../site/drawing-markup/field-drawing-viewer";
 import { KeepFieldDrawingsButton } from "../../../../../site/site-drawings-on-phone";
 import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
 import { SiteHandoverPanel } from "./site-handover-panel";
@@ -172,6 +173,13 @@ export default async function Page({ params }: Props) {
                         <bdi dir="ltr">{document.fileVersionId.slice(0, 8)}</bdi>
                         {interpolate(revisionSuffix, { version: designVersion })}
                       </p>
+                      <OpenFieldDrawingButton
+                        locale={locale}
+                        contractId={contractId}
+                        shopDrawingId={document.shopDrawingId}
+                        fileVersionId={document.fileVersionId}
+                        label={`${document.discipline} · v${document.shopDrawingBusinessVersion}`}
+                      />
                       <SiteEvidencePreview
                         closeLabel={previewCopy.closePreview}
                         downloadLabel={previewCopy.openOrDownloadFile}
@@ -186,9 +194,6 @@ export default async function Page({ params }: Props) {
                     <div className="mt-2">
                       <SiteNotesPanel
                         baseUrl={`/api/contracts/${encodeURIComponent(contractId)}/field-documents/${encodeURIComponent(document.shopDrawingId)}/site-notes`}
-                        withdrawUrl={(noteId) =>
-                          `/api/contracts/${encodeURIComponent(contractId)}/field-documents/${encodeURIComponent(document.shopDrawingId)}/site-notes/${encodeURIComponent(noteId)}/withdraw`
-                        }
                         dirtyKey={`field-drawing-site-note-${document.shopDrawingId}`}
                         copy={dashboardMessages[locale].workspace.design.revisionHistory.siteNotes}
                       />

@@ -92,15 +92,14 @@ function categoryLabel(copy: SiteNotesCopy, category: DesignSiteNoteCategory): s
 
 export function SiteNotesPanel({
   baseUrl,
-  withdrawUrl,
   dirtyKey,
   copy,
   pinControls,
   onNotesChange,
   defaultOpen = false,
 }: {
+  /** Notes list address; a note is withdrawn at `{baseUrl}/{noteId}/withdraw`. Plain strings only, so server pages can pass it. */
   baseUrl: string;
-  withdrawUrl: (noteId: string) => string;
   dirtyKey: string;
   copy: SiteNotesCopy;
   pinControls?: NotePinControls;
@@ -234,7 +233,7 @@ export function SiteNotesPanel({
     setWithdrawBusy(true);
     setMessage(null);
     try {
-      const response = await fetch(withdrawUrl(noteId), {
+      const response = await fetch(`${baseUrl}/${encodeURIComponent(noteId)}/withdraw`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },

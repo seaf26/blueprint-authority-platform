@@ -87,7 +87,6 @@ export function DesignRevisionSiteTools({
       ) : null}
       <SiteNotesPanel
         baseUrl={base}
-        withdrawUrl={(noteId) => `${base}/${encodeURIComponent(noteId)}/withdraw`}
         dirtyKey={`design-site-note-${revisionId}`}
         copy={notesCopy}
         pinControls={pinControls}

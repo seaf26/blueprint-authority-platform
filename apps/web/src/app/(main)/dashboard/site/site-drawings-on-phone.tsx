@@ -17,6 +17,7 @@ import {
   syncKeptDrawings,
 } from "@/lib/offline/client";
 
+import { OpenFieldDrawingButton } from "./drawing-markup/field-drawing-viewer";
 import { siteOutboxCopy } from "./site-outbox-copy";
 
 type CurrentDrawing = { shopDrawingId: string; fileVersionId: string; label: string };
@@ -131,9 +132,18 @@ export function SiteDrawingsOnPhone({ locale, timeZone }: { locale: DashboardLoc
                     .replace("{size}", size(item.size, locale))}
                 </p>
               </div>
-              <Button type="button" size="sm" variant="outline" onClick={() => void open(item)}>
-                {copy.open}
-              </Button>
+              <div className="flex shrink-0 gap-2">
+                <OpenFieldDrawingButton
+                  locale={locale}
+                  contractId={contractId}
+                  shopDrawingId={item.shopDrawingId}
+                  fileVersionId={item.fileVersionId}
+                  label={item.label}
+                />
+                <Button type="button" size="sm" variant="outline" onClick={() => void open(item)}>
+                  {copy.open}
+                </Button>
+              </div>
             </li>
           ))}
         </ul>

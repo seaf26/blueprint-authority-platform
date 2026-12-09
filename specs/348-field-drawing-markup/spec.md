@@ -34,7 +34,7 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 | Phase | What | Status |
 |---|---|---|
 | 1 | Server: markup table, rules above, routes in a new unpinned contract file, tests; web BFF routes | Built 9 Dec 2026 |
-| 2 | Viewer: field drawing pages with pdf.js, pinch/scroll zoom, page switch, shared + own markups shown | To do |
+| 2 | Viewer: field drawing pages with pdf.js, pinch/scroll zoom, page switch, shared + own markups shown | Built 9 Dec 2026 |
 | 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | To do |
 | 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | To do |
 | 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | To do |
@@ -53,6 +53,21 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
   replacement is shared.
 - Audits in `site_audits`: `site.drawing.markup.create|update|share|discard`.
 - Web: same-origin routes with same-origin and CSRF checks on changes, UUID-only paths, body size limit.
+
+## Phase 2 notes
+
+- pdf.js (`pdfjs-dist` 6.5.438, Apache-2.0, pinned) legacy build, loaded only when a drawing is opened; the worker
+  runs it off the main thread. File scripts and XFA forms are never run.
+- "Open drawing" on each current field drawing (contract handover) and on each drawing kept on the phone; the old
+  phone-list button is now "Download".
+- The viewer prefers the copy kept on the phone (exact file version) and falls back to the current-file stream.
+- Full-screen dialog: pages, zoom 100-800% by buttons, two fingers or Ctrl + wheel, fit, show/hide marks, Escape
+  closes. Page canvases are capped near 16 million pixels so phones do not run out of memory.
+- Marks drawn from page coordinates as SVG over the sheet: shared first, then own-company drafts (lighter); replaced
+  and other-revision marks are not shown on the current sheet.
+- Also fixed: the contract handover page failed to load since 5 Dec because the site-notes panel was given a function
+  from the server; the panel now builds the withdraw address itself.
+- Checked in the browser at phone size, English and Arabic, with a two-page test PDF from the phone store.
 
 ## Not in this spec
 
