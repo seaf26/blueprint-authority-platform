@@ -238,3 +238,24 @@ test("the public site does not send the dashboard dictionary to visitors, and th
   const lines = await read("app/(external)/_components/reading-lines.tsx");
   assert.match(lines, /box\.bottom < -screen \|\| box\.top > screen \* 2/, "text far off screen is not measured");
 });
+
+test("the dim scroll-highlight words stay readable and the language button name contains its text", async () => {
+  const css = await read("app/(external)/landing.module.css");
+  const ahead = /--landing-ahead: #([0-9a-f]{6});/.exec(css);
+  assert.ok(ahead, "the dim colour has its own token");
+  const luminance = (hex) => {
+    const [r, g, b] = [0, 2, 4].map((i) => {
+      const channel = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (luminance(ahead[1]) + 0.05) / (luminance("121211") + 0.05);
+  assert.ok(ratio >= 3, `dim words keep at least 3:1 contrast on the page (now ${ratio.toFixed(2)}:1)`);
+  assert.match(css, /\.readWord\[data-state="ahead"\] \{\s*color: var\(--landing-ahead\);/);
+
+  const copy = await read("lib/i18n/landing-copy.ts");
+  for (const [, name, action] of copy.matchAll(/otherLanguage: \{ name: "([^"]+)", action: "([^"]+)" \}/g)) {
+    assert.ok(action.includes(name), `the button announces "${action}", which contains its visible text "${name}"`);
+  }
+});

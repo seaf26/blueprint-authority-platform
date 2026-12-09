@@ -497,10 +497,9 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
 
   function draw(now: number) {
     if (!visible) return;
-    // The motion is slow (the whole model drifts about 14 px a second), so it does not need every
-    // frame: 30 a second on a wide hero, 20 on phones and for the small figures. Dragging stays
-    // smooth. A time gap, not every Nth frame, so 120 Hz screens save as much as 60 Hz ones.
-    const slowGap = hero && !compact ? 30 : 48;
+    // A wide hero draws every frame; phones and the small figures draw 30 a second, as before.
+    // A time gap, not every Nth frame, so 120 Hz screens cost no more than 60 Hz ones.
+    const slowGap = hero && !compact ? 0 : 30;
     if (now - lastDraw < (dragging ? 0 : slowGap)) return;
     lastDraw = now;
     const width = canvas.clientWidth;

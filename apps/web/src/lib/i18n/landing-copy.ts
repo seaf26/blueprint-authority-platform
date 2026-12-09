@@ -286,7 +286,7 @@ const ar: DashboardLocaleCopy<typeof en> = {
   demoSubject: "عرض Blueprint Authority",
   sample: "مثال",
   comingSoon: "قريبًا",
-  otherLanguage: { name: "EN", action: "Switch to English" },
+  otherLanguage: { name: "English", action: "Switch to English" },
   nav: { label: "القائمة الرئيسية", platform: "المنصة", roles: "الأدوار", evidence: "الدليل", site: "في الموقع" },
   pages: { home: "الرئيسية", features: "المزايا", useCases: "حالات الاستخدام", worksWith: "يعمل مع" },
   screen: {
