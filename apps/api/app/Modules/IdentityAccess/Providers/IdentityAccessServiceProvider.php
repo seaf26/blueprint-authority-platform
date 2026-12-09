@@ -6,6 +6,7 @@ use App\Modules\IdentityAccess\Appointments\CompositeConsultantAppointmentAccess
 use App\Modules\IdentityAccess\Appointments\ConsultantAppointmentAccess;
 use App\Modules\IdentityAccess\Appointments\DenyingDesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\DenyingExecutionAppointmentLookup;
+use App\Modules\IdentityAccess\Services\ClientAddress;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\ExecutionAppointmentLookup;
 use App\Modules\IdentityAccess\Authorisation\EloquentScopedGrantMutationAuthorizer;
@@ -65,7 +66,14 @@ final class IdentityAccessServiceProvider extends ServiceProvider
         $this->commands([BootstrapTenderSetupAuthorityCommand::class, BootstrapPlatformAdministratorCommand::class]);
 
         // Public onboarding endpoints (invitation accept, password reset) are limited per client address.
-        RateLimiter::for('onboarding', static fn (Request $request): Limit => Limit::perMinute(10)->by((string) $request->ip()));
+        RateLimiter::for('onboarding', static fn (Request $request): Limit => Limit::perMinute(10)->by(ClientAddress::of($request)));
+
+        // Spec 349: sign-in steps are limited per visitor address and, separately, per account (or per code), so one
+        // address cannot grind through passwords for a person and a crowd cannot lock everybody out together.
+        RateLimiter::for('sign-in', static fn (Request $request): array => [
+            Limit::perMinute(30)->by('addr:'.ClientAddress::of($request)),
+            Limit::perMinute(8)->by('who:'.hash('sha256', mb_strtolower(trim((string) $request->input('email', $request->input('challengeId', '')))))),
+        ]);
 
         // Password-reset emails link to the web app, not the API host.
         ResetPassword::createUrlUsing(static fn ($user, string $token): string => rtrim((string) config('identity_access.onboarding.web_url'), '/')

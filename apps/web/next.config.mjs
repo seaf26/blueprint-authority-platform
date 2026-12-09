@@ -7,6 +7,23 @@ const nextConfig = {
   compiler: {
     removeConsole: process.env.NODE_ENV === "production",
   },
+  // Spec 349 phase 5: baseline browser protections on every page. A full Content-Security-Policy is a known open item
+  // (see specs/349-two-step-sign-in-and-security-page/pen-test-readiness.md); frame-ancestors alone stops clickjacking now.
+  async headers() {
+    const common = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=()" },
+    ];
+    // Only meaningful (and only sent) when the site is served over HTTPS, which production must be.
+    const strictTransport =
+      process.env.NODE_ENV === "production"
+        ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
+        : [];
+    return [{ source: "/:path*", headers: [...common, ...strictTransport] }];
+  },
 };
 
 export default nextConfig;

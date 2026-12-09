@@ -7,7 +7,9 @@ use App\Modules\IdentityAccess\Mail\TwoStepCodeMail;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Services\ClientAddress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +166,35 @@ class TwoStepSignInTest extends TestCase
         Carbon::setTestNow(now()->addMinutes(2));
         $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'p@example.test', 'password' => 'correct-password-1'])
             ->assertOk()->assertJsonPath('data.twoStep', false);
+    }
+
+    public function test_sign_in_limits_follow_the_visitor_address_only_when_the_web_app_proves_itself(): void
+    {
+        config(['identity_access.bff.shared_secret' => 'bff-secret-for-test']);
+        $mine = ['X-Identity-Bff-Secret' => 'bff-secret-for-test', 'X-Client-Address' => '203.0.113.7'];
+        // Eight tries on one account from one visitor, then the ninth is stopped.
+        for ($i = 0; $i < 8; $i++) {
+            $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'victim@example.test', 'password' => 'guess-'.$i], $mine)->assertStatus(401);
+        }
+        $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'victim@example.test', 'password' => 'guess-9'], $mine)->assertStatus(429);
+
+        // A different account is not affected by that crowd's attempts, and a different visitor is judged on their own.
+        $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'other@example.test', 'password' => 'x'], $mine)->assertStatus(401);
+        $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'victim@example.test', 'password' => 'x'], ['X-Identity-Bff-Secret' => 'bff-secret-for-test', 'X-Client-Address' => '203.0.113.99'])->assertStatus(429);
+    }
+
+    public function test_a_claimed_visitor_address_without_the_secret_is_ignored(): void
+    {
+        config(['identity_access.bff.shared_secret' => 'bff-secret-for-test']);
+        $request = Request::create('/x', 'POST', server: ['REMOTE_ADDR' => '198.51.100.5']);
+        $request->headers->set('X-Client-Address', '203.0.113.7');
+        $this->assertSame('198.51.100.5', ClientAddress::of($request));
+        $request->headers->set('X-Identity-Bff-Secret', 'wrong');
+        $this->assertSame('198.51.100.5', ClientAddress::of($request));
+        $request->headers->set('X-Identity-Bff-Secret', 'bff-secret-for-test');
+        $this->assertSame('203.0.113.7', ClientAddress::of($request));
+        $request->headers->set('X-Client-Address', 'not-an-ip');
+        $this->assertSame('198.51.100.5', ClientAddress::of($request));
     }
 
     public function test_bad_input_is_refused_without_detail(): void

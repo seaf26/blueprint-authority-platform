@@ -34,7 +34,7 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 | 2 | Web sign-in: code screen (EN and AR), resend with countdown, errors that say nothing extra, BFF routes | Built 9 Dec 2026 |
 | 3 | Settings: a person turns it on or off (off asks for a code first); billing admin requires it for the company | Built 9 Dec 2026 |
 | 4 | Security page on the public site (EN and AR): plain facts, last-updated date, no contact details yet | Built 9 Dec 2026 |
-| 5 | Pen-test readiness: scope document, a safe test company with practice accounts, list of known weak spots, then fixes after the report | To do |
+| 5 | Pen-test readiness: scope document, a safe test company with practice accounts, list of known weak spots, then fixes after the report | Prepared 9 Dec 2026; the test itself and its fixes wait for the owner |
 
 ## Phase 1 notes (built 9 Dec 2026)
 
@@ -66,6 +66,13 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 - Two lists: "Built and working today" (access by contract role, files never overwritten, files served only to people who may open them, audit trail, two-step, passwords and sessions, private drafts) and "Not yet, said plainly" (no certificates, penetration test planned not done, hosting location not final, only the emailed code as second step).
 - No badges, no certificate claims, no contact details (owner decision). A test blocks words like "certified" and "compliant" and requires the "no ISO 27001 / SOC 2" line.
 - **Keep this page true:** when hosting is chosen, when the penetration test is done, or when a new protection ships, edit the copy file and the date. The owner should read the wording before the site goes public.
+
+## Phase 5 notes (prepared 9 Dec 2026)
+
+- `pen-test-readiness.md` in this folder: what to hand the tester, scope and rules, the safe staging environment (not built: no hosting yet), a candid list of 13 known weak spots, and a pre-test checklist.
+- Fixed now from our own review: (1) sign-in limits were shared by all visitors because the API only saw the web server's address; the web app now passes the visitor address (trusted only with the shared secret) and sign-in has a per-account limit; (2) unknown email addresses answered faster than wrong passwords; (3) baseline browser security headers on every page.
+- Still open and written down: full Content-Security-Policy, account lock after many failures, recovery when email is lost, dependency updates, route rate limits, the revoked-access download test that fails today.
+- The test itself (booking, staging, report, fixes, retest) is the owner's step; after it the `/security` page must be updated.
 
 ## Open points (settled above unless listed)
 

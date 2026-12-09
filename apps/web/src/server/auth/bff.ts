@@ -2,6 +2,7 @@ import "server-only";
 import { hasValidSiteQualitySeverityLabelLength } from '@/lib/site-quality-label-length.mjs';
 
 import * as bffCore from "./bff-core.js";
+import { clientAddressHeaders } from "./client-address";
 import {
   acknowledgeTenderAddendum as acknowledgeTenderAddendumCommand,
   answerSiteRfi as answerSiteRfiCommand,
@@ -323,12 +324,12 @@ export type SignInStart =
   | { status: "rate-limited"; retryAfter: number }
   | { status: "unavailable" };
 
-async function publicSignInStep(step: "start" | "verify", body: Record<string, string>): Promise<Response | null> {
+async function publicSignInStep(step: "start" | "verify", body: Record<string, string>, address: string | null): Promise<Response | null> {
   try {
     return await fetch(`${required("IDENTITY_API_BASE_URL")}/api/v1/auth/sign-in/${step}`, {
       method: "POST",
       cache: "no-store",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...clientAddressHeaders(address) },
       body: JSON.stringify(body),
     });
   } catch {
@@ -337,8 +338,8 @@ async function publicSignInStep(step: "start" | "verify", body: Record<string, s
 }
 
 /** Spec 349: checks the password and, when two-step applies, makes the API email a code. */
-export async function startSignIn(email: string, password: string): Promise<SignInStart> {
-  const response = await publicSignInStep("start", { email, password });
+export async function startSignIn(email: string, password: string, address: string | null = null): Promise<SignInStart> {
+  const response = await publicSignInStep("start", { email, password }, address);
   if (!response) return { status: "unavailable" };
   // An API that predates spec 349 has no such route. That is safe: a newer API enforces the code inside its own
   // password grant, so skipping this step can never let someone in without it.
@@ -361,8 +362,8 @@ export async function startSignIn(email: string, password: string): Promise<Sign
 }
 
 /** Returns "ok", "wrong" (code not accepted, for any reason) or "unavailable". */
-export async function verifySignInCode(challengeId: string, code: string): Promise<"ok" | "wrong" | "unavailable"> {
-  const response = await publicSignInStep("verify", { challengeId, code });
+export async function verifySignInCode(challengeId: string, code: string, address: string | null = null): Promise<"ok" | "wrong" | "unavailable"> {
+  const response = await publicSignInStep("verify", { challengeId, code }, address);
   if (!response) return "unavailable";
   if (response.ok) return "ok";
   return response.status === 422 || response.status === 429 ? "wrong" : "unavailable";

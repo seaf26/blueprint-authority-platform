@@ -336,6 +336,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('invitations/accept', [AccountActivationController::class, 'accept'])->name('identity-access.invitations.accept');
         Route::post('auth/forgot-password', [AccountActivationController::class, 'forgot'])->name('identity-access.password.forgot');
         Route::post('auth/reset-password', [AccountActivationController::class, 'reset'])->name('identity-access.password.reset');
+    });
+
+    // Spec 349: the two sign-in steps have their own limits (per address and per account), see IdentityAccessServiceProvider.
+    Route::middleware('throttle:sign-in')->group(function (): void {
         Route::post('auth/sign-in/start', [TwoStepSignInController::class, 'start'])->name('identity-access.sign-in.start');
         Route::post('auth/sign-in/verify', [TwoStepSignInController::class, 'verify'])->name('identity-access.sign-in.verify');
     });

@@ -18,6 +18,8 @@ use Illuminate\Support\Str;
  */
 final class TwoStepSignIn
 {
+    private static ?string $placeholderHash = null;
+
     public const CODE_MINUTES = 10;
 
     public const MAX_TRIES = 5;
@@ -61,8 +63,12 @@ final class TwoStepSignIn
     public function findByPassword(string $email, string $password): ?User
     {
         $user = User::query()->where('email', mb_strtolower(trim($email)))->first();
+        // An unknown address still pays for one hash check, so response time does not reveal which addresses exist.
+        self::$placeholderHash ??= Hash::make('unknown-account-placeholder');
+        $hash = $user?->getAuthPassword() ?? self::$placeholderHash;
+        $right = Hash::check($password, $hash);
 
-        return $user !== null && Hash::check($password, $user->getAuthPassword()) ? $user : null;
+        return $user !== null && $right ? $user : null;
     }
 
     /**

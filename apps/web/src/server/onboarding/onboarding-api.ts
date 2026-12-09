@@ -1,4 +1,5 @@
 import { getSessionCredentials, refreshTokens, rotateSession } from "@/server/auth/bff";
+import { clientAddressHeaders } from "@/server/auth/client-address";
 import { requestWithCurrentSession } from "@/server/auth/dashboard-data.mjs";
 
 /**
@@ -63,13 +64,13 @@ export async function onboardingSessionRequest(
   return parse(result.response);
 }
 
-export async function onboardingPublicRequest(path: string, body: Record<string, unknown>): Promise<OnboardingResult> {
+export async function onboardingPublicRequest(path: string, body: Record<string, unknown>, address: string | null = null): Promise<OnboardingResult> {
   try {
     const response = await fetch(new URL(path, baseUrl()), {
       method: "POST",
       cache: "no-store",
       redirect: "error",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      headers: { Accept: "application/json", "Content-Type": "application/json", ...clientAddressHeaders(address) },
       body: JSON.stringify(body),
     });
     return await parse(response);

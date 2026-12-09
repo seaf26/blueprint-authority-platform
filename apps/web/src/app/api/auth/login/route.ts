@@ -10,6 +10,7 @@ import {
   startSignIn,
   verifySignInCode,
 } from "@/server/auth/bff";
+import { clientAddress } from "@/server/auth/client-address";
 
 const noStore = { "Cache-Control": "no-store" };
 
@@ -31,12 +32,12 @@ export async function POST(request: Request) {
   if (withCode) {
     if (typeof body.code !== "string" || typeof body.challengeId !== "string")
       return NextResponse.json({ error: "invalid_request" }, { status: 400 });
-    const verdict = await verifySignInCode(body.challengeId, body.code);
+    const verdict = await verifySignInCode(body.challengeId, body.code, clientAddress(request));
     if (verdict === "unavailable")
       return NextResponse.json({ error: "unavailable" }, { status: 503, headers: noStore });
     if (verdict === "wrong") return NextResponse.json({ error: "invalid_code" }, { status: 401, headers: noStore });
   } else {
-    const start = await startSignIn(body.email, body.password);
+    const start = await startSignIn(body.email, body.password, clientAddress(request));
     if (start.status === "rejected")
       return NextResponse.json({ error: "invalid_credentials" }, { status: 401, headers: noStore });
     if (start.status === "unavailable")

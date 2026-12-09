@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { clientAddress } from "@/server/auth/client-address";
 import { readCookie, requestHasTrustedOrigin, requestHasValidCsrf, SESSION_COOKIE } from "@/server/auth/bff";
 import { type OnboardingResult, onboardingPublicRequest, onboardingSessionMultipart, onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
@@ -80,7 +81,7 @@ export async function publicCommand(request: Request, path: string, spec: FieldS
   if (!requestHasTrustedOrigin(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
   const parsed = await readBody(request, spec);
   if (parsed instanceof NextResponse) return parsed;
-  return respond(await onboardingPublicRequest(path, parsed));
+  return respond(await onboardingPublicRequest(path, parsed, clientAddress(request)));
 }
 
 /** A signed-in multipart command: a bounded document plus exact text fields. */
