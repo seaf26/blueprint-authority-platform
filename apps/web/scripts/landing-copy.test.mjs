@@ -134,6 +134,7 @@ test("every public page has its own search details and the sitemap lists them", 
     ["app/(external)/features/page.tsx", "/features"],
     ["app/(external)/use-cases/page.tsx", "/use-cases"],
     ["app/(external)/works-with/page.tsx", "/works-with"],
+    ["app/(external)/security/page.tsx", "/security"],
   ]) {
     const source = await read(page);
     assert.match(source, /pageMetadata\(/, `${page} sets its own title, description and share card`);
@@ -192,7 +193,7 @@ test("each public page has an Arabic address that search engines can find", asyn
   assert.equal(otherLanguagePath("/features", "ar"), "/ar/features");
   assert.equal(otherLanguagePath("/dashboard", "ar"), null, "the signed-in app keeps its addresses");
 
-  for (const page of ["ar/page.tsx", "ar/features/page.tsx", "ar/use-cases/page.tsx", "ar/works-with/page.tsx"]) {
+  for (const page of ["ar/page.tsx", "ar/features/page.tsx", "ar/use-cases/page.tsx", "ar/works-with/page.tsx", "ar/security/page.tsx"]) {
     const source = await read(`app/(external)/${page}`);
     assert.match(
       source,
@@ -258,4 +259,18 @@ test("the dim scroll-highlight words stay readable and the language button name 
   for (const [, name, action] of copy.matchAll(/otherLanguage: \{ name: "([^"]+)", action: "([^"]+)" \}/g)) {
     assert.ok(action.includes(name), `the button announces "${action}", which contains its visible text "${name}"`);
   }
+});
+
+test("the security page claims only what is built and no certificates (spec 349)", async () => {
+  const { securityCopy } = await import(new URL("lib/i18n/security-copy.ts", root));
+  for (const locale of ["en", "ar"]) {
+    const copy = securityCopy[locale];
+    assert.equal(copy.built.length, securityCopy.en.built.length, `${locale} lists the same built items`);
+    assert.equal(copy.notYet.length, securityCopy.en.notYet.length, `${locale} lists the same not-yet items`);
+  }
+  const english = JSON.stringify(securityCopy.en);
+  assert.match(english, /do not hold ISO 27001, SOC 2/, "it says plainly that no certificate is held");
+  assert.doesNotMatch(english, /(certified|compliant|military-grade|unhackable|100%)/i);
+  const source = await read("app/(external)/security/page.tsx");
+  assert.match(source, /<SiteHeader [^>]*current="security"/);
 });

@@ -33,7 +33,7 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 | 1 | Server: code table and rules above, sign-in challenge and verify routes (new unpinned OpenAPI file), company requirement setting, tests | Built 9 Dec 2026 |
 | 2 | Web sign-in: code screen (EN and AR), resend with countdown, errors that say nothing extra, BFF routes | Built 9 Dec 2026 |
 | 3 | Settings: a person turns it on or off (off asks for a code first); billing admin requires it for the company | Built 9 Dec 2026 |
-| 4 | Security page on the public site (EN and AR): plain facts, last-updated date, no contact details yet | To do |
+| 4 | Security page on the public site (EN and AR): plain facts, last-updated date, no contact details yet | Built 9 Dec 2026 |
 | 5 | Pen-test readiness: scope document, a safe test company with practice accounts, list of known weak spots, then fixes after the report | To do |
 
 ## Phase 1 notes (built 9 Dec 2026)
@@ -59,6 +59,13 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 - A company requirement starts at each member's next sign-in; the billing administrator's own account is covered too.
 - Web: a "Two-step sign-in" block in the account page's security card (EN and AR); the company switch shows only to a billing administrator. If the API has no such route (older API), the block is left out.
 - Not seen in the browser: the practice API copy is older, so the card cannot appear there yet (see phase 2 notes).
+
+## Phase 4 notes (built 9 Dec 2026)
+
+- Public page `/security` (Arabic: `/ar/security`), in the site menu, sitemap and language switch. Wording in `apps/web/src/lib/i18n/security-copy.ts`, "last updated 9 December 2026".
+- Two lists: "Built and working today" (access by contract role, files never overwritten, files served only to people who may open them, audit trail, two-step, passwords and sessions, private drafts) and "Not yet, said plainly" (no certificates, penetration test planned not done, hosting location not final, only the emailed code as second step).
+- No badges, no certificate claims, no contact details (owner decision). A test blocks words like "certified" and "compliant" and requires the "no ISO 27001 / SOC 2" line.
+- **Keep this page true:** when hosting is chosen, when the penetration test is done, or when a new protection ships, edit the copy file and the date. The owner should read the wording before the site goes public.
 
 ## Open points (settled above unless listed)
 

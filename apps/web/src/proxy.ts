@@ -52,5 +52,5 @@ function publicSiteLanguage(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/", "/features", "/use-cases", "/works-with", "/ar", "/ar/:path*"],
+  matcher: ["/dashboard/:path*", "/", "/features", "/use-cases", "/works-with", "/security", "/ar", "/ar/:path*"],
 };
