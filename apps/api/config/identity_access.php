@@ -9,6 +9,13 @@ return [
         'access_token_ttl_minutes' => env('IDENTITY_ACCESS_ACCESS_TOKEN_TTL_MINUTES'),
         'refresh_token_ttl_minutes' => env('IDENTITY_ACCESS_REFRESH_TOKEN_TTL_MINUTES'),
     ],
+    'two_step' => [
+        /*
+         * Spec 349: members of the Platform company always need the emailed second step. Only a local or test
+         * environment may switch this off (TWO_STEP_PLATFORM_REQUIRED=false); production leaves it on.
+         */
+        'platform_admins_required' => (bool) env('TWO_STEP_PLATFORM_REQUIRED', true),
+    ],
     'bff' => [
         'shared_secret' => env('IDENTITY_ACCESS_BFF_SHARED_SECRET'),
     ],

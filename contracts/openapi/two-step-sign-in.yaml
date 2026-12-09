@@ -1,0 +1,118 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority two-step sign-in contract
+  version: 0.1.0-two-step-sign-in
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 349 (owner decisions 2026-12-09). The emailed second sign-in step. A person needs it when they turned it on,
+    their company requires it, or they belong to the Platform company. The web app calls start with the email and
+    password; when two-step applies the API emails a 6-digit code (valid 10 minutes, one use, 5 tries) and returns a
+    challenge id. Verify checks the code. The sign-in (the OAuth password grant) must follow within two minutes: the API
+    refuses the grant for such a person without a freshly verified challenge, so the web screen cannot be skipped.
+    Failures never say which part was wrong. New codes are limited to one a minute and five an hour per person.
+    Every send, success, failure and lock is audited. The pinned phase contracts are not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/auth/sign-in/start:
+    post:
+      operationId: startSignIn
+      summary: Check the password and, when two-step applies, email a code.
+      description: Public and throttled. A wrong password and an unknown address give the same 401.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, maxLength: 255 }
+                password: { type: string, maxLength: 256 }
+      responses:
+        '200':
+          description: Whether a code step follows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required: [twoStep]
+                        properties: { twoStep: { const: false } }
+                      - type: object
+                        additionalProperties: false
+                        required: [twoStep, challengeId, expiresInSeconds, resendAfterSeconds]
+                        properties:
+                          twoStep: { const: true }
+                          challengeId: { type: string, format: uuid }
+                          expiresInSeconds: { type: integer }
+                          resendAfterSeconds: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429':
+          description: A new code was asked for too soon or too often; Retry-After says when to try again.
+          headers: { Retry-After: { schema: { type: integer } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/auth/sign-in/verify:
+    post:
+      operationId: verifySignInCode
+      summary: Check the emailed code; the sign-in must follow within two minutes.
+      description: Public and throttled. Wrong, expired, used, locked and unknown challenges all give the same 422.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challengeId, code]
+              properties:
+                challengeId: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Verified.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [verified, signInWithinSeconds]
+                    properties:
+                      verified: { const: true }
+                      signInWithinSeconds: { type: integer }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { description: Too many attempts from this address. }
+components:
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error, meta]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+        meta:
+          type: object
+          required: [correlation_id]
+          properties: { correlation_id: { type: string, format: uuid } }

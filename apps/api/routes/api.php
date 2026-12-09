@@ -99,6 +99,7 @@ use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
+use App\Modules\IdentityAccess\Http\Controllers\TwoStepSignInController;
 use App\Modules\IdentityAccess\Http\Controllers\DisplayPreferencesController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController;
@@ -334,6 +335,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('invitations/accept', [AccountActivationController::class, 'accept'])->name('identity-access.invitations.accept');
         Route::post('auth/forgot-password', [AccountActivationController::class, 'forgot'])->name('identity-access.password.forgot');
         Route::post('auth/reset-password', [AccountActivationController::class, 'reset'])->name('identity-access.password.reset');
+        Route::post('auth/sign-in/start', [TwoStepSignInController::class, 'start'])->name('identity-access.sign-in.start');
+        Route::post('auth/sign-in/verify', [TwoStepSignInController::class, 'verify'])->name('identity-access.sign-in.verify');
     });
 
     Route::middleware('auth:api')->group(function (): void {
