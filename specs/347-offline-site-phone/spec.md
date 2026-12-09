@@ -35,11 +35,24 @@ phone keeps them and sends them by itself when signal returns.
 | Phase | What | Status |
 |---|---|---|
 | 1 | Outbox engine, phone store, wipe on sign-out, 7-day wipe rule, tests | Built 9 Dec 2026 |
-| 2 | Inspection request form saves to the outbox when offline (photos and voice notes included); "Waiting to send" list on the Site page | To do |
+| 2 | Inspection request form saves to the outbox when offline (photos and voice notes included); "Waiting to send" list on the Site page | Built 9 Dec 2026 |
 | 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | To do |
 | 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | To do |
 | 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | To do |
 | 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | To do |
+
+## Phase 2 notes
+
+- The form keeps its choices (work items, drawings, NCRs to redo, RFI answers) on the phone each time it loads, and uses
+  that copy, with a notice, when it cannot reach the server. The Site page itself does not yet open with no signal
+  (phase 6), so today this helps when signal drops after the page has opened.
+- A request goes to the outbox when the browser says it is offline, or when sending fails because the request never
+  reached the server. Server refusals still show on the form as before.
+- The sender (`dashboard/_components/outbox-sender.tsx`) runs on every dashboard page: at start, when the browser comes
+  back online, when work is saved, and every minute. The "Waiting to send" list (`site/site-outbox.tsx`) shows each item
+  with "Saved on site at", its state and the server's reason, with Send now / Try again / Remove (Remove asks first).
+- Until phase 6 every dashboard page comes from the server, so opening one counts as reaching the server for the 7-day
+  rule.
 
 ## Not offline
 

@@ -17,6 +17,7 @@ import { SiteContractorDrawingReviewQueue } from "./site-contractor-drawing-revi
 import { SiteInspectionHistory } from "./site-inspection-history";
 import { SiteInspectionQueue } from "./site-inspection-queue";
 import { SiteInspectionRequestForm } from "./site-inspection-request-form";
+import { SiteOutboxList } from "./site-outbox";
 import { SiteMeetingMinutes } from "./site-meeting-minutes";
 import { SiteNcrWorkflow } from "./site-ncr-workflow";
 import { SiteRfiForm } from "./site-rfi-form";
@@ -74,6 +75,7 @@ export default async function Page({
           period={overview.period}
         />
       ) : null}
+      <SiteOutboxList locale={locale} timeZone={timeZone} />
       <SiteCommandCenter locale={locale} timeZone={timeZone} />
       <details className="group border-b py-3">
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">

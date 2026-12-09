@@ -99,9 +99,20 @@ export async function sendItem(item, { fetch, csrf, now }) {
   const next = { ...item, steps: item.steps.map((step) => ({ ...step })), attempts: item.attempts + 1, reason: null };
   for (const step of next.steps) {
     if (step.done) continue;
+    let prepared;
+    try {
+      prepared = requestBody(step, next.steps);
+    } catch {
+      // An earlier answer lacked what this step needs (e.g. no file id): retrying cannot help, so keep it as a draft.
+      return {
+        ...next,
+        status: "refused",
+        reason: { kind: "refused", httpStatus: 0, code: "UNEXPECTED_ANSWER", message: null },
+      };
+    }
     let response;
     try {
-      const { body, type } = requestBody(step, next.steps);
+      const { body, type } = prepared;
       const headers = { Accept: "application/json", ...step.headers };
       if (type) headers["Content-Type"] = type;
       const token = csrf();

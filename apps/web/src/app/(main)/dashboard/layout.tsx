@@ -24,6 +24,7 @@ import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { ProjectContextSwitcher } from "./_components/header/project-context-switcher";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
+import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
@@ -126,6 +127,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         </div>
       </SidebarInset>
       <ServiceWorkerRegistration />
+      <OutboxSender />
       <AccountPreferencesSync accountId={account.customer.id} initial={accountLook} />
     </SidebarProvider>
   );

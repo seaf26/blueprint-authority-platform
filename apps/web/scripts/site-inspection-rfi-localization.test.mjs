@@ -87,6 +87,10 @@ const mocks = {
     siteVoiceNoteCopy: { en: { uploadFailed: "" }, ar: { uploadFailed: "" } },
   },
   "@/components/voice-textarea": { VoiceTextarea: element("textarea") },
+  // Spec 347 offline saving: not exercised by these render checks.
+  "@/lib/offline/client": { keepSiteList: async () => {}, queueOutboxItem: async () => true, readSiteList: async () => null },
+  "./site-inspection-offline.mjs": { inspectionOutboxItem: () => ({}), isOfflineError: () => false },
+  "./site-outbox-copy": { siteOutboxCopy: { en: {}, ar: {} } },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
     useUnsavedDashboardNavigation: () => ({
       hasUnsavedChanges: false,
@@ -414,7 +418,8 @@ test("inspection request protects drafts and preserves retry after uncertain out
   );
   assert.match(
     inspectionRequestSource,
-    /catch \{\s*setMessage\(copy\.messages\.interrupted\);\s*\} finally \{\s*setBusy\(false\);/,
+    // Spec 347: a lost connection keeps the request on the phone; anything else still says "interrupted".
+    /catch \(error\) \{\s*if \(isOfflineError\(error, navigator\.onLine\)\) await keepOnPhone\(\);\s*else setMessage\(copy\.messages\.interrupted\);\s*\} finally \{\s*setBusy\(false\);/,
   );
   assert.match(
     inspectionRequestSource,

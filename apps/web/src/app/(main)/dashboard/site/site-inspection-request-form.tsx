@@ -13,10 +13,13 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { VoiceTextarea } from "@/components/voice-textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
-import { formatProjectDate } from "@/lib/i18n/project-date";
+import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
+import { keepSiteList, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { siteAssistantCopy } from "./site-assistant-copy";
 import { type SiteAssistantDraft, type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
+import { inspectionOutboxItem, isOfflineError } from "./site-inspection-offline.mjs";
+import { siteOutboxCopy } from "./site-outbox-copy";
 import {
   MAX_VOICE_NOTES,
   type PendingVoiceNote,
@@ -91,6 +94,9 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [voiceNotes, setVoiceNotes] = useState<PendingVoiceNote[]>([]);
+  // Spec 347: the form's choices came from the copy kept on this phone (no signal when the page asked for them).
+  const [optionsFromPhone, setOptionsFromPhone] = useState<string | null>(null);
+  const outboxCopy = siteOutboxCopy[locale];
   // Design C (owner 8 Dec 2026): with the assistant on, the full form sits behind "Fill in by hand".
   const [assistantOn, setAssistantOn] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -164,6 +170,23 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
       setState("hidden");
       return;
     }
+    const listKey = `site-inspection-options:${contractId}`;
+    const show = (body: OptionsResponse & { items: WorkItem[] }) => {
+      setItems(body.items);
+      setRedoNcrs(Array.isArray(body.redoNcrs) ? body.redoNcrs : []);
+      setRfiAnswers(Array.isArray(body.rfiAnswers) ? body.rfiAnswers : []);
+      const requestedAnswer = body.rfiAnswers?.find(
+        (answer) =>
+          answer.answerRef.recordId === requiredRfiAnswerId &&
+          answer.answerRef.businessVersion === requiredRfiAnswerVersion &&
+          answer.requiresReinspection,
+      );
+      setRfiAnswerId(requestedAnswer?.answerRef.recordId ?? "");
+      setWorkItemId(body.items[0] ? workItemKey(body.items[0]) : "");
+      setDrawingId(body.items[0]?.drawings[0]?.id ?? "");
+      setLocationGrid(body.items[0]?.location ?? "");
+      setState("ready");
+    };
     void fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-inspection-options`, { cache: "no-store" })
       .then(async (response) => ({
         response,
@@ -173,22 +196,18 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         if (!alive) return;
         if (response.status === 404 || response.status === 403) return setState("hidden");
         if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
-        setItems(body.items);
-        setRedoNcrs(Array.isArray(body.redoNcrs) ? body.redoNcrs : []);
-        setRfiAnswers(Array.isArray(body.rfiAnswers) ? body.rfiAnswers : []);
-        const requestedAnswer = body.rfiAnswers?.find(
-          (answer) =>
-            answer.answerRef.recordId === requiredRfiAnswerId &&
-            answer.answerRef.businessVersion === requiredRfiAnswerVersion &&
-            answer.requiresReinspection,
-        );
-        setRfiAnswerId(requestedAnswer?.answerRef.recordId ?? "");
-        setWorkItemId(body.items[0] ? workItemKey(body.items[0]) : "");
-        setDrawingId(body.items[0]?.drawings[0]?.id ?? "");
-        setLocationGrid(body.items[0]?.location ?? "");
-        setState("ready");
+        // Owner decision 9 Dec 2026: the lists a site engineer needs are kept on the phone for working without signal.
+        void keepSiteList(listKey, body);
+        setOptionsFromPhone(null);
+        show(body as OptionsResponse & { items: WorkItem[] });
       })
-      .catch(() => alive && setState("unavailable"));
+      .catch(async () => {
+        const kept = await readSiteList<OptionsResponse>(listKey);
+        if (!alive) return;
+        if (!kept || !Array.isArray(kept.value.items)) return setState("unavailable");
+        setOptionsFromPhone(kept.savedAt);
+        show(kept.value as OptionsResponse & { items: WorkItem[] });
+      });
     return () => {
       alive = false;
     };
@@ -273,6 +292,66 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
     setRequestId(targetId);
     setUploadCommandId(uploadId);
     setSubmitCommandId(commandId);
+    const commandUrl = requiresExactRfiAnswer
+      ? `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/follow-up/${encodeURIComponent(requiredRfiAnswerId ?? "")}`
+      : `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/submit`;
+    const command = {
+      inspectionId: targetId,
+      commandId,
+      workItemId: item.id,
+      drawingId: drawing.id,
+      drawingBusinessVersion: drawing.businessVersion,
+      locationGrid: locationGrid.trim(),
+      activity: activity.trim(),
+      discipline: item.discipline,
+      inspectionType,
+      ...(inspectionWindowStart && inspectionWindowEnd
+        ? { inspectionWindow: { startDate: inspectionWindowStart, endDate: inspectionWindowEnd } }
+        : {}),
+      ...(selectedNcr ? { ncrRef: { id: selectedNcr.id, businessVersion: selectedNcr.businessVersion } } : {}),
+      ...(selectedRfiAnswer
+        ? {
+            rfiAnswerRef: {
+              id: selectedRfiAnswer.answerRef.recordId,
+              businessVersion: selectedRfiAnswer.answerRef.businessVersion,
+            },
+          }
+        : {}),
+    };
+    // Spec 347: with no signal the request is kept on the phone, with the same ids, and sent when signal returns.
+    const keepOnPhone = async () => {
+      const kept = await queueOutboxItem(
+        inspectionOutboxItem({
+          contractId,
+          inspectionId: targetId,
+          uploadKey: uploadId,
+          photo,
+          fileVersionId: fileVersionId || null,
+          photoFields: { workItemId: item.id, drawingId: drawing.id, drawingBusinessVersion: drawing.businessVersion },
+          voiceNotes,
+          commandUrl,
+          command,
+          label: `${item.itemCode} · ${locationGrid.trim()}`,
+          now: new Date(),
+        }),
+      );
+      if (!kept) {
+        setMessage(outboxCopy.couldNotKeep);
+        return;
+      }
+      setSubmitted(true);
+      navigation.clearDirty("site-inspection-request");
+      setMessage(outboxCopy.keptOnPhone);
+    };
+    // Only a browser that says it is offline skips straight to the phone; "unknown" tries the network first.
+    if (navigator.onLine === false) {
+      try {
+        await keepOnPhone();
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       let evidenceId = fileVersionId;
       if (!evidenceId && photo) {
@@ -311,46 +390,11 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         }
         setVoiceNotes(savedNotes);
       }
-      const response = await fetch(
-        requiresExactRfiAnswer
-          ? `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/follow-up/${encodeURIComponent(requiredRfiAnswerId ?? "")}`
-          : `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/submit`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-          body: JSON.stringify({
-            inspectionId: targetId,
-            commandId,
-            workItemId: item.id,
-            drawingId: drawing.id,
-            drawingBusinessVersion: drawing.businessVersion,
-            evidenceFileVersionIds: [evidenceId],
-            locationGrid: locationGrid.trim(),
-            activity: activity.trim(),
-            discipline: item.discipline,
-            inspectionType,
-            ...(inspectionWindowStart && inspectionWindowEnd
-              ? { inspectionWindow: { startDate: inspectionWindowStart, endDate: inspectionWindowEnd } }
-              : {}),
-            ...(selectedNcr
-              ? {
-                  ncrRef: {
-                    id: selectedNcr.id,
-                    businessVersion: selectedNcr.businessVersion,
-                  },
-                }
-              : {}),
-            ...(selectedRfiAnswer
-              ? {
-                  rfiAnswerRef: {
-                    id: selectedRfiAnswer.answerRef.recordId,
-                    businessVersion: selectedRfiAnswer.answerRef.businessVersion,
-                  },
-                }
-              : {}),
-          }),
-        },
-      );
+      const response = await fetch(commandUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ ...command, evidenceFileVersionIds: [evidenceId] }),
+      });
       if (response.ok) {
         setSubmitted(true);
         navigation.clearDirty("site-inspection-request");
@@ -371,8 +415,9 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         return;
       }
       setMessage(copy.messages.notConfirmed);
-    } catch {
-      setMessage(copy.messages.interrupted);
+    } catch (error) {
+      if (isOfflineError(error, navigator.onLine)) await keepOnPhone();
+      else setMessage(copy.messages.interrupted);
     } finally {
       setBusy(false);
     }
@@ -423,6 +468,11 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         onInvalidCapture={() => setManualOpen(true)}
         onSubmit={submit}
       >
+        {optionsFromPhone ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            {outboxCopy.optionsFromPhone.replace("{when}", formatProjectDateTime(optionsFromPhone, locale, timeZone))}
+          </p>
+        ) : null}
         {navigation.hasUnsavedChanges ? (
           <p role="status" className="text-muted-foreground text-sm">
             {copy.unsavedChanges}
