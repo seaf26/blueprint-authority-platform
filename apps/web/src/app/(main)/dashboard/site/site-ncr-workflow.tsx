@@ -19,6 +19,8 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 import { keepSiteList, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { apiDateTime } from "./api-date-time.mjs";
+import { fillHandoff, handoffPictureFile, markupHandoffCopy, takeMarkupHandoff } from "./drawing-markup/markup-handoff";
+import { PinPicturePreview } from "./drawing-markup/pin-picture-preview";
 import { SiteEvidencePreview } from "./site-evidence-preview";
 import { isOfflineError } from "./site-inspection-offline.mjs";
 import { ncrRaiseOutboxItem, ncrResponseOutboxItem } from "./site-offline-items.mjs";
@@ -116,6 +118,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const [correctiveAction, setCorrectiveAction] = useState("");
   const [deadline, setDeadline] = useState("");
   const [observationFile, setObservationFile] = useState<File | null>(null);
+  // Spec 348 phase 5: filled in from a pin on a drawing; the picture of the marked area is the observation evidence.
+  const [fromPin, setFromPin] = useState<string | null>(null);
+  const [pinPicture, setPinPicture] = useState<File | null>(null);
+  const handoffTried = useRef(false);
   // Spec 347 phase 3: one set of ids per NCR version being answered, reused on every retry (and by the phone's outbox)
   // so a resend after a lost answer never files the response twice. Cleared once the response is accepted.
   const responseIds = useRef(
@@ -128,6 +134,28 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     "ncr",
     items.map((item) => item.ref.recordId),
   );
+
+  useEffect(() => {
+    if (state !== "ready" || !UUID.test(contractId) || handoffTried.current) return;
+    handoffTried.current = true;
+    const handoff = takeMarkupHandoff("ncr", contractId);
+    if (!handoff) return;
+    const words = markupHandoffCopy[locale];
+    const match = disciplines.find((value) => value.toLowerCase() === handoff.discipline.toLowerCase());
+    if (match) setDiscipline(match);
+    setLocation(fillHandoff(words.location, handoff, locale).slice(0, 255));
+    setDescription(fillHandoff(words.body, handoff, locale));
+    setFromPin(fillHandoff(words.filledFrom, handoff, locale));
+    navigation.markDirty("site-ncr-raise");
+    void handoffPictureFile(handoff).then((picture) => {
+      if (!picture) return;
+      setObservationFile(picture);
+      setPinPicture(picture);
+    });
+    window.requestAnimationFrame(() =>
+      document.getElementById("site-ncr-workflow")?.querySelector("form:last-of-type")?.scrollIntoView({ block: "start" }),
+    );
+  }, [state, contractId, locale, navigation]);
 
   function markNcrDraft(key: string) {
     navigation.markDirty(key);
@@ -240,6 +268,8 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       setRaiseUploadCommandId("");
       setRaiseFileVersionId("");
       setObservationFile(null);
+      setFromPin(null);
+      setPinPicture(null);
       setLocation("");
       setDescription("");
       setSeverity("");
@@ -696,6 +726,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         >
           <h3 className="font-medium">{copy.raise.title}</h3>
           <p className="text-muted-foreground text-sm">{copy.raise.description}</p>
+          {fromPin ? (
+            <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+              {fromPin}
+            </p>
+          ) : null}
           <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Label>
@@ -785,13 +820,19 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             {copy.raise.observationEvidence}
             <Input
               type="file"
-              required
+              required={!observationFile}
               disabled={busy}
               onChange={(event) => {
-                setObservationFile(event.target.files?.[0] ?? null);
+                setObservationFile(event.target.files?.[0] ?? pinPicture);
                 navigation.markDirty("site-ncr-raise");
               }}
             />
+            {observationFile && observationFile === pinPicture ? (
+              <PinPicturePreview
+                file={observationFile}
+                caption={markupHandoffCopy[locale].pictureAttached.replace("{name}", observationFile.name)}
+              />
+            ) : null}
           </Label>
           <Button type="submit" disabled={busy || state !== "ready"}>
             {busy ? copy.raise.saving : copy.raise.submit}

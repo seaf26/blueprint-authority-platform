@@ -333,3 +333,33 @@ export function parseMetres(input) {
   const value = Number(western);
   return value > 0 && value <= 100000 ? value : null;
 }
+
+/**
+ * The area to picture for a pin, in sheet pixels: the pin's whole markup (all its shapes) with a margin, never smaller
+ * than a third of the sheet's shorter side so the place can be recognised, kept inside the sheet.
+ */
+export function pictureBox(shapes, pin, width, height) {
+  const points = [pin, ...shapes.flatMap((shape) => shape.points)].map((point) => toPixels(point, width, height));
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const minimum = Math.min(width, height) / 3;
+  const margin = Math.min(width, height) * 0.06;
+  const span = (low, high, limit) => {
+    const size = Math.min(limit, Math.max(minimum, high - low + margin * 2));
+    const centre = (low + high) / 2;
+    const start = Math.min(Math.max(0, centre - size / 2), limit - size);
+    return [Math.round(start), Math.round(size)];
+  };
+  const [x, boxWidth] = span(Math.min(...xs), Math.max(...xs), width);
+  const [y, boxHeight] = span(Math.min(...ys), Math.max(...ys), height);
+  return { x, y, width: boxWidth, height: boxHeight };
+}
+
+/** Every pin shown on a page, with the markup it belongs to, for tapping. */
+export function pagePins(markups) {
+  return markups.flatMap((markup) =>
+    markup.shapes
+      .filter((shape) => shape.type === "pin" && shape.points.length === 1)
+      .map((shape) => ({ markup, shape })),
+  );
+}

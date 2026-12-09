@@ -96,6 +96,13 @@ const mocks = {
   },
   "./site-inspection-offline.mjs": { inspectionOutboxItem: () => ({}), isOfflineError: () => false },
   "./site-outbox-copy": { siteOutboxCopy: { en: {}, ar: {} } },
+  "./drawing-markup/markup-handoff": {
+    fillHandoff: () => "",
+    handoffPictureFile: async () => null,
+    markupHandoffCopy: { en: { pictureAttached: "" }, ar: { pictureAttached: "" } },
+    takeMarkupHandoff: () => null,
+  },
+  "./drawing-markup/pin-picture-preview": { PinPicturePreview: () => null },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
     useUnsavedDashboardNavigation: () => ({
       hasUnsavedChanges: false,

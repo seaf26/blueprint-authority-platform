@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Contracts\ApprovedContractFieldDocumentReader;
 use App\Modules\Site\DTOs\ApprovedContractFieldDocument;
+use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,8 @@ final readonly class FieldDrawingMarkups
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private ApprovedContractFieldDocumentReader $fieldDocuments,
+        private SiteRfiSubmissionOptions $rfiOptions,
+        private SiteContractorDrawingRepository $drawings,
     ) {}
 
     /** @return list<array<string, mixed>>|null Null conceals an unreadable contract or drawing. */
@@ -224,6 +227,62 @@ final readonly class FieldDrawingMarkups
         }
 
         return $context + ['row' => $row];
+    }
+
+    /**
+     * Spec 348 phase 5: whether a pin on this drawing may start an NCR or an RFI for the caller. The answers use the same
+     * rules as raising them: an NCR needs the caller's company to hold an Execution appointment and the caller the
+     * site.ncr.raise grant for the drawing's discipline (after the completed handover); an RFI needs this drawing among
+     * the caller's RFI sources. The forms still check everything again when sent.
+     *
+     * @return array{ncr: bool, rfi: bool, discipline: string}|null
+     */
+    public function raiseOptions(User $user, string $contractId, string $shopDrawingId): ?array
+    {
+        $context = $this->context($user, $contractId, $shopDrawingId);
+        if ($context === null) {
+            return null;
+        }
+        ['account' => $account, 'contract' => $contract] = $context;
+
+        // The shop drawing's own discipline (Structural, Mechanical, ...), the one NCRs are raised under.
+        $discipline = null;
+        foreach ($this->drawings->approvedForFieldForContract($contract->id, $contract->businessVersion) as $drawing) {
+            if ($drawing->id === $shopDrawingId) {
+                $discipline = (string) $drawing->discipline;
+                break;
+            }
+        }
+        if ($discipline === null) {
+            return null;
+        }
+
+        $ncr = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) !== null
+            && $this->contracts->activeExecutionAppointmentId($account->company_id, $contract->projectId, $contract->id, now()) !== null
+            && $this->access->allows(new ScopedAccessRequest(
+                $account->id,
+                'site.ncr.raise',
+                ScopedGrantScope::contract($contract->projectId, $contract->id),
+                AppointmentRequirement::Execution,
+                now(),
+                ['execution-resident-engineer'],
+                phase: 'Execution',
+                discipline: $discipline,
+                recordState: 'open',
+            ));
+
+        $rfi = false;
+        $options = $this->rfiOptions->list($user, $contract->id);
+        if (($options['status'] ?? null) === 'ready') {
+            foreach ($options['items'] ?? [] as $item) {
+                if (($item['id'] ?? null) === $shopDrawingId) {
+                    $rfi = true;
+                    break;
+                }
+            }
+        }
+
+        return ['ncr' => $ncr, 'rfi' => $rfi, 'discipline' => $discipline];
     }
 
     /** @return array{account: CustomerAccount, contract: SiteContractSnapshot, document: ApprovedContractFieldDocument}|null */

@@ -350,3 +350,86 @@ export function MarkupScalePanel({
     </section>
   );
 }
+
+export type RaiseOptions =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; ncr: boolean; rfi: boolean; discipline: string };
+
+/** Spec 348 phase 5: what a tapped pin can start. Only shared marks start an NCR or RFI. */
+export function MarkupPinCard({
+  copy,
+  pinLabel,
+  text,
+  shared,
+  options,
+  busy,
+  onRaise,
+  onClose,
+}: {
+  copy: Copy;
+  pinLabel: string;
+  text: string | null;
+  shared: boolean;
+  options: RaiseOptions;
+  busy: boolean;
+  onRaise: (kind: "ncr" | "rfi") => void;
+  onClose: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  let body: React.ReactNode;
+  if (!shared) body = <p className="text-muted-foreground text-sm">{copy.raiseShareFirst}</p>;
+  else if (options.status === "loading")
+    body = (
+      <p role="status" className="text-muted-foreground text-sm">
+        {copy.raiseChecking}
+      </p>
+    );
+  else if (options.status === "failed")
+    body = (
+      <p role="alert" className="text-destructive text-sm">
+        {copy.raiseFailed}
+      </p>
+    );
+  else if (!options.ncr && !options.rfi) body = <p className="text-muted-foreground text-sm">{copy.raiseNone}</p>;
+  else
+    body = (
+      <>
+        <p className="text-muted-foreground text-sm">{copy.raiseHint}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {options.ncr ? (
+            <Button type="button" disabled={busy} onClick={() => onRaise("ncr")}>
+              {copy.raiseNcr}
+            </Button>
+          ) : null}
+          {options.rfi ? (
+            <Button type="button" disabled={busy} onClick={() => onRaise("rfi")}>
+              {copy.raiseRfi}
+            </Button>
+          ) : null}
+        </div>
+        {busy ? (
+          <p role="status" className="text-muted-foreground mt-2 text-sm">
+            {copy.raisePreparing}
+          </p>
+        ) : null}
+      </>
+    );
+  return (
+    <section aria-labelledby="markup-pin-title" className="border-t p-3">
+      <h2 id="markup-pin-title" ref={heading} tabIndex={-1} className="font-medium outline-none">
+        {pinLabel}
+      </h2>
+      {text ? (
+        <p className="mt-1 text-sm" dir="auto">
+          {text}
+        </p>
+      ) : null}
+      <div className="mt-2">{body}</div>
+      <Button type="button" variant="ghost" className="mt-2" disabled={busy} onClick={onClose}>
+        {copy.close}
+      </Button>
+    </section>
+  );
+}

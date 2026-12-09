@@ -19,7 +19,9 @@ import {
   metresPerPointFromSheetScale,
   nextPinNumber,
   ownDraft,
+  pagePins,
   penShape,
+  pictureBox,
   replaceableShared,
   safePixelRatio,
   shapeElements,
@@ -28,14 +30,18 @@ import {
   visibleMarkups,
   withMarkup,
 } from "./markup-geometry.mjs";
+import { saveMarkupHandoff } from "./markup-handoff";
+import { blobToDataUrl, markedAreaPicture, screenArea } from "./markup-picture";
 import {
   MarkupActionBar,
   type MarkupColor,
   MarkupConfirm,
+  MarkupPinCard,
   MarkupScalePanel,
   MarkupTextForm,
   type MarkupTool,
   MarkupToolRow,
+  type RaiseOptions,
 } from "./markup-toolbar";
 import { drawingViewerCopy } from "./viewer-copy";
 
@@ -170,6 +176,10 @@ export function FieldDrawingViewer({
   const strokePointer = useRef<number | null>(null);
   const tap = useRef<{ id: number; x: number; y: number } | null>(null);
   const escapeAction = useRef<() => void>(() => undefined);
+  // Phase 5: a tapped pin, and what the caller may start from it (asked once per opening).
+  const [pinCard, setPinCard] = useState<{ markup: FieldDrawingMarkup; shape: MarkupShape } | null>(null);
+  const [raiseOptions, setRaiseOptions] = useState<RaiseOptions | null>(null);
+  const [raising, setRaising] = useState(false);
 
   // Open the drawing.
   useEffect(() => {
@@ -318,11 +328,13 @@ export function FieldDrawingViewer({
   // The measuring scale saved on this phone for this exact file and page.
   useEffect(() => {
     setScale(readScale(fileVersionId, page));
+    setPinCard(null);
   }, [fileVersionId, page]);
 
   // --- Marking up -------------------------------------------------------------------------------------------------
   const startEditing = (replacing: FieldDrawingMarkup | null) => {
     if (!markups) return;
+    setPinCard(null);
     const existing = replacing ? null : ownDraft(markups, fileVersionId, page);
     if (existing) {
       setDraft({
@@ -368,7 +380,9 @@ export function FieldDrawingViewer({
     else endEditing();
   };
   escapeAction.current = () => {
-    if (scalePanel) setScalePanel(null);
+    if (pinCard) {
+      if (!raising) setPinCard(null);
+    } else if (scalePanel) setScalePanel(null);
     else if (textAt) setTextAt(null);
     else if (confirm) setConfirm(null);
     else requestLeave("close");
@@ -574,6 +588,92 @@ export function FieldDrawingViewer({
         scale: scale.denominator ? `${format(1)}:${format(scale.denominator)}` : copy.scaleFromKnown,
       })
     : null;
+
+  // --- Pin → NCR / RFI (phase 5) ------------------------------------------------------------------------------
+  const loadRaiseOptions = async () => {
+    if (raiseOptions && raiseOptions.status !== "failed") return;
+    setRaiseOptions({ status: "loading" });
+    try {
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/field-documents/${encodeURIComponent(shopDrawingId)}/raise-options`,
+        { cache: "no-store", credentials: "same-origin" },
+      );
+      const body = response.ok ? await response.json().catch(() => null) : null;
+      const options = body?.options;
+      if (options && typeof options.ncr === "boolean" && typeof options.rfi === "boolean") {
+        setRaiseOptions({
+          status: "ready",
+          ncr: options.ncr,
+          rfi: options.rfi,
+          discipline: typeof options.discipline === "string" ? options.discipline : "",
+        });
+      } else if (response.status === 401 || response.status === 403 || response.status === 404) {
+        setRaiseOptions({ status: "ready", ncr: false, rfi: false, discipline: "" });
+      } else setRaiseOptions({ status: "failed" });
+    } catch {
+      setRaiseOptions({ status: "failed" });
+    }
+  };
+  const openPin = (markup: FieldDrawingMarkup, shape: MarkupShape) => {
+    setPinCard({ markup, shape });
+    if (markup.state === "shared") void loadRaiseOptions();
+  };
+  // The marked area drawn again from the file at up to 1200 px, sharp whatever the phone's zoom.
+  const sharpArea = async (box: { x: number; y: number; width: number; height: number }) => {
+    if (documentState.status !== "ready" || !size) return null;
+    try {
+      const pdfPage = await documentState.pdf.getPage(page);
+      const natural = pdfPage.getViewport({ scale: 1 });
+      const k = Math.min(16, 1200 / Math.max(box.width, box.height));
+      const viewport = pdfPage.getViewport({ scale: (size.width / natural.width) * k });
+      const area = document.createElement("canvas");
+      area.width = Math.max(1, Math.round(box.width * k));
+      area.height = Math.max(1, Math.round(box.height * k));
+      const task = pdfPage.render({
+        canvas: area,
+        viewport,
+        transform: [1, 0, 0, 1, -box.x * k, -box.y * k],
+      }) as unknown as RenderTask;
+      await task.promise;
+      return area;
+    } catch {
+      return null;
+    }
+  };
+  const raise = async (kind: "ncr" | "rfi") => {
+    if (!pinCard || !size || !canvas.current || raiseOptions?.status !== "ready") return;
+    setRaising(true);
+    const { markup, shape } = pinCard;
+    const pin = shape.points[0] as Point;
+    const box = pictureBox(markup.shapes, pin, size.width, size.height);
+    const area = (await sharpArea(box)) ?? screenArea(canvas.current, size, box);
+    const blob = area ? await markedAreaPicture(area, size, box, markup.shapes) : null;
+    const picture = blob ? await blobToDataUrl(blob) : null;
+    saveMarkupHandoff({
+      kind,
+      contractId,
+      shopDrawingId,
+      fileVersionId,
+      markupId: markup.markupId,
+      drawingLabel: label,
+      page,
+      pinNumber: shape.number ?? 1,
+      pinText: shape.text ?? null,
+      discipline: raiseOptions.discipline,
+      picture,
+      createdAt: Date.now(),
+    });
+    const target = new URL("/dashboard/site", window.location.origin);
+    const projectId = new URLSearchParams(window.location.search).get("projectId");
+    if (projectId) target.searchParams.set("projectId", projectId);
+    target.searchParams.set("contractId", contractId);
+    target.searchParams.set("section", kind === "ncr" ? "review" : "submit");
+    target.hash = kind === "ncr" ? "site-ncr-workflow" : "site-rfi-form";
+    if (target.pathname + target.search === window.location.pathname + window.location.search) {
+      window.location.hash = target.hash;
+      window.location.reload();
+    } else window.location.assign(target.toString());
+  };
 
   const pages = documentState.status === "ready" ? documentState.pdf.numPages : 0;
   const hidden = new Set([draft?.markupId, draft?.replacesMarkupId].filter(Boolean));
@@ -787,6 +887,19 @@ export function FieldDrawingViewer({
                 ))}
               </svg>
             ) : null}
+            {size && showMarks && !editing
+              ? pagePins(pageMarkups).map(({ markup, shape }) => (
+                  <button
+                    key={`${markup.markupId}-${shape.number}`}
+                    type="button"
+                    data-testid="markup-pin"
+                    aria-label={fill(copy.pinButton, { pin: format(shape.number ?? 1) })}
+                    className="focus-visible:ring-ring absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-2"
+                    style={{ left: shape.points[0][0] * size.width, top: shape.points[0][1] * size.height }}
+                    onClick={() => openPin(markup, shape)}
+                  />
+                ))
+              : null}
             {size && editing ? (
               <svg
                 className="absolute inset-0 overflow-visible"
@@ -819,7 +932,18 @@ export function FieldDrawingViewer({
           </div>
         </div>
       </div>
-      {confirm?.kind === "share" ? (
+      {pinCard && !editing ? (
+        <MarkupPinCard
+          copy={copy}
+          pinLabel={fill(copy.pinTitle, { pin: format(pinCard.shape.number ?? 1) })}
+          text={pinCard.shape.text ?? null}
+          shared={pinCard.markup.state === "shared"}
+          options={raiseOptions ?? { status: "loading" }}
+          busy={raising}
+          onRaise={(kind) => void raise(kind)}
+          onClose={() => setPinCard(null)}
+        />
+      ) : confirm?.kind === "share" ? (
         <MarkupConfirm
           title={copy.shareTitle}
           body={copy.shareBody}

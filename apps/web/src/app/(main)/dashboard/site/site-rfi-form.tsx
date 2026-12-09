@@ -14,6 +14,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
+import { fillHandoff, handoffPictureFile, markupHandoffCopy, takeMarkupHandoff } from "./drawing-markup/markup-handoff";
+import { PinPicturePreview } from "./drawing-markup/pin-picture-preview";
+
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type OptionsResponse = { status: string; items?: Drawing[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,6 +42,10 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // Spec 348 phase 5: filled in from a pin on a drawing.
+  const [fromPin, setFromPin] = useState<string | null>(null);
+  const [pinFile, setPinFile] = useState<File | null>(null);
+  const handoffTried = useRef(false);
   const drawing = useMemo(() => drawings.find((item) => item.id === drawingId) ?? null, [drawings, drawingId]);
   const locked = Boolean(rfiId);
   const csrf =
@@ -70,6 +77,25 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
     };
   }, [contractId]);
 
+  useEffect(() => {
+    if (state !== "ready" || !contractId || handoffTried.current) return;
+    handoffTried.current = true;
+    const handoff = takeMarkupHandoff("rfi", contractId);
+    if (!handoff) return;
+    const words = markupHandoffCopy[locale];
+    if (drawings.some((item) => item.id === handoff.shopDrawingId)) setDrawingId(handoff.shopDrawingId);
+    setSubject(fillHandoff(words.subject, handoff, locale).slice(0, 255));
+    setQuestion(fillHandoff(words.body, handoff, locale));
+    setFromPin(fillHandoff(words.filledFrom, handoff, locale));
+    navigation.markDirty("site-rfi-compose");
+    void handoffPictureFile(handoff).then((picture) => {
+      if (!picture) return;
+      setFile(picture);
+      setPinFile(picture);
+    });
+    window.requestAnimationFrame(() => document.getElementById("site-rfi-form")?.scrollIntoView({ block: "start" }));
+  }, [state, contractId, drawings, locale, navigation]);
+
   function reset() {
     navigation.clearDirty("site-rfi-compose");
     setSubject("");
@@ -82,6 +108,8 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
     setAttachmentFileVersionId("");
     setSubmitted(false);
     setMessage("");
+    setFromPin(null);
+    setPinFile(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -176,6 +204,11 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
             onChange={() => navigation.markDirty("site-rfi-compose")}
             onSubmit={(event) => void submit(event)}
           >
+            {fromPin ? (
+              <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+                {fromPin}
+              </p>
+            ) : null}
             <div className="flex flex-col gap-2">
               <Label htmlFor="site-rfi-drawing">{copy.relatedDrawing}</Label>
               <NativeSelect
@@ -226,6 +259,12 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
                 disabled={locked || busy || submitted}
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               />
+              {file && pinFile === file ? (
+                <PinPicturePreview
+                  file={file}
+                  caption={markupHandoffCopy[locale].pictureAttached.replace("{name}", file.name)}
+                />
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={busy || submitted || state !== "ready" || !drawing}>

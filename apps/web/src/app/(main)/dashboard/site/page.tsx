@@ -46,6 +46,8 @@ export default async function Page({
   const params = await searchParams;
   const projectIdValue = params.projectId;
   const openReview = params.section === "review";
+  // A pin on a drawing opens the RFI form here (spec 348 phase 5).
+  const openSubmit = params.section === "submit";
   const projectId = typeof projectIdValue === "string" ? projectIdValue : null;
   const contractId = typeof params.contractId === "string" && UUID.test(params.contractId) ? params.contractId : null;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
@@ -79,7 +81,7 @@ export default async function Page({
       <SiteOutboxList locale={locale} timeZone={timeZone} />
       <SiteDrawingsOnPhone locale={locale} timeZone={timeZone} />
       <SiteCommandCenter locale={locale} timeZone={timeZone} />
-      <details className="group border-b py-3">
+      <details open={openSubmit} className="group border-b py-3">
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
           {groups.submit}
         </summary>

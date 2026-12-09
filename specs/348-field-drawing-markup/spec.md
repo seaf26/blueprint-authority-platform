@@ -37,7 +37,7 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 | 2 | Viewer: field drawing pages with pdf.js, pinch/scroll zoom, page switch, shared + own markups shown | Built 9 Dec 2026 |
 | 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | Built 9 Dec 2026 |
 | 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | Built 9 Dec 2026 |
-| 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | To do |
+| 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | Built 9 Dec 2026 |
 | 6 | Compare two revisions side by side, markups on each; phone pass, EN and AR | To do |
 
 ## Phase 1 notes
@@ -99,6 +99,26 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
   up-and-down line and above a sideways one.
 - Checked in the browser at phone size in Arabic and English: at 1:100, 400 points on A3 measured 14.11 m; after
   setting 400 points = 6 m, 200 points measured 3.00 m and a vertical 505 points 7.58 m. No server change.
+
+## Phase 5 notes
+
+- New server check `GET contracts/{c}/field-documents/{sd}/raise-options` answers `{ncr, rfi, discipline}` with the
+  same rules the forms enforce: NCR needs a completed handover, the caller's company's active Execution appointment and
+  the `site.ncr.raise` grant for the shop drawing's discipline; RFI needs the drawing among the caller's RFI sources.
+  Same 404 as the markups for anyone outside the contract. The forms still check everything again when sent.
+- Outside drawing mode each pin is a 44 px tap target. Tapping opens a card with the pin's note and "Raise NCR" and/or
+  "Raise RFI" as the server allows. A pin on an unshared draft only says to share first (other parties must be able
+  to see what the report points to). No rights: a plain sentence saying who can raise what.
+- Raising draws the marked area again from the PDF at up to 1200 px (falling back to the screen copy), puts the marks
+  on top, and saves a JPEG with the drawing, page, pin and note in this tab's session storage for 30 minutes. It then
+  opens the Site page at the NCR raise form (Review section) or the RFI form (Submit section, which now opens with
+  `?section=submit`).
+- The form takes the handover once, only for the same contract: RFI selects the drawing and fills subject and
+  question; NCR picks the discipline and fills location and description. The picture is attached and previewed, and
+  counts as the NCR's observation evidence. Everything else (severity, deadline, corrective action) is left to the
+  person. Wording in English and Arabic, with Arabic digits in Arabic.
+- Checked in the browser at phone size in Arabic (RFI) and English (NCR) with practice answers; the picture came out
+  680 px before the size cap was raised.
 
 ## Not in this spec
 

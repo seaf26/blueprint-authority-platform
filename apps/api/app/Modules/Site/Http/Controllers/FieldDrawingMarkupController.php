@@ -27,6 +27,21 @@ final class FieldDrawingMarkupController extends Controller
         return $items === null ? $this->error('FIELD_DRAWING_NOT_FOUND', 404) : $this->data($items);
     }
 
+    /** Spec 348 phase 5: may a pin on this drawing start an NCR or an RFI for the caller. */
+    public function raiseOptions(Request $request, string $contractId, string $shopDrawingId, FieldDrawingMarkups $markups): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
+        if (! Str::isUuid($contractId) || ! Str::isUuid($shopDrawingId)) {
+            return $this->error('FIELD_DRAWING_NOT_FOUND', 404);
+        }
+        $options = $markups->raiseOptions($user, $contractId, $shopDrawingId);
+
+        return $options === null ? $this->error('FIELD_DRAWING_NOT_FOUND', 404) : $this->data($options);
+    }
+
     public function store(Request $request, string $contractId, string $shopDrawingId, FieldDrawingMarkups $markups): JsonResponse
     {
         $user = $request->user();

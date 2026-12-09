@@ -63,3 +63,10 @@ export function measureMetres(
 export function formatMetres(metres: number): string;
 export function parseMetres(input: string): number | null;
 export function endTicks(from: Point, to: Point, size?: number): string;
+export function pictureBox(
+  shapes: MarkupShape[],
+  pin: Point,
+  width: number,
+  height: number,
+): { x: number; y: number; width: number; height: number };
+export function pagePins(markups: FieldDrawingMarkup[]): Array<{ markup: FieldDrawingMarkup; shape: MarkupShape }>;

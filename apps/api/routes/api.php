@@ -741,6 +741,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/markups', [FieldDrawingMarkupController::class, 'index'])
             ->whereUuid('contractId')->whereUuid('shopDrawingId')
             ->name('site.field-documents.markups.index');
+        Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/raise-options', [FieldDrawingMarkupController::class, 'raiseOptions'])
+            ->whereUuid(['contractId', 'shopDrawingId'])
+            ->middleware('throttle:120,1')->name('site.field-documents.raise-options');
         Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/markups', [FieldDrawingMarkupController::class, 'store'])
             ->whereUuid('contractId')->whereUuid('shopDrawingId')
             ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:60,1'])->name('site.field-documents.markups.store');

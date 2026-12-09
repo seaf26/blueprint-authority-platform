@@ -578,6 +578,100 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         $this->getJson($url)->assertNotFound();
     }
 
+    public function test_raise_options_say_who_may_start_an_ncr_or_rfi_from_a_pin(): void
+    {
+        $this->setUpMarkupReaders();
+        $url = '/api/v1/contracts/'.self::CONTRACT.'/field-documents/'.self::NOTE_SHOP_DRAWING.'/raise-options';
+
+        foreach ([self::OWNER_READER, self::CONTRACTOR_READER, self::CONSULTANT_READER, self::RESIDENT_ENGINEER] as $reader) {
+            Passport::actingAs($this->users[$reader]);
+            // The shop drawing's own discipline value in this fixture.
+            $this->getJson($url)->assertOk()->assertJsonPath('data.discipline', 'structural')
+                ->assertJsonPath('data.ncr', false)->assertJsonPath('data.rfi', false);
+        }
+
+        // The resident engineer of the appointed Consultant, with the NCR grant for the drawing's discipline and after
+        // the completed handover, may start an NCR; a Consultant never starts an RFI.
+        $this->seedCompletedHandover();
+        ScopedAccessGrant::query()->create([
+            'id' => (string) str()->uuid(),
+            'customer_account_id' => self::RESIDENT_ENGINEER,
+            'company_id' => self::CONSULTANT_COMPANY,
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['site.ncr.raise'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['open']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::RESIDENT_ENGINEER,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $response = $this->getJson($url)->assertOk();
+        $response->assertJsonPath('data.ncr', true)->assertJsonPath('data.rfi', false);
+
+        // Only current field drawings of this contract answer.
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/'.self::NOTE_DESIGN_DRAWING.'/raise-options')
+            ->assertNotFound();
+    }
+
+    /** A handover revision signed by all three roles and named by the contract, so Site work may start. */
+    private function seedCompletedHandover(): void
+    {
+        $revision = '5c000000-0000-0000-0000-000000000001';
+        $handover = '5c000000-0000-0000-0000-000000000002';
+        $contractVersion = (int) DB::table('contracts')->where('id', self::CONTRACT)->value('business_version');
+        DB::table('contract_site_handover_revisions')->insert([
+            'id' => $revision,
+            'handover_id' => $handover,
+            'contract_id' => self::CONTRACT,
+            'project_id' => self::PROJECT,
+            'business_version' => 1,
+            'contract_business_version' => $contractVersion,
+            'inspection_date' => '2026-12-01',
+            'effective_date' => '2026-12-01',
+            'site_conditions' => 'Synthetic: site clear.',
+            'constraints' => 'None.',
+            'observations' => 'None.',
+            'designated_owner_project_manager_id' => self::OWNER_READER,
+            'designated_contractor_site_manager_id' => self::CONTRACTOR_READER,
+            'created_by_customer_account_id' => self::OWNER_READER,
+            'command_id' => 'markup-raise-options-handover',
+            'command_fingerprint' => str_repeat('a', 64),
+            'created_at' => now(),
+        ]);
+        foreach ([
+            ['owner-project-manager', self::OWNER_READER, self::OWNER_COMPANY],
+            ['contractor-site-manager', self::CONTRACTOR_READER, self::CONTRACTOR_COMPANY],
+            ['execution-resident-engineer', self::RESIDENT_ENGINEER, self::CONSULTANT_COMPANY],
+        ] as $index => [$role, $account, $company]) {
+            DB::table('contract_site_handover_signatures')->insert([
+                'id' => sprintf('5c000000-0000-0000-0000-%012d', $index + 10),
+                'handover_revision_id' => $revision,
+                'handover_business_version' => 1,
+                'actor_customer_account_id' => $account,
+                'company_id' => $company,
+                'role_id' => $role,
+                'recorded_at' => now(),
+                'command_id' => 'markup-raise-options-signature-'.$index,
+                'command_fingerprint' => str_repeat('b', 64),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        DB::table('contracts')->where('id', self::CONTRACT)->update([
+            'required_handover_ref' => json_encode(['recordType' => 'site-handover', 'recordId' => $handover, 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+        ]);
+    }
+
     private function setUpMarkupReaders(): void
     {
         $this->setUpFieldDrawingWithResidentEngineer();

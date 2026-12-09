@@ -51,6 +51,33 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'MARKUP_CONFLICT (id reused differently, or the shared markup is already replaced).', $ref: '#/components/responses/Error' }
         '422': { description: VALIDATION_FAILED or MARKUP_INVALID., $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/raise-options:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+    get:
+      operationId: getFieldDrawingRaiseOptions
+      summary: "Whether a pin on this field drawing may start an NCR (appointed Consultant) or an RFI (Contractor) for the caller; the forms check again when sent."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: What the caller may start, and the shop drawing's discipline.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [ncr, rfi, discipline]
+                    properties:
+                      ncr: { type: boolean }
+                      rfi: { type: boolean }
+                      discipline: { type: string }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}:
     parameters:
       - { $ref: '#/components/parameters/ContractId' }
