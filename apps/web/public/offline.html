@@ -72,6 +72,17 @@
         font-weight: 500;
         cursor: pointer;
       }
+      ul.kept {
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 8px;
+        font-size: 0.875rem;
+      }
+      ul.kept a {
+        color: var(--fg);
+      }
       svg {
         width: 32px;
         height: 32px;
@@ -91,12 +102,38 @@
         <h1>You are offline</h1>
         <p>Blueprint Authority needs a connection to load project records. Nothing you saved is lost. Try again when you have signal.</p>
         <button type="button" onclick="location.reload()">Try again</button>
+        <ul class="kept" data-label="Site page kept on this phone · contract"></ul>
       </section>
       <section lang="ar" dir="rtl">
         <h1>أنت غير متصل بالإنترنت</h1>
         <p>يحتاج Blueprint Authority إلى اتصال لتحميل سجلات المشروع. لم يُفقد أي شيء حفظته. حاول مرة أخرى عند توفر الشبكة.</p>
         <button type="button" onclick="location.reload()">إعادة المحاولة</button>
+        <ul class="kept" data-label="صفحة الموقع المحفوظة على هذا الهاتف · العقد"></ul>
       </section>
     </main>
+    <script>
+      // Spec 347 phase 6: links to the Site pages this phone kept, which open with no signal. Only paths are read.
+      if ("caches" in self) {
+        caches
+          .open("ba-site-page-v1")
+          .then((cache) => cache.keys())
+          .then((requests) => {
+            for (const list of document.querySelectorAll("ul.kept")) {
+              for (const request of requests) {
+                const url = new URL(request.url);
+                if (url.origin !== location.origin || url.pathname !== "/dashboard/site") continue;
+                const contract = (url.searchParams.get("contractId") || "").slice(0, 8);
+                const item = document.createElement("li");
+                const link = document.createElement("a");
+                link.href = url.pathname + url.search;
+                link.textContent = list.dataset.label + " " + contract;
+                item.append(link);
+                list.append(item);
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    </script>
   </body>
 </html>

@@ -39,7 +39,7 @@ phone keeps them and sends them by itself when signal returns.
 | 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | Built 9 Dec 2026 |
 | 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | Built 9 Dec 2026 |
 | 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | Built 9 Dec 2026 |
-| 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | To do |
+| 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | Built 9 Dec 2026; real-phone pass still to do |
 
 ## Phase 2 notes
 
@@ -90,6 +90,23 @@ phone keeps them and sends them by itself when signal returns.
   Execution appointment). The server's arrival time stays the official time and is shown beside it.
 - Shown on: "my inspection requests", the inspection detail page (consultant review), the NCR list. Daily report
   history and NCR responses are recorded but not yet displayed.
+
+## Phase 6 notes
+
+- `public/sw.js` keeps one signed-in page: `/dashboard/site` exactly (one copy per contract, keyed by its address),
+  network first, in cache `ba-site-page-v1`. A signed-out or refused answer deletes the copy. With no signal the kept
+  copy opens; otherwise the bilingual offline page, which now lists the Site pages kept on this phone.
+- Public build files (`/_next/static/`) go in `ba-site-build-v1`, capped at 400 entries, so the kept page can run.
+  API answers, in-app data requests (`_rsc`), sign-in pages and every other dashboard page are still never stored.
+- Sign-out and the 7-day rule delete `ba-site-page-v1` with the offline database (`wipeOfflineData`).
+- A sync now counts only when `/api/auth/session` answers signed in, never just because the phone says it is online:
+  a kept page opened on a phone with weak signal must not reset the 7-day clock.
+- Checked on this computer: the Site page answer can be stored and replayed (200, not redirected, no `Vary: *`,
+  130 KB with its 58 build files). The desktop app's browser pane does not run service workers, so the full
+  no-signal opening could not be clicked through here.
+- Still to do by a person with real phones: install on an iPhone (Safari) and an Android phone (Chrome), open a
+  contract's Site page with signal, turn on flight mode, then reopen it, save an inspection request, an NCR and a
+  daily report, keep and open a drawing, turn signal back on and check everything sent once, in English and Arabic.
 
 ## Not offline
 

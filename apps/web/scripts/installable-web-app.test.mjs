@@ -73,7 +73,11 @@ async function loadWorker({ online = true } = {}) {
   const listeners = {};
   const stored = new Map();
   const puts = [];
+  const opened = [];
   const cache = {
+    keys: async () => [],
+    delete: async () => true,
+    match: async (request) => stored.get(typeof request === "string" ? request : new URL(request.url).pathname),
     addAll: async (urls) => {
       for (const url of urls) stored.set(url, `cached:${url}`);
     },
@@ -84,7 +88,10 @@ async function loadWorker({ online = true } = {}) {
     },
   };
   const caches = {
-    open: async () => cache,
+    open: async (name) => {
+      opened.push(name);
+      return cache;
+    },
     keys: async () => ["ba-static-v0", "ba-static-v2"],
     delete: async () => true,
     match: async (request) => stored.get(typeof request === "string" ? request : new URL(request.url).pathname),
@@ -114,7 +121,7 @@ async function loadWorker({ online = true } = {}) {
     });
     return { responded, settle: async () => [await responded, await Promise.all(waits)][0] };
   };
-  return { listeners, dispatch, puts, stored };
+  return { listeners, dispatch, puts, stored, opened };
 }
 
 test("service worker never caches or answers /api/ requests", async () => {
@@ -131,12 +138,7 @@ test("service worker never caches or answers /api/ requests", async () => {
 
 test("service worker never caches signed-in dashboard pages or their data requests", async () => {
   const worker = await loadWorker();
-  for (const path of [
-    "/dashboard",
-    "/dashboard/site?contractId=x",
-    "/dashboard/site/inspections/123",
-    "/auth/v2/login",
-  ]) {
+  for (const path of ["/dashboard", "/dashboard/site/inspections/123", "/dashboard/sites", "/auth/v2/login"]) {
     // Page loads go to the network and are never written to the cache.
     const navigation = worker.dispatch(path, { mode: "navigate" });
     assert.ok(navigation.responded, `${path} navigation is answered from the network`);
@@ -147,6 +149,30 @@ test("service worker never caches signed-in dashboard pages or their data reques
     assert.equal(worker.dispatch(path).responded, null);
   }
   assert.deepEqual(worker.puts, [], "no dashboard, sign-in or RSC response is stored");
+});
+
+test("service worker keeps only the Site page itself for no-signal opening, in its own cache", async () => {
+  const worker = await loadWorker();
+  await worker.dispatch("/dashboard/site?contractId=x&projectId=y", { mode: "navigate" }).settle();
+  assert.deepEqual(worker.puts, ["/dashboard/site"]);
+  assert.ok(worker.opened.includes("ba-site-page-v1"), "kept apart so sign-out and the 7-day rule can delete it");
+  // In-app data requests for the Site page are still never answered or stored.
+  assert.equal(worker.dispatch("/dashboard/site?contractId=x&_rsc=1").responded, null);
+
+  const offline = await loadWorker({ online: false });
+  offline.stored.set("/dashboard/site", "kept:site");
+  const page = await offline.dispatch("/dashboard/site?contractId=x", { mode: "navigate" }).settle();
+  assert.equal(page, "kept:site", "with no signal the kept Site page opens");
+});
+
+test("signing out and the 7-day rule delete the kept Site page with the rest of the offline data", async () => {
+  const store = await read("src/lib/offline/idb-store.mjs");
+  assert.match(store, /export const SITE_PAGE_CACHE = "ba-site-page-v1";/);
+  assert.match(store, /await caches\.delete\(SITE_PAGE_CACHE\)/);
+  const worker = await read("public/sw.js");
+  assert.match(worker, /const SITE_PAGE_CACHE = "ba-site-page-v1";/);
+  const client = await read("src/lib/offline/client.ts");
+  assert.match(client, /if \(body\?\.authenticated === true\) await markSynced/, "a kept page is not a sync");
 });
 
 test("service worker keeps only the fixed public files and shows the offline page when the network is down", async () => {
@@ -164,8 +190,9 @@ test("service worker keeps only the fixed public files and shows the offline pag
 
   await worker.dispatch("/pwa-icons/icon-192.png").settle();
   assert.deepEqual(worker.puts, ["/pwa-icons/icon-192.png"]);
-  // Build files and other paths are not stored (dev hot-reload files would pile up; offline page is self-contained).
-  assert.equal(worker.dispatch("/_next/static/chunks/app/layout.js").responded, null);
+  // Build files go to their own capped cache so the kept Site page can run; other paths are not stored.
+  await worker.dispatch("/_next/static/chunks/app/layout.js").settle();
+  assert.ok(worker.opened.includes("ba-site-build-v1"));
   assert.equal(worker.dispatch("/pwa-icons/icon-192.png?v=2").responded, null);
 
   const offline = await loadWorker({ online: false });
@@ -178,6 +205,7 @@ test("offline page is static, bilingual and holds no project data", async () => 
   const page = await read("public/offline.html");
   assert.match(page, /<section lang="en" dir="ltr">/);
   assert.match(page, /<section lang="ar" dir="rtl">/);
-  assert.doesNotMatch(page, /<script/);
-  assert.doesNotMatch(page, /\/api\//);
+  // Its one script only lists the Site pages kept on this phone; it fetches nothing.
+  assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|\/api\//);
+  assert.match(page, /caches\s+\.open\("ba-site-page-v1"\)/);
 });

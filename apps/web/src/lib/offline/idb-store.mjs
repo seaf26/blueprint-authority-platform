@@ -49,9 +49,13 @@ export function idbStore() {
   };
 }
 
+/** The service worker's kept Site page (public/sw.js): private, so it goes with everything else. */
+export const SITE_PAGE_CACHE = "ba-site-page-v1";
+
 /** Deletes everything the app keeps on this phone for offline use. Never throws; resolves once done or blocked. */
-export function wipeOfflineData() {
-  if (typeof indexedDB === "undefined") return Promise.resolve();
+export async function wipeOfflineData() {
+  if (typeof caches !== "undefined") await caches.delete(SITE_PAGE_CACHE).catch(() => false);
+  if (typeof indexedDB === "undefined") return;
   return new Promise((resolve) => {
     const request = indexedDB.deleteDatabase(OFFLINE_DB);
     request.onsuccess = () => resolve();

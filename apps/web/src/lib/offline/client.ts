@@ -67,8 +67,8 @@ export function sendOutboxNow(): Promise<void> {
 }
 
 /**
- * On page start: apply the 7-day wipe, then note that this page came from the server. Phase 6 caches Site pages for
- * offline opening; then this must only mark synced after a real server answer.
+ * On page start: apply the 7-day wipe, then count a sync only on a real server answer. The Site page may be the copy
+ * kept on the phone (spec 347 phase 6), so "online" alone proves nothing.
  */
 export async function startOutbox(): Promise<void> {
   const target = outboxStore();
@@ -80,7 +80,10 @@ export async function startOutbox(): Promise<void> {
       announceOutbox();
       return;
     }
-    if (navigator.onLine) await markSynced(target, new Date());
+    if (navigator.onLine === false) return;
+    const response = await fetch("/api/auth/session", { cache: "no-store" });
+    const body = response.ok ? await response.json().catch(() => null) : null;
+    if (body?.authenticated === true) await markSynced(target, new Date());
   } catch {
     // Storage may be blocked (private browsing); offline saving is then unavailable and forms work online only.
   }
