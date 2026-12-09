@@ -1,10 +1,10 @@
 import { Lock } from "lucide-react";
 
-import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { LandingCopy } from "@/lib/i18n/landing-copy";
 
 import styles from "../landing.module.css";
-import { formatCount, formatPercent } from "./format";
+import { formatCount, formatPercent, interpolate } from "./format";
 import { FigureLabel, SectionHead } from "./section-parts";
 
 type Access = keyof LandingCopy["evidence"]["access"]["values"];

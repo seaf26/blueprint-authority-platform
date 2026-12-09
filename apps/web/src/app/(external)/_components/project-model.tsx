@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 
-import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { LandingCopy } from "@/lib/i18n/landing-copy";
 
 import styles from "../landing.module.css";
-import { formatCount, twoDigits } from "./format";
+import { formatCount, interpolate, twoDigits } from "./format";
 import { type ProjectModelState, startProjectModel } from "./project-model-engine";
 
 /** Sample figures for the sample project, one row per stage: records, approvals, waiting on you. */

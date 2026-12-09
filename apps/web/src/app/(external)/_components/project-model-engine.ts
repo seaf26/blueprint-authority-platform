@@ -429,7 +429,7 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
   let clock = 0;
   let sceneStart = 0;
   let lastFrame = 0;
-  let frameCount = 0;
+  let lastDraw = 0;
   let built = 0;
   let ghost = 0.07;
   let craneAlpha = 0;
@@ -497,9 +497,12 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
 
   function draw(now: number) {
     if (!visible) return;
-    frameCount += 1;
-    // The small figures, and the hero on a phone, do not need every frame: the motion is slow.
-    if ((!hero || compact) && frameCount % 2 === 0) return;
+    // The motion is slow (the whole model drifts about 14 px a second), so it does not need every
+    // frame: 30 a second on a wide hero, 20 on phones and for the small figures. Dragging stays
+    // smooth. A time gap, not every Nth frame, so 120 Hz screens save as much as 60 Hz ones.
+    const slowGap = hero && !compact ? 30 : 48;
+    if (now - lastDraw < (dragging ? 0 : slowGap)) return;
+    lastDraw = now;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;

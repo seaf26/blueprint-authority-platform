@@ -220,3 +220,21 @@ test("each public page has an Arabic address that search engines can find", asyn
   const button = await read("app/(external)/_components/landing-locale-button.tsx");
   assert.match(button, /otherLanguagePath\(/, "the language button moves to the other language's address");
 });
+
+test("the public site does not send the dashboard dictionary to visitors, and the hero stays light", async () => {
+  // A client component that imports a value from the dashboard wording file ships all of it
+  // (over 600 KB of script) to the browser; only types may come from there.
+  for (const file of ["project-model.tsx", "landing-locale-button.tsx", "reading-lines.tsx"]) {
+    const source = await read(`app/(external)/_components/${file}`);
+    assert.match(source, /^"use client";/, `${file} runs in the browser`);
+    const valueImports = [...source.matchAll(/^import\s+(?!type\b)[^;]*from "@\/lib\/i18n\/dashboard-locale";/gm)];
+    assert.equal(valueImports.length, 0, `${file} only takes types from the dashboard wording file`);
+  }
+  const format = await read("app/(external)/_components/format.ts");
+  assert.match(format, /export function interpolate\(/, "the public pages have their own interpolate");
+
+  const engine = await read("app/(external)/_components/project-model-engine.ts");
+  assert.match(engine, /now - lastDraw < /, "the model draws on a time gap, not every frame");
+  const lines = await read("app/(external)/_components/reading-lines.tsx");
+  assert.match(lines, /box\.bottom < -screen \|\| box\.top > screen \* 2/, "text far off screen is not measured");
+});

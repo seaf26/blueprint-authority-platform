@@ -2,6 +2,15 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 const tag = (locale: DashboardLocale) => (locale === "ar" ? "ar-EG" : "en");
 
+/**
+ * Fills {name} slots in a wording line. The public pages keep their own copy of this one-liner:
+ * importing it from the dashboard wording file would send that whole dictionary (over 600 KB of
+ * script) to every visitor of the website.
+ */
+export function interpolate(template: string, values: Record<string, string | number>) {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
+}
+
 /** "04" in English, "٠٤" in Arabic. */
 export function twoDigits(value: number, locale: DashboardLocale) {
   return new Intl.NumberFormat(tag(locale), { minimumIntegerDigits: 2 }).format(value);

@@ -58,6 +58,10 @@ export function ReadingLines({
       }
       // Read every position first, then write, so the browser lays the text out only once.
       const box = element.getBoundingClientRect();
+      const screen = window.innerHeight;
+      // Far above or below the screen nothing is visible: skip measuring every word. The block
+      // is brought up to date as soon as it comes within two screens.
+      if (box.bottom < -screen || box.top > screen * 2) return;
       const lineOf: number[] = [];
       let line = -1;
       let lineTop = Number.NEGATIVE_INFINITY;
@@ -70,7 +74,6 @@ export function ReadingLines({
         lineOf.push(line);
       }
       const lineCount = line + 1;
-      const screen = window.innerHeight;
       const travel = screen * (START - END) + box.height / 2;
       const progress = Math.min(1, Math.max(0, (screen * START - box.top) / travel));
       // -1 before the first line is reached, lineCount once the last one has been read.
