@@ -11,6 +11,38 @@ info:
     actions. Only who did what, when and on which record is returned; audit details are never returned.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
+  /api/v1/contracts:
+    get:
+      operationId: listMyContracts
+      summary: List the contracts awarded to the caller's company that the caller may read, with their projects.
+      description: >-
+        Used by the contractor Home page to show projects. Only contracts awarded to the caller's own company are
+        considered, and each one is checked exactly as a single contract read, so a contract the caller cannot read is left
+        out. Newest first, at most 50.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The readable contracts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [contract_id, project_id, project_label, state, site_activation]
+                      properties:
+                        contract_id: { type: string, format: uuid }
+                        project_id: { type: string, format: uuid }
+                        project_label: { type: string }
+                        state: { type: string, enum: [Draft, Active] }
+                        site_activation: { type: string, enum: [Locked, Available] }
+                  meta: { type: object }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/projects/{projectId}/activity:
     get:
       operationId: getProjectActivityLog

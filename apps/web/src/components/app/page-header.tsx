@@ -58,7 +58,9 @@ export function PageHeader({ locale, title, breadcrumb, meta, description, actio
               </BreadcrumbList>
             </Breadcrumb>
           ) : null}
-          <h1 className="text-balance text-[1.75rem] leading-[2.125rem] font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-balance text-[2rem] leading-10 font-semibold tracking-tight rtl:tracking-normal">
+            {title}
+          </h1>
           {meta ? <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">{meta}</div> : null}
           {description ? (
             <p className="text-muted-foreground max-w-3xl text-sm leading-6 text-pretty">{description}</p>

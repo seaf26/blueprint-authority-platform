@@ -22,6 +22,7 @@ use App\Modules\Contracts\Http\Controllers\ListScopedFieldDocumentsController;
 use App\Modules\Contracts\Http\Controllers\ReadContractProgrammeController;
 use App\Modules\Contracts\Http\Controllers\ReadContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\ReadDraftContractSiteInspectionSlaConfigurationController;
+use App\Modules\Contracts\Http\Controllers\ListMyContractsController;
 use App\Modules\Contracts\Http\Controllers\ReadScopedContractController;
 use App\Modules\Contracts\Http\Controllers\ReviewContractProgrammeController;
 use App\Modules\Contracts\Http\Controllers\ReviseContractSiteHandoverController;
@@ -684,6 +685,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')->whereUuid('fileVersionId')->name('controlled-evidence.exact-content');
         Route::post('projects/{projectId}/documents', [ProjectDocumentRegisterController::class, 'store'])
             ->whereUuid('projectId')->name('projects.documents.store');
+        // Contracts awarded to the caller's company, each re-checked like a single read (Home project list for contractors).
+        Route::get('contracts', ListMyContractsController::class)->name('contracts.mine');
         Route::get('contracts/{contractId}', ReadScopedContractController::class)
             ->whereUuid('contractId')
             ->name('contracts.show');

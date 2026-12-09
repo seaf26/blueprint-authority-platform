@@ -53,6 +53,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts",
+      "name": "contracts.mine"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}",
       "name": "contracts.show"
     },

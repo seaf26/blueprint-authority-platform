@@ -520,6 +520,8 @@ paths:
     $ref: './first-administrator.yaml#/paths/~1api~1v1~1first-administrator-cases~1{caseId}~1commands~1activate'
   /api/v1/first-administrator-cases/{caseId}/outcome:
     $ref: './first-administrator.yaml#/paths/~1api~1v1~1first-administrator-cases~1{caseId}~1outcome'
+  /api/v1/contracts:
+    $ref: './project-activity.yaml#/paths/~1api~1v1~1contracts'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
   /api/v1/contracts/{contractId}/terms/content:

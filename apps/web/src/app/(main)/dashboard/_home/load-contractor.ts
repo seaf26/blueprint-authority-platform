@@ -1,17 +1,20 @@
-import { myTenderRegistrations, tenderOpportunities } from "@/server/auth/bff";
+import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
-import { interpolate, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import { myTenderRegistrations, tenderOpportunities } from "@/server/auth/bff";
 
-import { dueStatus, sortByDue } from "../role-home.mjs";
 import type { HomeGroup } from "../role-home.mjs";
+import { dueStatus, sortByDue } from "../role-home.mjs";
 
 const TIME_ZONE = "Africa/Cairo";
 
 /** What is waiting on a contractor, from the two cross-project tender lists. Each list degrades on its own. */
 export async function loadContractorGroups(handle: string, locale: DashboardLocale, now: number): Promise<HomeGroup[]> {
   const copy = roleHomeCopy[locale].groups;
-  const [registrations, opportunities] = await Promise.all([myTenderRegistrations(handle), tenderOpportunities(handle)]);
+  const [registrations, opportunities] = await Promise.all([
+    myTenderRegistrations(handle),
+    tenderOpportunities(handle),
+  ]);
   const when = (value: string | null | undefined) => (value ? formatProjectDateTime(value, locale, TIME_ZONE) : "—");
 
   const deadlines: HomeGroup =
@@ -30,7 +33,12 @@ export async function loadContractorGroups(handle: string, locale: DashboardLoca
             })),
           ),
         }
-      : { id: "tender-deadlines", title: copy.tenderDeadlines.title, items: [], unavailable: registrations.status !== "denied" };
+      : {
+          id: "tender-deadlines",
+          title: copy.tenderDeadlines.title,
+          items: [],
+          unavailable: registrations.status !== "denied",
+        };
 
   const open: HomeGroup =
     opportunities.status === "ready"
@@ -50,7 +58,12 @@ export async function loadContractorGroups(handle: string, locale: DashboardLoca
               })),
           ),
         }
-      : { id: "open-tenders", title: copy.openTenders.title, items: [], unavailable: opportunities.status !== "denied" };
+      : {
+          id: "open-tenders",
+          title: copy.openTenders.title,
+          items: [],
+          unavailable: opportunities.status !== "denied",
+        };
 
   return [deadlines, open];
 }

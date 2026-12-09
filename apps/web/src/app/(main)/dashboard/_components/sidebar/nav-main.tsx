@@ -6,10 +6,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "cn";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { isDashboardNavRouteActive, isPathWithinHref } from "@/navigation/sidebar/path-match.mjs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +29,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { isDashboardNavRouteActive, isPathWithinHref } from "@/navigation/sidebar/path-match.mjs";
 import type {
   NavBadge,
   NavGroup,
@@ -37,6 +37,9 @@ import type {
   NavMainLinkItem,
   NavMainParentItem,
 } from "@/navigation/sidebar/sidebar-items";
+
+import { useWorkContext } from "../work-context";
+import { type NavCounts, useNavCounts } from "./use-nav-counts";
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
@@ -84,8 +87,11 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
   return Boolean(item.subItems?.length);
 }
 
+const NavCountsContext = React.createContext<NavCounts>({});
+
 export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
+  const counts = useNavCounts(useWorkContext().contractId);
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
@@ -105,31 +111,100 @@ export function NavMain({ items }: NavMainProps) {
     return item.subItems.some((sub) => isPathWithinHref(path, sub.url));
   };
 
+  const [closedIds, setClosedIds] = React.useState<readonly string[]>([]);
+  React.useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem(CLOSED_GROUPS_KEY) ?? "[]");
+      if (Array.isArray(saved)) setClosedIds(saved.filter((id): id is string => typeof id === "string"));
+    } catch {
+      // A blocked or damaged saved list only means every group starts open.
+    }
+  }, []);
+  const toggleGroup = (id: string) => {
+    setClosedIds((current) => {
+      const next = current.includes(id) ? current.filter((value) => value !== id) : [...current, id];
+      try {
+        window.localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        // The choice still applies for this visit.
+      }
+      return next;
+    });
+  };
+
   return (
-    <>
+    <NavCountsContext.Provider value={counts}>
       {items.map((group) => (
-        <SidebarGroup key={group.id}>
-          {group.label && (
-            <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
-              {group.label}
-            </SidebarGroupLabel>
+        <NavGroupSection
+          key={group.id}
+          group={group}
+          closed={closedIds.includes(String(group.id))}
+          onToggle={() => toggleGroup(String(group.id))}
+          holdsActivePage={group.items.some((item) => isItemActive(item))}
+          renderItem={(item) => (
+            <NavItem
+              key={item.id}
+              item={item}
+              isItemActive={isItemActive}
+              isSubItemActive={isSubItemActive}
+              isSubmenuOpen={isSubmenuOpen}
+            />
           )}
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {group.items.map((item) => (
-                <NavItem
-                  key={item.id}
-                  item={item}
-                  isItemActive={isItemActive}
-                  isSubItemActive={isSubItemActive}
-                  isSubmenuOpen={isSubmenuOpen}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        />
       ))}
-    </>
+    </NavCountsContext.Provider>
+  );
+}
+
+const CLOSED_GROUPS_KEY = "ba_nav_closed_groups";
+
+interface NavGroupSectionProps {
+  readonly group: NavGroup;
+  readonly closed: boolean;
+  readonly onToggle: () => void;
+  /** A group that holds the current page stays open, so the page is never hidden. */
+  readonly holdsActivePage: boolean;
+  readonly renderItem: (item: NavMainItem) => React.ReactNode;
+}
+
+function NavGroupSection({ group, closed, onToggle, holdsActivePage, renderItem }: NavGroupSectionProps) {
+  const { state, isMobile } = useSidebar();
+  const isIconRail = state === "collapsed" && !isMobile;
+  // A group of one entry has nothing to fold; the icon rail always shows every entry.
+  const foldable = Boolean(group.label) && group.items.length > 1 && !isIconRail;
+  const open = !foldable || !closed || holdsActivePage;
+  const menu = (
+    <SidebarGroupContent>
+      <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>
+    </SidebarGroupContent>
+  );
+
+  return (
+    <SidebarGroup>
+      {group.label ? (
+        foldable ? (
+          <SidebarGroupLabel asChild>
+            <button
+              aria-expanded={open}
+              className="hover:text-sidebar-foreground w-full cursor-pointer justify-between"
+              onClick={onToggle}
+              type="button"
+            >
+              <span>{group.label}</span>
+              <ChevronRight
+                aria-hidden="true"
+                className={`size-3.5 transition-transform rtl:rotate-180 ${open ? "rotate-90 rtl:rotate-90" : ""}`}
+              />
+            </button>
+          </SidebarGroupLabel>
+        ) : (
+          <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            {group.label}
+          </SidebarGroupLabel>
+        )
+      ) : null}
+      {open ? menu : null}
+    </SidebarGroup>
   );
 }
 
@@ -156,6 +231,7 @@ function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen }: NavItem
 }
 
 function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
+  const count = React.useContext(NavCountsContext)[item.id];
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild aria-disabled={item.disabled} tooltip={item.title} isActive={isActive}>
@@ -165,12 +241,20 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
           target={item.newTab ? "_blank" : undefined}
           rel={item.newTab ? "noreferrer" : undefined}
           aria-current={isActive ? "page" : undefined}
+          className="relative"
         >
+          {isActive ? (
+            <span aria-hidden="true" className="bg-primary absolute inset-y-1.5 start-0 w-0.5 rounded-full" />
+          ) : null}
           <NavLinkIcon item={item} showFallback={showIconFallback} />
-          <span>{item.title}</span>
+          <span className="flex-1">{item.title}</span>
+          {item.disabled ? (
+            <Lock aria-hidden="true" className="size-3! opacity-70 group-data-[collapsible=icon]:hidden" />
+          ) : null}
         </Link>
       </SidebarMenuButton>
       <NavItemBadge badge={item.badge} />
+      {count !== undefined && count > 0 && !item.disabled ? <SidebarMenuBadge>{count}</SidebarMenuBadge> : null}
     </SidebarMenuItem>
   );
 }

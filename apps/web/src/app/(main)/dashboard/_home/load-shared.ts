@@ -1,10 +1,10 @@
-import { myTenderEvaluations, myTenderOpenings, myTenderTechnicalReviews } from "@/server/auth/bff";
+import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
-import { interpolate, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import { myTenderEvaluations, myTenderOpenings, myTenderTechnicalReviews } from "@/server/auth/bff";
 
-import { dueStatus, sortByDue } from "../role-home.mjs";
 import type { HomeGroup, HomeItem } from "../role-home.mjs";
+import { dueStatus, sortByDue } from "../role-home.mjs";
 
 export const TIME_ZONE = "Africa/Cairo";
 /** Per-project reads are capped so the home stays quick: the first projects only, in parallel. */
@@ -23,8 +23,12 @@ export async function perProjectGroup<R extends { status: string }>(
   toItems: (project: HomeProject, result: Extract<R, { status: "ready" }>) => HomeItem[],
   head: { id: string; title: string },
 ): Promise<HomeGroup> {
-  const results = await Promise.all(projects.slice(0, FAN_OUT_PROJECTS).map(async (project) => ({ project, result: await read(project) })));
-  const items = results.flatMap(({ project, result }) => (result.status === "ready" ? toItems(project, result as Extract<R, { status: "ready" }>) : []));
+  const results = await Promise.all(
+    projects.slice(0, FAN_OUT_PROJECTS).map(async (project) => ({ project, result: await read(project) })),
+  );
+  const items = results.flatMap(({ project, result }) =>
+    result.status === "ready" ? toItems(project, result as Extract<R, { status: "ready" }>) : [],
+  );
   const failed = results.some(({ result }) => result.status === "unavailable");
   return { ...head, items: sortByDue(items), unavailable: failed && items.length === 0 };
 }
@@ -60,15 +64,30 @@ export async function loadEvaluatorGroups(handle: string, locale: DashboardLocal
   const copy = roleHomeCopy[locale].groups;
   const [evaluations, technical] = await Promise.all([myTenderEvaluations(handle), myTenderTechnicalReviews(handle)]);
   return [
-    tenderGroup({ id: "evaluations", title: copy.evaluations.title }, copy.evaluations.context, evaluations, (id) => `/dashboard/tenders/${encodeURIComponent(id)}/prequalification`, locale, now),
-    tenderGroup({ id: "technical-reviews", title: copy.technicalReviews.title }, copy.technicalReviews.context, technical, (id) => `/dashboard/tenders/${encodeURIComponent(id)}/evaluation`, locale, now),
+    tenderGroup(
+      { id: "evaluations", title: copy.evaluations.title },
+      copy.evaluations.context,
+      evaluations,
+      (id) => `/dashboard/tenders/${encodeURIComponent(id)}/prequalification`,
+      locale,
+      now,
+    ),
+    tenderGroup(
+      { id: "technical-reviews", title: copy.technicalReviews.title },
+      copy.technicalReviews.context,
+      technical,
+      (id) => `/dashboard/tenders/${encodeURIComponent(id)}/evaluation`,
+      locale,
+      now,
+    ),
   ];
 }
 
 export async function loadOpeningsGroup(handle: string, locale: DashboardLocale, now: number): Promise<HomeGroup> {
   const copy = roleHomeCopy[locale].groups.openings;
   const result = await myTenderOpenings(handle);
-  if (result.status !== "ready") return { id: "openings", title: copy.title, items: [], unavailable: result.status !== "denied" };
+  if (result.status !== "ready")
+    return { id: "openings", title: copy.title, items: [], unavailable: result.status !== "denied" };
   return {
     id: "openings",
     title: copy.title,

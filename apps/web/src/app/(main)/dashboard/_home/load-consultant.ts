@@ -1,13 +1,18 @@
-import { projectDesignReceiptInbox, projectDesignReviewQueue } from "@/server/auth/bff";
-import { interpolate, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import { projectDesignReceiptInbox, projectDesignReviewQueue } from "@/server/auth/bff";
 
-import { dueStatus } from "../role-home.mjs";
 import type { HomeGroup } from "../role-home.mjs";
-import { loadEvaluatorGroups, perProjectGroup, whenText, type HomeProject } from "./load-shared";
+import { dueStatus } from "../role-home.mjs";
+import { type HomeProject, loadEvaluatorGroups, perProjectGroup, whenText } from "./load-shared";
 
 /** Design transmittals to review and to receive, plus tender reviews assigned to this consultant. */
-export async function loadConsultantGroups(handle: string, locale: DashboardLocale, now: number, projects: readonly HomeProject[]): Promise<HomeGroup[]> {
+export async function loadConsultantGroups(
+  handle: string,
+  locale: DashboardLocale,
+  now: number,
+  projects: readonly HomeProject[],
+): Promise<HomeGroup[]> {
   const copy = roleHomeCopy[locale].groups;
   const [reviews, receipts, evaluator] = await Promise.all([
     perProjectGroup(
@@ -22,7 +27,11 @@ export async function loadConsultantGroups(handle: string, locale: DashboardLoca
             date: whenText(item.reviewDueAt ?? item.receivedAt, locale),
           }),
           href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/review`,
-          status: item.overdue ? ("overdue" as const) : item.reviewDueAt ? dueStatus(item.reviewDueAt, now) : ("in-review" as const),
+          status: item.overdue
+            ? ("overdue" as const)
+            : item.reviewDueAt
+              ? dueStatus(item.reviewDueAt, now)
+              : ("in-review" as const),
           due: item.reviewDueAt,
         })),
       { id: "reviews", title: copy.reviews.title },
