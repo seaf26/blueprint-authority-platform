@@ -68,6 +68,7 @@ final readonly class EloquentIpcInstallmentLedgerRepository implements IpcInstal
                 'instruction.target_concurrency_version as record_version',
                 'instruction.owner_customer_account_id', 'payable.id as payable_id', 'payable.amount_minor',
                 'payable.currency as payable_currency', 'payable.evidence_file_version_id', 'payable.claim_business_version as payable_business_version',
+                'payable.owner_customer_account_id as payable_owner_customer_account_id',
                 're.clock_started_at as due_clock_origin', 're.re_customer_account_id',
                 'qs.qs_customer_account_id',
             ]);

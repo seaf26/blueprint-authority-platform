@@ -1,0 +1,116 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority approved payable (added after Owner approval) contract
+  version: 0.1.0-approved-payable
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Owner request 2026-12-08, found in the practice cycle. The pinned Payments contract lets the Owner approve an IPC
+    version without a payable amount, and that approval cannot be issued twice, so such a claim could never be paid. This
+    command lets a current Owner CEO or Owner Finance actor (not the Contractor, QS or Resident Engineer of that claim) add
+    the exact payable amount once, pinned to one approved-payable evidence file uploaded for the same IPC version. The
+    person who adds it may not then record the payment. The pinned Payments phase contract is not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/set-approved-payable:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: setIpcApprovedPayable
+      summary: Add the exact payable amount to an Owner-approved IPC version that was approved without one.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [command]
+              properties:
+                command: { $ref: '#/components/schemas/SetApprovedPayableCommand' }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SetApprovedPayableEnvelope' } } }
+        '201':
+          description: Payable amount added; installment verification becomes available.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SetApprovedPayableEnvelope' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: OWNER_APPROVAL_REQUIRED (no current Owner approval), PAYABLE_ALREADY_SET, or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: PAYABLE_SOURCE_UNAVAILABLE - the evidence is not an approved-payable file for this exact IPC version.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    IpcVersionSelector:
+      type: object
+      additionalProperties: false
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { const: ipc-version }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+    SetApprovedPayableCommand:
+      type: object
+      additionalProperties: false
+      required: [commandId, commandType, target, businessVersion, expectedConcurrencyVersion, retryKey, approvedPayableMinor, approvedPayableCurrency, approvedPayableEvidenceFileVersionId]
+      properties:
+        commandId: { type: string, format: uuid }
+        commandType: { const: ipc.approved-payable-set }
+        target: { $ref: '#/components/schemas/IpcVersionSelector' }
+        businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+        retryKey: { type: string, pattern: '^[A-Za-z][A-Za-z0-9._:-]{2,127}$' }
+        approvedPayableMinor: { type: integer, minimum: 1, maximum: 99999999999999 }
+        approvedPayableCurrency: { type: string, pattern: '^[A-Z]{3}$' }
+        approvedPayableEvidenceFileVersionId: { type: string, format: uuid }
+    SetApprovedPayableEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [reference, outcome, status, paymentStatus, approvedPayableMinor, approvedPayableCurrency, paymentAvailability]
+          properties:
+            reference:
+              type: object
+              additionalProperties: false
+              required: [resultId, eventId]
+              properties:
+                resultId: { type: string, format: uuid }
+                eventId: { type: string, format: uuid }
+            outcome: { type: string, enum: [committed, historical-result] }
+            status: { const: OwnerApproved }
+            paymentStatus: { const: Unpaid }
+            approvedPayableMinor: { type: integer, minimum: 1 }
+            approvedPayableCurrency: { type: string, pattern: '^[A-Z]{3}$' }
+            paymentAvailability:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { const: Available }

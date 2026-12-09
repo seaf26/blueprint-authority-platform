@@ -96,6 +96,10 @@ use App\Modules\IdentityAccess\Http\Controllers\CompanyInvitationsController;
 use App\Modules\IdentityAccess\Http\Controllers\ConsultantCompaniesController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
+use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
+use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
+use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
+use App\Modules\IdentityAccess\Http\Controllers\DisplayPreferencesController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController;
 use App\Modules\IdentityAccess\Http\Controllers\NarrowScopedAccessGrantController;
@@ -140,6 +144,7 @@ use App\Modules\Payments\Http\Controllers\RecordIpcPaymentInstallmentController;
 use App\Modules\Payments\Http\Controllers\RecordIpcQuantityDisputeController;
 use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeController;
 use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeReReviewController;
+use App\Modules\Payments\Http\Controllers\SetIpcApprovedPayableController;
 use App\Modules\Payments\Http\Controllers\ReturnIpcToQuantitySurveyorController;
 use App\Modules\Payments\Http\Controllers\ReviseVariationOrderController;
 use App\Modules\Payments\Http\Controllers\SaveIpcClaimDraftController;
@@ -209,6 +214,12 @@ use App\Modules\Site\Http\Controllers\MarkAllSiteNotificationsReadController;
 use App\Modules\Site\Http\Controllers\MarkSiteNotificationReadController;
 use App\Modules\Site\Http\Controllers\RaiseManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReadProjectSiteQualityDashboardController;
+use App\Modules\Site\Http\Controllers\DailyReportSheetController;
+use App\Modules\Site\Http\Controllers\ConcreteQuantityController;
+use App\Modules\Site\Http\Controllers\ContractRiskController;
+use App\Modules\Site\Http\Controllers\SiteFormController;
+use App\Modules\Site\Http\Controllers\SiteItpController;
+use App\Modules\Site\Http\Controllers\SiteQualityMonthlyReportController;
 use App\Modules\Site\Http\Controllers\ReadScopedDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteInspectionController;
@@ -231,13 +242,13 @@ use App\Modules\Site\Http\Controllers\ReviewManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SiteFieldDrawingNotesController;
+use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
+use App\Modules\Site\Http\Controllers\SiteVoiceNoteController;
 use App\Modules\Site\Http\Controllers\StreamSiteNotificationsController;
 use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingDisputeController;
 use App\Modules\Site\Http\Controllers\SubmitSiteGradeDisputeController;
-use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
-use App\Modules\Site\Http\Controllers\SiteVoiceNoteController;
 use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiReinspectionController;
@@ -290,6 +301,7 @@ use App\Modules\Tender\Http\Controllers\ReadTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderCommitteeClarificationHistoryController;
 use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationConfigurationWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationQueueController;
+use App\Modules\Tender\Http\Controllers\TenderPrequalificationQuestionnaireController;
 use App\Modules\Tender\Http\Controllers\ReadTenderOpeningWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderSetupCriteriaVersionsController;
@@ -373,6 +385,34 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.execution-appointments.store');
         Route::post('contracts/{contractId}/execution-appointments/{appointmentId}/commands:end', [ExecutionConsultantAppointmentsController::class, 'end'])
             ->whereUuid('contractId')->whereUuid('appointmentId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.execution-appointments.end');
+        // Owner request 2026-12-08: each company keeps its own letterhead and logo for printed site forms.
+        Route::get('company/profile', [CompanyProfileController::class, 'show'])->name('identity-access.company.profile.show');
+        Route::put('company/profile', [CompanyProfileController::class, 'update'])
+            ->middleware('throttle:30,1')->name('identity-access.company.profile.update');
+        Route::post('company/profile/logo', [CompanyProfileController::class, 'uploadLogo'])
+            ->middleware('throttle:10,1')->name('identity-access.company.profile.logo.upload');
+        Route::post('company/profile/logo/commands:remove', [CompanyProfileController::class, 'removeLogo'])
+            ->middleware('throttle:10,1')->name('identity-access.company.profile.logo.remove');
+        // Owner request 2026-12-09: each company's private rate library, price build-ups and output check (spec 346)
+        Route::get('company/rate-items', [CompanyRateLibraryController::class, 'items'])->name('company-rates.items.index');
+        Route::post('company/rate-items', [CompanyRateLibraryController::class, 'storeItem'])
+            ->middleware('throttle:60,1')->name('company-rates.items.store');
+        Route::get('company/rate-items/output-check', [CompanyRateLibraryController::class, 'outputCheck'])->name('company-rates.output-check');
+        Route::put('company/rate-items/{itemId}', [CompanyRateLibraryController::class, 'updateItem'])
+            ->whereUuid('itemId')->middleware('throttle:60,1')->name('company-rates.items.update');
+        Route::post('company/rate-items/{itemId}/commands:remove', [CompanyRateLibraryController::class, 'removeItem'])
+            ->whereUuid('itemId')->middleware('throttle:60,1')->name('company-rates.items.remove');
+        Route::get('company/price-buildups', [CompanyRateLibraryController::class, 'buildups'])->name('company-rates.buildups.index');
+        Route::post('company/price-buildups', [CompanyRateLibraryController::class, 'storeBuildup'])
+            ->middleware('throttle:30,1')->name('company-rates.buildups.store');
+        Route::get('company/price-buildups/{buildupId}', [CompanyRateLibraryController::class, 'buildup'])
+            ->whereUuid('buildupId')->name('company-rates.buildups.show');
+        Route::put('company/price-buildups/{buildupId}', [CompanyRateLibraryController::class, 'updateBuildup'])
+            ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.update');
+        Route::post('company/price-buildups/{buildupId}/commands:remove', [CompanyRateLibraryController::class, 'removeBuildup'])
+            ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.remove');
+        Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])
+            ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
         Route::get('company/role-assignment-options', [CompanyInvitationsController::class, 'roleAssignmentOptions'])->name('identity-access.company.role-assignment-options');
         Route::get('company/invitations', [CompanyInvitationsController::class, 'index'])->name('identity-access.invitations.index');
@@ -499,6 +539,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment', RecordIpcPaymentInstallmentController::class)
             ->whereUuid('contractId')->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-installments.record-verified-payment');
+        Route::post('contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/set-approved-payable', SetIpcApprovedPayableController::class)
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-approved-payable.set');
         Route::post('contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/approved-payable', [UploadIpcPaymentEvidenceController::class, 'payable'])
             ->whereUuid('contractId')->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-evidence.approved-payable.upload');
@@ -523,6 +566,17 @@ Route::prefix('v1')->group(function (): void {
         Route::put('me/daily-digest', [DailyDigestPreferenceController::class, 'update'])
             ->middleware('throttle:20,1')
             ->name('notifications.daily-digest.update');
+        // Owner decision 2026-12-08: each person's dashboard look is saved to their account and follows them.
+        Route::get('me/display-preferences', [DisplayPreferencesController::class, 'show'])->name('identity-access.me.display-preferences.show');
+        Route::put('me/display-preferences', [DisplayPreferencesController::class, 'update'])
+            ->middleware('throttle:60,1')
+            ->name('identity-access.me.display-preferences.update');
+        // Owner request 2026-12-09: each person keeps a transparent signature image that prints on the forms they act on.
+        Route::get('me/signature', [AccountSignatureController::class, 'show'])->name('identity-access.me.signature.show');
+        Route::put('me/signature', [AccountSignatureController::class, 'update'])
+            ->middleware('throttle:20,1')->name('identity-access.me.signature.update');
+        Route::post('me/signature/commands:remove', [AccountSignatureController::class, 'remove'])
+            ->middleware('throttle:20,1')->name('identity-access.me.signature.remove');
         Route::get('me/access-grants', ReadCurrentScopedAccessGrantsController::class)
             ->name('identity-access.me.access-grants');
         Route::post('me/password', ChangeCurrentUserPasswordController::class)
@@ -545,6 +599,18 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')->whereUuid('workFieldId')->name('tender.criteria-versions.activate');
         Route::get('tenders/my-evaluation-tenders', ListMyTenderEvaluationsController::class)->name('tender.prequalification.my-evaluations');
         Route::get('tenders/my-technical-review-tenders', ListMyTenderTechnicalReviewsController::class)->name('tender.technical-review.index');
+        // Owner request 2026-12-09: pre-qualification questions (spec 345)
+        Route::get('tenders/{tenderId}/prequalification/questions', [TenderPrequalificationQuestionnaireController::class, 'questions'])
+            ->whereUuid('tenderId')->name('tender.prequalification-questions.show');
+        Route::put('tenders/{tenderId}/prequalification/questions', [TenderPrequalificationQuestionnaireController::class, 'setQuestions'])
+            ->whereUuid('tenderId')->name('tender.prequalification-questions.update');
+        Route::get('tenders/{tenderId}/prequalification/answers', [TenderPrequalificationQuestionnaireController::class, 'answers'])
+            ->whereUuid('tenderId')->name('tender.prequalification-answers.show');
+        Route::put('tenders/{tenderId}/prequalification/answers', [TenderPrequalificationQuestionnaireController::class, 'saveAnswers'])
+            ->whereUuid('tenderId')->name('tender.prequalification-answers.update');
+        Route::get('tenders/{tenderId}/prequalification/evaluation/answers', [TenderPrequalificationQuestionnaireController::class, 'evaluation'])
+            ->whereUuid('tenderId')->name('tender.prequalification-answers.evaluation');
+        // End owner request 2026-12-09 pre-qualification questions
         Route::get('tenders/{tenderId}/prequalification/evaluation', ReadTenderEvaluationQueueController::class)
             ->whereUuid('tenderId')
             ->name('tender.prequalification.evaluation-queue');
@@ -888,6 +954,70 @@ Route::prefix('v1')->group(function (): void {
         Route::post('site/daily-reports/{dailyReportId}/commands:revise', ReviseDailyProgressReportController::class)
             ->whereUuid('dailyReportId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.daily-reports.revise');
+        // Owner request 2026-12-08: paper-form details of a daily report, and its printable read.
+        Route::get('contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet', [DailyReportSheetController::class, 'show'])
+            ->whereUuid('contractId')->whereUuid('dailyReportId')->name('site.daily-reports.sheet.show');
+        Route::put('contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet', [DailyReportSheetController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('dailyReportId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:60,1')->name('site.daily-reports.sheet.update');
+        // Owner request 2026-12-08: the AMC paper site forms, filled, answered and printed in the system.
+        Route::get('site/form-definitions', [SiteFormController::class, 'definitions'])->name('site.forms.definitions');
+        Route::get('contracts/{contractId}/site/forms', [SiteFormController::class, 'index'])
+            ->whereUuid('contractId')->name('site.forms.index');
+        Route::post('contracts/{contractId}/site/forms', [SiteFormController::class, 'store'])
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:60,1')->name('site.forms.store');
+        Route::get('contracts/{contractId}/site/forms/{formId}', [SiteFormController::class, 'show'])
+            ->whereUuid('contractId')->whereUuid('formId')->name('site.forms.show');
+        Route::put('contracts/{contractId}/site/forms/{formId}', [SiteFormController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('formId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:120,1')->name('site.forms.update');
+        Route::post('contracts/{contractId}/site/forms/{formId}/commands:submit', [SiteFormController::class, 'submit'])
+            ->whereUuid('contractId')->whereUuid('formId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:60,1')->name('site.forms.submit');
+        Route::post('contracts/{contractId}/site/forms/{formId}/commands:reply', [SiteFormController::class, 'reply'])
+            ->whereUuid('contractId')->whereUuid('formId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:60,1')->name('site.forms.reply');
+        Route::post('contracts/{contractId}/site/forms/{formId}/commands:close', [SiteFormController::class, 'close'])
+            ->whereUuid('contractId')->whereUuid('formId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:60,1')->name('site.forms.close');
+        Route::get('contracts/{contractId}/site/registers/inspection-requests', [SiteFormController::class, 'inspectionRegister'])
+            ->whereUuid('contractId')->name('site.registers.inspection-requests');
+        Route::get('contracts/{contractId}/site/registers/shop-drawings', [SiteFormController::class, 'drawingRegister'])
+            ->whereUuid('contractId')->name('site.registers.shop-drawings');
+        Route::get('contracts/{contractId}/site/registers/rfis', [SiteFormController::class, 'rfiRegister'])
+            ->whereUuid('contractId')->name('site.registers.rfis');
+        Route::get('contracts/{contractId}/site/registers/meeting-minutes', [SiteFormController::class, 'meetingRegister'])
+            ->whereUuid('contractId')->name('site.registers.meeting-minutes');
+        Route::get('contracts/{contractId}/site/work-items', [SiteFormController::class, 'workItems'])
+            ->whereUuid('contractId')->name('site.forms.work-items');
+        Route::get('contracts/{contractId}/site/itp', [SiteItpController::class, 'index'])
+            ->whereUuid('contractId')->name('site.itp.index');
+        Route::post('contracts/{contractId}/site/itp', [SiteItpController::class, 'store'])
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:30,1')->name('site.itp.store');
+        Route::get('contracts/{contractId}/site/itp/compliance', [SiteItpController::class, 'compliance'])
+            ->whereUuid('contractId')->name('site.itp.compliance');
+        Route::get('contracts/{contractId}/site/quality-report', SiteQualityMonthlyReportController::class)
+            ->whereUuid('contractId')->name('site.quality-report.show');
+        Route::get('contracts/{contractId}/site/concrete', [ConcreteQuantityController::class, 'show'])
+            ->whereUuid('contractId')->name('site.concrete.show');
+        Route::put('contracts/{contractId}/site/concrete/tolerance', [ConcreteQuantityController::class, 'tolerance'])
+            ->whereUuid('contractId')->name('site.concrete.tolerance');
+        Route::get('contracts/{contractId}/site/risks', [ContractRiskController::class, 'index'])
+            ->whereUuid('contractId')->name('site.risks.index');
+        Route::post('contracts/{contractId}/site/risks', [ContractRiskController::class, 'store'])
+            ->whereUuid('contractId')->name('site.risks.store');
+        Route::put('contracts/{contractId}/site/risks/{riskId}', [ContractRiskController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('riskId')->name('site.risks.update');
+        Route::get('contracts/{contractId}/site/itp/{planId}', [SiteItpController::class, 'show'])
+            ->whereUuid('contractId')->whereUuid('planId')->name('site.itp.show');
+        Route::put('contracts/{contractId}/site/itp/{planId}', [SiteItpController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('planId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:120,1')->name('site.itp.update');
+        Route::post('contracts/{contractId}/site/itp/{planId}/commands:issue', [SiteItpController::class, 'issue'])
+            ->whereUuid('contractId')->whereUuid('planId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->middleware('throttle:30,1')->name('site.itp.issue');
         Route::get('site/daily-reports/{dailyReportId}', ReadScopedDailyProgressReportController::class)
             ->whereUuid('dailyReportId')
             ->name('site.daily-reports.show');

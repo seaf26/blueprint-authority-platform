@@ -69,7 +69,21 @@ type Draft = {
   evidenceIds: string;
 };
 
-type Props = { contractId: string; contractBusinessVersion: number; locale: DashboardLocale; initial: History };
+/** Details filled in from a change request the consultant answered "proceed" (spec 344); the person still checks and sends. */
+export type VariationPrefill = { from: string; draft: Partial<Draft> };
+
+type Props = {
+  contractId: string;
+  contractBusinessVersion: number;
+  locale: DashboardLocale;
+  initial: History;
+  prefill?: VariationPrefill | null;
+};
+
+const PREFILL_NOTE = {
+  en: (from: string) => `Filled in from change request ${from}. Check every field before sending; nothing is sent yet.`,
+  ar: (from: string) => `تم ملء البيانات من طلب التغيير ${from}. راجع كل الحقول قبل الإرسال؛ لم يُرسل شيء بعد.`,
+};
 
 function csrfToken(): string | null {
   return typeof document === "undefined" ? null : document.cookie.match(/(?:^|;\s*)blueprint-csrf=([^;]+)/)?.[1] ?? null;
@@ -94,10 +108,17 @@ function stateCopy(state: ProposalVersion["state"], copy: VariationOrderCopy) {
         : state === "approvals-recorded-work-start-unverified" ? copy.workStartUnverified : copy.proposed;
 }
 
-export function VariationOrders({ contractId, contractBusinessVersion, locale, initial }: Props) {
+export function VariationOrders({ contractId, contractBusinessVersion, locale, initial, prefill }: Props) {
   const copy = dashboardMessages[locale].workspace.payments.variationOrders;
   const [history, setHistory] = useState<History>(initial);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...(prefill?.draft ?? {}) }));
+  const [prefillShown, setPrefillShown] = useState(Boolean(prefill));
+  useEffect(() => {
+    // Opened from a change request: bring the filled-in proposal into view once the tab has opened.
+    if (!prefill) return;
+    const timer = window.setTimeout(() => document.getElementById("variation-order-new")?.scrollIntoView({ block: "start" }), 300);
+    return () => window.clearTimeout(timer);
+  }, [prefill]);
   const [editing, setEditing] = useState<{ variationOrderId: string; version: ProposalVersion } | null>(null);
   const [rationales, setRationales] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<Record<string, "approved" | "rejected">>({});
@@ -153,7 +174,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
       setRetry(null);
       clearDirty(dirtyKey);
       setMessage(copy.recorded);
-      if (action === "raise" || action === "revise") { setDraft(emptyDraft()); setEditing(null); }
+      if (action === "raise" || action === "revise") { setDraft(emptyDraft()); setEditing(null); setPrefillShown(false); }
       await refresh();
     } catch {
       setRetry({ key: retryKey, commandId });
@@ -317,8 +338,13 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
           </section>
         )) : null}
         {history.status === "ready" && !denied ? (
-          <form className="space-y-4 border-t pt-5" onSubmit={proposalPayload}>
+          <form id="variation-order-new" className="space-y-4 border-t pt-5" onSubmit={proposalPayload}>
             <h3 className="font-semibold">{editing ? copy.revise : copy.proposalTitle}</h3>
+            {prefill && prefillShown && !editing ? (
+              <Alert>
+                <AlertDescription>{PREFILL_NOTE[locale](prefill.from)}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="variation-work-item">{copy.workItemId}</Label>

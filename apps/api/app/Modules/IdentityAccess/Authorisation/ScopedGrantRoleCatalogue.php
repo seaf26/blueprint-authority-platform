@@ -24,7 +24,8 @@ final class ScopedGrantRoleCatalogue
         'consultant-project-director' => ['company_type' => 'Consultant', 'contexts' => ['project']],
         // Roles the Design endpoints actually check for consultant staff.
         'consultant-discipline-engineer' => ['company_type' => 'Consultant', 'contexts' => ['project']],
-        'consultant-document-controller' => ['company_type' => 'Consultant', 'contexts' => ['project']],
+        // Contract context: the consultant's document controller routes Site RFIs (site.rfi.assign) to engineers.
+        'consultant-document-controller' => ['company_type' => 'Consultant', 'contexts' => ['project', 'contract']],
         'design-project-director' => ['company_type' => 'Consultant', 'contexts' => ['project', 'tender']],
         'design-lead-architect' => ['company_type' => 'Consultant', 'contexts' => ['project']],
         'design-discipline-engineer' => ['company_type' => 'Consultant', 'contexts' => ['project']],
@@ -157,6 +158,9 @@ final class ScopedGrantRoleCatalogue
         'consultant-document-controller' => [
             'project' => [
                 'design.transmittal.issue', 'design.workspace.read', 'project.read',
+            ],
+            'contract' => [
+                'contract.read', 'site.rfi.assign', 'site.rfi.read',
             ],
         ],
         'design-project-director' => [

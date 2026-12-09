@@ -12,6 +12,7 @@ import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import type { IpcPaymentPosition } from "@/server/auth/dashboard-data.mjs";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
 import { IpcPaymentInstallmentForm } from "./ipc-payment-installment-form";
+import { IpcApprovedPayableForm } from "./ipc-approved-payable-form";
 import { clearPaymentCommandId, stablePaymentCommandId } from "./ipc-payment-command";
 
 type Result = { status: string; position?: IpcPaymentPosition };
@@ -23,11 +24,13 @@ function formatDueDate(value: string, locale: DashboardLocale): string {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
-export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZone }: {
+export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZone, canSetApprovedPayable = false, contractCurrency = null }: {
   contractId: string;
   ipcVersionId: string;
   locale: DashboardLocale;
   timeZone: string;
+  canSetApprovedPayable?: boolean;
+  contractCurrency?: string | null;
 }) {
   const copy = dashboardMessages[locale].workspace.payments.paymentHistory;
   const payableEvidenceLabel = copy.payableEvidence;
@@ -168,6 +171,9 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
           previewLabel={previewCopy.previewFile}
           unsupportedLabel={previewCopy.previewUnsupported}
         /> : null}
+        {canSetApprovedPayable && position.paymentAvailability.status === "Unavailable" && position.approvedPayableMinor === null && position.installments.length === 0
+          ? <IpcApprovedPayableForm contractId={contractId} ipcVersionId={ipcVersionId} locale={locale} position={position} defaultCurrency={contractCurrency} />
+          : null}
         {message ? <p role="status" className="text-sm">{message}</p> : null}
       </CardContent>
     </Card>

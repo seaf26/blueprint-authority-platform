@@ -264,7 +264,7 @@ export function SiteNotesPanel({
   else if (hasLoaded) toggleLabel = copy.countLabel.replace("{count}", String(activeCount));
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
       <div>
         <Button
           type="button"
@@ -307,7 +307,7 @@ export function SiteNotesPanel({
                         <span className="text-muted-foreground text-xs">{note.anchor ? copy.pinned : copy.notPinned}</span>
                         {note.status === "withdrawn" ? <span className="text-muted-foreground text-xs">{copy.withdrawn}</span> : null}
                       </div>
-                      <p className={`font-medium ${note.status === "withdrawn" ? "line-through" : ""}`} dir="auto">{note.title}</p>
+                      <p className={`font-medium break-words ${note.status === "withdrawn" ? "line-through" : ""}`} dir="auto">{note.title}</p>
                       <p className="break-words whitespace-pre-wrap" dir="auto">{note.body}</p>
                       {note.status === "withdrawn" && note.withdrawReason ? (
                         <p className="text-muted-foreground text-xs" dir="auto">

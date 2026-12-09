@@ -521,7 +521,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                 </div>
               ) : null}
               {item.state === "open" ? (
-                <div className="grid gap-4 border-t pt-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 border-t pt-4 md:grid-cols-2">
                   {item.canChangeDeadline ? (
                     <form
                       className="flex flex-col gap-3"
@@ -602,7 +602,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           <h3 className="font-medium">{copy.raise.title}</h3>
           <p className="text-muted-foreground text-sm">{copy.raise.description}</p>
           <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Label>
               {copy.raise.discipline}
               <NativeSelect

@@ -1,0 +1,203 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority tender pre-qualification questions contract
+  version: 0.1.0-prequalification-questions
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 345 (owner answer 2026-12-09): structured questions added to the existing pre-qualification. The Owner's
+    procurement manager sets them on a published tender until the first contractor submits pre-qualification; a
+    registered contractor's contracts manager answers; the Owner's technical evaluator reads the answers next to the
+    evidence. Unanswered required questions are shown, never enforced: submission, evidence rules and the manual
+    Pass/Fail decision are unchanged, and nothing is scored.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/tenders/{tenderId}/prequalification/questions:
+    get:
+      operationId: readTenderPrequalificationQuestions
+      summary: The tender's questions for the Owner's procurement manager, with a starter list and whether they are locked.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The questions.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuestionnaireOwnerEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setTenderPrequalificationQuestions
+      summary: Replace the whole question list (version-checked; refused once a contractor has submitted pre-qualification).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [questions, recordVersion]
+              properties:
+                questions: { type: array, maxItems: 40, items: { $ref: '#/components/schemas/Question' } }
+                recordVersion: { type: integer, minimum: 0, description: '0 before the first save.' }
+      responses:
+        '200':
+          description: The saved questions.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuestionnaireOwnerEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/prequalification/answers:
+    get:
+      operationId: readTenderPrequalificationAnswers
+      summary: The questions and this contractor's answers, for the registered contractor's contracts manager.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The questions and answers.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuestionnaireAnswersEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveTenderPrequalificationAnswers
+      summary: Save this contractor's answers (version-checked; refused while an attempt is under review or has passed).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [answers, recordVersion]
+              properties:
+                answers: { $ref: '#/components/schemas/Answers' }
+                recordVersion: { type: integer, minimum: 0, description: '0 before the first save.' }
+      responses:
+        '200':
+          description: The saved answers.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuestionnaireAnswersEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/prequalification/evaluation/answers:
+    get:
+      operationId: readTenderPrequalificationAnswersForEvaluation
+      summary: Every registered contractor's answers for the Owner's technical evaluator.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The answers.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuestionnaireEvaluationEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    Label:
+      type: object
+      required: [en, ar]
+      properties:
+        key: { type: string }
+        en: { type: string, minLength: 1, maxLength: 120 }
+        ar: { type: string, minLength: 1, maxLength: 120 }
+    Question:
+      type: object
+      required: [en, ar, type]
+      properties:
+        key: { type: string, pattern: '^q[0-9]{1,3}$', description: 'Kept so earlier answers stay matched; given by the server when missing.' }
+        en: { type: string, minLength: 1, maxLength: 300 }
+        ar: { type: string, minLength: 1, maxLength: 300 }
+        type: { type: string, enum: [text, number, yes-no, choice, table] }
+        required: { type: boolean }
+        hintEn: { type: [string, 'null'], maxLength: 300 }
+        hintAr: { type: [string, 'null'], maxLength: 300 }
+        options: { type: [array, 'null'], minItems: 2, maxItems: 12, items: { $ref: '#/components/schemas/Label' }, description: 'Only for choice.' }
+        columns: { type: [array, 'null'], minItems: 1, maxItems: 8, items: { $ref: '#/components/schemas/Label' }, description: 'Only for table.' }
+    Answers:
+      type: object
+      description: >-
+        By question key: text (max 2000), number, "yes"/"no", a choice option key, or a list of up to 30 rows keyed by
+        column key (each cell max 300). Empty answers are left out.
+      additionalProperties: true
+    QuestionnaireOwnerEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [tenderId, questions, recordVersion, locked, starter]
+          properties:
+            tenderId: { type: string, format: uuid }
+            questions: { type: array, items: { $ref: '#/components/schemas/Question' } }
+            recordVersion: { type: integer }
+            locked: { type: boolean }
+            starter: { type: array, items: { $ref: '#/components/schemas/Question' } }
+    QuestionnaireAnswersEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [tenderId, questions, answers, missingRequired, recordVersion, answeredAt, editable]
+          properties:
+            tenderId: { type: string, format: uuid }
+            questions: { type: array, items: { $ref: '#/components/schemas/Question' } }
+            answers: { $ref: '#/components/schemas/Answers' }
+            missingRequired: { type: array, items: { type: string } }
+            recordVersion: { type: integer }
+            answeredAt: { type: [string, 'null'], format: date-time }
+            editable: { type: boolean }
+    QuestionnaireEvaluationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [tenderId, questions, contractors]
+          properties:
+            tenderId: { type: string, format: uuid }
+            questions: { type: array, items: { $ref: '#/components/schemas/Question' } }
+            contractors:
+              type: array
+              items:
+                type: object
+                required: [registrationId, company, answers, missingRequired, answeredAt, lastSubmittedAt, changedAfterSubmission]
+                properties:
+                  registrationId: { type: string, format: uuid }
+                  company: { type: string }
+                  answers: { $ref: '#/components/schemas/Answers' }
+                  missingRequired: { type: array, items: { type: string } }
+                  answeredAt: { type: [string, 'null'], format: date-time }
+                  lastSubmittedAt: { type: [string, 'null'], format: date-time }
+                  changedAfterSubmission: { type: boolean }

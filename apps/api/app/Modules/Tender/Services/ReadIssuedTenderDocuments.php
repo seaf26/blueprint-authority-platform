@@ -69,13 +69,17 @@ final readonly class ReadIssuedTenderDocuments implements IssuedTenderDocumentsR
             if ($pin['lifecycle'] !== 'original' || $pin['replaces_file_version_id'] !== null) {
                 return ['status' => 'unavailable'];
             }
-            $item = ['kind' => $pin['kind'], 'file_version_id' => $pin['file_version_id']];
-            if ($pin['kind'] === 'drawings') {
+            // Publishing stores drawing pins as kind "drawing"; readers expose them as "drawings".
+            $kind = $pin['kind'] === 'drawing' ? 'drawings' : $pin['kind'];
+            $item = ['kind' => $kind, 'file_version_id' => $pin['file_version_id']];
+            if ($kind === 'drawings') {
                 $sourceRef = $this->decodeObject($pin['source_ref']);
                 $member = $members[$pin['file_version_id']] ?? null;
-                if ($sourceRef === null || $member === null || $sourceRef['recordType'] !== 'design-drawing-revision'
-                    || $sourceRef['recordId'] !== $member['revision']['revisionId']
-                    || (int) $sourceRef['businessVersion'] !== $member['revision']['businessVersion']) {
+                // The pinned file belongs to the frozen revision. The revision's business version moves on at
+                // sign-off and approval after the file is attached, so match the revision itself, not that version.
+                if ($sourceRef === null || $member === null || ($sourceRef['recordType'] ?? null) !== 'design-drawing-revision'
+                    || ($sourceRef['recordId'] ?? null) !== $member['revision']['revisionId']
+                    || (int) ($sourceRef['businessVersion'] ?? 0) > $member['revision']['businessVersion']) {
                     return ['status' => 'unavailable'];
                 }
                 $revisionCode = $this->documents->revisionCode($context['project_id'], $member['revision']['revisionId']);

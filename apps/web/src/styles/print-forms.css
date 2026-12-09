@@ -1,0 +1,300 @@
+/*
+ * Printed site forms (owner request 2026-12-08): A4 sheets in the layout engineers already use on paper — two logos at
+ * the top, a bordered form body, the issuing company's contact lines at the foot. Logos and lines come from each
+ * company's own profile. Print → Save as PDF makes the file (owner decision 2026-12-06: no server PDF library).
+ */
+
+.form-letterhead {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 12mm;
+  min-height: 22mm;
+}
+
+.form-mark {
+  display: flex;
+  align-items: center;
+  min-height: 18mm;
+}
+
+.form-mark-logo {
+  max-height: 22mm;
+  max-width: 70mm;
+  object-fit: contain;
+}
+
+.form-mark-name {
+  font-weight: 700;
+  font-size: 13pt;
+}
+
+.form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2mm 6mm;
+  margin-top: 6mm;
+  padding-top: 2mm;
+  border-top: 1.5px solid #3a8f9a;
+  font-size: 8.5pt;
+  color: #333;
+}
+
+.form-paper-preview {
+  max-width: 210mm;
+  margin-inline: auto;
+  padding: 8mm 10mm;
+  background: white;
+  color: black;
+  border: 1px solid #ddd;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.08);
+}
+
+.form-preview-body {
+  height: 30mm;
+  margin-top: 4mm;
+  border: 1.5px solid black;
+}
+
+/* The sheet itself: black on white, bordered blocks, ruled tables — the same on screen and on paper. */
+.form-sheet {
+  width: 100%;
+  max-width: 210mm;
+  margin-inline: auto;
+  background: white;
+  color: black;
+  font-size: 10pt;
+  line-height: 1.45;
+}
+
+.form-sheet h1 {
+  margin: 2mm 0 4mm;
+  text-align: center;
+  font-size: 16pt;
+  font-weight: 700;
+}
+
+.form-sheet .form-subtitle {
+  margin-top: -3mm;
+  margin-bottom: 4mm;
+  text-align: center;
+  font-size: 11pt;
+}
+
+.form-sheet .form-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5mm 10mm;
+  margin-bottom: 4mm;
+}
+
+.form-sheet .form-field {
+  display: flex;
+  gap: 2mm;
+  align-items: baseline;
+}
+
+.form-sheet .form-field > span:first-child {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.form-sheet .form-field > span:last-child {
+  flex: 1;
+  min-height: 1.4em;
+  border-bottom: 1px dotted #555;
+}
+
+.form-sheet .form-block {
+  border: 1.5px solid black;
+  border-top-width: 0;
+  padding: 2.5mm 3mm;
+}
+
+.form-sheet .form-block:first-of-type,
+.form-sheet .form-block.form-block-start {
+  border-top-width: 1.5px;
+}
+
+.form-sheet .form-block-title {
+  display: inline-block;
+  margin-bottom: 1.5mm;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.form-sheet .form-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 6mm;
+  align-items: center;
+}
+
+.form-sheet .form-choice::before {
+  content: "\2610";
+  margin-inline-end: 1.5mm;
+}
+
+.form-sheet .form-choice[data-checked="true"]::before {
+  content: "\2612";
+}
+
+.form-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 3mm;
+}
+
+.form-sheet th,
+.form-sheet td {
+  border: 1px solid black;
+  padding: 1.2mm 2mm;
+  text-align: start;
+  vertical-align: top;
+}
+
+.form-sheet th {
+  font-weight: 700;
+  background: #f2f2f2;
+}
+
+.form-sheet td.form-num,
+.form-sheet th.form-num {
+  text-align: center;
+  white-space: nowrap;
+  width: 18mm;
+}
+
+.form-sheet .form-lines {
+  min-height: 12mm;
+  white-space: pre-wrap;
+}
+
+.form-sheet .form-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12mm;
+  margin-top: 10mm;
+  text-align: center;
+  font-weight: 700;
+}
+
+.form-sheet .form-signatures > div > span {
+  display: block;
+  margin-top: 10mm;
+  border-top: 1px dotted #555;
+  font-weight: 400;
+}
+
+[data-form-print-root] {
+  display: none;
+}
+
+@page form-a4 {
+  size: A4;
+  margin: 10mm 12mm;
+}
+
+@media print {
+  html:has([data-form-print-root]),
+  body:has([data-form-print-root]) {
+    width: auto !important;
+    height: auto !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  body:has([data-form-print-root]) > *:not([data-form-print-root]) {
+    display: none !important;
+  }
+
+  [data-form-print-root] {
+    page: form-a4;
+    display: block !important;
+    position: static !important;
+    background: white !important;
+  }
+
+  [data-form-print-root] .form-sheet {
+    max-width: none;
+  }
+
+  [data-form-print-root] * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .form-sheet .form-block,
+  .form-sheet tr,
+  .form-sheet .form-signatures {
+    break-inside: avoid;
+  }
+
+  .form-sheet thead {
+    display: table-header-group;
+  }
+}
+
+/* Table titles ("الأعمال الجارية :") sit above their table, as on the paper sheet. */
+.form-sheet caption.form-block-title {
+  display: table-caption;
+  caption-side: top;
+  padding-bottom: 1mm;
+  text-align: start;
+}
+
+/* Shared site-form sheet (all AMC form types): part headings, printed notes, signature rows, distribution line. */
+.form-sheet .form-part-title {
+  margin: 5mm 0 0;
+  padding: 1.2mm 3mm;
+  border: 1.5px solid black;
+  background: #e8e8e8;
+  font-weight: 700;
+  break-after: avoid;
+}
+
+.form-sheet .form-note {
+  margin: 2mm 0;
+  font-style: italic;
+}
+
+.form-sheet .form-signatures.form-signatures-auto {
+  grid-template-columns: repeat(auto-fit, minmax(38mm, 1fr));
+  gap: 6mm;
+}
+
+.form-sheet .form-sign-who {
+  display: block;
+  margin-top: 1mm;
+  font-size: 8.5pt;
+  font-weight: 400;
+}
+
+.form-sheet .form-distribution {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 6mm;
+  margin-top: 5mm;
+  font-size: 9pt;
+}
+
+.form-sheet .form-group-row th {
+  background: #e8e8e8;
+}
+
+/* Owner request 2026-12-09: each person's own transparent signature sits above their line. */
+.form-sheet .form-sign-image {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 13mm;
+  margin-top: 1mm;
+}
+
+.form-sheet .form-sign-image img {
+  max-height: 13mm;
+  max-width: 100%;
+  object-fit: contain;
+}

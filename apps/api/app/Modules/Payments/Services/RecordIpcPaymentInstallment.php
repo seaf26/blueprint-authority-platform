@@ -83,6 +83,8 @@ final readonly class RecordIpcPaymentInstallment
                     (string) $qs->qs_customer_account_id,
                     (string) $re->re_customer_account_id,
                     (string) $instruction->owner_customer_account_id,
+                    // Whoever added the payable (at approval or later) may not also verify the transfer.
+                    (string) ($payable->owner_customer_account_id ?? ''),
                 ], true)) {
                     return ['status' => 'duty-separation'];
                 }

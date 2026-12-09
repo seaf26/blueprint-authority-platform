@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('site:notifications:scan-overdue')->everyMinute()->withoutOverlapping();
+        $schedule->command('site:itp:scan-overdue')->hourly()->withoutOverlapping()->onOneServer();
+        $schedule->command('site:quality-report:notify')->hourly()->withoutOverlapping()->onOneServer();
         $schedule->command('notifications:send-daily-digests')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('outbox:relay --limit=100')->everyMinute()->withoutOverlapping()->onOneServer();
     })

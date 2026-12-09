@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { dailyReportSheetCopy } from "@/lib/site/daily-report-sheet";
 
 import { SiteEvidencePreview } from "../site-evidence-preview";
 import { SiteVoiceNotesPlayer } from "../site-voice-notes";
@@ -644,6 +645,12 @@ function ReportPaper({
                 href={`/dashboard/site?${context}#site-daily-progress-report`}
               >
                 {copy.openWorkflow}
+              </Link>
+              <Link
+                className="mt-2 ms-4 inline-block text-sm underline print:hidden"
+                href={`/dashboard/site/daily-reports/${encodeURIComponent(item.ref.recordId)}/print?${new URLSearchParams({ projectId, contractId }).toString()}`}
+              >
+                {dailyReportSheetCopy[locale].print}
               </Link>
             </div>
           ))}

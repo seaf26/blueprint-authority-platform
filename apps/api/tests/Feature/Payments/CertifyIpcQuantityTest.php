@@ -1380,6 +1380,58 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonPath('data.paymentAvailability.status', 'Unavailable');
     }
 
+    public function test_owner_adds_the_missing_payable_once_to_an_instruction_approved_without_one(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        $path = '/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/commands/set-approved-payable';
+        $target = ['recordType' => 'ipc-version', 'recordId' => $context['claimId'], 'businessVersion' => 1];
+        $command = fn (string $commandId, string $retryKey, string $evidenceId): array => ['command' => [
+            'commandId' => $commandId, 'commandType' => 'ipc.approved-payable-set', 'target' => $target, 'businessVersion' => $target,
+            'expectedConcurrencyVersion' => 1, 'retryKey' => $retryKey, 'approvedPayableMinor' => 9500,
+            'approvedPayableCurrency' => 'EGP', 'approvedPayableEvidenceFileVersionId' => $evidenceId,
+        ]];
+        // The stored phase vocabulary is "Payments" while Payment services ask for "Payment", so a Payment-only
+        // restriction never matches; use the all-phase restriction live grants carry.
+        DB::table('scoped_access_grants')->whereIn('id', [$context['financeGrantId'], 'a9000000-0000-0000-0000-000000000005'])->update([
+            'permission_ids' => json_encode(['ipc.owner-approve'], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode(['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['re-certified']], JSON_THROW_ON_ERROR),
+        ]);
+
+        Passport::actingAs($context['financeUser']);
+        $this->postJson($path, $command('c3000000-0000-4000-8000-000000000001', 'set.payable.early', 'c3000000-0000-4000-8000-0000000000ff'))
+            ->assertStatus(409)->assertJsonPath('error.code', 'OWNER_APPROVAL_REQUIRED');
+
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'c3000000-0000-4000-8000-000000000002', 'owner.no.payable.001'))
+            ->assertAccepted()->assertJsonPath('data.paymentAvailability.status', 'Unavailable');
+
+        Passport::actingAs($context['financeUser']);
+        $evidenceId = (string) $this->post(
+            '/api/v1/contracts/'.$context['contractId'].'/ipc-versions/'.$context['claimId'].'/evidence/approved-payable',
+            ['businessVersion' => 1, 'expectedConcurrencyVersion' => 1,
+                'file' => UploadedFile::fake()->createWithContent('synthetic-late-payable.pdf', '%PDF-1.7 synthetic payable added after approval.')],
+            ['Idempotency-Key' => 'c3000000-0000-4000-8000-000000000003'],
+        )->assertCreated()->json('data.fileVersionId');
+
+        $this->postJson($path, $command('c3000000-0000-4000-8000-000000000004', 'set.payable.001', $evidenceId))
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'committed')
+            ->assertJsonPath('data.approvedPayableMinor', 9500)
+            ->assertJsonPath('data.paymentAvailability.status', 'Available');
+        $this->postJson($path, $command('c3000000-0000-4000-8000-000000000004', 'set.payable.001', $evidenceId))
+            ->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        $this->postJson($path, $command('c3000000-0000-4000-8000-000000000005', 'set.payable.002', $evidenceId))
+            ->assertStatus(409)->assertJsonPath('error.code', 'PAYABLE_ALREADY_SET');
+
+        $payable = DB::table('payment_ipc_claim_approved_payables')->where('claim_id', $context['claimId'])->first();
+        self::assertNotNull($payable);
+        self::assertSame(9500, (int) $payable->amount_minor);
+        self::assertSame($evidenceId, $payable->evidence_file_version_id);
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.approved-payable-set')->count());
+    }
+
     public function test_re_certification_requires_qs_source_current_scope_and_separate_actor_without_partial_writes(): void
     {
         $context = $this->seedSubmittedClaim();

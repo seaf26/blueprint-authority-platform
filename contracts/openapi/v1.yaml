@@ -142,10 +142,66 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/company/profile:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1company~1profile'
+  /api/v1/me/signature:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1me~1signature'
+  /api/v1/me/signature/commands:remove:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1me~1signature~1commands:remove'
+  /api/v1/company/profile/logo:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1company~1profile~1logo'
+  /api/v1/company/profile/logo/commands:remove:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1company~1profile~1logo~1commands:remove'
+  /api/v1/contracts/{contractId}/letterhead:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1letterhead'
+  /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1daily-reports~1{dailyReportId}~1sheet'
+  /api/v1/contracts/{contractId}/site/forms:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1forms'
+  /api/v1/contracts/{contractId}/site/forms/{formId}:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1forms~1{formId}'
+  /api/v1/contracts/{contractId}/site/forms/{formId}/commands:close:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1forms~1{formId}~1commands:close'
+  /api/v1/contracts/{contractId}/site/forms/{formId}/commands:reply:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1forms~1{formId}~1commands:reply'
+  /api/v1/contracts/{contractId}/site/forms/{formId}/commands:submit:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1forms~1{formId}~1commands:submit'
+  /api/v1/contracts/{contractId}/site/registers/inspection-requests:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1registers~1inspection-requests'
+  /api/v1/contracts/{contractId}/site/registers/shop-drawings:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1registers~1shop-drawings'
+  /api/v1/contracts/{contractId}/site/registers/rfis:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1registers~1rfis'
+  /api/v1/contracts/{contractId}/site/registers/meeting-minutes:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1registers~1meeting-minutes'
+  /api/v1/contracts/{contractId}/site/work-items:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1work-items'
+  /api/v1/contracts/{contractId}/site/itp:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1itp'
+  /api/v1/contracts/{contractId}/site/itp/compliance:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1itp~1compliance'
+  /api/v1/contracts/{contractId}/site/quality-report:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1quality-report'
+  /api/v1/contracts/{contractId}/site/concrete:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1concrete'
+  /api/v1/contracts/{contractId}/site/concrete/tolerance:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1concrete~1tolerance'
+  /api/v1/contracts/{contractId}/site/risks:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1risks'
+  /api/v1/contracts/{contractId}/site/risks/{riskId}:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1risks~1{riskId}'
+  /api/v1/contracts/{contractId}/site/itp/{planId}:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1itp~1{planId}'
+  /api/v1/contracts/{contractId}/site/itp/{planId}/commands:issue:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1itp~1{planId}~1commands:issue'
+  /api/v1/site/form-definitions:
+    $ref: './site-forms.yaml#/paths/~1api~1v1~1site~1form-definitions'
   /api/v1/me/access-grants:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1me~1access-grants'
   /api/v1/me/daily-digest:
     $ref: './project-activity.yaml#/paths/~1api~1v1~1me~1daily-digest'
+  /api/v1/me/display-preferences:
+    $ref: './project-activity.yaml#/paths/~1api~1v1~1me~1display-preferences'
   /api/v1/me/password:
     post:
       operationId: changeCurrentUserPassword
@@ -382,6 +438,26 @@ paths:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes'
   /api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes~1{minutesId}~1commands:confirm'
+  /api/v1/company/rate-items:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
+  /api/v1/company/rate-items/output-check:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items~1output-check'
+  /api/v1/company/rate-items/{itemId}:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items~1{itemId}'
+  /api/v1/company/rate-items/{itemId}/commands:remove:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items~1{itemId}~1commands:remove'
+  /api/v1/company/price-buildups:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups'
+  /api/v1/company/price-buildups/{buildupId}:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}'
+  /api/v1/company/price-buildups/{buildupId}/commands:remove:
+    $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}~1commands:remove'
+  /api/v1/tenders/{tenderId}/prequalification/questions:
+    $ref: './tender-prequalification-questionnaire.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1questions'
+  /api/v1/tenders/{tenderId}/prequalification/answers:
+    $ref: './tender-prequalification-questionnaire.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1answers'
+  /api/v1/tenders/{tenderId}/prequalification/evaluation/answers:
+    $ref: './tender-prequalification-questionnaire.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1evaluation~1answers'
   /api/v1/tenders/{tenderId}/letter-of-award:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1letter-of-award'
   /api/v1/tenders/{tenderId}/letter-of-award/commands:respond:
@@ -674,6 +750,8 @@ paths:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1evidence~1{evidenceKind}~1{fileVersionId}'
   /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1commands~1record-verified-payment'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/set-approved-payable:
+    $ref: './payments-approved-payable.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1commands~1set-approved-payable'
   /api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1confirm-receipt'
   /api/v1/final-account-versions/{finalAccountVersionId}/commands/agree:

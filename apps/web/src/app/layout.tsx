@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cookies } from "next/headers";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -28,19 +28,43 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
+  // Home-screen install on iPhone/iPad (the web app manifest covers Android and desktop).
+  appleWebApp: {
+    capable: true,
+    title: "Blueprint",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafaf8" },
+    { media: "(prefers-color-scheme: dark)", color: "#121211" },
+  ],
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
   const direction = locale === "ar" ? "rtl" : "ltr";
-  const { theme_mode, theme_preset, content_layout, navbar_style, sidebar_variant, sidebar_collapsible, font } =
-    PREFERENCE_DEFAULTS;
+  const {
+    theme_mode,
+    theme_preset,
+    corner_style,
+    sidebar_tone,
+    content_layout,
+    navbar_style,
+    sidebar_variant,
+    sidebar_collapsible,
+    font,
+  } = PREFERENCE_DEFAULTS;
   return (
     <html
       lang={locale}
       dir={direction}
       data-theme-mode={theme_mode}
       data-theme-preset={theme_preset}
+      data-corner-style={corner_style}
+      data-sidebar-tone={sidebar_tone}
       data-content-layout={content_layout}
       data-navbar-style={navbar_style}
       data-sidebar-variant={sidebar_variant}

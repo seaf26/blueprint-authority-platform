@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { prequalQuestionsCopy } from "@/lib/tender/prequal-questions";
 import type { TenderStatusWorkspace } from "@/server/auth/dashboard-data.mjs";
 
 import { StatCards } from "../../../_components/stat-cards";
@@ -130,6 +131,9 @@ export function OwnerTenderHub({
             ) : null}
             <Button asChild variant="outline">
               <Link href={`${tenderPath}/addenda`}>{copy.addenda}</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`${tenderPath}/questions`}>{prequalQuestionsCopy[locale].questionsLink}</Link>
             </Button>
           </>
         }

@@ -46,8 +46,10 @@ export default async function CompanyMembersPage() {
       onboardingSessionRequest(handle, "GET", "/api/v1/company/invitations"),
     ]);
     if (members.status === "unauthenticated" || invitations.status === "unauthenticated") redirect("/auth/v2/login");
-    if (members.status === "failed" && members.httpStatus === 403) body = shell(copy.members.deniedTitle, copy.members.deniedDescription);
-    else if (members.status !== "ok" || invitations.status !== "ok") body = shell(copy.members.unavailableTitle, copy.members.unavailableDescription);
+    if (members.status === "failed" && members.httpStatus === 403)
+      body = shell(copy.members.deniedTitle, copy.members.deniedDescription);
+    else if (members.status !== "ok" || invitations.status !== "ok")
+      body = shell(copy.members.unavailableTitle, copy.members.unavailableDescription);
     else {
       body = (
         <CompanyMembersWorkspace

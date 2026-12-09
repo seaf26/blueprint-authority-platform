@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\ProjectNotifications\Services\DailyDigests;
+use App\Modules\Site\Services\NotifySiteQualityReports;
+use App\Modules\Site\Services\ScanSiteItpOverdue;
 use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
 use Database\Seeders\LocalDesignRevisionPreviewSeeder;
 use Database\Seeders\LocalSiteAcceptancePreviewSeeder;
@@ -20,6 +22,17 @@ Artisan::command('site:notifications:scan-overdue', function (ScanSiteNotificati
     $contracts = $scan->scanActiveContracts();
     $this->info("Scanned {$contracts} active Site contract(s) for overdue items.");
 })->purpose('Create deduplicated in-app notifications for overdue Site work');
+
+Artisan::command('site:itp:scan-overdue', function (ScanSiteItpOverdue $scan): void {
+    $contracts = $scan->scanAll();
+    $this->info("Checked the Inspection and Test Plan of {$contracts} contract(s) for overdue checks.");
+})->purpose('In-app notices to the contractor for overdue Inspection and Test Plan checks (spec 341)');
+
+Artisan::command('site:quality-report:notify {--month= : Send for this YYYY-MM now, whatever the date}', function (NotifySiteQualityReports $notify): void {
+    $month = $this->option('month');
+    $sent = $notify->run(is_string($month) && $month !== '' ? $month : null);
+    $this->info("Monthly quality report notice checked for {$sent} contract(s); each person gets it once.");
+})->purpose('On the 1st, in-app notice that last month \'s quality report is ready (spec 342; no email)');
 
 Artisan::command('site:preview-seed {--accounts-only : Create only the local preview accounts and scoped grants}', function (LocalSiteAcceptancePreviewSeeder $seeder): void {
     $accountsOnly = (bool) $this->option('accounts-only');

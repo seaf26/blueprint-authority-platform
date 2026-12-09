@@ -13,7 +13,14 @@ import { IpcPaymentPositionView } from "./ipc-payment-position";
 type HistoryResponse = { status: string; items?: PaymentIpcStatusHistoryItem[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
+export function PaymentIpcStatusHistory({ contractId, locale, timeZone, canSetApprovedPayable = false, contractCurrency = null }: {
+  contractId: string;
+  locale: DashboardLocale;
+  timeZone: string;
+  /** The viewer may approve Owner IPC instructions, so may add a payable that an approval left out. */
+  canSetApprovedPayable?: boolean;
+  contractCurrency?: string | null;
+}) {
   const copy = dashboardMessages[locale].workspace.payments.paymentHistory;
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<PaymentIpcStatusHistoryItem[]>([]);
@@ -96,7 +103,7 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { cont
                     : copy.unpaid}
             </p>
             <p>{copy.ipcVersion} <ShortRef id={item.ipcVersionRef.recordId} /> · {copy.qsDecision} <ShortRef id={item.qsDecisionRef.recordId} /> · {copy.reCertification} <ShortRef id={item.reCertificationRef.recordId} /></p>
-            <IpcPaymentPositionView contractId={contractId} ipcVersionId={item.ipcVersionRef.recordId} locale={locale} timeZone={timeZone} />
+            <IpcPaymentPositionView contractId={contractId} ipcVersionId={item.ipcVersionRef.recordId} locale={locale} timeZone={timeZone} canSetApprovedPayable={canSetApprovedPayable} contractCurrency={contractCurrency} />
           </CardContent>
         </Card>
       ))}

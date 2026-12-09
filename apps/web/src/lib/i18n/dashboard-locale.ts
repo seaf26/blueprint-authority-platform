@@ -30,6 +30,16 @@ export const dashboardMessages = {
       accessAdministration: "Access administration",
       platformCompanies: "Customer companies",
       companyMembers: "Company members",
+      companyProfile: "Company profile",
+      companyRates: "Rate library",
+      companyPriceBuildups: "Price build-ups",
+      siteForms: "Site forms",
+      siteRecords: "Records to print",
+      siteItp: "Inspection & test plan",
+      siteQualityReport: "Monthly quality report",
+      siteConcrete: "Concrete poured",
+      siteRisks: "Risk register",
+      siteChanges: "Change log",
       projects: "Projects",
       contractTeam: "Contract team",
       inspections: "Site inspections",
@@ -51,7 +61,8 @@ export const dashboardMessages = {
       viewAllProjects: "View all projects",
       currentAccount: "Current company account",
       accountUnavailableTitle: "Account details unavailable",
-      accountUnavailableDescription: "The dashboard could not verify the current company account. Refresh this page to try again.",
+      accountUnavailableDescription:
+        "The dashboard could not verify the current company account. Refresh this page to try again.",
       supportTitle: "Have something in mind?",
       supportText: "Suggest a feature or discuss custom work with me on",
       supportEmail: "email",
@@ -97,7 +108,8 @@ export const dashboardMessages = {
     projectTimeInputInvalid: "This time is invalid or ambiguous in the project time zone. Choose another local time.",
     transmittalRegister: {
       metadataTitle: "Transmittals | Blueprint Authority",
-      metadataDescription: "Every drawing package sent between the design consultant and the owner, with its receipt and review status.",
+      metadataDescription:
+        "Every drawing package sent between the design consultant and the owner, with its receipt and review status.",
       eyebrow: "Design · Transmittals",
       title: "Transmittals",
       description:
@@ -142,7 +154,13 @@ export const dashboardMessages = {
         "under-review": "Under review",
         decided: "All drawings decided",
       },
-      disciplines: { architectural: "Architecture", structural: "Structural", mep: "MEP", "low-current": "Low current", civil: "Civil" },
+      disciplines: {
+        architectural: "Architecture",
+        structural: "Structural",
+        mep: "MEP",
+        "low-current": "Low current",
+        civil: "Civil",
+      },
       record: {
         metadataTitle: "Transmittal | Blueprint Authority",
         eyebrow: "Transmittal",
@@ -214,7 +232,8 @@ export const dashboardMessages = {
       draftTransmittal: "Draft (no number yet)",
       fromTo: "{from} → {to}",
       unavailableTitle: "Search unavailable",
-      unavailableBody: "You can't read drawings, comments or transmittals on this project, or the search could not run.",
+      unavailableBody:
+        "You can't read drawings, comments or transmittals on this project, or the search could not run.",
       backToProject: "Project overview",
     },
     teamWorkload: {
@@ -256,7 +275,8 @@ export const dashboardMessages = {
     },
     projectProfile: {
       title: "Project profile",
-      description: "Type, location, budget envelope, site area and gross floor area (GFA). The budget is shown to your company only.",
+      description:
+        "Type, location, budget envelope, site area and gross floor area (GFA). The budget is shown to your company only.",
       descriptionNoBudget: "Type, location, site area and gross floor area (GFA), as set by the project owner.",
       edit: "Edit details",
       save: "Save profile",
@@ -265,7 +285,8 @@ export const dashboardMessages = {
       saved: "Project profile saved.",
       failed: "The profile could not be saved. Refresh the page and try again.",
       denied: "Only the owner's CEO or Project Manager can change the project profile.",
-      conflict: "Someone changed the profile while you were editing. The page has been refreshed; check it and try again.",
+      conflict:
+        "Someone changed the profile while you were editing. The page has been refreshed; check it and try again.",
       invalid: "Check the highlighted values.",
       notSet: "Not set",
       type: "Project type",
@@ -676,10 +697,12 @@ export const dashboardMessages = {
       metadataDescription: "An optional, informal channel for the people working on one contract.",
       eyebrow: "Communication · Contract {ref}",
       title: "Team chat",
-      description: "An optional channel for the people working on this contract. Use it to coordinate; decisions belong in the formal records.",
+      description:
+        "An optional channel for the people working on this contract. Use it to coordinate; decisions belong in the formal records.",
       backToContract: "Contract overview",
       noticeTitle: "Chat never decides anything.",
-      noticeBody: "Messages here are informal. They never approve the contract, sign off a drawing, change an inspection grade, accept a variation, certify a payment or settle a dispute. No step in the workflow waits on chat.",
+      noticeBody:
+        "Messages here are informal. They never approve the contract, sign off a drawing, change an inspection grade, accept a variation, certify a payment or settle a dispute. No step in the workflow waits on chat.",
       scopeTitle: "This channel",
       scopeBody: "One channel for this contract. Only people who can open the contract can read or post.",
       contractState: "Contract status: {state}",
@@ -701,7 +724,12 @@ export const dashboardMessages = {
       formerMember: "No longer on this contract",
       linkedRecord: "Linked record",
       openRecord: "Open record",
-      recordKinds: { "site-drawing": "Shop drawing", "site-inspection": "Inspection request", "site-rfi": "RFI", "payment-claim": "Payment claim" },
+      recordKinds: {
+        "site-drawing": "Shop drawing",
+        "site-inspection": "Inspection request",
+        "site-rfi": "RFI",
+        "payment-claim": "Payment claim",
+      },
       composerLabel: "Message",
       composerPlaceholder: "Write a coordination note…",
       characters: "{count} / {max}",
@@ -727,13 +755,15 @@ export const dashboardMessages = {
       },
       loadFailed: "New messages could not be loaded. Try again.",
       accessTitle: "Who can see this",
-      accessBody: "The same people who can open the contract: Owner and contractor staff given this contract, and consultants while their appointment on it is in effect.",
+      accessBody:
+        "The same people who can open the contract: Owner and contractor staff given this contract, and consultants while their appointment on it is in effect.",
       accessEnds: "When someone's access or appointment ends, the channel disappears for them at once.",
       recordsTitle: "Records linked here ({count})",
       recordsEmpty: "No records are linked in the messages shown.",
       recordsNote: "Each record opens on its own page, which applies its own access rules.",
       keepingTitle: "Keeping messages",
-      keepingBody: "Each message is saved with its sender and time, with no automatic deletion. No one can edit or delete it.",
+      keepingBody:
+        "Each message is saved with its sender and time, with no automatic deletion. No one can edit or delete it.",
       unavailableTitle: "Team chat is not available",
       unavailableBody: "This contract does not exist or you cannot open it.",
       loadErrorTitle: "Team chat could not be loaded",
@@ -742,9 +772,11 @@ export const dashboardMessages = {
     companyBilling: {
       eyebrow: "Platform subscription",
       title: "Company subscription",
-      description: "Your company's plan with Blueprint Authority, its verified period, and what happens to your company's work when the period ends.",
+      description:
+        "Your company's plan with Blueprint Authority, its verified period, and what happens to your company's work when the period ends.",
       separateTitle: "Kept apart from project money.",
-      separateBody: "This plan is between your company and Blueprint Authority. It never appears in a contract's claims, certificates or payments.",
+      separateBody:
+        "This plan is between your company and Blueprint Authority. It never appears in a contract's claims, certificates or payments.",
       statsLabel: "Subscription summary",
       statPlan: "Plan",
       statPriceNote: "Every {interval}",
@@ -757,24 +789,50 @@ export const dashboardMessages = {
       periodProgress: "Time used in the current period",
       periodElapsed: "{elapsed} days used · {remaining} days left",
       accessDescription: "Whether your company can make changes in Contract, Site and Payments right now.",
-      graceNote: "When the period ends, changes close at once, unless the platform has set a grace period. A grace period keeps changes open for that many extra days.",
+      graceNote:
+        "When the period ends, changes close at once, unless the platform has set a grace period. A grace period keeps changes open for that many extra days.",
       rulesLabel: "Subscription rules",
       ruleNumber: "Rule {number}",
       rules: [
-        { title: "The platform verifies each period", body: "A period counts only after the Blueprint Authority platform administrator records it as verified. Online card payment is not available yet." },
-        { title: "Changes need a verified period", body: "Your company's changes in Contract, Site and Payments are accepted only while a verified period, or a grace period set by the platform, is running." },
-        { title: "Tender and Design stay open", body: "Bidding on tenders and design and drawing work never need a subscription." },
-        { title: "Nothing is locked away", body: "When access ends, records are not deleted or hidden. Everyone can still open them, their history and their files." },
+        {
+          title: "The platform verifies each period",
+          body: "A period counts only after the Blueprint Authority platform administrator records it as verified. Online card payment is not available yet.",
+        },
+        {
+          title: "Changes need a verified period",
+          body: "Your company's changes in Contract, Site and Payments are accepted only while a verified period, or a grace period set by the platform, is running.",
+        },
+        {
+          title: "Tender and Design stay open",
+          body: "Bidding on tenders and design and drawing work never need a subscription.",
+        },
+        {
+          title: "Nothing is locked away",
+          body: "When access ends, records are not deleted or hidden. Everyone can still open them, their history and their files.",
+        },
       ],
       lapseTitle: "When access ends",
-      lapseDescription: "These are the actions the app refuses for your company once the period, and any grace period, has ended. Other companies on the same project are not affected.",
+      lapseDescription:
+        "These are the actions the app refuses for your company once the period, and any grace period, has ended. Other companies on the same project are not affected.",
       lapseStops: "Stops",
       lapseKeeps: "Still available",
       stops: [
-        { area: "Contract", actions: "drafting the contract, bill of quantities and terms, signing, site handover, programme and weekly progress." },
+        {
+          area: "Contract",
+          actions:
+            "drafting the contract, bill of quantities and terms, signing, site handover, programme and weekly progress.",
+        },
         { area: "Team", actions: "appointing or ending a consultant, and site team changes." },
-        { area: "Site", actions: "inspection requests and grades, NCRs, RFIs, daily reports, meeting minutes and contractor drawings." },
-        { area: "Payments", actions: "payment claims and their certification, Owner approval, payment records, variation orders and quantity disputes." },
+        {
+          area: "Site",
+          actions:
+            "inspection requests and grades, NCRs, RFIs, daily reports, meeting minutes and contractor drawings.",
+        },
+        {
+          area: "Payments",
+          actions:
+            "payment claims and their certification, Owner approval, payment records, variation orders and quantity disputes.",
+        },
         { area: "Completion", actions: "completion certificates and defects." },
       ],
       keeps: [
@@ -790,7 +848,13 @@ export const dashboardMessages = {
       subscriptionState: "Subscription status",
       price: "Price",
       minorUnits: "minor units",
-      entitlementValues: { yes: "Yes", no: "No", notSet: "Not specified", emptyArray: "None", emptyObject: "No entries" },
+      entitlementValues: {
+        yes: "Yes",
+        no: "No",
+        notSet: "Not specified",
+        emptyArray: "None",
+        emptyObject: "No entries",
+      },
       interval: "Billing interval",
       intervalUnits: {
         day: { one: "day", other: "days" },
@@ -812,10 +876,13 @@ export const dashboardMessages = {
         expired: "Expired",
       },
       accessAllowed: "Your company can make Contract, Site and Payment changes until {date}.",
-      accessRecovery: "The grace period set by the platform is running. Contract, Site and Payment changes stay open until {date}; renew with the platform administrator before then.",
-      accessUnavailable: "Contract, Site and Payment changes are closed for your company under the recorded subscription.",
+      accessRecovery:
+        "The grace period set by the platform is running. Contract, Site and Payment changes stay open until {date}; renew with the platform administrator before then.",
+      accessUnavailable:
+        "Contract, Site and Payment changes are closed for your company under the recorded subscription.",
       accessScopeNote: "Subscription status does not replace a user's project role or access grant.",
-      readOnly: "This page is read-only. To renew or change the plan, contact the Blueprint Authority platform administrator. Online checkout and payment processing are not available here.",
+      readOnly:
+        "This page is read-only. To renew or change the plan, contact the Blueprint Authority platform administrator. Online checkout and payment processing are not available here.",
       states: {
         active: "Active",
         pending: "Pending",
@@ -826,7 +893,8 @@ export const dashboardMessages = {
       deniedTitle: "Billing access required",
       deniedDescription: "Your current account cannot view company billing.",
       inaccessibleTitle: "No subscription information available",
-      inaccessibleDescription: "Only a company billing administrator can see the subscription, and only after the platform has recorded one for your company.",
+      inaccessibleDescription:
+        "Only a company billing administrator can see the subscription, and only after the platform has recorded one for your company.",
       unavailableTitle: "Billing information could not be loaded",
       unavailableDescription: "Refresh the page to try again.",
     },
@@ -839,10 +907,12 @@ export const dashboardMessages = {
         description: "Manage the work-field list and the qualification rules attached to a specific project.",
         accessRequired: "Protected Platform access required",
         loadFailed: "Tender setup could not be loaded",
-        accessDescription: "This page is available only to an account with the current Platform Tender setup permission. That permission can be assigned only through the protected Platform administration flow, which is not available in this build yet.",
+        accessDescription:
+          "This page is available only to an account with the current Platform Tender setup permission. That permission can be assigned only through the protected Platform administration flow, which is not available in this build yet.",
         unavailableDescription: "The live Tender setup API is unavailable. Refresh the page to try again.",
         workFields: "Work Fields",
-        workFieldsDescription: "These labels identify the types of work used when setting up Tenders. Retired entries stay visible for historical records.",
+        workFieldsDescription:
+          "These labels identify the types of work used when setting up Tenders. Retired entries stay visible for historical records.",
         code: "Code",
         name: "Name",
         active: "Active",
@@ -851,7 +921,8 @@ export const dashboardMessages = {
         noWorkFields: "No Work Fields have been configured.",
         codeAndNameRequired: "Use a lowercase code with letters, numbers or hyphens, plus a name.",
         projectQualificationRules: "Project qualification rules",
-        qualificationDescription: "Enter the Project ID and select a Work Field to review its exact criteria history. Supply the approved criteria as JSON; Blueprint Authority does not invent scores or pass thresholds.",
+        qualificationDescription:
+          "Enter the Project ID and select a Work Field to review its exact criteria history. Supply the approved criteria as JSON; Blueprint Authority does not invent scores or pass thresholds.",
         projectId: "Project ID",
         projectIdPlaceholder: "Project UUID",
         workField: "Work Field",
@@ -864,7 +935,8 @@ export const dashboardMessages = {
         makeActive: "Make active",
         newCriteriaVersion: "New approved criteria version (JSON)",
         criteriaPlaceholder: "Paste the approved criteria document",
-        criteriaVersionDescription: "A new version is saved as supplied and does not become active until explicitly selected.",
+        criteriaVersionDescription:
+          "A new version is saved as supplied and does not become active until explicitly selected.",
         createCriteriaVersion: "Create criteria version",
         errors: {
           sessionExpired: "Your session expired. Sign in again.",
@@ -891,14 +963,17 @@ export const dashboardMessages = {
         description: "Projects available to your account right now.",
         createProject: "Create project",
         createProjectTitle: "Start a project record",
-        createProjectDescription: "Create a non-operational draft. You can leave regional settings unset or configure them now.",
+        createProjectDescription:
+          "Create a non-operational draft. You can leave regional settings unset or configure them now.",
         projectLabel: "Project name",
         projectLabelPlaceholder: "Enter a project name",
         creatingProject: "Creating project…",
         projectCreated: "Draft project created",
-        projectCreatedDescription: "The selected regional settings are saved with the draft. You now have access to this project and can open it from Your projects.",
+        projectCreatedDescription:
+          "The selected regional settings are saved with the draft. You now have access to this project and can open it from Your projects.",
         projectCreateRegionalSettings: "Regional settings (optional)",
-        projectCreateRegionalSettingsHint: "Leave blank to skip. Country is for display only and does not set contract terms. These settings don't change the project's records or who can access it.",
+        projectCreateRegionalSettingsHint:
+          "Leave blank to skip. Country is for display only and does not set contract terms. These settings don't change the project's records or who can access it.",
         projectCreateLanguage: "Project dashboard language",
         inheritLanguage: "Use my dashboard language",
         languageEnglish: "English",
@@ -912,9 +987,11 @@ export const dashboardMessages = {
         regionalCurrencyHint: "EGP — Egyptian pound",
         regionalCurrencyInvalid: "Enter a three-letter currency code, like EGP.",
         projectCreateDenied: "Your current Owner account does not have project creation authority.",
-        projectCreateConflict: "This request key was already used for different project details. Submit again to start a new request.",
+        projectCreateConflict:
+          "This request key was already used for different project details. Submit again to start a new request.",
         projectCreateInvalid: "Check the project name and optional language, country, timezone, and currency values.",
-        projectCreateUnavailable: "The project could not be created. Retry with the same request key to safely check the result.",
+        projectCreateUnavailable:
+          "The project could not be created. Retry with the same request key to safely check the result.",
         projectCreateCsrf: "Refresh the page to restore the secure session, then try again.",
         unsavedProjectCreate: "This project draft has not been created yet.",
         leaveProjectCreateConfirm: "Leave this page and discard the unsubmitted project details?",
@@ -937,9 +1014,11 @@ export const dashboardMessages = {
         reloadProjects: "Reload projects",
         overviewEyebrow: "Overview · Portfolio",
         overviewTitle: "Portfolio overview",
-        overviewDescription: "Every project your company can see, how far each design discipline is frozen, and where each project stands in the cycle.",
+        overviewDescription:
+          "Every project your company can see, how far each design discipline is frozen, and where each project stands in the cycle.",
         ruleTitle: "This page changes nothing",
-        ruleText: "It only reads current records. Opening a project, drawing or contract does not approve, sign or freeze anything; each of those is its own recorded action by the person allowed to take it.",
+        ruleText:
+          "It only reads current records. Opening a project, drawing or contract does not approve, sign or freeze anything; each of those is its own recorded action by the person allowed to take it.",
         statsLabel: "Portfolio summary",
         statProjects: "Projects",
         statProjectsNote: "Projects your company can open.",
@@ -952,7 +1031,8 @@ export const dashboardMessages = {
         statSitesNote: "Three-party handover signed, so site work is allowed.",
         notVisible: "—",
         registerTitle: "Projects and design freeze",
-        registerDescription: "The freeze state of each design discipline, open blockers, and the stage each project has reached.",
+        registerDescription:
+          "The freeze state of each design discipline, open blockers, and the stage each project has reached.",
         columnProject: "Project",
         columnFreeze: "Design freeze by discipline",
         columnBlockers: "Blockers",
@@ -981,7 +1061,8 @@ export const dashboardMessages = {
           contractActive: "Contract signed",
           siteActive: "Site works",
         },
-        legend: "Frozen = locked for tender · Out of date = drawings changed after freezing · Blocked = an unapproved drawing or open major comment · — = your role cannot see this project's design status.",
+        legend:
+          "Frozen = locked for tender · Out of date = drawings changed after freezing · Blocked = an unapproved drawing or open major comment · — = your role cannot see this project's design status.",
         disciplines: {
           architectural: "Architecture",
           structural: "Structure",
@@ -991,7 +1072,8 @@ export const dashboardMessages = {
         },
         siteQualitySummaries: {
           title: "Site quality portfolio",
-          description: "Load authorized Site quality summaries for the projects on this page using a selected inclusive date range.",
+          description:
+            "Load authorized Site quality summaries for the projects on this page using a selected inclusive date range.",
           from: "From",
           to: "To",
           load: "Load summaries",
@@ -1026,7 +1108,8 @@ export const dashboardMessages = {
         projectId: "Project ID",
         recordVersion: "Record version",
         regionalSettings: "Region and currency",
-        regionalSettingsDescription: "Owners can set the project's country, timezone and currency. This only changes how things are shown.",
+        regionalSettingsDescription:
+          "Owners can set the project's country, timezone and currency. This only changes how things are shown.",
         presentationLanguage: "Dashboard language",
         languageEnglish: "English",
         languageArabic: "Arabic",
@@ -1045,8 +1128,10 @@ export const dashboardMessages = {
         regionalSettingsSaved: "Regional settings saved.",
         regionalSettingsFailed: "Could not save regional settings. Refresh and try again.",
         regionalSettingsDenied: "Only an authorized Owner can change these project settings.",
-        regionalSettingsConflict: "Project settings changed since you opened this form. The latest values were reloaded; review them before saving again.",
-        regionalSettingsInvalid: "One or more values are invalid. Check the timezone and ISO country and currency codes.",
+        regionalSettingsConflict:
+          "Project settings changed since you opened this form. The latest values were reloaded; review them before saving again.",
+        regionalSettingsInvalid:
+          "One or more values are invalid. Check the timezone and ISO country and currency codes.",
         settingsVersion: "Settings version",
         projectLocale: "Project interface language",
         inheritLanguage: "Use my dashboard language",
@@ -1055,7 +1140,8 @@ export const dashboardMessages = {
         projectLocaleSaved: "Project language saved.",
         projectLocaleFailed: "Could not save the project language. Refresh and try again.",
         projectLocaleDenied: "Only an authorized Owner can change this project setting.",
-        projectLocaleConflict: "Project settings changed since you opened this form. The latest language setting was reloaded; review it before saving again.",
+        projectLocaleConflict:
+          "Project settings changed since you opened this form. The latest language setting was reloaded; review it before saving again.",
         projectLocaleUnsavedChanges: "The project language has unsaved changes.",
         leaveUnsavedProjectLocale: "Leave this page and discard the unsaved project language change?",
         regionalSettingsUnsavedChanges: "Regional project settings have unsaved changes.",
@@ -1064,7 +1150,8 @@ export const dashboardMessages = {
         designDescription: "View drawing information available to your current Design access.",
         openDrawings: "Open drawing register",
         siteQualityDashboard: "Site quality and SLA report",
-        siteQualityDashboardDescription: "Review project-wide inspection grades, Consultant response deadlines, and open NCRs for a selected period.",
+        siteQualityDashboardDescription:
+          "Review project-wide inspection grades, Consultant response deadlines, and open NCRs for a selected period.",
         tender: "Tender",
         tenderDescription:
           "Prepare a Tender package using an active platform work field and exact document versions. Publication requires all five Design disciplines to be frozen.",
@@ -1278,12 +1365,16 @@ export const dashboardMessages = {
           title: "Architectural concept gate",
           unsavedChanges: "You have an unsaved project rule change.",
           leaveUnsavedConfirm: "Leave this page and discard the unsaved concept-gate change?",
-          description: "Set whether a formally approved concept is required before Architectural drawings can be formally submitted.",
-          authorityNote: "Changes require the current Consultant Project Director Design configuration authority; the server checks it again when you save.",
-          unset: "Not configured. Formal Architectural submission stays unavailable until this project setting is chosen.",
+          description:
+            "Set whether a formally approved concept is required before Architectural drawings can be formally submitted.",
+          authorityNote:
+            "Changes require the current Consultant Project Director Design configuration authority; the server checks it again when you save.",
+          unset:
+            "Not configured. Formal Architectural submission stays unavailable until this project setting is chosen.",
           unsetOption: "Leave unconfigured",
           enabled: "A formally approved concept is required before Architectural submission.",
-          enabledUnavailable: "The latest submitted concept must be approved at its exact file version before an Architectural transmittal can be issued.",
+          enabledUnavailable:
+            "The latest submitted concept must be approved at its exact file version before an Architectural transmittal can be issued.",
           disabled: "A concept approval is not required by this project setting.",
           requireConcept: "Require approved concept",
           noConceptRequirement: "No concept requirement",
@@ -1298,7 +1389,8 @@ export const dashboardMessages = {
         },
         conceptApproval: {
           title: "Architectural concept submissions",
-          description: "Submit a private concept file and review the exact submitted version. A new submission preserves the full history.",
+          description:
+            "Submit a private concept file and review the exact submitted version. A new submission preserves the full history.",
           leaveUnsavedConfirm: "Leave this page and discard the selected concept file that has not been submitted?",
           unsavedStatus: "The selected concept file has not been submitted.",
           uploadLabel: "Concept file",
@@ -1336,7 +1428,8 @@ export const dashboardMessages = {
           title: "Drawing number prefix",
           unsavedChanges: "You have an unsaved drawing-prefix change.",
           leaveUnsavedConfirm: "Leave this page and discard the unsaved drawing-prefix change?",
-          description: "Set this project's preferred drawing-number prefix. A mismatch is a reviewer warning only; it never blocks registration.",
+          description:
+            "Set this project's preferred drawing-number prefix. A mismatch is a reviewer warning only; it never blocks registration.",
           authorityNote: "Changes require the current Consultant Project Director Design configuration authority.",
           unset: "No prefix configured. Drawing numbers can still be registered.",
           current: "Current project prefix: {prefix}",
@@ -1369,12 +1462,19 @@ export const dashboardMessages = {
             "Registration is limited to the currently assigned Design discipline. The server checks your access when you submit.",
           discipline: "Discipline",
           pending: "Pending CEO decision",
-          disciplines: { architectural: "Architecture", structural: "Structural", mep: "MEP", "low-current": "Low current", civil: "Civil" },
+          disciplines: {
+            architectural: "Architecture",
+            structural: "Structural",
+            mep: "MEP",
+            "low-current": "Low current",
+            civil: "Civil",
+          },
           chooseDiscipline: "Choose a discipline",
           drawingNumber: "Drawing number",
           drawingTitle: "Drawing title",
           drawingType: "Drawing type",
-          prefixWarning: "This drawing number does not begin with the configured prefix {prefix}. You can still register it.",
+          prefixWarning:
+            "This drawing number does not begin with the configured prefix {prefix}. You can still register it.",
           scale: "Scale (optional)",
           submit: "Register drawing",
           submitting: "Registering…",
@@ -1424,7 +1524,8 @@ export const dashboardMessages = {
           leaveUnsavedConfirm: "You have an unsaved closure resolution. Leave this page and discard it?",
           unsavedChanges: "Your closure resolution is not saved yet.",
           createTitle: "Record a coordination dependency",
-          createDescription: "Record a cross-discipline issue and assign an account with current access to both disciplines.",
+          createDescription:
+            "Record a cross-discipline issue and assign an account with current access to both disciplines.",
           upstreamLabel: "Upstream discipline",
           blockedLabel: "Blocked discipline",
           responsibleLabel: "Responsible account",
@@ -1456,7 +1557,8 @@ export const dashboardMessages = {
           conceptApprovedNotice: "Your Architectural concept submission was approved.",
           conceptReturnedNotice: "Your Architectural concept was returned for revision.",
           revisionCeoApprovedNotice: "Your drawing revision was approved by the Owner CEO.",
-          revisionCeoRejectedNotice: "Your drawing revision was rejected by the Owner CEO. Open its history for the recorded reason.",
+          revisionCeoRejectedNotice:
+            "Your drawing revision was rejected by the Owner CEO. Open its history for the recorded reason.",
           commentAssignedNotice: "A Design comment was assigned to you.",
           commentReadyForReviewNotice: "A Consultant correction is ready for your review.",
           commentReturnedNotice: "The comment was returned to you for further response.",
@@ -1464,18 +1566,26 @@ export const dashboardMessages = {
           programmeReturnedNotice: "Your Contract programme version was returned with a reason.",
           paymentQuantityReviewedNotice: "A quantity review decision is recorded for your payment claim.",
           paymentRecertifiedNotice: "The Resident Engineer recorded a certification for your payment claim.",
-          paymentReturnedToQsNotice: "The Resident Engineer returned the payment claim to the Quantity Surveyor for review.",
+          paymentReturnedToQsNotice:
+            "The Resident Engineer returned the payment claim to the Quantity Surveyor for review.",
           paymentOwnerDisputeReviewedNotice: "The Resident Engineer responded to your payment claim dispute.",
           paymentOwnerInstructionNotice: "The Owner recorded a decision on your payment claim.",
-          paymentVariationOrderDecisionNotice: "A decision was recorded on your Variation Order proposal. Open its Contract history.",
+          paymentVariationOrderDecisionNotice:
+            "A decision was recorded on your Variation Order proposal. Open its Contract history.",
           tenderDeadlineExtendedNotice: "The bid submission deadline for this Tender was extended.",
           tenderAddendumIssuedNotice: "A new Tender addendum was issued. Review it and acknowledge the exact version.",
-          tenderClarificationAnsweredNotice: "Your Tender clarification received a response. Review the response in your documents workspace.",
-          tenderPrequalificationDecisionNotice: "The Owner recorded a prequalification decision. Open your Tender qualification workspace for the current status.",
-          tenderEvaluationCommitteeAssignedNotice: "You were assigned to the Tender's technical evaluation. Open the technical evaluation workspace.",
-          tenderAlternativeDecisionNotice: "The Tender committee recorded a final technical decision on your alternative. Review the current option in your documents workspace.",
-          siteRfiAnswerIssuedNotice: "The Consultant issued an answer to your Site RFI. Open the Site workspace to review its current history.",
-          siteMeetingActionCompletedNotice: "A Site meeting action was completed. Open the Site workspace to review the meeting minutes.",
+          tenderClarificationAnsweredNotice:
+            "Your Tender clarification received a response. Review the response in your documents workspace.",
+          tenderPrequalificationDecisionNotice:
+            "The Owner recorded a prequalification decision. Open your Tender qualification workspace for the current status.",
+          tenderEvaluationCommitteeAssignedNotice:
+            "You were assigned to the Tender's technical evaluation. Open the technical evaluation workspace.",
+          tenderAlternativeDecisionNotice:
+            "The Tender committee recorded a final technical decision on your alternative. Review the current option in your documents workspace.",
+          siteRfiAnswerIssuedNotice:
+            "The Consultant issued an answer to your Site RFI. Open the Site workspace to review its current history.",
+          siteMeetingActionCompletedNotice:
+            "A Site meeting action was completed. Open the Site workspace to review the meeting minutes.",
           noNotifications: "There are no current project notifications.",
           notificationsUnavailable: "Project notifications are unavailable to your current access.",
           markNotificationRead: "Mark read",
@@ -1484,10 +1594,17 @@ export const dashboardMessages = {
           notificationReadFailed: "Could not update the notification. Refresh the page and try again.",
           notificationCategoryFilter: "Filter by category",
           allNotificationCategories: "All categories",
-          notificationCategory: { Design: "Design", Contract: "Contract", Payments: "Payments", Tender: "Tender", Site: "Site" },
+          notificationCategory: {
+            Design: "Design",
+            Contract: "Contract",
+            Payments: "Payments",
+            Tender: "Tender",
+            Site: "Site",
+          },
           hideNotificationCategory: "Hide categories",
           unreadNotificationCount: "Unread notices in this inbox: {count}.",
-          notificationPreferenceScope: "Mark all read applies to every project notice, including categories hidden or filtered here.",
+          notificationPreferenceScope:
+            "Mark all read applies to every project notice, including categories hidden or filtered here.",
           noVisibleNotifications: "No notifications match the selected category and visibility settings.",
           description: "Record package receipt or review the exact versions assigned to your account.",
           project: "Project",
@@ -1527,7 +1644,8 @@ export const dashboardMessages = {
           download: "Download exact file",
           previewLoading: "Loading a safe preview…",
           previewFailed: "The file preview could not be loaded. Refresh and retry; access is checked on every request.",
-          previewAccessChanged: "This exact package file is no longer available to your current access. Refresh the review queue before continuing.",
+          previewAccessChanged:
+            "This exact package file is no longer available to your current access. Refresh the review queue before continuing.",
           previewUnsupported:
             "Only PDF and PNG, JPEG, or WebP files can be previewed here. Download the exact file to open another format.",
           previewTitle: "Issued package file: {name}",
@@ -1763,7 +1881,8 @@ export const dashboardMessages = {
           inboxHeading: "Comments available to you",
           filteredDrawingBefore: "Showing comment threads for drawing ",
           filteredDrawingAfter: ".",
-          noDrawingMatchesOnPage: "There are no comment threads for this drawing on this page. Continue to the next page to check older records.",
+          noDrawingMatchesOnPage:
+            "There are no comment threads for this drawing on this page. Continue to the next page to check older records.",
           noDrawingComments: "No comment threads were found for this drawing.",
           accessBadge: "Current project access",
           accessDescription:
@@ -1923,11 +2042,13 @@ export const dashboardMessages = {
             open: "Open in drawing viewer",
             close: "Close drawing viewer",
             loading: "Opening the drawing viewer…",
-            preparing: "Preparing this drawing for the viewer. The first time can take a few minutes; this page checks automatically.",
+            preparing:
+              "Preparing this drawing for the viewer. The first time can take a few minutes; this page checks automatically.",
             preparingSlow: "The drawing is still being prepared. Check again in a few minutes.",
             failed: "The drawing could not be prepared for the viewer. You can still download the file.",
             retry: "Try again",
-            notConfigured: "The drawing viewer is not switched on for this platform yet. You can still download the file.",
+            notConfigured:
+              "The drawing viewer is not switched on for this platform yet. You can still download the file.",
             unsupported: "The drawing viewer supports DWG and DXF files only.",
             unavailable: "The drawing viewer is temporarily unavailable. Refresh and try again.",
             accessChanged: "This drawing is no longer available to your current access.",
@@ -1944,7 +2065,8 @@ export const dashboardMessages = {
             loadFailed: "Site notes could not be loaded. Close and open the panel to try again.",
             accessChanged: "These site notes are no longer available to your current access.",
             empty: "No site notes have been added to this revision.",
-            readOnly: "You can read these notes. Only the design discipline engineer and the Resident Engineer can add or withdraw them.",
+            readOnly:
+              "You can read these notes. Only the design discipline engineer and the Resident Engineer can add or withdraw them.",
             categories: {
               coordination: "Coordination",
               tolerance: "Tolerance",
@@ -1987,7 +2109,8 @@ export const dashboardMessages = {
             unsavedChanges: "This review comment has unsaved changes.",
             leaveUnsavedConfirm: "Leave this page and discard the unsaved review comment?",
             cancel: "Close comment form",
-            description: "Record a Major or Minor review comment against this exact revision. Current project access is checked when submitted.",
+            description:
+              "Record a Major or Minor review comment against this exact revision. Current project access is checked when submitted.",
             classification: "Classification",
             major: "Major",
             minor: "Minor",
@@ -2007,7 +2130,8 @@ export const dashboardMessages = {
             unavailable: "The comment result could not be confirmed. Retry the same request safely.",
           },
           compareTitle: "Compare revisions",
-          compareDescription: "Open two exact revision files side by side. Each file is rechecked against your current Design access when opened.",
+          compareDescription:
+            "Open two exact revision files side by side. Each file is rechecked against your current Design access when opened.",
           compareNeedsTwo: "At least two revisions need attached evidence before you can compare them.",
           compareFirst: "First revision",
           compareSecond: "Second revision",
@@ -2025,7 +2149,8 @@ export const dashboardMessages = {
             networkError: "The submission request could not reach the server. Retry the same command safely.",
             authority: "Available only to the currently assigned Consultant Engineer for this discipline.",
             conceptGateUnconfigured: "The Architectural concept gate has not been configured for this project.",
-            conceptApprovalRequired: "The latest exact Architectural concept revision needs approval before submission.",
+            conceptApprovalRequired:
+              "The latest exact Architectural concept revision needs approval before submission.",
             conceptGateLink: "Open Design concept approvals",
           },
           revisionReservation: {
@@ -2038,7 +2163,8 @@ export const dashboardMessages = {
             revisionCode: "Revision code",
             supersedesRevision: "Revision being superseded (optional)",
             noSupersededRevision: "No predecessor selected",
-            superseded: "This revision already has a successor or is reserved for replacement. Refresh the page and choose another revision.",
+            superseded:
+              "This revision already has a successor or is reserved for replacement. Refresh the page and choose another revision.",
             submit: "Reserve revision",
             submitting: "Reserving…",
             reserved: "Revision {code} reserved. You can now attach its evidence file.",
@@ -2118,18 +2244,21 @@ export const dashboardMessages = {
           historyEmpty: "There is no payment history you can see yet.",
         },
         quantityDisputeGateTitle: "Quantity disputes are not enabled for this Contract",
-        quantityDisputeContractorGate: "Contractors can raise a dispute once this Contract allows it and they have current access.",
+        quantityDisputeContractorGate:
+          "Contractors can raise a dispute once this Contract allows it and they have current access.",
         quantityDisputeReGate: "The Resident Engineer can review once a review period is set and they are appointed.",
         quantityDisputeOwnerGate: "The Owner can decide once this Contract allows it and they have current access.",
         closeoutGateTitle: "Later steps are not available yet",
-        closeoutGateDescription: "For now you can claim and review quantities and propose variations. Adding variations to payments, advance and retention, completion and defects, and the final account will open once the Contract rules for them are set up.",
+        closeoutGateDescription:
+          "For now you can claim and review quantities and propose variations. Adding variations to payments, advance and retention, completion and defects, and the final account will open once the Contract rules for them are set up.",
         completionHistory: {
           title: "Completion, defects, and closure history",
           unavailable: "Completion history is unavailable",
           unavailableDescription: "The completion record could not be read for this exact project and Contract scope.",
           empty: "No defect reports are present in the completion workspace.",
           emptyBoundary: "An empty history does not establish payment, retention, or release eligibility.",
-          populatedBoundary: "This is source history only. It does not calculate retention, change payment status, or establish release eligibility.",
+          populatedBoundary:
+            "This is source history only. It does not calculate retention, change payment status, or establish release eligibility.",
           periodTitle: "Defects liability period",
           duration: "Configured duration",
           days: "days",
@@ -2167,12 +2296,15 @@ export const dashboardMessages = {
         },
         variationOrders: {
           title: "Variation orders",
-          description: "Propose a change and record the RE and Owner CEO decisions on it. Estimates are shown as proposed; this page does not calculate money or add anything to a payment claim.",
+          description:
+            "Propose a change and record the RE and Owner CEO decisions on it. Estimates are shown as proposed; this page does not calculate money or add anything to a payment claim.",
           unavailable: "Variation-order history is unavailable for this Contract.",
           denied: "Your current Contract role cannot read variation-order history.",
           empty: "No variation proposals have been recorded for this Contract.",
-          priorContractVersion: "This proposal is for an earlier Contract version. You can still see it, but actions need the current version.",
-          paymentGate: "Variations can't be added to a payment claim yet. The Contract start date and variation rules must be set up first.",
+          priorContractVersion:
+            "This proposal is for an earlier Contract version. You can still see it, but actions need the current version.",
+          paymentGate:
+            "Variations can't be added to a payment claim yet. The Contract start date and variation rules must be set up first.",
           proposalTitle: "Raise a variation proposal",
           workItemId: "Contract work item",
           selectWorkItem: "Select a Contract work item",
@@ -2196,7 +2328,8 @@ export const dashboardMessages = {
           saving: "Recording…",
           version: "Version",
           workItem: "Contract work item",
-          approvalsRecorded: "Both role decisions are recorded; the work-start check is unavailable. This is not IPC authorization.",
+          approvalsRecorded:
+            "Both role decisions are recorded; the work-start check is unavailable. This is not IPC authorization.",
           proposed: "Proposed",
           rejected: "Rejected",
           reScopeApproved: "RE scope approved",
@@ -2208,7 +2341,8 @@ export const dashboardMessages = {
           failed: "The variation action could not be confirmed. Retry with the same details.",
           invalid: "Complete every required field and enter valid exact IDs.",
           decisionAlreadyRecorded: "A decision for this role and version already exists.",
-          evidenceHint: "These are references only. File ownership and contents are not validated or previewable in this slice, so they are not treated as verified evidence.",
+          evidenceHint:
+            "These are references only. File ownership and contents are not validated or previewable in this slice, so they are not treated as verified evidence.",
           unsavedChanges: "You have unsaved Variation Order changes. They will be lost if you leave without saving.",
           leaveUnsavedConfirm: "You have unsaved Variation Order changes. Leave this page and discard them?",
           replaceUnsavedConfirm: "Discard the current unsaved proposal or revision and edit another version?",
@@ -2220,26 +2354,101 @@ export const dashboardMessages = {
         },
         ownerDisputes: {
           title: "Quantity disputes escalated to Owner",
-          description: "See what the Contractor, QS and RE each said about this claim. It stays open until the Owner records a decision.",
+          description:
+            "See what the Contractor, QS and RE each said about this claim. It stays open until the Owner records a decision.",
           loading: "Loading Owner quantity disputes…",
           unavailable: "The Owner dispute queue could not be loaded.",
           empty: "No exact-version quantity disputes have been escalated to Owner.",
-          claim: "IPC", version: "version", line: "Claim line", disputeId: "Dispute",
-          contractorQuantity: "Contractor claimed", qsQuantity: "QS quantity", qsReason: "QS reason",
-          contractorEvidence: "Contractor evidence FileVersions", qsEvidence: "QS evidence FileVersions", reEvidence: "RE evidence FileVersions",
-          contractorActor: "Contractor actor", submittedAt: "Submitted",
-          qsActor: "QS actor", qsDecidedAt: "QS recorded",
-          reDecision: "RE supported", reActor: "RE actor", reRationale: "RE rationale",
-          escalatedBy: "Escalated by", unresolved: "Unresolved", ownerResolvedUnaccepted: "Owner determination recorded; Contractor agreement is not recorded.",
-          resolutionGate: "Formal Owner resolution is available only when this Contract's Owner action capability and current scoped grant are configured.",
-          ownerQuantity: "Owner supported quantity", ownerRationale: "Owner determination reason", resolve: "Record Owner determination", working: "Recording…", recorded: "Owner determination recorded. The IPC remains unchanged.", pending: "The result is not confirmed. Retry the same determination safely.", denied: "Owner determination is not available under your current Contract authority.", conflict: "The dispute changed. Refresh and review the current positions.", fieldsRequired: "Enter a valid quantity and determination reason.", ownerActor: "Owner actor",
+          claim: "IPC",
+          version: "version",
+          line: "Claim line",
+          disputeId: "Dispute",
+          contractorQuantity: "Contractor claimed",
+          qsQuantity: "QS quantity",
+          qsReason: "QS reason",
+          contractorEvidence: "Contractor evidence FileVersions",
+          qsEvidence: "QS evidence FileVersions",
+          reEvidence: "RE evidence FileVersions",
+          contractorActor: "Contractor actor",
+          submittedAt: "Submitted",
+          qsActor: "QS actor",
+          qsDecidedAt: "QS recorded",
+          reDecision: "RE supported",
+          reActor: "RE actor",
+          reRationale: "RE rationale",
+          escalatedBy: "Escalated by",
+          unresolved: "Unresolved",
+          ownerResolvedUnaccepted: "Owner determination recorded; Contractor agreement is not recorded.",
+          resolutionGate:
+            "Formal Owner resolution is available only when this Contract's Owner action capability and current scoped grant are configured.",
+          ownerQuantity: "Owner supported quantity",
+          ownerRationale: "Owner determination reason",
+          resolve: "Record Owner determination",
+          working: "Recording…",
+          recorded: "Owner determination recorded. The IPC remains unchanged.",
+          pending: "The result is not confirmed. Retry the same determination safely.",
+          denied: "Owner determination is not available under your current Contract authority.",
+          conflict: "The dispute changed. Refresh and review the current positions.",
+          fieldsRequired: "Enter a valid quantity and determination reason.",
+          ownerActor: "Owner actor",
         },
         unavailable: "Contract unavailable",
         contractorDisputes: {
-          title: "IPC quantity disputes", description: "Record a line-specific disagreement with the QS position and escalate an RE-upheld reduction for Owner determination.", loading: "Loading quantity dispute options…", unavailable: "Quantity dispute options are unavailable.", empty: "No reduced IPC lines are available for dispute.", submitTitle: "Dispute QS line", line: "Claim line", original: "Contractor claimed", qs: "QS certified", qsReason: "QS reason", contractorEvidence: "Contractor source evidence FileVersions", qsEvidence: "QS decision evidence FileVersions", qsEvidenceRequired: "A dispute can be submitted after the QS pins evidence for this line.", submit: "Submit dispute", working: "Recording…", recorded: "Dispute action recorded.", conflict: "The IPC version or dispute state changed.", unconfirmed: "The dispute action could not be confirmed.", inaccessible: "This dispute action is not available for your current Contract authority.", dispute: "Dispute", reSupported: "RE supported quantity", reRationale: "RE rationale", escalate: "Escalate to Owner", escalated: "Escalated; the line remains unresolved.", reDecisionPending: "Waiting for an RE decision.",
+          title: "IPC quantity disputes",
+          description:
+            "Record a line-specific disagreement with the QS position and escalate an RE-upheld reduction for Owner determination.",
+          loading: "Loading quantity dispute options…",
+          unavailable: "Quantity dispute options are unavailable.",
+          empty: "No reduced IPC lines are available for dispute.",
+          submitTitle: "Dispute QS line",
+          line: "Claim line",
+          original: "Contractor claimed",
+          qs: "QS certified",
+          qsReason: "QS reason",
+          contractorEvidence: "Contractor source evidence FileVersions",
+          qsEvidence: "QS decision evidence FileVersions",
+          qsEvidenceRequired: "A dispute can be submitted after the QS pins evidence for this line.",
+          submit: "Submit dispute",
+          working: "Recording…",
+          recorded: "Dispute action recorded.",
+          conflict: "The IPC version or dispute state changed.",
+          unconfirmed: "The dispute action could not be confirmed.",
+          inaccessible: "This dispute action is not available for your current Contract authority.",
+          dispute: "Dispute",
+          reSupported: "RE supported quantity",
+          reRationale: "RE rationale",
+          escalate: "Escalate to Owner",
+          escalated: "Escalated; the line remains unresolved.",
+          reDecisionPending: "Waiting for an RE decision.",
         },
         reDisputes: {
-          title: "Contractor IPC quantity disputes", description: "Record an independent supported quantity, rationale, and RE-owned evidence within the configured Contract review window.", loading: "Loading quantity disputes…", unavailable: "RE quantity dispute queue is unavailable.", empty: "No quantity disputes are waiting for RE review.", dispute: "Dispute", line: "Claim line", original: "Contractor claimed", qs: "QS certified", qsReason: "QS reason", contractorEvidence: "Contractor evidence FileVersions", qsEvidence: "QS evidence FileVersions", supportedQuantity: "RE supported quantity", rationale: "RE rationale", evidence: "Upload RE-owned evidence", evidencePinned: "Pinned RE evidence FileVersions", evidenceUploaded: "RE evidence uploaded and pinned.", evidenceUnavailable: "RE evidence upload failed.", fieldsRequired: "Enter a valid quantity and rationale, then upload at least one RE evidence file.", decide: "Record RE decision", working: "Recording…", recorded: "RE decision recorded.", conflict: "The IPC version or review window changed.", unconfirmed: "The RE decision could not be confirmed.", inaccessible: "This dispute is not available under your current appointment and grant.", capabilityUnavailable: "RE review remains disabled until Contract capability and window are configured.",
+          title: "Contractor IPC quantity disputes",
+          description:
+            "Record an independent supported quantity, rationale, and RE-owned evidence within the configured Contract review window.",
+          loading: "Loading quantity disputes…",
+          unavailable: "RE quantity dispute queue is unavailable.",
+          empty: "No quantity disputes are waiting for RE review.",
+          dispute: "Dispute",
+          line: "Claim line",
+          original: "Contractor claimed",
+          qs: "QS certified",
+          qsReason: "QS reason",
+          contractorEvidence: "Contractor evidence FileVersions",
+          qsEvidence: "QS evidence FileVersions",
+          supportedQuantity: "RE supported quantity",
+          rationale: "RE rationale",
+          evidence: "Upload RE-owned evidence",
+          evidencePinned: "Pinned RE evidence FileVersions",
+          evidenceUploaded: "RE evidence uploaded and pinned.",
+          evidenceUnavailable: "RE evidence upload failed.",
+          fieldsRequired: "Enter a valid quantity and rationale, then upload at least one RE evidence file.",
+          decide: "Record RE decision",
+          working: "Recording…",
+          recorded: "RE decision recorded.",
+          conflict: "The IPC version or review window changed.",
+          unconfirmed: "The RE decision could not be confirmed.",
+          inaccessible: "This dispute is not available under your current appointment and grant.",
+          capabilityUnavailable: "RE review remains disabled until Contract capability and window are configured.",
         },
         unavailableDescription: "This Contract is not listed in your current project access.",
         subscriptionRequired: "An active company subscription is required for operational Contract changes.",
@@ -2253,10 +2462,12 @@ export const dashboardMessages = {
           loading: "Loading current accepted Site quantities…",
           inaccessible: "This Contract is unavailable for your current account.",
           unavailable: "Claim options could not be loaded. Refresh to try again.",
-          empty: "No unclaimed accepted Grade A or B quantities are available. Eligible quantities appear after current Contract handover makes Site work available and the Consultant records an accepted Grade A or B inspection.",
+          empty:
+            "No unclaimed accepted Grade A or B quantities are available. Eligible quantities appear after current Contract handover makes Site work available and the Consultant records an accepted Grade A or B inspection.",
           invalid: "Enter a positive claim quantity for at least one accepted Site item.",
           contractUnavailable: "This Contract is no longer available for your account.",
-          subscriptionRequired: "An active company subscription is required before your company can submit operational Contract changes.",
+          subscriptionRequired:
+            "An active company subscription is required before your company can submit operational Contract changes.",
           billingLink: "Review billing",
           conflict: "The Contract or accepted Site sources changed. Refresh and check the current quantities.",
           exceeds: "A claim quantity exceeds what remains accepted. Refresh and review the available quantities.",
@@ -2269,7 +2480,8 @@ export const dashboardMessages = {
           workItem: "Contract work item",
           chooseWorkItem: "Choose a work item",
           oneClaimPerItem: "Submit one claim per Contract work item so quantities use the same unit.",
-          gradeNotClaimable: "Only accepted Grade A or Grade B Site quantities can be claimed. Grade C needs correction and reinspection; Grade D needs its NCR workflow completed.",
+          gradeNotClaimable:
+            "Only accepted Grade A or Grade B Site quantities can be claimed. Grade C needs correction and reinspection; Grade D needs its NCR workflow completed.",
           grade: "Grade {grade}",
           accepted: "Accepted {quantity} {unit}",
           alreadyClaimed: "Already claimed {quantity} {unit}",
@@ -2287,26 +2499,32 @@ export const dashboardMessages = {
           draftSaved: "Draft saved securely for this Contract.",
           draftSave: "Save draft",
           draftSaving: "Saving draft…",
-          draftConflict: "This draft changed elsewhere or its Site source is no longer current. Refresh and review it before continuing.",
-          draftSaveUnconfirmed: "The draft save is not confirmed. Your current edits remain on this page; retry saving.",
-          draftOnServer: "Draft is saved on this Contract and can be resumed later. It does not reserve quantity or create a payment claim.",
+          draftConflict:
+            "This draft changed elsewhere or its Site source is no longer current. Refresh and review it before continuing.",
+          draftSaveUnconfirmed:
+            "The draft save is not confirmed. Your current edits remain on this page; retry saving.",
+          draftOnServer:
+            "Draft is saved on this Contract and can be resumed later. It does not reserve quantity or create a payment claim.",
           draftSaveRequired: "Wait for the draft save to finish before submitting or leaving this page.",
           draftDiscarded: "Draft discarded. Its version history remains recorded.",
           discardDraft: "Discard unsent draft",
           discardDraftTitle: "Discard this unsent claim?",
-          discardDraftDescription: "The saved draft will be marked discarded. Its history remains recorded; it does not change any Contract or payment claim.",
+          discardDraftDescription:
+            "The saved draft will be marked discarded. Its history remains recorded; it does not change any Contract or payment claim.",
           keepDraft: "Keep editing",
         },
         claimHistory: {
           title: "Your quantity claims",
-          description: "See where each claim from your company is in review. Shows quantities and decisions only, with no payment or bank details.",
+          description:
+            "See where each claim from your company is in review. Shows quantities and decisions only, with no payment or bank details.",
           loading: "Loading your claim history…",
           inaccessible: "This Contractor claim history is unavailable for your account.",
           unavailable: "Your claim history could not be loaded. Refresh to try again.",
           empty: "Your company has not submitted any quantity claims for this Contract.",
           latest: "Most recent claims appear first.",
           targetNotFound: "The linked claim is not in this Contract’s claim history.",
-          targetSearchLimitReached: "The linked claim was not found in the latest 1,000 claims. Use Next to continue searching older claims.",
+          targetSearchLimitReached:
+            "The linked claim was not found in the latest 1,000 claims. Use Next to continue searching older claims.",
           page: "Page {page}",
           previous: "Previous",
           next: "Next",
@@ -2358,8 +2576,10 @@ export const dashboardMessages = {
           maximumSupported: "Maximum supported by the accepted quantity remaining after other submitted claims",
           submittedOnSource: "Total submitted against this accepted source",
           unsupportedExcess: "Submitted quantity exceeds the remaining accepted quantity",
-          unsupportedExcessNote: "Review the source and reduce the QS certification to the supported amount before recording the decision.",
-          unsavedChangesConfirm: "This QS review has unsaved measurements, quantities, reasons, or evidence. Leave this page and discard those edits?",
+          unsupportedExcessNote:
+            "Review the source and reduce the QS certification to the supported amount before recording the decision.",
+          unsavedChangesConfirm:
+            "This QS review has unsaved measurements, quantities, reasons, or evidence. Leave this page and discard those edits?",
           workItem: "Work item",
           contractBaseline: "Current signed Contract item",
           contractBaselineUnavailable: "The exact Contract item baseline is unavailable for this version.",
@@ -2383,7 +2603,11 @@ export const dashboardMessages = {
           decimalHint: "Enter quantities such as 50 or 12.5 (up to nine decimal places).",
           reductionReason: "Reduction reason",
           reductionReasonHint: "Required only when reducing the submitted quantity",
-          decisionEvidence: "QS decision evidence (optional)", selectedEvidenceFile: "Selected evidence file", evidencePinned: "Pinned QS evidence FileVersions", evidenceUploaded: "Evidence uploaded and pinned.", evidenceUnavailable: "Evidence could not be uploaded.",
+          decisionEvidence: "QS decision evidence (optional)",
+          selectedEvidenceFile: "Selected evidence file",
+          evidencePinned: "Pinned QS evidence FileVersions",
+          evidenceUploaded: "Evidence uploaded and pinned.",
+          evidenceUnavailable: "Evidence could not be uploaded.",
           certify: "Certify quantity",
           certifying: "Certifying…",
           returnedRevision: "Resident Engineer return — review these comments",
@@ -2488,11 +2712,13 @@ export const dashboardMessages = {
           returnCommentsRequired: "Add at least five characters explaining what the Quantity Surveyor must review.",
           returnToQs: "Return to QS",
           returningToQs: "Returning…",
-          returnedToQs: "Returned to the Quantity Surveyor. The original record is preserved; a corrected claim must be reviewed again by the QS and Resident Engineer.",
+          returnedToQs:
+            "Returned to the Quantity Surveyor. The original record is preserved; a corrected claim must be reviewed again by the QS and Resident Engineer.",
         },
         ownerQueue: {
           title: "Owner IPC instruction queue",
-          description: "Claims certified by the QS and RE, waiting for your instruction. An instruction records approval only; no money is calculated or transferred.",
+          description:
+            "Claims certified by the QS and RE, waiting for your instruction. An instruction records approval only; no money is calculated or transferred.",
           unsavedChanges: "You have unsaved Owner payment review changes.",
           leaveUnsavedConfirm: "Leave this page and discard your unsaved Owner payment review changes?",
           inaccessible: "The Owner IPC queue is unavailable for your current account.",
@@ -2503,12 +2729,14 @@ export const dashboardMessages = {
           contractUnavailable: "This Contract is no longer available for your account.",
           conflict: "The claim, review decisions, or Contract changed. Refresh and review the current queue.",
           unconfirmed: "The result is not confirmed. Retry the same action safely.",
-          recorded: "Owner instruction recorded. Status: unpaid; payment remains unavailable until its required sources are configured.",
+          recorded:
+            "Owner instruction recorded. Status: unpaid; payment remains unavailable until its required sources are configured.",
           disputeReason: "Reason for dispute",
           disputeForReview: "Dispute and request RE re-review",
           disputing: "Sending dispute…",
           disputeRequired: "Add a reason of at least five characters.",
-          disputeRecorded: "Dispute recorded and routed to the Resident Engineer. Owner instruction is paused until the RE responds.",
+          disputeRecorded:
+            "Dispute recorded and routed to the Resident Engineer. Owner instruction is paused until the RE responds.",
           claim: "Claim",
           version: "version",
           submitted: "Submitted",
@@ -2531,7 +2759,8 @@ export const dashboardMessages = {
           issueInstruction: "Record Owner instruction",
           issuingInstruction: "Recording instruction…",
           payableAmountMinor: "Approved payable amount (for example 142500.00)",
-          amountHelper: "Enter the full approved payable as an integer in minor currency units. No due date is assumed.",
+          amountHelper:
+            "Enter the full approved payable as an integer in minor currency units. No due date is assumed.",
           currency: "Currency code",
           currencyInvalid: "Enter a three-letter ISO currency code in uppercase.",
           amountInvalid: "Enter a positive amount in the currency, such as 142500 or 142500.50.",
@@ -2546,7 +2775,8 @@ export const dashboardMessages = {
         },
         reOwnerDisputeQueue: {
           title: "Owner IPC disputes",
-          description: "Disputes the Owner raised on a certified claim. Write a response; it does not change certified quantities or payment status.",
+          description:
+            "Disputes the Owner raised on a certified claim. Write a response; it does not change certified quantities or payment status.",
           unsavedChanges: "Your RE dispute response has unsaved changes.",
           leaveUnsavedConfirm: "Leave this page and discard your unsaved RE dispute response?",
           loading: "Loading Owner disputes…",
@@ -2567,12 +2797,14 @@ export const dashboardMessages = {
           responseRequired: "Add a response of at least five characters.",
           submit: "Record RE response",
           submitting: "Recording response…",
-          recorded: "RE response recorded. The Owner queue can continue its review; no payment status or amount changed.",
+          recorded:
+            "RE response recorded. The Owner queue can continue its review; no payment status or amount changed.",
           conflict: "The dispute or IPC source changed. Refresh and review the current record.",
         },
         ownerDisputeHistory: {
           title: "Owner IPC dispute history",
-          description: "Your disputes and the RE's responses. A response does not change the certified quantity or payment status.",
+          description:
+            "Your disputes and the RE's responses. A response does not change the certified quantity or payment status.",
           loading: "Loading Owner dispute history…",
           inaccessible: "Owner dispute history is unavailable for the current account.",
           unavailable: "Owner dispute history could not be loaded.",
@@ -2603,7 +2835,8 @@ export const dashboardMessages = {
           qsDecision: "QS decision",
           reCertification: "RE certification",
           paymentUnavailable: "Payment unavailable",
-          paymentUnavailableReason: "Contract payment terms, due-date rules, and verified payment sources have not been configured.",
+          paymentUnavailableReason:
+            "Contract payment terms, due-date rules, and verified payment sources have not been configured.",
           positionTitle: "Verified payment position",
           positionLoading: "Loading the exact IPC payment position…",
           positionDenied: "The payment position is unavailable to this account.",
@@ -2633,7 +2866,8 @@ export const dashboardMessages = {
           receiptFailed: "The receipt confirmation could not be completed. Refresh and try again.",
           working: "Saving…",
           financeEntryTitle: "Record a verified manual installment",
-          financeEntryDescription: "Owner Finance records an external transfer that has already occurred. This does not initiate a transfer.",
+          financeEntryDescription:
+            "Owner Finance records an external transfer that has already occurred. This does not initiate a transfer.",
           amountMinorInput: "Installment amount (for example 142500.00)",
           transferCurrency: "Transfer currency code",
           transferReferenceInput: "External transfer reference",
@@ -2646,11 +2880,14 @@ export const dashboardMessages = {
           recordInstallment: "Record verified installment",
           recordingInstallment: "Recording installment…",
           installmentRecorded: "Installment recorded. Payment position and history refreshed.",
-          installmentInvalid: "Complete the amount, three-letter currency, transfer reference, explicit date with UTC offset, and at least one evidence file.",
+          installmentInvalid:
+            "Complete the amount, three-letter currency, transfer reference, explicit date with UTC offset, and at least one evidence file.",
           evidenceUploadFailed: "Evidence upload could not be confirmed. Retry with the same selected file or files.",
           installmentDenied: "Your current account is not authorized to verify this payment installment.",
-          installmentConflict: "The payable, IPC, or retry identity changed. Refresh the payment position and review the current balance.",
-          installmentUnavailable: "The installment could not be confirmed. Retry the same command safely or refresh the payment position.",
+          installmentConflict:
+            "The payable, IPC, or retry identity changed. Refresh the payment position and review the current balance.",
+          installmentUnavailable:
+            "The installment could not be confirmed. Retry the same command safely or refresh the payment position.",
         },
       },
       paymentsOverview: {
@@ -2665,10 +2902,22 @@ export const dashboardMessages = {
         rulesLabel: "Payment rules",
         ruleNumber: "Rule {number}",
         rules: [
-          { title: "Only inspected work is claimed", body: "A claim can only draw on quantities from inspections graded A or B." },
-          { title: "The due-date clock", body: "Payment is due the contract's payment period after the Resident Engineer certifies the claim." },
-          { title: "Retention is held back", body: "Each claim shows its gross amount, the retention at the contract rate, and the net. The Owner approves the amount to pay." },
-          { title: "Paid means verified", body: "A certificate counts as paid only when Owner Finance records the bank transfer with its evidence. The contractor then confirms receipt." },
+          {
+            title: "Only inspected work is claimed",
+            body: "A claim can only draw on quantities from inspections graded A or B.",
+          },
+          {
+            title: "The due-date clock",
+            body: "Payment is due the contract's payment period after the Resident Engineer certifies the claim.",
+          },
+          {
+            title: "Retention is held back",
+            body: "Each claim shows its gross amount, the retention at the contract rate, and the net. The Owner approves the amount to pay.",
+          },
+          {
+            title: "Paid means verified",
+            body: "A certificate counts as paid only when Owner Finance records the bank transfer with its evidence. The contractor then confirms receipt.",
+          },
         ],
         statsLabel: "Payment summary",
         statWaiting: "Waiting for your approval",
@@ -2681,22 +2930,43 @@ export const dashboardMessages = {
         statBalance: "Balance outstanding",
         statBalanceNote: "Past the due date: {count}",
         pathTitle: "From claim to payment",
-        pathDescription: "Every claim passes the same five steps. Claims still with the Quantity Surveyor or the Resident Engineer are not counted here.",
+        pathDescription:
+          "Every claim passes the same five steps. Claims still with the Quantity Surveyor or the Resident Engineer are not counted here.",
         stepNumber: "Step {number}",
         steps: {
           claim: { title: "Contractor claims", body: "The contractor claims quantities accepted at inspection." },
-          qs: { title: "Quantity Surveyor checks", body: "The QS measures and certifies each line, with a reason for any reduction." },
-          re: { title: "Resident Engineer certifies", body: "The RE certifies the claim and the due-date clock starts." },
-          owner: { title: "Owner approves", body: "The Owner approves the amount to pay, with its evidence, or disputes it." },
-          paid: { title: "Payment verified", body: "Owner Finance records the verified transfer and the contractor confirms receipt." },
+          qs: {
+            title: "Quantity Surveyor checks",
+            body: "The QS measures and certifies each line, with a reason for any reduction.",
+          },
+          re: {
+            title: "Resident Engineer certifies",
+            body: "The RE certifies the claim and the due-date clock starts.",
+          },
+          owner: {
+            title: "Owner approves",
+            body: "The Owner approves the amount to pay, with its evidence, or disputes it.",
+          },
+          paid: {
+            title: "Payment verified",
+            body: "Owner Finance records the verified transfer and the contractor confirms receipt.",
+          },
         },
         stepWaiting: "Waiting now: {count}",
         stepPaid: "Unpaid {unpaid} · part paid {partly} · paid {paid}",
         waitingTitle: "Waiting for your approval",
         waitingDescription: "Certified by the Resident Engineer. Approve or dispute each claim on the To do tab below.",
-        waitingColumns: { claim: "Claim", certified: "RE certified", gross: "Gross", retention: "Retention", net: "Net", due: "Payment due" },
+        waitingColumns: {
+          claim: "Claim",
+          certified: "RE certified",
+          gross: "Gross",
+          retention: "Retention",
+          net: "Net",
+          due: "Payment due",
+        },
         ledgerTitle: "Payment certificates",
-        ledgerDescription: "Owner-approved certificates on this contract, newest first. Open one to see its transfers and evidence.",
+        ledgerDescription:
+          "Owner-approved certificates on this contract, newest first. Open one to see its transfers and evidence.",
         ledgerEmpty: "No certificate has been approved yet.",
         ledgerCsv: {
           ipc: "Certificate ID",
@@ -2709,7 +2979,15 @@ export const dashboardMessages = {
           overdue: "Overdue",
           status: "Status",
         },
-        ledgerColumns: { ipc: "Certificate", approved: "Approved on", amount: "Approved amount", paid: "Verified paid", balance: "Balance", due: "Payment due", status: "Status" },
+        ledgerColumns: {
+          ipc: "Certificate",
+          approved: "Approved on",
+          amount: "Approved amount",
+          paid: "Verified paid",
+          balance: "Balance",
+          due: "Payment due",
+          status: "Status",
+        },
         statuses: { Unpaid: "Unpaid", PartiallyPaid: "Part paid", Paid: "Paid", Unavailable: "Not available" },
         overdue: "overdue",
       },
@@ -2733,7 +3011,12 @@ export const dashboardMessages = {
         clockTitle: "Consultant response clock",
         clockDescription:
           "The consultant must answer each inspection request within the hours set in the contract. The clock runs in continuous hours from submission; only a verified system outage extends it.",
-        clockBuckets: { onTime: "Answered on time", pending: "Waiting, still in time", overdue: "Overdue", unconfigured: "No clock set" },
+        clockBuckets: {
+          onTime: "Answered on time",
+          pending: "Waiting, still in time",
+          overdue: "Overdue",
+          unconfigured: "No clock set",
+        },
         clockOutcomes: { "on-time": "On time", pending: "Waiting", overdue: "Overdue", unconfigured: "No clock set" },
         gradesTitle: "The four inspection grades",
         gradesDescription:
@@ -2821,7 +3104,12 @@ export const dashboardMessages = {
           baselineProgramme: "Baseline programme",
         },
         gateStates: { complete: "Complete", current: "In progress", upcoming: "Not started", unknown: "Not visible" },
-        programmeStates: { complete: "Approved", current: "Waiting for approval", upcoming: "Not started", unknown: "Not visible" },
+        programmeStates: {
+          complete: "Approved",
+          current: "Waiting for approval",
+          upcoming: "Not started",
+          unknown: "Not visible",
+        },
         roles: {
           "owner-ceo": "Owner CEO",
           "contractor-director": "Contractor Director",
@@ -2834,7 +3122,8 @@ export const dashboardMessages = {
         fingerprint: "Content fingerprint:",
         handoverVersion: "Handover version {version}, effective {date}",
         noHandover: "No handover record yet. It can be prepared once the contract is signed.",
-        programmeNote: "The contractor's baseline programme is reviewed on the Programme page. Site access stays open while it is pending.",
+        programmeNote:
+          "The contractor's baseline programme is reviewed on the Programme page. Site access stays open while it is pending.",
         openProgramme: "Open the programme",
         siteOpenBanner: "Site open: work on site may start.",
         siteLockedBanner: "Site locked: both gates must be passed first.",
@@ -2861,9 +3150,11 @@ export const dashboardMessages = {
       },
       handover: {
         metadataTitle: "Contract site handover | Blueprint Authority",
-        metadataDescription: "Review the exact contract handover. Sign-off remains unavailable until its method is configured.",
+        metadataDescription:
+          "Review the exact contract handover. Sign-off remains unavailable until its method is configured.",
         title: "Contract site handover",
-        description: "Review the exact handover version assigned to your account. Sign-off remains unavailable until its method is configured.",
+        description:
+          "Review the exact handover version assigned to your account. Sign-off remains unavailable until its method is configured.",
         panel: {
           contractStatus: "Contract status",
           contractStatusDescription: "Site access depends on an active contract and all three handover sign-offs.",
@@ -2891,7 +3182,8 @@ export const dashboardMessages = {
           observations: "Observations",
           supportingEvidence: "Supporting evidence",
           noEvidence: "No evidence files are attached to this handover version.",
-          attachmentRequired: "Readiness is blocked until at least one current file version is attached to this exact contract and handover version.",
+          attachmentRequired:
+            "Readiness is blocked until at least one current file version is attached to this exact contract and handover version.",
           attachmentPreview: {
             previewFile: "Preview file",
             closePreview: "Close preview",
@@ -2903,7 +3195,8 @@ export const dashboardMessages = {
           addPrivateEvidence: "Add private evidence before sign-off",
           uploading: "Uploading…",
           attachExactVersion: "Attach exact file version",
-          attachmentPrivacy: "Files are private and locked to this contract and handover version. Attachments close after the first party signs.",
+          attachmentPrivacy:
+            "Files are private and locked to this contract and handover version. Attachments close after the first party signs.",
           attachmentReadOnly: "This version is read-only for attachments because sign-off has started.",
           requiredParties: "Required parties",
           ownerProjectManager: "Owner Project Manager",
@@ -2912,16 +3205,21 @@ export const dashboardMessages = {
           pending: "Pending",
           signedAt: "Signed {date}",
           revisionTitle: "Revise this handover",
-          revisionDescription: "A correction creates a new immutable version. Prior signatures remain on the prior version, and Site relocks until all three designated parties sign the new exact version.",
+          revisionDescription:
+            "A correction creates a new immutable version. Prior signatures remain on the prior version, and Site relocks until all three designated parties sign the new exact version.",
           recordingRevision: "Recording revision…",
           createRevision: "Create revised handover version",
-          siteAvailableWithPendingBaseline: "Site access is available after handover even though the programme baseline is still pending.",
+          siteAvailableWithPendingBaseline:
+            "Site access is available after handover even though the programme baseline is still pending.",
           noHandoverTitle: "No handover has been recorded",
-          noHandoverDescription: "An active contract and an appointed Resident Engineer are required before the handover can be created.",
+          noHandoverDescription:
+            "An active contract and an appointed Resident Engineer are required before the handover can be created.",
           createInactive: "Handover creation is unavailable until this contract is active.",
           createUnavailable: "Your account is not currently authorized to create a handover for this contract.",
-          missingEligibleSigners: "A current Owner Project Manager and Contractor Site Manager must be available before recording a handover.",
-          createDescription: "Record inspection facts and designate current signers. This does not sign or activate the contract.",
+          missingEligibleSigners:
+            "A current Owner Project Manager and Contractor Site Manager must be available before recording a handover.",
+          createDescription:
+            "Record inspection facts and designate current signers. This does not sign or activate the contract.",
           selectCurrentSigner: "Select a currently eligible signer",
           recordingHandover: "Recording handover…",
           recordHandover: "Record handover",
@@ -2932,7 +3230,8 @@ export const dashboardMessages = {
           signBlocked: "Handover signatures are disabled until the contract is active.",
           notDesignatedSigner: "Your account is not one of the three designated signers for this handover.",
           alreadySigned: "Your sign-off is already recorded.",
-          signAttachmentRequired: "Attach at least one current file version to this exact handover version before sign-off readiness can proceed.",
+          signAttachmentRequired:
+            "Attach at least one current file version to this exact handover version before sign-off readiness can proceed.",
           signFailed: "The sign-off could not be recorded. Refresh and try again.",
           signSuccess: "Your sign-off was recorded for this exact handover version.",
           signUnconfirmed: "The sign-off result is not confirmed. Retry to safely check the same command.",
@@ -2946,7 +3245,8 @@ export const dashboardMessages = {
           createFailed: "The handover could not be recorded. Refresh and try again.",
           createSuccess: "The exact handover version was recorded. Add private evidence before any party signs.",
           attachmentDenied: "Only the currently appointed Resident Engineer can add handover evidence.",
-          attachmentConflict: "This handover has changed or signing has started. Refresh and review the current version.",
+          attachmentConflict:
+            "This handover has changed or signing has started. Refresh and review the current version.",
           attachmentInvalid: "Select a valid file and retry.",
           attachmentUnconfirmed: "The upload result could not be confirmed. Retry with the same selected file.",
           attachmentFailed: "The attachment could not be recorded.",
@@ -2957,7 +3257,8 @@ export const dashboardMessages = {
           revisionInvalid: "The revision could not be accepted. Review the entered details and try again.",
           revisionUnconfirmed: "The revision result is not confirmed. Keep this page open and retry the same command.",
           revisionFailed: "The revision could not be recorded. Refresh and try again.",
-          revisionSuccess: "A new immutable handover version was recorded. Site is locked until all three parties sign it.",
+          revisionSuccess:
+            "A new immutable handover version was recorded. Site is locked until all three parties sign it.",
         },
         fieldDrawings: "Field-ready drawings",
         fieldDrawingsDescription: "Only current Site-approved drawing versions are listed.",
@@ -2967,7 +3268,8 @@ export const dashboardMessages = {
         fieldDocumentsDenied: "Your current account cannot read field-document references for this contract.",
         fieldDocumentsUnavailable: "Field-document references are unavailable for this contract.",
         fieldHistoryTitle: "Historical drawings — not for site use",
-        fieldHistoryDescription: "These records are not current field instructions and must not be used to perform work.",
+        fieldHistoryDescription:
+          "These records are not current field instructions and must not be used to perform work.",
         fieldHistoryEmpty: "No historical Shop drawing revisions are currently listed.",
         fieldHistoryDenied: "Your current account cannot read field-document history for this contract.",
         fieldHistoryUnavailable: "Field-document history could not be loaded.",
@@ -3054,8 +3356,10 @@ export const dashboardMessages = {
       },
       penaltyCandidates: {
         title: "Penalty source candidates",
-        description: "Review scoped Site records that may require a separate Owner decision under the active Contract rules.",
-        boundary: "This is a source-only review queue. It does not decide liability, calculate a charge, or change payment eligibility.",
+        description:
+          "Review scoped Site records that may require a separate Owner decision under the active Contract rules.",
+        boundary:
+          "This is a source-only review queue. It does not decide liability, calculate a charge, or change payment eligibility.",
         loading: "Loading immutable Site breach sources…",
         empty: "No Consultant SLA breach candidates are recorded for this Contract.",
         denied: "Your current access does not allow this candidate list.",
@@ -3106,7 +3410,8 @@ export const dashboardMessages = {
         ncrPrevious: "Previous NCR page",
         ncrNext: "Next NCR page",
         shopTitle: "Shop drawing rejection candidates",
-        shopDescription: "Review the exact third-and-later negative review history. These are source records only and do not create a penalty event or authorize a deduction.",
+        shopDescription:
+          "Review the exact third-and-later negative review history. These are source records only and do not create a penalty event or authorize a deduction.",
         shopEmpty: "No third-or-later negative shop drawing reviews are recorded for this Contract.",
         shopAwaitingOwner: "Source only · no penalty event",
         shopRejection: "Rejection",
@@ -3118,7 +3423,8 @@ export const dashboardMessages = {
         shopDrawingRef: "Drawing revision source",
         shopHistory: "Complete rejection history for this drawing series",
         milestoneTitle: "Reported milestone date variances",
-        milestoneDescription: "Compare explicit completion dates in the Contractor's weekly reports with the exact approved programme baseline.",
+        milestoneDescription:
+          "Compare explicit completion dates in the Contractor's weekly reports with the exact approved programme baseline.",
         milestoneEmpty: "No weekly report currently records a named milestone completed after its planned end.",
         milestoneSourceOnly: "Reported source only · no penalty event",
         milestoneActivity: "Programme activity",
@@ -3126,7 +3432,8 @@ export const dashboardMessages = {
         milestoneReportedActualEnd: "Reported completion date",
         milestoneWeekEnding: "Report week ending",
         milestoneRecordedAt: "Report recorded",
-        milestoneNoLiability: "This preserves the date in that exact report; a later correction may supersede it. It does not determine delay liability, an extension of time, or a penalty.",
+        milestoneNoLiability:
+          "This preserves the date in that exact report; a later correction may supersede it. It does not determine delay liability, an extension of time, or a penalty.",
         openSourceReport: "Open source report",
         milestoneProgramme: "Programme baseline",
         milestoneCorrection: "Corrects report",
@@ -3224,7 +3531,8 @@ export const dashboardMessages = {
       accessPermissions: "Permissions in this grant",
       accessEffectiveUntil: "Effective until",
       accessTimeZone: "UTC",
-      accessCaveat: "A grant record alone does not guarantee access. Each workflow rechecks current permissions, appointments, scope, and record state.",
+      accessCaveat:
+        "A grant record alone does not guarantee access. Each workflow rechecks current permissions, appointments, scope, and record state.",
       preferencesTitle: "Preferences",
       preferencesDescription: "Choose how the dashboard is displayed on this device.",
       language: "Language",
@@ -3265,12 +3573,15 @@ export const dashboardMessages = {
       title: "Access administration",
       description: "Request a scoped access grant under an existing Owner administrator delegation.",
       issueTitle: "Issue a delegated grant",
-      issueDescription: "Enter the exact account, role, scope, permissions and effective period already authorized by your delegation.",
+      issueDescription:
+        "Enter the exact account, role, scope, permissions and effective period already authorized by your delegation.",
       unavailableTitle: "Access administration unavailable",
       unavailableDescription: "The current company account could not be verified. Refresh and try again.",
       deniedTitle: "Owner account required",
-      deniedDescription: "This workspace is available to Owner company accounts. The server separately verifies administrator appointment and delegation for every request.",
-      serverAuthority: "The server checks the target account, Owner administrator appointment, exact delegation, permission allowlist, nominations and appointments. This form cannot grant permissions by itself.",
+      deniedDescription:
+        "This workspace is available to Owner company accounts. The server separately verifies administrator appointment and delegation for every request.",
+      serverAuthority:
+        "The server checks the target account, Owner administrator appointment, exact delegation, permission allowlist, nominations and appointments. This form cannot grant permissions by itself.",
       unsavedStatus: "This scoped access grant has not been submitted.",
       leaveUnsavedConfirm: "Leave this page and discard the unsubmitted access grant details?",
       targetAccount: "Target account ID",
@@ -3282,7 +3593,8 @@ export const dashboardMessages = {
       tenderId: "Tender ID",
       contractId: "Contract ID",
       permissionIds: "Permission IDs",
-      permissionHelp: "Enter one permission ID per line or separated by commas. The request must be a subset of the active delegation allowlist.",
+      permissionHelp:
+        "Enter one permission ID per line or separated by commas. The request must be a subset of the active delegation allowlist.",
       effectiveFrom: "Effective from (your device time zone)",
       effectiveUntil: "Effective until (your device time zone)",
       advanced: "Context and restrictions (advanced)",
@@ -3293,13 +3605,16 @@ export const dashboardMessages = {
       issuing: "Submitting…",
       issued: "Grant issued. The record ID is:",
       maintenanceTitle: "Narrow or revoke a known grant",
-      maintenanceDescription: "Provide the exact grant ID and current record version. The server rechecks the delegated authority and current record.",
+      maintenanceDescription:
+        "Provide the exact grant ID and current record version. The server rechecks the delegated authority and current record.",
       unsavedMaintenanceStatus: "This grant change has not been submitted.",
       leaveMaintenanceConfirm: "Leave this page and discard the unsaved grant change?",
       replaceMaintenanceDraftConfirm: "Discard the current unsaved grant change and select another grant?",
       managedGrantsTitle: "Grants you can manage",
-      managedGrantsDescription: "Only grants covered by your current Owner delegation and rechecked by the server are listed.",
-      managedGrantsUnavailable: "Manageable grants could not be loaded. Refresh the page or enter a known grant ID and version.",
+      managedGrantsDescription:
+        "Only grants covered by your current Owner delegation and rechecked by the server are listed.",
+      managedGrantsUnavailable:
+        "Manageable grants could not be loaded. Refresh the page or enter a known grant ID and version.",
       noManagedGrants: "No grants are currently available to manage.",
       selectGrant: "Use this grant",
       loadMore: "Load more grants",
@@ -3320,7 +3635,8 @@ export const dashboardMessages = {
       requestDenied: "The server could not authorize this exact account, role, scope and permission request.",
       conflict: "This command ID was already used. Review the target account’s access before creating a new request.",
       invalid: "The request is invalid. Check the IDs, permissions, dates, context and restrictions.",
-      outcomeUncertain: "The server response could not be confirmed. Do not submit again until an administrator confirms whether the grant was recorded.",
+      outcomeUncertain:
+        "The server response could not be confirmed. Do not submit again until an administrator confirms whether the grant was recorded.",
       sessionExpired: "Your session expired. Sign in again before submitting a grant.",
     },
     language: "العربية",
@@ -3369,7 +3685,8 @@ export const dashboardMessages = {
         approvedDrawing: "Approved field drawing",
         locationGrid: "Location / grid",
         proposedWindow: "Proposed inspection window (optional)",
-        proposedWindowHelp: "This is a proposed date range for coordination, not a confirmed visit or deadline. Enter both dates or leave both blank.",
+        proposedWindowHelp:
+          "This is a proposed date range for coordination, not a confirmed visit or deadline. Enter both dates or leave both blank.",
         windowStart: "Start date",
         windowEnd: "End date",
         activity: "What work is ready?",
@@ -3787,7 +4104,8 @@ export const dashboardMessages = {
       followUpIssued: "Linked immutable follow-up issued.",
       issueForbidden: "The current account cannot issue this record.",
       issueFailed: "The minutes were not confirmed. Retry only after reviewing the current Contract scope.",
-      issueInterrupted: "The connection was interrupted. Retry the same minutes submission without changing its details.",
+      issueInterrupted:
+        "The connection was interrupted. Retry the same minutes submission without changing its details.",
       recordUnavailable: "This meeting record is unavailable in the current Contract scope.",
       recordLoadFailed: "The meeting record could not be loaded.",
       historyTitle: "Saved meeting history",
@@ -3910,7 +4228,8 @@ export const dashboardMessages = {
         reviewFurtherInstructions: "Further instructions recorded. The NCR remains open.",
         reviewInterrupted: "The connection was interrupted. Check the current NCR status before retrying.",
         deadlineReasonRequired: "Add the reason for this deadline change.",
-        deadlineChanged: "Deadline change recorded. The original deadline and decision history are preserved; no penalty was created.",
+        deadlineChanged:
+          "Deadline change recorded. The original deadline and decision history are preserved; no penalty was created.",
         deadlineForbidden: "Your current grant does not allow deadline changes on this NCR.",
         deadlineConflict: "The NCR changed. Refresh before recording a deadline change.",
         deadlineFailed: "The deadline change was not confirmed. Refresh and review the NCR.",
@@ -3955,10 +4274,12 @@ export const dashboardMessages = {
         overdueRatioAlert: "{overdue} of {total} inspection responses are overdue, above the 10% threshold.",
         criticalNcrAlert: "{count} open NCRs match the configured critical severities, above the limit of {threshold}.",
         ruleTitle: "Critical NCR alert rule",
-        ruleDescription: "Set exact severity labels and the count limit for this Project. Leave both blank to keep this alert disabled.",
+        ruleDescription:
+          "Set exact severity labels and the count limit for this Project. Leave both blank to keep this alert disabled.",
         criticalLabels: "Critical severity labels",
         labelsPlaceholder: "Enter one exact label",
-        severityLabelHelp: "Add each exact label separately. Commas inside a label are preserved. Use up to 20 labels, 32 characters each.",
+        severityLabelHelp:
+          "Add each exact label separately. Commas inside a label are preserved. Use up to 20 labels, 32 characters each.",
         severityLimit: "Use no more than 20 labels, with at most 32 characters per label.",
         addSeverity: "Add label",
         removeSeverity: "Remove {label}",
@@ -4136,12 +4457,17 @@ export const dashboardMessages = {
       refreshSession: "Refresh the page to restore the secure session.",
       pdfNotConfirmed: "The PDF was not confirmed. Keep this form open and retry with the same file.",
       submittedForReview: "Drawing submitted for Consultant review.",
-      sourceChanged: "The selected Design source or its staged PDF is stale. Choose a different current source to continue.",
-      submissionConflict: "This drawing submission conflicts with current Contract or drawing data. Review the latest status before retrying.",
-      idempotencyConflict: "This submission key was already used for different details. Keep the draft and contact support before starting another submission.",
-      targetExists: "A drawing already exists for this submission target. Keep the draft and contact support before starting another submission.",
+      sourceChanged:
+        "The selected Design source or its staged PDF is stale. Choose a different current source to continue.",
+      submissionConflict:
+        "This drawing submission conflicts with current Contract or drawing data. Review the latest status before retrying.",
+      idempotencyConflict:
+        "This submission key was already used for different details. Keep the draft and contact support before starting another submission.",
+      targetExists:
+        "A drawing already exists for this submission target. Keep the draft and contact support before starting another submission.",
       contractChanged: "The active Contract or handover changed. Reload the Contract before submitting.",
-      targetSeriesChanged: "The drawing series or resubmission target changed. Reload drawing history before submitting.",
+      targetSeriesChanged:
+        "The drawing series or resubmission target changed. Reload drawing history before submitting.",
       accessChanged: "Your current access no longer permits this submission. Reload the page.",
       submissionNotConfirmed: "The submission was not confirmed. Retry with the same request to keep it safe.",
       connectionInterrupted: "The connection was interrupted. Retry with the same request to keep it safe.",
@@ -4190,11 +4516,13 @@ export const dashboardMessages = {
       disputeDecisionRevise: "Returned for revision",
       disputeReason: "Contractor’s reason",
       disputeEvidence: "Supporting evidence",
-      disputeReadOnly: "This view records receipt only. It does not adjudicate the challenge or change the drawing decision.",
+      disputeReadOnly:
+        "This view records receipt only. It does not adjudicate the challenge or change the drawing decision.",
     },
     siteDrawingEscalations: {
       title: "Shop drawing escalation history",
-      description: "Third and later negative decisions in your authorized Contract scope, with their complete revision history. This view is read only.",
+      description:
+        "Third and later negative decisions in your authorized Contract scope, with their complete revision history. This view is read only.",
       loading: "Loading drawing escalation history…",
       inaccessible: "Escalation history is unavailable to your current account or scope.",
       unavailable: "Escalation history could not be loaded. Try again.",
@@ -4220,12 +4548,17 @@ export const dashboardMessages = {
       coordinationTitle: "RE coordination instruction",
       sequencePosition: "Sequence position",
       recorded: "Recorded",
-      coordinationTypes: { sequence: "Sequence", "joint-inspection": "Joint inspection", "release-condition": "Release condition" },
+      coordinationTypes: {
+        sequence: "Sequence",
+        "joint-inspection": "Joint inspection",
+        "release-condition": "Release condition",
+      },
     },
     siteInspectionCoordination: {
       title: "Cross-contract inspection coordination",
       selectProject: "Open inspection coordination from a project context.",
-      description: "Review exact date overlaps at the same location and record separate instructions for each awarded Contractor.",
+      description:
+        "Review exact date overlaps at the same location and record separate instructions for each awarded Contractor.",
       loading: "Loading current inspection overlaps…",
       denied: "This project coordination view is unavailable to your current role or grant.",
       unavailable: "Coordination data could not be loaded.",
@@ -4240,11 +4573,16 @@ export const dashboardMessages = {
       state: "State",
       states: { submitted: "Submitted", claimed: "Claimed" },
       decisionType: "Coordination decision",
-      types: { sequence: "Set execution sequence", "joint-inspection": "Arrange a joint inspection", "release-condition": "Record a release condition" },
+      types: {
+        sequence: "Set execution sequence",
+        "joint-inspection": "Arrange a joint inspection",
+        "release-condition": "Record a release condition",
+      },
       firstContractor: "First in sequence",
       reason: "Reason and coordination record",
       instruction: "Private instruction for this Contractor",
-      noWorkflowEffect: "This immutable coordination record does not assign, grade, release payment, or change either inspection request.",
+      noWorkflowEffect:
+        "This immutable coordination record does not assign, grade, release payment, or change either inspection request.",
       save: "Record coordination",
       saving: "Recording…",
       saved: "Coordination record saved.",
@@ -4378,8 +4716,10 @@ export const dashboardMessages = {
       criteriaNavigation: "Assessment criteria",
       criteriaEmpty: "This Tender has no technical criteria configured.",
       criteriaProgress: "{complete} of {total} criteria are complete",
-      unsavedChanges: "Unsaved assessment changes. They stay while you switch bids; save the assessment before leaving this page.",
-      unsavedPageChanges: "You have unsaved technical-review or clarification work. Save it or confirm before leaving this page.",
+      unsavedChanges:
+        "Unsaved assessment changes. They stay while you switch bids; save the assessment before leaving this page.",
+      unsavedPageChanges:
+        "You have unsaved technical-review or clarification work. Save it or confirm before leaving this page.",
       leaveUnsavedConfirm: "Your technical assessment has unsaved changes. Leave this page and discard those changes?",
       criterionPosition: "Criterion {current} of {total}",
       previousCriterion: "Previous criterion",
@@ -4457,11 +4797,13 @@ export const dashboardMessages = {
         "Save your technical assessment for at least one eligible bid before making a recommendation.",
       configurationTitle: "Evaluation criteria and committee",
       backToOpeningQueue: "Back to Tender opening readiness",
-      configurationDescription: "Set the technical scoring rubric and choose only accounts with current Tender-scoped authority.",
+      configurationDescription:
+        "Set the technical scoring rubric and choose only accounts with current Tender-scoped authority.",
       configurationUnavailable: "Evaluation setup could not be loaded for this account or Tender.",
       configurationReady: "Current configuration · version {version} · package v{package}",
       configurationMissing: "No evaluation configuration has been issued for this package yet.",
-      configurationReadOnly: "Configurations are immutable. A criteria amendment requires the existing amendment setting and a published addendum.",
+      configurationReadOnly:
+        "Configurations are immutable. A criteria amendment requires the existing amendment setting and a published addendum.",
       criteriaTitle: "Technical criteria",
       addCriterion: "Add criterion",
       removeCriterion: "Remove criterion",
@@ -4475,10 +4817,12 @@ export const dashboardMessages = {
       committeeTitle: "Technical assessors",
       approvalsTitle: "Separate approval authority",
       technicalPassMark: "Minimum technical score (pass mark, %)",
-      technicalPassMarkHelp: "Optional. A bid that scores below this cannot be awarded. Leave it empty for no pass mark. It cannot be changed once the setup is issued.",
+      technicalPassMarkHelp:
+        "Optional. A bid that scores below this cannot be awarded. Leave it empty for no pass mark. It cannot be changed once the setup is issued.",
       alternativeMinimumAssessments: "Minimum committee assessments for an alternative",
       alternativeDecisionAuthority: "Alternative admissibility decision authority",
-      alternativeConfigurationHelp: "Leave either field unset to keep alternative admissibility decisions unavailable until the rule is configured.",
+      alternativeConfigurationHelp:
+        "Leave either field unset to keep alternative admissibility decisions unavailable until the rule is configured.",
       notConfigured: "Not configured",
       noCommitteeCandidates: "No eligible technical assessors have current grants for this Tender.",
       noApprovalCandidates: "No eligible approval accounts have current grants for this Tender.",
@@ -4493,7 +4837,8 @@ export const dashboardMessages = {
       savingConfiguration: "Saving configuration…",
       configurationSaved: "Evaluation configuration issued. Its criteria and selected authorities are versioned.",
       configurationConflict: "The Tender package or configuration changed. Reload before trying again.",
-      configurationInvalid: "Complete each criterion, give the rubric a positive total weight, and select at least one assessor and approver.",
+      configurationInvalid:
+        "Complete each criterion, give the rubric a positive total weight, and select at least one assessor and approver.",
       configurationDenied: "Your current account cannot configure evaluation for this Tender.",
       configurationFailed: "Could not save the evaluation configuration. Refresh and check current authority.",
       financialNotConfigured: "Only technical criteria are available. Financial evaluation remains unavailable.",
@@ -4511,7 +4856,8 @@ export const dashboardMessages = {
       committeeMemberRole: "Tender committee member",
       projectDirectorRole: "Design project director",
       otherReviewerRole: "Authorized reviewer",
-      description: "Alternatives are separate technical options pinned to this base bid. Prices, ranking, recommendation, and award are outside this workspace.",
+      description:
+        "Alternatives are separate technical options pinned to this base bid. Prices, ranking, recommendation, and award are outside this workspace.",
       alternativeTitle: "Option title",
       rationale: "Technical rationale",
       create: "Create alternative draft",
@@ -4545,26 +4891,35 @@ export const dashboardMessages = {
       recordFinalDecision: "Record admissibility decision",
       admissible: "Admissible",
       notAdmissible: "Not admissible",
-      decisionGate: "Final admissibility requires the configured authority, minimum assessment count, and current committee configuration.",
+      decisionGate:
+        "Final admissibility requires the configured authority, minimum assessment count, and current committee configuration.",
       finalDecision: "Final admissibility",
       finalDecisionReason: "Reason for the final admissibility decision",
-      futureRecommendationCandidate: "Eligible as a distinct candidate for a future recommendation. No recommendation has been made.",
+      futureRecommendationCandidate:
+        "Eligible as a distinct candidate for a future recommendation. No recommendation has been made.",
       preview: {
-        closePreview: "Close preview", download: "Download file", previewFailed: "The private file could not be opened. Check access and try again.",
-        previewFile: "Preview file", previewLoading: "Loading private file…", previewTitle: "Alternative evidence · {name}",
+        closePreview: "Close preview",
+        download: "Download file",
+        previewFailed: "The private file could not be opened. Check access and try again.",
+        previewFile: "Preview file",
+        previewLoading: "Loading private file…",
+        previewTitle: "Alternative evidence · {name}",
         previewUnsupported: "This file type cannot be previewed here. You can still download it.",
       },
     },
     technicalList: {
       title: "Technical bid review",
-      description: "Published Tenders assigned to your account for technical assessment under current scoped review access.",
+      description:
+        "Published Tenders assigned to your account for technical assessment under current scoped review access.",
       emptyTitle: "No technical reviews available",
-      emptyDescription: "No published Tender has a current committee assignment and technical review grant for your account.",
+      emptyDescription:
+        "No published Tender has a current committee assignment and technical review grant for your account.",
       cardDescription: "Technical review · package v{version}",
       tender: "Tender",
       open: "Open technical review",
       deniedTitle: "Evaluator access required",
-      deniedDescription: "This view is available to Owner or Consultant accounts with a current scoped technical review grant and, for Consultant reviewers, the design-project-director role.",
+      deniedDescription:
+        "This view is available to Owner or Consultant accounts with a current scoped technical review grant and, for Consultant reviewers, the design-project-director role.",
       unavailableTitle: "Tenders could not be loaded",
       unavailableDescription: "Refresh the page to try again.",
     },
@@ -4619,7 +4974,8 @@ export const dashboardMessages = {
         statLetterAccepted: "Accepted",
         statLetterDeclined: "Declined",
         stepsTitle: "Tender progress",
-        stepsDescription: "Each step is read from the tender's own records. A step your role cannot see is marked as not visible.",
+        stepsDescription:
+          "Each step is read from the tender's own records. A step your role cannot see is marked as not visible.",
         steps: {
           documents: "Documents issued",
           addenda: "Addenda and clarifications",
@@ -4766,7 +5122,8 @@ export const dashboardMessages = {
       notFound: "Not found",
       blocker: {
         "committee-configuration-missing": "The committee roster and attendance threshold have not been configured.",
-        "opening-before-current-bid-deadline": "The scheduled opening is before the current extended bid deadline. Reschedule it after the deadline.",
+        "opening-before-current-bid-deadline":
+          "The scheduled opening is before the current extended bid deadline. Reschedule it after the deadline.",
         "scheduled-time-not-reached": "The scheduled opening time has not arrived.",
         "attendance-threshold-not-met": "The required number of appointed attendees has not checked in.",
         "financial-envelope-protection-unvalidated":
@@ -4977,7 +5334,8 @@ export const dashboardMessages = {
       chooseBoq: "Choose current BOQ",
       penaltyRules: "Issued penalty-rules document (optional)",
       penaltyRulesOptional: "No penalty-rules document selected",
-      penaltyRulesHelp: "If selected, this exact registered version is pinned to the issued Tender package. The platform does not interpret or activate its terms.",
+      penaltyRulesHelp:
+        "If selected, this exact registered version is pinned to the issued Tender package. The platform does not interpret or activate its terms.",
       specifications: "Specifications",
       conditions: "Tender conditions",
       termsTitle: "Owner-provided terms",
@@ -4987,7 +5345,8 @@ export const dashboardMessages = {
       proposedTermsPlaceholder: "Owner-provided Tender terms",
       requireBond: "Require a bid bond",
       alternativesAllowed: "Allow Contractors to submit separate technical alternatives",
-      alternativesAllowedHelp: "Disabled unless the Owner enables it. Alternatives stay separate from the base bid and contain no price fields.",
+      alternativesAllowedHelp:
+        "Disabled unless the Owner enables it. Alternatives stay separate from the base bid and contain no price fields.",
       bondTerms: "Owner-provided bid bond terms",
       evidenceFormats: "Required pre-qualification evidence and accepted MIME types",
       evidenceFormatsPlaceholder:
@@ -5181,7 +5540,8 @@ export const dashboardMessages = {
       reviseTechnicalTitle: "Submit a bid revision",
       reviseTechnicalDescription:
         "A revision keeps the named team unchanged. Upload a new technical file; you may also replace the encrypted financial envelope. If you do not replace it, the current sealed envelope stays attached. Any issued deadline extension applies automatically.",
-      reviseTechnicalMissingFinancialDescription: "This submitted record has no financial envelope. Upload a new encrypted financial envelope with the revised technical file; it will remain sealed.",
+      reviseTechnicalMissingFinancialDescription:
+        "This submitted record has no financial envelope. Upload a new encrypted financial envelope with the revised technical file; it will remain sealed.",
       revisionTechnicalVersion: "Revision technical file version: {id}",
       uploadRevisionTechnical: "Upload revised technical file",
       uploadRevisionFinancial: "Upload revised sealed financial file",
@@ -5293,7 +5653,8 @@ export const dashboardMessages = {
       responseStatusOutOfScope: "Out of scope",
       responseStatusScopeChangePending: "Scope change pending",
       scopeChange: "A response marked as a scope change stays pending until an Owner publishes a numbered addendum.",
-      scopeChangePendingForRequester: "A shared-scope change is pending. Its response will appear here only if the Owner issues a numbered addendum.",
+      scopeChangePendingForRequester:
+        "A shared-scope change is pending. Its response will appear here only if the Owner issues a numbered addendum.",
       addendaTitle: "Issued addenda",
       addendaLoading: "Loading issued Tender addenda…",
       addendaDescription:
@@ -5320,7 +5681,8 @@ export const dashboardMessages = {
       clarificationClosed: "The clarification window may be closed, or the request needs correction.",
       clarificationFailed: "The clarification could not be submitted. Refresh and try again.",
       clarificationUnavailable: "The request could not reach the server. Retry with the same details.",
-      clarificationUnconfirmed: "The request result is uncertain. Refresh to check your clarifications before sending another question.",
+      clarificationUnconfirmed:
+        "The request result is uncertain. Refresh to check your clarifications before sending another question.",
       clarificationUnsavedStatus: "Your question about the issued document has not been submitted.",
       clarificationLeaveConfirm: "Leave this page and discard the unsubmitted clarification question?",
       acknowledgementDenied: "Your current qualified Estimator role cannot acknowledge this addendum.",
@@ -5455,6 +5817,16 @@ export const dashboardMessages = {
       accessAdministration: "إدارة الصلاحيات",
       platformCompanies: "الشركات العميلة",
       companyMembers: "أعضاء الشركة",
+      companyProfile: "ملف الشركة",
+      companyRates: "مكتبة الأسعار",
+      companyPriceBuildups: "تحليل الأسعار",
+      siteForms: "النماذج الميدانية",
+      siteRecords: "سجلات للطباعة",
+      siteItp: "خطة الفحص والاختبار",
+      siteQualityReport: "تقرير الجودة الشهري",
+      siteConcrete: "الخرسانة المصبوبة",
+      siteRisks: "سجل المخاطر",
+      siteChanges: "سجل التغييرات",
       projects: "المشروعات",
       contractTeam: "فريق العقد",
       inspections: "فحوصات الموقع",
@@ -5567,7 +5939,13 @@ export const dashboardMessages = {
         "under-review": "قيد المراجعة",
         decided: "حُسمت كل مخططاتها",
       },
-      disciplines: { architectural: "معماري", structural: "إنشائي", mep: "كهروميكانيك", "low-current": "تيار خفيف", civil: "مدني" },
+      disciplines: {
+        architectural: "معماري",
+        structural: "إنشائي",
+        mep: "كهروميكانيك",
+        "low-current": "تيار خفيف",
+        civil: "مدني",
+      },
       record: {
         metadataTitle: "الإحالة | Blueprint Authority",
         eyebrow: "إحالة",
@@ -5680,7 +6058,8 @@ export const dashboardMessages = {
     },
     projectProfile: {
       title: "بيانات المشروع",
-      description: "نوع المشروع وموقعه وميزانيته الإجمالية ومساحة الموقع وإجمالي مساحة الطوابق. لا تظهر الميزانية إلا لشركتك.",
+      description:
+        "نوع المشروع وموقعه وميزانيته الإجمالية ومساحة الموقع وإجمالي مساحة الطوابق. لا تظهر الميزانية إلا لشركتك.",
       descriptionNoBudget: "نوع المشروع وموقعه ومساحة الموقع وإجمالي مساحة الطوابق، كما حددها مالك المشروع.",
       edit: "تعديل البيانات",
       save: "حفظ البيانات",
@@ -6103,7 +6482,8 @@ export const dashboardMessages = {
       description: "قناة اختيارية للعاملين على هذا العقد. استخدمها للتنسيق؛ أما القرارات فمكانها السجلات الرسمية.",
       backToContract: "نظرة عامة على العقد",
       noticeTitle: "المحادثة لا تقرر أي شيء.",
-      noticeBody: "الرسائل هنا غير رسمية. لا تعتمد العقد، ولا توافق على مخطط، ولا تغيّر درجة فحص، ولا تقبل أمر تغيير، ولا تعتمد دفعة، ولا تحسم نزاعًا. ولا تنتظر أي خطوة في سير العمل المحادثة.",
+      noticeBody:
+        "الرسائل هنا غير رسمية. لا تعتمد العقد، ولا توافق على مخطط، ولا تغيّر درجة فحص، ولا تقبل أمر تغيير، ولا تعتمد دفعة، ولا تحسم نزاعًا. ولا تنتظر أي خطوة في سير العمل المحادثة.",
       scopeTitle: "هذه القناة",
       scopeBody: "قناة واحدة لهذا العقد. لا يقرأ فيها ولا يكتب إلا من يستطيع فتح العقد.",
       contractState: "حالة العقد: {state}",
@@ -6125,7 +6505,12 @@ export const dashboardMessages = {
       formerMember: "لم يعد على هذا العقد",
       linkedRecord: "سجل مرتبط",
       openRecord: "فتح السجل",
-      recordKinds: { "site-drawing": "مخطط تنفيذي", "site-inspection": "طلب فحص", "site-rfi": "طلب استيضاح", "payment-claim": "مطالبة دفع" },
+      recordKinds: {
+        "site-drawing": "مخطط تنفيذي",
+        "site-inspection": "طلب فحص",
+        "site-rfi": "طلب استيضاح",
+        "payment-claim": "مطالبة دفع",
+      },
       composerLabel: "الرسالة",
       composerPlaceholder: "اكتب ملاحظة تنسيق…",
       characters: "{count} / {max}",
@@ -6151,7 +6536,8 @@ export const dashboardMessages = {
       },
       loadFailed: "تعذّر تحميل الرسائل الجديدة. حاول مرة أخرى.",
       accessTitle: "من يستطيع رؤيتها",
-      accessBody: "الأشخاص أنفسهم الذين يستطيعون فتح العقد: موظفو المالك والمقاول المكلفون بهذا العقد، والاستشاريون ما دام تعيينهم عليه ساريًا.",
+      accessBody:
+        "الأشخاص أنفسهم الذين يستطيعون فتح العقد: موظفو المالك والمقاول المكلفون بهذا العقد، والاستشاريون ما دام تعيينهم عليه ساريًا.",
       accessEnds: "عندما تنتهي صلاحية شخص أو تعيينه، تختفي القناة عنده فورًا.",
       recordsTitle: "السجلات المرتبطة هنا ({count})",
       recordsEmpty: "لا توجد سجلات مرتبطة في الرسائل المعروضة.",
@@ -6168,7 +6554,8 @@ export const dashboardMessages = {
       title: "اشتراك الشركة",
       description: "خطة شركتك مع Blueprint Authority، وفترتها الموثَّقة، وما يحدث لأعمال شركتك عند انتهاء الفترة.",
       separateTitle: "منفصل عن أموال المشروعات.",
-      separateBody: "هذه الخطة بين شركتك وبين Blueprint Authority، ولا تظهر أبدًا في مطالبات العقد أو شهاداته أو مدفوعاته.",
+      separateBody:
+        "هذه الخطة بين شركتك وبين Blueprint Authority، ولا تظهر أبدًا في مطالبات العقد أو شهاداته أو مدفوعاته.",
       statsLabel: "ملخص الاشتراك",
       statPlan: "الخطة",
       statPriceNote: "كل {interval}",
@@ -6181,24 +6568,49 @@ export const dashboardMessages = {
       periodProgress: "الوقت المستخدم من الفترة الحالية",
       periodElapsed: "الأيام المستخدمة: {elapsed} · الأيام المتبقية: {remaining}",
       accessDescription: "هل تستطيع شركتك الآن إجراء تغييرات في العقود والموقع والمدفوعات.",
-      graceNote: "عند انتهاء الفترة تُغلق التغييرات فورًا، إلا إذا ضبطت المنصة فترة سماح؛ فتظل التغييرات مفتوحة عدد أيامها الإضافية.",
+      graceNote:
+        "عند انتهاء الفترة تُغلق التغييرات فورًا، إلا إذا ضبطت المنصة فترة سماح؛ فتظل التغييرات مفتوحة عدد أيامها الإضافية.",
       rulesLabel: "قواعد الاشتراك",
       ruleNumber: "القاعدة {number}",
       rules: [
-        { title: "المنصة توثّق كل فترة", body: "لا تُحتسب الفترة إلا بعد أن يسجلها مسؤول منصة Blueprint Authority على أنها موثَّقة. الدفع الإلكتروني بالبطاقة غير متاح بعد." },
-        { title: "التغييرات تحتاج فترة موثَّقة", body: "تُقبل تغييرات شركتك في العقود والموقع والمدفوعات فقط أثناء فترة موثَّقة، أو فترة سماح تضبطها المنصة." },
-        { title: "المناقصات والتصميم مفتوحة دائمًا", body: "تقديم العطاءات وأعمال التصميم والمخططات لا تحتاج اشتراكًا أبدًا." },
-        { title: "لا شيء يُحجب", body: "عند انتهاء الصلاحية لا تُحذف السجلات ولا تُخفى، ويستطيع الجميع فتحها والاطلاع على سجلها وملفاتها." },
+        {
+          title: "المنصة توثّق كل فترة",
+          body: "لا تُحتسب الفترة إلا بعد أن يسجلها مسؤول منصة Blueprint Authority على أنها موثَّقة. الدفع الإلكتروني بالبطاقة غير متاح بعد.",
+        },
+        {
+          title: "التغييرات تحتاج فترة موثَّقة",
+          body: "تُقبل تغييرات شركتك في العقود والموقع والمدفوعات فقط أثناء فترة موثَّقة، أو فترة سماح تضبطها المنصة.",
+        },
+        {
+          title: "المناقصات والتصميم مفتوحة دائمًا",
+          body: "تقديم العطاءات وأعمال التصميم والمخططات لا تحتاج اشتراكًا أبدًا.",
+        },
+        {
+          title: "لا شيء يُحجب",
+          body: "عند انتهاء الصلاحية لا تُحذف السجلات ولا تُخفى، ويستطيع الجميع فتحها والاطلاع على سجلها وملفاتها.",
+        },
       ],
       lapseTitle: "عند انتهاء الصلاحية",
-      lapseDescription: "هذه هي الإجراءات التي يرفضها التطبيق لشركتك بعد انتهاء الفترة وأي فترة سماح. لا تتأثر الشركات الأخرى في المشروع نفسه.",
+      lapseDescription:
+        "هذه هي الإجراءات التي يرفضها التطبيق لشركتك بعد انتهاء الفترة وأي فترة سماح. لا تتأثر الشركات الأخرى في المشروع نفسه.",
       lapseStops: "تتوقف",
       lapseKeeps: "تظل متاحة",
       stops: [
-        { area: "العقد", actions: "إعداد مسودة العقد وجدول الكميات والشروط، والتوقيع، وتسليم الموقع، والبرنامج الزمني والتقدم الأسبوعي." },
+        {
+          area: "العقد",
+          actions:
+            "إعداد مسودة العقد وجدول الكميات والشروط، والتوقيع، وتسليم الموقع، والبرنامج الزمني والتقدم الأسبوعي.",
+        },
         { area: "الفريق", actions: "تعيين استشاري أو إنهاء تعيينه، وتغييرات فريق الموقع." },
-        { area: "الموقع", actions: "طلبات الفحص ودرجاتها، وتقارير عدم المطابقة، وطلبات الاستيضاح، والتقارير اليومية، ومحاضر الاجتماعات، ومخططات المقاول." },
-        { area: "المدفوعات", actions: "مطالبات الدفع واعتمادها، وموافقة المالك، وتسجيل الدفعات، وأوامر التغيير، ونزاعات الكميات." },
+        {
+          area: "الموقع",
+          actions:
+            "طلبات الفحص ودرجاتها، وتقارير عدم المطابقة، وطلبات الاستيضاح، والتقارير اليومية، ومحاضر الاجتماعات، ومخططات المقاول.",
+        },
+        {
+          area: "المدفوعات",
+          actions: "مطالبات الدفع واعتمادها، وموافقة المالك، وتسجيل الدفعات، وأوامر التغيير، ونزاعات الكميات.",
+        },
         { area: "الإنجاز", actions: "شهادات الإنجاز والعيوب." },
       ],
       keeps: [
@@ -6214,7 +6626,13 @@ export const dashboardMessages = {
       subscriptionState: "حالة الاشتراك",
       price: "السعر",
       minorUnits: "وحدة نقدية صغرى",
-      entitlementValues: { yes: "نعم", no: "لا", notSet: "غير محدد", emptyArray: "لا توجد عناصر", emptyObject: "لا توجد حقول" },
+      entitlementValues: {
+        yes: "نعم",
+        no: "لا",
+        notSet: "غير محدد",
+        emptyArray: "لا توجد عناصر",
+        emptyObject: "لا توجد حقول",
+      },
       interval: "دورة الفوترة",
       intervalUnits: {
         day: { one: "يوم", two: "يومان", other: "أيام" },
@@ -6236,10 +6654,12 @@ export const dashboardMessages = {
         expired: "منتهية",
       },
       accessAllowed: "يمكن لشركتك إجراء تغييرات العقود والموقع والمدفوعات حتى {date}.",
-      accessRecovery: "فترة السماح التي ضبطتها المنصة سارية. تظل تغييرات العقود والموقع والمدفوعات مفتوحة حتى {date}؛ جدّد الاشتراك مع مسؤول المنصة قبل ذلك.",
+      accessRecovery:
+        "فترة السماح التي ضبطتها المنصة سارية. تظل تغييرات العقود والموقع والمدفوعات مفتوحة حتى {date}؛ جدّد الاشتراك مع مسؤول المنصة قبل ذلك.",
       accessUnavailable: "تغييرات العقود والموقع والمدفوعات مغلقة لشركتك وفق الاشتراك المسجل.",
       accessScopeNote: "حالة الاشتراك لا تحل محل دور المستخدم في المشروع أو صلاحية الوصول الممنوحة له.",
-      readOnly: "هذه الصفحة للعرض فقط. لتجديد الخطة أو تغييرها تواصل مع مسؤول منصة Blueprint Authority. لا يتوفر هنا الدفع الإلكتروني أو معالجة المدفوعات.",
+      readOnly:
+        "هذه الصفحة للعرض فقط. لتجديد الخطة أو تغييرها تواصل مع مسؤول منصة Blueprint Authority. لا يتوفر هنا الدفع الإلكتروني أو معالجة المدفوعات.",
       states: { active: "نشط", pending: "قيد الانتظار", verified: "متحقق منه", expired: "منتهي", cancelled: "ملغى" },
       deniedTitle: "يلزم توفر صلاحية الفوترة",
       deniedDescription: "لا يملك حسابك الحالي صلاحية عرض فواتير الشركة.",
@@ -6257,10 +6677,12 @@ export const dashboardMessages = {
         description: "إدارة قائمة مجالات العمل وقواعد التأهيل المرتبطة بمشروع محدد.",
         accessRequired: "يلزم توفر صلاحية المنصة المحمية",
         loadFailed: "تعذر تحميل إعداد المناقصات",
-        accessDescription: "هذه الصفحة متاحة فقط لحساب يملك صلاحية إعداد المناقصات الحالية على مستوى المنصة. لا يمكن منح هذه الصلاحية إلا من خلال مسار إدارة المنصة المحمي، وهو غير متاح في هذا الإصدار بعد.",
+        accessDescription:
+          "هذه الصفحة متاحة فقط لحساب يملك صلاحية إعداد المناقصات الحالية على مستوى المنصة. لا يمكن منح هذه الصلاحية إلا من خلال مسار إدارة المنصة المحمي، وهو غير متاح في هذا الإصدار بعد.",
         unavailableDescription: "واجهة إعداد المناقصات غير متاحة. حدّث الصفحة للمحاولة مجددًا.",
         workFields: "مجالات العمل",
-        workFieldsDescription: "تحدد هذه التسميات أنواع الأعمال المستخدمة عند إعداد المناقصات. تظل المجالات المتوقفة ظاهرة في السجلات التاريخية.",
+        workFieldsDescription:
+          "تحدد هذه التسميات أنواع الأعمال المستخدمة عند إعداد المناقصات. تظل المجالات المتوقفة ظاهرة في السجلات التاريخية.",
         code: "الرمز",
         name: "الاسم",
         active: "نشط",
@@ -6269,7 +6691,8 @@ export const dashboardMessages = {
         noWorkFields: "لم يتم إعداد مجالات عمل بعد.",
         codeAndNameRequired: "استخدم رمزًا بأحرف صغيرة وأرقام أو شرطات، مع إدخال اسم.",
         projectQualificationRules: "قواعد تأهيل المشروع",
-        qualificationDescription: "أدخل معرّف المشروع واختر مجال عمل لمراجعة سجل معاييره المحدد. أدخل المعايير المعتمدة بصيغة JSON؛ لا تنشئ المنصة درجات أو حدود اجتياز من تلقاء نفسها.",
+        qualificationDescription:
+          "أدخل معرّف المشروع واختر مجال عمل لمراجعة سجل معاييره المحدد. أدخل المعايير المعتمدة بصيغة JSON؛ لا تنشئ المنصة درجات أو حدود اجتياز من تلقاء نفسها.",
         projectId: "معرّف المشروع",
         projectIdPlaceholder: "معرّف المشروع UUID",
         workField: "مجال العمل",
@@ -6314,9 +6737,11 @@ export const dashboardMessages = {
         projectLabelPlaceholder: "أدخل اسم المشروع",
         creatingProject: "جارٍ إنشاء المشروع…",
         projectCreated: "تم إنشاء مسودة المشروع",
-        projectCreatedDescription: "حُفظت الإعدادات الإقليمية المختارة مع المسودة. أصبح لديك الآن وصول إلى هذا المشروع ويمكنك فتحه من «مشروعاتك».",
+        projectCreatedDescription:
+          "حُفظت الإعدادات الإقليمية المختارة مع المسودة. أصبح لديك الآن وصول إلى هذا المشروع ويمكنك فتحه من «مشروعاتك».",
         projectCreateRegionalSettings: "الإعدادات الإقليمية (اختيارية)",
-        projectCreateRegionalSettingsHint: "اتركها فارغة للتخطي. الدولة للعرض فقط ولا تحدد شروط العقد. لا تغيّر هذه الإعدادات سجلات المشروع أو من يمكنه الوصول إليه.",
+        projectCreateRegionalSettingsHint:
+          "اتركها فارغة للتخطي. الدولة للعرض فقط ولا تحدد شروط العقد. لا تغيّر هذه الإعدادات سجلات المشروع أو من يمكنه الوصول إليه.",
         projectCreateLanguage: "لغة لوحة المشروع",
         inheritLanguage: "استخدام لغة لوحة المعلومات الخاصة بي",
         languageEnglish: "الإنجليزية",
@@ -6355,9 +6780,11 @@ export const dashboardMessages = {
         reloadProjects: "إعادة تحميل المشروعات",
         overviewEyebrow: "نظرة عامة · المحفظة",
         overviewTitle: "نظرة عامة على المحفظة",
-        overviewDescription: "كل مشروع تستطيع شركتك رؤيته، ومدى تجميد كل تخصص تصميمي، والمرحلة التي وصل إليها كل مشروع في الدورة.",
+        overviewDescription:
+          "كل مشروع تستطيع شركتك رؤيته، ومدى تجميد كل تخصص تصميمي، والمرحلة التي وصل إليها كل مشروع في الدورة.",
         ruleTitle: "هذه الصفحة لا تغيّر شيئًا",
-        ruleText: "تقرأ السجلات الحالية فقط. فتح مشروع أو مخطط أو عقد لا يعتمد ولا يوقّع ولا يجمّد أي شيء؛ فكل ذلك إجراء مسجّل مستقل يقوم به الشخص المخوّل به.",
+        ruleText:
+          "تقرأ السجلات الحالية فقط. فتح مشروع أو مخطط أو عقد لا يعتمد ولا يوقّع ولا يجمّد أي شيء؛ فكل ذلك إجراء مسجّل مستقل يقوم به الشخص المخوّل به.",
         statsLabel: "ملخص المحفظة",
         statProjects: "المشروعات",
         statProjectsNote: "المشروعات التي تستطيع شركتك فتحها.",
@@ -6399,7 +6826,8 @@ export const dashboardMessages = {
           contractActive: "العقد موقّع",
           siteActive: "أعمال الموقع",
         },
-        legend: "مجمّد = مقفل للمناقصة · غير محدّث = تغيّرت المخططات بعد التجميد · معطّل = مخطط غير معتمد أو ملاحظة جوهرية مفتوحة · — = لا يتيح دورك رؤية حالة تصميم هذا المشروع.",
+        legend:
+          "مجمّد = مقفل للمناقصة · غير محدّث = تغيّرت المخططات بعد التجميد · معطّل = مخطط غير معتمد أو ملاحظة جوهرية مفتوحة · — = لا يتيح دورك رؤية حالة تصميم هذا المشروع.",
         disciplines: {
           architectural: "معماري",
           structural: "إنشائي",
@@ -6409,7 +6837,8 @@ export const dashboardMessages = {
         },
         siteQualitySummaries: {
           title: "ملخصات جودة الموقع للمشروعات",
-          description: "حمّل ملخصات جودة الموقع المصرح بها للمشروعات المعروضة في هذه الصفحة ضمن فترة تواريخ شاملة تختارها.",
+          description:
+            "حمّل ملخصات جودة الموقع المصرح بها للمشروعات المعروضة في هذه الصفحة ضمن فترة تواريخ شاملة تختارها.",
           from: "من",
           to: "إلى",
           load: "تحميل الملخصات",
@@ -6472,7 +6901,8 @@ export const dashboardMessages = {
         projectLocaleSaved: "تم حفظ لغة المشروع.",
         projectLocaleFailed: "تعذر حفظ لغة المشروع. حدّث الصفحة وحاول مجددًا.",
         projectLocaleDenied: "يمكن للمالك المخول فقط تغيير إعداد المشروع هذا.",
-        projectLocaleConflict: "تغيرت إعدادات المشروع منذ فتح النموذج. تم تحميل أحدث إعداد للغة؛ راجعه قبل الحفظ مجددًا.",
+        projectLocaleConflict:
+          "تغيرت إعدادات المشروع منذ فتح النموذج. تم تحميل أحدث إعداد للغة؛ راجعه قبل الحفظ مجددًا.",
         projectLocaleUnsavedChanges: "توجد تغييرات غير محفوظة على لغة المشروع.",
         leaveUnsavedProjectLocale: "هل تريد مغادرة الصفحة والتخلص من تغيير لغة المشروع غير المحفوظ؟",
         regionalSettingsUnsavedChanges: "توجد تغييرات غير محفوظة على إعدادات المشروع الإقليمية.",
@@ -6481,7 +6911,8 @@ export const dashboardMessages = {
         designDescription: "اعرض معلومات الرسومات المتاحة وفق صلاحية التصميم الحالية.",
         openDrawings: "فتح سجل الرسومات",
         siteQualityDashboard: "تقرير جودة الموقع والمهل",
-        siteQualityDashboardDescription: "راجع درجات المعاينات ومواعيد رد الاستشاري وحالات عدم المطابقة المفتوحة على مستوى المشروع خلال فترة محددة.",
+        siteQualityDashboardDescription:
+          "راجع درجات المعاينات ومواعيد رد الاستشاري وحالات عدم المطابقة المفتوحة على مستوى المشروع خلال فترة محددة.",
         tender: "المناقصة",
         tenderDescription:
           "جهّز حزمة مناقصة باستخدام مجال عمل نشط وإصدارات المستندات المحددة. يتطلب النشر تجميد تخصصات التصميم الخمسة.",
@@ -6694,7 +7125,8 @@ export const dashboardMessages = {
           unsavedChanges: "لديك تغيير غير محفوظ في إعداد المشروع.",
           leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإهمال تغيير بوابة الفكرة غير المحفوظ؟",
           description: "حدد ما إذا كان يلزم اعتماد الفكرة رسميًا قبل التقديم الرسمي للرسومات المعمارية.",
-          authorityNote: "يتطلب التغيير صلاحية إعداد التصميم الحالية لمدير مشروع الاستشاري، ويتحقق الخادم منها مجددًا عند الحفظ.",
+          authorityNote:
+            "يتطلب التغيير صلاحية إعداد التصميم الحالية لمدير مشروع الاستشاري، ويتحقق الخادم منها مجددًا عند الحفظ.",
           unset: "لم يتم الإعداد. يظل التقديم الرسمي للرسومات المعمارية غير متاح حتى اختيار إعداد لهذا المشروع.",
           unsetOption: "اتركه دون إعداد",
           enabled: "يلزم اعتماد الفكرة رسميًا قبل تقديم الرسومات المعمارية.",
@@ -6751,7 +7183,8 @@ export const dashboardMessages = {
           title: "بادئة أرقام الرسومات",
           unsavedChanges: "لديك تغيير غير محفوظ في بادئة أرقام الرسومات.",
           leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإهمال تغيير بادئة أرقام الرسومات غير المحفوظ؟",
-          description: "حدد البادئة المفضلة لأرقام الرسومات في هذا المشروع. اختلاف الرقم عنها يظهر كتنبيه للمراجع فقط ولا يمنع التسجيل.",
+          description:
+            "حدد البادئة المفضلة لأرقام الرسومات في هذا المشروع. اختلاف الرقم عنها يظهر كتنبيه للمراجع فقط ولا يمنع التسجيل.",
           authorityNote: "يتطلب التغيير صلاحية إعداد التصميم الحالية لمدير مشروع الاستشاري.",
           unset: "لم يتم إعداد بادئة. يظل تسجيل أرقام الرسومات متاحًا.",
           current: "بادئة المشروع الحالية: {prefix}",
@@ -6783,7 +7216,13 @@ export const dashboardMessages = {
           authorityNote: "يقتصر التسجيل على تخصص التصميم المسند إليك حاليًا. يتحقق الخادم من صلاحيتك عند الإرسال.",
           discipline: "التخصص",
           pending: "بانتظار قرار الرئيس التنفيذي",
-          disciplines: { architectural: "معماري", structural: "إنشائي", mep: "كهروميكانيكي", "low-current": "تيار خفيف", civil: "مدني" },
+          disciplines: {
+            architectural: "معماري",
+            structural: "إنشائي",
+            mep: "كهروميكانيكي",
+            "low-current": "تيار خفيف",
+            civil: "مدني",
+          },
           chooseDiscipline: "اختر تخصصًا",
           drawingNumber: "رقم الرسم",
           drawingTitle: "عنوان الرسم",
@@ -6855,8 +7294,7 @@ export const dashboardMessages = {
           loadingResponsibles: "جارٍ تحميل الحسابات المؤهلة…",
           noResponsibles: "لا يوجد حساب نشط لديه حاليًا صلاحية على التخصصين المحددين.",
           leaveUnsavedCreateConfirm: "لديك اعتماد تنسيق غير محفوظ. هل تريد مغادرة الصفحة وحذفه؟",
-          readOnlyNote:
-            "يحفظ التسجيل والإغلاق سجل المشكلة. ولا يغيران تجميد التصميم أو الموافقات أو جاهزية الطرح.",
+          readOnlyNote: "يحفظ التسجيل والإغلاق سجل المشكلة. ولا يغيران تجميد التصميم أو الموافقات أو جاهزية الطرح.",
         },
         transmittalReview: "مراجعة الإرسال",
         transmittalReviewDescription: "تعيين استلام المالك والحزم المحددة المسندة إلى مراجعتك حاليًا.",
@@ -6883,11 +7321,15 @@ export const dashboardMessages = {
           tenderDeadlineExtendedNotice: "تم تمديد الموعد النهائي لتقديم العروض لهذه المناقصة.",
           tenderAddendumIssuedNotice: "صدر ملحق جديد للمناقصة. راجعه وأكّد استلام الإصدار المحدد.",
           tenderClarificationAnsweredNotice: "تم الرد على استفسارك بشأن المناقصة. راجع الرد في مساحة مستنداتك.",
-          tenderPrequalificationDecisionNotice: "سجّل المالك قرارًا بشأن التأهيل المسبق. افتح مساحة تأهيل المناقصة للاطلاع على الحالة الحالية.",
+          tenderPrequalificationDecisionNotice:
+            "سجّل المالك قرارًا بشأن التأهيل المسبق. افتح مساحة تأهيل المناقصة للاطلاع على الحالة الحالية.",
           tenderEvaluationCommitteeAssignedNotice: "تم تكليفك بالتقييم الفني للمناقصة. افتح مساحة التقييم الفني.",
-          tenderAlternativeDecisionNotice: "سجّلت لجنة المناقصة قرارًا فنيًا نهائيًا بشأن البديل الذي قدمته. راجع الخيار الحالي في مساحة المستندات.",
-          siteRfiAnswerIssuedNotice: "أصدر الاستشاري ردًا على طلب المعلومات الخاص بالموقع. افتح مساحة الموقع لمراجعة سجله الحالي.",
-          siteMeetingActionCompletedNotice: "اكتمل إجراء من إجراءات اجتماع الموقع. افتح مساحة الموقع لمراجعة محضر الاجتماع.",
+          tenderAlternativeDecisionNotice:
+            "سجّلت لجنة المناقصة قرارًا فنيًا نهائيًا بشأن البديل الذي قدمته. راجع الخيار الحالي في مساحة المستندات.",
+          siteRfiAnswerIssuedNotice:
+            "أصدر الاستشاري ردًا على طلب المعلومات الخاص بالموقع. افتح مساحة الموقع لمراجعة سجله الحالي.",
+          siteMeetingActionCompletedNotice:
+            "اكتمل إجراء من إجراءات اجتماع الموقع. افتح مساحة الموقع لمراجعة محضر الاجتماع.",
           noNotifications: "لا توجد إشعارات حالية للمشروع.",
           notificationsUnavailable: "إشعارات المشروع غير متاحة وفق صلاحياتك الحالية.",
           markNotificationRead: "تعليم كمقروء",
@@ -6896,10 +7338,17 @@ export const dashboardMessages = {
           notificationReadFailed: "تعذر تحديث الإشعار. حدّث الصفحة ثم حاول مرة أخرى.",
           notificationCategoryFilter: "التصفية حسب الفئة",
           allNotificationCategories: "كل الفئات",
-          notificationCategory: { Design: "التصميم", Contract: "العقود", Payments: "المدفوعات", Tender: "المناقصات", Site: "الموقع" },
+          notificationCategory: {
+            Design: "التصميم",
+            Contract: "العقود",
+            Payments: "المدفوعات",
+            Tender: "المناقصات",
+            Site: "الموقع",
+          },
           hideNotificationCategory: "إخفاء الفئات",
           unreadNotificationCount: "الإشعارات غير المقروءة في هذا الصندوق: {count}.",
-          notificationPreferenceScope: "يشمل إجراء تعليم الكل كمقروء جميع إشعارات المشروع، بما فيها الفئات المخفية أو المصفاة هنا.",
+          notificationPreferenceScope:
+            "يشمل إجراء تعليم الكل كمقروء جميع إشعارات المشروع، بما فيها الفئات المخفية أو المصفاة هنا.",
           noVisibleNotifications: "لا توجد إشعارات تطابق الفئة وإعدادات الظهور المحددة.",
           description: "سجّل استلام الحزمة أو راجع الإصدارات المحددة المسندة إلى حسابك.",
           project: "المشروع",
@@ -6937,11 +7386,13 @@ export const dashboardMessages = {
           download: "تنزيل الملف المحدد",
           previewLoading: "جارٍ تحميل معاينة آمنة…",
           previewFailed: "تعذر تحميل معاينة الملف. حدّث الصفحة وأعد المحاولة؛ إذ يُتحقق من الصلاحية مع كل طلب.",
-          previewAccessChanged: "لم يعد ملف هذه الحزمة المحددة متاحًا ضمن صلاحيتك الحالية. حدّث قائمة المراجعة قبل المتابعة.",
+          previewAccessChanged:
+            "لم يعد ملف هذه الحزمة المحددة متاحًا ضمن صلاحيتك الحالية. حدّث قائمة المراجعة قبل المتابعة.",
           previewUnsupported: "يمكن معاينة ملفات PDF وPNG وJPEG وWebP فقط هنا. نزّل الملف المحدد لفتح تنسيق آخر.",
           previewTitle: "ملف من الحزمة الصادرة: {name}",
           receiptPending: "لا يزال الاستلام بانتظار التسجيل.",
-          leaveUnsavedReceiptAssignment: "هل تريد مغادرة الصفحة والتخلص من تعيينات مراجعي الإرسال المستندي غير المسجلة؟",
+          leaveUnsavedReceiptAssignment:
+            "هل تريد مغادرة الصفحة والتخلص من تعيينات مراجعي الإرسال المستندي غير المسجلة؟",
           unsavedReceiptAssignment: "لديك تعيينات مراجعي إرسال مستندي لم يتم تسجيلها بعد.",
           selectReviewer: "اختر مراجعًا مؤهلًا واحدًا على الأقل.",
           refreshSecureSession: "حدّث الصفحة لاستعادة الجلسة الآمنة.",
@@ -6972,7 +7423,8 @@ export const dashboardMessages = {
         transmittalComposer: {
           title: "إعداد إرسال مستندي",
           unsavedChanges: "لديك اختيارات إرسال مستندي غير محفوظة أو خطاب تغطية لم يُرفق بعد.",
-          leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإهمال اختيارات الإرسال المستندي أو رفع خطاب التغطية غير المكتمل؟",
+          leaveUnsavedConfirm:
+            "هل تريد مغادرة الصفحة وإهمال اختيارات الإرسال المستندي أو رفع خطاب التغطية غير المكتمل؟",
           description:
             "اختر مراجعات التصميم المحددة، وأرفق خطاب التغطية، ثم أصدر الحزمة المرقمة. لا يبدأ الإصدار مهلة مراجعة للمالك.",
           loading: "جارٍ تحميل مراجعات الرسومات الحالية…",
@@ -7167,7 +7619,8 @@ export const dashboardMessages = {
           inboxHeading: "الملاحظات المتاحة لك",
           filteredDrawingBefore: "تُعرض سلاسل التعليقات الخاصة بالرسم ",
           filteredDrawingAfter: ".",
-          noDrawingMatchesOnPage: "لا توجد سلاسل تعليقات لهذا الرسم في هذه الصفحة. انتقل إلى الصفحة التالية لمراجعة السجلات الأقدم.",
+          noDrawingMatchesOnPage:
+            "لا توجد سلاسل تعليقات لهذا الرسم في هذه الصفحة. انتقل إلى الصفحة التالية لمراجعة السجلات الأقدم.",
           noDrawingComments: "لم يتم العثور على سلاسل تعليقات لهذا الرسم.",
           accessBadge: "صلاحية المشروع الحالية",
           accessDescription:
@@ -7325,7 +7778,8 @@ export const dashboardMessages = {
             open: "فتح في عارض الرسومات",
             close: "إغلاق عارض الرسومات",
             loading: "جارٍ فتح عارض الرسومات…",
-            preparing: "جارٍ تجهيز هذا الرسم للعارض. قد يستغرق ذلك بضع دقائق في المرة الأولى، وتتحقق هذه الصفحة تلقائيًا.",
+            preparing:
+              "جارٍ تجهيز هذا الرسم للعارض. قد يستغرق ذلك بضع دقائق في المرة الأولى، وتتحقق هذه الصفحة تلقائيًا.",
             preparingSlow: "لا يزال الرسم قيد التجهيز. تحقق مرة أخرى بعد بضع دقائق.",
             failed: "تعذر تجهيز الرسم للعارض. لا يزال بإمكانك تنزيل الملف.",
             retry: "حاول مجددًا",
@@ -7389,7 +7843,8 @@ export const dashboardMessages = {
             unsavedChanges: "توجد تغييرات غير محفوظة في ملاحظة المراجعة.",
             leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإهمال ملاحظة المراجعة غير المحفوظة؟",
             cancel: "إغلاق نموذج الملاحظة",
-            description: "سجل ملاحظة مراجعة رئيسية أو ثانوية على هذه المراجعة المحددة. يُتحقق من صلاحية المشروع الحالية عند الإرسال.",
+            description:
+              "سجل ملاحظة مراجعة رئيسية أو ثانوية على هذه المراجعة المحددة. يُتحقق من صلاحية المشروع الحالية عند الإرسال.",
             classification: "التصنيف",
             major: "رئيسية",
             minor: "ثانوية",
@@ -7409,7 +7864,8 @@ export const dashboardMessages = {
             unavailable: "تعذر تأكيد نتيجة الملاحظة. أعد إرسال الطلب نفسه بأمان.",
           },
           compareTitle: "مقارنة المراجعات",
-          compareDescription: "افتح ملفي مراجعتين محددتين جنبًا إلى جنب. يُعاد التحقق من صلاحية التصميم الحالية لكل ملف عند فتحه.",
+          compareDescription:
+            "افتح ملفي مراجعتين محددتين جنبًا إلى جنب. يُعاد التحقق من صلاحية التصميم الحالية لكل ملف عند فتحه.",
           compareNeedsTwo: "يلزم إرفاق ملفات إثبات لمراجعتين على الأقل لإجراء المقارنة.",
           compareFirst: "المراجعة الأولى",
           compareSecond: "المراجعة الثانية",
@@ -7524,7 +7980,8 @@ export const dashboardMessages = {
         quantityDisputeReGate: "يمكن للمهندس المقيم المراجعة بعد تحديد مدة المراجعة وتعيينه.",
         quantityDisputeOwnerGate: "يمكن للمالك اتخاذ القرار عندما يسمح العقد بذلك وتكون له صلاحية حالية.",
         closeoutGateTitle: "الخطوات اللاحقة غير متاحة بعد",
-        closeoutGateDescription: "يمكنك حاليًا تقديم الكميات ومراجعتها واقتراح أوامر التغيير. ستتاح إضافة أوامر التغيير إلى الدفعات، والسلفة والاستقطاع، والإنجاز والعيوب، والحساب الختامي بعد ضبط قواعد العقد الخاصة بها.",
+        closeoutGateDescription:
+          "يمكنك حاليًا تقديم الكميات ومراجعتها واقتراح أوامر التغيير. ستتاح إضافة أوامر التغيير إلى الدفعات، والسلفة والاستقطاع، والإنجاز والعيوب، والحساب الختامي بعد ضبط قواعد العقد الخاصة بها.",
         completionHistory: {
           title: "سجل الإنجاز والعيوب والإغلاق",
           unavailable: "سجل الإنجاز غير متاح",
@@ -7569,12 +8026,15 @@ export const dashboardMessages = {
         },
         variationOrders: {
           title: "أوامر التغيير",
-          description: "اقترح تغييرًا وسجّل قراري المهندس المقيم والرئيس التنفيذي للمالك عليه. تظهر التقديرات كما قُدّمت، ولا تحسب هذه الصفحة أموالًا ولا تضيف شيئًا إلى مطالبة الدفع.",
+          description:
+            "اقترح تغييرًا وسجّل قراري المهندس المقيم والرئيس التنفيذي للمالك عليه. تظهر التقديرات كما قُدّمت، ولا تحسب هذه الصفحة أموالًا ولا تضيف شيئًا إلى مطالبة الدفع.",
           unavailable: "سجل أوامر التغيير غير متاح لهذا العقد.",
           denied: "لا يسمح دورك الحالي في العقد بقراءة سجل أوامر التغيير.",
           empty: "لم تسجل مقترحات تغيير لهذا العقد.",
-          priorContractVersion: "هذا المقترح لإصدار سابق من العقد. يمكنك الاطلاع عليه، لكن الإجراءات تتطلب الإصدار الحالي.",
-          paymentGate: "لا يمكن إضافة أوامر التغيير إلى مطالبة الدفع بعد. يجب أولًا ضبط تاريخ بدء العقد وقواعد أوامر التغيير.",
+          priorContractVersion:
+            "هذا المقترح لإصدار سابق من العقد. يمكنك الاطلاع عليه، لكن الإجراءات تتطلب الإصدار الحالي.",
+          paymentGate:
+            "لا يمكن إضافة أوامر التغيير إلى مطالبة الدفع بعد. يجب أولًا ضبط تاريخ بدء العقد وقواعد أوامر التغيير.",
           proposalTitle: "تقديم مقترح تغيير",
           workItemId: "بند العمل في العقد",
           selectWorkItem: "اختر بند عمل من العقد",
@@ -7610,7 +8070,8 @@ export const dashboardMessages = {
           failed: "تعذر تأكيد إجراء التغيير. أعد المحاولة بالتفاصيل نفسها.",
           invalid: "أكمل الحقول المطلوبة وأدخل المعرّفات الدقيقة بصيغة صحيحة.",
           decisionAlreadyRecorded: "يوجد قرار لهذا الدور وهذا الإصدار بالفعل.",
-          evidenceHint: "هذه مراجع فقط. لا يتحقق هذا الجزء من ملكية الملفات أو محتواها ولا يتيح معاينتها، لذلك لا تُعامل كأدلة متحقق منها.",
+          evidenceHint:
+            "هذه مراجع فقط. لا يتحقق هذا الجزء من ملكية الملفات أو محتواها ولا يتيح معاينتها، لذلك لا تُعامل كأدلة متحقق منها.",
           unsavedChanges: "لديك تغييرات غير محفوظة في أمر التغيير. ستفقدها إذا غادرت قبل حفظها.",
           leaveUnsavedConfirm: "لديك تغييرات غير محفوظة في أمر التغيير. هل تريد مغادرة الصفحة وإهمالها؟",
           replaceUnsavedConfirm: "هل تريد إهمال المقترح أو المراجعة الحالية غير المحفوظة وتعديل إصدار آخر؟",
@@ -7622,26 +8083,98 @@ export const dashboardMessages = {
         },
         ownerDisputes: {
           title: "نزاعات الكميات المصعّدة إلى المالك",
-          description: "اطّلع على موقف المقاول ومسّاح الكميات والمهندس المقيم من هذه المطالبة. يبقى التصعيد مفتوحًا حتى يسجل المالك قراره.",
+          description:
+            "اطّلع على موقف المقاول ومسّاح الكميات والمهندس المقيم من هذه المطالبة. يبقى التصعيد مفتوحًا حتى يسجل المالك قراره.",
           loading: "جارٍ تحميل نزاعات الكميات لدى المالك…",
           unavailable: "تعذر تحميل قائمة نزاعات المالك.",
           empty: "لا توجد نزاعات كميات مصعّدة إلى المالك عند إصدار مطالبة محدد.",
-          claim: "مطالبة الدفع", version: "الإصدار", line: "سطر المطالبة", disputeId: "النزاع",
-          contractorQuantity: "الكمية المطالب بها", qsQuantity: "كمية المسّاح", qsReason: "سبب المسّاح",
-          contractorEvidence: "إصدارات ملفات أدلة المقاول", qsEvidence: "إصدارات ملفات أدلة المسّاح", reEvidence: "إصدارات ملفات أدلة المهندس المقيم",
-          contractorActor: "مقدّم المقاول", submittedAt: "وقت التقديم",
-          qsActor: "مسّاح الكميات", qsDecidedAt: "وقت تسجيل المسّاح",
-          reDecision: "الكمية التي أيدها المهندس المقيم", reActor: "المهندس المقيم", reRationale: "سبب المهندس المقيم",
-          escalatedBy: "صعّدها", unresolved: "دون حسم", ownerResolvedUnaccepted: "سجل المالك قرارًا؛ ولم يسجل اتفاق المقاول.",
+          claim: "مطالبة الدفع",
+          version: "الإصدار",
+          line: "سطر المطالبة",
+          disputeId: "النزاع",
+          contractorQuantity: "الكمية المطالب بها",
+          qsQuantity: "كمية المسّاح",
+          qsReason: "سبب المسّاح",
+          contractorEvidence: "إصدارات ملفات أدلة المقاول",
+          qsEvidence: "إصدارات ملفات أدلة المسّاح",
+          reEvidence: "إصدارات ملفات أدلة المهندس المقيم",
+          contractorActor: "مقدّم المقاول",
+          submittedAt: "وقت التقديم",
+          qsActor: "مسّاح الكميات",
+          qsDecidedAt: "وقت تسجيل المسّاح",
+          reDecision: "الكمية التي أيدها المهندس المقيم",
+          reActor: "المهندس المقيم",
+          reRationale: "سبب المهندس المقيم",
+          escalatedBy: "صعّدها",
+          unresolved: "دون حسم",
+          ownerResolvedUnaccepted: "سجل المالك قرارًا؛ ولم يسجل اتفاق المقاول.",
           resolutionGate: "لا يتاح قرار المالك الرسمي إلا عند ضبط قدرة القرار لهذا العقد ووجود تفويض حالي ضمن نطاقه.",
-          ownerQuantity: "الكمية التي يؤيدها المالك", ownerRationale: "سبب قرار المالك", resolve: "تسجيل قرار المالك", working: "جارٍ التسجيل…", recorded: "تم تسجيل قرار المالك. لم تتغير مطالبة الدفع المحدد.", pending: "لم يتأكد تسجيل القرار. أعد المحاولة بالقيم نفسها بأمان.", denied: "قرار المالك غير متاح ضمن صلاحيات العقد الحالية.", conflict: "تغير النزاع. حدّث الصفحة وراجع المواقف الحالية.", fieldsRequired: "أدخل كمية صحيحة وسببًا لقرار المالك.", ownerActor: "ممثّل المالك",
+          ownerQuantity: "الكمية التي يؤيدها المالك",
+          ownerRationale: "سبب قرار المالك",
+          resolve: "تسجيل قرار المالك",
+          working: "جارٍ التسجيل…",
+          recorded: "تم تسجيل قرار المالك. لم تتغير مطالبة الدفع المحدد.",
+          pending: "لم يتأكد تسجيل القرار. أعد المحاولة بالقيم نفسها بأمان.",
+          denied: "قرار المالك غير متاح ضمن صلاحيات العقد الحالية.",
+          conflict: "تغير النزاع. حدّث الصفحة وراجع المواقف الحالية.",
+          fieldsRequired: "أدخل كمية صحيحة وسببًا لقرار المالك.",
+          ownerActor: "ممثّل المالك",
         },
         unavailable: "العقد غير متاح",
         contractorDisputes: {
-          title: "نزاعات كميات مطالبة الدفع", description: "سجل اعتراضًا خاصًا بسطر على موقف مسّاح الكميات وصعّد الخفض الذي أيده المهندس المقيم لقرار المالك.", loading: "جارٍ تحميل خيارات نزاع الكميات…", unavailable: "خيارات نزاع الكميات غير متاحة.", empty: "لا توجد أسطر مخفضة متاحة للنزاع.", submitTitle: "اعتراض على سطر المسّاح", line: "سطر المطالبة", original: "كمية المقاول المطالب بها", qs: "الكمية المعتمدة من المسّاح", qsReason: "سبب المسّاح", contractorEvidence: "إصدارات ملفات أدلة مصدر المقاول", qsEvidence: "إصدارات ملفات أدلة قرار المسّاح", qsEvidenceRequired: "يمكن تقديم النزاع بعد تثبيت المسّاح دليلًا لهذا السطر.", submit: "تقديم النزاع", working: "جارٍ التسجيل…", recorded: "تم تسجيل إجراء النزاع.", conflict: "تغير إصدار مطالبة الدفع أو حالة النزاع.", unconfirmed: "تعذر تأكيد إجراء النزاع.", inaccessible: "إجراء النزاع غير متاح ضمن صلاحيات العقد الحالية.", dispute: "النزاع", reSupported: "الكمية التي أيدها المهندس المقيم", reRationale: "سبب المهندس المقيم", escalate: "تصعيد إلى المالك", escalated: "تم التصعيد؛ ولا يزال السطر دون حسم.", reDecisionPending: "بانتظار قرار المهندس المقيم.",
+          title: "نزاعات كميات مطالبة الدفع",
+          description: "سجل اعتراضًا خاصًا بسطر على موقف مسّاح الكميات وصعّد الخفض الذي أيده المهندس المقيم لقرار المالك.",
+          loading: "جارٍ تحميل خيارات نزاع الكميات…",
+          unavailable: "خيارات نزاع الكميات غير متاحة.",
+          empty: "لا توجد أسطر مخفضة متاحة للنزاع.",
+          submitTitle: "اعتراض على سطر المسّاح",
+          line: "سطر المطالبة",
+          original: "كمية المقاول المطالب بها",
+          qs: "الكمية المعتمدة من المسّاح",
+          qsReason: "سبب المسّاح",
+          contractorEvidence: "إصدارات ملفات أدلة مصدر المقاول",
+          qsEvidence: "إصدارات ملفات أدلة قرار المسّاح",
+          qsEvidenceRequired: "يمكن تقديم النزاع بعد تثبيت المسّاح دليلًا لهذا السطر.",
+          submit: "تقديم النزاع",
+          working: "جارٍ التسجيل…",
+          recorded: "تم تسجيل إجراء النزاع.",
+          conflict: "تغير إصدار مطالبة الدفع أو حالة النزاع.",
+          unconfirmed: "تعذر تأكيد إجراء النزاع.",
+          inaccessible: "إجراء النزاع غير متاح ضمن صلاحيات العقد الحالية.",
+          dispute: "النزاع",
+          reSupported: "الكمية التي أيدها المهندس المقيم",
+          reRationale: "سبب المهندس المقيم",
+          escalate: "تصعيد إلى المالك",
+          escalated: "تم التصعيد؛ ولا يزال السطر دون حسم.",
+          reDecisionPending: "بانتظار قرار المهندس المقيم.",
         },
         reDisputes: {
-          title: "نزاعات كميات مطالبات المقاول", description: "سجل كمية مستقلة أيدها المهندس المقيم وسببها وأدلتها ضمن مدة المراجعة المضبوطة للعقد.", loading: "جارٍ تحميل نزاعات الكميات…", unavailable: "قائمة مراجعة المهندس المقيم غير متاحة.", empty: "لا توجد نزاعات كميات بانتظار مراجعة المهندس المقيم.", dispute: "النزاع", line: "سطر المطالبة", original: "كمية المقاول المطالب بها", qs: "كمية المسّاح", qsReason: "سبب المسّاح", contractorEvidence: "إصدارات ملفات أدلة المقاول", qsEvidence: "إصدارات ملفات أدلة المسّاح", supportedQuantity: "الكمية التي يؤيدها المهندس المقيم", rationale: "سبب المهندس المقيم", evidence: "رفع دليل مملوك للمهندس المقيم", evidencePinned: "إصدارات ملفات أدلة المهندس المقيم المثبتة", evidenceUploaded: "تم رفع دليل المهندس المقيم وتثبيته.", evidenceUnavailable: "تعذر رفع دليل المهندس المقيم.", fieldsRequired: "أدخل كمية وسببًا صحيحين ثم ارفع ملف دليل واحدًا على الأقل.", decide: "تسجيل قرار المهندس المقيم", working: "جارٍ التسجيل…", recorded: "تم تسجيل قرار المهندس المقيم.", conflict: "تغير إصدار المطالبة أو مدة المراجعة.", unconfirmed: "تعذر تأكيد قرار المهندس المقيم.", inaccessible: "النزاع غير متاح ضمن التعيين والتفويض الحاليين.", capabilityUnavailable: "تظل مراجعة المهندس المقيم معطلة حتى ضبط قدرة العقد ومدة المراجعة.",
+          title: "نزاعات كميات مطالبات المقاول",
+          description: "سجل كمية مستقلة أيدها المهندس المقيم وسببها وأدلتها ضمن مدة المراجعة المضبوطة للعقد.",
+          loading: "جارٍ تحميل نزاعات الكميات…",
+          unavailable: "قائمة مراجعة المهندس المقيم غير متاحة.",
+          empty: "لا توجد نزاعات كميات بانتظار مراجعة المهندس المقيم.",
+          dispute: "النزاع",
+          line: "سطر المطالبة",
+          original: "كمية المقاول المطالب بها",
+          qs: "كمية المسّاح",
+          qsReason: "سبب المسّاح",
+          contractorEvidence: "إصدارات ملفات أدلة المقاول",
+          qsEvidence: "إصدارات ملفات أدلة المسّاح",
+          supportedQuantity: "الكمية التي يؤيدها المهندس المقيم",
+          rationale: "سبب المهندس المقيم",
+          evidence: "رفع دليل مملوك للمهندس المقيم",
+          evidencePinned: "إصدارات ملفات أدلة المهندس المقيم المثبتة",
+          evidenceUploaded: "تم رفع دليل المهندس المقيم وتثبيته.",
+          evidenceUnavailable: "تعذر رفع دليل المهندس المقيم.",
+          fieldsRequired: "أدخل كمية وسببًا صحيحين ثم ارفع ملف دليل واحدًا على الأقل.",
+          decide: "تسجيل قرار المهندس المقيم",
+          working: "جارٍ التسجيل…",
+          recorded: "تم تسجيل قرار المهندس المقيم.",
+          conflict: "تغير إصدار المطالبة أو مدة المراجعة.",
+          unconfirmed: "تعذر تأكيد قرار المهندس المقيم.",
+          inaccessible: "النزاع غير متاح ضمن التعيين والتفويض الحاليين.",
+          capabilityUnavailable: "تظل مراجعة المهندس المقيم معطلة حتى ضبط قدرة العقد ومدة المراجعة.",
         },
         unavailableDescription: "هذا العقد غير مدرج ضمن صلاحية وصولك الحالية إلى المشروع.",
         subscriptionRequired: "يلزم اشتراك شركة نشط لإجراء تغييرات تشغيلية على العقد.",
@@ -7655,7 +8188,8 @@ export const dashboardMessages = {
           loading: "جارٍ تحميل كميات الموقع المقبولة الحالية…",
           inaccessible: "هذا العقد غير متاح لحسابك الحالي.",
           unavailable: "تعذر تحميل خيارات المطالبة. حدّث الصفحة للمحاولة مجددًا.",
-          empty: "لا توجد كميات مقبولة غير مطالب بها من الدرجة أ أو ب. تظهر الكميات المؤهلة بعد إتمام تسليم العقد الحالي وإتاحة أعمال الموقع، ثم تسجيل الاستشاري قبول فحص من الدرجة أ أو ب.",
+          empty:
+            "لا توجد كميات مقبولة غير مطالب بها من الدرجة أ أو ب. تظهر الكميات المؤهلة بعد إتمام تسليم العقد الحالي وإتاحة أعمال الموقع، ثم تسجيل الاستشاري قبول فحص من الدرجة أ أو ب.",
           invalid: "أدخل كمية موجبة للمطالبة بها لبند موقع مقبول واحد على الأقل.",
           contractUnavailable: "لم يعد هذا العقد متاحًا لحسابك.",
           subscriptionRequired: "يلزم وجود اشتراك شركة نشط قبل أن تتمكن شركتكم من تقديم تغييرات تشغيلية على العقد.",
@@ -7671,7 +8205,8 @@ export const dashboardMessages = {
           workItem: "بند عمل العقد",
           chooseWorkItem: "اختر بند عمل",
           oneClaimPerItem: "قدّم مطالبة منفصلة لكل بند في العقد حتى تستخدم الكميات الوحدة نفسها.",
-          gradeNotClaimable: "يمكن المطالبة بالكميات المقبولة من الدرجة أ أو ب فقط. تحتاج الدرجة ج إلى تصحيح وإعادة فحص، وتحتاج الدرجة د إلى استكمال إجراء عدم المطابقة.",
+          gradeNotClaimable:
+            "يمكن المطالبة بالكميات المقبولة من الدرجة أ أو ب فقط. تحتاج الدرجة ج إلى تصحيح وإعادة فحص، وتحتاج الدرجة د إلى استكمال إجراء عدم المطابقة.",
           grade: "الدرجة {grade}",
           accepted: "المقبول {quantity} {unit}",
           alreadyClaimed: "تمت المطالبة بـ {quantity} {unit} مسبقًا",
@@ -7696,19 +8231,22 @@ export const dashboardMessages = {
           draftDiscarded: "تم إلغاء المسودة مع الاحتفاظ بسجل إصداراتها.",
           discardDraft: "حذف المسودة غير المقدمة",
           discardDraftTitle: "هل تريد حذف مسودة المطالبة؟",
-          discardDraftDescription: "ستُعلّم المسودة المحفوظة بأنها ملغاة مع الاحتفاظ بسجلها. لن يتغير العقد أو أي مطالبة دفع.",
+          discardDraftDescription:
+            "ستُعلّم المسودة المحفوظة بأنها ملغاة مع الاحتفاظ بسجلها. لن يتغير العقد أو أي مطالبة دفع.",
           keepDraft: "متابعة التعديل",
         },
         claimHistory: {
           title: "مطالبات الكميات الخاصة بشركتكم",
-          description: "تابع مرحلة مراجعة كل مطالبة من شركتك. يعرض الكميات والقرارات فقط، دون تفاصيل الدفع أو الحسابات البنكية.",
+          description:
+            "تابع مرحلة مراجعة كل مطالبة من شركتك. يعرض الكميات والقرارات فقط، دون تفاصيل الدفع أو الحسابات البنكية.",
           loading: "جارٍ تحميل سجل المطالبات…",
           inaccessible: "سجل مطالبات المقاول غير متاح لحسابك.",
           unavailable: "تعذر تحميل سجل المطالبات. حدّث الصفحة للمحاولة مجددًا.",
           empty: "لم تقدم شركتكم أي مطالبة كمية لهذا العقد.",
           latest: "تظهر المطالبات الأحدث أولًا.",
           targetNotFound: "المطالبة المرتبطة غير موجودة في سجل مطالبات هذا العقد.",
-          targetSearchLimitReached: "لم نعثر على المطالبة المرتبطة ضمن أحدث ١٬٠٠٠ مطالبة. استخدم «التالي» لمواصلة البحث في المطالبات الأقدم.",
+          targetSearchLimitReached:
+            "لم نعثر على المطالبة المرتبطة ضمن أحدث ١٬٠٠٠ مطالبة. استخدم «التالي» لمواصلة البحث في المطالبات الأقدم.",
           page: "الصفحة {page}",
           previous: "السابق",
           next: "التالي",
@@ -7755,12 +8293,14 @@ export const dashboardMessages = {
           version: "الإصدار",
           submittedWorkItems: "بنود العمل المقدمة",
           previouslyQsCertified: "المعتمد سابقًا من مسؤول الكميات قبل هذا التقديم",
-          previouslyQsCertifiedNote: "قرارات مسؤول الكميات السابقة فقط؛ ولا يعني ذلك اعتماد المهندس المقيم أو المالك أو السداد.",
+          previouslyQsCertifiedNote:
+            "قرارات مسؤول الكميات السابقة فقط؛ ولا يعني ذلك اعتماد المهندس المقيم أو المالك أو السداد.",
           maximumSupported: "الحد الأعلى المدعوم بعد خصم المطالبات المرسلة الأخرى من الكمية المقبولة",
           submittedOnSource: "إجمالي الكمية المقدمة على هذا المصدر المقبول",
           unsupportedExcess: "الكمية المقدمة تتجاوز الكمية المقبولة المتبقية",
           unsupportedExcessNote: "راجع المصدر وخفّض اعتماد مسؤول الكميات إلى الحد المدعوم قبل تسجيل القرار.",
-          unsavedChangesConfirm: "تحتوي هذه المراجعة على قياسات أو كميات أو أسباب أو أدلة غير محفوظة. هل تريد مغادرة الصفحة وإهمال هذه التعديلات؟",
+          unsavedChangesConfirm:
+            "تحتوي هذه المراجعة على قياسات أو كميات أو أسباب أو أدلة غير محفوظة. هل تريد مغادرة الصفحة وإهمال هذه التعديلات؟",
           workItem: "بند العمل",
           contractBaseline: "بند العقد الموقع الحالي",
           contractBaselineUnavailable: "بيانات بند العقد المطابقة لهذا الإصدار غير متاحة.",
@@ -7784,7 +8324,11 @@ export const dashboardMessages = {
           decimalHint: "أدخل الكميات مثل 50 أو 12.5 (حتى تسع خانات بعد الفاصلة).",
           reductionReason: "سبب التخفيض",
           reductionReasonHint: "مطلوب فقط عند خفض الكمية المقدمة",
-          decisionEvidence: "أدلة قرار مسّاح الكميات (اختياري)", selectedEvidenceFile: "ملف الدليل المحدد", evidencePinned: "إصدارات ملفات أدلة المسّاح المثبتة", evidenceUploaded: "تم رفع الدليل وتثبيته.", evidenceUnavailable: "تعذر رفع الدليل.",
+          decisionEvidence: "أدلة قرار مسّاح الكميات (اختياري)",
+          selectedEvidenceFile: "ملف الدليل المحدد",
+          evidencePinned: "إصدارات ملفات أدلة المسّاح المثبتة",
+          evidenceUploaded: "تم رفع الدليل وتثبيته.",
+          evidenceUnavailable: "تعذر رفع الدليل.",
           certify: "اعتماد الكمية",
           certifying: "جارٍ الاعتماد…",
           returnedRevision: "إعادة من المهندس المقيم — راجع هذه الملاحظات",
@@ -7889,11 +8433,13 @@ export const dashboardMessages = {
           returnCommentsRequired: "أضف خمس خانات على الأقل لتوضيح ما يحتاج مسؤول الكميات إلى مراجعته.",
           returnToQs: "إعادة إلى مسؤول الكميات",
           returningToQs: "جارٍ الإعادة…",
-          returnedToQs: "أُعيدت المطالبة إلى مسؤول الكميات. حُفظ السجل الأصلي، ويجب مراجعة المطالبة المصححة مجددًا من مسؤول الكميات والمهندس المقيم.",
+          returnedToQs:
+            "أُعيدت المطالبة إلى مسؤول الكميات. حُفظ السجل الأصلي، ويجب مراجعة المطالبة المصححة مجددًا من مسؤول الكميات والمهندس المقيم.",
         },
         ownerQueue: {
           title: "قائمة تعليمات المالك لمطالبات الدفعات",
-          description: "مطالبات اعتمدها مسّاح الكميات والمهندس المقيم بانتظار تعليماتك. التعليمات تسجل الموافقة فقط، ولا تُحسب أو تُحوَّل أي أموال.",
+          description:
+            "مطالبات اعتمدها مسّاح الكميات والمهندس المقيم بانتظار تعليماتك. التعليمات تسجل الموافقة فقط، ولا تُحسب أو تُحوَّل أي أموال.",
           unsavedChanges: "لديك تغييرات غير محفوظة في مراجعة دفعة المالك.",
           leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وفقد تغييرات مراجعة دفعة المالك غير المحفوظة؟",
           inaccessible: "قائمة مطالبات المالك غير متاحة لحسابك الحالي.",
@@ -8040,14 +8586,16 @@ export const dashboardMessages = {
           transferReferenceInput: "مرجع التحويل الخارجي",
           transferredAtInput: "تاريخ ووقت التحويل مع فرق التوقيت عن UTC",
           transferredAtHelper: "استخدم YYYY-MM-DDTHH:mm:ss±HH:MM. أدخل وقت التحويل الفعلي وفرق التوقيت صراحةً.",
-          transferEvidenceInput: "ملفات إثبات التحويل (من ملف إلى 10 ملفات PDF أو JPEG أو PNG، حتى 20 ميغابايت لكل ملف)",
+          transferEvidenceInput:
+            "ملفات إثبات التحويل (من ملف إلى 10 ملفات PDF أو JPEG أو PNG، حتى 20 ميغابايت لكل ملف)",
           uploadTransferEvidence: "رفع الإثباتات المحددة",
           uploadTransferEvidenceWorking: "جارٍ رفع إثباتات التحويل…",
           uploaded: "تم رفع إصدارات إثبات التحويل المحددة",
           recordInstallment: "تسجيل الدفعة المتحقق منها",
           recordingInstallment: "جارٍ تسجيل الدفعة…",
           installmentRecorded: "تم تسجيل الدفعة وتحديث مركز السداد وسجل الحالة.",
-          installmentInvalid: "أكمل القيمة ورمز العملة الثلاثي ومرجع التحويل والتاريخ الصريح بفرق UTC وملف إثبات واحد على الأقل.",
+          installmentInvalid:
+            "أكمل القيمة ورمز العملة الثلاثي ومرجع التحويل والتاريخ الصريح بفرق UTC وملف إثبات واحد على الأقل.",
           evidenceUploadFailed: "تعذر تأكيد رفع الإثبات. أعد المحاولة بالملف أو الملفات نفسها.",
           installmentDenied: "حسابك الحالي غير مخول للتحقق من هذه الدفعة.",
           installmentConflict: "تغير المستحق أو المطالبة أو هوية إعادة المحاولة. حدّث مركز السداد وراجع الرصيد الحالي.",
@@ -8066,10 +8614,22 @@ export const dashboardMessages = {
         rulesLabel: "قواعد الدفع",
         ruleNumber: "القاعدة {number}",
         rules: [
-          { title: "لا يُطالب إلا بالأعمال المفحوصة", body: "لا تستند المطالبة إلا إلى كميات من فحوصات حصلت على الدرجة أ أو ب." },
-          { title: "مهلة الاستحقاق", body: "يستحق الدفع بعد مدة السداد المحددة في العقد من تاريخ اعتماد المهندس المقيم للمطالبة." },
-          { title: "حجز نسبة المحتجز", body: "تعرض كل مطالبة المبلغ الإجمالي والمحتجز بنسبة العقد والصافي. ويعتمد المالك المبلغ الواجب دفعه." },
-          { title: "المدفوع يعني الموثَّق", body: "لا تُعد الشهادة مدفوعة إلا عندما تسجل مالية المالك التحويل البنكي مع مستنداته، ثم يؤكد المقاول الاستلام." },
+          {
+            title: "لا يُطالب إلا بالأعمال المفحوصة",
+            body: "لا تستند المطالبة إلا إلى كميات من فحوصات حصلت على الدرجة أ أو ب.",
+          },
+          {
+            title: "مهلة الاستحقاق",
+            body: "يستحق الدفع بعد مدة السداد المحددة في العقد من تاريخ اعتماد المهندس المقيم للمطالبة.",
+          },
+          {
+            title: "حجز نسبة المحتجز",
+            body: "تعرض كل مطالبة المبلغ الإجمالي والمحتجز بنسبة العقد والصافي. ويعتمد المالك المبلغ الواجب دفعه.",
+          },
+          {
+            title: "المدفوع يعني الموثَّق",
+            body: "لا تُعد الشهادة مدفوعة إلا عندما تسجل مالية المالك التحويل البنكي مع مستنداته، ثم يؤكد المقاول الاستلام.",
+          },
         ],
         statsLabel: "ملخص المدفوعات",
         statWaiting: "بانتظار اعتمادك",
@@ -8082,7 +8642,8 @@ export const dashboardMessages = {
         statBalance: "الرصيد المستحق",
         statBalanceNote: "تجاوزت تاريخ الاستحقاق: {count}",
         pathTitle: "من المطالبة إلى الدفع",
-        pathDescription: "تمر كل مطالبة بالخطوات الخمس نفسها. لا تُحتسب هنا المطالبات التي ما زالت لدى مهندس الكميات أو المهندس المقيم.",
+        pathDescription:
+          "تمر كل مطالبة بالخطوات الخمس نفسها. لا تُحتسب هنا المطالبات التي ما زالت لدى مهندس الكميات أو المهندس المقيم.",
         stepNumber: "الخطوة {number}",
         steps: {
           claim: { title: "مطالبة المقاول", body: "يطالب المقاول بالكميات المقبولة في الفحص." },
@@ -8095,9 +8656,17 @@ export const dashboardMessages = {
         stepPaid: "غير مدفوعة {unpaid} · مدفوعة جزئيًا {partly} · مدفوعة {paid}",
         waitingTitle: "بانتظار اعتمادك",
         waitingDescription: "اعتمدها المهندس المقيم. اعتمد كل مطالبة أو اعترض عليها في تبويب «المطلوب منك» أدناه.",
-        waitingColumns: { claim: "المطالبة", certified: "اعتماد المهندس المقيم", gross: "الإجمالي", retention: "المحتجز", net: "الصافي", due: "تاريخ الاستحقاق" },
+        waitingColumns: {
+          claim: "المطالبة",
+          certified: "اعتماد المهندس المقيم",
+          gross: "الإجمالي",
+          retention: "المحتجز",
+          net: "الصافي",
+          due: "تاريخ الاستحقاق",
+        },
         ledgerTitle: "شهادات الدفع",
-        ledgerDescription: "الشهادات التي اعتمدها المالك على هذا العقد، الأحدث أولًا. افتح أيًا منها لرؤية تحويلاتها ومستنداتها.",
+        ledgerDescription:
+          "الشهادات التي اعتمدها المالك على هذا العقد، الأحدث أولًا. افتح أيًا منها لرؤية تحويلاتها ومستنداتها.",
         ledgerEmpty: "لم تُعتمد أي شهادة بعد.",
         ledgerCsv: {
           ipc: "رقم الشهادة",
@@ -8110,7 +8679,15 @@ export const dashboardMessages = {
           overdue: "متأخرة",
           status: "الحالة",
         },
-        ledgerColumns: { ipc: "الشهادة", approved: "تاريخ الاعتماد", amount: "المبلغ المعتمد", paid: "المدفوع الموثَّق", balance: "الرصيد", due: "تاريخ الاستحقاق", status: "الحالة" },
+        ledgerColumns: {
+          ipc: "الشهادة",
+          approved: "تاريخ الاعتماد",
+          amount: "المبلغ المعتمد",
+          paid: "المدفوع الموثَّق",
+          balance: "الرصيد",
+          due: "تاريخ الاستحقاق",
+          status: "الحالة",
+        },
         statuses: { Unpaid: "غير مدفوعة", PartiallyPaid: "مدفوعة جزئيًا", Paid: "مدفوعة", Unavailable: "غير متاحة" },
         overdue: "متأخرة",
       },
@@ -8133,7 +8710,12 @@ export const dashboardMessages = {
         clockTitle: "مهلة رد الاستشاري",
         clockDescription:
           "يجب أن يرد الاستشاري على كل طلب فحص خلال الساعات المحددة في العقد. تُحتسب المهلة بساعات متصلة من وقت التقديم، ولا يمدّدها إلا انقطاع موثَّق في النظام.",
-        clockBuckets: { onTime: "رُدّ عليها في الموعد", pending: "بانتظار الرد ضمن المهلة", overdue: "متأخرة", unconfigured: "بدون مهلة محددة" },
+        clockBuckets: {
+          onTime: "رُدّ عليها في الموعد",
+          pending: "بانتظار الرد ضمن المهلة",
+          overdue: "متأخرة",
+          unconfigured: "بدون مهلة محددة",
+        },
         clockOutcomes: { "on-time": "في الموعد", pending: "بانتظار الرد", overdue: "متأخر", unconfigured: "بدون مهلة" },
         gradesTitle: "درجات الفحص الأربع",
         gradesDescription: "النتيجة الفنية للاستشاري على الفحص، وهي منفصلة عن مراجعة الرسومات التنفيذية.",
@@ -8178,7 +8760,8 @@ export const dashboardMessages = {
       contractOverview: {
         eyebrow: "سير العمل · العقد",
         title: "العقد والتجهيز للموقع",
-        description: "من التوقيع حتى فتح الموقع في صفحة واحدة: العقد الذي وقّعه الطرفان، ومحضر تسليم الموقع الثلاثي، والبرنامج الزمني الأساسي.",
+        description:
+          "من التوقيع حتى فتح الموقع في صفحة واحدة: العقد الذي وقّعه الطرفان، ومحضر تسليم الموقع الثلاثي، والبرنامج الزمني الأساسي.",
         project: "المشروع",
         contractor: "المقاول",
         reference: "العقد {ref}",
@@ -8309,10 +8892,12 @@ export const dashboardMessages = {
           pending: "معلّق",
           signedAt: "تم التوقيع في {date}",
           revisionTitle: "مراجعة محضر التسليم",
-          revisionDescription: "ينشئ التصحيح إصدارًا جديدًا غير قابل للتعديل. تبقى التوقيعات السابقة على الإصدار السابق، ويُغلق الموقع حتى يوقّع الأطراف الثلاثة المحددون الإصدار الجديد نفسه.",
+          revisionDescription:
+            "ينشئ التصحيح إصدارًا جديدًا غير قابل للتعديل. تبقى التوقيعات السابقة على الإصدار السابق، ويُغلق الموقع حتى يوقّع الأطراف الثلاثة المحددون الإصدار الجديد نفسه.",
           recordingRevision: "جارٍ تسجيل المراجعة…",
           createRevision: "إنشاء إصدار منقح لمحضر التسليم",
-          siteAvailableWithPendingBaseline: "يظل الوصول إلى الموقع متاحًا بعد التسليم حتى مع بقاء اعتماد البرنامج معلّقًا.",
+          siteAvailableWithPendingBaseline:
+            "يظل الوصول إلى الموقع متاحًا بعد التسليم حتى مع بقاء اعتماد البرنامج معلّقًا.",
           noHandoverTitle: "لم يُسجل محضر تسليم",
           noHandoverDescription: "يلزم عقد ساري ومهندس مقيم معيّن قبل إنشاء محضر التسليم.",
           createInactive: "لا يمكن إنشاء محضر التسليم حتى يصبح العقد ساريًا.",
@@ -8501,7 +9086,8 @@ export const dashboardMessages = {
         ncrPrevious: "صفحة الحالات السابقة",
         ncrNext: "صفحة الحالات التالية",
         shopTitle: "مرشحو مراجعة رفض الرسومات التنفيذية",
-        shopDescription: "راجع السجل الدقيق للقرارات السلبية من المرة الثالثة فصاعدًا. هذه سجلات مصدر فقط، ولا تنشئ جزاءً أو تسمح بخصم.",
+        shopDescription:
+          "راجع السجل الدقيق للقرارات السلبية من المرة الثالثة فصاعدًا. هذه سجلات مصدر فقط، ولا تنشئ جزاءً أو تسمح بخصم.",
         shopEmpty: "لا توجد قرارات سلبية للمرة الثالثة أو أكثر لهذه الرسومات في هذا العقد.",
         shopAwaitingOwner: "مصدر فقط · لا يوجد حدث جزاء",
         shopRejection: "الرفض رقم",
@@ -8513,7 +9099,8 @@ export const dashboardMessages = {
         shopDrawingRef: "مصدر مراجعة الرسم",
         shopHistory: "سجل الرفض الكامل لمجموعة الرسومات",
         milestoneTitle: "فروقات تواريخ إنجاز المعالم المبلّغ عنها",
-        milestoneDescription: "قارن تواريخ الإنجاز الصريحة في التقارير الأسبوعية للمقاول مع النسخة الدقيقة من البرنامج المعتمد.",
+        milestoneDescription:
+          "قارن تواريخ الإنجاز الصريحة في التقارير الأسبوعية للمقاول مع النسخة الدقيقة من البرنامج المعتمد.",
         milestoneEmpty: "لا يتضمن أي تقرير أسبوعي حاليًا إنجاز معلم محدد بعد موعده المخطط.",
         milestoneSourceOnly: "مصدر مبلّغ عنه فقط · لا يوجد حدث جزاء",
         milestoneActivity: "نشاط البرنامج",
@@ -8521,7 +9108,8 @@ export const dashboardMessages = {
         milestoneReportedActualEnd: "تاريخ الإنجاز المبلّغ عنه",
         milestoneWeekEnding: "نهاية أسبوع التقرير",
         milestoneRecordedAt: "وقت تسجيل التقرير",
-        milestoneNoLiability: "يحفظ هذا التاريخ كما ورد في التقرير المحدد؛ وقد يحل تقرير تصحيحي لاحق محله. ولا يحدد هذا الفرق المسؤولية عن التأخير أو استحقاق تمديد أو جزاء.",
+        milestoneNoLiability:
+          "يحفظ هذا التاريخ كما ورد في التقرير المحدد؛ وقد يحل تقرير تصحيحي لاحق محله. ولا يحدد هذا الفرق المسؤولية عن التأخير أو استحقاق تمديد أو جزاء.",
         openSourceReport: "فتح التقرير المصدر",
         milestoneProgramme: "البرنامج الأساسي",
         milestoneCorrection: "يصحح التقرير",
@@ -8619,7 +9207,8 @@ export const dashboardMessages = {
       accessPermissions: "الصلاحيات في هذا التفويض",
       accessEffectiveUntil: "ساري حتى",
       accessTimeZone: "UTC",
-      accessCaveat: "وجود سجل تفويض وحده لا يضمن الوصول. يعيد كل مسار عمل التحقق من الصلاحيات والتعيينات والنطاق وحالة السجل الحالية.",
+      accessCaveat:
+        "وجود سجل تفويض وحده لا يضمن الوصول. يعيد كل مسار عمل التحقق من الصلاحيات والتعيينات والنطاق وحالة السجل الحالية.",
       preferencesTitle: "التفضيلات",
       preferencesDescription: "اختر طريقة عرض لوحة التحكم على هذا الجهاز.",
       language: "اللغة",
@@ -8664,8 +9253,10 @@ export const dashboardMessages = {
       unavailableTitle: "إدارة الصلاحيات غير متاحة",
       unavailableDescription: "تعذر التحقق من حساب الشركة الحالي. حدّث الصفحة وحاول مجددًا.",
       deniedTitle: "يلزم حساب المالك",
-      deniedDescription: "هذه المساحة متاحة لحسابات شركات المالك. يتحقق الخادم بشكل مستقل من تعيين مسؤول المالك والتفويض عند كل طلب.",
-      serverAuthority: "يتحقق الخادم من الحساب المستهدف وتعيين مسؤول المالك والتفويض المحدد وقائمة الصلاحيات والترشيحات والتعيينات. لا تمنح هذه الاستمارة الصلاحيات من تلقاء نفسها.",
+      deniedDescription:
+        "هذه المساحة متاحة لحسابات شركات المالك. يتحقق الخادم بشكل مستقل من تعيين مسؤول المالك والتفويض عند كل طلب.",
+      serverAuthority:
+        "يتحقق الخادم من الحساب المستهدف وتعيين مسؤول المالك والتفويض المحدد وقائمة الصلاحيات والترشيحات والتعيينات. لا تمنح هذه الاستمارة الصلاحيات من تلقاء نفسها.",
       unsavedStatus: "لم يتم إرسال طلب تفويض الوصول المحدد بعد.",
       leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من تفاصيل تفويض الوصول غير المرسلة؟",
       targetAccount: "معرّف الحساب المستهدف",
@@ -8677,7 +9268,8 @@ export const dashboardMessages = {
       tenderId: "معرّف المناقصة",
       contractId: "معرّف العقد",
       permissionIds: "معرّفات الصلاحيات",
-      permissionHelp: "أدخل معرّف صلاحية في كل سطر أو افصل بينها بفواصل. يجب أن تكون الصلاحيات ضمن القائمة المسموح بها في التفويض الفعّال.",
+      permissionHelp:
+        "أدخل معرّف صلاحية في كل سطر أو افصل بينها بفواصل. يجب أن تكون الصلاحيات ضمن القائمة المسموح بها في التفويض الفعّال.",
       effectiveFrom: "ساري من (حسب المنطقة الزمنية لجهازك)",
       effectiveUntil: "ساري حتى (حسب المنطقة الزمنية لجهازك)",
       advanced: "السياق والقيود (متقدم)",
@@ -8688,12 +9280,14 @@ export const dashboardMessages = {
       issuing: "جارٍ الإرسال…",
       issued: "تم إصدار التفويض. معرّف السجل:",
       maintenanceTitle: "تقليص تفويض معروف أو إلغاؤه",
-      maintenanceDescription: "أدخل معرّف التفويض وإصدار السجل الحاليين بدقة. يعيد الخادم التحقق من الصلاحية المفوضة والسجل الحالي.",
+      maintenanceDescription:
+        "أدخل معرّف التفويض وإصدار السجل الحاليين بدقة. يعيد الخادم التحقق من الصلاحية المفوضة والسجل الحالي.",
       unsavedMaintenanceStatus: "لم يتم إرسال تغيير التفويض بعد.",
       leaveMaintenanceConfirm: "هل تريد مغادرة الصفحة والتخلص من تغيير التفويض غير المحفوظ؟",
       replaceMaintenanceDraftConfirm: "هل تريد التخلص من تغيير التفويض غير المحفوظ واختيار تفويض آخر؟",
       managedGrantsTitle: "التفويضات التي يمكنك إدارتها",
-      managedGrantsDescription: "تظهر هنا التفويضات المشمولة بتفويضك الحالي للمالك بعد إعادة تحقق الخادم من صلاحية كل سجل.",
+      managedGrantsDescription:
+        "تظهر هنا التفويضات المشمولة بتفويضك الحالي للمالك بعد إعادة تحقق الخادم من صلاحية كل سجل.",
       managedGrantsUnavailable: "تعذر تحميل التفويضات القابلة للإدارة. حدّث الصفحة أو أدخل معرّف تفويض معروفًا وإصداره.",
       noManagedGrants: "لا توجد تفويضات متاحة للإدارة حاليًا.",
       selectGrant: "استخدام هذا التفويض",
@@ -8760,7 +9354,8 @@ export const dashboardMessages = {
         approvedDrawing: "الرسم التنفيذي المعتمد",
         locationGrid: "الموقع / المحور",
         proposedWindow: "الفترة المقترحة للفحص (اختياري)",
-        proposedWindowHelp: "هذه فترة مقترحة للتنسيق وليست موعد زيارة مؤكدًا أو مهلة. أدخل التاريخين معًا أو اتركهما فارغين.",
+        proposedWindowHelp:
+          "هذه فترة مقترحة للتنسيق وليست موعد زيارة مؤكدًا أو مهلة. أدخل التاريخين معًا أو اتركهما فارغين.",
         windowStart: "تاريخ البداية",
         windowEnd: "تاريخ النهاية",
         activity: "ما العمل الجاهز للفحص؟",
@@ -9325,19 +9920,22 @@ export const dashboardMessages = {
       title: "مركز متابعة الموقع",
       qualityDashboard: {
         title: "جودة الموقع ومهلة رد الاستشاري",
-        description: "درجات المعاينات، توقيت ردود الاستشاري، وحالات عدم المطابقة المفتوحة على مستوى المشروع خلال الفترة المحددة.",
+        description:
+          "درجات المعاينات، توقيت ردود الاستشاري، وحالات عدم المطابقة المفتوحة على مستوى المشروع خلال الفترة المحددة.",
         from: "من",
         to: "إلى",
         run: "تحميل التقرير",
         alertsTitle: "تنبيهات جودة الموقع",
         gradeDAlert: "توجد نتيجة درجة د تحتاج إلى متابعة.",
         overdueRatioAlert: "عدد الردود المتأخرة {overdue} من أصل {total}، متجاوزًا حد ١٠٪.",
-        criticalNcrAlert: "عدد حالات عدم المطابقة المفتوحة ذات مستويات الخطورة المحددة {count}، متجاوزًا الحد {threshold}.",
+        criticalNcrAlert:
+          "عدد حالات عدم المطابقة المفتوحة ذات مستويات الخطورة المحددة {count}، متجاوزًا الحد {threshold}.",
         ruleTitle: "قاعدة التنبيه لحالات عدم المطابقة الحرجة",
         ruleDescription: "حدد مستويات الخطورة بدقة وحد العدد لهذا المشروع. اترك الحقلين فارغين لتعطيل هذا التنبيه.",
         criticalLabels: "مستويات الخطورة الحرجة",
         labelsPlaceholder: "أدخل مستوى خطورة واحدًا",
-        severityLabelHelp: "أضف كل مستوى خطورة بدقة على حدة. تُحفظ الفواصل داخل المستوى كما هي. الحد الأقصى ٢٠ مستوى، و٣٢ حرفًا لكل مستوى.",
+        severityLabelHelp:
+          "أضف كل مستوى خطورة بدقة على حدة. تُحفظ الفواصل داخل المستوى كما هي. الحد الأقصى ٢٠ مستوى، و٣٢ حرفًا لكل مستوى.",
         severityLimit: "استخدم ٢٠ مستوى كحد أقصى، وبحد أقصى ٣٢ حرفًا لكل مستوى.",
         addSeverity: "إضافة مستوى",
         removeSeverity: "إزالة {label}",
@@ -9476,7 +10074,8 @@ export const dashboardMessages = {
       verified: "تم التحقق من الانقطاع. تعكس ساعة المعاينة مدة التداخل المؤكدة.",
       evidencePending: "تم رفع الإثبات بصورة خاصة. أرسل الفترة للتحقق منها.",
       unsavedChanges: "يحتوي بلاغ الانقطاع على تفاصيل غير محفوظة أو دليل مرفوع لم يتم التحقق منه.",
-      leaveUnsavedConfirm: "هل تريد المغادرة أو إعادة البدء والتخلص من تفاصيل الانقطاع أو الدليل المرفوع غير المتحقق منه؟",
+      leaveUnsavedConfirm:
+        "هل تريد المغادرة أو إعادة البدء والتخلص من تفاصيل الانقطاع أو الدليل المرفوع غير المتحقق منه؟",
       chooseFile: "اختر ملف إثبات واحدًا بحد أقصى 20 ميجابايت.",
       invalid: "اختر ملفًا وفترة زمنية صحيحة، ويجب أن تكون النهاية بعد البداية.",
       invalidFile: "الملف فارغ أو يتجاوز 20 ميجابايت.",
@@ -9517,7 +10116,8 @@ export const dashboardMessages = {
       submittedForReview: "تم تقديم الرسم لمراجعة الاستشاري.",
       sourceChanged: "مصدر التصميم المحدد أو ملف PDF المجهز قديم. اختر مصدرًا حاليًا مختلفًا للمتابعة.",
       submissionConflict: "يتعارض تقديم الرسم مع بيانات العقد أو الرسم الحالية. راجع أحدث حالة قبل إعادة المحاولة.",
-      idempotencyConflict: "استُخدم مفتاح هذا التقديم من قبل مع تفاصيل مختلفة. احتفظ بالمسودة وتواصل مع الدعم قبل بدء تقديم آخر.",
+      idempotencyConflict:
+        "استُخدم مفتاح هذا التقديم من قبل مع تفاصيل مختلفة. احتفظ بالمسودة وتواصل مع الدعم قبل بدء تقديم آخر.",
       targetExists: "يوجد رسم بالفعل لهدف هذا التقديم. احتفظ بالمسودة وتواصل مع الدعم قبل بدء تقديم آخر.",
       contractChanged: "تغير العقد النشط أو التسليم. أعد تحميل العقد قبل التقديم.",
       targetSeriesChanged: "تغيرت سلسلة الرسم أو هدف إعادة التقديم. أعد تحميل سجل الرسومات قبل التقديم.",
@@ -9572,7 +10172,8 @@ export const dashboardMessages = {
     },
     siteDrawingEscalations: {
       title: "سجل تصعيدات رسومات المقاول",
-      description: "القرارات السلبية الثالثة وما بعدها ضمن نطاق العقد المصرح به، مع سجل المراجعات الكامل. هذه الواجهة للقراءة فقط.",
+      description:
+        "القرارات السلبية الثالثة وما بعدها ضمن نطاق العقد المصرح به، مع سجل المراجعات الكامل. هذه الواجهة للقراءة فقط.",
       loading: "جارٍ تحميل سجل تصعيدات الرسومات…",
       inaccessible: "سجل التصعيدات غير متاح لحسابك أو نطاق صلاحيتك الحالي.",
       unavailable: "تعذر تحميل سجل التصعيدات. حاول مجددًا.",
@@ -9598,7 +10199,11 @@ export const dashboardMessages = {
       coordinationTitle: "تعليمات تنسيق المهندس المقيم",
       sequencePosition: "ترتيب التنفيذ",
       recorded: "تاريخ التسجيل",
-      coordinationTypes: { sequence: "ترتيب التنفيذ", "joint-inspection": "معاينة مشتركة", "release-condition": "شرط للإفراج" },
+      coordinationTypes: {
+        sequence: "ترتيب التنفيذ",
+        "joint-inspection": "معاينة مشتركة",
+        "release-condition": "شرط للإفراج",
+      },
     },
     siteInspectionCoordination: {
       title: "تنسيق المعاينات بين العقود",
@@ -9618,7 +10223,11 @@ export const dashboardMessages = {
       state: "الحالة",
       states: { submitted: "مقدم", claimed: "تم استلامه للمراجعة" },
       decisionType: "قرار التنسيق",
-      types: { sequence: "تحديد ترتيب التنفيذ", "joint-inspection": "ترتيب معاينة مشتركة", "release-condition": "تسجيل شرط للإفراج" },
+      types: {
+        sequence: "تحديد ترتيب التنفيذ",
+        "joint-inspection": "ترتيب معاينة مشتركة",
+        "release-condition": "تسجيل شرط للإفراج",
+      },
       firstContractor: "الأول في الترتيب",
       reason: "السبب وسجل التنسيق",
       instruction: "تعليمات خاصة بهذا المقاول",
@@ -9847,7 +10456,8 @@ export const dashboardMessages = {
       committeeTitle: "المقيّمون الفنيون",
       approvalsTitle: "صلاحية اعتماد منفصلة",
       technicalPassMark: "الحد الأدنى للدرجة الفنية (درجة النجاح، %)",
-      technicalPassMarkHelp: "اختياري. لا يمكن ترسية عطاء حصل على درجة أقل منها. اتركه فارغًا إن لم تكن هناك درجة نجاح. لا يمكن تغييره بعد إصدار الإعداد.",
+      technicalPassMarkHelp:
+        "اختياري. لا يمكن ترسية عطاء حصل على درجة أقل منها. اتركه فارغًا إن لم تكن هناك درجة نجاح. لا يمكن تغييره بعد إصدار الإعداد.",
       alternativeMinimumAssessments: "الحد الأدنى لتقييمات اللجنة للبديل",
       alternativeDecisionAuthority: "صلاحية قرار مقبولية البديل",
       alternativeConfigurationHelp: "اترك أي حقل دون إعداد لإبقاء قرارات مقبولية البدائل غير متاحة حتى ضبط القاعدة.",
@@ -9883,7 +10493,8 @@ export const dashboardMessages = {
       committeeMemberRole: "عضو لجنة المناقصة",
       projectDirectorRole: "مدير التصميم بالمشروع",
       otherReviewerRole: "مراجع مخوّل",
-      description: "البدائل خيارات فنية منفصلة مثبتة على العرض الأساسي. الأسعار والترتيب والتوصية والترسية خارج مساحة العمل هذه.",
+      description:
+        "البدائل خيارات فنية منفصلة مثبتة على العرض الأساسي. الأسعار والترتيب والتوصية والترسية خارج مساحة العمل هذه.",
       alternativeTitle: "عنوان الخيار",
       rationale: "المبرر الفني",
       create: "إنشاء مسودة بديل",
@@ -9922,8 +10533,12 @@ export const dashboardMessages = {
       finalDecisionReason: "سبب قرار المقبولية النهائي",
       futureRecommendationCandidate: "مؤهل كخيار منفصل لتوصية مستقبلية. لم تصدر أي توصية.",
       preview: {
-        closePreview: "إغلاق المعاينة", download: "تنزيل الملف", previewFailed: "تعذر فتح الملف الخاص. تحقق من الصلاحية ثم حاول مجددًا.",
-        previewFile: "معاينة الملف", previewLoading: "جارٍ تحميل الملف الخاص…", previewTitle: "أدلة البديل · {name}",
+        closePreview: "إغلاق المعاينة",
+        download: "تنزيل الملف",
+        previewFailed: "تعذر فتح الملف الخاص. تحقق من الصلاحية ثم حاول مجددًا.",
+        previewFile: "معاينة الملف",
+        previewLoading: "جارٍ تحميل الملف الخاص…",
+        previewTitle: "أدلة البديل · {name}",
         previewUnsupported: "لا يمكن معاينة هذا النوع من الملفات هنا. لا يزال بإمكانك تنزيله.",
       },
     },
@@ -9936,7 +10551,8 @@ export const dashboardMessages = {
       tender: "المناقصة",
       open: "فتح المراجعة الفنية",
       deniedTitle: "تتطلب صلاحية مقيّم",
-      deniedDescription: "هذه الشاشة متاحة لحسابات المالك أو الاستشاري التي تملك منحة تقييم فني سارية ومحددة النطاق، ويشترط للاستشاري دور مدير المشروع التصميمي.",
+      deniedDescription:
+        "هذه الشاشة متاحة لحسابات المالك أو الاستشاري التي تملك منحة تقييم فني سارية ومحددة النطاق، ويشترط للاستشاري دور مدير المشروع التصميمي.",
       unavailableTitle: "تعذر تحميل المناقصات",
       unavailableDescription: "حدّث الصفحة للمحاولة مرة أخرى.",
     },
@@ -10016,7 +10632,8 @@ export const dashboardMessages = {
         stepAwardDeclined: "رُفض؛ تلزم ترسية جديدة",
         stepAwardNone: "لا ترسية بعد",
         bidsTitle: "المتقدمون والتقييم",
-        bidsDescription: "لا تظهر الأسعار إلا بعد أن تفتح اللجنة المظاريف، كما أُدخلت في المحضر. الدرجات الفنية من تقييمات اللجنة.",
+        bidsDescription:
+          "لا تظهر الأسعار إلا بعد أن تفتح اللجنة المظاريف، كما أُدخلت في المحضر. الدرجات الفنية من تقييمات اللجنة.",
         columnBidder: "المتقدم",
         columnReceived: "وقت الاستلام",
         columnTechnical: "الدرجة الفنية",
@@ -10037,7 +10654,8 @@ export const dashboardMessages = {
         attendeesTitle: "الحضور والمحضر",
         minutesVersion: "نسخة المحضر {version}",
         awardTitle: "الترسية وخطاب الترسية",
-        awardRule: "قبول خطاب الترسية يسمح بإعداد مسودة العقد فقط. لا يفتح الموقع: العمل في الموقع يحتاج العقد الموقّع وتسليم الموقع الثلاثي.",
+        awardRule:
+          "قبول خطاب الترسية يسمح بإعداد مسودة العقد فقط. لا يفتح الموقع: العمل في الموقع يحتاج العقد الموقّع وتسليم الموقع الثلاثي.",
         awardedCompany: "الشركة المرسّى عليها",
         awardAmount: "قيمة الترسية",
         awardReason: "السبب المسجّل",
@@ -10133,7 +10751,8 @@ export const dashboardMessages = {
       notFound: "غير موجود",
       blocker: {
         "committee-configuration-missing": "لم تُضبط قائمة اللجنة والحد الأدنى للحضور.",
-        "opening-before-current-bid-deadline": "موعد الفتح المحدد يسبق الموعد الحالي بعد التمديد. أعد جدولته لما بعد الموعد.",
+        "opening-before-current-bid-deadline":
+          "موعد الفتح المحدد يسبق الموعد الحالي بعد التمديد. أعد جدولته لما بعد الموعد.",
         "scheduled-time-not-reached": "لم يحِن موعد الفتح المحدد بعد.",
         "attendance-threshold-not-met": "لم يسجل العدد المطلوب من الحضور المعيّنين دخولهم.",
         "financial-envelope-protection-unvalidated":
@@ -10334,7 +10953,8 @@ export const dashboardMessages = {
       chooseBoq: "اختر جدول الكميات الحالي",
       penaltyRules: "مستند شروط الجزاءات الصادر (اختياري)",
       penaltyRulesOptional: "لم يتم اختيار مستند شروط الجزاءات",
-      penaltyRulesHelp: "عند الاختيار، يثبت هذا الإصدار المسجل بعينه في حزمة المناقصة الصادرة. لا تفسر المنصة الشروط أو تفعّلها.",
+      penaltyRulesHelp:
+        "عند الاختيار، يثبت هذا الإصدار المسجل بعينه في حزمة المناقصة الصادرة. لا تفسر المنصة الشروط أو تفعّلها.",
       specifications: "المواصفات",
       conditions: "شروط المناقصة",
       termsTitle: "شروط يقدمها المالك",
@@ -10344,7 +10964,8 @@ export const dashboardMessages = {
       proposedTermsPlaceholder: "شروط مناقصة يقدمها المالك",
       requireBond: "طلب ضمان ابتدائي",
       alternativesAllowed: "السماح للمقاولين بتقديم بدائل فنية منفصلة",
-      alternativesAllowedHelp: "يظل معطلاً ما لم يفعّله المالك. تبقى البدائل منفصلة عن العرض الأساسي ولا تتضمن حقولًا للأسعار.",
+      alternativesAllowedHelp:
+        "يظل معطلاً ما لم يفعّله المالك. تبقى البدائل منفصلة عن العرض الأساسي ولا تتضمن حقولًا للأسعار.",
       bondTerms: "شروط الضمان الابتدائي التي يقدمها المالك",
       evidenceFormats: "أدلة التأهيل المطلوبة وأنواع MIME المقبولة",
       evidenceFormatsPlaceholder:
@@ -10532,7 +11153,8 @@ export const dashboardMessages = {
       reviseTechnicalTitle: "تقديم مراجعة للعرض",
       reviseTechnicalDescription:
         "تحافظ المراجعة على أعضاء الفريق المسمى كما هم. ارفع ملفًا فنيًا جديدًا، ويمكنك أيضًا استبدال الظرف المالي المشفر. إذا لم تستبدله، يبقى الظرف الحالي مختومًا ومرفقًا. ويسري أي تمديد للموعد تلقائيًا.",
-      reviseTechnicalMissingFinancialDescription: "لا يحتوي هذا السجل المقدم على ظرف مالي. ارفع ظرفًا ماليًا مشفرًا جديدًا مع الملف الفني المعدل؛ وسيظل الظرف مختومًا.",
+      reviseTechnicalMissingFinancialDescription:
+        "لا يحتوي هذا السجل المقدم على ظرف مالي. ارفع ظرفًا ماليًا مشفرًا جديدًا مع الملف الفني المعدل؛ وسيظل الظرف مختومًا.",
       revisionTechnicalVersion: "إصدار الملف الفني المعدل: {id}",
       uploadRevisionTechnical: "رفع الملف الفني المعدل",
       uploadRevisionFinancial: "رفع الظرف المالي المختوم المعدل",
@@ -10641,7 +11263,8 @@ export const dashboardMessages = {
       responseStatusOutOfScope: "خارج النطاق",
       responseStatusScopeChangePending: "تغيير النطاق قيد الانتظار",
       scopeChange: "يبقى الرد المصنف كتغيير في النطاق معلقًا إلى أن يصدر المالك ملحقًا مرقمًا.",
-      scopeChangePendingForRequester: "يوجد تغيير مشترك في النطاق قيد الانتظار. لن تظهر تفاصيل الرد هنا إلا إذا أصدر المالك ملحقًا مرقمًا.",
+      scopeChangePendingForRequester:
+        "يوجد تغيير مشترك في النطاق قيد الانتظار. لن تظهر تفاصيل الرد هنا إلا إذا أصدر المالك ملحقًا مرقمًا.",
       addendaTitle: "الملاحق الصادرة",
       addendaLoading: "جارٍ تحميل ملاحق المناقصة الصادرة…",
       addendaDescription: "راجع كل ملف بديل محدد. يجب على شركتك الإقرار بكل ملحق قبل تقديم العرض.",

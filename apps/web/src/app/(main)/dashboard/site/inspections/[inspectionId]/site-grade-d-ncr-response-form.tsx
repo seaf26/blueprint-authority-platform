@@ -193,6 +193,7 @@ export function SiteGradeDNcrResponseForm({
         id="grade-d-evidence"
         type="file"
         accept="image/*"
+        capture="environment"
         required
         disabled={busy || started}
         onChange={(event) => setFile(event.target.files?.[0] ?? null)}

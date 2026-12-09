@@ -248,6 +248,7 @@ export function SiteInspectionGradeForm({
           id="site-inspection-photos"
           ref={photoInput}
           accept="image/jpeg,image/png,image/webp"
+          capture="environment"
           disabled={pending}
           multiple
           type="file"

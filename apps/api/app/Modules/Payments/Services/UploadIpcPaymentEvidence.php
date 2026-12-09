@@ -81,7 +81,8 @@ final readonly class UploadIpcPaymentEvidence
             || $qs->contract_id !== $contractId || $re->contract_id !== $contractId || $re->qs_decision_id !== $qs->id
             || (int) $qs->target_business_version !== $businessVersion || (int) $re->target_business_version !== $businessVersion
             || (int) $qs->target_concurrency_version !== $recordVersion || (int) $re->target_concurrency_version !== $recordVersion
-            || $this->claims->ownerInstructionForClaimForUpdate($claimId) !== null
+            // Before approval, or after an approval that carried no payable amount (which SetIpcApprovedPayable can add once).
+            || ($this->claims->ownerInstructionForClaimForUpdate($claimId) !== null && $this->ledger->approvedPayableForClaimForUpdate($claimId) !== null)
             || in_array($account->id, [(string) $claim->submitted_by_customer_account_id, (string) $qs->qs_customer_account_id, (string) $re->re_customer_account_id], true)) {
             return null;
         }

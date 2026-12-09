@@ -79,7 +79,7 @@ export default async function Page({
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
           {groups.submit}
         </summary>
-        <div className="grid gap-6 pt-5">
+        <div className="grid grid-cols-1 gap-6 pt-5">
           <section id="site-contractor-drawing-form">
             <SiteContractorDrawingForm locale={locale} />
           </section>
@@ -101,7 +101,7 @@ export default async function Page({
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
           {groups.review}
         </summary>
-        <div className="grid gap-6 pt-5">
+        <div className="grid grid-cols-1 gap-6 pt-5">
           <section id="site-drawing-review">
             <SiteContractorDrawingEscalations locale={locale} timeZone={timeZone} />
             <SiteContractorDrawingReviewQueue locale={locale} timeZone={timeZone} />
@@ -124,7 +124,7 @@ export default async function Page({
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
           {groups.history}
         </summary>
-        <div className="grid gap-6 pt-5">
+        <div className="grid grid-cols-1 gap-6 pt-5">
           <section id="site-contractor-drawing-history">
             <SiteContractorDrawingHistory locale={locale} timeZone={timeZone} />
           </section>

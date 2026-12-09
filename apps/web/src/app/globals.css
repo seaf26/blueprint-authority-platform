@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../styles/vendor/shadcn-tailwind.css";
+@import "../styles/print-forms.css";
 
 /* Theme preset styles: these override CSS variables based on the selected data-theme-preset */
 @import "../styles/presets/brutalist.css";
@@ -390,4 +391,68 @@ body:has([data-landing-page]) [data-preview-notice] {
     color: black !important;
     text-decoration: underline !important;
   }
+}
+
+/*
+ * Form fields (7 Dec 2026): every label that wraps a box puts its title above the box,
+ * the box takes the full width, and spacing is the same in English and Arabic.
+ * Unlayered on purpose so it wins over per-form spacing utilities such as gap-1.
+ */
+label:has(
+  > input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+  > select,
+  > textarea,
+  > [data-slot="native-select-wrapper"],
+  > [data-slot="voice-field"]
+) {
+  row-gap: 0.5rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+label:has(
+    > input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    > select,
+    > textarea,
+    > [data-slot="native-select-wrapper"],
+    > [data-slot="voice-field"]
+  )
+  > :is(
+    input,
+    select,
+    textarea,
+    [data-slot="native-select-wrapper"],
+    [data-slot="voice-field"],
+    p,
+    small,
+    .text-muted-foreground
+  ) {
+  font-weight: 400;
+}
+
+label:has(
+    > input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    > select,
+    > textarea,
+    > [data-slot="native-select-wrapper"],
+    > [data-slot="voice-field"]
+  )
+  > [data-slot="native-select-wrapper"] {
+  width: 100%;
+}
+
+[data-slot="label"]:has(
+  > input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+  > select,
+  > textarea,
+  > [data-slot="native-select-wrapper"],
+  > [data-slot="voice-field"]
+) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* A little more air between one field and the next inside a form. */
+form:has(> label, > [data-slot="label"]) {
+  row-gap: 1rem;
 }

@@ -12,15 +12,19 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { parseAccountDisplayPreferences } from "@/lib/preferences/account-preferences.mjs";
 import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { getPreference } from "@/server/server-actions";
 
+import { AccountPreferencesSync } from "./_components/account-preferences-sync";
 import { LayoutControls } from "./_components/header/layout-controls";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { ProjectContextSwitcher } from "./_components/header/project-context-switcher";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
+import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
@@ -35,8 +39,13 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   if (account.status === "unsupported") redirect("/unauthorized");
   if (account.status === "unavailable") return <CurrentAccountUnavailable locale={locale} />;
 
-  const access = await currentAccessGrants(sessionHandle);
-  const permittedProjectList = await permittedProjects(sessionHandle);
+  const [access, permittedProjectList, lookResult] = await Promise.all([
+    currentAccessGrants(sessionHandle),
+    permittedProjects(sessionHandle),
+    // Owner decision 2026-12-08: each person's dashboard look is saved to their account.
+    onboardingSessionRequest(sessionHandle, "GET", "/api/v1/me/display-preferences"),
+  ]);
+  const accountLook = lookResult.status === "ok" ? parseAccountDisplayPreferences(lookResult.data) : null;
   if (permittedProjectList.status === "unauthenticated") redirect("/auth/v2/login");
   const accessGrants = access.status === "ready"
     ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds }))
@@ -116,6 +125,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           {children}
         </div>
       </SidebarInset>
+      <ServiceWorkerRegistration />
+      <AccountPreferencesSync accountId={account.customer.id} initial={accountLook} />
     </SidebarProvider>
   );
 }

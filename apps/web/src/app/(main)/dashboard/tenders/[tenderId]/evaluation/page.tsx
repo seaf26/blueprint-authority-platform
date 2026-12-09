@@ -9,6 +9,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE, tenderEvaluationQueue } from "@/server/auth/bff";
 
+import { evaluatorAnswers } from "@/server/tender-prequal-questions";
+
+import { PrequalAnswersReview } from "./prequal-answers-review";
 import { TenderReviewWorkspace } from "./tender-review-workspace";
 
 export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
@@ -50,7 +53,10 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     );
   }
 
-  const project = await permittedProjectDetails(handle, result.queue.projectId);
+  const [project, answers] = await Promise.all([
+    permittedProjectDetails(handle, result.queue.projectId),
+    evaluatorAnswers(handle, tenderId),
+  ]);
   const projectLocale = project.status === "ready" ? project.project.settings.uiLocale ?? locale : locale;
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   const projectCopy = dashboardMessages[projectLocale].technical;
@@ -70,6 +76,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         {projectCopy.backToReviewQueue}
       </Link>
       <TenderReviewWorkspace locale={projectLocale} queue={result.queue} tenderId={tenderId} timeZone={timeZone} />
+      {answers ? <PrequalAnswersReview locale={projectLocale} data={answers} /> : null}
     </PageFrame>
   );
 }

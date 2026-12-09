@@ -110,7 +110,8 @@ final readonly class RecordSiteNotification
 
     private function isAllowedTargetPath(string $targetPath): bool
     {
-        if (str_starts_with($targetPath, '/dashboard/site?')) {
+        if (str_starts_with($targetPath, '/dashboard/site?') || str_starts_with($targetPath, '/dashboard/site/itp?')
+            || str_starts_with($targetPath, '/dashboard/site/quality-report?')) {
             return true;
         }
 

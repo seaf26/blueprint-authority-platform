@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { signatureCopy } from "@/lib/signature/signature-image";
 import { currentAccessGrants, currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
@@ -17,6 +18,7 @@ import { parseDailyDigestPreference, sendTimeLabel } from "./_components/daily-d
 import { DailyDigestSwitch } from "./_components/daily-digest-switch";
 import { LogoutButton } from "./_components/logout-button";
 import { PasswordChangeForm } from "./_components/password-change-form";
+import { type SavedSignature, SignaturePad } from "./_components/signature-pad";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
@@ -41,7 +43,7 @@ export default async function AccountSettingsPage() {
   if (result.status === "unavailable") {
     return (
       <PageFrame locale={locale}>
-      <PageHeader locale={locale} title={copy.title} description={copy.description} />
+        <PageHeader locale={locale} title={copy.title} description={copy.description} />
         <Card>
           <CardHeader>
             <CardTitle>{copy.accountUnavailable}</CardTitle>
@@ -53,17 +55,22 @@ export default async function AccountSettingsPage() {
   }
 
   const customer = result.customer;
-  const [accessResult, digestResult] = await Promise.all([
+  const [accessResult, digestResult, signatureResult] = await Promise.all([
     currentAccessGrants(handle),
     // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
     onboardingSessionRequest(handle, "GET", "/api/v1/me/daily-digest"),
+    // Owner request 2026-12-09: each person's own signature for printed forms.
+    onboardingSessionRequest(handle, "GET", "/api/v1/me/signature"),
   ]);
+  const signature = signatureResult.status === "ok" ? (signatureResult.data as SavedSignature | null) : null;
+  const signatureText = signatureCopy[locale];
   const digest = digestResult.status === "ok" ? parseDailyDigestPreference(digestResult.data) : null;
-  const formatAccessDate = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "UTC",
-  }).format(new Date(value));
+  const formatAccessDate = (value: string) =>
+    new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(new Date(value));
 
   return (
     <PageFrame locale={locale}>
@@ -99,34 +106,48 @@ export default async function AccountSettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {accessResult.status !== "ready" ? (
-            <p className="text-muted-foreground text-sm" role="status">{copy.accessUnavailable}</p>
+            <p className="text-muted-foreground text-sm" role="status">
+              {copy.accessUnavailable}
+            </p>
           ) : accessResult.grants.length === 0 ? (
             <p className="text-muted-foreground text-sm">{copy.noCurrentGrants}</p>
           ) : (
             <ul className="divide-y">
               {accessResult.grants.map((grant) => {
-                const scopeValues = Object.entries(grant.scope).filter(([key, value]) => key !== "kind" && value !== null);
+                const scopeValues = Object.entries(grant.scope).filter(
+                  ([key, value]) => key !== "kind" && value !== null,
+                );
                 return (
                   <li key={grant.grantId} className="space-y-3 py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-medium"><bdi dir="ltr">{grant.roleId}</bdi></span>
+                      <span className="text-sm font-medium">
+                        <bdi dir="ltr">{grant.roleId}</bdi>
+                      </span>
                       <Badge variant="outline">{copy.currentGrant}</Badge>
                     </div>
                     <p className="text-sm">
                       <span className="text-muted-foreground">{copy.accessScope}: </span>
                       {copy.accessScopeKinds[grant.scope.kind]}
                       {scopeValues.map(([key, value]) => (
-                        <span key={key}> · <bdi dir="ltr">{value}</bdi></span>
+                        <span key={key}>
+                          {" "}
+                          · <bdi dir="ltr">{value}</bdi>
+                        </span>
                       ))}
                     </p>
                     <fieldset className="flex flex-wrap gap-2">
                       <legend className="sr-only">{copy.accessPermissions}</legend>
                       {grant.permissionIds.map((permission) => (
-                        <Badge key={permission} variant="secondary"><bdi dir="ltr">{permission}</bdi></Badge>
+                        <Badge key={permission} variant="secondary">
+                          <bdi dir="ltr">{permission}</bdi>
+                        </Badge>
                       ))}
                     </fieldset>
                     <p className="text-muted-foreground text-xs">
-                      {copy.accessEffectiveUntil}: <time dir="ltr" dateTime={grant.effectiveUntil}>{formatAccessDate(grant.effectiveUntil)} {copy.accessTimeZone}</time>
+                      {copy.accessEffectiveUntil}:{" "}
+                      <time dir="ltr" dateTime={grant.effectiveUntil}>
+                        {formatAccessDate(grant.effectiveUntil)} {copy.accessTimeZone}
+                      </time>
                     </p>
                   </li>
                 );
@@ -182,6 +203,16 @@ export default async function AccountSettingsPage() {
         </CardContent>
       </Card>
 
+      <Card id="signature">
+        <CardHeader>
+          <CardTitle>{signatureText.title}</CardTitle>
+          <CardDescription>{signatureText.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SignaturePad locale={locale} initial={signature} />
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>{copy.securityTitle}</CardTitle>
@@ -194,7 +225,9 @@ export default async function AccountSettingsPage() {
               <p className="max-w-2xl text-muted-foreground text-sm">{copy.passwordDescription}</p>
             </div>
           </div>
-          <div className="py-4"><PasswordChangeForm locale={locale} /></div>
+          <div className="py-4">
+            <PasswordChangeForm locale={locale} />
+          </div>
           <div className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <h2 className="text-sm font-medium">{copy.signOut}</h2>

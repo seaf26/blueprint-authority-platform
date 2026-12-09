@@ -10,6 +10,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE, tenderPrequalification } from "@/server/auth/bff";
 
+import { contractorAnswers } from "@/server/tender-prequal-questions";
+
+import { PrequalAnswers } from "./prequal-answers";
 import { TenderPrequalificationWorkspace } from "./workspace";
 
 export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
@@ -49,6 +52,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       copy = dashboardMessages[locale].prequalificationWorkspace;
     }
   }
+  const answers = result.status === "ready" ? await contractorAnswers(handle, tenderId) : null;
   let errorTitle: string = copy.loadFailed;
   let errorDescription: string = copy.loadFailedDescription;
   if (result.status === "denied") {
@@ -69,7 +73,10 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       />
 
       {result.status === "ready" ? (
-        <TenderPrequalificationWorkspace workspace={result.workspace} locale={locale} timeZone={timeZone} />
+        <>
+          <TenderPrequalificationWorkspace workspace={result.workspace} locale={locale} timeZone={timeZone} />
+          {answers && answers.questions.length > 0 ? <PrequalAnswers locale={locale} initial={answers} /> : null}
+        </>
       ) : (
         <Card>
           <CardHeader>

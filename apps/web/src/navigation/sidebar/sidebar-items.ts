@@ -1,15 +1,23 @@
 import {
+  Building2,
+  Calculator,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
+  FileText,
   FolderOpen,
+  GitCompareArrows,
   Handshake,
   History,
   LayoutDashboard,
+  ListChecks,
+  ListOrdered,
   type LucideIcon,
   MessagesSquare,
-  Building2,
+  Printer,
   ShieldCheck,
+  TriangleAlert,
+  Truck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -163,7 +171,9 @@ export const sidebarItems: NavGroup[] = [
             title: "Prequalification review",
             url: "/dashboard/tenders/review",
             visibleForCompanyTypes: ["Owner", "Client"],
-            visibleForGrants: [{ roleId: "owner-technical-evaluator", permissionId: "tender.prequalification.evaluate" }],
+            visibleForGrants: [
+              { roleId: "owner-technical-evaluator", permissionId: "tender.prequalification.evaluate" },
+            ],
           },
           {
             id: "tender-technical-reviews",
@@ -201,6 +211,55 @@ export const sidebarItems: NavGroup[] = [
         title: "Inspections",
         url: "/dashboard/site",
         icon: ClipboardCheck,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-forms",
+        title: "Site forms",
+        url: "/dashboard/site/forms",
+        icon: FileText,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-records",
+        title: "Records to print",
+        url: "/dashboard/site/records",
+        icon: Printer,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-itp",
+        title: "Inspection & test plan",
+        url: "/dashboard/site/itp",
+        icon: ListChecks,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-quality-report",
+        title: "Monthly quality report",
+        url: "/dashboard/site/quality-report",
+        icon: ClipboardCheck,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-concrete",
+        title: "Concrete poured",
+        url: "/dashboard/site/concrete",
+        icon: Truck,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-risks",
+        title: "Risk register",
+        url: "/dashboard/site/risks",
+        icon: TriangleAlert,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+      },
+      {
+        id: "site-changes",
+        title: "Change log",
+        url: "/dashboard/site/changes",
+        icon: GitCompareArrows,
         visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
       },
       {
@@ -248,6 +307,28 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/company/members",
         icon: Users,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+      },
+      {
+        id: "company-profile",
+        title: "Company profile",
+        url: "/dashboard/company/profile",
+        icon: Building2,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+      },
+      // Spec 346: each company's private rate library and price build-ups (owner answer 9 Dec: private).
+      {
+        id: "company-rates",
+        title: "Rate library",
+        url: "/dashboard/company/rates",
+        icon: Calculator,
+        visibleForCompanyTypes: ["Contractor"],
+      },
+      {
+        id: "company-price-buildups",
+        title: "Price build-ups",
+        url: "/dashboard/company/price-buildups",
+        icon: ListOrdered,
+        visibleForCompanyTypes: ["Contractor"],
       },
       {
         id: "platform-companies",
@@ -334,6 +415,21 @@ function withWorkContext(item: NavMainItem, locale: DashboardLocale, context: Na
     // The activity log belongs to one project; the API decides which companies' actions are shown.
     case "activity-log":
       return project ? { ...link, url: `${project}/activity` } : { ...link, disabled: true };
+    // Site forms (owner request 2026-12-08) belong to one contract, like the Inspections page.
+    case "site-forms":
+    case "site-records":
+    case "site-itp":
+    case "site-quality-report":
+    case "site-concrete":
+    case "site-risks":
+    case "site-changes":
+      if (context.projectId && context.contractId) {
+        return {
+          ...link,
+          url: `${link.url}?contractId=${encodeURIComponent(context.contractId)}&projectId=${encodeURIComponent(context.projectId)}`,
+        };
+      }
+      return link;
     case "site-command-center":
       if (context.projectId && context.contractId) {
         return {
@@ -366,6 +462,13 @@ export function sidebarItemsFor(
     "this-project-tender": messages.thisProjectTender,
     contract: messages.contract,
     "site-command-center": messages.workflowInspections,
+    "site-forms": messages.siteForms,
+    "site-records": messages.siteRecords,
+    "site-itp": messages.siteItp,
+    "site-quality-report": messages.siteQualityReport,
+    "site-concrete": messages.siteConcrete,
+    "site-risks": messages.siteRisks,
+    "site-changes": messages.siteChanges,
     payments: messages.payments,
     tenders: messages.myTenders,
     "browse-tenders": messages.browseTenders,
@@ -378,6 +481,9 @@ export function sidebarItemsFor(
     "activity-log": messages.activityLog,
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
+    "company-profile": messages.companyProfile,
+    "company-rates": messages.companyRates,
+    "company-price-buildups": messages.companyPriceBuildups,
     "platform-companies": messages.platformCompanies,
   };
   return sidebarItems

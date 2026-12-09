@@ -1,0 +1,370 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company rate library contract
+  version: 0.1.0-company-rate-library
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 346 (owner answer 2026-12-09: each company keeps its own, private). A company's unit-rate and productivity
+    library, its price build-ups for BOQs, and the output check of its own daily-report activities against the library's
+    crew output. Everyone in the company reads; the company administrator and people holding a contractor director,
+    contracts manager or estimator role edit. Nothing is ever readable by another company; ids of another company's
+    records answer 404.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/rate-items:
+    get:
+      operationId: listCompanyRateItems
+      summary: The company's rate items with their worked-out direct cost per unit, and whether this person may edit.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The library.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RateItemsEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCompanyRateItem
+      summary: Add an item (codes are unique within the company).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RateItemCommand' } } } }
+      responses:
+        '200': { description: The saved item., content: { application/json: { schema: { $ref: '#/components/schemas/RateItemEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/rate-items/output-check:
+    get:
+      operationId: readCompanyOutputCheck
+      summary: >-
+        The company's contracts and, for one of them, its own daily-report activities that name a rate item and a quantity,
+        against that item's crew output per day (times the number of crews).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The output check., content: { application/json: { schema: { $ref: '#/components/schemas/OutputCheckEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/rate-items/{itemId}:
+    put:
+      operationId: changeCompanyRateItem
+      summary: Replace an item (version-checked).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RateItemCommand' } } } }
+      responses:
+        '200': { description: The saved item., content: { application/json: { schema: { $ref: '#/components/schemas/RateItemEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/rate-items/{itemId}/commands:remove:
+    post:
+      operationId: removeCompanyRateItem
+      summary: Delete an item (version-checked). Build-up lines that used it show it as missing.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RemoveCommand' } } } }
+      responses:
+        '200': { description: Removed., content: { application/json: { schema: { $ref: '#/components/schemas/RemovedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/price-buildups:
+    get:
+      operationId: listCompanyPriceBuildups
+      summary: The company's price build-ups with their totals.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The build-ups., content: { application/json: { schema: { $ref: '#/components/schemas/BuildupListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCompanyPriceBuildup
+      summary: Start a build-up.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BuildupCommand' } } } }
+      responses:
+        '200': { description: The priced build-up., content: { application/json: { schema: { $ref: '#/components/schemas/BuildupEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/price-buildups/{buildupId}:
+    get:
+      operationId: readCompanyPriceBuildup
+      summary: One build-up, every line priced from the library as it is now, with the library for linking.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: buildupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The priced build-up., content: { application/json: { schema: { $ref: '#/components/schemas/BuildupEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: changeCompanyPriceBuildup
+      summary: Replace a build-up (version-checked).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: buildupId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BuildupCommand' } } } }
+      responses:
+        '200': { description: The priced build-up., content: { application/json: { schema: { $ref: '#/components/schemas/BuildupEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/price-buildups/{buildupId}/commands:remove:
+    post:
+      operationId: removeCompanyPriceBuildup
+      summary: Delete a build-up (version-checked).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: buildupId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RemoveCommand' } } } }
+      responses:
+        '200': { description: Removed., content: { application/json: { schema: { $ref: '#/components/schemas/RemovedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    RatePart:
+      type: object
+      additionalProperties: false
+      required: [kind, name, unit, quantity, wastePct, unitCost]
+      properties:
+        kind: { type: string, enum: [material, labour, equipment] }
+        name: { type: string, minLength: 1, maxLength: 160 }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        quantity: { type: number, exclusiveMinimum: 0, maximum: 1000000, description: "Per unit of the item." }
+        wastePct: { type: number, minimum: 0, maximum: 100 }
+        unitCost: { type: number, minimum: 0, maximum: 1000000000 }
+    RateItemInput:
+      type: object
+      additionalProperties: false
+      required: [code, description, unit, discipline, crew, outputPerDay, notes, parts]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$' }
+        description: { type: string, minLength: 1, maxLength: 300 }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        discipline: { type: [string, 'null'], enum: [structural, architectural, mechanical, electrical, plumbing, civil, landscape, general, null] }
+        crew: { type: [string, 'null'], maxLength: 160 }
+        outputPerDay: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 10000000, description: "The crew's normal output per day, in the item's unit." }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        parts: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/RatePart' } }
+    RateItemCommand:
+      type: object
+      additionalProperties: false
+      required: [item, recordVersion]
+      properties:
+        item: { $ref: '#/components/schemas/RateItemInput' }
+        recordVersion: { type: integer, minimum: 0, description: '0 to create.' }
+    RateItem:
+      allOf:
+        - { $ref: '#/components/schemas/RateItemInput' }
+        - type: object
+          required: [id, cost, recordVersion, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            cost:
+              type: object
+              required: [material, labour, equipment, total]
+              properties:
+                material: { type: number }
+                labour: { type: number }
+                equipment: { type: number }
+                total: { type: number }
+            recordVersion: { type: integer, minimum: 1 }
+            updatedAt: { type: string }
+    RateItemEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/RateItem' } }
+    RateItemsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items, canEdit]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/RateItem' } }
+            canEdit: { type: boolean }
+    RemoveCommand:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties: { recordVersion: { type: integer, minimum: 1 } }
+    RemovedEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [id, removed]
+          properties: { id: { type: string, format: uuid }, removed: { const: true } }
+    BuildupLineInput:
+      type: object
+      additionalProperties: false
+      required: [ref, description, unit, quantity, rateItemId, manualRate]
+      properties:
+        ref: { type: [string, 'null'], maxLength: 40, description: "The BOQ item number." }
+        description: { type: string, minLength: 1, maxLength: 300 }
+        unit: { type: [string, 'null'], maxLength: 20 }
+        quantity: { type: [number, 'null'], minimum: 0, maximum: 1000000000 }
+        rateItemId: { type: [string, 'null'], format: uuid }
+        manualRate: { type: [number, 'null'], minimum: 0, maximum: 1000000000, description: "Direct cost per unit typed by hand when no rate item is linked." }
+    BuildupInput:
+      type: object
+      additionalProperties: false
+      required: [title, reference, currency, overheadPct, profitPct, lines]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        reference: { type: [string, 'null'], maxLength: 120 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        overheadPct: { type: number, minimum: 0, maximum: 100 }
+        profitPct: { type: number, minimum: 0, maximum: 100 }
+        lines: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/BuildupLineInput' } }
+    BuildupCommand:
+      type: object
+      additionalProperties: false
+      required: [buildup, recordVersion]
+      properties:
+        buildup: { $ref: '#/components/schemas/BuildupInput' }
+        recordVersion: { type: integer, minimum: 0, description: '0 to create.' }
+    BuildupEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [id, title, currency, overheadPct, profitPct, lines, direct, total, unpriced, recordVersion, canEdit, items]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string }
+            reference: { type: [string, 'null'] }
+            currency: { type: string }
+            overheadPct: { type: number }
+            profitPct: { type: number }
+            lines:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/BuildupLineInput' }
+                  - type: object
+                    properties:
+                      rateItemCode: { type: [string, 'null'] }
+                      rateItemMissing: { type: boolean }
+                      directCost: { type: [number, 'null'] }
+                      unitRate: { type: [number, 'null'], description: "Direct cost plus overhead, then profit." }
+                      amount: { type: [number, 'null'] }
+            direct: { type: number }
+            total: { type: number }
+            unpriced: { type: integer }
+            recordVersion: { type: integer }
+            updatedAt: { type: string }
+            canEdit: { type: boolean }
+            items: { type: array, items: { $ref: '#/components/schemas/RateItem' } }
+    BuildupListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [buildups, canEdit]
+          properties:
+            canEdit: { type: boolean }
+            buildups:
+              type: array
+              items:
+                type: object
+                required: [id, title, currency, lineCount, total, unpriced]
+                properties:
+                  id: { type: string, format: uuid }
+                  title: { type: string }
+                  reference: { type: [string, 'null'] }
+                  currency: { type: string }
+                  lineCount: { type: integer }
+                  total: { type: number }
+                  unpriced: { type: integer }
+                  updatedAt: { type: string }
+    OutputCheckEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [contracts, contractId, rows, summary]
+          properties:
+            contracts:
+              type: array
+              items:
+                type: object
+                required: [id, projectId, project]
+                properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, project: { type: string } }
+            contractId: { type: [string, 'null'], format: uuid }
+            rows:
+              type: array
+              items:
+                type: object
+                required: [reportId, date, reportState, rateItemId, itemMissing, quantityDone, crews, norm, variancePct]
+                properties:
+                  reportId: { type: string, format: uuid }
+                  date: { type: string }
+                  reportState: { type: string }
+                  activity: { type: [string, 'null'] }
+                  location: { type: [string, 'null'] }
+                  rateItemId: { type: string }
+                  itemCode: { type: [string, 'null'] }
+                  itemDescription: { type: [string, 'null'] }
+                  itemMissing: { type: boolean }
+                  unit: { type: [string, 'null'] }
+                  quantityDone: { type: number }
+                  crews: { type: integer }
+                  norm: { type: [number, 'null'], description: "Crew output per day times crews." }
+                  variancePct: { type: [number, 'null'], description: "Done against the norm; negative is slower." }
+            summary:
+              type: array
+              items:
+                type: object
+                required: [rateItemId, code, quantity, crewDays, days, perCrewDay, variancePct]
+                properties:
+                  rateItemId: { type: string, format: uuid }
+                  code: { type: string }
+                  description: { type: string }
+                  unit: { type: string }
+                  outputPerDay: { type: [number, 'null'] }
+                  quantity: { type: number }
+                  crewDays: { type: integer }
+                  days: { type: integer }
+                  perCrewDay: { type: [number, 'null'] }
+                  variancePct: { type: [number, 'null'] }

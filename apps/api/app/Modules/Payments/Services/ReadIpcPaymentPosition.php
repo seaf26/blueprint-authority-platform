@@ -60,6 +60,7 @@ final readonly class ReadIpcPaymentPosition
                 (string) $position->qs_customer_account_id,
                 (string) $position->re_customer_account_id,
                 (string) $position->owner_customer_account_id,
+                (string) ($position->payable_owner_customer_account_id ?? ''),
             ]), true)
             && $this->access->allows(new ScopedAccessRequest(
                 $account->id,

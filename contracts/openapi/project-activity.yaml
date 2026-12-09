@@ -134,6 +134,46 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /api/v1/me/display-preferences:
+    get:
+      operationId: getMyDisplayPreferences
+      summary: Read the caller's own dashboard look.
+      description: >-
+        Owner decision 2026-12-08: each person's colour theme, corners, sidebar colour, font and layout are saved to
+        their account so they follow the person to any device. saved is false and record_version 0 until first saved.
+        Values are short slugs; the dashboard uses its default for any value it does not know.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The saved look.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DisplayPreferencesEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setMyDisplayPreferences
+      summary: Save some or all of the caller's own dashboard look.
+      description: >-
+        Only the caller's own look. The keys sent are merged into the saved set; last write wins (a look, not a
+        record, so open tabs never block each other). Unknown keys or values that are not short slugs are refused.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preferences]
+              properties:
+                preferences: { $ref: '#/components/schemas/DisplayPreferenceValues' }
+      responses:
+        '200':
+          description: The saved look.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DisplayPreferencesEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /api/v1/projects/{projectId}/profile:
     get:
       operationId: getProjectProfile
@@ -223,6 +263,45 @@ components:
             record_version: { type: integer, minimum: 0 }
             email_on_file: { type: boolean, description: Whether the account has an e-mail address to send to. }
             send_hour: { type: integer, minimum: 0, maximum: 23, description: Local hour in each project's time zone. }
+        meta: { type: object }
+    DisplayPreferenceValues:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        theme_mode: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        theme_preset: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        font: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        corner_style: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        sidebar_tone: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        content_layout: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        navbar_style: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        sidebar_variant: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        sidebar_collapsible: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+    DisplayPreferencesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [saved, record_version, preferences]
+          properties:
+            saved: { type: boolean }
+            record_version: { type: integer, minimum: 0 }
+            preferences:
+              type: object
+              additionalProperties: false
+              properties:
+                theme_mode: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                theme_preset: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                font: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                corner_style: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                sidebar_tone: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                content_layout: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                navbar_style: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                sidebar_variant: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+                sidebar_collapsible: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
         meta: { type: object }
     ProjectProfileEnvelope:
       type: object

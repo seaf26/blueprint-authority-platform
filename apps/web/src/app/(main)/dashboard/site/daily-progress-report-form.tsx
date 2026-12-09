@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { useEffect, useId, useState } from "react";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,9 @@ import { VoiceTextarea } from "@/components/voice-textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
+import { cleanSheet, type DailyReportSheet, dailyReportSheetCopy, emptySheet, isSheet, sheetHasContent } from "@/lib/site/daily-report-sheet";
+
+import { DailyReportSheetFields } from "./daily-report-sheet-fields";
 
 import { SiteEvidencePreview } from "./site-evidence-preview";
 import { type PendingVoiceNote, SiteVoiceNoteRecorder, saveSiteVoiceNotes, siteVoiceNoteCopy } from "./site-voice-notes";
@@ -36,7 +40,9 @@ function formatSubmittedAt(locale: DashboardLocale, timeZone: string) {
 export function DailyProgressReportForm({ locale, timeZone, initialReportDate }: { locale: DashboardLocale; timeZone: string; initialReportDate: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
+  const projectId = search.get("projectId") ?? "";
   const copy = dashboardMessages[locale].siteDailyProgressReport;
+  const sheetCopy = dailyReportSheetCopy[locale];
   const previewCopy = dashboardMessages[locale].siteInspection;
   const draftsHeadingId = useId();
   const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
@@ -66,6 +72,9 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [voiceNotes, setVoiceNotes] = useState<PendingVoiceNote[]>([]);
+  const [sheet, setSheet] = useState<DailyReportSheet>(emptySheet);
+  // Saved sheet version per report id: the issued report and each correction keep their own sheet.
+  const [sheetVersions, setSheetVersions] = useState<Record<string, number>>({});
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -139,6 +148,17 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         setMessage(copy.messages.draftUnavailable);
         return;
       }
+      const sheetResponse = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(draft.ref.recordId)}/sheet?${new URLSearchParams({ projectId: draft.projectId }).toString()}`,
+        { cache: "no-store" },
+      ).catch(() => null);
+      const sheetResult = sheetResponse?.ok ? await sheetResponse.json().catch(() => null) : null;
+      const savedSheet = sheetResult?.data?.sheet;
+      setSheet(isSheet(savedSheet) ? savedSheet : emptySheet());
+      setSheetVersions((current) => ({
+        ...current,
+        [draft.ref.recordId]: Number.isSafeInteger(sheetResult?.data?.sheetVersion) ? sheetResult.data.sheetVersion : 0,
+      }));
       setReportId(draft.ref.recordId);
       setReportDate(report.reportDate);
       setWeather(typeof content.weather === "string" ? content.weather : "");
@@ -158,6 +178,30 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
       setMessage(copy.messages.draftUnavailable);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Saves the paper-form details for a report id before that report is issued. Nothing to save → true. */
+  async function saveSheet(forReportId: string): Promise<boolean> {
+    const known = sheetVersions[forReportId] ?? 0;
+    if (known === 0 && !sheetHasContent(sheet)) return true;
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(forReportId)}/sheet`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ recordVersion: known, sheet: cleanSheet(sheet) }),
+      });
+      const result = await response.json().catch(() => null);
+      const version = result?.data?.recordVersion;
+      if (response.ok && Number.isSafeInteger(version)) {
+        setSheetVersions((current) => ({ ...current, [forReportId]: version }));
+        return true;
+      }
+      setMessage(result?.code === "DAILY_REPORT_ISSUED" ? sheetCopy.sheetLocked : sheetCopy.sheetSaveFailed);
+      return false;
+    } catch {
+      setMessage(sheetCopy.sheetSaveFailed);
+      return false;
     }
   }
 
@@ -209,6 +253,10 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
           return;
         }
         setVoiceNotes(savedNotes);
+      }
+      if (!(await saveSheet(nextReportId))) {
+        setBusy(false);
+        return;
       }
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/submit`, {
         method: "POST",
@@ -298,6 +346,10 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         }
         nextPhotos = [uploaded.fileVersionId];
         setCorrectionPhotoFileVersionIds(nextPhotos);
+      }
+      if (!(await saveSheet(nextReportId))) {
+        setBusy(false);
+        return;
       }
       const response = await fetch(
         `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${source.reportId}/revise`,
@@ -502,6 +554,15 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
             onChange={(event) => setDelays(event.target.value)}
           />
         </Label>
+        <DailyReportSheetFields
+          locale={locale}
+          sheet={sheet}
+          disabled={busy || Boolean(history.length) || Boolean(submitCommandId)}
+          onChange={(update) => {
+            setSheet(update);
+            navigation.markDirty("site-daily-report-draft");
+          }}
+        />
         <SiteVoiceNoteRecorder
           locale={locale}
           disabled={busy || Boolean(history.length) || Boolean(submitCommandId)}
@@ -542,7 +603,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         <div className="border-t px-6 py-4">
           <p className="font-medium">{copy.historyTitle}</p>
           {history.map((item) => (
-            <p className="text-muted-foreground text-sm" key={item.reportId}>
+            <p className="flex flex-wrap items-center gap-3 text-muted-foreground text-sm" key={item.reportId}>
               {interpolate(copy.historyItem, {
                 reportDate: item.reportDate,
                 businessVersion: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(
@@ -550,6 +611,14 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
                 ),
                 submittedAt: item.submittedAt,
               })}
+              {UUID.test(projectId) ? (
+                <Link
+                  className="text-foreground underline"
+                  href={`/dashboard/site/daily-reports/${encodeURIComponent(item.reportId)}/print?${new URLSearchParams({ contractId, projectId }).toString()}`}
+                >
+                  {sheetCopy.print}
+                </Link>
+              ) : null}
             </p>
           ))}
           <div

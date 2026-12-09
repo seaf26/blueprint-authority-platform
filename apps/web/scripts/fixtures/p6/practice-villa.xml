@@ -1,0 +1,986 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V19.12/API/BusinessObjects" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Calendar>
+    <Name>Egypt 6-day (Sat-Thu)</Name>
+    <ObjectId>501</ObjectId>
+    <HoursPerDay>8</HoursPerDay>
+    <Type>Global</Type>
+  </Calendar>
+  <Resource>
+    <Id>R1</Id>
+    <Name>Civil works crew</Name>
+    <ObjectId>700</ObjectId>
+    <ResourceType>Labor</ResourceType>
+  </Resource>
+  <Resource>
+    <Id>R2</Id>
+    <Name>Concrete crew</Name>
+    <ObjectId>701</ObjectId>
+    <ResourceType>Labor</ResourceType>
+  </Resource>
+  <Resource>
+    <Id>R3</Id>
+    <Name>Tower crane</Name>
+    <ObjectId>702</ObjectId>
+    <ResourceType>Labor</ResourceType>
+  </Resource>
+  <Resource>
+    <Id>R4</Id>
+    <Name>Finishing crew</Name>
+    <ObjectId>703</ObjectId>
+    <ResourceType>Labor</ResourceType>
+  </Resource>
+  <Resource>
+    <Id>R5</Id>
+    <Name>Plumbing subcontractor</Name>
+    <ObjectId>704</ObjectId>
+    <ResourceType>Labor</ResourceType>
+  </Resource>
+  <Resource>
+    <Id>R6</Id>
+    <Name>Electrical subcontractor</Name>
+    <ObjectId>705</ObjectId>
+    <ResourceType>Labor</ResourceType>
+  </Resource>
+  <ActivityCodeType>
+    <Name>Discipline</Name>
+    <ObjectId>41</ObjectId>
+    <Scope>Project</Scope>
+  </ActivityCodeType>
+  <ActivityCode>
+    <CodeTypeObjectId>41</CodeTypeObjectId>
+    <CodeValue>CIV</CodeValue>
+    <Description>Civil</Description>
+    <ObjectId>60</ObjectId>
+  </ActivityCode>
+  <ActivityCode>
+    <CodeTypeObjectId>41</CodeTypeObjectId>
+    <CodeValue>STR</CodeValue>
+    <Description>Structural</Description>
+    <ObjectId>61</ObjectId>
+  </ActivityCode>
+  <ActivityCode>
+    <CodeTypeObjectId>41</CodeTypeObjectId>
+    <CodeValue>ARC</CodeValue>
+    <Description>Architectural</Description>
+    <ObjectId>62</ObjectId>
+  </ActivityCode>
+  <ActivityCode>
+    <CodeTypeObjectId>41</CodeTypeObjectId>
+    <CodeValue>MEC</CodeValue>
+    <Description>Mechanical</Description>
+    <ObjectId>63</ObjectId>
+  </ActivityCode>
+  <ActivityCode>
+    <CodeTypeObjectId>41</CodeTypeObjectId>
+    <CodeValue>ELE</CodeValue>
+    <Description>Electrical</Description>
+    <ObjectId>64</ObjectId>
+  </ActivityCode>
+  <Project>
+    <Id>VILLA-NC-01</Id>
+    <Name>Practice villa - New Cairo</Name>
+    <ObjectId>4001</ObjectId>
+    <WBS>
+      <Code>W1</Code>
+      <Name>Preliminaries</Name>
+      <ObjectId>9000</ObjectId>
+      <ProjectObjectId>4001</ProjectObjectId>
+    </WBS>
+    <WBS>
+      <Code>W2</Code>
+      <Name>Substructure</Name>
+      <ObjectId>9001</ObjectId>
+      <ProjectObjectId>4001</ProjectObjectId>
+    </WBS>
+    <WBS>
+      <Code>W3</Code>
+      <Name>Superstructure</Name>
+      <ObjectId>9002</ObjectId>
+      <ProjectObjectId>4001</ProjectObjectId>
+    </WBS>
+    <WBS>
+      <Code>W4</Code>
+      <Name>MEP</Name>
+      <ObjectId>9003</ObjectId>
+      <ProjectObjectId>4001</ProjectObjectId>
+    </WBS>
+    <WBS>
+      <Code>W5</Code>
+      <Name>Finishes</Name>
+      <ObjectId>9004</ObjectId>
+      <ProjectObjectId>4001</ProjectObjectId>
+    </WBS>
+    <WBS>
+      <Code>W6</Code>
+      <Name>Handover</Name>
+      <ObjectId>9005</ObjectId>
+      <ProjectObjectId>4001</ProjectObjectId>
+    </WBS>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1000</Id>
+      <Name>تسليم الموقع (Site handover)</Name>
+      <ObjectId>20000</ObjectId>
+      <PlannedDuration>0</PlannedDuration>
+      <PlannedStartDate>2027-01-02T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-02T08:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Start Milestone</Type>
+      <WBSObjectId>9000</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1010</Id>
+      <Name>Site mobilisation and hoarding</Name>
+      <ObjectId>20001</ObjectId>
+      <PlannedDuration>40</PlannedDuration>
+      <PlannedStartDate>2027-01-02T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-06T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9000</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1020</Id>
+      <Name>Setting out and survey</Name>
+      <ObjectId>20002</ObjectId>
+      <PlannedDuration>16</PlannedDuration>
+      <PlannedStartDate>2027-01-07T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-09T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9000</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1030</Id>
+      <Name>Excavation to foundation level</Name>
+      <ObjectId>20003</ObjectId>
+      <PlannedDuration>48</PlannedDuration>
+      <PlannedStartDate>2027-01-10T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-16T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9001</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1040</Id>
+      <Name>Plain concrete blinding</Name>
+      <ObjectId>20004</ObjectId>
+      <PlannedDuration>16</PlannedDuration>
+      <PlannedStartDate>2027-01-17T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-18T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9001</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1050</Id>
+      <Name>Isolated footings and tie beams</Name>
+      <ObjectId>20005</ObjectId>
+      <PlannedDuration>80</PlannedDuration>
+      <PlannedStartDate>2027-01-19T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-30T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9001</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1060</Id>
+      <Name>Bitumen waterproofing to foundations</Name>
+      <ObjectId>20006</ObjectId>
+      <PlannedDuration>24</PlannedDuration>
+      <PlannedStartDate>2027-01-31T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-02-02T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9001</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1070</Id>
+      <Name>Backfilling and compaction</Name>
+      <ObjectId>20007</ObjectId>
+      <PlannedDuration>32</PlannedDuration>
+      <PlannedStartDate>2027-02-03T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-02-07T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9001</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1080</Id>
+      <Name>Ground floor columns</Name>
+      <ObjectId>20008</ObjectId>
+      <PlannedDuration>48</PlannedDuration>
+      <PlannedStartDate>2027-02-08T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-02-14T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1090</Id>
+      <Name>Ground floor slab</Name>
+      <ObjectId>20009</ObjectId>
+      <PlannedDuration>64</PlannedDuration>
+      <PlannedStartDate>2027-02-15T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-02-23T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1100</Id>
+      <Name>First floor columns</Name>
+      <ObjectId>20010</ObjectId>
+      <PlannedDuration>48</PlannedDuration>
+      <PlannedStartDate>2027-03-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-03-10T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1110</Id>
+      <Name>First floor slab</Name>
+      <ObjectId>20011</ObjectId>
+      <PlannedDuration>64</PlannedDuration>
+      <PlannedStartDate>2027-03-11T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-03-20T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1120</Id>
+      <Name>Roof parapet and stair core</Name>
+      <ObjectId>20012</ObjectId>
+      <PlannedDuration>40</PlannedDuration>
+      <PlannedStartDate>2027-03-29T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-04-03T17:00:00</PlannedFinishDate>
+      <TotalFloat>304</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1125</Id>
+      <Name>Structure complete</Name>
+      <ObjectId>20013</ObjectId>
+      <PlannedDuration>0</PlannedDuration>
+      <PlannedStartDate>2027-04-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-04-04T08:00:00</PlannedFinishDate>
+      <TotalFloat>304</TotalFloat>
+      <Type>Finish Milestone</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>61</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1130</Id>
+      <Name>Blockwork ground floor</Name>
+      <ObjectId>20014</ObjectId>
+      <PlannedDuration>80</PlannedDuration>
+      <PlannedStartDate>2027-03-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-03-15T17:00:00</PlannedFinishDate>
+      <TotalFloat>216</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1140</Id>
+      <Name>Blockwork first floor</Name>
+      <ObjectId>20015</ObjectId>
+      <PlannedDuration>80</PlannedDuration>
+      <PlannedStartDate>2027-03-29T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-04-08T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9002</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1150</Id>
+      <Name>Plumbing first fix</Name>
+      <ObjectId>20016</ObjectId>
+      <PlannedDuration>64</PlannedDuration>
+      <PlannedStartDate>2027-03-08T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-03-16T17:00:00</PlannedFinishDate>
+      <TotalFloat>216</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9003</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>63</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1160</Id>
+      <Name>Electrical conduits first fix</Name>
+      <ObjectId>20017</ObjectId>
+      <PlannedDuration>64</PlannedDuration>
+      <PlannedStartDate>2027-03-08T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-03-16T17:00:00</PlannedFinishDate>
+      <TotalFloat>216</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9003</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>64</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1170</Id>
+      <Name>Air conditioning ducting</Name>
+      <ObjectId>20018</ObjectId>
+      <PlannedDuration>56</PlannedDuration>
+      <PlannedStartDate>2027-04-10T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-04-17T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9003</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>63</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1180</Id>
+      <Name>Internal plaster</Name>
+      <ObjectId>20019</ObjectId>
+      <PlannedDuration>112</PlannedDuration>
+      <PlannedStartDate>2027-04-18T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-05-03T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9004</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1190</Id>
+      <Name>Roof waterproofing and insulation</Name>
+      <ObjectId>20020</ObjectId>
+      <PlannedDuration>40</PlannedDuration>
+      <PlannedStartDate>2027-04-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-04-08T17:00:00</PlannedFinishDate>
+      <TotalFloat>304</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9004</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>60</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1200</Id>
+      <Name>Floor tiling</Name>
+      <ObjectId>20021</ObjectId>
+      <PlannedDuration>96</PlannedDuration>
+      <PlannedStartDate>2027-05-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-05-17T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9004</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1210</Id>
+      <Name>External cladding (stone)</Name>
+      <ObjectId>20022</ObjectId>
+      <PlannedDuration>120</PlannedDuration>
+      <PlannedStartDate>2027-04-10T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-04-26T17:00:00</PlannedFinishDate>
+      <TotalFloat>296</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9004</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1220</Id>
+      <Name>Doors and windows installation</Name>
+      <ObjectId>20023</ObjectId>
+      <PlannedDuration>48</PlannedDuration>
+      <PlannedStartDate>2027-05-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-05-10T17:00:00</PlannedFinishDate>
+      <TotalFloat>88</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9004</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1230</Id>
+      <Name>Plumbing second fix and sanitary ware</Name>
+      <ObjectId>20024</ObjectId>
+      <PlannedDuration>40</PlannedDuration>
+      <PlannedStartDate>2027-05-18T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-05-23T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9003</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>63</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1240</Id>
+      <Name>Electrical second fix and fittings</Name>
+      <ObjectId>20025</ObjectId>
+      <PlannedDuration>40</PlannedDuration>
+      <PlannedStartDate>2027-05-18T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-05-23T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9003</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>64</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1250</Id>
+      <Name>Painting</Name>
+      <ObjectId>20026</ObjectId>
+      <PlannedDuration>80</PlannedDuration>
+      <PlannedStartDate>2027-05-24T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-06-03T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9004</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1260</Id>
+      <Name>Testing and commissioning</Name>
+      <ObjectId>20027</ObjectId>
+      <PlannedDuration>32</PlannedDuration>
+      <PlannedStartDate>2027-06-05T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-06-08T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9003</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>64</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1270</Id>
+      <Name>Snagging and cleaning</Name>
+      <ObjectId>20028</ObjectId>
+      <PlannedDuration>32</PlannedDuration>
+      <PlannedStartDate>2027-06-09T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-06-13T17:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>9005</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>501</CalendarObjectId>
+      <Id>A1280</Id>
+      <Name>Practical completion</Name>
+      <ObjectId>20029</ObjectId>
+      <PlannedDuration>0</PlannedDuration>
+      <PlannedStartDate>2027-06-14T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-06-14T08:00:00</PlannedFinishDate>
+      <TotalFloat>0</TotalFloat>
+      <Type>Finish Milestone</Type>
+      <WBSObjectId>9005</WBSObjectId>
+      <Code>
+        <TypeObjectId>41</TypeObjectId>
+        <ValueObjectId>62</ValueObjectId>
+      </Code>
+    </Activity>
+    <ResourceAssignment>
+      <ActivityObjectId>20001</ActivityObjectId>
+      <ObjectId>50000</ObjectId>
+      <ResourceObjectId>700</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20002</ActivityObjectId>
+      <ObjectId>50001</ObjectId>
+      <ResourceObjectId>700</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20003</ActivityObjectId>
+      <ObjectId>50002</ObjectId>
+      <ResourceObjectId>700</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20004</ActivityObjectId>
+      <ObjectId>50003</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20005</ActivityObjectId>
+      <ObjectId>50004</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20005</ActivityObjectId>
+      <ObjectId>50005</ObjectId>
+      <ResourceObjectId>702</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20006</ActivityObjectId>
+      <ObjectId>50006</ObjectId>
+      <ResourceObjectId>700</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20007</ActivityObjectId>
+      <ObjectId>50007</ObjectId>
+      <ResourceObjectId>700</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20008</ActivityObjectId>
+      <ObjectId>50008</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20009</ActivityObjectId>
+      <ObjectId>50009</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20010</ActivityObjectId>
+      <ObjectId>50010</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20011</ActivityObjectId>
+      <ObjectId>50011</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20012</ActivityObjectId>
+      <ObjectId>50012</ObjectId>
+      <ResourceObjectId>701</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20014</ActivityObjectId>
+      <ObjectId>50013</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20015</ActivityObjectId>
+      <ObjectId>50014</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20016</ActivityObjectId>
+      <ObjectId>50015</ObjectId>
+      <ResourceObjectId>704</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20017</ActivityObjectId>
+      <ObjectId>50016</ObjectId>
+      <ResourceObjectId>705</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20018</ActivityObjectId>
+      <ObjectId>50017</ObjectId>
+      <ResourceObjectId>704</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20019</ActivityObjectId>
+      <ObjectId>50018</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20020</ActivityObjectId>
+      <ObjectId>50019</ObjectId>
+      <ResourceObjectId>700</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20021</ActivityObjectId>
+      <ObjectId>50020</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20022</ActivityObjectId>
+      <ObjectId>50021</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20023</ActivityObjectId>
+      <ObjectId>50022</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20024</ActivityObjectId>
+      <ObjectId>50023</ObjectId>
+      <ResourceObjectId>704</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20025</ActivityObjectId>
+      <ObjectId>50024</ObjectId>
+      <ResourceObjectId>705</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20026</ActivityObjectId>
+      <ObjectId>50025</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20027</ActivityObjectId>
+      <ObjectId>50026</ObjectId>
+      <ResourceObjectId>705</ResourceObjectId>
+    </ResourceAssignment>
+    <ResourceAssignment>
+      <ActivityObjectId>20028</ActivityObjectId>
+      <ObjectId>50027</ObjectId>
+      <ResourceObjectId>703</ResourceObjectId>
+    </ResourceAssignment>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30000</ObjectId>
+      <PredecessorActivityObjectId>20000</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20001</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30001</ObjectId>
+      <PredecessorActivityObjectId>20001</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20002</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30002</ObjectId>
+      <PredecessorActivityObjectId>20002</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20003</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30003</ObjectId>
+      <PredecessorActivityObjectId>20003</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20004</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30004</ObjectId>
+      <PredecessorActivityObjectId>20004</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20005</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30005</ObjectId>
+      <PredecessorActivityObjectId>20005</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20006</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30006</ObjectId>
+      <PredecessorActivityObjectId>20006</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20007</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30007</ObjectId>
+      <PredecessorActivityObjectId>20007</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20008</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30008</ObjectId>
+      <PredecessorActivityObjectId>20008</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20009</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>56</Lag>
+      <ObjectId>30009</ObjectId>
+      <PredecessorActivityObjectId>20009</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20010</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30010</ObjectId>
+      <PredecessorActivityObjectId>20010</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20011</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>56</Lag>
+      <ObjectId>30011</ObjectId>
+      <PredecessorActivityObjectId>20011</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20012</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30012</ObjectId>
+      <PredecessorActivityObjectId>20012</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20013</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>56</Lag>
+      <ObjectId>30013</ObjectId>
+      <PredecessorActivityObjectId>20009</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20014</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>56</Lag>
+      <ObjectId>30014</ObjectId>
+      <PredecessorActivityObjectId>20011</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20015</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>24</Lag>
+      <ObjectId>30015</ObjectId>
+      <PredecessorActivityObjectId>20014</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20016</SuccessorActivityObjectId>
+      <Type>Start to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>24</Lag>
+      <ObjectId>30016</ObjectId>
+      <PredecessorActivityObjectId>20014</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20017</SuccessorActivityObjectId>
+      <Type>Start to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30017</ObjectId>
+      <PredecessorActivityObjectId>20015</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20018</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30018</ObjectId>
+      <PredecessorActivityObjectId>20016</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20019</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30019</ObjectId>
+      <PredecessorActivityObjectId>20017</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20019</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30020</ObjectId>
+      <PredecessorActivityObjectId>20018</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20019</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30021</ObjectId>
+      <PredecessorActivityObjectId>20013</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20020</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30022</ObjectId>
+      <PredecessorActivityObjectId>20019</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20021</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30023</ObjectId>
+      <PredecessorActivityObjectId>20015</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20022</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30024</ObjectId>
+      <PredecessorActivityObjectId>20019</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20023</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30025</ObjectId>
+      <PredecessorActivityObjectId>20021</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20024</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30026</ObjectId>
+      <PredecessorActivityObjectId>20021</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20025</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30027</ObjectId>
+      <PredecessorActivityObjectId>20023</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20026</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30028</ObjectId>
+      <PredecessorActivityObjectId>20024</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20026</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30029</ObjectId>
+      <PredecessorActivityObjectId>20025</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20026</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30030</ObjectId>
+      <PredecessorActivityObjectId>20020</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20026</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30031</ObjectId>
+      <PredecessorActivityObjectId>20022</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20028</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30032</ObjectId>
+      <PredecessorActivityObjectId>20026</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20027</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30033</ObjectId>
+      <PredecessorActivityObjectId>20027</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20028</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>30034</ObjectId>
+      <PredecessorActivityObjectId>20028</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>20029</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+  </Project>
+</APIBusinessObjects>

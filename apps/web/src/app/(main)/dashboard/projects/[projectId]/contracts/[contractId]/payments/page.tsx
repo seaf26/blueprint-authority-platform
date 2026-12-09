@@ -25,6 +25,9 @@ import {
   variationOrderHistory,
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { changeNumber, voPrefill } from "@/lib/site/change-log";
+import { chosenOf } from "@/lib/site/forms/site-forms";
+import { siteFormRead } from "@/server/site-forms";
 
 import { ContractorIpcClaims } from "./contractor-ipc-claims";
 import { ContractorIpcClaimHistory } from "./contractor-ipc-claim-history";
@@ -41,7 +44,7 @@ import { PaymentWorkspaceTabs } from "./payment-workspace-tabs";
 import { ContractorIpcQuantityDisputes } from "./contractor-ipc-quantity-disputes";
 import { ReIpcQuantityDisputes } from "./re-ipc-quantity-disputes";
 import { CompletionDefectsHistory } from "./completion-defects-history";
-import { VariationOrders } from "./variation-orders";
+import { type VariationPrefill, VariationOrders } from "./variation-orders";
 import { type MoneyPreview, paymentFigures } from "./payment-figures.mjs";
 import { PaymentsOverview } from "./payments-overview";
 import { ProjectNotificationsPanel } from "../../../project-notifications-panel";
@@ -53,11 +56,29 @@ export async function generateMetadata({ params }: { params: Promise<{ projectId
   return { title: copy.metadataTitle, description: copy.metadataDescription };
 }
 
-type Props = { params: Promise<{ projectId: string; contractId: string }> };
+type Props = {
+  params: Promise<{ projectId: string; contractId: string }>;
+  searchParams: Promise<{ fromChange?: string | string[] }>;
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function Page({ params }: Props) {
+/** A change request answered "proceed" fills in a new variation order proposal (spec 344); anything else fills nothing. */
+async function changePrefill(
+  handle: string,
+  contractId: string,
+  formId: string | null,
+  history: Awaited<ReturnType<typeof variationOrderHistory>>,
+): Promise<VariationPrefill | null> {
+  if (!formId || !UUID.test(formId) || history.status !== "ready") return null;
+  const form = await siteFormRead(handle, contractId, formId);
+  if (!form || form.formType !== "scope-change-request" || form.contractId !== contractId) return null;
+  if (chosenOf((form.reply as Record<string, unknown> | null)?.decision)[0] !== "proceed") return null;
+  return { from: changeNumber(form.formNumber), draft: voPrefill(form, history.workItems) };
+}
+
+export default async function Page({ params, searchParams }: Props) {
   const { projectId, contractId } = await params;
+  const { fromChange } = await searchParams;
   const cookieStore = await cookies();
   let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   let copy = dashboardMessages[locale].workspace.payments;
@@ -78,6 +99,7 @@ export default async function Page({ params }: Props) {
     contractCompletionWorkspace(handle, contractId),
   ]);
   if (variationHistory.status === "unauthenticated") redirect("/auth/v2/login");
+  const prefill = await changePrefill(handle, contractId, typeof fromChange === "string" ? fromChange : null, variationHistory);
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (completionHistory.status === "unauthenticated") redirect("/auth/v2/login");
   const overview = await ownerPaymentsOverview(handle, contractId, timeZone);
@@ -148,7 +170,7 @@ export default async function Page({ params }: Props) {
             <EmptyState className="hidden only:flex" title={copy.tabs.historyEmpty} />
           </div>
         }
-        variations={<VariationOrders contractId={contractId} contractBusinessVersion={contract.businessVersion} locale={locale} initial={variationHistory} />}
+        variations={<VariationOrders contractId={contractId} contractBusinessVersion={contract.businessVersion} locale={locale} initial={variationHistory} prefill={prefill} />}
         completion={
           <>
             <CompletionDefectsHistory

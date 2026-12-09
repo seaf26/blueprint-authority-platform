@@ -1,0 +1,1463 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company letterhead and printed site forms contract
+  version: 0.1.0-site-forms
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Owner request 2026-12-08: site forms (the daily report first) print in the layout engineers already use on paper,
+    and the logos on them are not fixed. Each Owner, Consultant and Contractor company keeps its own letterhead (names,
+    contact lines, logo) in its company profile; a printed form shows the letterheads of that contract's parties.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/profile:
+    get:
+      operationId: getCompanyProfile
+      summary: Read the caller's own company letterhead.
+      description: >-
+        Any active account reads its own company's letterhead. can_edit is true for company administrators.
+        record_version is 0 until the first save. logo is a data URL (PNG, JPEG or WebP) or null.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The letterhead.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyProfileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setCompanyProfile
+      summary: Change some of the caller's own company letterhead lines.
+      description: >-
+        Company administrators only. The fields sent replace the saved ones; null or blank clears a line.
+        record_version must match the saved version (409 otherwise).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [record_version, profile]
+              properties:
+                record_version: { type: integer, minimum: 0 }
+                profile:
+                  type: object
+                  additionalProperties: false
+                  minProperties: 1
+                  properties:
+                    name_en: { type: [string, 'null'], maxLength: 160 }
+                    name_ar: { type: [string, 'null'], maxLength: 160 }
+                    address: { type: [string, 'null'], maxLength: 300 }
+                    phone: { type: [string, 'null'], maxLength: 80 }
+                    email: { type: [string, 'null'], maxLength: 160 }
+                    website: { type: [string, 'null'], maxLength: 160 }
+      responses:
+        '200':
+          description: The saved letterhead.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyProfileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/company/profile/logo:
+    post:
+      operationId: uploadCompanyLogo
+      summary: Replace the caller's own company logo.
+      description: >-
+        Company administrators only. One PNG, JPEG or WebP image of 512 KB or less, 16 to 4000 pixels on each side.
+        The type is read from the file itself; SVG is refused because it can carry script.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [logo, record_version]
+              properties:
+                logo: { type: string, format: binary }
+                record_version: { type: string, pattern: '^\d{1,9}$' }
+      responses:
+        '200':
+          description: The saved letterhead.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyProfileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/company/profile/logo/commands:remove:
+    post:
+      operationId: removeCompanyLogo
+      summary: Remove the caller's own company logo.
+      description: Company administrators only. Printed forms then show the company name in its place.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [record_version]
+              properties:
+                record_version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: The saved letterhead.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyProfileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/letterhead:
+    get:
+      operationId: getContractLetterhead
+      summary: Read the letterheads of a contract's Owner, appointed Consultants and Contractor, for printing a form.
+      description: >-
+        Only people whose company is one of those parties may read it; everyone else gets the same 404 as for an
+        unknown contract. Consultants are the companies with a current execution appointment on the contract.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The letterheads.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ContractLetterheadEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet:
+    get:
+      operationId: getDailyReportSheet
+      summary: Read a daily report with its paper-form details and running number, for the form or for printing.
+      description: >-
+        Same readers as the daily report itself (its draft author; Owner, appointed Consultant and Contractor readers once
+        issued). sheet is null when none was saved. reportNumber counts issued reports on the contract by report date; a
+        correction keeps its original's number; null for drafts. Only the projectId query parameter is accepted.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: projectId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The report, sheet and number.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportSheetReadEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setDailyReportSheet
+      summary: Save the paper-form details of a daily report the caller is writing.
+      description: >-
+        The report's author (current contract-scoped Contractor Site Engineer) saves the whole sheet, before the report
+        is first saved or while it is a draft. Issuing the report locks the sheet (409 DAILY_REPORT_ISSUED); a correction
+        gets its own sheet. recordVersion is 0 for a new sheet. Blank table rows are dropped.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, sheet]
+              properties:
+                recordVersion: { type: integer, minimum: 0 }
+                sheet: { $ref: '#/components/schemas/DailyReportSheet' }
+      responses:
+        '200':
+          description: The saved sheet.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [reportId, recordVersion, sheet]
+                    properties:
+                      reportId: { type: string, format: uuid }
+                      recordVersion: { type: integer, minimum: 1 }
+                      sheet: { $ref: '#/components/schemas/DailyReportSheet' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/site/form-definitions:
+    get:
+      operationId: listSiteFormDefinitions
+      summary: The paper site forms the system offers, with their fields and labels in English and Arabic.
+      description: >-
+        Each definition says which party opens the form (contractor or consultant), which party answers it (or none),
+        whether the opener closes it, the fields of each part (content, reply, close) and the printed signature and
+        distribution lines. The web app draws the fill-in screen and the printed A4 sheet from it.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: All form definitions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [forms]
+                    properties:
+                      forms: { type: array, items: { $ref: '#/components/schemas/SiteFormDefinition' } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+  /api/v1/contracts/{contractId}/site/forms:
+    get:
+      operationId: listSiteForms
+      summary: Site forms on a contract that the caller may see, newest first.
+      description: >-
+        Owner, awarded contractor and appointed consultant staff who may read the contract see every submitted form;
+        drafts only appear for the person who started them. waitingOnMe is true when the caller's side has the next step.
+        canOpen says which side the caller may open new forms for. Only the optional type query parameter is accepted.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: type, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The forms.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createSiteForm
+      summary: Start a new draft form of a type.
+      description: >-
+        Contractor-opened types need the awarded company's Contractor Site Engineer or Site Manager role on the contract;
+        consultant-opened types need an appointed execution consultant's Site Engineer or Resident Engineer role.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [formType]
+              properties:
+                formType: { type: string }
+      responses:
+        '201':
+          description: The new draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/forms/{formId}:
+    get:
+      operationId: getSiteForm
+      summary: Read one form, with who did each step and what the caller may do next.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The form.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveSiteFormDraft
+      summary: Save the first part of a draft form.
+      description: >-
+        Only the person who started the draft, while it is a draft. Unknown fields or values are refused; blank table
+        rows and checklist lines are dropped.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, content]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+                content: { $ref: '#/components/schemas/SiteFormValues' }
+      responses:
+        '200':
+          description: The saved draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/forms/{formId}/commands:submit:
+    post:
+      operationId: submitSiteForm
+      summary: Submit a draft form; it gets its running number on the contract for its type.
+      description: >-
+        The draft author submits once the required fields are filled (422 FORM_INCOMPLETE lists the missing ones). The first part is then locked.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The form after this step.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/forms/{formId}/commands:reply:
+    post:
+      operationId: replySiteForm
+      summary: Answer a submitted form for the other side.
+      description: >-
+        A person of the answering side (consultant or contractor, by form type) fills the reply part; required reply fields must be filled.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, reply]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+                reply: { $ref: '#/components/schemas/SiteFormValues' }
+      responses:
+        '200':
+          description: The form after this step.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/forms/{formId}/commands:close:
+    post:
+      operationId: closeSiteForm
+      summary: Close an answered form, for types the opening side closes.
+      description: >-
+        A person of the opening side records the closing part.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, close]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+                close: { $ref: '#/components/schemas/SiteFormValues' }
+      responses:
+        '200':
+          description: The form after this step.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteFormEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/registers/inspection-requests:
+    get:
+      operationId: listSiteInspectionRegister
+      summary: Every submitted inspection request on the contract with its consultant result, oldest first.
+      description: >-
+        Read-only register behind the printed inspection request log. Readers are the same as for site forms (owner,
+        awarded contractor and appointed consultant staff who may read the contract). No query parameters.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The register.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/registers/shop-drawings:
+    get:
+      operationId: listSiteShopDrawingRegister
+      summary: Every contractor shop drawing submitted on the contract with its review, oldest first.
+      description: >-
+        Read-only register behind the printed drawing submittal. submittalNumber is the running order of submission on
+        the contract. Readers are the same as for site forms. No query parameters.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The register.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/registers/rfis:
+    get:
+      operationId: listSiteRfiRegister
+      summary: Every RFI on the contract with its answer, oldest first.
+      description: >-
+        Read-only register behind the printed RFI. rfiNumber is the running order of submission on the contract.
+        Readers are the same as for site forms. No query parameters.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The register.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/registers/meeting-minutes:
+    get:
+      operationId: listSiteMeetingMinutesRegister
+      summary: Every issued meeting minutes on the contract with names, oldest first.
+      description: >-
+        Read-only register behind the printed meeting minutes (spec 340). Attendees, action owners and the issuer are
+        given by name; the issuer's own signature image is included when saved. Readers are the same as for site forms.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The register.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/work-items:
+    get:
+      operationId: listSiteFormWorkItems
+      summary: The contract's bill of quantities lines for the BOQ item picker on site forms.
+      description: >-
+        Lines of the contract's current version, ordered by code (spec 340). A form's workItem value is {id, code} and
+        must name one of the contract's lines; the stored code is always the line's own. Readers are the same as for
+        site forms.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, code, description, unit, discipline, quantity]
+                          properties:
+                            id: { type: string, format: uuid }
+                            code: { type: string }
+                            description: { type: string }
+                            unit: { type: [string, 'null'] }
+                            discipline: { type: string }
+                            quantity: { type: string, description: 'Contracted quantity as a decimal string.' }
+                  meta: { type: object }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/itp:
+    get:
+      operationId: getSiteItpOverview
+      summary: The contract's issued Inspection and Test Plan, the consultant's draft, and earlier versions.
+      description: >-
+        Spec 341. Readers are the same as for site forms (owner, awarded contractor, appointed consultant). The draft
+        is returned only to the consultant's site or resident engineer, who may edit and issue it (canEdit).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The plan overview.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteItpOverviewEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createSiteItpDraft
+      summary: Start a draft plan, copying the lines of the issued version when there is one.
+      description: Consultant site or resident engineer only; at most one draft per contract (409 when one exists).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, maxProperties: 0 }
+      responses:
+        '201':
+          description: The new draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteItpPlanEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/itp/compliance:
+    get:
+      operationId: getSiteItpCompliance
+      summary: What the issued plan asks for so far against what was recorded, line by line.
+      description: >-
+        Information only; nothing is blocked. Inspection lines count inspection requests on the scope (accepted =
+        done; submitted, claimed or sent back = pending). Form lines count that site form (answered or closed = done).
+        Pours are submitted casting reports. A missing check is overdue only when the line sets dueWithinDays.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The compliance view.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteItpComplianceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/quality-report:
+    get:
+      operationId: getSiteQualityMonthlyReport
+      summary: Monthly quality report of the contract (spec 342), counted in project time over one calendar month.
+      description: >-
+        Information only. Inspection requests, material and test forms and NCR openings are counted by their date in
+        the month; NCRs still open at the month end are listed with their age; concrete is casting reports cast in the
+        month (trucks not marked rejected). Cube strengths are worked out again from load and size; only a 28-day
+        average below the strength read from the class text is marked. The ITP figures are as of today. Readers are
+        everyone who reads the contract's site forms.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: The report.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteQualityMonthlyReportEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/concrete:
+    get:
+      operationId: getSiteConcreteQuantities
+      summary: Poured concrete against the contract quantity, per BOQ line, and each pour against its permit (spec 343).
+      description: >-
+        Information only. Lines are the current BOQ lines in m³ that mention concrete, plus any line a pour permit or
+        casting report names. Poured counts casting-report trucks not marked rejected; permitted counts pour permits
+        answered "pouring permitted". A pour is marked overPermit or noPermit against the permitted permits for the
+        same BOQ line on its cast date. overContract is marked only once a tolerance is set.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The concrete view.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteConcreteEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/concrete/tolerance:
+    put:
+      operationId: setSiteConcreteTolerance
+      summary: Set or clear how far poured may go over the contract quantity before a line is marked (consultant site or resident engineer).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, tolerancePercent]
+              properties:
+                recordVersion: { type: integer, minimum: 0, description: '0 when no setting has been saved yet.' }
+                tolerancePercent: { type: [number, 'null'], minimum: 0, maximum: 100 }
+      responses:
+        '200':
+          description: The concrete view with the new setting.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteConcreteEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/risks:
+    get:
+      operationId: listContractRisks
+      summary: Risk register of the contract (spec 344), with each risk's history and the people who may own a risk.
+      description: >-
+        Every party who reads the contract's site forms sees the whole register (owner answer 9 Dec). Information only;
+        nothing else in the system reads it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The register.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ContractRiskRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: raiseContractRisk
+      summary: Raise a risk (anyone who reads the contract). It cannot be raised closed.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContractRiskInput' } } }
+      responses:
+        '201':
+          description: The register with the new risk.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ContractRiskRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/risks/{riskId}:
+    put:
+      operationId: changeContractRisk
+      summary: Change a risk (who raised it, its owner, the owner's project manager or CEO, or the resident engineer); only the last ones close or reopen it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: riskId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContractRiskInput' }
+                - type: object
+                  required: [recordVersion]
+                  properties:
+                    recordVersion: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The register after the change.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ContractRiskRegisterEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/itp/{planId}:
+    get:
+      operationId: getSiteItpPlan
+      summary: One version of the plan (issued and superseded versions to readers; the draft to the consultant).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The plan.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteItpPlanEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveSiteItpDraft
+      summary: Save the title and lines of the draft plan.
+      description: >-
+        Consultant site or resident engineer only, while it is a draft (409 PLAN_ISSUED otherwise). A "line" scope must
+        name a BOQ line of the contract's current version; its code is stored with it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, title, lines]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+                title: { type: string, minLength: 1, maxLength: 200 }
+                lines: { type: array, maxItems: 300, items: { $ref: '#/components/schemas/SiteItpLineInput' } }
+      responses:
+        '200':
+          description: The saved draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteItpPlanEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/itp/{planId}/commands:issue:
+    post:
+      operationId: issueSiteItp
+      summary: Issue the draft plan; the previous issued version becomes superseded and is kept.
+      description: Consultant site or resident engineer only. A plan with no lines cannot be issued (422 PLAN_EMPTY).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The issued plan.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteItpPlanEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/me/signature:
+    get:
+      operationId: getOwnSignature
+      summary: Read the caller's own signature image for printed forms.
+      description: >-
+        Owner request 2026-12-09. Each person keeps one transparent PNG signature, drawn or uploaded (the browser removes
+        a photo's background and the person reviews it first). It prints on the line of each form step that person did.
+        record_version is 0 until the first save. image is a PNG data URL or null.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The signature.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccountSignatureEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setOwnSignature
+      summary: Save the caller's own signature image.
+      description: >-
+        image must be a PNG data URL with a transparent background (RGBA, grey+alpha or palette with tRNS, and a
+        see-through border, so a photo with its paper left on is refused), 256 KB or
+        less, 40-2000 px wide and 16-1000 px high. record_version must match the saved version (409 otherwise).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [image, record_version]
+              properties:
+                image: { type: string, pattern: '^data:image/png;base64,' }
+                record_version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: The saved signature.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccountSignatureEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/me/signature/commands:remove:
+    post:
+      operationId: removeOwnSignature
+      summary: Remove the caller's own signature image.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [record_version]
+              properties:
+                record_version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: The signature, now empty.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccountSignatureEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    SiteFormValues:
+      type: object
+      description: Values keyed by the field keys of the matching form definition part.
+      additionalProperties: true
+    SiteFormDefinition:
+      type: object
+      required: [type, code, paperNumber, title, opener, responder, closes, sections, signatures, distribution]
+      properties:
+        type: { type: string }
+        code: { type: string }
+        paperNumber: { type: integer }
+        title: { type: object, required: [en, ar], properties: { en: { type: string }, ar: { type: string } } }
+        opener: { type: string, enum: [contractor, consultant] }
+        responder: { type: [string, 'null'], enum: [contractor, consultant, null] }
+        closes: { type: boolean }
+        sections:
+          type: object
+          required: [content, reply, close]
+          properties:
+            content: { type: array, items: { type: object } }
+            reply: { type: array, items: { type: object } }
+            close: { type: array, items: { type: object } }
+        signatures: { type: array, items: { type: object } }
+        distribution: { type: array, items: { type: string } }
+    SiteFormPerson:
+      type: object
+      required: [name, company]
+      properties:
+        name: { type: string }
+        company: { type: string }
+        signature:
+          type: [string, 'null']
+          description: The person's own transparent PNG signature as a data URL (form read only; null while a draft).
+    SiteForm:
+      type: object
+      required: [id, projectId, contractId, formType, formNumber, state, recordVersion, content, reply, close, createdBy, repliedBy, closedBy, createdAt, submittedAt, repliedAt, closedAt, can]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        formType: { type: string }
+        formNumber: { type: [integer, 'null'] }
+        state: { type: string, enum: [draft, submitted, answered, closed] }
+        recordVersion: { type: integer, minimum: 1 }
+        content: { $ref: '#/components/schemas/SiteFormValues' }
+        reply: { oneOf: [ { $ref: '#/components/schemas/SiteFormValues' }, { type: 'null' } ] }
+        close: { oneOf: [ { $ref: '#/components/schemas/SiteFormValues' }, { type: 'null' } ] }
+        createdBy: { $ref: '#/components/schemas/SiteFormPerson' }
+        repliedBy: { oneOf: [ { $ref: '#/components/schemas/SiteFormPerson' }, { type: 'null' } ] }
+        closedBy: { oneOf: [ { $ref: '#/components/schemas/SiteFormPerson' }, { type: 'null' } ] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        repliedAt: { type: [string, 'null'], format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        can:
+          type: object
+          required: [edit, reply, close]
+          properties:
+            edit: { type: boolean }
+            reply: { type: boolean }
+            close: { type: boolean }
+    SiteFormEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SiteForm' }
+    AccountSignatureEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [image, width, height, record_version, updated_at]
+          properties:
+            image: { type: [string, 'null'] }
+            width: { type: [integer, 'null'] }
+            height: { type: [integer, 'null'] }
+            record_version: { type: integer, minimum: 0 }
+            updated_at: { type: [string, 'null'] }
+    SiteRegisterEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+    SiteFormListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [forms, canOpen]
+          properties:
+            forms:
+              type: array
+              items:
+                type: object
+                required: [id, formType, formNumber, state, summary, createdBy, createdAt, submittedAt, repliedAt, closedAt, waitingOn, waitingOnMe]
+                properties:
+                  id: { type: string, format: uuid }
+                  formType: { type: string }
+                  formNumber: { type: [integer, 'null'] }
+                  state: { type: string, enum: [draft, submitted, answered, closed] }
+                  summary: { type: [string, 'null'] }
+                  createdBy: { $ref: '#/components/schemas/SiteFormPerson' }
+                  createdAt: { type: [string, 'null'], format: date-time }
+                  submittedAt: { type: [string, 'null'], format: date-time }
+                  repliedAt: { type: [string, 'null'], format: date-time }
+                  closedAt: { type: [string, 'null'], format: date-time }
+                  waitingOn: { type: [string, 'null'], enum: [contractor, consultant, null] }
+                  waitingOnMe: { type: boolean }
+            canOpen:
+              type: object
+              required: [contractor, consultant]
+              properties:
+                contractor: { type: boolean }
+                consultant: { type: boolean }
+    Letterhead:
+      type: object
+      required: [company_id, company_label, company_types, name_en, name_ar, address, phone, email, website, logo]
+      properties:
+        company_id: { type: string, format: uuid }
+        company_label: { type: [string, 'null'] }
+        company_types: { type: array, items: { type: string } }
+        name_en: { type: [string, 'null'] }
+        name_ar: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        website: { type: [string, 'null'] }
+        logo: { type: [string, 'null'], description: 'data: URL of a PNG, JPEG or WebP image' }
+    CompanyProfileEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          allOf:
+            - { $ref: '#/components/schemas/Letterhead' }
+            - type: object
+              required: [record_version, can_edit]
+              properties:
+                record_version: { type: integer, minimum: 0 }
+                can_edit: { type: boolean }
+        meta: { type: object }
+    ContractLetterheadEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id, project, owner, consultants, contractor]
+          properties:
+            contract_id: { type: string, format: uuid }
+            project:
+              type: object
+              required: [id, label]
+              properties:
+                id: { type: string, format: uuid }
+                label: { type: [string, 'null'] }
+            owner: { $ref: '#/components/schemas/Letterhead' }
+            consultants: { type: array, items: { $ref: '#/components/schemas/Letterhead' } }
+            contractor: { $ref: '#/components/schemas/Letterhead' }
+        meta: { type: object }
+    DailyReportSheet:
+      type: object
+      additionalProperties: false
+      required: [weatherCondition, temperature, humidity, notes, activities, materials, staff, workers, equipment]
+      properties:
+        weatherCondition: { type: [string, 'null'], enum: [very-good, good, moderate, rainy, unworkable, null] }
+        temperature: { type: [string, 'null'], maxLength: 20 }
+        humidity: { type: [string, 'null'], maxLength: 20 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        activities:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [activity, location, hours]
+            properties:
+              activity: { type: [string, 'null'], maxLength: 300 }
+              location: { type: [string, 'null'], maxLength: 160 }
+              hours: { type: [string, 'null'], maxLength: 20 }
+              quantityDone: { type: [number, 'null'], minimum: 0, maximum: 1000000000, description: 'Spec 346 (optional): quantity done that day.' }
+              unit: { type: [string, 'null'], maxLength: 20, description: 'Spec 346 (optional): unit of quantityDone.' }
+              crews: { type: [integer, 'null'], minimum: 0, maximum: 100000, description: 'Spec 346 (optional): number of crews on the activity.' }
+              rateItemId: { type: [string, 'null'], format: uuid, description: "Spec 346 (optional): an item of the contractor's own private rate library; meaningless to other companies." }
+        materials:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [material, quantity, notes]
+            properties:
+              material: { type: [string, 'null'], maxLength: 200 }
+              quantity: { type: [string, 'null'], maxLength: 60 }
+              notes: { type: [string, 'null'], maxLength: 300 }
+        staff:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [role, count]
+            properties:
+              role: { type: [string, 'null'], maxLength: 120 }
+              count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+        workers:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [trade, count, notes]
+            properties:
+              trade: { type: [string, 'null'], maxLength: 120 }
+              count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+              notes: { type: [string, 'null'], maxLength: 300 }
+        equipment:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, count, location, notes]
+            properties:
+              name: { type: [string, 'null'], maxLength: 160 }
+              count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+              location: { type: [string, 'null'], maxLength: 160 }
+              notes: { type: [string, 'null'], maxLength: 300 }
+    DailyReportSheetReadEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [report, sheet, sheetVersion, reportNumber, issuedBy]
+          properties:
+            report: { type: object, description: 'The daily report as the single daily report read returns it.' }
+            issuedBy:
+              description: Who issued the report, for the contractor's signature line on the paper; null while a draft.
+              oneOf:
+                - type: object
+                  required: [name, company, signature, submittedAt]
+                  properties:
+                    name: { type: string }
+                    company: { type: string }
+                    signature: { type: [string, 'null'], description: 'Transparent PNG data URL, or null when none is saved.' }
+                    submittedAt: { type: [string, 'null'], format: date-time }
+                - { type: 'null' }
+            sheet:
+              oneOf:
+                - { $ref: '#/components/schemas/DailyReportSheet' }
+                - { type: 'null' }
+            sheetVersion: { type: integer, minimum: 0 }
+            reportNumber: { type: [integer, 'null'], minimum: 1 }
+        meta: { type: object }
+    SiteItpLineInput:
+      type: object
+      additionalProperties: false
+      required: [key, discipline, scope, activity, check, frequency, point, responsible]
+      properties:
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+        discipline: { type: string, enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        scope: { type: string, enum: [line, prefix, discipline] }
+        workItemId: { type: [string, 'null'], format: uuid, description: 'Required for scope "line".' }
+        codePrefix: { type: [string, 'null'], maxLength: 40, description: 'Required for scope "prefix".' }
+        activity: { type: string, minLength: 1, maxLength: 300 }
+        check: { type: string, description: 'inspection, or a site form type from /site/form-definitions.' }
+        frequency: { type: string, enum: [once, eachPour, perVolume, everyDays] }
+        every: { type: [number, 'null'], description: 'm³ for perVolume, days for everyDays.' }
+        point: { type: string, enum: [hold, witness, review] }
+        specRef: { type: string, maxLength: 200 }
+        criteria: { type: string, maxLength: 1000 }
+        responsible: { type: string, enum: [contractor, consultant] }
+        dueWithinDays: { type: [integer, 'null'], minimum: 0, maximum: 365 }
+    SiteItpLine:
+      allOf:
+        - { $ref: '#/components/schemas/SiteItpLineInput' }
+        - type: object
+          required: [workItemCode]
+          properties:
+            workItemCode: { type: [string, 'null'] }
+    SiteItpPlan:
+      type: object
+      required: [id, contractId, version, state, title, lines, issuedAt, issuedBy, issuedBySignature, issuedByCompany, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        state: { type: string, enum: [draft, issued, superseded] }
+        title: { type: string }
+        lines: { type: array, items: { $ref: '#/components/schemas/SiteItpLine' } }
+        issuedAt: { type: [string, 'null'], format: date-time }
+        issuedBy: { type: [string, 'null'] }
+        issuedBySignature: { type: [string, 'null'], description: 'The issuer''s own signature image as a data URL.' }
+        issuedByCompany: { type: [string, 'null'] }
+        recordVersion: { type: integer, minimum: 1 }
+    SiteItpPlanEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SiteItpPlan' }
+    SiteItpOverviewEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [canEdit, current, draft, history]
+          properties:
+            canEdit: { type: boolean }
+            current: { oneOf: [ { $ref: '#/components/schemas/SiteItpPlan' }, { type: 'null' } ] }
+            draft: { oneOf: [ { $ref: '#/components/schemas/SiteItpPlan' }, { type: 'null' } ] }
+            history:
+              type: array
+              items:
+                type: object
+                required: [id, version, state, issuedAt, issuedBy]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  state: { type: string, enum: [issued, superseded] }
+                  issuedAt: { type: [string, 'null'], format: date-time }
+                  issuedBy: { type: [string, 'null'] }
+    SiteItpComplianceEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [plan, today, lines, summary]
+          properties:
+            plan:
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [id, version, title, issuedAt]
+                  properties:
+                    id: { type: string, format: uuid }
+                    version: { type: integer }
+                    title: { type: string }
+                    issuedAt: { type: string, format: date-time }
+            today: { type: string, format: date, description: 'Today in project time.' }
+            lines:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/SiteItpLine' }
+                  - type: object
+                    required: [required, done, pending, status, overdue, dueDate, poured, pours]
+                    properties:
+                      required: { type: integer, minimum: 0 }
+                      done: { type: integer, minimum: 0 }
+                      pending: { type: integer, minimum: 0 }
+                      status: { type: string, enum: [done, missing, notStarted] }
+                      overdue: { type: boolean }
+                      dueDate: { type: [string, 'null'], format: date }
+                      poured: { type: number, description: 'm³ poured on the scope (accepted trucks).' }
+                      pours: { type: integer, minimum: 0 }
+            summary:
+              type: object
+              required: [done, missing, overdue, notStarted]
+              properties:
+                done: { type: integer }
+                missing: { type: integer }
+                overdue: { type: integer }
+                notStarted: { type: integer }
+    SiteQualityMonthlyReportEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [month, timeZone, from, to, generatedAt, inspections, materials, tests, cubes, ncrs, concrete, itp]
+          properties:
+            month: { type: string }
+            timeZone: { type: string }
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            generatedAt: { type: string, format: date-time }
+            inspections:
+              type: object
+              required: [submitted, A, B, C, D, open, firstTimePassRate, averageResponseHours, byDiscipline]
+              properties:
+                submitted: { type: integer }
+                A: { type: integer }
+                B: { type: integer }
+                C: { type: integer }
+                D: { type: integer }
+                open: { type: integer }
+                firstTimePassRate: { type: [number, 'null'], description: 'First requests (not resubmissions) graded A or B, % of those graded.' }
+                averageResponseHours: { type: [number, 'null'], description: 'Submission to grade.' }
+                byDiscipline:
+                  type: array
+                  items:
+                    type: object
+                    required: [discipline, submitted, A, B, C, D, open]
+                    properties:
+                      discipline: { type: string }
+                      submitted: { type: integer }
+                      A: { type: integer }
+                      B: { type: integer }
+                      C: { type: integer }
+                      D: { type: integer }
+                      open: { type: integer }
+            materials: { type: array, items: { $ref: '#/components/schemas/SiteQualityFormCount' } }
+            tests: { type: array, items: { $ref: '#/components/schemas/SiteQualityFormCount' } }
+            cubes:
+              type: array
+              items:
+                type: object
+                required: [number, castDate, testDate, classType, classStrength, age, cubes, average, lowest, workItem, belowClass, result]
+                properties:
+                  number: { type: integer }
+                  castDate: { type: [string, 'null'] }
+                  testDate: { type: [string, 'null'] }
+                  classType: { type: string }
+                  classStrength: { type: [number, 'null'] }
+                  age: { type: [string, 'null'] }
+                  cubes: { type: integer }
+                  average: { type: [number, 'null'] }
+                  lowest: { type: [number, 'null'] }
+                  workItem: { type: [string, 'null'] }
+                  belowClass: { type: [boolean, 'null'] }
+                  result: { type: [string, 'null'] }
+            ncrs:
+              type: object
+              required: [opened, closed, openAtEnd, open]
+              properties:
+                opened: { type: integer }
+                closed: { type: integer }
+                openAtEnd: { type: integer }
+                open:
+                  type: array
+                  items:
+                    type: object
+                    required: [kind, discipline, description, severity, issuedAt, ageDays]
+                    properties:
+                      kind: { type: string, enum: [manual, grade-d] }
+                      discipline: { type: string }
+                      description: { type: string }
+                      severity: { type: [string, 'null'] }
+                      issuedAt: { type: string, format: date-time }
+                      ageDays: { type: integer }
+            concrete:
+              type: object
+              required: [pours, volume, byItem]
+              properties:
+                pours: { type: integer }
+                volume: { type: number }
+                byItem:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, pours, volume]
+                    properties:
+                      code: { type: [string, 'null'] }
+                      pours: { type: integer }
+                      volume: { type: number }
+            itp:
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [version, asOf, summary, compliancePercent]
+                  properties:
+                    version: { type: integer }
+                    asOf: { type: string, format: date }
+                    summary: { type: object, additionalProperties: { type: integer } }
+                    compliancePercent: { type: [number, 'null'] }
+    SiteQualityFormCount:
+      type: object
+      required: [type, submitted, answered, passed, failed]
+      properties:
+        type: { type: string }
+        submitted: { type: integer }
+        answered: { type: integer }
+        passed: { type: integer }
+        failed: { type: integer }
+    SiteConcreteEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [canEdit, tolerancePercent, recordVersion, lines, pours, totals]
+          properties:
+            canEdit: { type: boolean }
+            tolerancePercent: { type: [number, 'null'] }
+            recordVersion: { type: integer }
+            lines:
+              type: array
+              items:
+                type: object
+                required: [code, description, unit, inCurrentVersion, contractQuantity, requested, permitted, poured, pours, accepted, usedPercent, left, overContract]
+                properties:
+                  code: { type: string }
+                  description: { type: string }
+                  unit: { type: [string, 'null'] }
+                  inCurrentVersion: { type: boolean }
+                  contractQuantity: { type: [number, 'null'] }
+                  requested: { type: number }
+                  permitted: { type: number }
+                  poured: { type: number }
+                  pours: { type: integer }
+                  accepted: { type: number }
+                  usedPercent: { type: [number, 'null'] }
+                  left: { type: [number, 'null'] }
+                  overContract: { type: boolean }
+            pours:
+              type: array
+              items:
+                type: object
+                required: [number, castDate, code, elements, poured, rejected, permitted, permitNumbers, flag]
+                properties:
+                  number: { type: integer }
+                  castDate: { type: [string, 'null'] }
+                  code: { type: [string, 'null'] }
+                  elements: { type: string }
+                  poured: { type: number }
+                  rejected: { type: number }
+                  permitted: { type: [number, 'null'] }
+                  permitNumbers: { type: array, items: { type: integer } }
+                  flag: { type: [string, 'null'], enum: [overPermit, noPermit, null] }
+            totals:
+              type: object
+              required: [contractQuantity, poured, withoutLine, overPermit, noPermit, overContract]
+              properties:
+                contractQuantity: { type: number }
+                poured: { type: number }
+                withoutLine: { type: integer }
+                overPermit: { type: integer }
+                noPermit: { type: integer }
+                overContract: { type: integer }
+    ContractRiskInput:
+      type: object
+      required: [title, description, category, discipline, likelihood, impact, ownerAccountId, response, actions, reviewDate, status]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 4000 }
+        category: { type: string, enum: [design, site-conditions, safety, quality, schedule, cost, procurement, approvals, environment, other] }
+        discipline: { type: [string, 'null'], enum: [Architectural, Structural, Mechanical, Electrical, Plumbing, null] }
+        likelihood: { type: integer, minimum: 1, maximum: 5 }
+        impact: { type: integer, minimum: 1, maximum: 5 }
+        ownerAccountId: { type: [string, 'null'], format: uuid, description: 'A person on the contract, from people.' }
+        response: { type: string, enum: [avoid, reduce, transfer, accept] }
+        actions: { type: [string, 'null'], maxLength: 4000 }
+        reviewDate: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [open, watching, closed] }
+    ContractRiskRegisterEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [canRaise, canClose, today, people, risks]
+          properties:
+            canRaise: { type: boolean }
+            canClose: { type: boolean }
+            today: { type: string, format: date }
+            people:
+              type: array
+              items:
+                type: object
+                required: [id, name, company, side]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  company: { type: string }
+                  side: { type: string, enum: [owner, contractor, consultant] }
+            risks:
+              type: array
+              items:
+                type: object
+                required: [id, number, title, description, category, discipline, likelihood, impact, score, band, ownerAccountId, ownerName, response, actions, reviewDate, reviewDue, status, raisedBy, raisedAt, closedAt, recordVersion, canEdit, history]
+                properties:
+                  id: { type: string, format: uuid }
+                  number: { type: integer }
+                  title: { type: string }
+                  description: { type: [string, 'null'] }
+                  category: { type: string }
+                  discipline: { type: [string, 'null'] }
+                  likelihood: { type: integer }
+                  impact: { type: integer }
+                  score: { type: integer, description: 'likelihood × impact' }
+                  band: { type: string, enum: [low, medium, high, extreme] }
+                  ownerAccountId: { type: [string, 'null'] }
+                  ownerName: { type: [string, 'null'] }
+                  response: { type: string }
+                  actions: { type: [string, 'null'] }
+                  reviewDate: { type: [string, 'null'], format: date }
+                  reviewDue: { type: boolean }
+                  status: { type: string, enum: [open, watching, closed] }
+                  raisedBy:
+                    type: object
+                    required: [name, company]
+                    properties:
+                      name: { type: string }
+                      company: { type: string }
+                  raisedAt: { type: string, format: date-time }
+                  closedAt: { type: [string, 'null'], format: date-time }
+                  recordVersion: { type: integer }
+                  canEdit: { type: boolean }
+                  history:
+                    type: array
+                    items:
+                      type: object
+                      required: [action, by, at, fields]
+                      properties:
+                        action: { type: string, enum: [raised, changed, closed, reopened] }
+                        by: { type: string }
+                        at: { type: string, format: date-time }
+                        fields: { type: array, items: { type: string } }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details: { type: object, additionalProperties: true }

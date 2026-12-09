@@ -14,6 +14,7 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 import { programmeCopy } from "./programme-copy";
 import { ProgrammeSourcePreview } from "./programme-source-preview";
 import { parseProgrammeCsv, ProgrammeCsvFormatError, PROGRAMME_CSV_MAX_ACTIVITIES, PROGRAMME_CSV_MAX_BYTES, validateProgrammeActivities, type ProgrammeCsvIssue } from "./programme-csv";
+import { decodeP6Bytes, looksLikeP6File, P6FormatError, parseP6Programme, type P6ImportSummary } from "./programme-p6";
 
 type Locale = "en" | "ar";
 type Activity = { activity_id: string; discipline: string; planned_start: string; planned_end: string; duration_days: number | null; calendar_ref: string | null; predecessors: string[]; resources: string[]; milestone_ref: string | null; critical_path: boolean; cash_flow: Array<{ period: string; amount_minor: number; currency: string }> };
@@ -70,6 +71,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [draftNeedsSave, setDraftNeedsSave] = useState(false);
   const [activityImportIssues, setActivityImportIssues] = useState<ProgrammeCsvIssue[]>([]);
+  const [p6Summary, setP6Summary] = useState<P6ImportSummary | null>(null);
   const [activityValidationMessage, setActivityValidationMessage] = useState("");
   const [sourceFileInputKey, setSourceFileInputKey] = useState(0);
   const [reviewDecision, setReviewDecision] = useState<"approve" | "reject">("approve");
@@ -160,12 +162,27 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   async function uploadSource(event: FormEvent) {
     event.preventDefault();
     if (!programmeId || !latest || !sourceFile) { setMessage(copy.fileRequired); return; }
-    if (sourceFile.size > PROGRAMME_CSV_MAX_BYTES) { setMessage(copy.csvFileTooLarge); return; }
+    const isP6 = looksLikeP6File(sourceFile.name);
+    if (sourceFile.size > PROGRAMME_CSV_MAX_BYTES) { setMessage(isP6 ? copy.p6FileTooLarge : copy.csvFileTooLarge); return; }
     setWorking(true);
     let imported: ReturnType<typeof parseProgrammeCsv>;
-    try { imported = parseProgrammeCsv(await sourceFile.text()); }
+    let summary: P6ImportSummary | null = null;
+    try {
+      if (isP6) {
+        const p6 = parseP6Programme(sourceFile.name, decodeP6Bytes(new Uint8Array(await sourceFile.arrayBuffer())));
+        imported = { activities: p6.activities, issues: validateProgrammeActivities(p6.activities) };
+        summary = p6.summary;
+      } else imported = parseProgrammeCsv(await sourceFile.text());
+    }
     catch (error) {
-      setMessage(error instanceof ProgrammeCsvFormatError
+      setMessage(error instanceof P6FormatError
+        ? error.code === "multiple-projects" ? copy.p6MultipleProjects
+          : error.code === "no-project" ? copy.p6NoProject
+            : error.code === "empty" ? copy.p6Empty
+              : error.code === "limit" ? copy.p6ActivityLimit
+                : copy.p6Unrecognized
+        : isP6 ? copy.p6Unrecognized
+        : error instanceof ProgrammeCsvFormatError
         ? error.code === "headers" ? copy.csvHeadersInvalid
           : error.code === "empty" ? copy.csvEmpty
             : error.code === "limit" ? copy.csvActivityLimit
@@ -186,11 +203,15 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
       setCashFlowDrafts({});
       setCashFlowErrors({});
       setActivityImportIssues(imported.issues);
+      setP6Summary(summary);
       setActivityValidationMessage("");
       setDraftNeedsSave(true);
       setSourceFile(null);
       setSourceFileInputKey((key) => key + 1);
-      setMessage(imported.issues.length ? copy.csvReviewIssues : copy.sourceUploaded);
+      setMessage(imported.issues.length ? copy.csvReviewIssues : summary
+        ? copy.p6Imported.replace("{count}", formatNumber(summary.activityCount)).replace("{project}", summary.projectName ?? "—")
+          .replace("{milestones}", formatNumber(summary.milestoneCount)).replace("{critical}", formatNumber(summary.criticalCount)).replace("{links}", formatNumber(summary.relationshipCount))
+        : copy.sourceUploaded);
     } catch { setMessage(copy.failed); }
     finally { setWorking(false); }
   }
@@ -364,7 +385,8 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
           <div className="space-y-2 sm:col-span-2"><Label htmlFor={`activity-${index}-cash-flow`}>{copy.cashFlow}</Label><Textarea id={`activity-${index}-cash-flow`} dir="ltr" className="min-h-20 font-mono" value={cashFlowDrafts[index] ?? JSON.stringify(activity.cash_flow, null, 2)} aria-invalid={Boolean(cashFlowErrors[index])} aria-describedby={cashFlowErrors[index] ? `activity-${index}-cash-flow-error` : undefined} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); const value = event.target.value; setCashFlowDrafts((drafts) => ({ ...drafts, [index]: value })); try { const parsed: unknown = JSON.parse(value); if (isCashFlow(parsed)) { updateActivity(index, "cash_flow", parsed); setCashFlowErrors((errors) => { const next = { ...errors }; delete next[index]; return next; }); } else { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } } catch { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } }} />{cashFlowErrors[index] ? <p id={`activity-${index}-cash-flow-error`} className="text-sm text-destructive" role="alert">{cashFlowErrors[index]}</p> : null}</div>
           <Button type="button" variant="outline" onClick={() => removeActivity(index)} disabled={activities.length === 1}>{copy.removeActivity}</Button>
         </fieldset>)}<Button type="button" variant="outline" onClick={addActivity} disabled={activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES}>{copy.addActivity}</Button>{activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES ? <p className="text-sm text-muted-foreground" role="status">{copy.activityLimitReached}</p> : null}</div>
-        <div className="rounded-lg border p-4"><Label htmlFor="programme-source">{copy.source}</Label><p className="my-2 text-sm text-muted-foreground">{copy.sourceUploadHint}</p><p className="mb-2 text-xs text-muted-foreground">{copy.csvFormat}</p><div className="flex flex-wrap gap-2"><Input key={sourceFileInputKey} id="programme-source" type="file" accept=".csv,text/csv" onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setSourceFile(event.target.files?.[0] ?? null); }} /><Button type="button" variant="outline" onClick={uploadSource} disabled={working || !sourceFile || !programmeId || !latest}>{copy.upload}</Button></div></div>
+        <div className="rounded-lg border p-4"><Label htmlFor="programme-source">{copy.source}</Label><p className="my-2 text-sm text-muted-foreground">{copy.sourceUploadHint}</p><p className="mb-2 text-xs text-muted-foreground">{copy.csvFormat}</p><p className="mb-2 text-xs text-muted-foreground">{copy.p6Format}</p><div className="flex flex-wrap gap-2"><Input key={sourceFileInputKey} id="programme-source" type="file" accept=".csv,text/csv,.xer,.xml" onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setSourceFile(event.target.files?.[0] ?? null); }} /><Button type="button" variant="outline" onClick={uploadSource} disabled={working || !sourceFile || !programmeId || !latest}>{copy.upload}</Button></div></div>
+        {p6Summary ? <P6Checks summary={p6Summary} copy={copy} formatNumber={formatNumber} /> : null}
         {activityImportIssues.length ? <Alert role="alert"><AlertDescription>{copy.csvIssuesTitle}<ul className="mt-2 list-disc ps-5">{activityImportIssues.map((issue) => <li key={`${issue.row}:${issue.field}`}><bdi dir="ltr">{copy.csvRow} {issue.row} · {issue.field}</bdi>: {copy.csvFieldInvalid}</li>)}</ul></AlertDescription></Alert> : null}
         {activities.length > PROGRAMME_CSV_MAX_ACTIVITIES ? <Alert role="alert"><AlertDescription>{copy.activityLimitExceeded}</AlertDescription></Alert> : activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
         {message === copy.csvStructureInvalid ? <Alert role="alert"><AlertDescription>{message}</AlertDescription></Alert> : null}
@@ -425,4 +447,18 @@ function Field({ id, label, value, onChange, type = "text", required = false }: 
 
 function statusLabel(status: string, copy: (typeof programmeCopy)[Locale]) {
   return status === "Draft" ? copy.statusDraft : status === "Submitted" ? copy.statusSubmitted : status === "Rejected" ? copy.statusRejected : status === "Approved" ? copy.statusApproved : status;
+}
+
+function P6Checks({ summary, copy, formatNumber }: { summary: P6ImportSummary; copy: (typeof programmeCopy)[Locale]; formatNumber: (value: number) => string }) {
+  const listIds = (ids: string[]) => ids.slice(0, 20).join(", ") + (ids.length > 20 ? " …" : "");
+  const lines = [
+    summary.missingDateIds.length ? copy.p6MissingDates.replace("{count}", formatNumber(summary.missingDateIds.length)).replace("{ids}", listIds(summary.missingDateIds)) : null,
+    summary.negativeFloatIds.length ? copy.p6NegativeFloat.replace("{count}", formatNumber(summary.negativeFloatIds.length)).replace("{ids}", listIds(summary.negativeFloatIds)) : null,
+    summary.openStartIds.length + summary.openEndIds.length ? copy.p6OpenEnds.replace("{count}", formatNumber(new Set([...summary.openStartIds, ...summary.openEndIds]).size)).replace("{ids}", listIds([...new Set([...summary.openStartIds, ...summary.openEndIds])])) : null,
+    summary.simplifiedRelationshipCount ? copy.p6SimplifiedLinks.replace("{count}", formatNumber(summary.simplifiedRelationshipCount)) : null,
+    summary.externalRelationshipCount ? copy.p6ExternalLinks.replace("{count}", formatNumber(summary.externalRelationshipCount)) : null,
+    summary.skippedSummaryCount ? copy.p6SkippedSummary.replace("{count}", formatNumber(summary.skippedSummaryCount)).replace("{links}", formatNumber(summary.summaryRelationshipCount)) : null,
+  ].filter((line): line is string => line !== null);
+  if (lines.length === 0) return null;
+  return <Alert role="status"><AlertDescription>{copy.p6ChecksTitle}<ul className="mt-2 list-disc ps-5">{lines.map((line) => <li key={line}><bdi dir="auto">{line}</bdi></li>)}</ul></AlertDescription></Alert>;
 }

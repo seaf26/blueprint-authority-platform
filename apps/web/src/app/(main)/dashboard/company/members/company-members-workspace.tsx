@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,12 +11,35 @@ import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
 import { formatDate, postJson } from "@/lib/onboarding-client";
 
-export type MemberRow = { account_id: string; label: string; email: string | null; status: string; capabilities: string[] };
-export type InvitationRow = { invitation_id: string; email: string; account_label: string; capabilities: string[]; status: string; expires_at: string };
+export type MemberRow = {
+  account_id: string;
+  label: string;
+  email: string | null;
+  status: string;
+  capabilities: string[];
+};
+export type InvitationRow = {
+  invitation_id: string;
+  email: string;
+  account_label: string;
+  capabilities: string[];
+  status: string;
+  expires_at: string;
+};
 
 const fieldClass = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm";
 
-export function CompanyMembersWorkspace({ locale, copy, members, invitations }: { locale: DashboardLocale; copy: OnboardingCopy; members: MemberRow[]; invitations: InvitationRow[] }) {
+export function CompanyMembersWorkspace({
+  locale,
+  copy,
+  members,
+  invitations,
+}: {
+  locale: DashboardLocale;
+  copy: OnboardingCopy;
+  members: MemberRow[];
+  invitations: InvitationRow[];
+}) {
   const text = copy.members;
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -41,7 +65,11 @@ export function CompanyMembersWorkspace({ locale, copy, members, invitations }: 
     if (form.get("billing")) capabilities.push("COMPANY_BILLING_ADMINISTRATOR");
     setPending(true);
     setMessage(null);
-    const result = await postJson("/api/company/invitations", { email, account_label: String(form.get("label") ?? "").trim(), capabilities });
+    const result = await postJson("/api/company/invitations", {
+      email,
+      account_label: String(form.get("label") ?? "").trim(),
+      capabilities,
+    });
     setPending(false);
     if (typeof result !== "string" && result.ok) {
       setMessage({ kind: "ok", text: interpolate(text.invite.sent, { email }) });
@@ -74,7 +102,11 @@ export function CompanyMembersWorkspace({ locale, copy, members, invitations }: 
   return (
     <div className="grid gap-6">
       {message ? (
-        <p className="rounded-md border px-3 py-2 text-sm" role={message.kind === "ok" ? "status" : "alert"} aria-live="polite">
+        <p
+          className="rounded-md border px-3 py-2 text-sm"
+          role={message.kind === "ok" ? "status" : "alert"}
+          aria-live="polite"
+        >
           {message.text}
         </p>
       ) : null}
@@ -140,7 +172,12 @@ export function CompanyMembersWorkspace({ locale, copy, members, invitations }: 
                     <td className="py-3 pe-4">
                       {member.capabilities.length === 0
                         ? copy.common.none
-                        : member.capabilities.map((capability) => text.capabilities[capability as keyof typeof text.capabilities] ?? capability).join(", ")}
+                        : member.capabilities
+                            .map(
+                              (capability) =>
+                                text.capabilities[capability as keyof typeof text.capabilities] ?? capability,
+                            )
+                            .join(", ")}
                     </td>
                     <td className="py-3 pe-4">{member.status}</td>
                     <td className="py-3">
@@ -192,15 +229,30 @@ export function CompanyMembersWorkspace({ locale, copy, members, invitations }: 
                       {invitation.email}
                     </td>
                     <td className="py-3 pe-4">{invitation.account_label}</td>
-                    <td className="py-3 pe-4">{text.invitations.statuses[invitation.status as keyof typeof text.invitations.statuses] ?? invitation.status}</td>
+                    <td className="py-3 pe-4">
+                      {text.invitations.statuses[invitation.status as keyof typeof text.invitations.statuses] ??
+                        invitation.status}
+                    </td>
                     <td className="py-3 pe-4">{formatDate(invitation.expires_at, locale)}</td>
                     <td className="py-3">
                       {invitation.status === "issued" ? (
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => command(invitation.invitation_id, "resend")}>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={pending}
+                            onClick={() => command(invitation.invitation_id, "resend")}
+                          >
                             {text.invitations.resend}
                           </Button>
-                          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => command(invitation.invitation_id, "revoke")}>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={pending}
+                            onClick={() => command(invitation.invitation_id, "revoke")}
+                          >
                             {text.invitations.revoke}
                           </Button>
                         </div>
