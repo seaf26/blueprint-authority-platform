@@ -2,15 +2,15 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { ArrowUpRight, Cloud, Hand, MapPin, Pencil, Square, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowUpRight, Cloud, Hand, MapPin, Pencil, Ruler, Square, Trash2, Type, Undo2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { MarkupShape } from "@/server/auth/field-drawing-markups";
 
-import { COLORS } from "./markup-geometry.mjs";
+import { COLORS, parseMetres, SHEET_SCALES } from "./markup-geometry.mjs";
 import type { drawingViewerCopy } from "./viewer-copy";
 
-export type MarkupTool = "move" | "pen" | "arrow" | "rect" | "cloud" | "text" | "pin";
+export type MarkupTool = "move" | "pen" | "arrow" | "rect" | "cloud" | "text" | "pin" | "measure";
 export type MarkupColor = NonNullable<MarkupShape["color"]>;
 type Copy = (typeof drawingViewerCopy)["en" | "ar"];
 
@@ -22,6 +22,7 @@ const TOOLS: Array<{ tool: MarkupTool; Icon: typeof Hand }> = [
   { tool: "cloud", Icon: Cloud },
   { tool: "text", Icon: Type },
   { tool: "pin", Icon: MapPin },
+  { tool: "measure", Icon: Ruler },
 ];
 const COLOR_NAMES = Object.keys(COLORS) as MarkupColor[];
 
@@ -240,5 +241,112 @@ export function MarkupActionBar({
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Spec 348 phase 4: set the scale from the sheet scale (1:N) or from a line drawn along a known dimension.
+ * `knownLineDrawn` says whether that line is on the drawing yet.
+ */
+export function MarkupScalePanel({
+  copy,
+  formatNumber,
+  calibrating,
+  knownLineDrawn,
+  onSheetScale,
+  onStartKnown,
+  onKnownLength,
+  onCancel,
+}: {
+  copy: Copy;
+  formatNumber: (value: number) => string;
+  calibrating: boolean;
+  knownLineDrawn: boolean;
+  onSheetScale: (denominator: number) => void;
+  onStartKnown: () => void;
+  onKnownLength: (metres: number) => void;
+  onCancel: () => void;
+}) {
+  const [denominator, setDenominator] = useState(100);
+  const [metres, setMetres] = useState("");
+  const [error, setError] = useState(false);
+  const submitKnown = (event: FormEvent) => {
+    event.preventDefault();
+    const value = parseMetres(metres);
+    if (value === null) setError(true);
+    else onKnownLength(value);
+  };
+  return (
+    <section aria-labelledby="markup-scale-title" className="border-t p-3">
+      <h2 id="markup-scale-title" className="font-medium">
+        {copy.scaleTitle}
+      </h2>
+      {calibrating ? (
+        knownLineDrawn ? (
+          <form onSubmit={submitKnown} className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+              {copy.knownMetres}
+              <input
+                inputMode="decimal"
+                dir="ltr"
+                value={metres}
+                aria-invalid={error}
+                aria-describedby={error ? "markup-scale-error" : undefined}
+                onChange={(event) => {
+                  setMetres(event.target.value);
+                  setError(false);
+                }}
+                className="h-10 rounded-md border bg-background px-3 text-base"
+              />
+            </label>
+            <Button type="submit">{copy.knownApply}</Button>
+            <Button type="button" variant="ghost" onClick={onStartKnown}>
+              {copy.knownRedraw}
+            </Button>
+            {error ? (
+              <p id="markup-scale-error" role="alert" className="text-destructive w-full text-sm">
+                {copy.knownInvalid}
+              </p>
+            ) : null}
+          </form>
+        ) : (
+          <p className="text-muted-foreground mt-1 text-sm" role="status">
+            {copy.knownDraw}
+          </p>
+        )
+      ) : (
+        <>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1 text-sm">
+              {copy.sheetScale}
+              <select
+                dir="ltr"
+                value={denominator}
+                onChange={(event) => setDenominator(Number(event.target.value))}
+                className="h-10 rounded-md border bg-background px-2 text-base"
+              >
+                {SHEET_SCALES.map((value) => (
+                  <option key={value} value={value}>
+                    {formatNumber(1)}:{formatNumber(value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="button" onClick={() => onSheetScale(denominator)}>
+              {copy.useSheetScale}
+            </Button>
+          </div>
+          <p className="text-muted-foreground mt-2 text-xs">{copy.scaleWarning}</p>
+          <Button type="button" variant="outline" className="mt-2" onClick={onStartKnown}>
+            {copy.knownLength}
+          </Button>
+        </>
+      )}
+      <div className="mt-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {copy.cancel}
+        </Button>
+      </div>
+    </section>
   );
 }

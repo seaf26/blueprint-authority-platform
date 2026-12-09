@@ -43,3 +43,23 @@ export function replaceableShared(
   page: number,
 ): FieldDrawingMarkup | null;
 export function withMarkup(markups: FieldDrawingMarkup[], markup: FieldDrawingMarkup): FieldDrawingMarkup[];
+export const SHEET_SCALES: number[];
+export function metresPerPointFromSheetScale(denominator: number): number | null;
+export function sheetLength(from: Point, to: Point, pageWidth: number, pageHeight: number): number;
+export function metresPerPointFromKnownLength(
+  from: Point,
+  to: Point,
+  pageWidth: number,
+  pageHeight: number,
+  metres: number,
+): number | null;
+export function measureMetres(
+  from: Point,
+  to: Point,
+  pageWidth: number,
+  pageHeight: number,
+  metresPerPoint: number,
+): number;
+export function formatMetres(metres: number): string;
+export function parseMetres(input: string): number | null;
+export function endTicks(from: Point, to: Point, size?: number): string;

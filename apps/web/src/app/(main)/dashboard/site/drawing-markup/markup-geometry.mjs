@@ -55,6 +55,15 @@ export function arrowHead([fx, fy], [tx, ty], size = 12) {
   return `M${ax} ${ay} L${round(tx)} ${round(ty)} L${bx} ${by}`;
 }
 
+/** Short marks across both ends of a dimension line, as on a drawing. */
+export function endTicks([fx, fy], [tx, ty], size = 7) {
+  const angle = Math.atan2(ty - fy, tx - fx) + Math.PI / 2;
+  const dx = size * Math.cos(angle);
+  const dy = size * Math.sin(angle);
+  const tick = (x, y) => `M${round(x - dx)} ${round(y - dy)} L${round(x + dx)} ${round(y + dy)}`;
+  return `${tick(fx, fy)} ${tick(tx, ty)}`;
+}
+
 /**
  * One saved shape as a list of SVG elements: `{ tag, attributes, text? }`. Stroke widths scale with the sheet so a
  * mark looks the same at any zoom relative to the drawing.
@@ -78,8 +87,32 @@ export function shapeElements(shape, width, height) {
           },
         },
       ];
-    case "line":
     case "measure":
+      return [
+        { tag: "line", attributes: { ...stroke, x1: first[0], y1: first[1], x2: second[0], y2: second[1] } },
+        { tag: "path", attributes: { ...stroke, d: endTicks(first, second, 7 * Math.max(scale, 0.6)) } },
+        ...(shape.text
+          ? [
+              // Beside an up-and-down line, above a sideways one, so the label never sits on the line.
+              Math.abs(second[0] - first[0]) < Math.abs(second[1] - first[1])
+                ? label(
+                    shape.text,
+                    (first[0] + second[0]) / 2 + 8 * Math.max(scale, 0.6),
+                    (first[1] + second[1]) / 2,
+                    color,
+                    scale,
+                  )
+                : label(
+                    shape.text,
+                    (first[0] + second[0]) / 2,
+                    (first[1] + second[1]) / 2 - 6 * Math.max(scale, 0.6),
+                    color,
+                    scale,
+                  ),
+            ]
+          : []),
+      ];
+    case "line":
       return [
         { tag: "line", attributes: { ...stroke, x1: first[0], y1: first[1], x2: second[0], y2: second[1] } },
         ...(shape.text
@@ -251,4 +284,52 @@ export function withMarkup(markups, markup) {
   return next.map((item) =>
     item.markupId === markup.replacesMarkupId ? { ...item, replacedByMarkupId: markup.markupId } : item,
   );
+}
+
+/** One PDF point is 1/72 inch on paper. */
+const PAPER_METRES_PER_POINT = 0.0254 / 72;
+
+/** Common drawing scales offered for "sheet scale" (1:N). */
+export const SHEET_SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000, 1250, 2000, 2500, 5000];
+
+/** Real metres per PDF point when the sheet is drawn at 1:denominator and the PDF is at true paper size. */
+export function metresPerPointFromSheetScale(denominator) {
+  return Number.isFinite(denominator) && denominator > 0 ? denominator * PAPER_METRES_PER_POINT : null;
+}
+
+/** Length on the sheet, in PDF points, between two page points (0..1) on a page of pageWidth x pageHeight points. */
+export function sheetLength(from, to, pageWidth, pageHeight) {
+  return Math.hypot((to[0] - from[0]) * pageWidth, (to[1] - from[1]) * pageHeight);
+}
+
+/** Real metres per PDF point from a line drawn over a dimension whose real length is known. */
+export function metresPerPointFromKnownLength(from, to, pageWidth, pageHeight, metres) {
+  const length = sheetLength(from, to, pageWidth, pageHeight);
+  return length > 0 && Number.isFinite(metres) && metres > 0 ? metres / length : null;
+}
+
+/** Real length in metres between two page points. */
+export function measureMetres(from, to, pageWidth, pageHeight, metresPerPoint) {
+  return sheetLength(from, to, pageWidth, pageHeight) * metresPerPoint;
+}
+
+/** The label saved on a measure mark: Western digits and "m" so every reader sees the same value. */
+export function formatMetres(metres) {
+  if (!Number.isFinite(metres)) return "";
+  if (metres >= 1000) return `${Math.round(metres)} m`;
+  if (metres >= 100) return `${metres.toFixed(1)} m`;
+  return `${metres.toFixed(2)} m`;
+}
+
+/** Reads a typed length in metres; accepts Arabic-Indic digits and a comma or Arabic decimal separator. */
+export function parseMetres(input) {
+  const western = String(input)
+    .trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٫,]/g, ".")
+    .replace(/\s*(m|م)$/i, "");
+  if (!/^\d+(\.\d+)?$/.test(western)) return null;
+  const value = Number(western);
+  return value > 0 && value <= 100000 ? value : null;
 }

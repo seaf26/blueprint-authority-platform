@@ -36,7 +36,7 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 | 1 | Server: markup table, rules above, routes in a new unpinned contract file, tests; web BFF routes | Built 9 Dec 2026 |
 | 2 | Viewer: field drawing pages with pdf.js, pinch/scroll zoom, page switch, shared + own markups shown | Built 9 Dec 2026 |
 | 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | Built 9 Dec 2026 |
-| 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | To do |
+| 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | Built 9 Dec 2026 |
 | 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | To do |
 | 6 | Compare two revisions side by side, markups on each; phone pass, EN and AR | To do |
 
@@ -83,6 +83,22 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 - Page switching is off while marking up; the viewer covers the full screen height on phones.
 - Checked in the browser at phone size in Arabic and English with a test PDF and stand-in server answers (the
   practice project has no real drawing file); the server side is covered by the phase 1 tests.
+
+## Phase 4 notes
+
+- Measure tool (ruler). Before the first measurement on a page it asks for the scale:
+  - Sheet scale 1:N from a list (1:1 to 1:5000). Real length uses the PDF's paper size (1 point = 1/72 inch), with a
+    warning that this is right only if the PDF is at its true paper size and should be checked against a known
+    dimension.
+  - Known dimension: draw a line along a dimension you know and type its real length in metres (Arabic digits and a
+    comma or Arabic decimal sign accepted; nonsense refused).
+- The scale is kept on the phone for that exact file version and page, not on the server. The length is worked out
+  when the line is drawn and saved on the mark as a label ("4.00 m", Western digits), so every reader sees the same
+  value whatever scale they have.
+- Live length while dragging; measure marks are drawn as dimension lines with end ticks; the label sits beside an
+  up-and-down line and above a sideways one.
+- Checked in the browser at phone size in Arabic and English: at 1:100, 400 points on A3 measured 14.11 m; after
+  setting 400 points = 6 m, 200 points measured 3.00 m and a vertical 505 points 7.58 m. No server change.
 
 ## Not in this spec
 

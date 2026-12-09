@@ -13,6 +13,10 @@ import { markupApi } from "./markup-api";
 import {
   clampZoom,
   fitsLimits,
+  formatMetres,
+  measureMetres,
+  metresPerPointFromKnownLength,
+  metresPerPointFromSheetScale,
   nextPinNumber,
   ownDraft,
   penShape,
@@ -28,6 +32,7 @@ import {
   MarkupActionBar,
   type MarkupColor,
   MarkupConfirm,
+  MarkupScalePanel,
   MarkupTextForm,
   type MarkupTool,
   MarkupToolRow,
@@ -39,6 +44,17 @@ type RenderTask = { cancel: () => void; promise: Promise<void> };
 type Point = [number, number];
 /** The draft being drawn: a new one (not saved yet) or the caller's own saved draft. */
 type Draft = { markupId: string; recordVersion: number; saved: boolean; replacesMarkupId: string | null };
+/** The measuring scale for one file page, kept on this phone. */
+type Scale = { metresPerPoint: number; denominator: number | null };
+const scaleKey = (fileVersionId: string, page: number) => `ba-markup-scale:${fileVersionId}:${page}`;
+function readScale(fileVersionId: string, page: number): Scale | null {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(scaleKey(fileVersionId, page)) ?? "null");
+    return value && typeof value.metresPerPoint === "number" && value.metresPerPoint > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
 type Confirm = { kind: "share" } | { kind: "discard" } | { kind: "leave"; then: "finish" | "close" };
 
 /** SVG attribute names as React expects them (stroke-width -> strokeWidth). */
@@ -147,6 +163,9 @@ export function FieldDrawingViewer({
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [textAt, setTextAt] = useState<Point | null>(null);
+  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(null);
+  const [scale, setScale] = useState<Scale | null>(null);
+  const [scalePanel, setScalePanel] = useState<{ calibrating: boolean; line: [Point, Point] | null } | null>(null);
   const [stroke, setStroke] = useState<{ tool: MarkupTool; points: Point[] } | null>(null);
   const strokePointer = useRef<number | null>(null);
   const tap = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -217,6 +236,7 @@ export function FieldDrawingViewer({
     const task = pdfPage.render({ canvas: target, viewport }) as unknown as RenderTask;
     renderTask.current = task;
     setSize({ width: cssWidth, height: cssHeight });
+    setPageSize({ width: natural.width, height: natural.height });
     await task.promise.catch(() => undefined);
   }, [documentState, page, zoom]);
 
@@ -295,6 +315,11 @@ export function FieldDrawingViewer({
     }
   };
 
+  // The measuring scale saved on this phone for this exact file and page.
+  useEffect(() => {
+    setScale(readScale(fileVersionId, page));
+  }, [fileVersionId, page]);
+
   // --- Marking up -------------------------------------------------------------------------------------------------
   const startEditing = (replacing: FieldDrawingMarkup | null) => {
     if (!markups) return;
@@ -335,6 +360,7 @@ export function FieldDrawingViewer({
     setTextAt(null);
     setStroke(null);
     setMessage(null);
+    setScalePanel(null);
   };
   const requestLeave = (then: "finish" | "close") => {
     if (editing && dirty) setConfirm({ kind: "leave", then });
@@ -342,7 +368,8 @@ export function FieldDrawingViewer({
     else endEditing();
   };
   escapeAction.current = () => {
-    if (textAt) setTextAt(null);
+    if (scalePanel) setScalePanel(null);
+    else if (textAt) setTextAt(null);
     else if (confirm) setConfirm(null);
     else requestLeave("close");
   };
@@ -437,7 +464,11 @@ export function FieldDrawingViewer({
     setStroke(null);
   };
   const onDrawStart = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (busy || confirm || textAt || tool === "move") return;
+    if (busy || confirm || textAt || tool === "move" || (scalePanel && !scalePanel.calibrating)) return;
+    if (tool === "measure" && (!scale || !pageSize) && !scalePanel?.calibrating) {
+      setScalePanel({ calibrating: false, line: null });
+      return;
+    }
     if (pointers.current.size > 0) {
       cancelStroke();
       return;
@@ -448,7 +479,11 @@ export function FieldDrawingViewer({
       tap.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
       return;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture only keeps the stroke when a finger slides off the sheet; drawing works without it.
+    }
     strokePointer.current = event.pointerId;
     setStroke({ tool, points: [point] });
   };
@@ -486,16 +521,59 @@ export function FieldDrawingViewer({
     const points = point && stroke.tool !== "pen" ? [stroke.points[0], point] : stroke.points;
     strokePointer.current = null;
     setStroke(null);
+    const [from, to] = [points[0], points[points.length - 1]];
+    if (stroke.tool === "measure") {
+      if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.008) return;
+      if (scalePanel?.calibrating) setScalePanel({ calibrating: true, line: [from, to] });
+      else if (scale && pageSize)
+        addShape({
+          type: "measure",
+          points: [from, to],
+          color,
+          width: 2,
+          text: formatMetres(measureMetres(from, to, pageSize.width, pageSize.height, scale.metresPerPoint)),
+        });
+      return;
+    }
     if (stroke.tool === "pen") addShape(penShape(points, color));
     else if (stroke.tool === "arrow" || stroke.tool === "rect" || stroke.tool === "cloud")
       addShape(shapeFromDrag(stroke.tool, points[0], points[points.length - 1], color));
   };
-  const strokeShape: MarkupShape | null =
-    stroke && stroke.points.length >= 2
-      ? stroke.tool === "pen"
-        ? { type: "pen", points: stroke.points, color, width: 3 }
-        : { type: stroke.tool as "arrow" | "rect" | "cloud", points: stroke.points, color, width: 3 }
-      : null;
+  const liveLength = (from: Point, to: Point) =>
+    !scalePanel?.calibrating && scale && pageSize
+      ? formatMetres(measureMetres(from, to, pageSize.width, pageSize.height, scale.metresPerPoint))
+      : undefined;
+  let strokeShape: MarkupShape | null = null;
+  if (stroke && stroke.points.length >= 2) {
+    if (stroke.tool === "pen") strokeShape = { type: "pen", points: stroke.points, color, width: 3 };
+    else if (stroke.tool === "measure")
+      strokeShape = {
+        type: "measure",
+        points: stroke.points,
+        color,
+        width: 2,
+        text: liveLength(stroke.points[0], stroke.points[1]),
+      };
+    else strokeShape = { type: stroke.tool as "arrow" | "rect" | "cloud", points: stroke.points, color, width: 3 };
+  }
+  const calibrationShape: MarkupShape | null = scalePanel?.line
+    ? { type: "line", points: scalePanel.line, color: "black", width: 2 }
+    : null;
+  const applyScale = (next: Scale) => {
+    setScale(next);
+    try {
+      window.localStorage.setItem(scaleKey(fileVersionId, page), JSON.stringify(next));
+    } catch {
+      // Private browsing: the scale lasts for this visit only.
+    }
+    setScalePanel(null);
+    setTool("measure");
+  };
+  const scaleLabel = scale
+    ? fill(copy.scaleIs, {
+        scale: scale.denominator ? `${format(1)}:${format(scale.denominator)}` : copy.scaleFromKnown,
+      })
+    : null;
 
   const pages = documentState.status === "ready" ? documentState.pdf.numPages : 0;
   const hidden = new Set([draft?.markupId, draft?.replacesMarkupId].filter(Boolean));
@@ -616,9 +694,26 @@ export function FieldDrawingViewer({
           onTool={(next) => {
             setTool(next);
             setTextAt(null);
+            if (next === "measure" && !scale) setScalePanel({ calibrating: false, line: null });
+            else if (next !== "measure") setScalePanel(null);
           }}
           onColor={setColor}
         />
+      ) : null}
+      {editing && tool === "measure" && !scalePanel ? (
+        <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1 text-xs">
+          {scaleLabel ? <span className="font-medium">{scaleLabel}</span> : null}
+          <span className="text-muted-foreground">{copy.measureHint}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ms-auto"
+            onClick={() => setScalePanel({ calibrating: false, line: null })}
+          >
+            {copy.setScale}
+          </Button>
+        </div>
       ) : null}
       <div
         className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-xs"
@@ -711,7 +806,11 @@ export function FieldDrawingViewer({
                 onPointerCancel={cancelStroke}
               >
                 <ShapeList
-                  shapes={strokeShape ? [...shapes, strokeShape] : shapes}
+                  shapes={[
+                    ...shapes,
+                    ...(strokeShape ? [strokeShape] : []),
+                    ...(calibrationShape ? [calibrationShape] : []),
+                  ]}
                   width={size.width}
                   height={size.height}
                 />
@@ -755,6 +854,30 @@ export function FieldDrawingViewer({
             if (then === "close") onClose();
           }}
           onCancel={() => setConfirm(null)}
+        />
+      ) : scalePanel ? (
+        <MarkupScalePanel
+          copy={copy}
+          formatNumber={format}
+          calibrating={scalePanel.calibrating}
+          knownLineDrawn={Boolean(scalePanel.line)}
+          onSheetScale={(denominator) => {
+            const metresPerPoint = metresPerPointFromSheetScale(denominator);
+            if (metresPerPoint) applyScale({ metresPerPoint, denominator });
+          }}
+          onStartKnown={() => {
+            setTool("measure");
+            setScalePanel({ calibrating: true, line: null });
+          }}
+          onKnownLength={(metres) => {
+            const line = scalePanel.line;
+            const metresPerPoint =
+              line && pageSize
+                ? metresPerPointFromKnownLength(line[0], line[1], pageSize.width, pageSize.height, metres)
+                : null;
+            if (metresPerPoint) applyScale({ metresPerPoint, denominator: null });
+          }}
+          onCancel={() => setScalePanel(null)}
         />
       ) : textAt ? (
         <MarkupTextForm
