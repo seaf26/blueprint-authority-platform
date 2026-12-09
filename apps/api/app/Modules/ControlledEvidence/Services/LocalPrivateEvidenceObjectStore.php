@@ -30,7 +30,12 @@ final readonly class LocalPrivateEvidenceObjectStore implements PrivateEvidenceO
             throw new RuntimeException('The private evidence file could not be stored.');
         }
 
-        if (! $disk->setVisibility($storedPath, 'private') || $disk->getVisibility($storedPath) !== 'private') {
+        // Windows has no Unix file modes, so the visibility read-back cannot confirm
+        // privacy there; real servers run Linux, where the strict check stays.
+        $privacyConfirmed = PHP_OS_FAMILY === 'Windows'
+            ? $disk->setVisibility($storedPath, 'private')
+            : $disk->setVisibility($storedPath, 'private') && $disk->getVisibility($storedPath) === 'private';
+        if (! $privacyConfirmed) {
             $disk->delete($storedPath);
             throw new RuntimeException('The stored evidence file could not be kept private.');
         }
