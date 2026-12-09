@@ -43,7 +43,7 @@ paths:
       summary: Record that the caller downloaded or printed a project, contract or tender list.
       description: >-
         Owner decision 2026-12-06: anyone who can see a list may download exactly those rows, and each download is recorded
-        and shown in the project activity log (activity-log under the project phase, payment-ledger under payments,
+        and shown in the project activity log (activity-log under the project phase, payment-ledger and payment-accounting under payments,
         award-report under tender). The caller must be able to read the named list now: the activity log by the rule of
         getProjectActivityLog, the payment ledger by the rule of the contract's payment-ipc-status-history read, and the
         award report (a printed page, recorded with format print) by the rule of the tender's opening-session read, once
@@ -61,12 +61,12 @@ paths:
               additionalProperties: false
               required: [list, rowCount]
               properties:
-                list: { type: string, enum: [activity-log, payment-ledger, award-report] }
+                list: { type: string, enum: [activity-log, payment-ledger, payment-accounting, award-report] }
                 rowCount: { type: integer, minimum: 0, maximum: 100000 }
                 contractId:
                   type: string
                   format: uuid
-                  description: Required for payment-ledger (a contract of this project) and not accepted for other lists.
+                  description: Required for payment-ledger and payment-accounting (a contract of this project) and not accepted for other lists.
                 tenderId:
                   type: string
                   format: uuid

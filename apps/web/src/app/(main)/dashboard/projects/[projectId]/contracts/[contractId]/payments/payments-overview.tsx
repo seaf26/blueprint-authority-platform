@@ -1,14 +1,14 @@
 import { cn } from "cn";
 
+import { StatStrip } from "@/components/app/stat-strip";
+import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 
-import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
-import { StatStrip } from "@/components/app/stat-strip";
-import type { PaymentFigures } from "./payment-figures.mjs";
 import { ExportCsvButton } from "../../../design/export-csv-button";
+import type { PaymentFigures } from "./payment-figures.mjs";
 
 /** Payment ledger state mapped onto the shared status vocabulary. */
 function ledgerStatus(status: string, overdue: boolean): StatusKey {
@@ -37,7 +37,10 @@ export function PaymentsOverview({
 }) {
   const copy = dashboardMessages[locale].workspace.paymentsOverview;
   const count = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
-  const percent = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", { style: "percent", maximumFractionDigits: 2 });
+  const percent = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    style: "percent",
+    maximumFractionDigits: 2,
+  });
   const money = (minor: number | null, currency: string | null = figures.currency) => (
     <bdi dir="ltr">{formatMoneyMinor(minor, currency, locale)}</bdi>
   );
@@ -62,7 +65,9 @@ export function PaymentsOverview({
       <section aria-label={copy.rulesLabel} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {copy.rules.map((rule, index) => (
           <div key={rule.title} className="space-y-1.5 rounded-md border p-4">
-            <p className="text-muted-foreground text-xs font-medium">{interpolate(copy.ruleNumber, { number: count.format(index + 1) })}</p>
+            <p className="text-muted-foreground text-xs font-medium">
+              {interpolate(copy.ruleNumber, { number: count.format(index + 1) })}
+            </p>
             <p className="text-sm font-medium">{rule.title}</p>
             <p className="text-muted-foreground text-xs leading-5">{rule.body}</p>
           </div>
@@ -76,7 +81,14 @@ export function PaymentsOverview({
             id: "waiting",
             label: copy.statWaiting,
             value: count.format(figures.counts.waiting),
-            note: figures.counts.waiting > 0 ? <>{copy.statWaitingNote} {money(figures.waitingNetMinor)}</> : copy.statWaitingNone,
+            note:
+              figures.counts.waiting > 0 ? (
+                <>
+                  {copy.statWaitingNote} {money(figures.waitingNetMinor)}
+                </>
+              ) : (
+                copy.statWaitingNone
+              ),
           },
           {
             id: "paid",
@@ -102,11 +114,15 @@ export function PaymentsOverview({
           <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {STEPS.map((step, index) => (
               <li key={step} className="space-y-1.5 rounded-md border p-3">
-                <p className="text-muted-foreground text-xs">{interpolate(copy.stepNumber, { number: count.format(index + 1) })}</p>
+                <p className="text-muted-foreground text-xs">
+                  {interpolate(copy.stepNumber, { number: count.format(index + 1) })}
+                </p>
                 <p className="text-sm font-medium">{copy.steps[step].title}</p>
                 <p className="text-muted-foreground text-xs leading-5">{copy.steps[step].body}</p>
                 {step === "owner" ? (
-                  <p className="text-xs font-medium">{interpolate(copy.stepWaiting, { count: count.format(figures.counts.waiting) })}</p>
+                  <p className="text-xs font-medium">
+                    {interpolate(copy.stepWaiting, { count: count.format(figures.counts.waiting) })}
+                  </p>
                 ) : null}
                 {step === "paid" ? (
                   <p className="text-xs font-medium">
@@ -145,11 +161,21 @@ export function PaymentsOverview({
                 <tbody>
                   {figures.waiting.map((row) => (
                     <tr key={row.claimId} className="border-b last:border-0">
-                      <td className="py-2.5 pe-4 font-mono text-xs" dir="ltr">{row.claimId.slice(0, 8)}</td>
-                      <td className="py-2.5 pe-4 whitespace-nowrap">{formatProjectDateTime(row.reCertifiedAt, locale, timeZone)}</td>
-                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.grossMinor, row.currency)}</td>
-                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.retentionMinor, row.currency)}</td>
-                      <td className="py-2.5 pe-4 text-end font-medium whitespace-nowrap tabular-nums">{money(row.netMinor, row.currency)}</td>
+                      <td className="py-2.5 pe-4 font-mono text-xs" dir="ltr">
+                        {row.claimId.slice(0, 8)}
+                      </td>
+                      <td className="py-2.5 pe-4 whitespace-nowrap">
+                        {formatProjectDateTime(row.reCertifiedAt, locale, timeZone)}
+                      </td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">
+                        {money(row.grossMinor, row.currency)}
+                      </td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">
+                        {money(row.retentionMinor, row.currency)}
+                      </td>
+                      <td className="py-2.5 pe-4 text-end font-medium whitespace-nowrap tabular-nums">
+                        {money(row.netMinor, row.currency)}
+                      </td>
                       <td className="py-2.5 whitespace-nowrap">{date(row.dueDate)}</td>
                     </tr>
                   ))}
@@ -165,14 +191,25 @@ export function PaymentsOverview({
           <div className="space-y-1.5">
             <CardTitle>{copy.ledgerTitle}</CardTitle>
             <CardDescription>{copy.ledgerDescription}</CardDescription>
+            <CardDescription>{copy.accountingHint}</CardDescription>
           </div>
           {/* Owner decision 2026-12-06: whoever sees this ledger may download it; the download is logged. */}
-          <ExportCsvButton
-            locale={locale}
-            projectId={projectId}
-            list="payment-ledger"
-            endpoint={`/api/projects/${encodeURIComponent(projectId)}/exports/payment-ledger?contract=${encodeURIComponent(contractId)}`}
-          />
+          <div className="flex flex-wrap gap-3">
+            <ExportCsvButton
+              locale={locale}
+              projectId={projectId}
+              list="payment-ledger"
+              endpoint={`/api/projects/${encodeURIComponent(projectId)}/exports/payment-ledger?contract=${encodeURIComponent(contractId)}`}
+            />
+            {/* Gap plan step 1 (9 Dec 2026): the same certificates and their verified payments, one dated row each. */}
+            <ExportCsvButton
+              locale={locale}
+              projectId={projectId}
+              list="payment-accounting"
+              label={copy.accountingDownload}
+              endpoint={`/api/projects/${encodeURIComponent(projectId)}/exports/payment-accounting?contract=${encodeURIComponent(contractId)}`}
+            />
+          </div>
         </CardHeader>
         <CardContent>
           {figures.rows.length === 0 ? (
@@ -203,10 +240,18 @@ export function PaymentsOverview({
                           {row.ipcId.slice(0, 8)}
                         </a>
                       </td>
-                      <td className="py-2.5 pe-4 whitespace-nowrap">{formatProjectDateTime(row.issuedAt, locale, timeZone)}</td>
-                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.approvedMinor, row.currency)}</td>
-                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.paidMinor, row.currency)}</td>
-                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">{money(row.balanceMinor, row.currency)}</td>
+                      <td className="py-2.5 pe-4 whitespace-nowrap">
+                        {formatProjectDateTime(row.issuedAt, locale, timeZone)}
+                      </td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">
+                        {money(row.approvedMinor, row.currency)}
+                      </td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">
+                        {money(row.paidMinor, row.currency)}
+                      </td>
+                      <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">
+                        {money(row.balanceMinor, row.currency)}
+                      </td>
                       <td className={cn("py-2.5 pe-4 whitespace-nowrap", row.overdue && "font-semibold")}>
                         {date(row.dueDate)}
                         {row.overdue ? <> · {copy.overdue}</> : null}

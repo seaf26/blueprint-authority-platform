@@ -73,6 +73,7 @@ export const ACTIVITY_ACTION_KEYS = Object.freeze([
   "payments.ipc.receipt.confirm",
   "payments.variation-order.propose",
   "payments.export.payment-ledger",
+  "payments.export.payment-accounting",
 ]);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

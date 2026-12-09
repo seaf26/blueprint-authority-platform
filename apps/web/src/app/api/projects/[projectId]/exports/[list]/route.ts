@@ -7,6 +7,7 @@ import {
   activityApiPath,
   parseActivityLog,
 } from "@/app/(main)/dashboard/projects/[projectId]/activity/activity-log.mjs";
+import { accountingEntries } from "@/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/payment-accounting.mjs";
 import { approvedPaymentLedger } from "@/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/payment-ledger";
 import { csvDateTime, toCsv } from "@/app/(main)/dashboard/projects/[projectId]/design/design-exports.mjs";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -22,8 +23,10 @@ import {
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LISTS = ["activity-log", "payment-ledger"] as const;
+const LISTS = ["activity-log", "payment-ledger", "payment-accounting"] as const;
 type ProjectList = (typeof LISTS)[number];
+// Lists that belong to one contract of the project, named in the address.
+const CONTRACT_LISTS: readonly ProjectList[] = ["payment-ledger", "payment-accounting"];
 // The log is read 50 at a time; a log longer than 10,000 actions is refused rather than cut short silently.
 const MAX_ACTIVITY_PAGES = 200;
 
@@ -47,9 +50,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   const requested = list === "activity-log" ? search.get("phase") : null;
   if (requested !== null && !ACTIVITY_PHASES.includes(requested as ActivityPhase)) return json("invalid", 404);
   const phase = requested as ActivityPhase | null;
-  // The payment ledger belongs to one contract of the project, named in the address.
-  const contractId = list === "payment-ledger" ? search.get("contract") : null;
-  if (list === "payment-ledger" && (contractId === null || !UUID.test(contractId))) return json("invalid", 404);
+  const forContract = CONTRACT_LISTS.includes(list as ProjectList);
+  const contractId = forContract ? search.get("contract") : null;
+  if (forContract && (contractId === null || !UUID.test(contractId))) return json("invalid", 404);
 
   const project = await permittedProjectDetails(handle, projectId);
   if (project.status === "unauthenticated") return json("unauthenticated", 401);
@@ -61,7 +64,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   const timeZone = settings?.timezone ?? "UTC";
 
   const outcome = contractId
-    ? await ledgerRows(handle, projectId, contractId, locale, timeZone)
+    ? await ledgerRows(handle, projectId, contractId, list === "payment-accounting", locale, timeZone)
     : await activityRows(handle, projectId, phase, locale, timeZone);
   if (typeof outcome === "string") {
     return json(outcome, { unauthenticated: 401, inaccessible: 404, unavailable: 502 }[outcome]);
@@ -78,7 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
 
   const date = csvDateTime(new Date().toISOString(), timeZone).slice(0, 10);
   const name = contractId
-    ? `payment-ledger-${contractId.slice(0, 8)}-${date}.csv`
+    ? `${list}-${contractId.slice(0, 8)}-${date}.csv`
     : `activity-log${phase ? `-${phase}` : ""}-${projectId.slice(0, 8)}-${date}.csv`;
   return new NextResponse(toCsv(outcome.header, outcome.rows), {
     status: 200,
@@ -101,11 +104,15 @@ function amount(minor: number | null, currency: string | null) {
   return `${minor < 0 ? "-" : ""}${whole}${decimals === 0 ? "" : `.${digits.slice(-decimals)}`}`;
 }
 
-/** The Owner-approved certificate ledger, exactly the rows the Payments page shows this reader. */
+/**
+ * The Owner-approved certificate ledger, exactly the rows the Payments page shows this reader; or, for the accounting
+ * file, the same certificates and their verified payments as dated entries.
+ */
 async function ledgerRows(
   handle: string,
   projectId: string,
   contractId: string,
+  accounting: boolean,
   locale: "en" | "ar",
   timeZone: string,
 ): Promise<Rows | Failure> {
@@ -117,6 +124,38 @@ async function ledgerRows(
   if (ledger.status !== "ready") return ledger.status;
   const copy = dashboardMessages[locale].workspace.paymentsOverview;
   const yesNo = dashboardMessages[locale].designExports;
+  if (accounting) {
+    const a = copy.accountingCsv;
+    const day = (iso: string | null) => (iso ? csvDateTime(iso, timeZone).slice(0, 10) : null);
+    return {
+      header: [
+        a.date,
+        a.entry,
+        a.contract,
+        a.ipc,
+        a.reference,
+        a.currency,
+        a.payable,
+        a.paid,
+        a.balance,
+        a.verified,
+        a.receipt,
+      ],
+      rows: accountingEntries(ledger.certificates).map((entry) => [
+        day(entry.at),
+        entry.kind === "certificate" ? a.certificateEntry : a.paymentEntry,
+        contractId,
+        entry.ipcId,
+        entry.reference,
+        entry.currency,
+        amount(entry.payableMinor, entry.currency),
+        amount(entry.paidMinor, entry.currency),
+        amount(entry.balanceAfterMinor, entry.currency),
+        day(entry.verifiedAt),
+        day(entry.receiptAt),
+      ]),
+    };
+  }
   const c = copy.ledgerCsv;
   return {
     header: [c.ipc, c.approved, c.currency, c.amount, c.paid, c.balance, c.due, c.overdue, c.status],

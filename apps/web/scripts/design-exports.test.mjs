@@ -213,7 +213,7 @@ test("the review-time report has its page, CSV and recorded print, reached from 
 
 test("the payment ledger downloads the Payments page ledger for that contract, recorded first, in both languages", async () => {
   const route = await source("app/api/projects/[projectId]/exports/[list]/route.ts");
-  assert.match(route, /const LISTS = \["activity-log", "payment-ledger"\] as const;/);
+  assert.match(route, /const LISTS = \["activity-log", "payment-ledger", "payment-accounting"\] as const;/);
   assert.match(route, /approvedPaymentLedger\(handle, contractId, timeZone\)/, "same reader as the Payments page");
   assert.match(
     route,

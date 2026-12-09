@@ -21,11 +21,14 @@ export function ExportCsvButton({
   projectId,
   list,
   endpoint,
+  label,
 }: {
   locale: DashboardLocale;
   projectId: string;
-  list: ExportList | "activity-log" | "payment-ledger";
+  list: ExportList | "activity-log" | "payment-ledger" | "payment-accounting";
   endpoint?: string;
+  /** Button text when one card offers more than one download. */
+  label?: string;
 }) {
   const copy = dashboardMessages[locale].designExports;
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -67,7 +70,7 @@ export function ExportCsvButton({
     <div className="flex flex-col items-start gap-1">
       <Button type="button" variant="outline" size="sm" onClick={download} disabled={state.kind === "busy"}>
         <Download aria-hidden="true" />
-        {copy.downloadCsv}
+        {label ?? copy.downloadCsv}
       </Button>
       <p className="text-muted-foreground min-h-4 text-xs" role="status" aria-live="polite">
         {state.kind === "busy" ? copy.preparing : null}

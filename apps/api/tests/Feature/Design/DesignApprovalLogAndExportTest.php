@@ -279,6 +279,15 @@ final class DesignApprovalLogAndExportTest extends TestCase
         $payments->assertJsonPath('data.items.0.action', 'payments.export.payment-ledger')
             ->assertJsonPath('data.items.0.phase', 'payments')
             ->assertJsonPath('data.items.0.contractId', $contractId);
+
+        // The accounting file (gap plan step 1) follows the same reader rule and is logged under its own name.
+        Passport::actingAs($this->users['engineer']);
+        $this->postJson($path, ['list' => 'payment-accounting', 'rowCount' => 1, 'contractId' => $contractId])->assertNotFound();
+        Passport::actingAs($this->users['reviewer']);
+        $this->postJson($path, ['list' => 'payment-accounting', 'rowCount' => 1])->assertUnprocessable();
+        $this->postJson($path, ['list' => 'payment-accounting', 'rowCount' => 3, 'contractId' => $contractId])->assertCreated();
+        self::assertSame(2, DB::table('project_export_audits')->count());
+        self::assertSame(1, DB::table('project_export_audits')->where('action', 'payments.export.payment-accounting')->where('contract_id', $contractId)->count());
     }
 
     /** @param list<string>|null $disciplines */

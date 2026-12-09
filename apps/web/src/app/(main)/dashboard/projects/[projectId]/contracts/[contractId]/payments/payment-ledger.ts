@@ -4,6 +4,7 @@ import { projectDateInputValue } from "@/lib/i18n/project-date";
 import { ipcPaymentPosition, paymentIpcStatusHistory } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
+import type { AccountingCertificateInput } from "./payment-accounting.mjs";
 import { type PaymentRow, paymentFigures } from "./payment-figures.mjs";
 
 /**
@@ -15,7 +16,10 @@ export async function approvedPaymentLedger(
   handle: string,
   contractId: string,
   timeZone: string,
-): Promise<{ status: "ready"; rows: PaymentRow[] } | { status: "unauthenticated" | "inaccessible" | "unavailable" }> {
+): Promise<
+  | { status: "ready"; rows: PaymentRow[]; certificates: AccountingCertificateInput[] }
+  | { status: "unauthenticated" | "inaccessible" | "unavailable" }
+> {
   const history = await paymentIpcStatusHistory(handle, contractId);
   if (history.status === "unauthenticated") return { status: "unauthenticated" };
   if (history.status === "inaccessible" || history.status === "denied") return { status: "inaccessible" };
@@ -45,6 +49,8 @@ export async function approvedPaymentLedger(
   );
   return {
     status: "ready",
+    // The same certificates with their verified payments, for the accounting file.
+    certificates: approved.map(({ ipcId, issuedAt, position }) => ({ ipcId, issuedAt, position })),
     rows: paymentFigures({ approved, pending: [], today: projectDateInputValue(timeZone) }).rows,
   };
 }

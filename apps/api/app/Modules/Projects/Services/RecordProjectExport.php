@@ -21,10 +21,10 @@ use Illuminate\Support\Str;
 final readonly class RecordProjectExport
 {
     /** List => the activity-log phase its download is shown under. */
-    public const LISTS = ['activity-log' => 'project', 'payment-ledger' => 'payments', 'award-report' => 'tender'];
+    public const LISTS = ['activity-log' => 'project', 'payment-ledger' => 'payments', 'payment-accounting' => 'payments', 'award-report' => 'tender'];
 
     /** Lists that belong to one contract of the project. */
-    public const CONTRACT_LISTS = ['payment-ledger'];
+    public const CONTRACT_LISTS = ['payment-ledger', 'payment-accounting'];
 
     /** Lists that belong to one tender of the project. */
     public const TENDER_LISTS = ['award-report'];
@@ -88,7 +88,8 @@ final readonly class RecordProjectExport
         return match ($list) {
             'activity-log' => $this->activityLog->viewerSide($user, $projectId) !== null,
             // The ledger on the Payments page is built from the approved-certificate history; same reader, same rule.
-            'payment-ledger' => $this->paymentHistory->execute($user, (string) $contractId)['status'] === 'ready',
+            // The accounting file is the same certificates with their verified payments (gap plan step 1, 9 Dec 2026).
+            'payment-ledger', 'payment-accounting' => $this->paymentHistory->execute($user, (string) $contractId)['status'] === 'ready',
             // The award report is printed from the opening-session read; same reader, same rule, and only once bids are opened.
             'award-report' => $tenderId !== null && $this->tenderOpened($user, $projectId, $tenderId),
             default => false,
