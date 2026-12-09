@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { permissionName, roleName } from "@/lib/i18n/permission-names";
 import { signatureCopy } from "@/lib/signature/signature-image";
 import { currentAccessGrants, currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
@@ -120,8 +121,8 @@ export default async function AccountSettingsPage() {
                 return (
                   <li key={grant.grantId} className="space-y-3 py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-medium">
-                        <bdi dir="ltr">{grant.roleId}</bdi>
+                      <span className="text-sm font-medium" title={grant.roleId}>
+                        <bdi dir="auto">{roleName(grant.roleId, locale)}</bdi>
                       </span>
                       <Badge variant="outline">{copy.currentGrant}</Badge>
                     </div>
@@ -138,8 +139,8 @@ export default async function AccountSettingsPage() {
                     <fieldset className="flex flex-wrap gap-2">
                       <legend className="sr-only">{copy.accessPermissions}</legend>
                       {grant.permissionIds.map((permission) => (
-                        <Badge key={permission} variant="secondary">
-                          <bdi dir="ltr">{permission}</bdi>
+                        <Badge key={permission} variant="secondary" title={permission}>
+                          <bdi dir="auto">{permissionName(permission, locale)}</bdi>
                         </Badge>
                       ))}
                     </fieldset>

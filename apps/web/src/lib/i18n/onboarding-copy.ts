@@ -368,6 +368,7 @@ const en = {
     currentTitle: "Roles already given",
     currentDescription: "Change the end date or remove a role.",
     roleNames: {
+      "owner-administrator": "Owner Administrator",
       "owner-ceo": "Chief Executive (CEO)",
       "owner-project-manager": "Project Manager",
       "owner-procurement-manager": "Procurement Manager",
@@ -827,6 +828,7 @@ const ar: OnboardingCopy = {
     currentTitle: "الأدوار الممنوحة",
     currentDescription: "غيّر تاريخ الانتهاء أو أزل دورًا.",
     roleNames: {
+      "owner-administrator": "مسؤول المالك",
       "owner-ceo": "الرئيس التنفيذي",
       "owner-project-manager": "مدير المشروع",
       "owner-procurement-manager": "مدير المشتريات",
