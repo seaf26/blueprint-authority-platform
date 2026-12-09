@@ -23,6 +23,7 @@ import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { getPreference } from "@/server/server-actions";
 
 import { AccountPreferencesSync } from "./_components/account-preferences-sync";
+import { FormDraftKeeper } from "./_components/form-draft-keeper";
 import { LayoutControls } from "./_components/header/layout-controls";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { ProjectContextSwitcher } from "./_components/header/project-context-switcher";
@@ -143,6 +144,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         </SidebarInset>
         <ServiceWorkerRegistration />
         <OutboxSender />
+        <FormDraftKeeper accountId={account.customer.id} locale={locale} />
         <AccountPreferencesSync accountId={account.customer.id} initial={accountLook} />
       </SidebarProvider>
     </WorkContextProvider>

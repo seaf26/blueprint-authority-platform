@@ -59,7 +59,7 @@ final readonly class ProjectActivityLog
     /**
      * @return array{status:'available',viewerSide:'owner'|'participant',items:list<array<string,mixed>>,nextCursor:string|null}|array{status:'not-found'}|array{status:'invalid-cursor'}
      */
-    public function read(User $user, string $projectId, ?string $phase, ?string $before): array
+    public function read(User $user, string $projectId, ?string $phase, ?string $before, bool $mineOnly = false): array
     {
         $viewerSide = $this->viewerSide($user, $projectId);
         $account = $this->authority->customerAccountFor($user);
@@ -101,6 +101,9 @@ final readonly class ProjectActivityLog
                 ->orWhere('company.id', $viewerCompany));
         } else {
             $query->where('company.id', $viewerCompany);
+        }
+        if ($mineOnly) {
+            $query->where('activity.actor_customer_account_id', (string) $account->id);
         }
         if ($cursor !== null) {
             $query->where(static fn (Builder $q) => $q

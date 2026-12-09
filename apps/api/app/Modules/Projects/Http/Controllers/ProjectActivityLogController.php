@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
-/** Stitch S15: read-only project activity log. Query: phase (optional), before (cursor from the previous page). */
+/** Stitch S15: read-only project activity log. Query: phase (optional), before (cursor from the previous page), actor=me (only the caller's own actions). */
 final class ProjectActivityLogController extends Controller
 {
     public function __invoke(Request $request, string $projectId, ProjectActivityLog $log): JsonResponse
@@ -18,16 +18,18 @@ final class ProjectActivityLogController extends Controller
         if (! $user instanceof User) {
             return $this->error('UNAUTHENTICATED', 'Authentication is required.', 401);
         }
-        $unknown = array_diff(array_keys($request->query()), ['phase', 'before']);
+        $unknown = array_diff(array_keys($request->query()), ['phase', 'before', 'actor']);
         $phase = $request->query('phase');
         $before = $request->query('before');
+        $actor = $request->query('actor');
         if ($unknown !== []
             || ($phase !== null && (! is_string($phase) || ! in_array($phase, ProjectActivityLog::PHASES, true)))
-            || ($before !== null && ! is_string($before))) {
-            return $this->error('INVALID_REQUEST', 'Only phase and before are accepted.', 422);
+            || ($before !== null && ! is_string($before))
+            || ($actor !== null && $actor !== 'me')) {
+            return $this->error('INVALID_REQUEST', 'Only phase, before and actor=me are accepted.', 422);
         }
 
-        $result = $log->read($user, $projectId, $phase, $before);
+        $result = $log->read($user, $projectId, $phase, $before, $actor === 'me');
         if ($result['status'] === 'invalid-cursor') {
             return $this->error('INVALID_REQUEST', 'The page cursor is not valid.', 422);
         }

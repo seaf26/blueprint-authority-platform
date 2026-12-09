@@ -143,6 +143,26 @@ final class ProjectActivityLogTest extends TestCase
         self::assertSame(['design.drawing.register'], array_column($consultant->json('data.items'), 'action'));
     }
 
+    public function test_actor_me_keeps_only_the_callers_own_actions(): void
+    {
+        $this->audit('design_audits', 'owner-outsider', self::OWNER, 'design.ceo.reject', '2026-12-05 12:00:00');
+
+        Passport::actingAs($this->users['owner']);
+        $all = $this->getJson('/api/v1/projects/'.self::PROJECT.'/activity')->assertOk();
+        self::assertContains('Owner-outsider Person', array_column($all->json('data.items'), 'actorLabel'));
+
+        $mine = $this->getJson('/api/v1/projects/'.self::PROJECT.'/activity?actor=me')->assertOk();
+        $labels = array_unique(array_column($mine->json('data.items'), 'actorLabel'));
+        self::assertSame(['Owner Person'], array_values($labels));
+        self::assertNotContains('design.ceo.reject', array_column($mine->json('data.items'), 'action'));
+
+        Passport::actingAs($this->users['contractor']);
+        $contractor = $this->getJson('/api/v1/projects/'.self::PROJECT.'/activity?actor=me')->assertOk();
+        self::assertSame(['site.ir.submit', 'tender.bid.submit'], array_column($contractor->json('data.items'), 'action'));
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/activity?actor=someone')->assertStatus(422);
+    }
+
     public function test_people_without_a_role_on_the_project_get_not_found(): void
     {
         Passport::actingAs($this->users['contractor-outsider']);

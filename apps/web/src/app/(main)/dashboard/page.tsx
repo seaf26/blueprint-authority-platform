@@ -14,6 +14,7 @@ import {
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
+import { loadMyActions } from "./_home/load-actions";
 import { loadConsultantGroups } from "./_home/load-consultant";
 import { loadContractorGroups } from "./_home/load-contractor";
 import { loadOwnerGroups } from "./_home/load-owner";
@@ -137,20 +138,26 @@ export default async function Page() {
     profile: detail[index]?.profile ?? null,
   }));
   const now = Date.now();
-  const groups =
+  const [groups, actions] = await Promise.all([
     kind === "contractor"
-      ? await loadContractorGroups(handle, locale, now)
+      ? loadContractorGroups(handle, locale, now)
       : kind === "consultant"
-        ? await loadConsultantGroups(handle, locale, now, list)
-        : await loadOwnerGroups(handle, locale, now, list);
+        ? loadConsultantGroups(handle, locale, now, list)
+        : loadOwnerGroups(handle, locale, now, list),
+    // Owner pick 9 Dec 2026: Home shows the person's own last actions, read with actor=me.
+    loadMyActions(handle, list),
+  ]);
 
   return (
     <RoleHome
+      accountId={account.customer.id}
+      actions={actions}
       companyLabel={account.customer.label}
       groups={groups}
       kind={kind}
       locale={locale}
       projects={projectRows}
+      now={now}
       projectsComplete={listComplete}
     />
   );

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { clearAllDrafts } from "@/lib/form-drafts/form-drafts.client";
 import { wipeOfflineData } from "@/lib/offline/idb-store.mjs";
 
 type LogoutButtonProps = {
@@ -52,6 +53,8 @@ export function LogoutButton({ label, pendingLabel, errorLabel, missingCsrfLabel
         setPending(false);
         return;
       }
+      // Owner request 9 Dec 2026: half-filled form drafts are cleared on sign-out too.
+      clearAllDrafts();
       // Spec 347 (owner decision 9 Dec 2026): signing out wipes everything kept on this phone for offline use.
       await wipeOfflineData();
       window.location.assign("/auth/v2/login");
