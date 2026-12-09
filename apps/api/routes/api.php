@@ -243,6 +243,7 @@ use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SiteFieldDrawingNotesController;
 use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
+use App\Modules\Site\Http\Controllers\FieldDrawingMarkupController;
 use App\Modules\Site\Http\Controllers\SiteSavedOnSiteController;
 use App\Modules\Site\Http\Controllers\SiteVoiceNoteController;
 use App\Modules\Site\Http\Controllers\StreamSiteNotificationsController;
@@ -737,6 +738,21 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')
             ->whereUuid('shopDrawingId')
             ->name('site.field-documents.site-notes.store');
+        Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/markups', [FieldDrawingMarkupController::class, 'index'])
+            ->whereUuid('contractId')->whereUuid('shopDrawingId')
+            ->name('site.field-documents.markups.index');
+        Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/markups', [FieldDrawingMarkupController::class, 'store'])
+            ->whereUuid('contractId')->whereUuid('shopDrawingId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:60,1'])->name('site.field-documents.markups.store');
+        Route::put('contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}', [FieldDrawingMarkupController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('shopDrawingId')->whereUuid('markupId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:120,1'])->name('site.field-documents.markups.update');
+        Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/share', [FieldDrawingMarkupController::class, 'share'])
+            ->whereUuid('contractId')->whereUuid('shopDrawingId')->whereUuid('markupId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:60,1'])->name('site.field-documents.markups.share');
+        Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/discard', [FieldDrawingMarkupController::class, 'discard'])
+            ->whereUuid('contractId')->whereUuid('shopDrawingId')->whereUuid('markupId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:60,1'])->name('site.field-documents.markups.discard');
         Route::post('contracts/{contractId}/field-documents/{shopDrawingId}/site-notes/{noteId}/commands/withdraw', [SiteFieldDrawingNotesController::class, 'withdraw'])
             ->whereUuid('contractId')
             ->whereUuid('shopDrawingId')

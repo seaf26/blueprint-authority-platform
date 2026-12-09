@@ -1,0 +1,179 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority field drawing markup contract
+  version: 0.1.0-site-drawing-markups
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 348 (owner decisions 2026-12-09). Markups on a contract's current field drawing (the approved PDF shop drawing).
+    A markup is a layer of shapes on one exact file version and page, in page coordinates from 0 to 1; the drawing file
+    is never changed. Anyone who may read the field drawing may draw. A draft is seen only by the drawer's company and is
+    changed, shared or discarded only by its author. Sharing freezes it and shows it to every contract party; a shared
+    markup is never changed or deleted, only replaced once by a newer markup from the same company that names it.
+    Unknown, unreadable or other people's markups answer 404 alike. Every step is audited. The pinned Site and
+    Contracts phase contracts are not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+    get:
+      operationId: listFieldDrawingMarkups
+      summary: Shared markups and the caller's own company's drafts on this field drawing, oldest first.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Markups., content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Markup' } } } } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createFieldDrawingMarkup
+      summary: Start a draft markup. The caller picks the id; repeating the same request is a replay.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [markupId, fileVersionId, page, shapes]
+              properties:
+                markupId: { type: string, format: uuid }
+                fileVersionId: { type: string, format: uuid, description: Must be the drawing's current file. }
+                page: { type: integer, minimum: 1, maximum: 2000 }
+                shapes: { $ref: '#/components/schemas/Shapes' }
+                replacesMarkupId: { type: [string, 'null'], format: uuid, description: A shared markup of the caller's company. }
+      responses:
+        '201': { $ref: '#/components/responses/One' }
+        '200': { $ref: '#/components/responses/One' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'MARKUP_CONFLICT (id reused differently, or the shared markup is already replaced).', $ref: '#/components/responses/Error' }
+        '422': { description: VALIDATION_FAILED or MARKUP_INVALID., $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+      - { $ref: '#/components/parameters/MarkupId' }
+    put:
+      operationId: updateFieldDrawingMarkup
+      summary: Replace the shapes of the caller's own draft.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, shapes]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+                shapes: { $ref: '#/components/schemas/Shapes' }
+      responses:
+        '200': { $ref: '#/components/responses/One' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: MARKUP_CHANGED., $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/share:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+      - { $ref: '#/components/parameters/MarkupId' }
+    post:
+      operationId: shareFieldDrawingMarkup
+      summary: Share the caller's own draft with every contract party; it is frozen from then on.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { $ref: '#/components/requestBodies/RecordVersion' }
+      responses:
+        '200': { $ref: '#/components/responses/One' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/discard:
+    parameters:
+      - { $ref: '#/components/parameters/ContractId' }
+      - { $ref: '#/components/parameters/ShopDrawingId' }
+      - { $ref: '#/components/parameters/MarkupId' }
+    post:
+      operationId: discardFieldDrawingMarkup
+      summary: Throw away the caller's own draft (never a shared markup). The audit keeps that it existed.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { $ref: '#/components/requestBodies/RecordVersion' }
+      responses:
+        '200': { description: Discarded., content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: object, required: [markupId, discarded], properties: { markupId: { type: string, format: uuid }, discarded: { const: true } } } } } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    ContractId: { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    ShopDrawingId: { name: shopDrawingId, in: path, required: true, schema: { type: string, format: uuid } }
+    MarkupId: { name: markupId, in: path, required: true, schema: { type: string, format: uuid } }
+  requestBodies:
+    RecordVersion:
+      required: true
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: false, required: [recordVersion], properties: { recordVersion: { type: integer, minimum: 1 } } }
+  responses:
+    One:
+      description: One markup.
+      content: { application/json: { schema: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/Markup' } } } } }
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    Point:
+      type: array
+      prefixItems: [ { type: number, minimum: 0, maximum: 1 }, { type: number, minimum: 0, maximum: 1 } ]
+      minItems: 2
+      maxItems: 2
+    Shape:
+      type: object
+      additionalProperties: false
+      required: [type, points]
+      description: >-
+        pen 2-2000 points; line, arrow, rect, cloud, measure exactly 2; text and pin exactly 1. Pins carry a number
+        (1-999); text is required for text shapes and optional elsewhere (at most 500 characters).
+      properties:
+        type: { type: string, enum: [pen, line, arrow, rect, cloud, text, pin, measure] }
+        points: { type: array, items: { $ref: '#/components/schemas/Point' }, minItems: 1, maxItems: 2000 }
+        color: { type: string, enum: [red, blue, green, orange, black], default: red }
+        width: { type: integer, minimum: 1, maximum: 12, default: 2 }
+        text: { type: string, maxLength: 500 }
+        number: { type: integer, minimum: 1, maximum: 999 }
+    Shapes: { type: array, maxItems: 300, items: { $ref: '#/components/schemas/Shape' } }
+    Markup:
+      type: object
+      additionalProperties: false
+      required: [markupId, fileVersionId, page, state, mine, ownCompany, shapes, replacesMarkupId, replacedByMarkupId, recordVersion, createdAt, sharedAt]
+      properties:
+        markupId: { type: string, format: uuid }
+        fileVersionId: { type: string, format: uuid }
+        page: { type: integer, minimum: 1 }
+        state: { type: string, enum: [draft, shared] }
+        mine: { type: boolean }
+        ownCompany: { type: boolean }
+        shapes: { $ref: '#/components/schemas/Shapes' }
+        replacesMarkupId: { type: [string, 'null'], format: uuid }
+        replacedByMarkupId: { type: [string, 'null'], format: uuid, description: Set once the replacement is shared. }
+        recordVersion: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        sharedAt: { type: [string, 'null'], format: date-time }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }

@@ -882,6 +882,14 @@ paths:
     $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}'
   /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}:
     $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups:
+    $ref: './site-drawing-markups.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents~1{shopDrawingId}~1markups'
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}:
+    $ref: './site-drawing-markups.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents~1{shopDrawingId}~1markups~1{markupId}'
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/share:
+    $ref: './site-drawing-markups.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents~1{shopDrawingId}~1markups~1{markupId}~1commands~1share'
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/discard:
+    $ref: './site-drawing-markups.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents~1{shopDrawingId}~1markups~1{markupId}~1commands~1discard'
   /api/v1/contracts/{contractId}/site/saved-on-site:
     $ref: './site-saved-on-site.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1saved-on-site'
   /api/v1/contracts/{contractId}/site/saved-on-site/{recordType}/{recordId}:

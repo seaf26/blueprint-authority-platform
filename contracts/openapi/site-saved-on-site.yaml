@@ -32,7 +32,7 @@ paths:
               additionalProperties: false
               required: [savedOnSiteAt]
               properties:
-                savedOnSiteAt: { type: string, format: date-time, description: UTC, ending in Z. }
+                savedOnSiteAt: { type: string, format: date-time, description: 'UTC, ending in Z.' }
       responses:
         '201': { description: Kept., content: { application/json: { schema: { $ref: '#/components/schemas/SavedOnSiteEnvelope' } } } }
         '200': { description: Replay of the same time., content: { application/json: { schema: { $ref: '#/components/schemas/SavedOnSiteEnvelope' } } } }
@@ -44,7 +44,7 @@ paths:
     parameters:
       - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
       - { name: recordType, in: query, required: true, schema: { $ref: '#/components/schemas/RecordType' } }
-      - { name: ids, in: query, required: true, description: Comma-separated record ids, at most 100., schema: { type: string } }
+      - { name: ids, in: query, required: true, description: 'Comma-separated record ids, at most 100.', schema: { type: string } }
     get:
       operationId: listSiteSavedOnSite
       summary: The kept times among the given records of this contract; records without one are left out.

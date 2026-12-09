@@ -1,0 +1,61 @@
+# Drawing markup on field drawings (spec 348)
+
+Step 3 of the competitor gap plan (9 Dec 2026). Procore, PlanRadar, Fieldwire and Autodesk Build let site staff draw on
+sheets; we let them only download the PDF. This spec adds markup on the **field drawing** (the contractor's approved PDF
+shop drawing that the contract's handover page shows), in English and Arabic, working with a finger on a phone.
+
+## Owner decisions (9 Dec 2026)
+
+1. **Who sees a markup:** only the drawer's own company until they press **Share**. A shared markup is seen by every
+   contract party (owner, awarded contractor, consultant with a current Execution appointment) and is frozen: never
+   edited or deleted, only replaced by a newer version that points back to it.
+2. **What a pin starts:** the consultant can raise an NCR and the contractor can ask an RFI from a pin, with drawing,
+   page and spot filled in and a picture of the marked area attached.
+3. **Tools:** pen, line/arrow, rectangle, cloud, text, numbered pin, measure using the sheet scale; side-by-side compare
+   of two revisions.
+
+## How it works
+
+- **Viewer:** the PDF is drawn in the browser with pdf.js (Mozilla, Apache-2.0), from the same exact-version stream the
+  download uses (`/api/contracts/{c}/field-documents/{shopDrawingId}/content`). No file leaves our system; Autodesk
+  (spec 300) is not needed.
+- **Markup = a layer, never the file.** Shapes are stored as data on top of one exact drawing file version and page, in
+  page coordinates from 0 to 1, so they line up at any zoom and on any screen. The PDF is never changed.
+- **Versions:** a draft can be changed by its author until shared. Sharing freezes it. A change to a shared markup is a
+  new markup that names the one it replaces; both stay in the record.
+- **Revisions:** a markup belongs to the file version it was drawn on. When a new revision of the drawing is issued,
+  old markups stay on the old revision and the compare view shows them beside the new sheet.
+- **Who may draw:** anyone in a contract party company who can read the field drawing today (the same check as the
+  download). A draft is changed, shared or discarded only by its author.
+- **Audit:** create, change, share and replace are recorded with who, company, contract, drawing, file version, page.
+
+## Phases
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Server: markup table, rules above, routes in a new unpinned contract file, tests; web BFF routes | Built 9 Dec 2026 |
+| 2 | Viewer: field drawing pages with pdf.js, pinch/scroll zoom, page switch, shared + own markups shown | To do |
+| 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | To do |
+| 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | To do |
+| 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | To do |
+| 6 | Compare two revisions side by side, markups on each; phone pass, EN and AR | To do |
+
+## Phase 1 notes
+
+- Table `field_drawing_markups`; services `FieldDrawingMarkups` and `FieldDrawingMarkupShapes`; controller
+  `FieldDrawingMarkupController`; contract file `contracts/openapi/site-drawing-markups.yaml`.
+- Routes under `/contracts/{c}/field-documents/{shopDrawingId}/markups`: list, create (caller-chosen id, replay-safe),
+  update a draft (record version), `commands/share`, `commands/discard` (drafts only; the audit keeps it).
+- Shapes are checked on the server: at most 300 shapes and 20,000 points; points 0..1; five colours; pen 2-2000
+  points; line/arrow/rect/cloud/measure 2; text/pin 1; pins numbered 1-999; text up to 500 characters.
+- Markups are drawn only on the drawing's current file; older revisions will be read in the compare view (phase 6).
+- Replacing: a shared markup can be replaced once, by its own company; the list shows `replacedByMarkupId` once the
+  replacement is shared.
+- Audits in `site_audits`: `site.drawing.markup.create|update|share|discard`.
+- Web: same-origin routes with same-origin and CSRF checks on changes, UUID-only paths, body size limit.
+
+## Not in this spec
+
+- Markup on Design revisions (DWG in the Autodesk viewer has its own notes, spec 300).
+- Saving markups offline (can join the spec 347 outbox later).
+- Overlay (one revision drawn over the other in two colours): side by side first.

@@ -17,11 +17,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class ContractFieldDocumentRegisterTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCompanyOperationalSubscription;
 
     private const OWNER_COMPANY = '51000000-0000-0000-0000-000000000001';
 
@@ -502,6 +504,107 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         $this->getJson($url)->assertNotFound();
         $this->postJson($url, $this->notePayload(['command_id' => '5a000000-0000-0000-0000-000000000006']))->assertNotFound();
         self::assertSame(1, DB::table('design_revision_site_notes')->count());
+    }
+
+    public function test_markup_drafts_stay_in_the_drawers_company_until_shared_and_shared_markups_are_frozen(): void
+    {
+        $this->setUpMarkupReaders();
+        $url = $this->markupUrl();
+        $draft = '5b000000-0000-0000-0000-000000000001';
+
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $this->postJson($url, $this->markupPayload($draft))->assertCreated()
+            ->assertJsonPath('data.state', 'draft')->assertJsonPath('data.mine', true)->assertJsonPath('data.recordVersion', 1)
+            ->assertJsonPath('data.shapes.0.points.0', [0.25, 0.5]);
+        $this->postJson($url, $this->markupPayload($draft))->assertOk();
+        $this->postJson($url, $this->markupPayload($draft, ['page' => 2]))->assertStatus(409);
+        $this->postJson($url, $this->markupPayload('5b000000-0000-0000-0000-000000000002', ['shapes' => [['type' => 'pin', 'points' => [[1.5, 0.2]], 'number' => 1]]]))
+            ->assertStatus(422)->assertJsonPath('error.code', 'MARKUP_INVALID');
+        $this->postJson($url, $this->markupPayload('5b000000-0000-0000-0000-000000000002', ['fileVersionId' => '59000000-0000-0000-0000-000000000099']))
+            ->assertStatus(422);
+
+        // The consultant does not see the contractor's draft.
+        Passport::actingAs($this->users[self::CONSULTANT_READER]);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $this->putJson("{$url}/{$draft}", ['recordVersion' => 1, 'shapes' => [['type' => 'text', 'points' => [[0.1, 0.1]], 'text' => 'Check cover']]])
+            ->assertOk()->assertJsonPath('data.recordVersion', 2);
+        $this->putJson("{$url}/{$draft}", ['recordVersion' => 1, 'shapes' => []])->assertStatus(409);
+        $this->postJson("{$url}/{$draft}/commands/share", ['recordVersion' => 2])->assertOk()->assertJsonPath('data.state', 'shared');
+        $this->postJson("{$url}/{$draft}/commands/share", ['recordVersion' => 2])->assertOk();
+        // Frozen once shared.
+        $this->putJson("{$url}/{$draft}", ['recordVersion' => 3, 'shapes' => []])->assertNotFound();
+        $this->postJson("{$url}/{$draft}/commands/discard", ['recordVersion' => 3])->assertNotFound();
+
+        foreach ([self::CONSULTANT_READER, self::OWNER_READER] as $reader) {
+            Passport::actingAs($this->users[$reader]);
+            $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.markupId', $draft)->assertJsonPath('data.0.mine', false)->assertJsonPath('data.0.shapes.0.text', 'Check cover');
+        }
+        self::assertSame(3, DB::table('site_audits')->where('record_id', $draft)->count());
+    }
+
+    public function test_a_shared_markup_is_replaced_once_by_its_own_company_and_drafts_can_be_discarded(): void
+    {
+        $this->setUpMarkupReaders();
+        $url = $this->markupUrl();
+        $first = '5b000000-0000-0000-0000-000000000011';
+        $second = '5b000000-0000-0000-0000-000000000012';
+
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $this->postJson($url, $this->markupPayload($first))->assertCreated();
+        $this->postJson("{$url}/{$first}/commands/share", ['recordVersion' => 1])->assertOk();
+
+        // Another company cannot replace it.
+        Passport::actingAs($this->users[self::CONSULTANT_READER]);
+        $this->postJson($url, $this->markupPayload('5b000000-0000-0000-0000-000000000013', ['replacesMarkupId' => $first]))->assertStatus(422);
+
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $this->postJson($url, $this->markupPayload($second, ['replacesMarkupId' => $first]))->assertCreated();
+        $this->postJson($url, $this->markupPayload('5b000000-0000-0000-0000-000000000014', ['replacesMarkupId' => $first]))->assertStatus(409);
+        $this->postJson("{$url}/{$second}/commands/share", ['recordVersion' => 1])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.replacedByMarkupId', $second)->assertJsonPath('data.1.replacesMarkupId', $first);
+
+        $scratch = '5b000000-0000-0000-0000-000000000015';
+        $this->postJson($url, $this->markupPayload($scratch))->assertCreated();
+        $this->postJson("{$url}/{$scratch}/commands/discard", ['recordVersion' => 1])->assertOk();
+        self::assertNull(DB::table('field_drawing_markups')->where('id', $scratch)->first());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $scratch)->where('action', 'site.drawing.markup.discard')->count());
+
+        // A drawing that is not a current field drawing of this contract is concealed, and so is a revoked reader.
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/55000000-0000-0000-0000-000000000099/markups')->assertNotFound();
+        DB::table('scoped_access_grants')->where('customer_account_id', self::CONTRACTOR_READER)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    private function setUpMarkupReaders(): void
+    {
+        $this->setUpFieldDrawingWithResidentEngineer();
+        $this->seedCompanyOperationalSubscription(self::CONTRACTOR_COMPANY, self::CONTRACTOR_READER);
+        $this->seedCompanyOperationalSubscription(self::CONSULTANT_COMPANY, self::CONSULTANT_READER);
+    }
+
+    private function markupUrl(): string
+    {
+        return '/api/v1/contracts/'.self::CONTRACT.'/field-documents/'.self::NOTE_SHOP_DRAWING.'/markups';
+    }
+
+    /**
+     * @param  array<string,mixed>  $overrides
+     * @return array<string,mixed>
+     */
+    private function markupPayload(string $markupId, array $overrides = []): array
+    {
+        return array_merge([
+            'markupId' => $markupId,
+            'fileVersionId' => '59000000-0000-0000-0000-000000000021',
+            'page' => 1,
+            'shapes' => [
+                ['type' => 'pin', 'points' => [[0.25, 0.5]], 'number' => 1, 'text' => 'Honeycombing at column C3'],
+                ['type' => 'cloud', 'points' => [[0.2, 0.45], [0.3, 0.55]], 'color' => 'red', 'width' => 3],
+            ],
+        ], $overrides);
     }
 
     /** @param array<string,mixed> $overrides */
