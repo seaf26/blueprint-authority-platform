@@ -316,6 +316,58 @@ async function passportTokenRequest(body: Record<string, string>): Promise<Passp
   return response.json() as Promise<PassportTokens>;
 }
 
+export type SignInStart =
+  | { status: "no-code" }
+  | { status: "code"; challengeId: string; expiresInSeconds: number; resendAfterSeconds: number }
+  | { status: "rejected" }
+  | { status: "rate-limited"; retryAfter: number }
+  | { status: "unavailable" };
+
+async function publicSignInStep(step: "start" | "verify", body: Record<string, string>): Promise<Response | null> {
+  try {
+    return await fetch(`${required("IDENTITY_API_BASE_URL")}/api/v1/auth/sign-in/${step}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Spec 349: checks the password and, when two-step applies, makes the API email a code. */
+export async function startSignIn(email: string, password: string): Promise<SignInStart> {
+  const response = await publicSignInStep("start", { email, password });
+  if (!response) return { status: "unavailable" };
+  // An API that predates spec 349 has no such route. That is safe: a newer API enforces the code inside its own
+  // password grant, so skipping this step can never let someone in without it.
+  if (response.status === 404) return { status: "no-code" };
+  if (response.status === 401 || response.status === 422) return { status: "rejected" };
+  if (response.status === 429)
+    return { status: "rate-limited", retryAfter: Number(response.headers.get("Retry-After")) || 60 };
+  if (!response.ok) return { status: "unavailable" };
+  const data = ((await response.json().catch(() => null)) as { data?: Record<string, unknown> } | null)?.data;
+  if (data?.twoStep === false) return { status: "no-code" };
+  if (data?.twoStep === true && typeof data.challengeId === "string") {
+    return {
+      status: "code",
+      challengeId: data.challengeId,
+      expiresInSeconds: Number(data.expiresInSeconds) || 600,
+      resendAfterSeconds: Number(data.resendAfterSeconds) || 60,
+    };
+  }
+  return { status: "unavailable" };
+}
+
+/** Returns "ok", "wrong" (code not accepted, for any reason) or "unavailable". */
+export async function verifySignInCode(challengeId: string, code: string): Promise<"ok" | "wrong" | "unavailable"> {
+  const response = await publicSignInStep("verify", { challengeId, code });
+  if (!response) return "unavailable";
+  if (response.ok) return "ok";
+  return response.status === 422 || response.status === 429 ? "wrong" : "unavailable";
+}
+
 export async function passwordTokens(email: string, password: string): Promise<PassportTokens | null> {
   return passportTokenRequest({
     grant_type: "password",

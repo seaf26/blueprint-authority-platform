@@ -31,7 +31,7 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 | Phase | What | Status |
 |---|---|---|
 | 1 | Server: code table and rules above, sign-in challenge and verify routes (new unpinned OpenAPI file), company requirement setting, tests | Built 9 Dec 2026 |
-| 2 | Web sign-in: code screen (EN and AR), resend with countdown, errors that say nothing extra, BFF routes | To do |
+| 2 | Web sign-in: code screen (EN and AR), resend with countdown, errors that say nothing extra, BFF routes | Built 9 Dec 2026 |
 | 3 | Settings: a person turns it on or off (off asks for a code first); billing admin requires it for the company | To do |
 | 4 | Security page on the public site (EN and AR): plain facts, last-updated date, no contact details yet | To do |
 | 5 | Pen-test readiness: scope document, a safe test company with practice accounts, list of known weak spots, then fixes after the report | To do |
@@ -44,6 +44,13 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 - Columns: `users.two_step_enabled`, `companies.two_step_required`, table `two_step_challenges`. The routes to switch them on or off come in phase 3.
 - Platform company members always need it, controlled by `TWO_STEP_PLATFORM_REQUIRED` (default true). The local `.env` sets it to false only so the practice platform admin can sign in until the code screen exists (phase 2); remove that line then.
 - Mail is queued; locally it goes to the log.
+
+## Phase 2 notes (built 9 Dec 2026)
+
+- The sign-in form gets a second screen (EN and AR): 6-digit box (digits only, left-to-right even in Arabic), Confirm, "Send a new code" with a countdown, Back, and plain errors ("not right or expired"; "too many codes" with minutes to wait).
+- The same-origin route `/api/auth/login` handles both steps: without a code it checks the password and answers 202 with a challenge (no session) when a code is needed; with challenge and code it verifies, then signs in. The password stays only in the open form (memory) until sign-in finishes or Back is pressed.
+- If the API has no sign-in route (an API older than spec 349), the web app signs in as before. This is safe: a newer API enforces the code in its own password grant.
+- The practice API copy in WSL (`/root/bap-run`, port 18080) is older than this work, so the real code step could not be run end to end there; the screen was checked in the browser with mocked answers (English, phone size), and the API side by tests. The practice platform admin keeps `TWO_STEP_PLATFORM_REQUIRED=false` in the local `.env` for now.
 
 ## Open points (settled above unless listed)
 

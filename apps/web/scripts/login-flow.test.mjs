@@ -69,3 +69,58 @@ test("preview role login sends only the role to the same-origin BFF", async () =
   assert.equal("email" in JSON.parse(captured.options.body), false);
   assert.equal("password" in JSON.parse(captured.options.body), false);
 });
+
+test("login reports a code step (spec 349) without any token data", async () => {
+  const result = await submitLoginCredentials(
+    async () =>
+      new Response(
+        JSON.stringify({ twoStep: true, challengeId: "c-1", expiresInSeconds: 600, resendAfterSeconds: 60 }),
+        { status: 202 },
+      ),
+    "owner@example.test",
+    "synthetic-password",
+  );
+  assert.deepEqual(result, {
+    ok: false,
+    reason: "code-needed",
+    challengeId: "c-1",
+    expiresInSeconds: 600,
+    resendAfterSeconds: 60,
+  });
+});
+
+test("the code step sends the challenge and code and tells a wrong code from a wrong password", async () => {
+  let body;
+  const wrongCode = await submitLoginCredentials(
+    async (_url, options) => {
+      body = JSON.parse(options.body);
+      return new Response(JSON.stringify({ error: "invalid_code" }), { status: 401 });
+    },
+    "owner@example.test",
+    "synthetic-password",
+    { challengeId: "c-1", code: "123456" },
+  );
+  assert.deepEqual(body, {
+    email: "owner@example.test",
+    password: "synthetic-password",
+    challengeId: "c-1",
+    code: "123456",
+  });
+  assert.deepEqual(wrongCode, { ok: false, reason: "code" });
+
+  const wrongPassword = await submitLoginCredentials(
+    async () => new Response("{}", { status: 401 }),
+    "a@example.test",
+    "x",
+  );
+  assert.deepEqual(wrongPassword, { ok: false, reason: "credentials" });
+});
+
+test("login passes on a rate limit with its wait", async () => {
+  const result = await submitLoginCredentials(
+    async () => new Response(JSON.stringify({ error: "rate_limited", retryAfter: 3600 }), { status: 429 }),
+    "a@example.test",
+    "x",
+  );
+  assert.deepEqual(result, { ok: false, reason: "rate-limited", retryAfter: 3600 });
+});
