@@ -182,3 +182,73 @@ export function safePixelRatio(cssWidth, cssHeight, devicePixelRatio) {
   const pixels = cssWidth * cssHeight * wanted * wanted;
   return pixels <= limit ? wanted : Math.max(0.5, Math.sqrt(limit / (cssWidth * cssHeight)));
 }
+
+/** Server limits (spec 348 phase 1), kept here so the tools stop before the server would refuse. */
+export const LIMITS = { shapes: 300, points: 20_000, penPoints: 2000, text: 500, pin: 999 };
+
+/** A two-point shape (arrow, rectangle, cloud) from a drag; null when the drag is too small to be meant. */
+export function shapeFromDrag(type, from, to, color, width = 3) {
+  if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.008) return null;
+  return { type, points: [from, to], color, width };
+}
+
+/** Pen points with near-duplicates dropped and the server's per-stroke cap kept; null for a dot. */
+export function penShape(points, color, width = 3) {
+  const kept = [];
+  for (const point of points) {
+    const last = kept[kept.length - 1];
+    if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) >= 0.002) kept.push(point);
+  }
+  const end = points[points.length - 1];
+  if (end && kept[kept.length - 1] !== end) kept.push(end);
+  if (kept.length < 2 || Math.hypot(end[0] - kept[0][0], end[1] - kept[0][1]) < 0.002) return null;
+  const step = Math.ceil((kept.length - 1) / (LIMITS.penPoints - 1));
+  const thinned = step > 1 ? kept.filter((_, index) => index % step === 0 || index === kept.length - 1) : kept;
+  return { type: "pen", points: thinned, color, width };
+}
+
+/** The next pin number on a page: one more than any pin shown there (shared, drafts, and the shapes being drawn). */
+export function nextPinNumber(markups, fileVersionId, page, workingShapes) {
+  const shapes = [...visibleMarkups(markups, fileVersionId, page).flatMap((markup) => markup.shapes), ...workingShapes];
+  const highest = shapes.reduce((max, shape) => (shape.type === "pin" ? Math.max(max, shape.number ?? 0) : max), 0);
+  return Math.min(LIMITS.pin, highest + 1);
+}
+
+/** Whether one more shape (with this many points) still fits the server's limits. */
+export function fitsLimits(shapes, extraPoints) {
+  const points = shapes.reduce((total, shape) => total + shape.points.length, 0);
+  return shapes.length < LIMITS.shapes && points + extraPoints <= LIMITS.points;
+}
+
+/** The caller's own newest draft on this file and page, if any (it is reopened for more work). */
+export function ownDraft(markups, fileVersionId, page) {
+  return (
+    markups
+      .filter(
+        (markup) =>
+          markup.mine && markup.state === "draft" && markup.fileVersionId === fileVersionId && markup.page === page,
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+  );
+}
+
+/** The newest shared markup of the caller's company on this page that has not been replaced: it can get a new version. */
+export function replaceableShared(markups, fileVersionId, page) {
+  const pending = new Set(markups.map((markup) => markup.replacesMarkupId).filter(Boolean));
+  return (
+    visibleMarkups(markups, fileVersionId, page)
+      .filter((markup) => markup.state === "shared" && markup.ownCompany && !pending.has(markup.markupId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+  );
+}
+
+/** The list after the server answered with one markup: replaced in place or added; a shared replacement retires the old one. */
+export function withMarkup(markups, markup) {
+  const next = markups.some((item) => item.markupId === markup.markupId)
+    ? markups.map((item) => (item.markupId === markup.markupId ? markup : item))
+    : [...markups, markup];
+  if (markup.state !== "shared" || !markup.replacesMarkupId) return next;
+  return next.map((item) =>
+    item.markupId === markup.replacesMarkupId ? { ...item, replacedByMarkupId: markup.markupId } : item,
+  );
+}

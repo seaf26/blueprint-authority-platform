@@ -94,7 +94,8 @@ test("the viewer runs no file scripts, prefers the phone copy, and is a keyboard
   assert.match(viewer, /enableXfa: false/);
   assert.match(viewer, /const kept = await keptDrawingFile\(fileVersionId\);/);
   assert.match(viewer, /role="dialog"\s+aria-modal="true"/);
-  assert.match(viewer, /if \(event\.key === "Escape"\) onClose\(\);/);
+  assert.match(viewer, /if \(event\.key === "Escape"\) escapeAction\.current\(\);/);
+  assert.match(viewer, /else requestLeave\("close"\);/);
   assert.match(
     viewer,
     /style=\{\{ touchAction: "pan-x pan-y" \}\}/,

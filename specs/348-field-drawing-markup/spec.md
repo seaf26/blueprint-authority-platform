@@ -35,7 +35,7 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 |---|---|---|
 | 1 | Server: markup table, rules above, routes in a new unpinned contract file, tests; web BFF routes | Built 9 Dec 2026 |
 | 2 | Viewer: field drawing pages with pdf.js, pinch/scroll zoom, page switch, shared + own markups shown | Built 9 Dec 2026 |
-| 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | To do |
+| 3 | Tools: pen, arrow, rectangle, cloud, text, pin; undo; save draft; share (with confirm) | Built 9 Dec 2026 |
 | 4 | Measure: set the scale from a known length or the sheet scale; length readout in metres | To do |
 | 5 | Pin starts NCR (consultant) or RFI (contractor), prefilled, with a picture of the marked area | To do |
 | 6 | Compare two revisions side by side, markups on each; phone pass, EN and AR | To do |
@@ -68,6 +68,21 @@ shop drawing that the contract's handover page shows), in English and Arabic, wo
 - Also fixed: the contract handover page failed to load since 5 Dec because the site-notes panel was given a function
   from the server; the panel now builds the withdraw address itself.
 - Checked in the browser at phone size, English and Arabic, with a two-page test PDF from the phone store.
+
+## Phase 3 notes
+
+- "Mark up" in the viewer reopens the person's own newest draft on that page, or starts a new one (id made on the
+  phone, so a repeated save is safe). "New version of our marks" starts a draft that replaces the company's newest
+  shared marks on the page, copying them in; the old version is hidden while the new one is drawn.
+- Tools: move, pen, arrow, rectangle, cloud, text, numbered pin; five colours; undo. One finger draws, a second finger
+  cancels the stroke and zooms. Pins number on from the highest pin shown on the page. Tiny drags and dots are ignored;
+  pen strokes are thinned to the server's 2,000-point cap; the tools stop at the server's shape and point limits.
+- Save draft, Share (asks first: everyone on the contract sees it and it cannot be changed) and Discard (asks first).
+  Closing or Escape with unsaved marks asks first; leaving the browser page warns.
+- Answers shown in plain words: no signal, changed elsewhere, refused, no longer allowed.
+- Page switching is off while marking up; the viewer covers the full screen height on phones.
+- Checked in the browser at phone size in Arabic and English with a test PDF and stand-in server answers (the
+  practice project has no real drawing file); the server side is covered by the phase 1 tests.
 
 ## Not in this spec
 

@@ -2,18 +2,68 @@
 
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Maximize2, Minus, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CopyPlus, Eye, EyeOff, Maximize2, Minus, PenLine, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { keptDrawingFile } from "@/lib/offline/client";
-import type { FieldDrawingMarkup } from "@/server/auth/field-drawing-markups";
+import type { FieldDrawingMarkup, MarkupShape } from "@/server/auth/field-drawing-markups";
 
-import { clampZoom, safePixelRatio, shapeElements, visibleMarkups } from "./markup-geometry.mjs";
+import { markupApi } from "./markup-api";
+import {
+  clampZoom,
+  fitsLimits,
+  nextPinNumber,
+  ownDraft,
+  penShape,
+  replaceableShared,
+  safePixelRatio,
+  shapeElements,
+  shapeFromDrag,
+  toPage,
+  visibleMarkups,
+  withMarkup,
+} from "./markup-geometry.mjs";
+import {
+  MarkupActionBar,
+  type MarkupColor,
+  MarkupConfirm,
+  MarkupTextForm,
+  type MarkupTool,
+  MarkupToolRow,
+} from "./markup-toolbar";
 import { drawingViewerCopy } from "./viewer-copy";
 
 type PdfDocument = Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs")["getDocument"]>["promise"]>;
 type RenderTask = { cancel: () => void; promise: Promise<void> };
+type Point = [number, number];
+/** The draft being drawn: a new one (not saved yet) or the caller's own saved draft. */
+type Draft = { markupId: string; recordVersion: number; saved: boolean; replacesMarkupId: string | null };
+type Confirm = { kind: "share" } | { kind: "discard" } | { kind: "leave"; then: "finish" | "close" };
+
+/** SVG attribute names as React expects them (stroke-width -> strokeWidth). */
+const reactAttributes = (attributes: Record<string, string | number>) =>
+  Object.fromEntries(
+    Object.entries(attributes).map(([key, value]) => [
+      key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+      value,
+    ]),
+  );
+
+/** Draws a list of shapes as SVG children. */
+function ShapeList({ shapes, width, height }: { shapes: MarkupShape[]; width: number; height: number }) {
+  return shapes.flatMap((shape, index) =>
+    shapeElements(shape, width, height).map((element, part) => {
+      const Tag = element.tag;
+      return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: shapes have no ids; the list only grows or shrinks at the end
+        <Tag key={`${index}-${part}`} {...reactAttributes(element.attributes)}>
+          {element.text}
+        </Tag>
+      );
+    }),
+  );
+}
 
 /** pdf.js is loaded only when a drawing is opened. The legacy build also runs on older phone browsers. */
 async function loadPdfjs() {
@@ -83,6 +133,24 @@ export function FieldDrawingViewer({
   const [markups, setMarkups] = useState<FieldDrawingMarkup[] | null>(null);
   const [marksFailed, setMarksFailed] = useState(false);
   const [showMarks, setShowMarks] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Marking up (phase 3): one draft at a time, on the page shown.
+  const [editing, setEditing] = useState(false);
+  const [tool, setTool] = useState<MarkupTool>("pen");
+  const [color, setColor] = useState<MarkupColor>("red");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [shapes, setShapes] = useState<MarkupShape[]>([]);
+  const [history, setHistory] = useState<MarkupShape[][]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [textAt, setTextAt] = useState<Point | null>(null);
+  const [stroke, setStroke] = useState<{ tool: MarkupTool; points: Point[] } | null>(null);
+  const strokePointer = useRef<number | null>(null);
+  const tap = useRef<{ id: number; x: number; y: number } | null>(null);
+  const escapeAction = useRef<() => void>(() => undefined);
 
   // Open the drawing.
   useEffect(() => {
@@ -163,16 +231,27 @@ export function FieldDrawingViewer({
   useEffect(() => {
     closeButton.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") escapeAction.current();
     };
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
+    const rootOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
+      document.documentElement.style.overflow = rootOverflow;
     };
-  }, [onClose]);
+  }, []);
+
+  // Leaving the page with unsaved marks asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, [dirty]);
 
   // Ctrl + wheel (and trackpad pinch) zooms the sheet, not the page.
   useEffect(() => {
@@ -216,8 +295,215 @@ export function FieldDrawingViewer({
     }
   };
 
+  // --- Marking up -------------------------------------------------------------------------------------------------
+  const startEditing = (replacing: FieldDrawingMarkup | null) => {
+    if (!markups) return;
+    const existing = replacing ? null : ownDraft(markups, fileVersionId, page);
+    if (existing) {
+      setDraft({
+        markupId: existing.markupId,
+        recordVersion: existing.recordVersion,
+        saved: true,
+        replacesMarkupId: existing.replacesMarkupId,
+      });
+      setShapes(existing.shapes);
+    } else {
+      setDraft({
+        markupId: crypto.randomUUID(),
+        recordVersion: 0,
+        saved: false,
+        replacesMarkupId: replacing?.markupId ?? null,
+      });
+      setShapes(replacing ? replacing.shapes : []);
+    }
+    setHistory([]);
+    setDirty(Boolean(replacing));
+    setMessage(null);
+    setNotice(null);
+    setConfirm(null);
+    setTool("pen");
+    setShowMarks(true);
+    setEditing(true);
+  };
+  const endEditing = () => {
+    setEditing(false);
+    setDraft(null);
+    setShapes([]);
+    setHistory([]);
+    setDirty(false);
+    setConfirm(null);
+    setTextAt(null);
+    setStroke(null);
+    setMessage(null);
+  };
+  const requestLeave = (then: "finish" | "close") => {
+    if (editing && dirty) setConfirm({ kind: "leave", then });
+    else if (then === "close") onClose();
+    else endEditing();
+  };
+  escapeAction.current = () => {
+    if (textAt) setTextAt(null);
+    else if (confirm) setConfirm(null);
+    else requestLeave("close");
+  };
+  const addShape = (shape: MarkupShape | null) => {
+    if (!shape) return;
+    if (!fitsLimits(shapes, shape.points.length)) {
+      setMessage({ text: copy.tooMany, error: true });
+      return;
+    }
+    setHistory([...history, shapes]);
+    setShapes([...shapes, shape]);
+    setDirty(true);
+    setMessage(null);
+  };
+  const undo = () => {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory(history.slice(0, -1));
+    setShapes(previous);
+    setDirty(true);
+  };
+  const failure = (reason: "offline" | "conflict" | "invalid" | "denied" | "failed") =>
+    setMessage({ text: copy[reason === "failed" ? "saveFailed" : reason], error: true });
+  const save = async (): Promise<Draft | null> => {
+    if (!draft) return null;
+    setBusy(true);
+    const result = draft.saved
+      ? await markupApi.update(contractId, shopDrawingId, draft.markupId, draft.recordVersion, shapes)
+      : await markupApi.create(contractId, shopDrawingId, {
+          markupId: draft.markupId,
+          fileVersionId,
+          page,
+          shapes,
+          replacesMarkupId: draft.replacesMarkupId,
+        });
+    setBusy(false);
+    if (!result.ok || !result.markup) {
+      failure(result.ok ? "failed" : result.reason);
+      return null;
+    }
+    const markup = result.markup;
+    setMarkups((current) => withMarkup(current ?? [], markup));
+    const next = { ...draft, recordVersion: markup.recordVersion, saved: true };
+    setDraft(next);
+    setDirty(false);
+    setMessage({ text: copy.saved, error: false });
+    return next;
+  };
+  const share = async () => {
+    const current = draft && (!draft.saved || dirty) ? await save() : draft;
+    if (!current) return;
+    setBusy(true);
+    const result = await markupApi.share(contractId, shopDrawingId, current.markupId, current.recordVersion);
+    setBusy(false);
+    if (!result.ok || !result.markup) {
+      setConfirm(null);
+      failure(result.ok ? "failed" : result.reason);
+      return;
+    }
+    const markup = result.markup;
+    setMarkups((existing) => withMarkup(existing ?? [], markup));
+    endEditing();
+    setNotice(copy.sharedDone);
+  };
+  const discard = async () => {
+    if (!draft) return;
+    if (draft.saved) {
+      setBusy(true);
+      const result = await markupApi.discard(contractId, shopDrawingId, draft.markupId, draft.recordVersion);
+      setBusy(false);
+      if (!result.ok) {
+        setConfirm(null);
+        failure(result.reason);
+        return;
+      }
+      const gone = draft.markupId;
+      setMarkups((existing) => (existing ?? []).filter((markup) => markup.markupId !== gone));
+    }
+    endEditing();
+    setNotice(copy.discarded);
+  };
+
+  // One finger draws with the chosen tool; a second finger cancels the stroke and zooms instead.
+  const pagePoint = (event: ReactPointerEvent): Point | null => {
+    const rect = sheet.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return null;
+    return toPage([event.clientX - rect.left, event.clientY - rect.top], rect.width, rect.height) as Point;
+  };
+  const cancelStroke = () => {
+    strokePointer.current = null;
+    tap.current = null;
+    setStroke(null);
+  };
+  const onDrawStart = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (busy || confirm || textAt || tool === "move") return;
+    if (pointers.current.size > 0) {
+      cancelStroke();
+      return;
+    }
+    const point = pagePoint(event);
+    if (!point) return;
+    if (tool === "pin" || tool === "text") {
+      tap.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    strokePointer.current = event.pointerId;
+    setStroke({ tool, points: [point] });
+  };
+  const onDrawMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (pointers.current.size > 1) {
+      if (strokePointer.current !== null || tap.current) cancelStroke();
+      return;
+    }
+    if (strokePointer.current !== event.pointerId || !stroke) return;
+    const point = pagePoint(event);
+    if (!point) return;
+    setStroke({
+      tool: stroke.tool,
+      points: stroke.tool === "pen" ? [...stroke.points, point] : [stroke.points[0], point],
+    });
+  };
+  const onDrawEnd = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const point = pagePoint(event);
+    if (tap.current?.id === event.pointerId) {
+      const moved = Math.hypot(event.clientX - tap.current.x, event.clientY - tap.current.y) > 10;
+      tap.current = null;
+      if (!moved && point) {
+        if (tool === "pin")
+          addShape({
+            type: "pin",
+            points: [point],
+            number: nextPinNumber(markups ?? [], fileVersionId, page, shapes),
+            color,
+          });
+        else setTextAt(point);
+      }
+      return;
+    }
+    if (strokePointer.current !== event.pointerId || !stroke) return;
+    const points = point && stroke.tool !== "pen" ? [stroke.points[0], point] : stroke.points;
+    strokePointer.current = null;
+    setStroke(null);
+    if (stroke.tool === "pen") addShape(penShape(points, color));
+    else if (stroke.tool === "arrow" || stroke.tool === "rect" || stroke.tool === "cloud")
+      addShape(shapeFromDrag(stroke.tool, points[0], points[points.length - 1], color));
+  };
+  const strokeShape: MarkupShape | null =
+    stroke && stroke.points.length >= 2
+      ? stroke.tool === "pen"
+        ? { type: "pen", points: stroke.points, color, width: 3 }
+        : { type: stroke.tool as "arrow" | "rect" | "cloud", points: stroke.points, color, width: 3 }
+      : null;
+
   const pages = documentState.status === "ready" ? documentState.pdf.numPages : 0;
-  const pageMarkups = markups ? visibleMarkups(markups, fileVersionId, page) : [];
+  const hidden = new Set([draft?.markupId, draft?.replacesMarkupId].filter(Boolean));
+  const pageMarkups = markups
+    ? visibleMarkups(markups, fileVersionId, page).filter((markup) => !editing || !hidden.has(markup.markupId))
+    : [];
+  const replaceable = markups && !editing ? replaceableShared(markups, fileVersionId, page) : null;
+  const canMarkUp = documentState.status === "ready" && markups !== null && !editing;
   const allMarkups = markups
     ? markups.filter((markup) => markup.fileVersionId === fileVersionId && !markup.replacedByMarkupId)
     : [];
@@ -226,7 +512,7 @@ export function FieldDrawingViewer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-background"
+      className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-background"
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -234,7 +520,14 @@ export function FieldDrawingViewer({
       dir={locale === "ar" ? "rtl" : "ltr"}
     >
       <div className="flex flex-wrap items-center gap-2 border-b p-2">
-        <Button ref={closeButton} type="button" size="icon" variant="ghost" onClick={onClose} aria-label={copy.close}>
+        <Button
+          ref={closeButton}
+          type="button"
+          size="icon"
+          variant="ghost"
+          onClick={() => requestLeave("close")}
+          aria-label={copy.close}
+        >
           <X aria-hidden="true" />
         </Button>
         <p className="min-w-0 flex-1 truncate font-medium">
@@ -246,7 +539,7 @@ export function FieldDrawingViewer({
               type="button"
               size="icon"
               variant="outline"
-              disabled={page <= 1}
+              disabled={page <= 1 || editing}
               onClick={() => setPage(page - 1)}
               aria-label={copy.previousPage}
             >
@@ -259,7 +552,7 @@ export function FieldDrawingViewer({
               type="button"
               size="icon"
               variant="outline"
-              disabled={page >= pages}
+              disabled={page >= pages || editing}
               onClick={() => setPage(page + 1)}
               aria-label={copy.nextPage}
             >
@@ -306,6 +599,7 @@ export function FieldDrawingViewer({
             type="button"
             size="icon"
             variant={showMarks ? "default" : "outline"}
+            disabled={editing}
             onClick={() => setShowMarks(!showMarks)}
             aria-pressed={showMarks}
             aria-label={showMarks ? copy.hideMarks : copy.showMarks}
@@ -314,13 +608,48 @@ export function FieldDrawingViewer({
           </Button>
         </div>
       </div>
-      <div className="text-muted-foreground flex flex-wrap gap-x-3 px-3 py-1 text-xs" role="status">
+      {editing ? (
+        <MarkupToolRow
+          copy={copy}
+          tool={tool}
+          color={color}
+          onTool={(next) => {
+            setTool(next);
+            setTextAt(null);
+          }}
+          onColor={setColor}
+        />
+      ) : null}
+      <div
+        className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-xs"
+        role="status"
+      >
+        {editing ? (
+          <span>
+            {draft?.replacesMarkupId ? copy.editingReplacement : fill(copy.editingDraft, { page: format(page) })}
+          </span>
+        ) : null}
+        {notice && !editing ? <span className="text-foreground">{notice}</span> : null}
+        {canMarkUp ? (
+          <span className="flex gap-2">
+            <Button type="button" size="sm" onClick={() => startEditing(null)}>
+              <PenLine aria-hidden="true" />
+              {copy.markUp}
+            </Button>
+            {replaceable && !ownDraft(markups ?? [], fileVersionId, page) ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => startEditing(replaceable)}>
+                <CopyPlus aria-hidden="true" />
+                {copy.newVersion}
+              </Button>
+            ) : null}
+          </span>
+        ) : null}
         {documentState.status === "ready" && documentState.fromPhone ? <span>{copy.fromPhone}</span> : null}
         {markups ? (
           <span>{fill(copy.marksCount, { shared: format(sharedCount), drafts: format(draftCount) })}</span>
         ) : null}
         {marksFailed ? <span>{copy.marksUnavailable}</span> : null}
-        <span className="hidden sm:inline">{copy.hint}</span>
+        {editing ? null : <span className="hidden sm:inline">{copy.hint}</span>}
       </div>
       <div
         ref={scroller}
@@ -350,7 +679,7 @@ export function FieldDrawingViewer({
             <canvas ref={canvas} role="img" aria-label={fill(copy.sheet, { page: format(page) })} className="block" />
             {size && showMarks && pageMarkups.length ? (
               <svg
-                className="pointer-events-none absolute inset-0"
+                className="pointer-events-none absolute inset-0 overflow-visible"
                 width={size.width}
                 height={size.height}
                 viewBox={`0 0 ${size.width} ${size.height}`}
@@ -358,24 +687,100 @@ export function FieldDrawingViewer({
               >
                 {pageMarkups.map((markup) => (
                   <g key={markup.markupId} opacity={markup.state === "shared" ? 1 : 0.75} data-state={markup.state}>
-                    {markup.shapes.flatMap((shape, index) =>
-                      shapeElements(shape, size.width, size.height).map((element, part) => {
-                        const Tag = element.tag;
-                        return (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: shapes have no ids and never reorder while shown
-                          <Tag key={`${index}-${part}`} {...element.attributes}>
-                            {element.text}
-                          </Tag>
-                        );
-                      }),
-                    )}
+                    <ShapeList shapes={markup.shapes} width={size.width} height={size.height} />
                   </g>
                 ))}
+              </svg>
+            ) : null}
+            {size && editing ? (
+              <svg
+                className="absolute inset-0 overflow-visible"
+                width={size.width}
+                height={size.height}
+                viewBox={`0 0 ${size.width} ${size.height}`}
+                aria-hidden="true"
+                data-testid="markup-canvas"
+                style={{
+                  touchAction: tool === "move" ? "pan-x pan-y" : "none",
+                  pointerEvents: tool === "move" ? "none" : "auto",
+                  cursor: tool === "move" ? "grab" : "crosshair",
+                }}
+                onPointerDown={onDrawStart}
+                onPointerMove={onDrawMove}
+                onPointerUp={onDrawEnd}
+                onPointerCancel={cancelStroke}
+              >
+                <ShapeList
+                  shapes={strokeShape ? [...shapes, strokeShape] : shapes}
+                  width={size.width}
+                  height={size.height}
+                />
               </svg>
             ) : null}
           </div>
         </div>
       </div>
+      {confirm?.kind === "share" ? (
+        <MarkupConfirm
+          title={copy.shareTitle}
+          body={copy.shareBody}
+          confirmLabel={copy.shareConfirm}
+          cancelLabel={copy.cancel}
+          busy={busy}
+          onConfirm={() => void share()}
+          onCancel={() => setConfirm(null)}
+        />
+      ) : confirm?.kind === "discard" ? (
+        <MarkupConfirm
+          title={copy.discardTitle}
+          body={copy.discardBody}
+          confirmLabel={copy.discardConfirm}
+          cancelLabel={copy.cancel}
+          destructive
+          busy={busy}
+          onConfirm={() => void discard()}
+          onCancel={() => setConfirm(null)}
+        />
+      ) : confirm?.kind === "leave" ? (
+        <MarkupConfirm
+          title={copy.leaveTitle}
+          body={copy.leaveBody}
+          confirmLabel={copy.leave}
+          cancelLabel={copy.cancel}
+          destructive
+          busy={busy}
+          onConfirm={() => {
+            const then = confirm.then;
+            endEditing();
+            if (then === "close") onClose();
+          }}
+          onCancel={() => setConfirm(null)}
+        />
+      ) : textAt ? (
+        <MarkupTextForm
+          copy={copy}
+          onAdd={(text) => {
+            addShape({ type: "text", points: [textAt], text, color });
+            setTextAt(null);
+          }}
+          onCancel={() => setTextAt(null)}
+        />
+      ) : editing ? (
+        <MarkupActionBar
+          copy={copy}
+          busy={busy}
+          dirty={dirty}
+          hasShapes={shapes.length > 0}
+          canUndo={history.length > 0}
+          onUndo={undo}
+          saved={Boolean(draft?.saved)}
+          message={message}
+          onSave={() => void save()}
+          onShare={() => setConfirm({ kind: "share" })}
+          onDiscard={() => setConfirm({ kind: "discard" })}
+          onFinish={() => requestLeave("finish")}
+        />
+      ) : null}
     </div>
   );
 }

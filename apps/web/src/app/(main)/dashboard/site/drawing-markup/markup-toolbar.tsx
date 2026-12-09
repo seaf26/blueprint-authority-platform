@@ -1,0 +1,244 @@
+"use client";
+
+import { type FormEvent, useEffect, useRef, useState } from "react";
+
+import { ArrowUpRight, Cloud, Hand, MapPin, Pencil, Square, Trash2, Type, Undo2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import type { MarkupShape } from "@/server/auth/field-drawing-markups";
+
+import { COLORS } from "./markup-geometry.mjs";
+import type { drawingViewerCopy } from "./viewer-copy";
+
+export type MarkupTool = "move" | "pen" | "arrow" | "rect" | "cloud" | "text" | "pin";
+export type MarkupColor = NonNullable<MarkupShape["color"]>;
+type Copy = (typeof drawingViewerCopy)["en" | "ar"];
+
+const TOOLS: Array<{ tool: MarkupTool; Icon: typeof Hand }> = [
+  { tool: "move", Icon: Hand },
+  { tool: "pen", Icon: Pencil },
+  { tool: "arrow", Icon: ArrowUpRight },
+  { tool: "rect", Icon: Square },
+  { tool: "cloud", Icon: Cloud },
+  { tool: "text", Icon: Type },
+  { tool: "pin", Icon: MapPin },
+];
+const COLOR_NAMES = Object.keys(COLORS) as MarkupColor[];
+
+/** Spec 348 phase 3: the tool row shown while marking up. */
+export function MarkupToolRow({
+  copy,
+  tool,
+  color,
+  onTool,
+  onColor,
+}: {
+  copy: Copy;
+  tool: MarkupTool;
+  color: MarkupColor;
+  onTool: (tool: MarkupTool) => void;
+  onColor: (color: MarkupColor) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1">
+      <div role="toolbar" aria-label={copy.tools} className="flex items-center gap-1">
+        {TOOLS.map(({ tool: item, Icon }) => (
+          <Button
+            key={item}
+            type="button"
+            size="icon"
+            variant={tool === item ? "default" : "ghost"}
+            aria-pressed={tool === item}
+            aria-label={copy.tool[item]}
+            title={copy.tool[item]}
+            onClick={() => onTool(item)}
+          >
+            <Icon aria-hidden="true" />
+          </Button>
+        ))}
+      </div>
+      <fieldset className="flex items-center gap-1 border-s ps-2">
+        <legend className="sr-only">{copy.colours}</legend>
+        {COLOR_NAMES.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={color === name}
+            aria-label={copy.colour[name]}
+            title={copy.colour[name]}
+            onClick={() => onColor(name)}
+            className="flex size-9 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className={`block size-6 rounded-full border-2 ${color === name ? "border-foreground" : "border-transparent"}`}
+              style={{ backgroundColor: COLORS[name] }}
+            />
+          </button>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+/** Asks for the words of a text mark; the drawing stays visible above. */
+export function MarkupTextForm({
+  copy,
+  onAdd,
+  onCancel,
+}: {
+  copy: Copy;
+  onAdd: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = value.trim();
+    if (text) onAdd(text.slice(0, 500));
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t p-2">
+      <label className="sr-only" htmlFor="markup-text">
+        {copy.textLabel}
+      </label>
+      <input
+        ref={input}
+        id="markup-text"
+        dir="auto"
+        maxLength={500}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder={copy.textLabel}
+        className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-base"
+      />
+      <Button type="submit" disabled={!value.trim()}>
+        {copy.addText}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onCancel}>
+        {copy.cancel}
+      </Button>
+    </form>
+  );
+}
+
+/** A short confirmation shown in place of the action bar (share, discard, leave). */
+export function MarkupConfirm({
+  title,
+  body,
+  confirmLabel,
+  cancelLabel,
+  destructive,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  destructive?: boolean;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancel.current?.focus(), []);
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="markup-confirm-title"
+      aria-describedby="markup-confirm-body"
+      className="border-t p-3"
+    >
+      <p id="markup-confirm-title" className="font-medium">
+        {title}
+      </p>
+      <p id="markup-confirm-body" className="text-muted-foreground mt-1 text-sm">
+        {body}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" variant={destructive ? "destructive" : "default"} disabled={busy} onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
+        <Button ref={cancel} type="button" variant="outline" disabled={busy} onClick={onCancel}>
+          {cancelLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Save draft / Share / Discard, with what happened last. */
+export function MarkupActionBar({
+  copy,
+  busy,
+  dirty,
+  hasShapes,
+  canUndo,
+  onUndo,
+  saved,
+  message,
+  onSave,
+  onShare,
+  onDiscard,
+  onFinish,
+}: {
+  copy: Copy;
+  busy: boolean;
+  dirty: boolean;
+  hasShapes: boolean;
+  canUndo: boolean;
+  onUndo: () => void;
+  saved: boolean;
+  message: { text: string; error: boolean } | null;
+  onSave: () => void;
+  onShare: () => void;
+  onDiscard: () => void;
+  onFinish: () => void;
+}) {
+  return (
+    <div className="border-t p-2">
+      <p
+        className={`min-h-5 px-1 text-sm ${message?.error ? "text-destructive" : "text-muted-foreground"}`}
+        role={message?.error ? "alert" : "status"}
+      >
+        {busy ? copy.saving : (message?.text ?? (dirty ? copy.unsaved : ""))}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          disabled={busy || !canUndo}
+          onClick={onUndo}
+          aria-label={copy.undo}
+          title={copy.undo}
+        >
+          <Undo2 aria-hidden="true" className="rtl:-scale-x-100" />
+        </Button>
+        <Button type="button" variant="outline" disabled={busy || !dirty} onClick={onSave}>
+          {copy.saveDraft}
+        </Button>
+        <Button type="button" disabled={busy || !hasShapes} onClick={onShare}>
+          {copy.share}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={busy || (!saved && !hasShapes)}
+          onClick={onDiscard}
+          aria-label={copy.discard}
+          title={copy.discard}
+        >
+          <Trash2 aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" className="ms-auto" disabled={busy} onClick={onFinish}>
+          {copy.finish}
+        </Button>
+      </div>
+    </div>
+  );
+}
