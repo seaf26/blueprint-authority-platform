@@ -8,6 +8,9 @@ import { useSearchParams } from "next/navigation";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { keepSiteList, readSiteList } from "@/lib/offline/client";
+
+import { siteOutboxCopy } from "./site-outbox-copy";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function localizedState(state: string, locale: DashboardLocale) {
@@ -38,6 +41,7 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
   const disciplineLabels = dashboardMessages[locale].siteContractorDrawings.disciplines;
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<Inspection[]>([]);
+  const [keptAt, setKeptAt] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!contractId || !UUID.test(contractId)) {
       setState("hidden");
@@ -51,10 +55,17 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
       const body = await response.json().catch(() => null);
       if (response.status === 403 || response.status === 404) return setState("hidden");
       if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
+      // Spec 347: kept on the phone for reading without signal.
+      void keepSiteList(`my-inspections:${contractId}`, body.items);
+      setKeptAt(null);
       setItems(body.items);
       setState("ready");
     } catch {
-      setState("unavailable");
+      const kept = await readSiteList<Inspection[]>(`my-inspections:${contractId}`);
+      if (!kept || !Array.isArray(kept.value)) return setState("unavailable");
+      setKeptAt(kept.savedAt);
+      setItems(kept.value);
+      setState("ready");
     }
   }, [contractId]);
   useEffect(() => {
@@ -69,6 +80,11 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
       </CardHeader>
       <div className="flex flex-col gap-3 px-6 pb-6">
         {state === "loading" ? <p role="status">{copy.loading}</p> : null}
+        {keptAt ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {siteOutboxCopy[locale].listFromPhone.replace("{when}", formatProjectDateTime(keptAt, locale, timeZone))}
+          </p>
+        ) : null}
         {state === "hidden" ? <p role="status">{copy.inaccessible}</p> : null}
         {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
         {state === "ready" && items.length === 0 ? <p role="status">{copy.empty}</p> : null}

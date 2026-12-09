@@ -107,3 +107,93 @@ export async function readSiteList<T>(key: string): Promise<{ savedAt: string; v
     return null;
   }
 }
+
+/** A current field drawing kept on this phone (owner decision 2): the file itself plus what is needed to show it. */
+export type KeptDrawing = {
+  shopDrawingId: string;
+  fileVersionId: string;
+  label: string;
+  filename: string;
+  size: number;
+  savedAt: string;
+};
+
+const drawingIndexKey = (contractId: string) => `drawings:${contractId}`;
+const drawingFileKey = (fileVersionId: string) => `drawing-file:${fileVersionId}`;
+
+export async function keptDrawings(contractId: string): Promise<KeptDrawing[]> {
+  const target = outboxStore();
+  if (!target) return [];
+  try {
+    const list = await target.getMeta(drawingIndexKey(contractId));
+    return Array.isArray(list) ? (list as KeptDrawing[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function keptDrawingFile(fileVersionId: string): Promise<Blob | null> {
+  const target = outboxStore();
+  if (!target) return null;
+  try {
+    const file = await target.getMeta(drawingFileKey(fileVersionId));
+    return file instanceof Blob ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Makes the phone's copy match the current field drawings: downloads new or changed files, drops ones no longer
+ * current. Returns how many are kept, or null when the phone could not store them (storage full or blocked).
+ */
+export async function syncKeptDrawings(
+  contractId: string,
+  current: Array<{ shopDrawingId: string; fileVersionId: string; label: string }>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<number | null> {
+  const target = outboxStore();
+  if (!target) return null;
+  try {
+    // Ask the browser not to clear these files when space runs low (best effort; some browsers ignore it).
+    await navigator.storage?.persist?.().catch(() => false);
+    const before = await keptDrawings(contractId);
+    const kept: KeptDrawing[] = [];
+    let done = 0;
+    for (const drawing of current) {
+      const existing = before.find((item) => item.fileVersionId === drawing.fileVersionId);
+      if (existing && (await keptDrawingFile(drawing.fileVersionId))) {
+        kept.push({ ...existing, label: drawing.label });
+      } else {
+        const response = await fetch(
+          `/api/contracts/${encodeURIComponent(contractId)}/field-documents/${encodeURIComponent(drawing.shopDrawingId)}/content`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        const disposition = response.headers.get("content-disposition") ?? "";
+        const filename = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1] ?? "field-drawing";
+        await target.setMeta(drawingFileKey(drawing.fileVersionId), blob);
+        kept.push({
+          shopDrawingId: drawing.shopDrawingId,
+          fileVersionId: drawing.fileVersionId,
+          label: drawing.label,
+          filename: decodeURIComponent(filename),
+          size: blob.size,
+          savedAt: new Date().toISOString(),
+        });
+      }
+      done += 1;
+      onProgress?.(done, current.length);
+    }
+    await target.setMeta(drawingIndexKey(contractId), kept);
+    // Superseded drawings leave the phone, so nobody works from an old revision.
+    const keptIds = new Set(kept.map((item) => item.fileVersionId));
+    for (const old of before)
+      if (!keptIds.has(old.fileVersionId)) await target.setMeta(drawingFileKey(old.fileVersionId), null);
+    announceOutbox();
+    return kept.length;
+  } catch {
+    return null;
+  }
+}

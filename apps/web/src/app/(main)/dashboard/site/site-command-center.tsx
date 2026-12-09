@@ -11,11 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
+import { keepSiteList, readSiteList } from "@/lib/offline/client";
 import { parseSiteNotificationInbox } from "@/lib/site-notification-inbox.mjs";
 
 import { WorkspaceHeader } from "../_components/workspace-header";
 import { deriveSiteCommandCenter } from "./site-command-center-model.mjs";
 import { localizeSystemNoticeTitle } from "./site-notification-title-model.mjs";
+import { siteOutboxCopy } from "./site-outbox-copy";
 import { SiteSystemOutageForm } from "./site-system-outage-form";
 import { ProjectNotificationsPanel } from "../projects/[projectId]/project-notifications-panel";
 
@@ -30,6 +32,8 @@ type Queue<T> = {
   items: T[];
   serverTime?: string | null;
   serverClockMonotonicMilliseconds?: number | null;
+  /** Spec 347: set when the items are the copy kept on this phone (no signal); no server clock then. */
+  keptAt?: string | null;
 };
 type Inspection = {
   id: string;
@@ -116,6 +120,16 @@ type CenterData = {
 type QueueName = keyof Omit<CenterData, "serverTime" | "serverClockMonotonicMilliseconds" | "drawingReturns" | "myInspections">;
 const initialQueue = <T,>(): Queue<T> => ({ status: "loading", items: [], serverTime: null });
 
+// Owner decision 9 Dec 2026: only the lists a site engineer needs on site are kept on the phone.
+const PHONE_LISTS = [/\/site-inspections$/, /\/site-my-inspection-requests$/, /\/site-ncrs$/];
+const keepsOnPhone = (path: string) => PHONE_LISTS.some((pattern) => pattern.test(path));
+
+async function phoneCopy<T>(path: string): Promise<Queue<T>> {
+  const kept = keepsOnPhone(path) ? await readSiteList<T[]>(`queue:${path}`) : null;
+  if (!kept || !Array.isArray(kept.value)) return { status: "unavailable", items: [] };
+  return { status: "ready", items: kept.value, serverTime: null, serverClockMonotonicMilliseconds: null, keptAt: kept.savedAt };
+}
+
 async function readQueue<T>(path: string): Promise<Queue<T>> {
   try {
     const response = await fetch(path, { cache: "no-store" });
@@ -128,6 +142,7 @@ async function readQueue<T>(path: string): Promise<Queue<T>> {
     const serverTime = typeof result?.serverTime === "string" && Number.isFinite(Date.parse(result.serverTime))
       ? result.serverTime
       : null;
+    if (keepsOnPhone(path)) void keepSiteList(`queue:${path}`, queueItems);
     return {
       status: "ready",
       items: queueItems as T[],
@@ -135,7 +150,7 @@ async function readQueue<T>(path: string): Promise<Queue<T>> {
       serverClockMonotonicMilliseconds: serverTime === null ? null : performance.now(),
     };
   } catch {
-    return { status: "unavailable", items: [] };
+    return phoneCopy<T>(path);
   }
 }
 
@@ -157,10 +172,11 @@ async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
       if (cursor !== null && (seenCursors.has(cursor) || !cursor)) return { status: "unavailable", items: [] };
       if (cursor !== null) seenCursors.add(cursor);
     } catch {
-      return { status: "unavailable", items: [] };
+      return phoneCopy<Ncr>(path);
     }
   } while (cursor !== null);
 
+  void keepSiteList(`queue:${path}`, items);
   return { status: "ready", items };
 }
 
@@ -201,6 +217,12 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
     drawingReturns: initialQueue(),
     myInspections: initialQueue(),
   });
+  // Spec 347: the oldest phone copy shown, when any list could not reach the server.
+  const phoneKeptAt =
+    [data.inspections, data.ncrs, data.myInspections]
+      .map((queue) => queue.keptAt)
+      .filter((value): value is string => typeof value === "string")
+      .sort()[0] ?? null;
   const [refreshing, setRefreshing] = useState(false);
   const [serverClock, setServerClock] = useState<{ epochMilliseconds: number; monotonicMilliseconds: number } | null>(null);
   const [clockPulse, setClockPulse] = useState(0);
@@ -599,6 +621,11 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
           <>
             {copy.description}
             <span className="mt-1 block text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</span>
+            {phoneKeptAt ? (
+              <span className="mt-1 block text-xs" role="status">
+                {siteOutboxCopy[locale].listFromPhone.replace("{when}", formatProjectDateTime(phoneKeptAt, locale, timeZone))}
+              </span>
+            ) : null}
           </>
         }
         action={

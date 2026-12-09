@@ -37,7 +37,7 @@ phone keeps them and sends them by itself when signal returns.
 | 1 | Outbox engine, phone store, wipe on sign-out, 7-day wipe rule, tests | Built 9 Dec 2026 |
 | 2 | Inspection request form saves to the outbox when offline (photos and voice notes included); "Waiting to send" list on the Site page | Built 9 Dec 2026 |
 | 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | Built 9 Dec 2026 |
-| 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | To do |
+| 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | Built 9 Dec 2026 |
 | 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | To do |
 | 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | To do |
 
@@ -65,6 +65,18 @@ phone keeps them and sends them by itself when signal returns.
 - NCR "completed at" stays the time the person pressed Send, as before; the server still rejects future times.
 - Online-only for now: daily report corrections, NCR review and deadline changes (manager actions done at a desk),
   Grade-D NCR routes.
+
+## Phase 4 notes
+
+- Lists kept: the consultant inspection queue, "my inspection requests" and NCRs (Site command center, inspection
+  history, NCR workflow). Each successful load replaces the phone copy; with no signal the copy is shown with a
+  notice "showing the copy kept on this phone at …". No server clock is taken from a copy, and NCR paging stops.
+- Other site lists (RFIs, meeting minutes, daily report history, drawing review queue) are not kept: not needed on
+  site under decision 2.
+- Drawings: "Keep current drawings on this phone" on the contract handover page, beside the field-ready drawing
+  list. Once kept, every visit with signal brings the phone copy in line: new revisions downloaded, superseded ones
+  deleted, so nobody works from an old revision. They open from "Drawings on this phone" on the Site page. Kept in
+  the same offline database, so sign-out and the 7-day rule remove them too.
 
 ## Not offline
 

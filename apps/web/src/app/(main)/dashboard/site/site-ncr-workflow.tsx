@@ -16,7 +16,7 @@ import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
-import { queueOutboxItem } from "@/lib/offline/client";
+import { keepSiteList, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { apiDateTime } from "./api-date-time.mjs";
 import { SiteEvidencePreview } from "./site-evidence-preview";
@@ -121,6 +121,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     new Map<string, { responseId: string; commandId: string; uploadId: string; fileVersionId: string | null }>(),
   );
   const outboxCopy = siteOutboxCopy[locale];
+  const [ncrsKeptAt, setNcrsKeptAt] = useState<string | null>(null);
 
   function markNcrDraft(key: string) {
     navigation.markDirty(key);
@@ -137,12 +138,21 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         if (alive && !alive()) return;
         if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
         if (!response.ok || !Array.isArray(body?.items) || (body.nextCursor !== null && typeof body.nextCursor !== "string")) return setState("unavailable");
+        // Spec 347: the first page is kept on the phone for reading without signal.
+        void keepSiteList(`ncrs:${contractId}`, body.items);
+        setNcrsKeptAt(null);
         setItems(body.items);
         setNextCursor(body.nextCursor ?? null);
         seenCursors.current = new Set(body.nextCursor ? [body.nextCursor] : []);
         setState("ready");
       } catch {
-        if (!alive || alive()) setState("unavailable");
+        const kept = await readSiteList<Ncr[]>(`ncrs:${contractId}`);
+        if (alive && !alive()) return;
+        if (!kept || !Array.isArray(kept.value)) return setState("unavailable");
+        setNcrsKeptAt(kept.savedAt);
+        setItems(kept.value);
+        setNextCursor(null);
+        setState("ready");
       }
     },
     [contractId],
@@ -527,6 +537,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {navigation.hasUnsavedChanges ? <p role="status" className="text-sm text-muted-foreground">{copy.unsavedChanges}</p> : null}
+        {ncrsKeptAt ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {outboxCopy.listFromPhone.replace("{when}", formatProjectDateTime(ncrsKeptAt, locale, timeZone))}
+          </p>
+        ) : null}
         {items.length === 0 ? <p role="status">{copy.history.empty}</p> : null}
         {items.map((item) => (
           <details

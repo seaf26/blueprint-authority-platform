@@ -22,6 +22,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { SiteNotesPanel } from "../../../../../_components/site-notes-panel";
 import { WorkspaceHeader } from "../../../../../_components/workspace-header";
+import { KeepFieldDrawingsButton } from "../../../../../site/site-drawings-on-phone";
 import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
 import { SiteHandoverPanel } from "./site-handover-panel";
 
@@ -134,6 +135,17 @@ export default async function Page({ params }: Props) {
           <CardDescription>{copy.fieldDrawingsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
+          {fieldDocuments.status === "ready" ? (
+            <KeepFieldDrawingsButton
+              locale={locale}
+              contractId={contractId}
+              drawings={fieldDocuments.documents.map((document) => ({
+                shopDrawingId: document.shopDrawingId,
+                fileVersionId: document.fileVersionId,
+                label: `${document.discipline} · v${document.shopDrawingBusinessVersion}`,
+              }))}
+            />
+          ) : null}
           {fieldDocuments.status === "ready" && fieldDocuments.documents.length === 0 ? (
             <p className="text-muted-foreground text-sm">{copy.noFieldDrawings}</p>
           ) : null}
