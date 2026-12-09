@@ -13,6 +13,7 @@ info:
     Failures never say which part was wrong. New codes are limited to one a minute and five an hour per person.
     Every send, success, failure and lock is audited. The pinned phase contracts are not changed.
 servers: [ { url: https://blueprint-authority.local } ]
+security: [ { BearerAuth: [] } ]
 paths:
   /api/v1/auth/sign-in/start:
     post:
@@ -95,8 +96,101 @@ paths:
                       signInWithinSeconds: { type: integer }
         '422': { $ref: '#/components/responses/Error' }
         '429': { description: Too many attempts from this address. }
+  /api/v1/me/two-step:
+    get:
+      operationId: readMyTwoStep
+      summary: Where the signed-in person stands on two-step sign-in.
+      responses:
+        '200': { $ref: '#/components/responses/Status' }
+        '401': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setMyTwoStep
+      summary: Turn the signed-in person's own two-step on, or off with an emailed code.
+      description: Turning on needs nothing more. Turning off needs challengeId and code from POST /me/two-step/code, a code that was sent to this same person. Required-by-company and Platform members stay covered either way.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                challengeId: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200': { $ref: '#/components/responses/Status' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { description: Too many attempts. }
+  /api/v1/me/two-step/code:
+    post:
+      operationId: sendMyTwoStepCode
+      summary: Email the signed-in person a code, needed to turn their own two-step off.
+      responses:
+        '200':
+          description: A code was sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [challengeId, expiresInSeconds, resendAfterSeconds]
+                    properties:
+                      challengeId: { type: string, format: uuid }
+                      expiresInSeconds: { type: integer }
+                      resendAfterSeconds: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+        '429':
+          description: Too soon or too often; Retry-After says when.
+          headers: { Retry-After: { schema: { type: integer } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/company/two-step:
+    put:
+      operationId: setCompanyTwoStepRequired
+      summary: A billing administrator requires or stops requiring two-step for their whole company.
+      description: Platform company accounts are not covered here (their rule is fixed). Takes effect at each member's next sign-in. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [required]
+              properties:
+                required: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Status' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:
+    Status:
+      description: The person's two-step state.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                additionalProperties: false
+                required: [enabled, requiredByCompany, requiredAsPlatform, canManageCompany, companyRequired]
+                properties:
+                  enabled: { type: boolean }
+                  requiredByCompany: { type: boolean }
+                  requiredAsPlatform: { type: boolean }
+                  canManageCompany: { type: boolean }
+                  companyRequired: { type: boolean }
     Error:
       description: Error envelope with a stable code.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }

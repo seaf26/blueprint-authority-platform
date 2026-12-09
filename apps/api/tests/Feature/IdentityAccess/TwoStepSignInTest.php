@@ -173,6 +173,75 @@ class TwoStepSignInTest extends TestCase
         $this->postJson('/api/v1/auth/sign-in/verify', ['challengeId' => '94000000-0000-0000-0000-000000000001', 'code' => '12345'])->assertStatus(422);
     }
 
+    public function test_a_person_turns_two_step_on_freely_and_off_only_with_an_emailed_code(): void
+    {
+        $user = $this->person();
+        Passport::actingAs($user);
+
+        $this->getJson('/api/v1/me/two-step')->assertOk()->assertJsonPath('data.enabled', false)->assertJsonPath('data.canManageCompany', false);
+        $this->putJson('/api/v1/me/two-step', ['enabled' => true])->assertOk()->assertJsonPath('data.enabled', true);
+        $this->assertDatabaseHas('identity_onboarding_audits', ['action' => 'two-step.enabled']);
+
+        $this->putJson('/api/v1/me/two-step', ['enabled' => false])->assertStatus(422)->assertJsonPath('error.code', 'TWO_STEP_CODE_NEEDED');
+        $this->assertTrue((bool) $user->refresh()->two_step_enabled);
+
+        Mail::fake();
+        $challenge = $this->postJson('/api/v1/me/two-step/code')->assertOk()->json('data.challengeId');
+        $code = null;
+        Mail::assertQueued(TwoStepCodeMail::class, function (TwoStepCodeMail $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+        $wrong = $code === '000000' ? '000001' : '000000';
+        $this->putJson('/api/v1/me/two-step', ['enabled' => false, 'challengeId' => $challenge, 'code' => $wrong])
+            ->assertStatus(422)->assertJsonPath('error.code', 'TWO_STEP_CODE_INVALID');
+        $this->putJson('/api/v1/me/two-step', ['enabled' => false, 'challengeId' => $challenge, 'code' => $code])
+            ->assertOk()->assertJsonPath('data.enabled', false);
+        $this->assertFalse((bool) $user->refresh()->two_step_enabled);
+        $this->assertDatabaseHas('identity_onboarding_audits', ['action' => 'two-step.disabled']);
+        // The used code cannot switch it off again, and nobody else's code works.
+        $this->putJson('/api/v1/me/two-step', ['enabled' => true])->assertOk();
+        $this->putJson('/api/v1/me/two-step', ['enabled' => false, 'challengeId' => $challenge, 'code' => $code])->assertStatus(422);
+    }
+
+    public function test_someone_elses_code_cannot_turn_my_two_step_off(): void
+    {
+        $user = $this->person(['two_step_enabled' => true]);
+        $other = User::factory()->create(['email' => 'q@example.test', 'password' => 'correct-password-1', 'two_step_enabled' => true]);
+        Passport::actingAs($other);
+        Mail::fake();
+        $challenge = $this->postJson('/api/v1/me/two-step/code')->assertOk()->json('data.challengeId');
+        $code = null;
+        Mail::assertQueued(TwoStepCodeMail::class, function (TwoStepCodeMail $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+        Passport::actingAs($user);
+        $this->putJson('/api/v1/me/two-step', ['enabled' => false, 'challengeId' => $challenge, 'code' => $code])->assertStatus(422);
+        $this->assertTrue((bool) $user->refresh()->two_step_enabled);
+    }
+
+    public function test_only_the_billing_administrator_can_require_two_step_for_the_company(): void
+    {
+        $user = $this->person();
+        Passport::actingAs($user);
+        $this->putJson('/api/v1/company/two-step', ['required' => true])->assertStatus(403);
+        $this->assertDatabaseHas('companies', ['id' => self::COMPANY, 'two_step_required' => false]);
+
+        CustomerAccount::query()->where('id', self::ACCOUNT)->update(['company_capabilities' => ['COMPANY_BILLING_ADMINISTRATOR']]);
+        $this->getJson('/api/v1/me/two-step')->assertJsonPath('data.canManageCompany', true);
+        $this->putJson('/api/v1/company/two-step', ['required' => 'yes'])->assertStatus(422);
+        $this->putJson('/api/v1/company/two-step', ['required' => true])->assertOk()->assertJsonPath('data.companyRequired', true);
+        $this->assertDatabaseHas('companies', ['id' => self::COMPANY, 'two_step_required' => true]);
+        $this->assertDatabaseHas('identity_onboarding_audits', ['action' => 'two-step.company-required']);
+        // It now applies to every member at their next sign-in.
+        $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'p@example.test', 'password' => 'correct-password-1'])
+            ->assertOk()->assertJsonPath('data.twoStep', true);
+        $this->putJson('/api/v1/company/two-step', ['required' => false])->assertOk()->assertJsonPath('data.companyRequired', false);
+    }
+
     /** @return array{0: string, 1: string} challenge id and the emailed code */
     private function start(): array
     {

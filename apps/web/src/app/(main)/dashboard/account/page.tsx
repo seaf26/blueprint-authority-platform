@@ -19,6 +19,8 @@ import { parseDailyDigestPreference, sendTimeLabel } from "./_components/daily-d
 import { DailyDigestSwitch } from "./_components/daily-digest-switch";
 import { LogoutButton } from "./_components/logout-button";
 import { PasswordChangeForm } from "./_components/password-change-form";
+import { parseTwoStepStatus } from "./_components/two-step.mjs";
+import { TwoStepSettings } from "./_components/two-step-settings";
 import { type SavedSignature, SignaturePad } from "./_components/signature-pad";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,13 +58,16 @@ export default async function AccountSettingsPage() {
   }
 
   const customer = result.customer;
-  const [accessResult, digestResult, signatureResult] = await Promise.all([
+  const [accessResult, digestResult, signatureResult, twoStepResult] = await Promise.all([
     currentAccessGrants(handle),
     // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
     onboardingSessionRequest(handle, "GET", "/api/v1/me/daily-digest"),
     // Owner request 2026-12-09: each person's own signature for printed forms.
     onboardingSessionRequest(handle, "GET", "/api/v1/me/signature"),
+    // Spec 349: two-step sign-in; an API without it answers an error and the card is simply left out.
+    onboardingSessionRequest(handle, "GET", "/api/v1/me/two-step"),
   ]);
+  const twoStep = twoStepResult.status === "ok" ? parseTwoStepStatus(twoStepResult.data) : null;
   const signature = signatureResult.status === "ok" ? (signatureResult.data as SavedSignature | null) : null;
   const signatureText = signatureCopy[locale];
   const digest = digestResult.status === "ok" ? parseDailyDigestPreference(digestResult.data) : null;
@@ -229,6 +234,11 @@ export default async function AccountSettingsPage() {
           <div className="py-4">
             <PasswordChangeForm locale={locale} />
           </div>
+          {twoStep ? (
+            <div className="py-4">
+              <TwoStepSettings locale={locale} initial={twoStep} />
+            </div>
+          ) : null}
           <div className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <h2 className="text-sm font-medium">{copy.signOut}</h2>

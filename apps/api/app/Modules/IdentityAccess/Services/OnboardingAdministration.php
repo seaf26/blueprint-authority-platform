@@ -44,6 +44,17 @@ final readonly class OnboardingAdministration
         return $this->has($account, self::COMPANY_ADMINISTRATOR) ? $account : null;
     }
 
+    /** Spec 349: the person who decides company-wide settings that touch money and access, such as requiring two-step. */
+    public function billingAdministrator(User $user): ?CustomerAccount
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null || in_array('Platform', $account->company->company_types, true)) {
+            return null;
+        }
+
+        return $this->has($account, self::BILLING_ADMINISTRATOR) ? $account : null;
+    }
+
     private function has(CustomerAccount $account, string $capability): bool
     {
         $capabilities = $account->getAttribute('company_capabilities') ?? [];

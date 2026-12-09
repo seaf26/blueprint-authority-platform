@@ -99,6 +99,7 @@ use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
+use App\Modules\IdentityAccess\Http\Controllers\TwoStepSettingsController;
 use App\Modules\IdentityAccess\Http\Controllers\TwoStepSignInController;
 use App\Modules\IdentityAccess\Http\Controllers\DisplayPreferencesController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
@@ -584,6 +585,13 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:20,1')->name('identity-access.me.signature.remove');
         Route::get('me/access-grants', ReadCurrentScopedAccessGrantsController::class)
             ->name('identity-access.me.access-grants');
+        Route::get('me/two-step', [TwoStepSettingsController::class, 'show'])->name('identity-access.me.two-step.show');
+        Route::post('me/two-step/code', [TwoStepSettingsController::class, 'sendCode'])
+            ->middleware('throttle:10,1')->name('identity-access.me.two-step.code');
+        Route::put('me/two-step', [TwoStepSettingsController::class, 'updatePersonal'])
+            ->middleware('throttle:10,1')->name('identity-access.me.two-step.update');
+        Route::put('company/two-step', [TwoStepSettingsController::class, 'updateCompany'])
+            ->middleware('throttle:10,1')->name('identity-access.company.two-step.update');
         Route::post('me/password', ChangeCurrentUserPasswordController::class)
             ->middleware('throttle:5,1')
             ->name('identity-access.me.password.update');

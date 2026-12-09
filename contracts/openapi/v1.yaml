@@ -434,6 +434,12 @@ paths:
     $ref: './two-step-sign-in.yaml#/paths/~1api~1v1~1auth~1sign-in~1start'
   /api/v1/auth/sign-in/verify:
     $ref: './two-step-sign-in.yaml#/paths/~1api~1v1~1auth~1sign-in~1verify'
+  /api/v1/me/two-step:
+    $ref: './two-step-sign-in.yaml#/paths/~1api~1v1~1me~1two-step'
+  /api/v1/me/two-step/code:
+    $ref: './two-step-sign-in.yaml#/paths/~1api~1v1~1me~1two-step~1code'
+  /api/v1/company/two-step:
+    $ref: './two-step-sign-in.yaml#/paths/~1api~1v1~1company~1two-step'
   /api/v1/tenders/{tenderId}/opening-session:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session'
   /api/v1/tenders/{tenderId}/opening-session/bids/{bidId}/financial-offer:

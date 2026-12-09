@@ -79,6 +79,17 @@ final class TwoStepSignIn
         if (! $this->requiredFor($user)) {
             return ['status' => 'not-required'];
         }
+
+        return $this->issue($user);
+    }
+
+    /**
+     * Emails a fresh code to a person, with the spacing and hourly limits.
+     *
+     * @return array{status: 'rate-limited'|'sent', challengeId?: string, retryAfter?: int}
+     */
+    public function issue(User $user): array
+    {
         $now = CarbonImmutable::now();
         $recent = DB::table('two_step_challenges')->where('user_id', $user->id)->where('created_at', '>', $now->subHour())->orderByDesc('created_at')->get(['created_at']);
         if ($recent->count() >= self::MAX_PER_HOUR) {
@@ -105,6 +116,62 @@ final class TwoStepSignIn
         $this->audit('two-step.code-sent', $user, ['challengeId' => $id]);
 
         return ['status' => 'sent', 'challengeId' => $id];
+    }
+
+    /** Where this person stands, for the account page. @return array<string, bool> */
+    public function status(User $user, OnboardingAdministration $administration): array
+    {
+        $companies = $this->companies($user);
+        $platform = false;
+        $required = false;
+        foreach ($companies as $company) {
+            $platform = $platform || $company['platform'];
+            $required = $required || $company['required'];
+        }
+
+        return [
+            'enabled' => (bool) $user->two_step_enabled,
+            'requiredByCompany' => $required,
+            'requiredAsPlatform' => $platform && (bool) config('identity_access.two_step.platform_admins_required', true),
+            'canManageCompany' => $administration->billingAdministrator($user) !== null,
+            'companyRequired' => $required,
+        ];
+    }
+
+    /**
+     * Turns the person's own two-step on, or off after a code sent to their email.
+     *
+     * @return 'saved'|'code-needed'|'code-wrong'
+     */
+    public function setPersonal(User $user, bool $enabled, ?string $challengeId, ?string $code): string
+    {
+        if (! $enabled) {
+            if ($challengeId === null || $code === null) {
+                return 'code-needed';
+            }
+            $owns = DB::table('two_step_challenges')->where('id', $challengeId)->where('user_id', $user->id)->exists();
+            if (! $owns || ! $this->verify($challengeId, $code)) {
+                return 'code-wrong';
+            }
+            DB::table('two_step_challenges')->where('id', $challengeId)->update(['consumed_at' => CarbonImmutable::now()]);
+        }
+        $user->forceFill(['two_step_enabled' => $enabled])->save();
+        $this->audit($enabled ? 'two-step.enabled' : 'two-step.disabled', $user, []);
+
+        return 'saved';
+    }
+
+    /** A billing administrator requires (or stops requiring) two-step for their whole company. */
+    public function setCompanyRequired(User $user, bool $required, OnboardingAdministration $administration): bool
+    {
+        $account = $administration->billingAdministrator($user);
+        if ($account === null) {
+            return false;
+        }
+        DB::table('companies')->where('id', $account->company_id)->update(['two_step_required' => $required, 'updated_at' => CarbonImmutable::now()]);
+        $this->audit($required ? 'two-step.company-required' : 'two-step.company-optional', $user, ['companyId' => (string) $account->company_id]);
+
+        return true;
     }
 
     /** True when the code is right for a live challenge. Every failure looks the same to the caller. */

@@ -32,7 +32,7 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 |---|---|---|
 | 1 | Server: code table and rules above, sign-in challenge and verify routes (new unpinned OpenAPI file), company requirement setting, tests | Built 9 Dec 2026 |
 | 2 | Web sign-in: code screen (EN and AR), resend with countdown, errors that say nothing extra, BFF routes | Built 9 Dec 2026 |
-| 3 | Settings: a person turns it on or off (off asks for a code first); billing admin requires it for the company | To do |
+| 3 | Settings: a person turns it on or off (off asks for a code first); billing admin requires it for the company | Built 9 Dec 2026 |
 | 4 | Security page on the public site (EN and AR): plain facts, last-updated date, no contact details yet | To do |
 | 5 | Pen-test readiness: scope document, a safe test company with practice accounts, list of known weak spots, then fixes after the report | To do |
 
@@ -51,6 +51,14 @@ security page. Outside costs: the penetration test (about $3k-10k) is arranged b
 - The same-origin route `/api/auth/login` handles both steps: without a code it checks the password and answers 202 with a challenge (no session) when a code is needed; with challenge and code it verifies, then signs in. The password stays only in the open form (memory) until sign-in finishes or Back is pressed.
 - If the API has no sign-in route (an API older than spec 349), the web app signs in as before. This is safe: a newer API enforces the code in its own password grant.
 - The practice API copy in WSL (`/root/bap-run`, port 18080) is older than this work, so the real code step could not be run end to end there; the screen was checked in the browser with mocked answers (English, phone size), and the API side by tests. The practice platform admin keeps `TWO_STEP_PLATFORM_REQUIRED=false` in the local `.env` for now.
+
+## Phase 3 notes (built 9 Dec 2026)
+
+- API (all signed-in): `GET /me/two-step` (state), `PUT /me/two-step` (own switch), `POST /me/two-step/code` (email a code), `PUT /company/two-step` (billing administrator only; 403 for anyone else; Platform company accounts are never "billing administrators" here). Audit actions: two-step.enabled, .disabled, .company-required, .company-optional.
+- Turning on is one click. Turning off asks for a code emailed to the same person (someone else's or a used code is refused). If the company or the platform requires it, the person's switch is shown on and locked.
+- A company requirement starts at each member's next sign-in; the billing administrator's own account is covered too.
+- Web: a "Two-step sign-in" block in the account page's security card (EN and AR); the company switch shows only to a billing administrator. If the API has no such route (older API), the block is left out.
+- Not seen in the browser: the practice API copy is older, so the card cannot appear there yet (see phase 2 notes).
 
 ## Open points (settled above unless listed)
 
