@@ -14,11 +14,15 @@ import { VoiceTextarea } from "@/components/voice-textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
+import { phoneIsOffline, queueOutboxItem } from "@/lib/offline/client";
 import { cleanSheet, type DailyReportSheet, dailyReportSheetCopy, emptySheet, isSheet, sheetHasContent } from "@/lib/site/daily-report-sheet";
 
 import { DailyReportSheetFields } from "./daily-report-sheet-fields";
 
 import { SiteEvidencePreview } from "./site-evidence-preview";
+import { isOfflineError } from "./site-inspection-offline.mjs";
+import { dailyReportOutboxItem } from "./site-offline-items.mjs";
+import { siteOutboxCopy } from "./site-outbox-copy";
 import { type PendingVoiceNote, SiteVoiceNoteRecorder, saveSiteVoiceNotes, siteVoiceNoteCopy } from "./site-voice-notes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -199,7 +203,9 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
       }
       setMessage(result?.code === "DAILY_REPORT_ISSUED" ? sheetCopy.sheetLocked : sheetCopy.sheetSaveFailed);
       return false;
-    } catch {
+    } catch (error) {
+      // No signal: let the caller keep the report on the phone (spec 347).
+      if (isOfflineError(error, navigator.onLine)) throw error;
       setMessage(sheetCopy.sheetSaveFailed);
       return false;
     }
@@ -216,6 +222,53 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
     setReportId(nextReportId);
     setUploadCommandId(nextUploadCommandId);
     setSubmitCommandId(nextSubmitCommandId);
+    const command = {
+      reportId: nextReportId,
+      commandId: nextSubmitCommandId,
+      reportDate,
+      weather: weather.trim(),
+      labourCount: labourCount.trim() === "" ? null : Number(labourCount),
+      equipment: values(equipment),
+      completedActivities: values(completedActivities),
+      ongoingActivities: values(ongoingActivities),
+      issues: values(issues),
+      delays: values(delays),
+    };
+    // Spec 347 phase 3: with no signal the new report is kept on the phone, with the same ids, and sent later.
+    const keepOnPhone = async () => {
+      const knownSheet = sheetVersions[nextReportId] ?? 0;
+      const kept = await queueOutboxItem(
+        dailyReportOutboxItem({
+          contractId,
+          reportId: nextReportId,
+          uploadKey: nextUploadCommandId,
+          photo,
+          photoFileVersionIds,
+          voiceNotes,
+          sheet:
+            knownSheet === 0 && !sheetHasContent(sheet)
+              ? null
+              : { recordVersion: knownSheet, value: cleanSheet(sheet) },
+          command,
+          label: reportDate,
+          now: new Date(),
+        }),
+      );
+      setBusy(false);
+      if (!kept) return setMessage(siteOutboxCopy[locale].couldNotKeep);
+      // The kept report owns these ids now; a next report starts fresh.
+      setReportId("");
+      setUploadCommandId("");
+      setSubmitCommandId("");
+      setPhotoFileVersionIds([]);
+      setVoiceNotes([]);
+      navigation.clearDirty("site-daily-report-draft");
+      setMessage(siteOutboxCopy[locale].keptOnPhone);
+    };
+    if (navigator.onLine === false) {
+      await keepOnPhone();
+      return;
+    }
     try {
       let nextPhotos = photoFileVersionIds;
       if (!nextPhotos.length && photo) {
@@ -248,6 +301,10 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
           csrf,
         });
         if (!savedNotes) {
+          if (phoneIsOffline()) {
+            await keepOnPhone();
+            return;
+          }
           setBusy(false);
           setMessage(siteVoiceNoteCopy[locale].uploadFailed);
           return;
@@ -261,19 +318,7 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({
-          reportId: nextReportId,
-          commandId: nextSubmitCommandId,
-          reportDate,
-          weather: weather.trim(),
-          labourCount: labourCount.trim() === "" ? null : Number(labourCount),
-          equipment: values(equipment),
-          completedActivities: values(completedActivities),
-          ongoingActivities: values(ongoingActivities),
-          issues: values(issues),
-          delays: values(delays),
-          photoFileVersionIds: nextPhotos,
-        }),
+        body: JSON.stringify({ ...command, photoFileVersionIds: nextPhotos }),
       });
       const result = await response.json().catch(() => null);
       setBusy(false);
@@ -303,7 +348,11 @@ export function DailyProgressReportForm({ locale, timeZone, initialReportDate }:
         return;
       }
       setMessage(response.status === 409 ? copy.messages.submitConflict : copy.messages.submitFailed);
-    } catch {
+    } catch (error) {
+      if (isOfflineError(error, navigator.onLine)) {
+        await keepOnPhone();
+        return;
+      }
       setBusy(false);
       setMessage(copy.messages.submitInterrupted);
     }

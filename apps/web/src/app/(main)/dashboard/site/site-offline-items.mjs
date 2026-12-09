@@ -1,0 +1,130 @@
+import { createItem } from "../../../../lib/offline/outbox.mjs";
+
+/**
+ * Spec 347 phase 3: NCR raise, NCR response and a new daily report saved on the phone with no signal. Each repeats the
+ * sends the form makes online, in the same order and with the same ids and keys, so a resend never files twice.
+ */
+
+const contractPath = (contractId) => `/api/contracts/${encodeURIComponent(contractId)}`;
+
+/** The NCR evidence upload, exactly as the form sends it (the command id travels as a form field). */
+function ncrEvidenceStep({ contractId, ncrId, kind, recordId, file, commandId, discipline }) {
+  return {
+    url: `${contractPath(contractId)}/site-ncrs/evidence`,
+    form: [
+      ["commandId", commandId],
+      ["discipline", discipline ?? ""],
+      ["file", { blob: file, filename: file.name || "evidence" }],
+      ["kind", kind],
+      ["ncrId", ncrId],
+      ["recordId", recordId],
+    ],
+  };
+}
+
+/** Either the file id an earlier online try already got, or the answer of the upload step about to run. */
+function evidence(fileVersionId, steps, upload) {
+  if (fileVersionId) return fileVersionId;
+  if (!upload) throw new TypeError("evidence file is required");
+  steps.push(upload);
+  return { $step: steps.length - 1, $path: "fileVersionId" };
+}
+
+function voiceNoteSteps(contractId, recordType, recordId, notes) {
+  return (notes ?? [])
+    .filter((note) => !note.fileVersionId)
+    .map((note, index) => {
+      const kind = note.blob.type.split("/")[1] ?? "";
+      const extension = ["mp4", "ogg"].includes(kind) ? kind : "webm";
+      return {
+        url: `${contractPath(contractId)}/site-voice-notes/${recordType}/${encodeURIComponent(recordId)}`,
+        idempotencyKey: note.id,
+        form: [["file", { blob: note.blob, filename: `voice-note-${index + 1}.${extension}` }]],
+      };
+    });
+}
+
+export function ncrRaiseOutboxItem({ contractId, ncrId, uploadKey, file, fileVersionId, command, label, now }) {
+  const steps = [];
+  const fileId = evidence(
+    fileVersionId,
+    steps,
+    file &&
+      ncrEvidenceStep({
+        contractId,
+        ncrId,
+        kind: "ncr",
+        recordId: ncrId,
+        file,
+        commandId: uploadKey,
+        discipline: command.discipline,
+      }),
+  );
+  steps.push({
+    url: `${contractPath(contractId)}/site-ncrs/raise`,
+    json: { ...command, evidenceFileVersionIds: [fileId] },
+  });
+  return createItem({ id: ncrId, kind: "ncr-raise", contractId, label, steps, now });
+}
+
+export function ncrResponseOutboxItem({ contractId, ncrId, ids, file, command, label, now }) {
+  const steps = [];
+  const fileId = evidence(
+    ids.fileVersionId,
+    steps,
+    file &&
+      ncrEvidenceStep({
+        contractId,
+        ncrId,
+        kind: "response",
+        recordId: ids.responseId,
+        file,
+        commandId: ids.uploadId,
+      }),
+  );
+  steps.push({
+    url: `${contractPath(contractId)}/site-ncrs/${encodeURIComponent(ncrId)}/respond`,
+    json: { ...command, commandId: ids.commandId, responseId: ids.responseId, evidenceFileVersionIds: [fileId] },
+  });
+  return createItem({ id: ids.responseId, kind: "ncr-response", contractId, label, steps, now });
+}
+
+export function dailyReportOutboxItem({
+  contractId,
+  reportId,
+  uploadKey,
+  photo,
+  photoFileVersionIds,
+  voiceNotes,
+  sheet,
+  command,
+  label,
+  now,
+}) {
+  const base = contractPath(contractId);
+  const steps = [];
+  let photos = photoFileVersionIds ?? [];
+  if (!photos.length && photo) {
+    steps.push({
+      url: `${base}/daily-reports/${reportId}/photos`,
+      idempotencyKey: uploadKey,
+      form: [
+        ["file", { blob: photo, filename: photo.name || "photo.jpg" }],
+        ["businessVersion", "1"],
+      ],
+    });
+    photos = [{ $step: steps.length - 1, $path: "fileVersionId" }];
+  }
+  steps.push(...voiceNoteSteps(contractId, "daily-report", reportId, voiceNotes));
+  if (sheet) {
+    steps.push({
+      url: `${base}/daily-reports/${encodeURIComponent(reportId)}/sheet`,
+      method: "PUT",
+      json: { recordVersion: sheet.recordVersion, sheet: sheet.value },
+      // A first save of a new report's sheet that comes back "already saved" was this phone's own earlier save.
+      acceptStatuses: sheet.recordVersion === 0 ? [409] : [],
+    });
+  }
+  steps.push({ url: `${base}/daily-reports/submit`, json: { ...command, photoFileVersionIds: photos } });
+  return createItem({ id: reportId, kind: "daily-report", contractId, label, steps, now });
+}

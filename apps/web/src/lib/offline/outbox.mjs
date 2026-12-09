@@ -43,6 +43,8 @@ export function createItem({ id, kind, contractId, label, steps, now }) {
       json: step.json,
       form: step.form,
       idempotencyKey: step.idempotencyKey ?? null,
+      // Answers that also mean "already done" for this step (e.g. 409 on a first save the phone made earlier).
+      acceptStatuses: step.acceptStatuses ?? [],
       done: false,
       answer: null,
     })),
@@ -123,7 +125,7 @@ export async function sendItem(item, { fetch, csrf, now }) {
       return wait(next, now, { kind: "offline" });
     }
     const answer = await readAnswer(response);
-    if (response.ok) {
+    if (response.ok || (step.acceptStatuses ?? []).includes(response.status)) {
       step.done = true;
       step.answer = answer;
       continue;

@@ -88,7 +88,12 @@ const mocks = {
   },
   "@/components/voice-textarea": { VoiceTextarea: element("textarea") },
   // Spec 347 offline saving: not exercised by these render checks.
-  "@/lib/offline/client": { keepSiteList: async () => {}, queueOutboxItem: async () => true, readSiteList: async () => null },
+  "@/lib/offline/client": {
+    keepSiteList: async () => {},
+    phoneIsOffline: () => false,
+    queueOutboxItem: async () => true,
+    readSiteList: async () => null,
+  },
   "./site-inspection-offline.mjs": { inspectionOutboxItem: () => ({}), isOfflineError: () => false },
   "./site-outbox-copy": { siteOutboxCopy: { en: {}, ar: {} } },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {

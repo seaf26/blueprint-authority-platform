@@ -36,7 +36,7 @@ phone keeps them and sends them by itself when signal returns.
 |---|---|---|
 | 1 | Outbox engine, phone store, wipe on sign-out, 7-day wipe rule, tests | Built 9 Dec 2026 |
 | 2 | Inspection request form saves to the outbox when offline (photos and voice notes included); "Waiting to send" list on the Site page | Built 9 Dec 2026 |
-| 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | To do |
+| 3 | NCR raise and NCR response (response ids made stable first: today a retry makes new ids), daily report | Built 9 Dec 2026 |
 | 4 | Site lists kept on the phone: open inspections, NCRs, current field drawings (download for offline) | To do |
 | 5 | "Saved on site at" on the API (new unpinned contract file; pinned `site.yaml` untouched), shown on records | To do |
 | 6 | Service worker opens the Site pages offline; phone test pass in EN and AR, iPhone and Android | To do |
@@ -53,6 +53,18 @@ phone keeps them and sends them by itself when signal returns.
   with "Saved on site at", its state and the server's reason, with Send now / Try again / Remove (Remove asks first).
 - Until phase 6 every dashboard page comes from the server, so opening one counts as reaching the server for the 7-day
   rule.
+
+## Phase 3 notes
+
+- NCR response: the form now keeps one set of ids (response, command, upload, uploaded file) per NCR version and reuses
+  them on every retry and in the outbox; before, each click made new ids, so a resend after a lost answer could file
+  the response twice. The ids are dropped once the response is accepted or handed to the outbox.
+- NCR raise, NCR response and a new daily report save to the outbox like the inspection request. The daily report's
+  paper-form sheet is a `PUT` with a record version; a first save (version 0) that comes back 409 is this phone's own
+  earlier save and counts as done (`acceptStatuses`). Later sheet versions are not swallowed.
+- NCR "completed at" stays the time the person pressed Send, as before; the server still rejects future times.
+- Online-only for now: daily report corrections, NCR review and deadline changes (manager actions done at a desk),
+  Grade-D NCR routes.
 
 ## Not offline
 

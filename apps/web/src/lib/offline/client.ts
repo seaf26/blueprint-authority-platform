@@ -25,6 +25,11 @@ function csrf() {
   }
 }
 
+/** True only when the browser says it has no network ("unknown" counts as online, so the network is tried first). */
+export function phoneIsOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
 export function announceOutbox() {
   window.dispatchEvent(new Event(OUTBOX_UPDATED));
 }

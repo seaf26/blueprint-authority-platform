@@ -8,7 +8,12 @@ export const siteOutboxCopy = {
     description:
       "Site work saved on this phone. It is sent by itself when there is signal; the server's arrival time is the official time.",
     savedOnSite: "Saved on site at {when}",
-    kinds: { "inspection-request": "Inspection request" } as Record<string, string>,
+    kinds: {
+      "inspection-request": "Inspection request",
+      "ncr-raise": "New NCR",
+      "ncr-response": "NCR response",
+      "daily-report": "Daily report",
+    } as Record<string, string>,
     status: {
       waiting: "Waiting for signal",
       server: "Server busy, will try again",
@@ -38,7 +43,12 @@ export const siteOutboxCopy = {
     description:
       "أعمال موقع محفوظة على هذا الهاتف، تُرسل تلقائياً عند توفر الإشارة؛ ووقت وصولها إلى الخادم هو الوقت الرسمي.",
     savedOnSite: "حُفظ في الموقع بتاريخ {when}",
-    kinds: { "inspection-request": "طلب فحص" } as Record<string, string>,
+    kinds: {
+      "inspection-request": "طلب فحص",
+      "ncr-raise": "تقرير عدم مطابقة جديد",
+      "ncr-response": "رد على تقرير عدم مطابقة",
+      "daily-report": "تقرير يومي",
+    } as Record<string, string>,
     status: {
       waiting: "بانتظار الإشارة",
       server: "الخادم مشغول، ستُعاد المحاولة",

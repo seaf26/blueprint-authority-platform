@@ -16,9 +16,13 @@ import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { queueOutboxItem } from "@/lib/offline/client";
 
 import { apiDateTime } from "./api-date-time.mjs";
 import { SiteEvidencePreview } from "./site-evidence-preview";
+import { isOfflineError } from "./site-inspection-offline.mjs";
+import { ncrRaiseOutboxItem, ncrResponseOutboxItem } from "./site-offline-items.mjs";
+import { siteOutboxCopy } from "./site-outbox-copy";
 
 type Ncr = {
   ref: { recordId: string; businessVersion: number };
@@ -111,6 +115,12 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const [correctiveAction, setCorrectiveAction] = useState("");
   const [deadline, setDeadline] = useState("");
   const [observationFile, setObservationFile] = useState<File | null>(null);
+  // Spec 347 phase 3: one set of ids per NCR version being answered, reused on every retry (and by the phone's outbox)
+  // so a resend after a lost answer never files the response twice. Cleared once the response is accepted.
+  const responseIds = useRef(
+    new Map<string, { responseId: string; commandId: string; uploadId: string; fileVersionId: string | null }>(),
+  );
+  const outboxCopy = siteOutboxCopy[locale];
 
   function markNcrDraft(key: string) {
     navigation.markDirty(key);
@@ -198,6 +208,55 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     setNcrId(id);
     setRaiseUploadCommandId(uploadKey);
     setRaiseCommandId(commandKey);
+    const command = {
+      ncrId: id,
+      commandId: commandKey,
+      discipline,
+      location,
+      description,
+      severity,
+      correctiveAction,
+      deadlineAt,
+    };
+    const clearRaise = () => {
+      setNcrId("");
+      setRaiseCommandId("");
+      setRaiseUploadCommandId("");
+      setRaiseFileVersionId("");
+      setObservationFile(null);
+      setLocation("");
+      setDescription("");
+      setSeverity("");
+      setCorrectiveAction("");
+      setDeadline("");
+      navigation.clearDirty("site-ncr-raise");
+    };
+    // Spec 347: with no signal the NCR is kept on the phone with the same ids and sent when signal returns.
+    const keepOnPhone = async () => {
+      const kept = await queueOutboxItem(
+        ncrRaiseOutboxItem({
+          contractId,
+          ncrId: id,
+          uploadKey,
+          file: observationFile,
+          fileVersionId: raiseFileVersionId || null,
+          command,
+          label: `${location} · ${severity}`.trim(),
+          now: new Date(),
+        }),
+      );
+      if (!kept) return setMessage(outboxCopy.couldNotKeep);
+      clearRaise();
+      setMessage(outboxCopy.keptOnPhone);
+    };
+    if (navigator.onLine === false) {
+      try {
+        await keepOnPhone();
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       let fileVersionId = raiseFileVersionId;
       if (!fileVersionId) {
@@ -211,17 +270,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/raise`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
-        body: JSON.stringify({
-          ncrId: id,
-          commandId: commandKey,
-          discipline,
-          location,
-          description,
-          severity,
-          correctiveAction,
-          deadlineAt,
-          evidenceFileVersionIds: [fileVersionId],
-        }),
+        body: JSON.stringify({ ...command, evidenceFileVersionIds: [fileVersionId] }),
       });
       if (!response.ok) {
         setMessage(
@@ -235,20 +284,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         return;
       }
       setMessage(copy.messages.raiseSucceeded);
-      setNcrId("");
-      setRaiseCommandId("");
-      setRaiseUploadCommandId("");
-      setRaiseFileVersionId("");
-      setObservationFile(null);
-      setLocation("");
-      setDescription("");
-      setSeverity("");
-      setCorrectiveAction("");
-      setDeadline("");
-      navigation.clearDirty("site-ncr-raise");
+      clearRaise();
       await refresh();
-    } catch {
-      setMessage(copy.messages.raiseInterrupted);
+    } catch (error) {
+      if (isOfflineError(error, navigator.onLine)) await keepOnPhone();
+      else setMessage(copy.messages.raiseInterrupted);
     } finally {
       setBusy(false);
     }
@@ -262,29 +302,60 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     if (!actionTaken || !file || busy) return;
     setBusy(true);
     setMessage("");
-    const responseId = crypto.randomUUID();
-    const commandId = crypto.randomUUID();
-    const uploadId = crypto.randomUUID();
+    const idsKey = `${ncr.ref.recordId}:${ncr.ref.businessVersion}`;
+    const ids = responseIds.current.get(idsKey) ?? {
+      responseId: crypto.randomUUID(),
+      commandId: crypto.randomUUID(),
+      uploadId: crypto.randomUUID(),
+      fileVersionId: null,
+    };
+    responseIds.current.set(idsKey, ids);
+    const { responseId, commandId, uploadId } = ids;
+    const command = {
+      businessVersion: ncr.ref.businessVersion,
+      responseBusinessVersion: (ncr.latestResponseRef?.businessVersion ?? 0) + 1,
+      actionTaken,
+      completedAt: isoNow(),
+    };
+    const keepOnPhone = async () => {
+      const kept = await queueOutboxItem(
+        ncrResponseOutboxItem({
+          contractId,
+          ncrId: ncr.ref.recordId,
+          ids,
+          file,
+          command,
+          label: ncr.location,
+          now: new Date(),
+        }),
+      );
+      if (!kept) return setMessage(outboxCopy.couldNotKeep);
+      responseIds.current.delete(idsKey);
+      navigation.clearDirty(`site-ncr-${ncr.ref.recordId}-response`);
+      setMessage(outboxCopy.keptOnPhone);
+    };
+    if (navigator.onLine === false) {
+      try {
+        await keepOnPhone();
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
-      const fileVersionId = await upload(contractId, ncr.ref.recordId, "response", responseId, file, uploadId);
+      const fileVersionId =
+        ids.fileVersionId ?? (await upload(contractId, ncr.ref.recordId, "response", responseId, file, uploadId));
       if (!fileVersionId) {
         setMessage(copy.messages.responseEvidenceFailed);
         return;
       }
+      ids.fileVersionId = fileVersionId;
       const response = await fetch(
         `/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(ncr.ref.recordId)}/respond`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
-          body: JSON.stringify({
-            businessVersion: ncr.ref.businessVersion,
-            commandId,
-            responseId,
-            responseBusinessVersion: (ncr.latestResponseRef?.businessVersion ?? 0) + 1,
-            actionTaken,
-            completedAt: isoNow(),
-            evidenceFileVersionIds: [fileVersionId],
-          }),
+          body: JSON.stringify({ ...command, commandId, responseId, evidenceFileVersionIds: [fileVersionId] }),
         },
       );
       if (!response.ok) {
@@ -299,10 +370,12 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         return;
       }
       setMessage(copy.messages.responseSucceeded);
+      responseIds.current.delete(idsKey);
       navigation.clearDirty(`site-ncr-${ncr.ref.recordId}-response`);
       await refresh();
-    } catch {
-      setMessage(copy.messages.responseInterrupted);
+    } catch (error) {
+      if (isOfflineError(error, navigator.onLine)) await keepOnPhone();
+      else setMessage(copy.messages.responseInterrupted);
     } finally {
       setBusy(false);
     }

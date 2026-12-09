@@ -14,7 +14,7 @@ import { VoiceTextarea } from "@/components/voice-textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
-import { keepSiteList, queueOutboxItem, readSiteList } from "@/lib/offline/client";
+import { keepSiteList, phoneIsOffline, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { siteAssistantCopy } from "./site-assistant-copy";
 import { type SiteAssistantDraft, type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
@@ -385,6 +385,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
           csrf,
         });
         if (!savedNotes) {
+          if (phoneIsOffline()) return await keepOnPhone();
           setMessage(siteVoiceNoteCopy[locale].uploadFailed);
           return;
         }

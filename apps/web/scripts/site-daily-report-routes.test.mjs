@@ -145,7 +145,7 @@ test("daily-report dashboard localizes system copy and recovers from rejected re
   assert.match(formSource, /\{ locale, timeZone, initialReportDate \}: \{ locale: DashboardLocale; timeZone: string; initialReportDate: string \}/);
   assert.match(formSource, /dashboardMessages\[locale\]\.siteDailyProgressReport/);
   assert.match(pageSource, /<DailyProgressReportForm locale=\{locale\} timeZone=\{timeZone\} initialReportDate=\{projectDateInputValue\(timeZone\)\} \/>/);
-  assert.match(formSource, /catch \{\s*setBusy\(false\);\s*setMessage\(copy\.messages\.submitInterrupted\);/);
+  assert.match(formSource, /catch \(error\) \{\s*if \(isOfflineError\(error, navigator\.onLine\)\) \{\s*await keepOnPhone\(\);\s*return;\s*\}\s*setBusy\(false\);\s*setMessage\(copy\.messages\.submitInterrupted\);/);
   assert.match(formSource, /catch \{\s*setBusy\(false\);\s*setMessage\(copy\.messages\.correctionInterrupted\);/);
   assert.match(formSource, /disabled=\{Boolean\(history\.length\) \|\| Boolean\(submitCommandId\)\}/);
   assert.match(formSource, /setSubmitCommandId\(""\);\s*const missing/);

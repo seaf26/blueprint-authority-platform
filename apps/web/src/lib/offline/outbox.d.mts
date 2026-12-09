@@ -11,6 +11,8 @@ export type OutboxStepInput = {
   json?: unknown;
   form?: Array<[string, FormValue]>;
   idempotencyKey?: string | null;
+  /** Non-2xx answers that still count as done for this step. */
+  acceptStatuses?: number[];
 };
 
 export type OutboxStep = Required<Omit<OutboxStepInput, "json" | "form">> & {
