@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up SSH
         env:
@@ -42,8 +42,13 @@ jobs:
         run: |
           test -n "$DEPLOY_SSH_KEY" || { echo "Add the BLUEPRINT_DEPLOY_ED25519 repository secret first."; exit 1; }
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          # Keys pasted from Windows can carry CR characters, which OpenSSH refuses ("error in libcrypto").
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null || {
+            echo "The secret is not a usable private key. Paste the whole private key file, from -----BEGIN to -----END lines."
+            exit 1
+          }
           printf '%s\n' "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
 
       - name: Copy the code to the server
