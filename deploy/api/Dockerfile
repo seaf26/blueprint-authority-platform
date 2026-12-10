@@ -67,6 +67,8 @@ RUN set -eux; \
     rm -f .env storage/*.key; \
     rm -rf storage/logs/* storage/framework/cache/data/* storage/framework/sessions/* \
            storage/framework/views/* bootstrap/cache/*.php tests; \
+    # bootstrap/cache is not copied into the image (dockerignore) but package:discover writes to it.
+    mkdir -p bootstrap/cache; \
     composer dump-autoload --no-dev --optimize --classmap-authoritative --no-interaction; \
     php artisan package:discover --ansi; \
     rm /usr/bin/composer; \
