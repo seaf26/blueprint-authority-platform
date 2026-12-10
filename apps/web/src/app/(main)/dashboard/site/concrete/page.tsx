@@ -4,9 +4,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { RecordPaper } from "@/components/site-forms/record-paper";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { concreteCopy, concretePaper } from "@/lib/site/concrete";
 import { projectDay } from "@/lib/site/forms/site-forms";
@@ -30,17 +31,16 @@ export default async function Page({ searchParams }: Props) {
   if (!projectId || !contractId) {
     return (
       <PageFrame locale={locale}>
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.pageTitle}</CardTitle>
-            <CardDescription>{copy.pickContract}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <PageHeader
+          locale={locale}
+          title={copy.pageTitle}
+          description={copy.pickContract}
+          actions={
             <Button asChild variant="outline">
               <Link href="/dashboard/site">{copy.openInspections}</Link>
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       </PageFrame>
     );
   }
@@ -61,11 +61,8 @@ export default async function Page({ searchParams }: Props) {
   return (
     <PageFrame locale={locale}>
       <div className="flex flex-col gap-4">
+        <PageHeader locale={locale} title={copy.pageTitle} description={copy.intro} />
         <Card>
-          <CardHeader>
-            <CardTitle>{copy.pageTitle}</CardTitle>
-            <CardDescription>{copy.intro}</CardDescription>
-          </CardHeader>
           {view ? (
             <CardContent className="flex flex-col gap-4">
               <div>

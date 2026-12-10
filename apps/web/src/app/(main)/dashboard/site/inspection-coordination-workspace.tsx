@@ -1,9 +1,10 @@
 "use client";
 
+import { PageHeader } from "@/components/app/page-header";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 
@@ -128,11 +129,9 @@ export function InspectionCoordinationWorkspace({
 
   const active = overlaps[selected];
   return (
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <PageHeader locale={locale} title={copy.title} description={copy.description} />
     <Card>
-      <CardHeader>
-        <CardTitle>{copy.title}</CardTitle>
-        <CardDescription>{copy.description}</CardDescription>
-      </CardHeader>
       <CardContent className="space-y-5">
         {status === "loading" ? <p role="status">{copy.loading}</p> : null}
         {status === "denied" ? <p role="status">{copy.denied}</p> : null}
@@ -202,5 +201,6 @@ export function InspectionCoordinationWorkspace({
         </section> : null}
       </CardContent>
     </Card>
+    </div>
   );
 }

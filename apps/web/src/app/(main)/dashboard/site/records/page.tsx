@@ -1,11 +1,12 @@
 import { cookies } from "next/headers";
+import { PageHeader } from "@/components/app/page-header";
 import Link from "next/link";
 
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import {
   DRAWING_STATUS_TEXT,
@@ -100,12 +101,7 @@ export default async function Page({ searchParams }: Props) {
   if (!projectId || !contractId) {
     return (
       <PageFrame locale={locale}>
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.title}</CardTitle>
-            <CardDescription>{siteFormsCopy[locale].pickContract}</CardDescription>
-          </CardHeader>
-        </Card>
+        <PageHeader locale={locale} title={copy.title} description={siteFormsCopy[locale].pickContract} />
       </PageFrame>
     );
   }
@@ -125,12 +121,7 @@ export default async function Page({ searchParams }: Props) {
   return (
     <PageFrame locale={locale}>
       <div className="flex flex-col gap-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.title}</CardTitle>
-            <CardDescription>{copy.description}</CardDescription>
-          </CardHeader>
-        </Card>
+        <PageHeader locale={locale} title={copy.title} description={copy.description} />
         <Section
           title={copy.inspections}
           log="ir-log"

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,9 +71,7 @@ export function TenderReviewWorkspace({
     submissionContent = (
       <div className="rounded-xl border border-dashed p-6 text-center">
         <p className="font-medium">{copy.noPendingTitle}</p>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {copy.noPendingDescription}
-        </p>
+        <p className="text-muted-foreground mt-1 text-sm">{copy.noPendingDescription}</p>
       </div>
     );
   } else if (filteredSubmissions.length === 0) {
@@ -102,13 +101,19 @@ export function TenderReviewWorkspace({
             return (
               <TableRow aria-selected={selected} key={submission.attemptId}>
                 <TableCell>
-                  <span className="font-medium" dir="auto">{copy.company.replace("{id}", submission.companyId.slice(0, 8))}</span>
+                  <span className="font-medium" dir="auto">
+                    {copy.company.replace("{id}", submission.companyId.slice(0, 8))}
+                  </span>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="outline">{copy.attemptOf.replace("{attempt}", String(submission.attemptNumber))}</Badge>
+                  <Badge variant="outline">
+                    {copy.attemptOf.replace("{attempt}", String(submission.attemptNumber))}
+                  </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  <time dateTime={submission.submittedAt}>{formatProjectDateTime(submission.submittedAt, locale, timeZone)}</time>
+                  <time dateTime={submission.submittedAt}>
+                    {formatProjectDateTime(submission.submittedAt, locale, timeZone)}
+                  </time>
                 </TableCell>
                 <TableCell>{copy.fileCount.replace("{count}", String(submission.evidence.length))}</TableCell>
                 <TableCell className="text-end">
@@ -132,25 +137,22 @@ export function TenderReviewWorkspace({
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-3xl space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{copy.preliminaryGate}</Badge>
+      <PageHeader
+        locale={locale}
+        title={copy.titleHeading}
+        description={copy.introHeading}
+        meta={
+          <>
+            <Badge variant="outline">{copy.preliminaryGate}</Badge>
             <Badge variant="outline">{copy.requirementsBadge}</Badge>
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.titleHeading}</h1>
-          <p className="text-muted-foreground text-sm leading-relaxed">
-            {copy.introHeading}
-          </p>
-        </div>
-        <p className="text-muted-foreground max-w-xs text-xs leading-relaxed">
-          {copy.noAwardNotice}
-        </p>
-      </header>
+            <span className="text-xs">{copy.noAwardNotice}</span>
+          </>
+        }
+      />
 
       <section aria-label={copy.reviewSummaryRegion} className="grid gap-3 sm:grid-cols-3">
         <Card size="sm">
-        <CardContent className="space-y-1 pt-3">
+          <CardContent className="space-y-1 pt-3">
             <p className="text-muted-foreground text-xs">{copy.pendingSubmissions}</p>
             <p className="text-2xl font-semibold tabular-nums">{submissions.length}</p>
           </CardContent>
@@ -164,7 +166,9 @@ export function TenderReviewWorkspace({
         <Card size="sm">
           <CardContent className="space-y-1 pt-3">
             <p className="text-muted-foreground text-xs">{copy.tenderReference}</p>
-            <p className="font-mono text-sm" dir="ltr">{tenderId.slice(0, 8)}</p>
+            <p className="font-mono text-sm" dir="ltr">
+              {tenderId.slice(0, 8)}
+            </p>
           </CardContent>
         </Card>
       </section>
@@ -205,14 +209,21 @@ export function TenderReviewWorkspace({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <CardTitle>{copy.dossier}</CardTitle>
-                  <CardDescription dir="auto">{copy.company.replace("{id}", selectedSubmission.companyId.slice(0, 8))}</CardDescription>
+                  <CardDescription dir="auto">
+                    {copy.company.replace("{id}", selectedSubmission.companyId.slice(0, 8))}
+                  </CardDescription>
                 </div>
-                <Badge variant="secondary">{copy.attempt} {selectedSubmission.attemptNumber}</Badge>
+                <Badge variant="secondary">
+                  {copy.attempt} {selectedSubmission.attemptNumber}
+                </Badge>
               </div>
               <CardDescription>
                 {copy.received}{" "}
-                <time dateTime={selectedSubmission.submittedAt}>{formatProjectDateTime(selectedSubmission.submittedAt, locale, timeZone)}</time>
-                {" · "}{copy.packageVersion.replace("{version}", String(selectedSubmission.packageBusinessVersion))}
+                <time dateTime={selectedSubmission.submittedAt}>
+                  {formatProjectDateTime(selectedSubmission.submittedAt, locale, timeZone)}
+                </time>
+                {" · "}
+                {copy.packageVersion.replace("{version}", String(selectedSubmission.packageBusinessVersion))}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
@@ -230,8 +241,13 @@ export function TenderReviewWorkspace({
                       <Badge variant="outline">v{item.fileVersionId.slice(0, 8)}</Badge>
                     </div>
                     <p className="text-muted-foreground text-xs">
-                      <span dir="auto">{item.mediaType}</span> · {interpolate(copy.recordedAt, { date: formatProjectDateTime(item.serverRecordedAt, locale, timeZone) })}
-                      {item.expiresAt ? ` · ${interpolate(copy.expiration, { date: formatProjectDate(item.expiresAt, locale, timeZone) })}` : ""}
+                      <span dir="auto">{item.mediaType}</span> ·{" "}
+                      {interpolate(copy.recordedAt, {
+                        date: formatProjectDateTime(item.serverRecordedAt, locale, timeZone),
+                      })}
+                      {item.expiresAt
+                        ? ` · ${interpolate(copy.expiration, { date: formatProjectDate(item.expiresAt, locale, timeZone) })}`
+                        : ""}
                     </p>
                     <TenderPrivateFilePreview
                       copy={copy}

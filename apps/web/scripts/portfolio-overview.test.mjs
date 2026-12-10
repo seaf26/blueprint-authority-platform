@@ -73,25 +73,32 @@ test("portfolio totals only count design for projects whose design the viewer ca
   );
 });
 
-test("sidebar groups follow the Stitch order and workflow links follow the open project and contract", async () => {
+test("outside a project the sidebar lists the person's own work; inside, the project's stages in lifecycle order", async () => {
+  // Owner pick 9 Dec 2026 ("Place bar + project sidebar"): nothing is shown locked.
   const items = await source("navigation/sidebar/sidebar-items.ts");
-  const order = ["label: \"Core\"", "label: \"Workflow\"", "id: \"drawings\"", "id: \"tender\"", "id: \"contract\"", "id: \"site-command-center\"", "id: \"payments\"", "label: \"Governance\"", "id: \"billing\""];
+  const order = ['label: "Work"', 'id: "projects"', 'id: "projects-list"', 'id: "tender"', 'label: "Company"'];
   let last = -1;
   for (const marker of order) {
     const at = items.indexOf(marker);
-    assert.ok(at > last, `${marker} is in Stitch order`);
+    assert.ok(at > last, `${marker} is in order`);
     last = at;
   }
-  assert.match(items, /case "drawings":\s*return project \? \{ \.\.\.link, url: `\$\{project\}\/design` \} : \{ \.\.\.link, disabled: true \}/);
-  assert.match(items, /contractSubItems\(locale, context\.projectId, context\.contractId\)/);
-  assert.match(items, /if \(contract\) return \{ \.\.\.link, url: `\$\{contract\}\/payments` \}/);
+  assert.doesNotMatch(items, /disabled: true/);
+  for (const projectOnly of ['id: "drawings"', 'id: "payments"', 'id: "contract"', 'id: "site-forms"']) {
+    assert.ok(!items.includes(projectOnly), `${projectOnly} lives in the project route`);
+  }
   // Tender keeps every role filter on its sub-entries and disappears when none apply.
   assert.match(items, /return subItems\.length > 0 \? \[\{ \.\.\.item, title, subItems \}\] : \[\]/);
   assert.doesNotMatch(items, /dashboard\/analytics/);
 
+  const route = await source("navigation/sidebar/project-route.ts");
+  assert.match(route, /return \[overview, design, tender, contractStage, \.\.\.\(isBusiness \? \[site\] : \[\]\), payments, records\];/);
+  assert.match(route, /if \(reach\.kind === "tender"\) return \[tender\];/);
+  assert.match(route, /needsContract: true/);
   const navMain = await source("app/(main)/dashboard/_components/sidebar/nav-main.tsx");
-  assert.match(navMain, /if \(item\.disabled\) return false;/);
+  assert.doesNotMatch(navMain, /Lock/);
 });
+
 
 test("overview is current only on the list and project page; section shortcuts never are", () => {
   assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects"), true);

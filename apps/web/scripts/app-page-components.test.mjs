@@ -20,7 +20,9 @@ test("PageHeader keeps one title, locale direction and a localized breadcrumb tr
   const text = await source("page-header.tsx");
   assert.equal((text.match(/<h1/g) ?? []).length, 1);
   assert.match(text, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
-  assert.match(text, /BreadcrumbPage/);
+  // Owner pick 9 Dec 2026: the place bar names the page; the header keeps only linked parent records.
+  assert.match(text, /BreadcrumbLink/);
+  assert.match(text, /crumb\.href && index < all\.length - 1/);
   assert.match(text, /rtl:rotate-180/);
 });
 

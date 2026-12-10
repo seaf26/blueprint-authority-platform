@@ -1,6 +1,6 @@
 import { parseMyContracts } from "@/app/(main)/dashboard/_home/my-contracts.mjs";
 import { type ProjectReach, projectEntryHref, roleReachedFromGrants } from "@/navigation/sidebar/project-reach.mjs";
-import { tenderStatus } from "@/server/auth/bff";
+import { permittedProjects, tenderStatus } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import type { CurrentAccountAccessGrant, PermittedProject } from "./dashboard-data.mjs";
@@ -72,4 +72,40 @@ async function tenderIsOpen(handle: string, tenderId: string): Promise<boolean> 
   const workspace = result.workspace;
   if (workspace.audience === "owner") return true;
   return workspace.stage === "published" && Date.parse(workspace.bidDeadline) > Date.now();
+}
+
+const DESIGN_VIEW_DISCIPLINES = ["architectural", "structural", "mep", "low-current", "civil"] as const;
+
+/**
+ * Projects an outside design company reaches only through the Design view of a discipline (the plain list leaves
+ * them out). Each opens in the view it was found in. `complete` is false when any discipline could not be read whole.
+ */
+export async function designViewProjects(
+  handle: string,
+  alreadyListed: readonly string[],
+): Promise<{ projects: ListedProject[]; complete: boolean }> {
+  const perDiscipline = await Promise.all(
+    DESIGN_VIEW_DISCIPLINES.map((designDiscipline) =>
+      permittedProjects(handle, null, { phase: "Design", designDiscipline }),
+    ),
+  );
+  const seen = new Set(alreadyListed);
+  const projects: ListedProject[] = [];
+  let complete = true;
+  perDiscipline.forEach((result, index) => {
+    if (result.status !== "ready" || result.nextCursor !== null) complete = false;
+    if (result.status !== "ready") return;
+    for (const project of result.projects) {
+      if (seen.has(project.id)) continue;
+      seen.add(project.id);
+      projects.push({
+        id: project.id,
+        label: project.label,
+        recordVersion: project.recordVersion,
+        reach: { kind: "project" },
+        href: `/dashboard/projects/${encodeURIComponent(project.id)}?phase=Design&design_discipline=${DESIGN_VIEW_DISCIPLINES[index]}`,
+      });
+    }
+  });
+  return { projects, complete };
 }

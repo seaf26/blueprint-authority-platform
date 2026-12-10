@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/app/page-header";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -434,27 +435,27 @@ export function TenderTechnicalReviewWorkspace({
   return (
     <main className="mx-auto grid w-full max-w-7xl gap-5" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedPageChanges}</AlertDescription></Alert> : null}
-      <header className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">{copy.eyebrow}</Badge>
-          <Badge variant="outline">
-            {interpolate(copy.criteriaVersion, { version: workspace.configurationVersion })}
-          </Badge>
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-        <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">{copy.intro}</p>
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <span>
-            <strong className="font-semibold">{workspace.bids.length}</strong> {copy.eligibleBids}
-          </span>
-          <span>
-            <strong className="font-semibold">
-              {workspace.bids.filter((bid) => bid.weightedScorePercentage !== null).length}
-            </strong>{" "}
-            {copy.reviewed}
-          </span>
-        </div>
-      </header>
+      <PageHeader
+        locale={locale}
+        title={copy.title}
+        description={copy.intro}
+        meta={
+          <>
+            <Badge variant="outline">
+              {interpolate(copy.criteriaVersion, { version: workspace.configurationVersion })}
+            </Badge>
+            <span>
+              <strong className="text-foreground font-semibold">{workspace.bids.length}</strong> {copy.eligibleBids}
+            </span>
+            <span>
+              <strong className="text-foreground font-semibold">
+                {workspace.bids.filter((bid) => bid.weightedScorePercentage !== null).length}
+              </strong>{" "}
+              {copy.reviewed}
+            </span>
+          </>
+        }
+      />
 
       {workspace.bids.length === 0 ? (
         <Card>

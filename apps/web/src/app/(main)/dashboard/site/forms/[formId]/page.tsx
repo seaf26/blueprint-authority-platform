@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/app/page-header";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { siteFormsCopy } from "@/lib/site/forms/site-forms";
 import { contractLetterhead, contractWorkItems, siteFormRead, siteFormsContext } from "@/server/site-forms";
@@ -47,12 +47,7 @@ export default async function Page({ params, searchParams }: Props) {
           workItems={workItems}
         />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.pageTitle}</CardTitle>
-            <CardDescription>{copy.loadFailed}</CardDescription>
-          </CardHeader>
-        </Card>
+        <PageHeader locale={context.locale} title={copy.pageTitle} description={copy.loadFailed} />
       )}
     </PageFrame>
   );

@@ -2,30 +2,30 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-// Owner request 2026-12-09: hovering a locked sidebar entry highlights the "Choose project" button with a short
-// animation and says why the entry is locked, in English and Arabic.
+// Owner pick 9 Dec 2026 ("Place bar + project sidebar"): no sidebar entry is ever locked, so the old hover nudge on
+// the project picker is gone. Outside a project the sidebar lists only the person's own work; inside, the project's
+// stages, and a stage that needs a contract links to the contract list instead of being greyed out.
 const root = new URL("../src/", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
-test("locked sidebar entries light up the project picker and explain why", async () => {
-  const [nav, picker, css, globals, locale] = await Promise.all([
+test("no sidebar entry is shown locked; a stage that needs a contract points to the contract list", async () => {
+  const [nav, items, route, stages, globals] = await Promise.all([
     source("app/(main)/dashboard/_components/sidebar/nav-main.tsx"),
-    source("app/(main)/dashboard/_components/header/project-context-switcher.tsx"),
-    source("styles/project-picker-nudge.css"),
+    source("navigation/sidebar/sidebar-items.ts"),
+    source("navigation/sidebar/project-route.ts"),
+    source("app/(main)/dashboard/_components/sidebar/project-route-nav.tsx"),
     source("app/globals.css"),
-    source("lib/i18n/dashboard-locale.ts"),
   ]);
-  assert.match(nav, /<SidebarMenuItem data-needs-project=\{item\.disabled \? "" : undefined\}>/);
-  assert.match(nav, /aria-describedby=\{item\.disabled \? PROJECT_FIRST_HINT_ID : undefined\}/);
-  assert.match(picker, /data-project-picker="" data-has-project=\{activeProject \? "" : undefined\}/);
-  assert.match(picker, /\{activeProject \? null : \(/);
-  assert.match(picker, /\{copy\.projectFirstHint\}/);
-  assert.match(globals, /@import "\.\.\/styles\/project-picker-nudge\.css";/);
-  // Only while no project is chosen, theme tokens only, a still highlight when motion is reduced.
-  assert.match(css, /\[data-project-picker\]:not\(\[data-has-project\]\) > button \{[\s\S]*?animation: project-picker-nudge/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*animation: none;/);
-  assert.match(css, /\[dir="rtl"\] \[data-project-picker-hint\]/);
-  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
-  assert.match(locale, /projectFirstHint: "Choose a project first to open this page"/);
-  assert.match(locale, /projectFirstHint: "اختر مشروعًا أولًا لفتح هذه الصفحة"/);
+  assert.doesNotMatch(nav, /data-needs-project|PROJECT_FIRST_HINT_ID|<Lock/);
+  assert.doesNotMatch(items, /disabled: true|PICK_A_PROJECT/);
+  assert.match(route, /url: chooseContract, pages: \[\], needsContract: true/);
+  assert.match(stages, /copy\.chooseContractFirst/);
+  assert.doesNotMatch(globals, /project-picker-nudge/);
+});
+
+test("the place bar and project route are bilingual", async () => {
+  const locale = await source("lib/i18n/dashboard-locale.ts");
+  for (const text of ['allMyWork: "All my work"', 'allMyWork: "كل أعمالي"', 'chooseContractFirst: "Choose a contract"', 'chooseContractFirst: "اختر عقدًا"', 'placeLabel: "Where you are"', 'placeLabel: "موقعك الآن"']) {
+    assert.ok(locale.includes(text), text);
+  }
 });

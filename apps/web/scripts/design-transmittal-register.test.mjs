@@ -161,7 +161,9 @@ test("the drawing register links to the transmittal register in English and Arab
     readFile(new URL("../page.tsx", DIR), "utf8"),
     readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(design, /design\/transmittals`\}>\{overview\.openTransmittals\}/);
+  // Owner pick 9 Dec 2026: the transmittal register is a Design tab.
+  const tabs = await readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/design/layout.tsx", import.meta.url), "utf8");
+  assert.match(tabs, /label: copy\.designTransmittals, href: `\$\{base\}\/transmittals`/);
   for (const text of ['openTransmittals: "Transmittals"', 'openTransmittals: "الإحالات"', 'title: "الإحالات"']) {
     assert.ok(copy.includes(text), text);
   }

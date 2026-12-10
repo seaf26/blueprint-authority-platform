@@ -143,11 +143,7 @@ test("the page reads the log through the session, never shows audit details, and
   assert.match(pageSource, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(pageSource, /<code className="text-muted-foreground text-xs" dir="ltr">/);
 
-  const nav = await source("navigation/sidebar/sidebar-items.ts");
-  assert.match(nav, /id: "activity-log"/);
-  assert.match(
-    nav,
-    /case "activity-log":\s*\n\s*return project \? \{ \.\.\.link, url: `\$\{project\}\/activity` \} : \{ \.\.\.link, disabled: true \};/,
-  );
-  assert.match(nav, /"activity-log": messages\.activityLog/);
+  // Owner pick 9 Dec 2026: the log is a page of the project's Records stage.
+  const nav = await source("navigation/sidebar/project-route.ts");
+  assert.match(nav, /\{ id: "activity-log", title: copy\.activityLog, url: `\$\{project\}\/activity` \}/);
 });

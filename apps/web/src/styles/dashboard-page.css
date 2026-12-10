@@ -1,0 +1,55 @@
+/*
+ * Owner pick 9 Dec 2026 (dashboard redesign): every dashboard page shares one skeleton. These rules give all page
+ * content the same surfaces, spacing and type, using only the theme tokens, so every colour theme still applies.
+ * Scoped to the dashboard content area; the sidebar, header and printed forms are untouched.
+ */
+[data-dashboard-content] {
+  /* One rhythm: sections 24px apart, 20px inside a surface. */
+  --page-gap: 1.5rem;
+}
+
+/* Surfaces: one hairline border, no ring, no shadow. */
+[data-dashboard-content] [data-slot="card"] {
+  --card-spacing: 1.25rem;
+  border-radius: var(--radius-lg);
+  --tw-ring-color: var(--border);
+}
+[data-dashboard-content] [data-slot="card"][data-size="sm"] {
+  --card-spacing: 1rem;
+}
+
+/* No card-in-card: a surface inside a surface becomes a plain block with a top rule. */
+[data-dashboard-content] [data-slot="card"] [data-slot="card"] {
+  --card-spacing: 0.25rem;
+  border-radius: 0;
+  background: transparent;
+  --tw-ring-color: transparent;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+[data-dashboard-content] [data-slot="card"] [data-slot="card"] [data-slot="card-header"],
+[data-dashboard-content] [data-slot="card"] [data-slot="card"] [data-slot="card-content"],
+[data-dashboard-content] [data-slot="card"] [data-slot="card"] [data-slot="card-footer"] {
+  padding-inline: 0;
+}
+
+/* Type scale: page title (PageHeader), section title, body, meta. */
+[data-dashboard-content] [data-slot="card-title"] {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+}
+[data-dashboard-content] [data-slot="card-description"] {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+/* Tables read the same everywhere: small quiet headings, steady row height. */
+[data-dashboard-content] [data-slot="table-head"] {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+[data-dashboard-content] [data-slot="table-cell"] {
+  padding-block: 0.625rem;
+}

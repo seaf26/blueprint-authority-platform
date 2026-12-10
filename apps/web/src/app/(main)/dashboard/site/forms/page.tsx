@@ -4,8 +4,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { siteFormsCopy } from "@/lib/site/forms/site-forms";
 import { siteFormList, siteFormsContext } from "@/server/site-forms";
@@ -37,17 +37,16 @@ export default async function Page({ searchParams }: Props) {
           timeZone={context.timeZone}
         />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.pageTitle}</CardTitle>
-            <CardDescription>{copy.pickContract}</CardDescription>
-          </CardHeader>
-          <div className="px-6 pb-6">
+        <PageHeader
+          locale={context.locale}
+          title={copy.pageTitle}
+          description={copy.pickContract}
+          actions={
             <Button asChild variant="outline">
               <Link href="/dashboard/site">{copy.openInspections}</Link>
             </Button>
-          </div>
-        </Card>
+          }
+        />
       )}
     </PageFrame>
   );

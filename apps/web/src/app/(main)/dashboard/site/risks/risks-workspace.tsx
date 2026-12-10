@@ -4,9 +4,10 @@ import { type FormEvent, useState } from "react";
 
 import Link from "next/link";
 
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { DISCIPLINE_TEXT } from "@/lib/site/itp";
 import {
@@ -320,11 +321,8 @@ export function RisksWorkspace({
 
   return (
     <div className="flex flex-col gap-4">
+      <PageHeader locale={locale} title={copy.pageTitle} description={copy.intro} />
       <Card>
-        <CardHeader>
-          <CardTitle>{copy.pageTitle}</CardTitle>
-          <CardDescription>{copy.intro}</CardDescription>
-        </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             {register.canRaise ? (

@@ -73,7 +73,7 @@ test("only signatures on the current content count; handover signatures are coun
 test("the contract overview page is the first contract entry and copies only what the app records", async () => {
   const [page, sidebar, projectPage, locales] = await Promise.all([
     source("app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/page.tsx"),
-    source("navigation/sidebar/sidebar-items.ts"),
+    source("navigation/sidebar/project-route.ts"),
     source("app/(main)/dashboard/projects/[projectId]/page.tsx"),
     source("lib/i18n/dashboard-locale.ts"),
   ]);
@@ -84,7 +84,8 @@ test("the contract overview page is the first contract entry and copies only wha
   assert.match(page, /\$\{contractPath\}\/draft/);
   assert.match(page, /\$\{contractPath\}\/execution-appointments/);
   assert.doesNotMatch(page, /Separation of Duties|Bank Guarantee|Performance Bond|Possession Certificate/);
-  assert.match(sidebar, /\{ id: "contract-overview", title: messages\.contractOverview, url: base \},\n\s+\{ id: "contract-draft"/);
+  // Owner pick 9 Dec 2026: contract pages are listed in the project route, overview first.
+  assert.match(sidebar, /\{ id: "contract-overview", title: copy\.contractOverview, url: contract \},\n\s+\{ id: "contract-draft"/);
   assert.match(projectPage, /contracts\/\$\{encodeURIComponent\(contract\.id\)\}`\}\n\s+dir="auto"/);
   assert.match(locales, /title: "Contract and mobilisation"/);
   assert.match(locales, /title: "العقد والتجهيز للموقع"/);

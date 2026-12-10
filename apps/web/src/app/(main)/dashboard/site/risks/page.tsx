@@ -4,8 +4,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { risksCopy } from "@/lib/site/risks";
 import { siteFormsContext } from "@/server/site-forms";
@@ -36,17 +36,16 @@ export default async function Page({ searchParams }: Props) {
           printHref={`/dashboard/site/records/print?${new URLSearchParams({ projectId, contractId, kind: "risks", id: "all" }).toString()}`}
         />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.pageTitle}</CardTitle>
-            <CardDescription>{projectId && contractId ? copy.loadFailed : copy.pickContract}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <PageHeader
+          locale={locale}
+          title={copy.pageTitle}
+          description={projectId && contractId ? copy.loadFailed : copy.pickContract}
+          actions={
             <Button asChild variant="outline">
               <Link href="/dashboard/site">{copy.openInspections}</Link>
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       )}
     </PageFrame>
   );

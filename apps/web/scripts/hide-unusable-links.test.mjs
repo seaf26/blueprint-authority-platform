@@ -42,10 +42,12 @@ test("every list that links to a single inspection asks first", async () => {
 test("the Drawings page shows register links only when the register can be read", async () => {
   const page = await source("app/(main)/dashboard/projects/[projectId]/design/page.tsx");
   assert.match(page, /const canOpenComments = comments\.status === "ready";/);
-  assert.match(page, /const canOpenTransmittals = transmittalsProbe\.status === "ok";/);
-  assert.match(page, /const canOpenApprovalLog = approvalLogProbe\.status === "ok";/);
-  assert.match(page, /\{canOpenTransmittals \? \(/);
-  assert.match(page, /\{canOpenApprovalLog \? \(/);
+  // Owner pick 9 Dec 2026: the register links are the Design tabs, each shown only when the API lets the person open it.
+  const tabs = await source("app/(main)/dashboard/projects/[projectId]/design/layout.tsx");
+  assert.match(tabs, /transmittals\?\.status === "ok"/);
+  assert.match(tabs, /approvalLog\?\.status === "ok"/);
+  assert.match(tabs, /comments\?\.status === "ready"/);
+  assert.doesNotMatch(page, /design\/transmittals`\}>/);
   const comments = await source("app/(main)/dashboard/projects/[projectId]/design/comments/page.tsx");
   assert.match(comments, /\{result\.status === "ready" \? \(\s*<>\s*<ExportCsvButton/);
 });
@@ -54,10 +56,10 @@ test("Team chat leaves the sidebar once the chosen contract's chat refuses this 
   const hook = await source("app/(main)/dashboard/_components/sidebar/use-team-chat-access.ts");
   assert.match(hook, /fetch\(`\/api\/contracts\/\$\{encodeURIComponent\(contractId\)\}\/team-chat`/);
   assert.match(hook, /const refused = response\.status === 403 \|\| response\.status === 404;/);
-  const sidebar = await source("app/(main)/dashboard/_components/sidebar/app-sidebar.tsx");
-  assert.match(sidebar, /\{ hideTeamChat: canReadTeamChat === false \}/);
-  const items = await source("navigation/sidebar/sidebar-items.ts");
-  assert.match(items, /\.filter\(\(item\) => !\(options\.hideTeamChat && item\.id === "team-chat"\)\)/);
+  const sidebar = await source("app/(main)/dashboard/_components/sidebar/project-route-nav.tsx");
+  assert.match(sidebar, /hideTeamChat: canReadTeamChat === false/);
+  const route = await source("navigation/sidebar/project-route.ts");
+  assert.match(route, /contract && !hideTeamChat/);
 });
 
 test("Activity log rows link to a transmittal only for people who can open transmittals", async () => {

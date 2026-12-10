@@ -35,13 +35,14 @@ test("sidebar and command search share company-type and current role-permission 
   assert.match(items, /"tender-reviews"[\s\S]*?roleId: "owner-technical-evaluator", permissionId: "tender\.prequalification\.evaluate"/);
   assert.match(items, /"tender-technical-reviews"[\s\S]*?roleId: "design-project-director", permissionId: "tender\.evaluation\.score"/);
   assert.match(items, /"tender-openings"[\s\S]*?roleId: "owner-tender-committee-chair", permissionId: "tender\.opening\.attend"/);
-  assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes, accessGrants, context\)/);
+  // Owner pick 9 Dec 2026: outside a project the sidebar lists the person's own work; inside, the project route.
+  assert.match(sidebar, /project \? \[\] : sidebarItemsFor\(locale, companyTypes, accessGrants, context\)/);
   assert.match(sidebar, /const context = useWorkContext\(\);/);
   assert.match(search, /sidebarItemsFor\(locale, companyTypes, accessGrants\)/);
   assert.match(layout, /companyTypes=\{account\.customer\.companyTypes\}/);
   assert.match(layout, /currentAccessGrants\(sessionHandle\)/);
   assert.match(layout, /accessGrants=\{accessGrants\}/);
-  assert.match(layout, /const accessGrants = access\.status === "ready"\s*\? access\.grants\.map\(\(\{ roleId, permissionIds \}\) => \(\{ roleId, permissionIds \}\)\)\s*: \[\]/);
+  assert.match(layout, /const accessGrants =\s*access\.status === "ready"\s*\? access\.grants\.map\(\(\{ roleId, permissionIds \}\) => \(\{ roleId, permissionIds \}\)\)\s*: \[\]/);
   assert.match(parser, /permissionIds: \[\.\.\.item\.permissionIds\]/);
   assert.match(parser, /roleId: item\.roleId/);
   assert.match(parser, /companyTypes: \[\.\.\.new Set\(item\.company_types\)\]/);
@@ -63,8 +64,8 @@ test("sidebar and command search share company-type and current role-permission 
   assert.match(navMain, /<Collapsible asChild open=\{open\} onOpenChange=\{setOpen\}/);
   assert.match(navMain, /React\.useEffect\(\(\) => \{\s*setOpen\(defaultOpen\);\s*\}, \[defaultOpen\]\)/);
   const locales = await source("lib/i18n/dashboard-locale.ts");
-  assert.match(locales, /deniedDescription: "This view is available to Owner or Consultant accounts with a current scoped technical review grant and, for Consultant reviewers, the design-project-director role\."/);
-  assert.match(locales, /deniedDescription: "هذه الشاشة متاحة لحسابات المالك أو الاستشاري التي تملك منحة تقييم فني سارية ومحددة النطاق، ويشترط للاستشاري دور مدير المشروع التصميمي\."/);
+  assert.match(locales, /deniedDescription:\s*"This view is available to Owner or Consultant accounts with a current scoped technical review grant and, for Consultant reviewers, the design-project-director role\."/);
+  assert.match(locales, /deniedDescription:\s*"هذه الشاشة متاحة لحسابات المالك أو الاستشاري التي تملك منحة تقييم فني سارية ومحددة النطاق، ويشترط للاستشاري دور مدير المشروع التصميمي\."/);
 });
 
 test("submenu links remain current on nested routes without matching sibling prefixes", () => {

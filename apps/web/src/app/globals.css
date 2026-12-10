@@ -17,7 +17,7 @@
 @import "../styles/presets/copper.css";
 @import "../styles/presets/blueprint.css";
 @import "../styles/personal-style.css";
-@import "../styles/project-picker-nudge.css";
+@import "../styles/dashboard-page.css";
 
 @custom-variant dark (&:is(.dark *));
 

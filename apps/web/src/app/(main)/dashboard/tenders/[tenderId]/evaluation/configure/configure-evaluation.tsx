@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import { PageHeader } from "@/components/app/page-header";
 
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
@@ -123,14 +123,15 @@ export function ConfigureTenderEvaluation({
   }
 
   return <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto grid w-full max-w-5xl gap-5">
-    <Link className="w-fit text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/opening`}>{copy.backToOpeningQueue}</Link>
-    <header className="space-y-1">
-      <h1 className="text-2xl font-semibold tracking-tight">{copy.configurationTitle}</h1>
-      <p className="text-muted-foreground text-sm">{copy.configurationDescription}</p>
-      {existing
-        ? <p className="text-muted-foreground text-sm" dir="ltr">{copy.configurationReady.replace("{version}", String(existing.version)).replace("{package}", String(workspace.packageVersion))}</p>
-        : <p className="text-muted-foreground text-sm">{copy.configurationMissing} <span dir="ltr">· v{workspace.packageVersion}</span></p>}
-    </header>
+    <PageHeader
+      locale={locale}
+      breadcrumb={[{ label: copy.backToOpeningQueue, href: `/dashboard/tenders/${encodeURIComponent(tenderId)}/opening` }, { label: copy.configurationTitle }]}
+      title={copy.configurationTitle}
+      description={copy.configurationDescription}
+      meta={existing
+        ? <span dir="ltr">{copy.configurationReady.replace("{version}", String(existing.version)).replace("{package}", String(workspace.packageVersion))}</span>
+        : <span>{copy.configurationMissing} <span dir="ltr">· v{workspace.packageVersion}</span></span>}
+    />
     {existing && !amendmentMode ? <>
       <div className="rounded-lg border p-4"><p className="font-medium">{copy.configurationReadOnly}</p>
         <p className="mt-3 text-sm">{copy.technicalPassMark}: {existing.technicalPassMarkPercentage == null ? copy.notConfigured : `${existing.technicalPassMarkPercentage}%`}</p>

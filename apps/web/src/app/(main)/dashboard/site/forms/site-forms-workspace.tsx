@@ -5,8 +5,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { siteFormCall } from "@/lib/site/forms/client";
 import {
@@ -84,11 +85,8 @@ export function SiteFormsWorkspace({
 
   return (
     <div className="flex flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <PageHeader locale={locale} title={copy.pageTitle} description={copy.pageDescription} />
       <Card>
-        <CardHeader>
-          <CardTitle>{copy.pageTitle}</CardTitle>
-          <CardDescription>{copy.pageDescription}</CardDescription>
-        </CardHeader>
         {openable.length > 0 ? (
           <CardContent className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1.5 text-sm font-medium">

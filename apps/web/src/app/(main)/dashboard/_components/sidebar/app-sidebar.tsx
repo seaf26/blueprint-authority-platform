@@ -15,14 +15,15 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
-import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
-import { type NavAccessGrant, type NavWorkContext, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import type { ProjectReach } from "@/navigation/sidebar/project-reach.mjs";
+import { type NavAccessGrant, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
-import { useWorkContext } from "../work-context";
+import { useShowingAllWork, useWorkContext } from "../work-context";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
-import { useTeamChatAccess } from "./use-team-chat-access";
+import { ProjectRouteNav } from "./project-route-nav";
 
 export function AppSidebar({
   user,
@@ -35,7 +36,7 @@ export function AppSidebar({
   locale: DashboardLocale;
   companyTypes: readonly string[];
   accessGrants: readonly NavAccessGrant[];
-  projects: ReadonlyArray<{ id: string; label: string }>;
+  projects: ReadonlyArray<{ id: string; label: string; reach: ProjectReach }>;
   user: { name: string; detail: string };
 }) {
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
@@ -50,8 +51,12 @@ export function AppSidebar({
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
   // The open project, or the one chosen last when this page's address names none.
   const context = useWorkContext();
-  const canReadTeamChat = useTeamChatAccess(context.contractId);
-  const items = sidebarItemsFor(locale, companyTypes, accessGrants, context, { hideTeamChat: canReadTeamChat === false });
+  const showingAllWork = useShowingAllWork();
+  const chosen = context.projectId ? projects.find(({ id }) => id === context.projectId) : undefined;
+  // Owner pick 9 Dec 2026: inside a project the sidebar is that project's stages; outside, the person's own work.
+  // "All my work" shows the person's own work while the project stays chosen (owner report 2026-12-10).
+  const project = showingAllWork ? undefined : chosen;
+  const items = project ? [] : sidebarItemsFor(locale, companyTypes, accessGrants, context);
 
   return (
     <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>
@@ -66,48 +71,17 @@ export function AppSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <ActiveHierarchy locale={locale} context={context} projects={projects} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={items} />
+        {project ? (
+          <ProjectRouteNav locale={locale} companyTypes={companyTypes} project={project} />
+        ) : (
+          <NavMain items={items} />
+        )}
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={{ ...user, accountSettingsLabel: dashboardMessages[locale].nav.accountSettings }} />
       </SidebarFooter>
     </Sidebar>
-  );
-}
-
-/** Shows which project and contract the Workflow links are pointing at, like Stitch's scope chain. */
-function ActiveHierarchy({
-  locale,
-  context,
-  projects,
-}: {
-  locale: DashboardLocale;
-  context: NavWorkContext;
-  projects: ReadonlyArray<{ id: string; label: string }>;
-}) {
-  const copy = dashboardMessages[locale].nav;
-  const project = context.projectId ? projects.find(({ id }) => id === context.projectId) : undefined;
-
-  if (!context.projectId) return null;
-
-  return (
-    <div className="mx-2 rounded-md border px-3 py-2 text-xs group-data-[collapsible=icon]:hidden">
-      <p className="text-muted-foreground font-medium uppercase tracking-wide">{copy.activeHierarchy}</p>
-      <ul className="mt-1 space-y-0.5">
-        <li className="truncate font-medium">
-          <Link className="hover:underline" href={`/dashboard/projects/${encodeURIComponent(context.projectId)}`} prefetch={false}>
-            <bdi dir="auto">{project?.label ?? copy.projectContext}</bdi>
-          </Link>
-        </li>
-        {context.contractId ? (
-          <li className="text-muted-foreground truncate">
-            {interpolate(copy.contractShort, { ref: context.contractId.slice(0, 8) })}
-          </li>
-        ) : null}
-      </ul>
-    </div>
   );
 }

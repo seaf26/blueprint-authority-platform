@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { interpolate, type DashboardLocaleCopy } from "@/lib/i18n/dashboard-locale";
 import type { dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { type DashboardLocaleCopy, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { TenderCriteriaVersionList, TenderSetupWorkField } from "@/server/auth/dashboard-data.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -187,10 +188,7 @@ export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props)
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-        <p className="text-muted-foreground text-sm">{copy.description}</p>
-      </div>
+      <PageHeader locale={locale} title={copy.title} description={copy.description} />
 
       {status.kind === "message" ? (
         <p role="status" className={status.error ? "text-destructive text-sm" : "text-muted-foreground text-sm"}>
@@ -240,9 +238,7 @@ export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props)
               {copy.addWorkField}
             </Button>
           </form>
-          {workFields.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{copy.noWorkFields}</p>
-          ) : null}
+          {workFields.length === 0 ? <p className="text-muted-foreground text-sm">{copy.noWorkFields}</p> : null}
           <div className="grid gap-3">
             {workFields.map((field) => (
               <form
@@ -273,11 +269,25 @@ export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props)
               >
                 <label className="grid gap-1 text-sm" htmlFor={`code-${field.id}`}>
                   {copy.code}
-                  <Input id={`code-${field.id}`} name="code" dir="ltr" defaultValue={field.code} maxLength={64} required />
+                  <Input
+                    id={`code-${field.id}`}
+                    name="code"
+                    dir="ltr"
+                    defaultValue={field.code}
+                    maxLength={64}
+                    required
+                  />
                 </label>
                 <label className="grid gap-1 text-sm" htmlFor={`label-${field.id}`}>
                   {copy.name}
-                  <Input id={`label-${field.id}`} name="label" dir="auto" defaultValue={field.label} maxLength={160} required />
+                  <Input
+                    id={`label-${field.id}`}
+                    name="label"
+                    dir="auto"
+                    defaultValue={field.label}
+                    maxLength={160}
+                    required
+                  />
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -347,9 +357,7 @@ export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props)
               <div className="grid gap-3">
                 <h3 className="text-sm font-medium">{copy.criteriaVersions}</h3>
                 {criteria.versions.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    {copy.noCriteriaVersions}
-                  </p>
+                  <p className="text-muted-foreground text-sm">{copy.noCriteriaVersions}</p>
                 ) : (
                   criteria.versions.map((version) => (
                     <div
@@ -358,7 +366,9 @@ export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props)
                     >
                       <div className="grid gap-2">
                         <p className="text-sm font-medium">
-                          {interpolate(copy.version, { version: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(version.version) })}
+                          {interpolate(copy.version, {
+                            version: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(version.version),
+                          })}
                           {version.active ? copy.activeVersion : ""}
                         </p>
                         <pre dir="ltr" className="bg-muted max-h-56 overflow-auto rounded p-3 text-xs">
@@ -400,9 +410,7 @@ export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props)
                     placeholder={copy.criteriaPlaceholder}
                   />
                 </label>
-                <p className="text-muted-foreground text-xs">
-                  {copy.criteriaVersionDescription}
-                </p>
+                <p className="text-muted-foreground text-xs">{copy.criteriaVersionDescription}</p>
                 <div>
                   <Button
                     type="button"

@@ -4,9 +4,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { PageHeader } from "@/components/app/page-header";
 import { RecordPaper } from "@/components/site-forms/record-paper";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { changeLogCopy, changeLogPaper } from "@/lib/site/change-log";
 import { changeRequests, contractLetterhead, siteFormsContext } from "@/server/site-forms";
@@ -36,11 +37,8 @@ export default async function Page({ searchParams }: Props) {
   return (
     <PageFrame locale={locale}>
       <div className="flex flex-col gap-4">
+        <PageHeader locale={locale} title={copy.pageTitle} description={query ? copy.intro : copy.pickContract} />
         <Card>
-          <CardHeader>
-            <CardTitle>{copy.pageTitle}</CardTitle>
-            <CardDescription>{query ? copy.intro : copy.pickContract}</CardDescription>
-          </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {query ? (
               <>

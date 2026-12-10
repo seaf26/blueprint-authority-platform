@@ -1,0 +1,183 @@
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
+import type { ProjectReach } from "./project-reach.mjs";
+
+/**
+ * Owner pick 9 Dec 2026 ("Place bar + project sidebar"): inside a project the sidebar is that project's stages, in
+ * lifecycle order. Nothing is shown locked: a stage that needs a contract links to the project's contract list instead,
+ * and a page the person cannot open is left out.
+ */
+export type ProjectStageId = "overview" | "design" | "tender" | "contract" | "site" | "payments" | "records";
+
+export interface ProjectRoutePage {
+  id: string;
+  title: string;
+  url: string;
+  /** Extra paths that count as this page (sub-records, print views). */
+  match?: RegExp;
+}
+
+export interface ProjectRouteStage {
+  id: ProjectStageId;
+  title: string;
+  /** Where the stage name itself leads. */
+  url: string;
+  pages: ProjectRoutePage[];
+  /** Shown instead of the pages when the stage needs a contract and none is chosen yet. */
+  needsContract?: boolean;
+}
+
+export interface ProjectRouteInput {
+  projectId: string;
+  contractId?: string;
+  companyTypes: readonly string[];
+  /** How the person reaches this project; a tender or contract role sees only that part. */
+  reach?: ProjectReach;
+  /** True once the chosen contract's chat is known to be closed to this person. */
+  hideTeamChat?: boolean;
+}
+
+const BUSINESS = ["Owner", "Client", "Consultant", "Contractor"];
+
+function siteUrl(path: string, projectId: string, contractId?: string) {
+  const query = new URLSearchParams();
+  if (contractId) query.set("contractId", contractId);
+  query.set("projectId", projectId);
+  return `/dashboard/site${path}?${query.toString()}`;
+}
+
+export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
+  const copy = dashboardMessages[locale].nav;
+  const { projectId, contractId, companyTypes, hideTeamChat } = input;
+  const reach = input.reach ?? { kind: "project" };
+  const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
+  const project = `/dashboard/projects/${encodeURIComponent(projectId)}`;
+  const contract = contractId ? `${project}/contracts/${encodeURIComponent(contractId)}` : null;
+  const chooseContract = `${project}#contracts`;
+
+  const overview: ProjectRouteStage = { id: "overview", title: copy.stageOverview, url: project, pages: [] };
+  const design: ProjectRouteStage = {
+    id: "design",
+    title: copy.stageDesign,
+    url: `${project}/design`,
+    // The Design pages are tabs on the Design pages themselves; which ones show depends on what the API allows.
+    pages: [],
+  };
+  const tender: ProjectRouteStage =
+    reach.kind === "tender"
+      ? {
+          id: "tender",
+          title: copy.stageTender,
+          url: `/dashboard/tenders/${encodeURIComponent(reach.tenderId)}/status?projectId=${encodeURIComponent(projectId)}`,
+          pages: [],
+        }
+      : { id: "tender", title: copy.stageTender, url: `${project}#tender`, pages: [] };
+
+  const contractStage: ProjectRouteStage = contract
+    ? {
+        id: "contract",
+        title: copy.stageContract,
+        url: contract,
+        pages: [
+          { id: "contract-overview", title: copy.contractOverview, url: contract },
+          { id: "contract-draft", title: copy.contractDraft, url: `${contract}/draft` },
+          { id: "contract-handover", title: copy.contractHandover, url: `${contract}/handover` },
+          { id: "contract-team", title: copy.contractTeam, url: `${contract}/team` },
+          { id: "contract-appointments", title: copy.contractAppointments, url: `${contract}/appointments` },
+          { id: "contract-programme", title: copy.contractProgramme, url: `${contract}/programme` },
+          { id: "contract-completion", title: copy.contractCompletion, url: `${contract}/completion` },
+        ],
+      }
+    : { id: "contract", title: copy.stageContract, url: chooseContract, pages: [], needsContract: true };
+
+  const site: ProjectRouteStage = {
+    id: "site",
+    title: copy.stageSite,
+    url: siteUrl("", projectId, contractId),
+    pages: isBusiness
+      ? [
+          {
+            id: "site-command-center",
+            title: copy.workflowInspections,
+            url: siteUrl("", projectId, contractId),
+            match: /^\/dashboard\/site\/(inspections|inspection-coordination|daily-reports)(\/|$)/,
+          },
+          { id: "site-report", title: copy.siteReport, url: siteUrl("/report", projectId, contractId) },
+          { id: "site-forms", title: copy.siteForms, url: siteUrl("/forms", projectId, contractId) },
+          { id: "site-records", title: copy.siteRecords, url: siteUrl("/records", projectId, contractId) },
+          { id: "site-itp", title: copy.siteItp, url: siteUrl("/itp", projectId, contractId) },
+          {
+            id: "site-quality-report",
+            title: copy.siteQualityReport,
+            url: siteUrl("/quality-report", projectId, contractId),
+          },
+          { id: "site-concrete", title: copy.siteConcrete, url: siteUrl("/concrete", projectId, contractId) },
+          { id: "site-risks", title: copy.siteRisks, url: siteUrl("/risks", projectId, contractId) },
+          { id: "site-changes", title: copy.siteChanges, url: siteUrl("/changes", projectId, contractId) },
+        ]
+      : [],
+  };
+
+  const payments: ProjectRouteStage = contract
+    ? { id: "payments", title: copy.stagePayments, url: `${contract}/payments`, pages: [] }
+    : { id: "payments", title: copy.stagePayments, url: chooseContract, pages: [], needsContract: true };
+
+  const records: ProjectRouteStage = {
+    id: "records",
+    title: copy.stageRecords,
+    url: isBusiness ? `${project}/activity` : `${project}/search`,
+    pages: [
+      ...(isBusiness ? [{ id: "activity-log", title: copy.activityLog, url: `${project}/activity` }] : []),
+      ...(isBusiness && contract && !hideTeamChat
+        ? [{ id: "team-chat", title: copy.teamChat, url: `${contract}/chat` }]
+        : []),
+      { id: "project-documents", title: copy.projectDocuments, url: `${project}/documents` },
+      { id: "project-search", title: copy.projectSearchLink, url: `${project}/search` },
+    ],
+  };
+
+  // A tender role sees only its tender; a contract role sees only its contract, its site and its payments.
+  if (reach.kind === "tender") return [tender];
+  if (reach.kind === "contract") {
+    return [contractStage, ...(isBusiness ? [site] : []), payments].filter((stage) => !stage.needsContract);
+  }
+  return [overview, design, tender, contractStage, ...(isBusiness ? [site] : []), payments, records];
+}
+
+function pathOf(url: string) {
+  return url.split(/[?#]/, 1)[0] ?? url;
+}
+
+/** True when the page address is this page (or one of its sub-records). */
+export function isRoutePageActive(page: ProjectRoutePage, pathname: string): boolean {
+  const target = pathOf(page.url);
+  if (pathname === target) return true;
+  return Boolean(page.match?.test(pathname));
+}
+
+/** The stage and page the address belongs to, used to mark the stage line and name the page in the place bar. */
+export function activeRouteOf(
+  stages: readonly ProjectRouteStage[],
+  pathname: string,
+): { stage?: ProjectRouteStage; page?: ProjectRoutePage } {
+  for (const stage of stages) {
+    const page = stage.pages.find((candidate) => isRoutePageActive(candidate, pathname));
+    if (page) return { stage, page };
+  }
+  // Longest stage address that the page sits under (a contract page under the contract, a design record under Design).
+  let best: ProjectRouteStage | undefined;
+  for (const stage of stages) {
+    const base = pathOf(stage.url);
+    if (stage.needsContract || base === "/dashboard/site") continue;
+    if ((pathname === base || pathname.startsWith(`${base}/`)) && (!best || base.length > pathOf(best.url).length)) {
+      best = stage;
+    }
+  }
+  if (!best && pathname.startsWith("/dashboard/site")) best = stages.find((stage) => stage.id === "site");
+  if (!best && pathname.startsWith("/dashboard/tenders/")) best = stages.find((stage) => stage.id === "tender");
+  // The contract's payments page sits under the contract address; Payments is the closer stage.
+  if (/\/contracts\/[^/]+\/payments(\/|$)/.test(pathname))
+    best = stages.find((stage) => stage.id === "payments") ?? best;
+  if (/\/contracts\/[^/]+\/chat(\/|$)/.test(pathname)) best = stages.find((stage) => stage.id === "records") ?? best;
+  return { stage: best };
+}

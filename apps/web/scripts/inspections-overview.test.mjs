@@ -69,7 +69,7 @@ test("the Site page shows the Owner overview from the project quality report and
     source("app/(main)/dashboard/site/page.tsx"),
     source("app/(main)/dashboard/site/inspections-overview.tsx"),
     source("navigation/sidebar/sidebar-items.ts"),
-    source("app/(main)/dashboard/_components/header/project-context-switcher.tsx"),
+    source("app/(main)/dashboard/_components/header/place-bar.tsx"),
     source("lib/i18n/dashboard-locale.ts"),
   ]);
   assert.match(page, /projectSiteQualityDashboard\(handle, projectId, period\.from, period\.to\)/);
@@ -82,7 +82,7 @@ test("the Site page shows the Owner overview from the project quality report and
   assert.match(sidebar, /const SITE_PATH = \/\^\\\/dashboard\\\/site\(\?:\\\/\|\$\)\//);
   assert.match(sidebar, /search\.get\("projectId"\)/);
   // The picker reads the shared work context, which follows the Site query (see project-picker-memory.test.mjs).
-  assert.match(switcher, /useWorkContext\(\)\.projectId/);
+  assert.match(switcher, /const context = useWorkContext\(\);/);
   assert.match(locales, /letters: \{ A: "أ", B: "ب", C: "ج", D: "د" \}/);
   assert.match(locales, /The clock runs in continuous hours from submission; only a verified system outage extends it\./);
 });

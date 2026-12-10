@@ -196,22 +196,15 @@ test("the API keeps chat readable only to people who can open the contract and o
   assert.doesNotMatch(service, /->update\(|->delete\(/, "messages are never edited or removed");
 });
 
-test("Team chat sits under Governance and opens only once a contract is open", async () => {
+test("Team chat sits in the project's Records stage and appears only once a contract is open", async () => {
+  // Owner pick 9 Dec 2026: inside a project the sidebar is the project's stages; Team chat belongs to one contract.
+  const route = await readFile(new URL("../src/navigation/sidebar/project-route.ts", import.meta.url), "utf8");
+  assert.match(
+    route,
+    /isBusiness && contract && !hideTeamChat\s*\?\s*\[\{ id: "team-chat", title: copy\.teamChat, url: `\$\{contract\}\/chat` \}\]\s*:\s*\[\]/,
+  );
   const nav = await readFile(new URL("../src/navigation/sidebar/sidebar-items.ts", import.meta.url), "utf8");
-  const governance = nav.slice(nav.indexOf('label: "Governance"'), nav.indexOf("function isVisible"));
-  assert.ok(
-    governance.indexOf('id: "billing"') < governance.indexOf('id: "team-chat"'),
-    "after Subscription, as in Stitch",
-  );
-  assert.match(
-    governance,
-    /id: "team-chat",[\s\S]*?url: PICK_A_PROJECT,[\s\S]*?visibleForCompanyTypes: \["Owner", "Client", "Consultant", "Contractor"\]/,
-  );
-  assert.match(
-    nav,
-    /case "team-chat":\n\s+if \(contract\) return \{ \.\.\.link, url: `\$\{contract\}\/chat` \};\n\s+return project \? \{ \.\.\.link, url: `\$\{project\}#contracts` \} : \{ \.\.\.link, disabled: true \};/,
-  );
-  assert.match(nav, /"team-chat": messages\.teamChat,/);
+  assert.doesNotMatch(nav, /id: "team-chat"/, "never listed outside a project");
 
   const copy = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
   for (const text of [

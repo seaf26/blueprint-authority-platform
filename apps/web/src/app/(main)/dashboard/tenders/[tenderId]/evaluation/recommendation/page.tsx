@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
+import { PageHeader } from "@/components/app/page-header";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE } from "@/server/auth/bff";
 
@@ -21,12 +21,11 @@ export default async function Page() {
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl">
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.recommendationUnavailableTitle}</CardTitle>
-          <CardDescription>{copy.recommendationDeferred}</CardDescription>
-        </CardHeader>
-      </Card>
+      <PageHeader
+        locale={locale}
+        title={copy.recommendationUnavailableTitle}
+        description={copy.recommendationDeferred}
+      />
     </div>
   );
 }

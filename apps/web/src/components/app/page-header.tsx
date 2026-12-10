@@ -7,7 +7,6 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -29,27 +28,26 @@ type PageHeaderProps = {
 
 /** First element of every dashboard page: breadcrumb, one title, meta, and actions at the end. */
 export function PageHeader({ locale, title, breadcrumb, meta, description, actions }: PageHeaderProps) {
+  // Owner pick 9 Dec 2026: the header place bar already says where the page is (project, contract, stage), so a page
+  // shows only the parent records it can go back to; a plain context line or the current page is not repeated.
+  const trail = (breadcrumb ?? []).filter((crumb, index, all) => crumb.href && index < all.length - 1);
   return (
-    <header lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="border-b pb-5">
+    <header lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="border-b pb-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80 space-y-2">
-          {breadcrumb && breadcrumb.length > 0 ? (
+          {trail.length > 0 ? (
             <Breadcrumb>
               <BreadcrumbList>
-                {breadcrumb.map((crumb, index) => {
-                  const last = index === breadcrumb.length - 1;
+                {trail.map((crumb, index) => {
+                  const last = index === trail.length - 1;
                   return (
                     <Fragment key={index}>
                       <BreadcrumbItem>
-                        {last || !crumb.href ? (
-                          <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                        ) : (
-                          <BreadcrumbLink asChild>
-                            <Link href={crumb.href} prefetch={false}>
-                              {crumb.label}
-                            </Link>
-                          </BreadcrumbLink>
-                        )}
+                        <BreadcrumbLink asChild>
+                          <Link href={crumb.href ?? "#"} prefetch={false}>
+                            {crumb.label}
+                          </Link>
+                        </BreadcrumbLink>
                       </BreadcrumbItem>
                       {last ? null : <BreadcrumbSeparator className="rtl:rotate-180" />}
                     </Fragment>
@@ -58,7 +56,7 @@ export function PageHeader({ locale, title, breadcrumb, meta, description, actio
               </BreadcrumbList>
             </Breadcrumb>
           ) : null}
-          <h1 className="text-balance text-[2rem] leading-10 font-semibold tracking-tight rtl:tracking-normal">
+          <h1 className="text-balance text-[1.75rem] leading-9 font-semibold tracking-tight rtl:tracking-normal">
             {title}
           </h1>
           {meta ? <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">{meta}</div> : null}

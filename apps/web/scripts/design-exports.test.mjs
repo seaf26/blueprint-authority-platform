@@ -118,7 +118,8 @@ test("each design list has its export, and both languages carry every export lab
     await source(`${base}/page.tsx`),
     /<ExportCsvButton locale=\{locale\} projectId=\{projectId\} list="drawings" \/>/,
   );
-  assert.match(await source(`${base}/page.tsx`), /\/design\/approval-log`/);
+  // Owner pick 9 Dec 2026: the approval log is reached from the Design tabs.
+  assert.match(await source(`${base}/layout.tsx`), /\$\{base\}\/approval-log`/);
   const comments = await source(`${base}/comments/page.tsx`);
   assert.match(comments, /list="comments"/);
   assert.match(comments, /\/design\/comments\/print`/);

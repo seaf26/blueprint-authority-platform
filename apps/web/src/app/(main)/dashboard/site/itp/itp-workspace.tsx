@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -199,11 +200,8 @@ export function ItpWorkspace({
 
   return (
     <div className="flex flex-col gap-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <PageHeader locale={locale} title={current?.title ?? copy.pageTitle} description={copy.intro} />
       <Card>
-        <CardHeader>
-          <CardTitle>{current?.title ?? copy.pageTitle}</CardTitle>
-          <CardDescription>{copy.intro}</CardDescription>
-        </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {current ? (
             <p className="text-sm">

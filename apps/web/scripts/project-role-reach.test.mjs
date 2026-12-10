@@ -51,7 +51,7 @@ test("an older server's list is completed from tender and contract grants, contr
 test("the picker, My projects and the list parser use the reach", async () => {
   const [layout, picker, myProjects, parser, listed, items] = await Promise.all([
     source("app/(main)/dashboard/layout.tsx"),
-    source("app/(main)/dashboard/_components/header/project-context-switcher.tsx"),
+    source("app/(main)/dashboard/_components/header/place-bar.tsx"),
     source("app/(main)/dashboard/default/page.tsx"),
     source("server/auth/dashboard-data.mjs"),
     source("server/auth/listed-projects.ts"),
@@ -59,9 +59,9 @@ test("the picker, My projects and the list parser use the reach", async () => {
   ]);
   // The tender page carries the project in its query, so the chosen project stays selected there.
   assert.match(items, /if \(search && \(SITE_PATH\.test\(pathname\) \|\| TENDER_PATH\.test\(pathname\)\)\) \{/);
-  assert.match(layout, /await listedProjects\(sessionHandle, permittedProjectList\.projects/);
+  assert.match(layout, /await listedProjects\(\s*sessionHandle,\s*permittedProjectList\.projects/);
   assert.match(layout, /projects=\{pickerProjects\}/);
-  assert.match(picker, /<Link href=\{project\.href\} prefetch=\{false\}>/);
+  assert.match(picker, /onSelect=\{\(\) => go\(project\.href\)\}/);
   assert.match(myProjects, /if \(project\.reach\.kind !== "project"\) return \{ project, readiness: null, contracts: null, metrics: null \};/);
   assert.match(parser, /const reach = parseProjectReach\(item\.reach\);\s*if \(reach === null\) return null;/);
   assert.match(listed, /roleReachedFromGrants\(grants/);

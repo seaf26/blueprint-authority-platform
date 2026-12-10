@@ -56,9 +56,9 @@ test("the header picker and the sidebar both read the remembered choice", async 
   const [layout, provider, picker, sidebar, items] = await Promise.all([
     source("app/(main)/dashboard/layout.tsx"),
     source("app/(main)/dashboard/_components/work-context.tsx"),
-    source("app/(main)/dashboard/_components/header/project-context-switcher.tsx"),
+    source("app/(main)/dashboard/_components/header/place-bar.tsx"),
     source("app/(main)/dashboard/_components/sidebar/app-sidebar.tsx"),
-    source("navigation/sidebar/sidebar-items.ts"),
+    source("navigation/sidebar/project-route.ts"),
   ]);
   assert.match(
     layout,
@@ -67,12 +67,11 @@ test("the header picker and the sidebar both read the remembered choice", async 
   assert.match(layout, /<WorkContextProvider accountId=\{account\.customer\.id\} initial=\{rememberedWork\}>/);
   assert.match(provider, /rememberWorkContext\(remembered, fromAddress\)/);
   assert.match(provider, /document\.cookie = `\$\{REMEMBERED_WORK_CONTEXT_COOKIE\}=/);
-  assert.match(picker, /useWorkContext\(\)\.projectId/);
-  assert.doesNotMatch(picker, /usePathname/);
+  assert.match(picker, /const context = useWorkContext\(\);/);
+  assert.match(picker, /projects\.find\(\(\{ id \}\) => id === context\.projectId\)/);
   assert.match(sidebar, /const context = useWorkContext\(\);/);
   // Site links take the chosen project along even before a contract is open.
-  assert.match(items, /\$\{link\.url\}\?projectId=\$\{encodeURIComponent\(context\.projectId\)\}/);
-  assert.match(items, /\/dashboard\/site\?projectId=\$\{encodeURIComponent\(context\.projectId\)\}/);
+  assert.match(items, /if \(contractId\) query\.set\("contractId", contractId\);\n\s+query\.set\("projectId", projectId\);/);
 });
 
 // Owner report 2026-12-09: after signing in and choosing a project, Team chat would not open.

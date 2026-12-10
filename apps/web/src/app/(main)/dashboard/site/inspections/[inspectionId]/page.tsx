@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
+import { PageHeader } from "@/components/app/page-header";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type DashboardLocale,
@@ -152,9 +152,14 @@ export default async function Page({
   const correctionFollowUp = item.correctionFollowUp;
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
-      <Button asChild variant="outline">
-        <Link href={`/dashboard/site?contractId=${contractId}&projectId=${projectId}`}>{copy.backToQueue}</Link>
-      </Button>
+      <PageHeader
+        locale={locale}
+        breadcrumb={[
+          { label: copy.backToQueue, href: `/dashboard/site?contractId=${contractId}&projectId=${projectId}` },
+          { label: copy.request.title },
+        ]}
+        title={copy.request.title}
+      />
       <Card>
         <CardHeader>
           <CardTitle>
@@ -604,9 +609,14 @@ function RestrictedDisputeView({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
-      <Button asChild variant="outline">
-        <Link href={`/dashboard/site?contractId=${contractId}&projectId=${projectId}`}>{copy.backToQueue}</Link>
-      </Button>
+      <PageHeader
+        locale={locale}
+        breadcrumb={[
+          { label: copy.backToQueue, href: `/dashboard/site?contractId=${contractId}&projectId=${projectId}` },
+          { label: copy.request.title },
+        ]}
+        title={copy.request.title}
+      />
       <Card>
         <CardHeader>
           <CardTitle>{copy.dispute.restrictedDispute}</CardTitle>
