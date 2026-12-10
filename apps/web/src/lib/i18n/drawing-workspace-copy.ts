@@ -70,6 +70,20 @@ const en = {
       "This is a PDF, so reviewers will see a picture only. If you have the DWG or DXF, upload that instead. You can still send the PDF.",
     cadChosen: "DWG or DXF: reviewers can open it in the drawing viewer once it has been prepared.",
   },
+  // Owner, 10 Dec 2026: pins are reviewers' comments placed on the drawing.
+  pins: {
+    commentOnDrawing: "Comment on drawing",
+    cancel: "Cancel",
+    pickSpot: "Click the spot on the drawing your comment is about.",
+    pinned: "Your comment will be pinned to the spot you marked.",
+    moveSpot: "Move the spot",
+    label: "C{number}",
+    onDrawing: "Pinned on the drawing",
+    showOnDrawing: "Show on drawing",
+    openViewerFirst: "Open the drawing viewer to see where comment {label} is pinned.",
+    openViewerToPin: "To pin a comment to a spot, open the drawing viewer first.",
+    saved: "Comment pinned. It shows on the drawing and in the review comments.",
+  },
 };
 
 type DrawingWorkspaceCopy = typeof en;
@@ -139,6 +153,19 @@ const ar: DrawingWorkspaceCopy = {
     pdfChosen:
       "هذا ملف PDF، لذا سيرى المراجعون صورة فقط. إن كان لديك ملف DWG أو DXF فارفعه بدلًا منه. ويمكنك إرسال ملف PDF مع ذلك.",
     cadChosen: "ملف DWG أو DXF: يمكن للمراجعين فتحه في عارض الرسومات بعد تجهيزه.",
+  },
+  pins: {
+    commentOnDrawing: "ملاحظة على اللوحة",
+    cancel: "إلغاء",
+    pickSpot: "انقر على الموضع في اللوحة الذي تخصه ملاحظتك.",
+    pinned: "ستُثبَّت ملاحظتك على الموضع الذي حددته.",
+    moveSpot: "تغيير الموضع",
+    label: "م{number}",
+    onDrawing: "مثبّتة على اللوحة",
+    showOnDrawing: "عرض على اللوحة",
+    openViewerFirst: "افتح عارض الرسومات لترى موضع الملاحظة {label}.",
+    openViewerToPin: "لتثبيت ملاحظة على موضع، افتح عارض الرسومات أولًا.",
+    saved: "تم تثبيت الملاحظة. تظهر على اللوحة وفي ملاحظات المراجعة.",
   },
 };
 

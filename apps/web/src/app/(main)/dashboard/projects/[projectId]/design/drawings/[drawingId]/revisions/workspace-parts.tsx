@@ -9,6 +9,8 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { DrawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
 import type { DesignComment, ProjectDesignDrawingRevision } from "@/server/auth/dashboard-data.mjs";
 
+import { ShowOnDrawingButton } from "./show-on-drawing-button";
+
 // Parts of the design drawing workspace (owner request 10 Dec 2026, modelled on the Stitch "S04 Structural
 // Drawing Detail" screen). Server components: they only show what the API already returned.
 
@@ -186,11 +188,14 @@ export function ReviewThread({
   comments,
   copy,
   relative,
+  pinLabels = new Map(),
   children,
 }: {
   projectId: string;
   drawingId: string;
   selectedRevisionId: string;
+  /** Pinned comments on the selected revision: comment id to its label on the drawing (C1, C2, ...). */
+  pinLabels?: Map<string, string>;
   revisionCodes: Map<string, string>;
   comments: CommentsState;
   copy: DrawingWorkspaceCopy;
@@ -224,6 +229,7 @@ export function ReviewThread({
             {shown.map((comment) => (
               <li
                 key={comment.id}
+                id={`design-comment-${comment.id}`}
                 className={cn(
                   "border-s-2 ps-3",
                   comment.classification === "major" ? "border-destructive" : "border-muted-foreground/40",
@@ -233,6 +239,11 @@ export function ReviewThread({
                   <Badge variant={comment.classification === "major" ? "destructive" : "secondary"}>
                     {comment.classification === "major" ? copy.major : copy.minor}
                   </Badge>
+                  {pinLabels.has(comment.id) ? (
+                    <Badge variant="outline" title={copy.pins.onDrawing} dir="ltr">
+                      {pinLabels.get(comment.id)}
+                    </Badge>
+                  ) : null}
                   <span className="text-muted-foreground">{copy.states[comment.state] ?? comment.state}</span>
                   <span className="text-muted-foreground">
                     · {copy.reviewOnRevision.replace("{code}", revisionCodes.get(comment.revisionId) ?? "—")} ·{" "}
@@ -248,6 +259,9 @@ export function ReviewThread({
                 >
                   {copy.reviewOpen}
                 </Link>
+                {pinLabels.has(comment.id) ? (
+                  <ShowOnDrawingButton commentId={comment.id} label={copy.pins.showOnDrawing} />
+                ) : null}
               </li>
             ))}
           </ul>

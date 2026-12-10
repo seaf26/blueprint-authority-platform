@@ -81,6 +81,7 @@ final readonly class ListProjectDesignComments
                     'latestCorrectingRevisionId' => $candidate['latest_correcting_revision_id'],
                     'classification' => $candidate['classification'],
                     'text' => $candidate['text'],
+                    'anchor' => DesignCommentAnchor::decode($candidate['anchor'] ?? null),
                     'state' => $candidate['state'],
                     'assignedReviewerCustomerAccountId' => $candidate['assigned_reviewer_customer_account_id'],
                     'assignedEngineerCustomerAccountId' => $candidate['assigned_engineer_customer_account_id'],

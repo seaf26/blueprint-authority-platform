@@ -4091,6 +4091,21 @@ const COMMENT_ACTIONS = new Set([
   "design.comment.dispute",
 ]);
 
+/** A pinned comment's spot on the drawing: { x, y, z } finite numbers, null when not pinned, false when malformed. */
+function designCommentAnchor(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.length !== 3 || !["x", "y", "z"].every((key) => keys.includes(key))) return false;
+  if (!["x", "y", "z"].every((key) => typeof value[key] === "number" && Number.isFinite(value[key]))) return false;
+  return { x: value.x, y: value.y, z: value.z };
+}
+
+function sameDesignCommentAnchor(left, right) {
+  if (left === null || right === null) return left === right;
+  return left.x === right.x && left.y === right.y && left.z === right.z;
+}
+
 function parseCommentRecord(item, projectId, { detail = false } = {}) {
   if (
     !item ||
@@ -4131,6 +4146,8 @@ function parseCommentRecord(item, projectId, { detail = false } = {}) {
     item.viewerActions.some((action) => !COMMENT_ACTIONS.has(action))
   )
     return null;
+  const anchor = designCommentAnchor(item.anchor);
+  if (anchor === false) return null;
 
   const parsed = {
     id: item.id,
@@ -4150,6 +4167,7 @@ function parseCommentRecord(item, projectId, { detail = false } = {}) {
     recordVersion: item.recordVersion,
     businessVersion: item.businessVersion,
     recordedAt: item.recordedAt,
+    anchor,
   };
 
   if (!detail) return parsed;
@@ -4395,11 +4413,13 @@ export async function raiseDesignComment(sessionHandle, dependencies, input) {
     !UUID_PATTERN.test(input.revisionId ?? "") ||
     !UUID_PATTERN.test(input.commandId ?? "") ||
     !["major", "minor"].includes(input.classification) ||
-    typeof input.text !== "string" || input.text.trim().length === 0 || input.text.length > 10000
+    typeof input.text !== "string" || input.text.trim().length === 0 || input.text.length > 10000 ||
+    designCommentAnchor(input.anchor) === false
   ) return { status: "invalid" };
+  const anchor = designCommentAnchor(input.anchor);
 
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
-    dependencies.requestRaise(token, input),
+    dependencies.requestRaise(token, { ...input, anchor }),
   );
   if (result.status !== "response") return result;
   const response = result.response;
@@ -4424,7 +4444,9 @@ export async function raiseDesignComment(sessionHandle, dependencies, input) {
       !UUID_PATTERN.test(comment.authorCustomerAccountId ?? "") ||
       !Number.isSafeInteger(comment.recordVersion) || comment.recordVersion !== 1 ||
       !Number.isSafeInteger(comment.businessVersion) || comment.businessVersion !== 1 ||
-      typeof comment.recordedAt !== "string" || !Number.isFinite(Date.parse(comment.recordedAt))
+      typeof comment.recordedAt !== "string" || !Number.isFinite(Date.parse(comment.recordedAt)) ||
+      designCommentAnchor(comment.anchor) === false ||
+      !sameDesignCommentAnchor(designCommentAnchor(comment.anchor), anchor)
     ) return { status: "unavailable" };
     return {
       status: response.status === 201 ? "raised" : "replayed",
@@ -4438,6 +4460,7 @@ export async function raiseDesignComment(sessionHandle, dependencies, input) {
         state: comment.state,
         authorCustomerAccountId: comment.authorCustomerAccountId,
         recordedAt: comment.recordedAt,
+        anchor,
       },
     };
   } catch {

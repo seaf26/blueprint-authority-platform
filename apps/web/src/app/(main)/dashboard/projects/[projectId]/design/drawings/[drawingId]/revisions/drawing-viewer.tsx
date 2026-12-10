@@ -28,7 +28,23 @@ type Copy = {
   placeFailed: string;
 };
 
-export type ViewerPin = { id: string; label: string; x: number; y: number; z: number; withdrawn?: boolean };
+export type ViewerPin = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  withdrawn?: boolean;
+  /** "comment": a reviewer's pinned comment (square, labelled C1, C2...); otherwise a site note (round, numbered). */
+  kind?: "note" | "comment";
+  tone?: "major" | "minor";
+};
+
+function pinClass(pin: ViewerPin): string {
+  if (pin.withdrawn) return "rounded-full bg-muted text-muted-foreground line-through";
+  if (pin.kind !== "comment") return "rounded-full bg-destructive text-white";
+  return pin.tone === "major" ? "rounded-md bg-destructive px-1 text-white" : "rounded-md bg-neutral-900 px-1 text-white";
+}
 type Point = { x: number; y: number; z: number };
 
 type ViewerPayload = { documentUrn: string; accessToken: string; expiresIn: number; region: "US" | "EMEA" };
@@ -409,9 +425,7 @@ export function DesignRevisionDrawingViewer({
                       aria-label={pin.label}
                       aria-pressed={selected}
                       onClick={() => onPinSelect?.(pin.id)}
-                      className={`pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-semibold shadow ${
-                        pin.withdrawn ? "bg-muted text-muted-foreground line-through" : "bg-destructive text-white"
-                      } ${selected ? "ring-primary ring-2 ring-offset-1" : ""}`}
+                      className={`pointer-events-auto absolute flex h-6 min-w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center border-2 border-white text-xs font-semibold shadow ${pinClass(pin)} ${selected ? "ring-primary ring-2 ring-offset-1" : ""}`}
                       style={{ left: position.left, top: position.top }}
                     >
                       {pin.label}
@@ -421,7 +435,7 @@ export function DesignRevisionDrawingViewer({
                 {pendingPin && positions.__pending ? (
                   <span
                     aria-hidden="true"
-                    className="border-primary absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed bg-white/60"
+                    className="absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-neutral-900 bg-white/70 shadow"
                     style={{ left: positions.__pending.left, top: positions.__pending.top }}
                   />
                 ) : null}

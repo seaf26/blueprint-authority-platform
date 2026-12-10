@@ -3609,6 +3609,130 @@ final class DesignTransmittalTest extends TestCase
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$assignmentNoticeId)->assertNotFound();
     }
 
+    public function test_reviewer_can_pin_a_comment_to_a_spot_on_the_drawing(): void
+    {
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000930',
+            self::OWNER_REVIEWER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-technical-reviewer',
+            ['project.read', 'design.workspace.read', 'design.comment.raise', 'design.comment.close', 'design.comment.dispute'],
+        );
+        $engineerAccountId = '65000000-0000-0000-0000-000000000930';
+        $engineer = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $engineerAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Architectural Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $engineerAccountId,
+            'user_id' => $engineer->id,
+        ]);
+        DesignAppointment::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000931',
+            'project_id' => self::PROJECT_ID,
+            'consultant_company_id' => self::CONSULTANT_COMPANY_ID,
+            'source_agreement_ref' => 'agreement:synthetic-design-engineer',
+            'source_ref' => 'fixture:design-engineer-appointment:v1',
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'authorised_role_ids' => ['consultant-discipline-engineer'],
+            'record_version' => 1,
+        ]);
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000932',
+            $engineerAccountId,
+            self::CONSULTANT_COMPANY_ID,
+            'consultant-discipline-engineer',
+            ['project.read', 'design.comment.respond', 'design.comment.resolve'],
+        );
+        DB::table('design_discipline_assignments')->insert([
+            'id' => '95000000-0000-0000-0000-000000000933',
+            'project_id' => self::PROJECT_ID,
+            'customer_account_id' => $engineerAccountId,
+            'discipline' => 'architectural',
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('design_project_disciplines')->insert([
+            'id' => '95000000-0000-0000-0000-000000000934',
+            'project_id' => self::PROJECT_ID,
+            'discipline' => 'architectural',
+            'lead_customer_account_id' => $engineerAccountId,
+            'state' => 'draft',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'command_id' => '95000000-0000-0000-0000-000000000935',
+            'command_fingerprint' => hash('sha256', 'test-design-lead'),
+            'configured_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Passport::actingAs($this->documentController);
+        $transmittalId = $this->createIssuedTransmittal();
+        Passport::actingAs($this->ownerDocumentController);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/receive', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000930',
+            'commandType' => 'design.transmittal.receive',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 3,
+            'fileVersionIds' => [],
+            'reviewerCustomerAccountIds' => [self::OWNER_REVIEWER_ACCOUNT_ID],
+        ])->assertCreated();
+
+        Passport::actingAs($this->ownerReviewer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.revisions.0.can_raise_comment', true);
+
+        // Owner, 10 Dec 2026: pins are reviewers' comments placed on the drawing (the drawing viewer's own point).
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/revisions/'.self::REVISION_ID.'/comments';
+        $pinned = [
+            'commandId' => 'a5000000-0000-0000-0000-000000000931',
+            'classification' => 'minor',
+            'text' => 'Check the slab edge detail here.',
+            'anchor' => ['x' => 12.5, 'y' => -3.25, 'z' => 0],
+        ];
+        $raised = $this->postJson($url, $pinned)->assertCreated()
+            ->assertJsonPath('data.comment.anchor.x', 12.5)
+            ->assertJsonPath('data.comment.anchor.y', -3.25)
+            ->assertJsonPath('data.comment.anchor.z', 0);
+        $commentId = $raised->json('data.comment.id');
+        $this->postJson($url, $pinned)->assertOk()->assertJsonPath('data.comment.id', $commentId);
+        $moved = $pinned;
+        $moved['anchor'] = ['x' => 99, 'y' => -3.25, 'z' => 0];
+        $this->postJson($url, $moved)->assertConflict()->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+
+        $this->postJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000932',
+            'classification' => 'major',
+            'text' => 'A comment without a spot still works.',
+        ])->assertCreated()->assertJsonPath('data.comment.anchor', null);
+        foreach ([['x' => 1, 'y' => 2], ['x' => 'left', 'y' => 2, 'z' => 0], ['x' => 1, 'y' => 2, 'z' => 0, 'w' => 4]] as $index => $bad) {
+            $this->postJson($url, [
+                'commandId' => 'a5000000-0000-0000-0000-00000000094'.$index,
+                'classification' => 'minor',
+                'text' => 'Bad spot.',
+                'anchor' => $bad,
+            ])->assertUnprocessable();
+        }
+        self::assertSame(2, DB::table('design_comments')->count());
+
+        $list = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments')->assertOk();
+        $byId = collect($list->json('data.comments'))->keyBy('id');
+        self::assertSame(['x' => 12.5, 'y' => -3.25, 'z' => 0], $byId[$commentId]['anchor']);
+        self::assertCount(1, $byId->filter(static fn (array $comment): bool => $comment['anchor'] === null));
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId)->assertOk()
+            ->assertJsonPath('data.comment.anchor.x', 12.5);
+    }
+
     public function test_owner_reviewer_without_receipt_assignment_cannot_raise_comment(): void
     {
         $this->createProjectGrant(

@@ -62,7 +62,7 @@ test("revision comment raise uses the exact revision, closed request shape, and 
   assert.match(page, /revision\.canRaiseComment \? \([\s\S]*?<RaiseDesignCommentForm/);
   assert.match(route, /requestHasTrustedOrigin\(request\)/);
   assert.match(route, /requestHasValidCsrf\(request\)/);
-  assert.match(route, /\["command_id", "classification", "text"\]/);
+  assert.match(route, /\["command_id", "classification", "text", "anchor"\]/);
   assert.match(route, /text\.trim\(\)\.length === 0[\s\S]*?text\.length > 10000/);
   assert.match(bff, /fetch\(projectDesignPath\(command\.projectId, `revisions\/\$\{encodeURIComponent\(command\.revisionId\)\}\/comments`\)/);
   assert.match(core, /comment\.projectId !== input\.projectId[\s\S]*?comment\.revisionId !== input\.revisionId/);

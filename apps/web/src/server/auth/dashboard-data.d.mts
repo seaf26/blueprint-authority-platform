@@ -2274,6 +2274,8 @@ export type DesignComment = {
   eligibleCorrectionRevisions?: Array<{ revisionId: string; revisionCode: string; businessVersion: number }>;
   responses?: DesignCommentResponse[];
   history?: DesignCommentHistoryEvent[];
+  /** The spot on the drawing the comment is pinned to (the drawing viewer's own point); null when not pinned. */
+  anchor?: DesignCommentAnchor | null;
 };
 export type DesignCommentsResult =
   | { status: "ready"; comments: DesignComment[]; nextCursor: string | null }
@@ -2372,15 +2374,17 @@ export function submitDesignCommentCommand(
   input: DesignCommentCommandInput,
 ): Promise<DesignCommentCommandResult>;
 
+export type DesignCommentAnchor = { x: number; y: number; z: number };
 export type DesignCommentRaiseInput = {
   projectId: string;
   revisionId: string;
   commandId: string;
   classification: "major" | "minor";
   text: string;
+  anchor?: DesignCommentAnchor | null;
 };
 export type DesignCommentRaiseResult =
-  | { status: "raised" | "replayed"; comment: { id: string; projectId: string; drawingId: string; revisionId: string; classification: "major" | "minor"; text: string; state: "open"; authorCustomerAccountId: string; recordedAt: string } }
+  | { status: "raised" | "replayed"; comment: { id: string; projectId: string; drawingId: string; revisionId: string; classification: "major" | "minor"; text: string; state: "open"; authorCustomerAccountId: string; recordedAt: string; anchor: DesignCommentAnchor | null } }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "frozen" | "conflict" | "invalid" | "unavailable" };
 export function raiseDesignComment(
   sessionHandle: string | null | undefined,

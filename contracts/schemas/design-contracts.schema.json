@@ -1350,6 +1350,12 @@
                   "latestCorrectingRevisionId": { "type": ["string", "null"], "format": "uuid" },
                   "classification": { "enum": ["major", "minor"] },
                   "text": { "type": "string", "minLength": 1 },
+                  "anchor": {
+                    "oneOf": [
+                      { "type": "null" },
+                      { "type": "object", "required": ["x", "y", "z"], "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } }, "additionalProperties": false }
+                    ]
+                  },
                   "state": { "enum": ["open", "in-progress", "resolved", "closed", "disputed", "on-hold"] },
                   "assignedReviewerCustomerAccountId": { "type": "string", "format": "uuid" },
                   "assignedEngineerCustomerAccountId": { "type": "string", "format": "uuid" },

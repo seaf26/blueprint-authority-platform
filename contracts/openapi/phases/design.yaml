@@ -2852,6 +2852,11 @@ components:
         commandId: { type: string, format: uuid }
         classification: { type: string, enum: [major, minor] }
         text: { type: string, minLength: 1, maxLength: 10000, pattern: '\\S' }
+        anchor:
+          description: Optional spot on the drawing the comment is pinned to (the drawing viewer's own point).
+          oneOf:
+          - type: 'null'
+          - { $ref: '#/components/schemas/DesignSiteNoteAnchor' }
       additionalProperties: false
     DesignCommentEnvelope:
       type: object
@@ -2873,6 +2878,10 @@ components:
                 discipline: { type: string, enum: [architectural, structural, mep, low-current, civil] }
                 classification: { type: string, enum: [major, minor] }
                 text: { type: string, minLength: 1 }
+                anchor:
+                  oneOf:
+                  - type: 'null'
+                  - { $ref: '#/components/schemas/DesignSiteNoteAnchor' }
                 state: { type: string, enum: [open, in-progress, resolved, closed, disputed, on-hold] }
                 authorCustomerAccountId: { type: string, format: uuid }
                 assignedReviewerCustomerAccountId: { type: string, format: uuid }

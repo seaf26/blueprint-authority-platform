@@ -10,6 +10,18 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type RouteContext = { params: Promise<{ projectId: string; revisionId: string }> };
+type Anchor = { x: number; y: number; z: number };
+
+/** Optional spot on the drawing (the drawing viewer's own point): null when absent, false when malformed. */
+function commentAnchor(value: unknown): Anchor | null | false {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return false;
+  const point = value as Record<string, unknown>;
+  const keys = Object.keys(point);
+  if (keys.length !== 3 || !["x", "y", "z"].every((key) => keys.includes(key))) return false;
+  if (!["x", "y", "z"].every((key) => typeof point[key] === "number" && Number.isFinite(point[key]))) return false;
+  return { x: point.x as number, y: point.y as number, z: point.z as number };
+}
 
 function responseFor(result: { status: string; [key: string]: unknown }): NextResponse {
   const status = {
@@ -51,8 +63,10 @@ export async function POST(request: Request, { params }: RouteContext) {
     return NextResponse.json({ status: "invalid" }, { status: 422, headers: { "Cache-Control": "private, no-store" } });
   }
   const input = body as Record<string, unknown>;
+  const anchor = commentAnchor(input.anchor);
   if (
-    Object.keys(input).some((key) => !["command_id", "classification", "text"].includes(key)) ||
+    Object.keys(input).some((key) => !["command_id", "classification", "text", "anchor"].includes(key)) ||
+    anchor === false ||
     typeof input.command_id !== "string" || !UUID.test(input.command_id) ||
     !["major", "minor"].includes(String(input.classification)) ||
     typeof input.text !== "string" || input.text.trim().length === 0 || input.text.length > 10000
@@ -66,5 +80,6 @@ export async function POST(request: Request, { params }: RouteContext) {
     commandId: input.command_id,
     classification: input.classification as "major" | "minor",
     text: input.text.trim(),
+    anchor,
   }));
 }

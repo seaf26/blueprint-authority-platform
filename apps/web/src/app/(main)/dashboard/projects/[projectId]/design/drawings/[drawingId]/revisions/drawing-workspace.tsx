@@ -18,6 +18,7 @@ import { RevisionHashLink } from "./revision-hash-link";
 import { RevisionReservationForm } from "./revision-reservation-form";
 import { DesignRevisionSiteTools } from "./revision-site-tools";
 import { SubmissionControls } from "./submission-controls";
+import { commentPinsFor } from "./comment-pins";
 import { ApprovalSteps, ReviewThread, RevisionStack } from "./workspace-parts";
 
 // The design drawing workspace (owner, 10 Dec 2026: "Yes, rebuild it", after the Stitch "S04 Structural Drawing
@@ -101,6 +102,15 @@ export function DrawingWorkspace({
   const joiner = basePath.includes("?") ? "&" : "?";
   const hrefFor = (revisionId: string) => `${basePath}${joiner}revision=${encodeURIComponent(revisionId)}`;
   const revisionCodes = new Map(revisions.map((candidate) => [candidate.revisionId, candidate.revisionCode]));
+  // Reviewers' comments pinned on the revision being viewed (C1, C2, ... in the list and on the drawing).
+  const commentPins =
+    comments.status === "ready"
+      ? commentPinsFor(
+          comments.comments.filter((comment) => comment.drawingId === drawingId),
+          revision.revisionId,
+          text.pins.label,
+        )
+      : [];
   const { technicalSignoff, ceoDecision } = revision.decisionHistory;
   const hasNextStep =
     revision.status === "awaiting_evidence" ||
@@ -169,6 +179,10 @@ export function DrawingWorkspace({
                   viewerAvailable={revision.viewerAvailable === true}
                   viewerCopy={copy.viewer}
                   notesCopy={copy.siteNotes}
+                  commentPins={commentPins}
+                  canRaiseComment={revision.canRaiseComment === true}
+                  timeZone={timeZone}
+                  pinCopy={text.pins}
                 />
               ) : null}
               {revision.supersedesRevisionId || revision.supersededBy ? (
@@ -261,6 +275,7 @@ export function DrawingWorkspace({
             comments={comments}
             copy={text}
             relative={relative}
+            pinLabels={new Map(commentPins.map((pin) => [pin.id, pin.label]))}
           >
             {revision.canRaiseComment ? (
               <RaiseDesignCommentForm

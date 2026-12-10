@@ -3507,7 +3507,14 @@ export async function submitProjectDesignCommentCommand(
 
 export async function raiseProjectDesignComment(
   handle: string,
-  input: { projectId: string; revisionId: string; commandId: string; classification: "major" | "minor"; text: string },
+  input: {
+    projectId: string;
+    revisionId: string;
+    commandId: string;
+    classification: "major" | "minor";
+    text: string;
+    anchor?: { x: number; y: number; z: number } | null;
+  },
 ) {
   return raiseDesignComment(
     handle,
@@ -3525,7 +3532,13 @@ export async function raiseProjectDesignComment(
             Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ commandId: command.commandId, classification: command.classification, text: command.text.trim() }),
+          // The spot on the drawing is sent only for a pinned comment, so the API sees unpinned comments as before.
+          body: JSON.stringify({
+            commandId: command.commandId,
+            classification: command.classification,
+            text: command.text.trim(),
+            ...(command.anchor ? { anchor: command.anchor } : {}),
+          }),
         }),
     },
     input,

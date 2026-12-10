@@ -35,7 +35,7 @@ final readonly class DesignCommentService
         private ProjectNotifications $projectNotifications,
     ) {}
 
-    /** @param array{command_id:string,classification:string,text:string} $input
+    /** @param array{command_id:string,classification:string,text:string,anchor?:array{x:float,y:float,z:float}|null} $input
      * @return array{status:string,comment:array<string,mixed>|null}
      */
     public function raise(User $user, string $projectId, string $revisionId, array $input): array
@@ -65,12 +65,18 @@ final readonly class DesignCommentService
         }
 
         $text = trim($input['text']);
-        $fingerprint = hash('sha256', json_encode([
+        $anchor = $input['anchor'] ?? null;
+        $fingerprintFacts = [
             'project_id' => $projectId,
             'revision_id' => $revisionId,
             'classification' => $input['classification'],
             'text' => $text,
-        ], JSON_THROW_ON_ERROR));
+        ];
+        if ($anchor !== null) {
+            // Only pinned comments add the spot, so receipts of earlier unpinned comments still match.
+            $fingerprintFacts['anchor'] = $anchor;
+        }
+        $fingerprint = hash('sha256', json_encode($fingerprintFacts, JSON_THROW_ON_ERROR));
         $result = null;
 
         try {
@@ -80,8 +86,8 @@ final readonly class DesignCommentService
                     new ActionScope($projectId, $account->company_id),
                     $input['command_id'],
                 ),
-                function () use (&$result, $user, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $fingerprint): void {
-                    $result = DB::transaction(function () use ($user, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $fingerprint): array {
+                function () use (&$result, $user, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $anchor, $fingerprint): void {
+                    $result = DB::transaction(function () use ($user, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $anchor, $fingerprint): array {
                         $currentAccount = $this->authority->customerAccountFor($user);
                         $currentProject = $this->projects->find($projectId);
                         $currentRevision = $this->comments->revisionForProject($projectId, $revisionId);
@@ -141,6 +147,7 @@ final readonly class DesignCommentService
                             'discipline' => $revision['discipline'],
                             'classification' => $input['classification'],
                             'text' => $text,
+                            'anchor' => DesignCommentAnchor::encode($anchor),
                             'state' => 'open',
                             'author_customer_account_id' => $account->id,
                             'assigned_reviewer_customer_account_id' => $account->id,
@@ -1012,6 +1019,7 @@ final readonly class DesignCommentService
             'discipline' => $record['discipline'],
             'classification' => $record['classification'],
             'text' => $record['text'],
+            'anchor' => DesignCommentAnchor::decode($record['anchor'] ?? null),
             'state' => $record['state'],
             'authorCustomerAccountId' => $record['author_customer_account_id'],
             'assignedReviewerCustomerAccountId' => $record['assigned_reviewer_customer_account_id'],

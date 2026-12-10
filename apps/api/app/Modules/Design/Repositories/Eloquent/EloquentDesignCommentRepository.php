@@ -197,7 +197,7 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
             ->limit($limit)
             ->get([
                 'comments.id', 'comments.project_id', 'comments.drawing_id', 'comments.revision_id',
-                'comments.discipline', 'comments.classification', 'comments.text', 'comments.state',
+                'comments.discipline', 'comments.classification', 'comments.text', 'comments.anchor', 'comments.state',
                 'comments.author_customer_account_id', 'comments.assigned_reviewer_customer_account_id',
                 'comments.assigned_engineer_customer_account_id', 'comments.record_version',
                 'comments.business_revision', 'comments.recorded_at', 'drawings.drawing_number',

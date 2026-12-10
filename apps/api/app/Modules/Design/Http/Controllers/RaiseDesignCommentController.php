@@ -4,6 +4,7 @@ namespace App\Modules\Design\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Design\Services\DesignCommentAnchor;
 use App\Modules\Design\Services\DesignCommentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,11 @@ final class RaiseDesignCommentController extends Controller
             'commandId' => ['required', 'uuid'],
             'classification' => ['required', 'string', Rule::in(['major', 'minor'])],
             'text' => ['required', 'string', 'min:1', 'max:10000'],
+            // Optional spot on the drawing (the drawing viewer's own point), as for site notes.
+            'anchor' => ['nullable', 'array:x,y,z'],
+            'anchor.x' => ['required_with:anchor', 'numeric', 'between:-1000000000,1000000000'],
+            'anchor.y' => ['required_with:anchor', 'numeric', 'between:-1000000000,1000000000'],
+            'anchor.z' => ['required_with:anchor', 'numeric', 'between:-1000000000,1000000000'],
         ]);
         $user = $request->user();
         if (! $user instanceof User) {
@@ -28,6 +34,7 @@ final class RaiseDesignCommentController extends Controller
             'command_id' => $input['commandId'],
             'classification' => $input['classification'],
             'text' => $input['text'],
+            'anchor' => DesignCommentAnchor::fromInput($input['anchor'] ?? null),
         ]);
 
         return match ($result['status']) {

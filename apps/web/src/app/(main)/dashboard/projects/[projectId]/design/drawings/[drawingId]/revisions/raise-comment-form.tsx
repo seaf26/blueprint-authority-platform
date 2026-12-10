@@ -3,6 +3,7 @@
 import { type FormEvent, useRef, useState } from "react";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +12,7 @@ import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Receipt = { id: string; recordedAt: string };
+type Anchor = { x: number; y: number; z: number };
 
 function csrfToken(): string | null {
   const cookie = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("blueprint-csrf="));
@@ -24,19 +26,34 @@ export function RaiseDesignCommentForm({
   revisionId,
   locale,
   timeZone,
+  anchor = null,
+  anchorNote,
+  onCancel,
+  onPinned,
 }: {
   projectId: string;
   drawingId: string;
   revisionId: string;
   locale: DashboardLocale;
   timeZone: string;
+  /** A spot marked on the drawing: the form opens at once and pins the comment there. */
+  anchor?: Anchor | null;
+  /** Shown above a pinned comment's fields ("Your comment will be pinned to the spot you marked."). */
+  anchorNote?: string;
+  /** Closes a pinned comment's form (the drawing tools remove the marked spot). */
+  onCancel?: () => void;
+  /** After a pinned comment is recorded: the drawing tools clear the marked spot and say where to find it. */
+  onPinned?: (commentId: string) => void;
 }) {
   const copy = dashboardMessages[locale].workspace.design.revisionHistory.commentRaise;
+  const router = useRouter();
+  const pinned = anchor !== null;
   const { markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
-  const dirtyKey = `design-revision-comment-${revisionId}`;
+  const idBase = pinned ? `pin-${revisionId}` : revisionId;
+  const dirtyKey = `design-revision-comment-${idBase}`;
   const commandId = useRef<string | null>(null);
-  const retryPayload = useRef<{ classification: "major" | "minor"; text: string } | null>(null);
-  const [open, setOpen] = useState(false);
+  const retryPayload = useRef<{ classification: "major" | "minor"; text: string; anchor?: Anchor } | null>(null);
+  const [open, setOpen] = useState(pinned);
   const [pending, setPending] = useState(false);
   const [retryLocked, setRetryLocked] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -54,7 +71,7 @@ export function RaiseDesignCommentForm({
     if (!csrf) { setStatus("csrf"); return; }
     if (!(classification === "major" || classification === "minor") || !text) { setStatus("invalid"); return; }
 
-    const request = retryPayload.current ?? { classification, text };
+    const request = retryPayload.current ?? { classification, text, ...(anchor ? { anchor } : {}) };
     if (!commandId.current) {
       commandId.current = crypto.randomUUID();
       retryPayload.current = request;
@@ -83,6 +100,11 @@ export function RaiseDesignCommentForm({
         form.reset();
         clearDirty(dirtyKey);
         setDirty(false);
+        // A pinned comment shows on the drawing and in the review list once the page reloads its comments.
+        if (pinned) {
+          router.refresh();
+          onPinned?.(body.comment.id);
+        }
         return;
       }
       const nextStatus = body?.status ?? "unavailable";
@@ -112,30 +134,37 @@ export function RaiseDesignCommentForm({
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="grid gap-2">
-      <Button type="button" size="sm" variant="outline" aria-expanded={open} onClick={() => {
-        if (open && dirty && !window.confirm(copy.leaveUnsavedConfirm)) return;
-        if (open && dirty) {
-          clearDirty(dirtyKey);
-          setDirty(false);
-        }
-        setOpen((value) => !value);
-        setStatus(null);
-      }}>
-        {open ? copy.cancel : copy.open}
-      </Button>
+      {pinned && receipt ? null : (
+        <Button type="button" size="sm" variant="outline" aria-expanded={open} onClick={() => {
+          if (open && dirty && !window.confirm(copy.leaveUnsavedConfirm)) return;
+          if (open && dirty) {
+            clearDirty(dirtyKey);
+            setDirty(false);
+          }
+          if (pinned) {
+            onCancel?.();
+            return;
+          }
+          setOpen((value) => !value);
+          setStatus(null);
+        }}>
+          {open ? copy.cancel : copy.open}
+        </Button>
+      )}
       {open && !receipt ? (
         <form className="grid gap-3 rounded-md border p-3" onSubmit={submit} onChange={() => { markDirty(dirtyKey); setDirty(true); }}>
+          {pinned && anchorNote ? <p className="text-sm font-medium">{anchorNote}</p> : null}
           <p className="text-muted-foreground text-xs">{copy.description}</p>
-          <label className="grid gap-1 text-sm" htmlFor={`comment-classification-${revisionId}`}>
+          <label className="grid gap-1 text-sm" htmlFor={`comment-classification-${idBase}`}>
             {copy.classification}
-            <select id={`comment-classification-${revisionId}`} className="border-input bg-background h-10 rounded-md border px-3" name="classification" required disabled={pending || retryLocked}>
+            <select id={`comment-classification-${idBase}`} className="border-input bg-background h-10 rounded-md border px-3" name="classification" required disabled={pending || retryLocked}>
               <option value="major">{copy.major}</option>
               <option value="minor">{copy.minor}</option>
             </select>
           </label>
-          <label className="grid gap-1 text-sm" htmlFor={`comment-text-${revisionId}`}>
+          <label className="grid gap-1 text-sm" htmlFor={`comment-text-${idBase}`}>
             {copy.text}
-            <Textarea id={`comment-text-${revisionId}`} name="text" maxLength={10000} required dir="auto" rows={4} disabled={pending || retryLocked} />
+            <Textarea id={`comment-text-${idBase}`} name="text" maxLength={10000} required dir="auto" rows={4} disabled={pending || retryLocked} />
           </label>
           <p className="text-muted-foreground text-xs">{copy.textHint}</p>
           <Button type="submit" size="sm" disabled={pending}>{pending ? copy.submitting : copy.submit}</Button>
