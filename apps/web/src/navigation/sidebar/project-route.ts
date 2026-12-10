@@ -63,6 +63,8 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
     // The Design pages are tabs on the Design pages themselves; which ones show depends on what the API allows.
     pages: [],
   };
+  // The owner company has a Tender page; others keep the Tender card on the Overview.
+  const ownsTenders = companyTypes.some((type) => type === "Owner" || type === "Client");
   const tender: ProjectRouteStage =
     reach.kind === "tender"
       ? {
@@ -71,7 +73,12 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
           url: `/dashboard/tenders/${encodeURIComponent(reach.tenderId)}/status?projectId=${encodeURIComponent(projectId)}`,
           pages: [],
         }
-      : { id: "tender", title: copy.stageTender, url: `${project}#tender`, pages: [] };
+      : {
+          id: "tender",
+          title: copy.stageTender,
+          url: ownsTenders ? `${project}/tenders` : `${project}#tender`,
+          pages: [],
+        };
 
   const contractStage: ProjectRouteStage = contract
     ? {

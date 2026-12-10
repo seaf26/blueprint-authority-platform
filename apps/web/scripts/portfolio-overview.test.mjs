@@ -73,8 +73,8 @@ test("portfolio totals only count design for projects whose design the viewer ca
   );
 });
 
-test("outside a project the sidebar lists the person's own work; inside, the project's stages in lifecycle order", async () => {
-  // Owner pick 9 Dec 2026 ("Place bar + project sidebar"): nothing is shown locked.
+test("the side menu lists the person's own work and company pages; the project's stages are in lifecycle order", async () => {
+  // Owner picks 9 Dec 2026 ("Place bar + project sidebar": nothing is shown locked) and 10 Dec 2026 ("one menu").
   const items = await source("navigation/sidebar/sidebar-items.ts");
   const order = ['label: "Work"', 'id: "projects"', 'id: "projects-list"', 'id: "tender"', 'label: "Company"'];
   let last = -1;
@@ -100,16 +100,23 @@ test("outside a project the sidebar lists the person's own work; inside, the pro
 });
 
 
-test("overview is current only on the list and project page; section shortcuts never are", () => {
-  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects"), true);
-  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects/abc"), true);
+test("each page marks one menu entry: Home, Projects or a project stage; section shortcuts never are", () => {
+  // One menu (owner pick 10 Dec 2026): Home and Projects are separate entries and never both current.
+  assert.equal(isDashboardNavRouteActive("projects", "/dashboard"), true);
+  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects"), false);
+  assert.equal(isDashboardNavRouteActive("projects-list", "/dashboard/projects"), true);
+  assert.equal(isDashboardNavRouteActive("projects-list", "/dashboard/projects/new"), true);
+  assert.equal(isDashboardNavRouteActive("projects-list", "/dashboard"), false);
+  // A project's own pages light up that project's stage, not Home or Projects.
+  assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects/abc"), false);
+  assert.equal(isDashboardNavRouteActive("projects-list", "/dashboard/projects/abc"), false);
   assert.equal(isDashboardNavRouteActive("projects", "/dashboard/projects/abc/design"), false);
   assert.equal(isDashboardNavRouteActive("drawings", "/dashboard/projects/abc/design/review"), true);
   assert.equal(isDashboardNavRouteActive("payments", "/dashboard/projects/abc/contracts/def/payments"), true);
   assert.equal(isPathWithinHref("/dashboard/projects/abc", "/dashboard/projects/abc#tender"), false);
 });
 
-test("overview and project pages use the shared header, banner and summary cards in EN and AR", async () => {
+test("overview and project pages use the shared header, banner and status blocks in EN and AR", async () => {
   const [overview, project, locales] = await Promise.all([
     source("app/(main)/dashboard/default/page.tsx"),
     source("app/(main)/dashboard/projects/[projectId]/page.tsx"),
@@ -120,7 +127,7 @@ test("overview and project pages use the shared header, banner and summary cards
   assert.match(overview, /<StatStrip/);
   assert.match(overview, /projectDesignTenderReadiness\(handle, project\.id\)/);
   assert.match(project, /<PageHeader/);
-  assert.match(project, /<StatStrip/);
+  assert.match(project, /<PartTiles /);
   for (const anchor of ["drawings", "tender", "contracts", "settings"]) {
     assert.match(project, new RegExp(`<Card id="${anchor}"`));
   }

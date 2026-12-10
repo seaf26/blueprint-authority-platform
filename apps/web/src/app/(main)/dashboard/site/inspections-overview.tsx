@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cn } from "cn";
 
 import { WhenCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
+import { Fold } from "@/components/app/fold";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
@@ -97,54 +98,6 @@ export function InspectionsOverview({
 
       <Card>
         <CardHeader>
-          <CardTitle>{copy.clockTitle}</CardTitle>
-          <CardDescription className="max-w-3xl leading-6">{copy.clockDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-3 sm:grid-cols-4">
-            {(["onTime", "pending", "overdue", "unconfigured"] as const).map((bucket) => (
-              <div key={bucket} className="rounded-md border p-3">
-                <dt className="text-muted-foreground text-xs">{copy.clockBuckets[bucket]}</dt>
-                <dd className="text-xl font-semibold tabular-nums">{format.format(figures.sla[bucket])}</dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.gradesTitle}</CardTitle>
-          <CardDescription className="max-w-3xl leading-6">{copy.gradesDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {GRADES.map((grade) => (
-              <li key={grade} className="space-y-2 rounded-md border p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      "inline-flex size-8 items-center justify-center rounded-md border text-sm font-semibold",
-                      (grade === "A" || grade === "B") && "border-foreground bg-foreground text-background",
-                    )}
-                  >
-                    {copy.letters[grade]}
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    {interpolate(copy.gradeCount, { count: format.format(figures.grades[grade]) })}
-                  </span>
-                </div>
-                <p className="text-sm font-medium">{copy.grades[grade].title}</p>
-                <p className="text-muted-foreground text-xs leading-5">{copy.grades[grade].meaning}</p>
-                <p className="text-xs font-medium leading-5">{copy.grades[grade].payment}</p>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle>{copy.registerTitle}</CardTitle>
           <CardDescription>
             {interpolate(copy.registerCount, { shown: format.format(shown.length), total: format.format(figures.total) })}
@@ -207,6 +160,56 @@ export function InspectionsOverview({
           )}
         </CardContent>
       </Card>
+      <Fold title={copy.explainTitle}>
+        <Card>
+          <CardHeader>
+            <CardTitle>{copy.clockTitle}</CardTitle>
+            <CardDescription className="max-w-3xl leading-6">{copy.clockDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-3 sm:grid-cols-4">
+              {(["onTime", "pending", "overdue", "unconfigured"] as const).map((bucket) => (
+                <div key={bucket} className="rounded-md border p-3">
+                  <dt className="text-muted-foreground text-xs">{copy.clockBuckets[bucket]}</dt>
+                  <dd className="text-xl font-semibold tabular-nums">{format.format(figures.sla[bucket])}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{copy.gradesTitle}</CardTitle>
+            <CardDescription className="max-w-3xl leading-6">{copy.gradesDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {GRADES.map((grade) => (
+                <li key={grade} className="space-y-2 rounded-md border p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex size-8 items-center justify-center rounded-md border text-sm font-semibold",
+                        (grade === "A" || grade === "B") && "border-foreground bg-foreground text-background",
+                      )}
+                    >
+                      {copy.letters[grade]}
+                    </span>
+                    <span className="text-muted-foreground text-xs">
+                      {interpolate(copy.gradeCount, { count: format.format(figures.grades[grade]) })}
+                    </span>
+                  </div>
+                  <p className="text-sm font-medium">{copy.grades[grade].title}</p>
+                  <p className="text-muted-foreground text-xs leading-5">{copy.grades[grade].meaning}</p>
+                  <p className="text-xs font-medium leading-5">{copy.grades[grade].payment}</p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+
+      </Fold>
     </>
   );
 }

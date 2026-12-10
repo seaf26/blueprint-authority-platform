@@ -12,7 +12,7 @@ export function FreezeChip({
   state,
 }: {
   locale: DashboardLocale;
-  label: string;
+  label?: string;
   fullLabel: string;
   state: DisciplineFreezeState;
 }) {
@@ -27,8 +27,12 @@ export function FreezeChip({
         state === "none" && "text-muted-foreground border-dashed",
       )}
     >
-      <span className="font-medium">{label}</span>
-      <span aria-hidden="true">·</span>
+      {label ? (
+        <>
+          <span className="font-medium">{label}</span>
+          <span aria-hidden="true">·</span>
+        </>
+      ) : null}
       <span>{stateLabel}</span>
     </span>
   );

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { useSearchParams } from "next/navigation";
 
+import { Fold } from "@/components/app/fold";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -181,7 +182,16 @@ async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
   return { status: "ready", items };
 }
 
-export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
+export function SiteCommandCenter({
+  locale,
+  timeZone,
+  children,
+}: {
+  locale: DashboardLocale;
+  timeZone: string;
+  /** Shown under the waiting work and before the notices (the Owner inspection record). */
+  children?: ReactNode;
+}) {
   const canOpenInspections = useCanOpenSiteInspections();
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
@@ -497,8 +507,10 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
     return date === value && Number.isNaN(new Date(value).getTime()) ? copy.noDeadline : date;
   };
   const formatDateTime = (value?: string | null) => value ? formatProjectDateTime(value, locale, timeZone) : copy.noDeadline;
-  const anchor = (id: string) => `/dashboard/site?${context}#${id}`;
-  const detail = (id: string, query: string) => `/dashboard/site?${context}&${query}#${id}`;
+  // The queues sit in folded groups; `section` tells the page which group to open for this link.
+  const section = (id: string) => (/^site-(daily-progress-report|meeting-minutes)/.test(id) ? "submit" : "review");
+  const anchor = (id: string) => `/dashboard/site?${context}&section=${section(id)}#${id}`;
+  const detail = (id: string, query: string) => `/dashboard/site?${context}&section=${section(id)}&${query}#${id}`;
   const summaryData = summary as Summary;
   const cards: { key: QueueName[]; title: string; count: number; href: string; render: () => ReactNode }[] = [
     {
@@ -644,18 +656,6 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
           </div>
         }
       />
-      {validContext ? (
-        <ProjectNotificationsPanel
-          projectId={projectId}
-          locale={locale}
-          timeZone={timeZone}
-          initialItems={[]}
-          status="ready"
-          copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
-          allowedCodes={["site-rfi-answer-issued", "site-meeting-action-completed"]}
-          allowMarkAll={false}
-        />
-      ) : null}
       {anyUnavailable ? (
         <p role="status" className="text-muted-foreground text-sm">
           {copy.partial}
@@ -663,9 +663,9 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
       ) : null}
       {anyInaccessible && anyAccessible ? <p className="text-muted-foreground text-xs">{copy.accessLimited}</p> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) => {
+        {/* A box this person can never open is left out; the note above says access is limited. */}
+        {cards.filter((card) => !sectionInaccessible(card.key)).map((card) => {
           const unavailable = sectionUnavailable(card.key);
-          const inaccessible = sectionInaccessible(card.key);
           const loading = card.key.some((key) => data[key].status === "loading");
           const ready = card.key.some((key) => data[key].status === "ready");
           const complete = card.key.every((key) => data[key].status === "ready");
@@ -691,11 +691,6 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
                     {copy.unavailable}
                   </p>
                 ) : null}
-                {inaccessible ? (
-                  <p role="status" className="text-muted-foreground text-sm">
-                    {copy.inaccessible}
-                  </p>
-                ) : null}
                 {ready && (unavailable || card.key.some((key) => data[key].status === "inaccessible")) ? (
                   <p className="text-muted-foreground text-xs">{copy.partial}</p>
                 ) : null}
@@ -703,16 +698,27 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
                   <p className="text-muted-foreground text-sm">{copy.noItems}</p>
                 ) : null}
                 {ready ? card.render() : null}
-                {!inaccessible ? (
-                  <Button asChild variant="link" className="h-auto self-start px-0">
-                    <Link href={card.href}>{copy.seeQueue}</Link>
-                  </Button>
-                ) : null}
+                <Button asChild variant="link" className="h-auto self-start px-0">
+                  <Link href={card.href}>{copy.seeQueue}</Link>
+                </Button>
               </CardContent>
             </Card>
           );
         })}
       </div>
+      {children}
+      {validContext ? (
+        <ProjectNotificationsPanel
+          projectId={projectId}
+          locale={locale}
+          timeZone={timeZone}
+          initialItems={[]}
+          status="ready"
+          copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
+          allowedCodes={["site-rfi-answer-issued", "site-meeting-action-completed"]}
+          allowMarkAll={false}
+        />
+      ) : null}
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-3">
@@ -787,7 +793,9 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
             >
               {copy.markAllNotificationsRead}
             </Button>
-            <span className="text-muted-foreground text-xs">{copy.notificationPreferences}</span>
+            <details className="w-full">
+              <summary className="text-muted-foreground cursor-pointer text-xs">{copy.notificationPreferences}</summary>
+              <div className="flex flex-wrap items-center gap-2 pt-2">
             {notificationPreferencesSaving ? (
               <span role="status" className="text-muted-foreground text-xs">{copy.notificationPreferencesSaving}</span>
             ) : null}
@@ -823,6 +831,8 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
                 </Button>
               );
             })}
+              </div>
+            </details>
           </div>
           {inbox.status === "loading" ? (
             <p role="status" className="text-muted-foreground text-sm">
@@ -900,7 +910,11 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
           {inbox.items.length > 20 ? <p className="text-muted-foreground text-xs">+{inbox.items.length - 20}</p> : null}
         </CardContent>
       </Card>
-      {validContext ? <SiteSystemOutageForm contractId={contractId} locale={locale} timeZone={timeZone} /> : null}
+      {validContext ? (
+        <Fold title={dashboardMessages[locale].siteOutageEvidence.title}>
+          <SiteSystemOutageForm contractId={contractId} locale={locale} timeZone={timeZone} />
+        </Fold>
+      ) : null}
       {!anyAccessible && sectionStatuses.every((status) => status !== "loading") ? (
         <p className="text-muted-foreground text-xs">{copy.accessLimited}</p>
       ) : null}

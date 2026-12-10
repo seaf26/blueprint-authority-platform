@@ -130,7 +130,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm" dir="auto">{item.rationale}</p>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" dir="ltr"><span>Package v{item.packageVersion}</span><span>Bid v{item.bidVersion}</span><span>Alternative v{item.businessVersion}</span></div>
+        <div className="text-xs text-muted-foreground">{copy.versions.replace("{package}", String(item.packageVersion)).replace("{bid}", String(item.bidVersion)).replace("{alternative}", String(item.businessVersion))}</div>
         <div className="space-y-2"><h3 className="text-sm font-medium">{copy.evidence}</h3>
           {item.evidence.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noEvidence}</p> : item.evidence.map((file, index) => <div key={file.fileVersionId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
             <bdi className="break-all text-xs" dir="ltr">{file.fileVersionId}</bdi>

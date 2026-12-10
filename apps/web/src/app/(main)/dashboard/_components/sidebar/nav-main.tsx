@@ -27,6 +27,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { isDashboardNavRouteActive, isPathWithinHref } from "@/navigation/sidebar/path-match.mjs";
@@ -43,6 +44,8 @@ import { type NavCounts, useNavCounts } from "./use-nav-counts";
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
+  /** The chosen project's stages: drawn after the first group (the person's own work), above the company pages. */
+  readonly project?: React.ReactNode;
 }
 interface NavItemProps {
   readonly item: NavMainItem;
@@ -89,7 +92,7 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 
 const NavCountsContext = React.createContext<NavCounts>({});
 
-export function NavMain({ items }: NavMainProps) {
+export function NavMain({ items, project }: NavMainProps) {
   const path = usePathname();
   const counts = useNavCounts(useWorkContext().contractId);
 
@@ -100,6 +103,8 @@ export function NavMain({ items }: NavMainProps) {
 
     // Disabled workflow entries point at the Overview until a project is open; they are never the current page.
     if (item.disabled) return false;
+    // A project page whose project is not in the menu (it is not in this person's list) still marks Projects.
+    if (item.id === "projects-list" && !project && isPathWithinHref(path, "/dashboard/projects")) return true;
     return path === item.url || isDashboardNavRouteActive(item.id, path);
   };
 
@@ -134,23 +139,26 @@ export function NavMain({ items }: NavMainProps) {
 
   return (
     <NavCountsContext.Provider value={counts}>
-      {items.map((group) => (
-        <NavGroupSection
-          key={group.id}
-          group={group}
-          closed={closedIds.includes(String(group.id))}
-          onToggle={() => toggleGroup(String(group.id))}
-          holdsActivePage={group.items.some((item) => isItemActive(item))}
-          renderItem={(item) => (
-            <NavItem
-              key={item.id}
-              item={item}
-              isItemActive={isItemActive}
-              isSubItemActive={isSubItemActive}
-              isSubmenuOpen={isSubmenuOpen}
-            />
-          )}
-        />
+      {items.map((group, index) => (
+        <React.Fragment key={group.id}>
+          {index > 0 ? <SidebarSeparator /> : null}
+          <NavGroupSection
+            group={group}
+            closed={closedIds.includes(String(group.id))}
+            onToggle={() => toggleGroup(String(group.id))}
+            holdsActivePage={group.items.some((item) => isItemActive(item))}
+            renderItem={(item) => (
+              <NavItem
+                key={item.id}
+                item={item}
+                isItemActive={isItemActive}
+                isSubItemActive={isSubItemActive}
+                isSubmenuOpen={isSubmenuOpen}
+              />
+            )}
+          />
+          {index === 0 ? project : null}
+        </React.Fragment>
       ))}
     </NavCountsContext.Provider>
   );

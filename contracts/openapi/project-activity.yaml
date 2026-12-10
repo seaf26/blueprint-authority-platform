@@ -265,6 +265,64 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/tenders:
+    get:
+      operationId: listProjectTenders
+      summary: List the project's tenders the caller's role already opens, for the owner company.
+      description: >-
+        Owner request 2026-12-10 (the project's Tender page). Only people of the project's owner company are answered; anyone
+        else gets the same 404 as for an unknown project. A tender is listed only when the caller may read its status, open its
+        opening session or publish its addenda, and counts are returned only to those who may read its status. No bid, price
+        or bidder identity is returned.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The visible tenders, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [projectId, canCreate, items]
+                    properties:
+                      projectId: { type: string, format: uuid }
+                      canCreate: { type: boolean }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [tenderId, packageNumber, state, links]
+                          properties:
+                            tenderId: { type: string, format: uuid }
+                            packageNumber: { type: string }
+                            state: { type: string, enum: [draft, published, closed] }
+                            issuedAt: { type: [string, 'null'], format: date-time }
+                            bidDeadline: { type: [string, 'null'], format: date-time }
+                            openingAt: { type: [string, 'null'], format: date-time }
+                            openedAt: { type: [string, 'null'], format: date-time }
+                            awardState: { type: [string, 'null'] }
+                            counts:
+                              type: [object, 'null']
+                              properties:
+                                registered: { type: integer }
+                                qualified: { type: integer }
+                                bidSubmitted: { type: integer }
+                            links:
+                              type: object
+                              required: [status, openingSession, addenda]
+                              properties:
+                                status: { type: boolean }
+                                openingSession: { type: boolean }
+                                addenda: { type: boolean }
+                  meta: { type: object }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:

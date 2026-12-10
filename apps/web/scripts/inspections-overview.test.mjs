@@ -74,7 +74,8 @@ test("the Site page shows the Owner overview from the project quality report and
   ]);
   assert.match(page, /projectSiteQualityDashboard\(handle, projectId, period\.from, period\.to\)/);
   assert.match(page, /if \(quality\.status === "ready"\) overview = /);
-  assert.ok(page.indexOf("<InspectionsOverview") < page.indexOf("<SiteCommandCenter"), "the overview comes first");
+  // Owner request 10 Dec 2026: the waiting inspections, RFIs and NCRs come first; the record sits under them.
+  assert.match(page, /<SiteCommandCenter[^>]*>[\s\S]*<InspectionsOverview[\s\S]*<\/SiteCommandCenter>/);
   for (const marker of ["<WorkspaceHeader", "<StatCards", "GRADES.map", "copy.registerTitle"]) {
     assert.ok(overview.includes(marker), `${marker} is rendered`);
   }

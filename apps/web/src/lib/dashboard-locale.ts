@@ -2,7 +2,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 const en = {
   invalidScopeTitle: "Select a contract",
-  invalidScopeDetail: "Open this page with a permitted contractId from a project contract.",
+  invalidScopeDetail: "Open this page from one of your project contracts.",
   loadingTitle: "Loading site inspections",
   loadingDetail: "Checking your current contract access.",
   accessDeniedTitle: "Site inspections unavailable under this access",
@@ -49,7 +49,7 @@ export const siteInspectionQueueMessages = {
   en,
   ar: {
     invalidScopeTitle: "اختر عقدًا",
-    invalidScopeDetail: "افتح هذه الصفحة باستخدام contractId مسموح به من عقد المشروع.",
+    invalidScopeDetail: "افتح هذه الصفحة من أحد عقود مشروعك.",
     loadingTitle: "جارٍ تحميل فحوصات الموقع",
     loadingDetail: "جارٍ التحقق من صلاحية الوصول الحالية إلى العقد.",
     accessDeniedTitle: "فحوصات الموقع غير متاحة ضمن هذه الصلاحية",

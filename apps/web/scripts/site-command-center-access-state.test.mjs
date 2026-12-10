@@ -7,17 +7,15 @@ const source = readFileSync(
   "utf8",
 );
 
-test("hides inaccessible queue links while retaining scoped links for ready and partial cards", () => {
-  const cardLoop = source.match(/\{cards\.map\(\(card\) => \{[\s\S]*?\n        \}\)\}/)?.[0] ?? "";
+// Owner request 10 Dec 2026: no boxes a person can never open; the page's note says access is limited.
+test("leaves out inaccessible queues while retaining scoped links for ready and partial cards", () => {
+  const cardLoop = source.match(/\{cards\.filter\([\s\S]*?\n        \}\)\}/)?.[0] ?? "";
 
-  assert.match(cardLoop, /const inaccessible = sectionInaccessible\(card\.key\);/);
-  assert.match(
-    cardLoop,
-    /\{inaccessible \? \([\s\S]*?<p role="status"[^>]*>\s*\{copy\.inaccessible\}\s*<\/p>[\s\S]*?\) : null\}/,
-  );
-  assert.match(cardLoop, /\{!inaccessible \? \([\s\S]*?<Link href=\{card\.href\}>\{copy\.seeQueue\}<\/Link>[\s\S]*?\) : null\}/);
+  assert.match(cardLoop, /cards\.filter\(\(card\) => !sectionInaccessible\(card\.key\)\)\.map/);
+  assert.match(cardLoop, /<Link href=\{card\.href\}>\{copy\.seeQueue\}<\/Link>/);
   assert.match(cardLoop, /ready && \(unavailable \|\| card\.key\.some\(\(key\) => data\[key\]\.status === "inaccessible"\)\)/);
   assert.match(cardLoop, /\{ready \? card\.render\(\) : null\}/);
+  assert.match(source, /anyInaccessible && anyAccessible \? <p[^>]*>\{copy\.accessLimited\}<\/p>/);
 });
 
 test("retains the command-center locale root and contract/project context", () => {
@@ -25,6 +23,6 @@ test("retains the command-center locale root and contract/project context", () =
     source,
     /const context = `contractId=\$\{encodeURIComponent\(contractId\)\}&projectId=\$\{encodeURIComponent\(projectId\)\}`;/,
   );
-  assert.match(source, /const anchor = \(id: string\) => `\/dashboard\/site\?\$\{context\}#\$\{id\}`;/);
+  assert.match(source, /const anchor = \(id: string\) => `\/dashboard\/site\?\$\{context\}&section=\$\{section\(id\)\}#\$\{id\}`;/);
   assert.match(source, /dir=\{locale === "ar" \? "rtl" : "ltr"\}\s+lang=\{locale\}/);
 });

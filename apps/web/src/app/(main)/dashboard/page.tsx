@@ -5,6 +5,8 @@ import type { Metadata } from "next";
 
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import { type ProjectPart, projectPartsFor } from "@/navigation/sidebar/project-parts";
+import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
 import {
   currentCustomer,
   permittedProjects,
@@ -14,17 +16,21 @@ import {
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
+import type { ProjectStageKey } from "./_components/project-parts";
 import { loadMyActions } from "./_home/load-actions";
 import { loadConsultantGroups } from "./_home/load-consultant";
 import { loadContractorGroups } from "./_home/load-contractor";
 import { loadOwnerGroups } from "./_home/load-owner";
+import { loadProjectStatus, type ProjectStatus } from "./_home/load-project-status";
 import { parseMyContracts } from "./_home/my-contracts.mjs";
-import { type ProjectStageKey, RoleHome } from "./_home/role-home";
+import { RoleHome } from "./_home/role-home";
 import { parseProjectProfile } from "./projects/[projectId]/project-profile.mjs";
-import { projectStage } from "./projects/portfolio-overview.mjs";
+import { knownProjectStage } from "./projects/portfolio-overview.mjs";
 import { homeKindFor } from "./role-home.mjs";
 
 const PROJECT_STAGE_CAP = 6;
+/** The owner sees every project's status on Home without choosing one (owner report 2026-12-10), up to this many. */
+const OWNER_STATUS_CAP = 24;
 const STAGE_RANK: readonly ProjectStageKey[] = [
   "design",
   "tenderReady",
@@ -86,12 +92,14 @@ export default async function Page() {
   // A contractor is never offered a project directly: its access comes through contracts. Take the projects from the
   // contracts it may read, and read the stage straight from the contract, because the project pages are closed to it.
   const contractorStage = new Map<string, ProjectStageKey>();
+  const contractorContracts = new Map<string, string[]>();
   if (kind === "contractor") {
     const mine = await onboardingSessionRequest(handle, "GET", "/api/v1/contracts");
     if (mine.status === "unauthenticated") redirect("/auth/v2/login");
     listComplete = mine.status === "ok";
     const rows = mine.status === "ok" ? parseMyContracts(mine.data) : [];
     for (const row of rows) {
+      contractorContracts.set(row.projectId, [...(contractorContracts.get(row.projectId) ?? []), row.contractId]);
       const stage: ProjectStageKey =
         row.state === "Draft" ? "contractDraft" : row.siteActivation === "Available" ? "siteActive" : "contractActive";
       const known = contractorStage.get(row.projectId);
@@ -108,9 +116,16 @@ export default async function Page() {
     }
   }
   // Stage of the first few projects, read with the viewer's own permissions. Unreadable stays unknown, never "Design".
+  const now = Date.now();
   const detail = await Promise.all(
-    list.slice(0, PROJECT_STAGE_CAP).map(async (project) => {
-      if (kind === "contractor") return { stage: contractorStage.get(project.id) ?? null, profile: null };
+    list.slice(0, kind === "owner" ? OWNER_STATUS_CAP : PROJECT_STAGE_CAP).map(async (project) => {
+      if (kind === "contractor")
+        return {
+          stage: contractorStage.get(project.id) ?? null,
+          profile: null,
+          status: null as ProjectStatus | null,
+          contracts: null as readonly { id: string; state: string }[] | null,
+        };
       const [readiness, contracts, profileResult] = await Promise.all([
         projectDesignTenderReadiness(handle, project.id),
         projectContracts(handle, project.id),
@@ -118,26 +133,46 @@ export default async function Page() {
         onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(project.id)}/profile`),
       ]);
       const profile = profileResult.status === "ok" ? parseProjectProfile(profileResult.data, project.id) : null;
-      // A person who cannot see contracts looks the same as a project with none, so past "design" the stage is unknown for them.
-      const contractsSeen = contracts.status === "ready" && contracts.contracts.length > 0;
-      const stageKnown =
-        (readiness.status === "ready" || contracts.status === "ready") &&
-        (kind === "owner" || contractsSeen || !(readiness.status === "ready" && readiness.ready));
-      const stage = !stageKnown
-        ? null
-        : projectStage(
-            readiness.status === "ready" ? readiness : null,
-            contracts.status === "ready" ? contracts.contracts : null,
-          );
-      return { stage, profile };
+      const stage = knownProjectStage(readiness, contracts, kind === "owner");
+      const status =
+        kind === "owner"
+          ? await loadProjectStatus(handle, project.id, contracts.status === "ready" ? contracts.contracts : null, now)
+          : null;
+      return { stage, profile, status, contracts: contracts.status === "ready" ? contracts.contracts : null };
     }),
   );
+  // Owner report 2026-12-10 ("the main features do not appear right away"): each project on Home lists its parts
+  // (Design, Tender, Contract, Site, Payments, Records) as one-click links, the same as the project's side menu.
+  const partsOf = (
+    project: (typeof list)[number],
+    contracts: readonly { id: string; state: string }[] | null | undefined,
+  ): ProjectPart[] => {
+    // An outside design company opens a project only through one discipline's Design view; nothing else is offered.
+    if (project.query) return [];
+    const input = { projectId: project.id, companyTypes: account.customer.companyTypes };
+    if (kind !== "contractor")
+      return projectPartsFor(locale, {
+        ...input,
+        contractId: soleContractOf(contracts),
+        contractCount: contracts?.length ?? null,
+      });
+    // A contractor reaches the project through a contract; with several, they pick one after opening the project.
+    const own = contractorContracts.get(project.id);
+    if (own?.length !== 1 || !own[0]) return [];
+    return projectPartsFor(locale, {
+      ...input,
+      contractId: own[0],
+      contractCount: null,
+      reach: { kind: "contract", contractId: own[0] },
+    });
+  };
   const projectRows = list.map((project, index) => ({
     ...project,
     stage: detail[index]?.stage ?? null,
     profile: detail[index]?.profile ?? null,
+    status: detail[index]?.status ?? null,
+    parts: partsOf(project, detail[index]?.contracts),
   }));
-  const now = Date.now();
   const [groups, actions] = await Promise.all([
     kind === "contractor"
       ? loadContractorGroups(handle, locale, now)

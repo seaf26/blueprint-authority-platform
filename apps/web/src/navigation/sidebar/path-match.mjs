@@ -11,24 +11,19 @@ export function isPathWithinHref(currentPathname, href) {
   // A link to a section of a page (#anchor) is a shortcut, never the current page: the address alone cannot tell which section is shown.
   if (href.includes("#")) return false;
 
-  return (
-    currentPath === hrefPath ||
-    (hrefPath !== "/" && currentPath.startsWith(`${hrefPath}/`))
-  );
+  return currentPath === hrefPath || (hrefPath !== "/" && currentPath.startsWith(`${hrefPath}/`));
 }
 
 export function isDashboardNavRouteActive(id, pathname) {
   const path = normalizePathname(pathname);
 
+  // One menu (owner pick 10 Dec 2026): Home and Projects are separate entries, and a project's own pages light up
+  // that project's stage, so each page marks exactly one entry.
   if (id === "projects") {
-    // Overview covers the project list, new project and a project's own page; its workflow pages light up their own entries.
-    return (
-      path === "/dashboard" ||
-      path === "/dashboard/default" ||
-      path === "/dashboard/projects" ||
-      isPathWithinHref(path, "/dashboard/projects/new") ||
-      /^\/dashboard\/projects\/[^/]+$/.test(path)
-    );
+    return path === "/dashboard" || path === "/dashboard/default";
+  }
+  if (id === "projects-list") {
+    return path === "/dashboard/projects" || isPathWithinHref(path, "/dashboard/projects/new");
   }
   if (id === "drawings") {
     return /^\/dashboard\/projects\/[^/]+\/design(?:\/|$)/.test(path);

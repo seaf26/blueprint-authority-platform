@@ -15,8 +15,6 @@ import { type NavWorkContext, navWorkContextFromPath } from "@/navigation/sideba
 
 const WorkContext = createContext<NavWorkContext>({});
 const ChooseWorkContext = createContext<(next: RememberedWorkContext) => void>(() => undefined);
-const LeaveProject = createContext<() => void>(() => undefined);
-const ShowingAllWork = createContext(false);
 const ClearProject = createContext<() => void>(() => undefined);
 
 /** Keeps the chosen project selected in the header picker and sidebar on every dashboard page and after a reload. */
@@ -32,11 +30,8 @@ export function WorkContextProvider({
   const pathname = usePathname();
   const fromAddress = navWorkContextFromPath(pathname, useSearchParams());
   const [remembered, setRemembered] = useState<RememberedWorkContext>(initial);
-  // Owner report 2026-12-10: "All my work" shows the company menu but keeps the chosen project in the header; only
-  // the picker un-chooses it. The all-work menu stays until the address names a project again.
-  // `left` turns true once the page where it was pressed is left; from then on a project page ends it.
-  const [allWork, setAllWork] = useState<{ from: string; left: boolean } | null>(null);
-  const showingAllWork = allWork !== null && (!allWork.left || !fromAddress.projectId);
+  // Owner report 2026-12-10: Home keeps the chosen project; only the picker un-chooses it. (The side menu is one
+  // menu on every page since the owner's "one menu" pick the same day, so there is no "All my work" switch.)
   // The picker's "Clear project choice": nothing is chosen from the click on, even while still on the project's page.
   const [clearingFrom, setClearingFrom] = useState<string | null>(null);
   const clearing = clearingFrom !== null && pathname === clearingFrom && Boolean(fromAddress.projectId);
@@ -47,10 +42,8 @@ export function WorkContextProvider({
   const saved = useRef<RememberedWorkContext>(initial);
 
   useEffect(() => {
-    if (allWork !== null && !allWork.left && pathname !== allWork.from) setAllWork({ ...allWork, left: true });
-    if (allWork?.left && !showingAllWork) setAllWork(null);
     if (clearingFrom !== null && !clearing) setClearingFrom(null);
-  }, [allWork, pathname, showingAllWork, clearingFrom, clearing]);
+  }, [clearingFrom, clearing]);
 
   useEffect(() => {
     if (projectId !== remembered.projectId || contractId !== remembered.contractId)
@@ -62,15 +55,11 @@ export function WorkContextProvider({
   }, [accountId, projectId, contractId, remembered.projectId, remembered.contractId]);
 
   return (
-    <LeaveProject.Provider value={() => setAllWork({ from: pathname, left: false })}>
-      <ChooseWorkContext.Provider value={setRemembered}>
-        <ClearProject.Provider value={() => setClearingFrom(pathname)}>
-          <ShowingAllWork.Provider value={showingAllWork}>
-            <WorkContext.Provider value={current}>{children}</WorkContext.Provider>
-          </ShowingAllWork.Provider>
-        </ClearProject.Provider>
-      </ChooseWorkContext.Provider>
-    </LeaveProject.Provider>
+    <ChooseWorkContext.Provider value={setRemembered}>
+      <ClearProject.Provider value={() => setClearingFrom(pathname)}>
+        <WorkContext.Provider value={current}>{children}</WorkContext.Provider>
+      </ClearProject.Provider>
+    </ChooseWorkContext.Provider>
   );
 }
 
@@ -83,19 +72,9 @@ export function useChooseWorkContext(): (next: RememberedWorkContext) => void {
   return useContext(ChooseWorkContext);
 }
 
-/** "All my work": the sidebar shows the company menu; the chosen project stays chosen in the header. */
-export function useLeaveProject(): () => void {
-  return useContext(LeaveProject);
-}
-
 /** Un-chooses the project on purpose (the picker's "Clear project choice"); the caller then goes to Home. */
 export function useClearProject(): () => void {
   return useContext(ClearProject);
-}
-
-/** True while the sidebar shows "All my work" although a project is chosen. */
-export function useShowingAllWork(): boolean {
-  return useContext(ShowingAllWork);
 }
 
 /**

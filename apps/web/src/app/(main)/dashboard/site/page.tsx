@@ -68,19 +68,21 @@ export default async function Page({
   const groups = dashboardMessages[locale].siteWorkspaceGroups;
   return (
     <PageFrame locale={locale}>
-      {overview && projectId && contractId ? (
-        <InspectionsOverview
-          locale={locale}
-          timeZone={timeZone}
-          projectId={projectId}
-          contractId={contractId}
-          report={overview.report}
-          period={overview.period}
-        />
-      ) : null}
       <SiteOutboxList locale={locale} timeZone={timeZone} />
       <SiteDrawingsOnPhone locale={locale} timeZone={timeZone} />
-      <SiteCommandCenter locale={locale} timeZone={timeZone} />
+      {/* Owner request 10 Dec 2026: waiting inspections, RFIs and NCRs come first, the record follows. */}
+      <SiteCommandCenter locale={locale} timeZone={timeZone}>
+        {overview && projectId && contractId ? (
+          <InspectionsOverview
+            locale={locale}
+            timeZone={timeZone}
+            projectId={projectId}
+            contractId={contractId}
+            report={overview.report}
+            period={overview.period}
+          />
+        ) : null}
+      </SiteCommandCenter>
       <details open={openSubmit} className="group border-b py-3">
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
           {groups.submit}

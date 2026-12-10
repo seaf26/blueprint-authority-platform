@@ -18,6 +18,15 @@ export function projectStage(
   contracts: readonly Pick<ProjectContract, "state" | "siteActivation">[] | null,
 ): ProjectStage;
 
+export function knownProjectStage(
+  readinessResult: ({ status: "ready" } & Pick<ProjectDesignTenderReadiness, "ready">) | { status: string } | null,
+  contractsResult:
+    | { status: "ready"; contracts: readonly Pick<ProjectContract, "state" | "siteActivation">[] }
+    | { status: string }
+    | null,
+  ownerView: boolean,
+): ProjectStage | null;
+
 export function portfolioTotals(
   rows: ReadonlyArray<{
     readiness: Pick<ProjectDesignTenderReadiness, "blockers" | "packages"> | null;

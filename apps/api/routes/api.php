@@ -291,6 +291,7 @@ use App\Modules\Tender\Http\Controllers\EvaluateTenderPrequalificationController
 use App\Modules\Tender\Http\Controllers\ExtendTenderDeadlineController;
 use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
+use App\Modules\Tender\Http\Controllers\ListProjectTendersController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderRegistrationsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderTechnicalReviewsController;
@@ -648,6 +649,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('tenders/{tenderId}/opening', ReadTenderOpeningWorkspaceController::class)
             ->whereUuid('tenderId')->middleware(PrivateOpeningResponseHeaders::class)
             ->name('tender.opening.workspace');
+        // Owner request 2026-12-10: the project's Tender page.
+        Route::get('projects/{projectId}/tenders', ListProjectTendersController::class)
+            ->whereUuid('projectId')->name('tender.project-tenders.index');
         Route::get('tenders/{tenderId}/status', ReadTenderStatusController::class)
             ->whereUuid('tenderId')
             ->name('tender.status.show');

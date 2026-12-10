@@ -30,11 +30,26 @@ export function openFreezeBlockers(readiness) {
 /** Furthest stage reached, from the project's contracts and design readiness. */
 export function projectStage(readiness, contracts) {
   const list = contracts ?? [];
-  if (list.some((contract) => contract.state === "Active" && contract.siteActivation === "Available")) return "siteActive";
+  if (list.some((contract) => contract.state === "Active" && contract.siteActivation === "Available"))
+    return "siteActive";
   if (list.some((contract) => contract.state === "Active")) return "contractActive";
   if (list.some((contract) => contract.state === "Draft")) return "contractDraft";
   if (readiness?.ready) return "tenderReady";
   return "design";
+}
+
+/**
+ * The stage to show for a project, or null when the viewer cannot see enough to say. A person who cannot see contracts
+ * looks the same as a project with none, so past "design" the stage is unknown to anyone outside the owner company.
+ */
+export function knownProjectStage(readinessResult, contractsResult, ownerView) {
+  const readiness = readinessResult?.status === "ready" ? readinessResult : null;
+  const contracts = contractsResult?.status === "ready" ? contractsResult.contracts : null;
+  const contractsSeen = Boolean(contracts && contracts.length > 0);
+  // An empty contract list on its own says nothing: a company member without contract access receives exactly that.
+  if (!readiness && !contractsSeen) return null;
+  if (!ownerView && !contractsSeen && readiness?.ready) return null;
+  return projectStage(readiness, contracts);
 }
 
 /** Totals for the summary cards; disciplines are only counted for projects whose design the viewer can see. */
@@ -46,7 +61,9 @@ export function portfolioTotals(rows) {
   for (const row of rows) {
     if (row.readiness) {
       disciplines += DESIGN_DISCIPLINES.length;
-      frozen += DESIGN_DISCIPLINES.filter((discipline) => disciplineFreezeState(row.readiness, discipline) === "frozen").length;
+      frozen += DESIGN_DISCIPLINES.filter(
+        (discipline) => disciplineFreezeState(row.readiness, discipline) === "frozen",
+      ).length;
     }
     for (const contract of row.contracts ?? []) {
       if (contract.state === "Active") activeContracts += 1;

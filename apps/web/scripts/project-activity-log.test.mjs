@@ -70,7 +70,7 @@ test("names actions in plain words, with a phase fallback for codes without thei
   assert.equal(activityActionKey("site.ir.evidence.download.completed"), "file-downloaded");
   assert.equal(activityActionKey("design.drawing-revision.viewer.opened"), "file-opened");
   assert.equal(activityActionKey("site.drawing.evidence.preview.completed"), "file-opened");
-  assert.equal(activityActionKey("contracts.programme.decision"), null);
+  assert.equal(activityActionKey("contracts.unlisted.action"), null);
 });
 
 test("links transmittal actions to the transmittal and contract actions to the contract", () => {

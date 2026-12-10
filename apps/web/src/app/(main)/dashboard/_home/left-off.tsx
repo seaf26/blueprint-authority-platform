@@ -55,10 +55,20 @@ export function DraftSentence({ accountId, locale }: { accountId: string; locale
 }
 
 /** "Where you left off": unfinished forms on this device, newest first, each with Carry on and Discard. */
-export function LeftOffPanel({ accountId, locale }: { accountId: string; locale: DashboardLocale }) {
+export function LeftOffPanel({
+  accountId,
+  locale,
+  hideWhenEmpty = false,
+}: {
+  accountId: string;
+  locale: DashboardLocale;
+  /** Home leaves the panel out until there is an unfinished form to carry on with. */
+  hideWhenEmpty?: boolean;
+}) {
   const drafts = useMyDrafts(accountId);
   const copy = formDraftsCopy[locale];
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
+  if (hideWhenEmpty && (drafts === null || drafts.length === 0)) return null;
   return (
     <section aria-labelledby="left-off-title" className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold" id="left-off-title">

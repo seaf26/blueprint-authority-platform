@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { ShortRef } from "@/components/short-ref";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, projectDesignCeoDecisionQueue, SESSION_COOKIE } from "@/server/auth/bff";
 
 export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
@@ -97,7 +98,7 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
                       </div>
                     </div>
                     <p className="mt-3 text-xs" dir="auto">
-                      {copy.signedBy}: <code dir="ltr">{item.technicalSignoff.signedByCustomerAccountId}</code> ·{" "}
+                      {copy.signedBy}: <ShortRef id={item.technicalSignoff.signedByCustomerAccountId} /> ·{" "}
                       {copy.signedAt}: {date(item.technicalSignoff.recordedAt)}
                     </p>
                     {age ? (
@@ -111,7 +112,7 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
                       </Badge>
                     ) : null}
                     <p className="text-muted-foreground mt-1 text-xs">
-                      v{item.businessVersion} · record v{item.concurrencyVersion}
+                      v{item.businessVersion} · {interpolate(copy.recordVersion, { version: item.concurrencyVersion })}
                     </p>
                     <Button asChild variant="outline" size="sm" className="mt-4">
                       <Link

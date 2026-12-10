@@ -1,10 +1,10 @@
 import {
   Building2,
   Calculator,
-  ClipboardList,
   CreditCard,
   FolderOpen,
-  LayoutDashboard,
+  Gavel,
+  House,
   ListOrdered,
   type LucideIcon,
   ShieldCheck,
@@ -100,9 +100,9 @@ export function navWorkContextFromPath(
   return {};
 }
 
-// Owner pick 9 Dec 2026 ("Place bar + project sidebar"): outside a project the sidebar lists only the person's own
-// work and company pages. Everything that belongs to one project lives in that project's stages (project-route.ts),
-// so nothing is ever shown locked.
+// Owner pick 10 Dec 2026 ("Yes, one menu"): the side menu is the same on every page. These entries are always there:
+// the person's own work on top and the company pages at the bottom. The chosen project's stages (project-route.ts)
+// sit between the two under the project's name. Nothing is ever shown locked.
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
@@ -112,7 +112,7 @@ export const sidebarItems: NavGroup[] = [
         id: "projects",
         title: "Home",
         url: "/dashboard",
-        icon: LayoutDashboard,
+        icon: House,
       },
       {
         id: "projects-list",
@@ -122,8 +122,10 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "tender",
-        title: "Tender",
-        icon: ClipboardList,
+        // The person's own tender lists across projects; named in the plural so it is not taken for a project's
+        // Tender stage, which sits in the same menu.
+        title: "Tenders",
+        icon: Gavel,
         subItems: [
           {
             id: "tenders",
@@ -274,7 +276,7 @@ export function sidebarItemsFor(
     projects: messages.home,
     "projects-list": messages.projectsList,
     drawings: messages.drawings,
-    tender: messages.tender,
+    tender: messages.tendersList,
     "this-project-tender": messages.thisProjectTender,
     contract: messages.contract,
     "site-command-center": messages.workflowInspections,

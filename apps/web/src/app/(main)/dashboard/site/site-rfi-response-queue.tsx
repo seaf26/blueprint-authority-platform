@@ -181,7 +181,8 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
             <h3 className="font-medium">{item.subject}</h3>
             <p dir="auto" className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
             <p className="text-muted-foreground mt-2 text-xs">
-              {item.discipline} · Design revision{" "}
+              {(dashboardMessages[locale].workspace.design.disciplines as Record<string, string>)[item.discipline] ?? item.discipline}{" "}
+              · {responseCopy.designRevision}{" "}
               <bdi dir="ltr">{numberFormatter.format(item.designRevisionRef.businessVersion)}</bdi>
             </p>
             {item.canAnswer ? (

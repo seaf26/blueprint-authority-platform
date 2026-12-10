@@ -20,7 +20,7 @@ import type { ProjectReach } from "@/navigation/sidebar/project-reach.mjs";
 import { type NavAccessGrant, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
-import { useShowingAllWork, useWorkContext } from "../work-context";
+import { useWorkContext } from "../work-context";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 import { ProjectRouteNav } from "./project-route-nav";
@@ -51,12 +51,13 @@ export function AppSidebar({
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
   // The open project, or the one chosen last when this page's address names none.
   const context = useWorkContext();
-  const showingAllWork = useShowingAllWork();
-  const chosen = context.projectId ? projects.find(({ id }) => id === context.projectId) : undefined;
-  // Owner pick 9 Dec 2026: inside a project the sidebar is that project's stages; outside, the person's own work.
-  // "All my work" shows the person's own work while the project stays chosen (owner report 2026-12-10).
-  const project = showingAllWork ? undefined : chosen;
-  const items = project ? [] : sidebarItemsFor(locale, companyTypes, accessGrants, context);
+  const project = context.projectId ? projects.find(({ id }) => id === context.projectId) : undefined;
+  // Owner pick 10 Dec 2026 ("Yes, one menu"): the same menu on every page. The person's own work on top (Home,
+  // Projects, their tender lists), then the chosen project's stages under its name, then the company pages.
+  // The first group needs no heading: Home and Projects are never folded away.
+  const items = sidebarItemsFor(locale, companyTypes, accessGrants, context).map((group, index) =>
+    index === 0 ? { ...group, label: undefined } : group,
+  );
 
   return (
     <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>
@@ -73,11 +74,12 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {project ? (
-          <ProjectRouteNav locale={locale} companyTypes={companyTypes} project={project} />
-        ) : (
-          <NavMain items={items} />
-        )}
+        <NavMain
+          items={items}
+          project={
+            project ? <ProjectRouteNav locale={locale} companyTypes={companyTypes} project={project} /> : undefined
+          }
+        />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={{ ...user, accountSettingsLabel: dashboardMessages[locale].nav.accountSettings }} />

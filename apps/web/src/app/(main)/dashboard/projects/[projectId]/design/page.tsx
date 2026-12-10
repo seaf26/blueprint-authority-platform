@@ -9,6 +9,7 @@ import { Lock, LockOpen } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { Fold } from "@/components/app/fold";
 import { PageFrame } from "@/components/app/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -144,7 +145,6 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <TenderGateBanner locale={locale} readiness={readinessRecord} />
       <DisciplineStrip locale={locale} readiness={readinessRecord} drawings={drawings} leads={teamRows} />
-      <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
 
       <Card id="register" className="scroll-mt-16">
         <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -171,34 +171,29 @@ export default async function Page({ params, searchParams }: PageProps) {
         </CardContent>
       </Card>
 
-      <DrawingRegistrationForm projectId={projectId} locale={locale} copy={copy.drawingRegistration} prefix={drawingPrefix.status === "ready" ? drawingPrefix.prefix : null} />
+      <Fold title={copy.drawingRegistration.title}>
+        <DrawingRegistrationForm projectId={projectId} locale={locale} copy={copy.drawingRegistration} prefix={drawingPrefix.status === "ready" ? drawingPrefix.prefix : null} />
+      </Fold>
 
       <div id="readiness" className="scroll-mt-16">
         <DisciplineReadiness projectId={projectId} result={readiness} locale={locale} copy={copy.disciplineReadiness} />
       </div>
 
-      <ProjectNotificationsPanel
-        projectId={projectId}
-        locale={locale}
-        timeZone={timeZone}
-        status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
-        initialItems={notifications.status === "ready" ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned") : []}
-        copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
-      />
 
-      {ceoDecisionQueue.status === "ready" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.ceoDecisionQueue.title}</CardTitle>
-            <CardDescription>{copy.ceoDecisionQueue.description}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/revision-decisions`}>{copy.ceoDecisionQueue.open}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
+      <Fold title={dashboardMessages[locale].designMetrics.title}>
+        <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
+      </Fold>
+
+      <Fold title={dashboardMessages[locale].workspace.design.drawingsOverview.noticesTitle}>
+        <ProjectNotificationsPanel
+          projectId={projectId}
+          locale={locale}
+          timeZone={timeZone}
+          status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
+          initialItems={notifications.status === "ready" ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned") : []}
+          copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
+        />
+      </Fold>
 
       <Suspense fallback={<DesignDependencyPanel projectId={projectId} locale={locale} timeZone={timeZone} result={null} />}>
         <DesignDependencySection handle={handle} locale={locale} timeZone={timeZone} projectId={projectId} />
@@ -208,39 +203,30 @@ export default async function Page({ params, searchParams }: PageProps) {
         <TransmittalRevisionSection handle={handle} locale={locale} projectId={projectId} result={result} />
       </Suspense>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.transmittalReview}</CardTitle>
-          <CardDescription>{copy.transmittalReviewDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>
+            {copy.openReviewWorkspace}
+          </Link>
+        </Button>
+        {canOpenComments ? (
           <Button asChild variant="outline">
-            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>
-              {copy.openReviewWorkspace}
-            </Link>
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>{copy.openCommentInbox}</Link>
           </Button>
-        </CardContent>
-      </Card>
+        ) : null}
+        {ceoDecisionQueue.status === "ready" ? (
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/revision-decisions`}>{copy.ceoDecisionQueue.open}</Link>
+          </Button>
+        ) : null}
+      </div>
 
-      {canOpenComments ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.reviewComments}</CardTitle>
-            <CardDescription>{copy.reviewCommentsDescription}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>
-                {copy.openCommentInbox}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />
       <ConceptApprovalWorkspace projectId={projectId} locale={locale} timeZone={timeZone} result={conceptHistory} copy={copy.conceptApproval} />
-      <DrawingPrefixSettings projectId={projectId} locale={locale} result={drawingPrefix} copy={copy.drawingPrefixSettings} />
+
+      <Fold title={dashboardMessages[locale].workspace.design.drawingsOverview.settingsTitle}>
+        <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />
+        <DrawingPrefixSettings projectId={projectId} locale={locale} result={drawingPrefix} copy={copy.drawingPrefixSettings} />
+      </Fold>
 
       {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
     </PageFrame>
@@ -631,7 +617,6 @@ function DisciplineStrip({
 }) {
   const design = dashboardMessages[locale].workspace.design;
   const copy = design.drawingsOverview;
-  const short = dashboardMessages[locale].workspace.projectList.disciplineShort;
   const format = numberFormat(locale);
   return (
     <section aria-label={copy.disciplinesLabel} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -650,7 +635,7 @@ function DisciplineStrip({
             <CardContent className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium">{name}</p>
-                {state ? <FreezeChip locale={locale} label={short[discipline]} fullLabel={name} state={state} /> : null}
+                {state ? <FreezeChip locale={locale} fullLabel={name} state={state} /> : null}
               </div>
               <ul className="text-muted-foreground space-y-1 text-xs">
                 <li>{interpolate(copy.drawingsCount, { count: format.format(drawingCount) })}</li>

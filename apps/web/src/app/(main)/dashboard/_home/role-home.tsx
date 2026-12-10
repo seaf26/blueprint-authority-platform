@@ -1,33 +1,36 @@
 import Link from "next/link";
 
-import { PageFrame, PageSection } from "@/components/app/page-frame";
+import { PageFrame } from "@/components/app/page-frame";
 import { STATUS_LABELS, StatusBadge } from "@/components/app/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import type { ProjectPart } from "@/navigation/sidebar/project-parts";
 
+import {
+  PartLinks,
+  PartTiles,
+  type ProjectStageKey,
+  STAGE_ORDER,
+  StageBar,
+  statusLines,
+} from "../_components/project-parts";
 import { activityActionKey, activityRecordHref } from "../projects/[projectId]/activity/activity-log.mjs";
 import type { HomeGroup, HomeKind } from "../role-home.mjs";
 import { capItems } from "../role-home.mjs";
 import { BRIEF_LINK, DraftSentence, LeftOffPanel } from "./left-off";
 import type { HomeAction, HomeActions } from "./load-actions";
+import type { ProjectStatus } from "./load-project-status";
 import { TIME_ZONE } from "./load-shared";
 import { actionsPerDay, briefFacts, stageCounts, statusMix, type WaitingRow, waitingRows } from "./morning-brief.mjs";
 
 const WAITING_CAP = 12;
 const ACTIONS_SHOWN = 4;
 const PROJECT_CAP = 6;
-
-export type ProjectStageKey = "design" | "tenderReady" | "contractDraft" | "contractActive" | "siteActive";
-const STAGE_ORDER: readonly ProjectStageKey[] = [
-  "design",
-  "tenderReady",
-  "contractDraft",
-  "contractActive",
-  "siteActive",
-];
+/** Owners see each project's status here without choosing a project (owner report 2026-12-10). */
+const OWNER_PROJECT_CAP = 24;
 
 type ProjectFacts = {
   readonly location: string | null;
@@ -35,6 +38,9 @@ type ProjectFacts = {
   readonly gfa: number | null;
   readonly budget: { readonly minor: number; readonly currency: string } | null;
 };
+
+/** With one or two projects each gets a full-width card with its parts as tiles; more than that and the cards go compact. */
+const ROOMY_PROJECTS = 2;
 
 type ProjectRow = {
   readonly id: string;
@@ -45,6 +51,9 @@ type ProjectRow = {
   readonly href?: string;
   readonly stage?: ProjectStageKey | null;
   readonly profile?: ProjectFacts | null;
+  readonly status?: ProjectStatus | null;
+  /** The project's parts this person can open, in lifecycle order. */
+  readonly parts?: readonly ProjectPart[];
 };
 
 type RoleHomeProps = {
@@ -88,7 +97,11 @@ export function RoleHome({
   }).format(new Date(now));
   const projectCount = projectsComplete ? numbers.format(projects.length) : `${numbers.format(projects.length)}+`;
   const { shown: shownRows, more: moreRows } = capItems(rows, WAITING_CAP);
-  const { shown: shownProjects, more: moreProjects } = capItems(projects, PROJECT_CAP);
+  const { shown: shownProjects, more: moreProjects } = capItems(
+    projects,
+    kind === "owner" ? OWNER_PROJECT_CAP : PROJECT_CAP,
+  );
+  const roomy = shownProjects.length <= ROOMY_PROJECTS;
 
   return (
     <PageFrame locale={locale}>
@@ -117,7 +130,10 @@ export function RoleHome({
         </div>
       </section>
 
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* Owner report 2026-12-10 ("the home page is still weak", "the main features do not appear right away"):
+          what waits on the person comes first when there is any, then their projects with every part one click away.
+          A list with nothing in it is left out instead of drawn as an empty box. */}
+      {rows.length > 0 ? (
         <section aria-labelledby="home-waiting" className="flex min-w-0 flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-lg font-semibold" id="home-waiting">
@@ -129,50 +145,21 @@ export function RoleHome({
                 : interpolate(copy.waiting.count, { count: numbers.format(rows.length) })}
             </span>
           </div>
-          {rows.length === 0 ? (
-            <EmptyState
-              action={
-                <Link
-                  className={buttonVariants({ variant: "outline", className: "min-h-11 px-4" })}
-                  href="/dashboard/projects"
-                  prefetch={false}
-                >
-                  {copy.needs.emptyAction}
-                </Link>
-              }
-              description={facts.someUnavailable ? copy.needs.unavailable : copy.needs.emptyDescription}
-              title={copy.needs.emptyTitle}
-            />
-          ) : (
-            <WaitingList locale={locale} rows={shownRows} />
-          )}
+          <WaitingList locale={locale} rows={shownRows} />
           {moreRows > 0 ? (
             <p className="text-muted-foreground text-sm">
               {interpolate(copy.waiting.more, { count: numbers.format(moreRows) })}
             </p>
           ) : null}
-          {facts.someUnavailable && rows.length > 0 ? (
-            <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p>
-          ) : null}
+          {facts.someUnavailable ? <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p> : null}
         </section>
+      ) : null}
 
-        <aside className="flex flex-col gap-8">
-          <LeftOffPanel accountId={accountId} locale={locale} />
-          <LastActions actions={actions} copy={copy} locale={locale} />
-          <Figures
-            actions={actions}
-            copy={copy}
-            locale={locale}
-            now={now}
-            numbers={numbers}
-            projects={projects}
-            rows={rows}
-          />
-        </aside>
-      </div>
-
-      <PageSection
-        action={
+      <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold" id="home-projects">
+            {copy.projects.title}
+          </h2>
           <Link
             className="text-sm font-medium underline-offset-4 hover:underline"
             href="/dashboard/projects"
@@ -180,42 +167,100 @@ export function RoleHome({
           >
             {copy.projects.all}
           </Link>
-        }
-        title={copy.projects.title}
-      >
+        </div>
         {shownProjects.length === 0 ? (
           <EmptyState title={copy.projects.empty} />
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className={roomy ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
             {shownProjects.map((project) => (
-              <li className="bg-card flex flex-col gap-4 rounded-lg border p-5" key={project.id}>
-                <div className="flex min-w-0 flex-col gap-2">
-                  <p className="truncate text-base leading-6 font-semibold" dir="auto">
-                    {project.label}
-                  </p>
-                </div>
-                {project.profile ? (
-                  <FactsRow copy={copy.projects} facts={project.profile} locale={locale} numbers={numbers} />
-                ) : null}
-                {project.stage ? <StageBar copy={copy.projects} numbers={numbers} stage={project.stage} /> : null}
-                <Link
-                  className={buttonVariants({ variant: "outline", className: "min-h-11 w-fit px-4" })}
-                  href={project.href ?? `/dashboard/projects/${encodeURIComponent(project.id)}${project.query ?? ""}`}
-                  prefetch={false}
-                >
-                  {copy.projects.open}
-                </Link>
-              </li>
+              <ProjectCard
+                copy={copy}
+                key={project.id}
+                locale={locale}
+                numbers={numbers}
+                project={project}
+                roomy={roomy}
+              />
             ))}
           </ul>
         )}
         {moreProjects > 0 ? (
-          <p className="text-muted-foreground mt-2 text-sm">
+          <p className="text-muted-foreground text-sm">
             {interpolate(copy.projects.more, { count: numbers.format(moreProjects) })}
           </p>
         ) : null}
-      </PageSection>
+      </section>
+
+      {/* Unfinished forms, the person's last actions and a few figures: each shows only when it has something. */}
+      <div className="grid items-start gap-x-10 gap-y-8 md:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))]">
+        <LeftOffPanel accountId={accountId} hideWhenEmpty locale={locale} />
+        {actions.status === "unavailable" || actions.items.length > 0 ? (
+          <LastActions actions={actions} copy={copy} locale={locale} />
+        ) : null}
+        <Figures
+          actions={actions}
+          copy={copy}
+          locale={locale}
+          now={now}
+          numbers={numbers}
+          projects={projects}
+          rows={rows}
+        />
+      </div>
     </PageFrame>
+  );
+}
+
+/** One project: its name, where it stands, and every part of it the person can open, one click away. */
+function ProjectCard({
+  project,
+  copy,
+  locale,
+  numbers,
+  roomy,
+}: {
+  readonly project: ProjectRow;
+  readonly copy: Copy;
+  readonly locale: DashboardLocale;
+  readonly numbers: Intl.NumberFormat;
+  readonly roomy: boolean;
+}) {
+  const href = project.href ?? `/dashboard/projects/${encodeURIComponent(project.id)}${project.query ?? ""}`;
+  const parts = project.parts ?? [];
+  return (
+    <li className="bg-card flex min-w-0 flex-col gap-5 rounded-lg border p-5 md:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <h3 className={`min-w-0 font-semibold ${roomy ? "text-2xl leading-8" : "text-lg leading-7"}`} dir="auto">
+          <Link className="underline-offset-4 hover:underline" href={href} prefetch={false}>
+            {project.label}
+          </Link>
+        </h3>
+        <Link
+          className={buttonVariants({ variant: roomy ? "default" : "outline", className: "min-h-11 px-4" })}
+          href={href}
+          prefetch={false}
+        >
+          {copy.projects.open}
+        </Link>
+      </div>
+      {project.profile ? (
+        <FactsRow copy={copy.projects} facts={project.profile} locale={locale} numbers={numbers} />
+      ) : null}
+      {project.stage ? <StageBar copy={copy.projects} numbers={numbers} stage={project.stage} /> : null}
+      {roomy && parts.length > 0 ? (
+        <PartTiles
+          copy={copy.projects}
+          lines={statusLines(project.status ?? null, copy.projects.status, numbers)}
+          parts={parts}
+          projectLabel={project.label}
+        />
+      ) : (
+        <>
+          {project.status ? <StatusGrid copy={copy.projects.status} numbers={numbers} status={project.status} /> : null}
+          {parts.length > 0 ? <PartLinks copy={copy.projects} parts={parts} projectLabel={project.label} /> : null}
+        </>
+      )}
+    </li>
   );
 }
 
@@ -409,6 +454,11 @@ function Figures({
   });
   const stages = stageCounts(projects, STAGE_ORDER);
   const stagePeak = Math.max(1, ...stages.stages.map((stage) => stage.count));
+  // A figure with nothing to show is left out; with one project its card already says the stage.
+  const showMix = total > 0;
+  const showWeek = actions.status === "ready" && weekTotal > 0;
+  const showStages = projects.length > 1;
+  if (!showMix && !showWeek && !showStages) return null;
 
   return (
     <section aria-labelledby="home-figures" className="flex flex-col gap-6">
@@ -416,33 +466,29 @@ function Figures({
         {copy.figures.title}
       </h2>
 
-      <figure className="border-foreground flex flex-col gap-3 border-t pt-3">
-        <figcaption className="text-muted-foreground text-[0.8125rem]">{copy.figures.mixTitle}</figcaption>
-        {total === 0 ? (
-          <p className="text-sm">{copy.figures.mixEmpty}</p>
-        ) : (
-          <>
-            <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-sm">
-              {mix.map((part) => (
-                <span className={MIX_TONE[part.status]} key={part.status} style={{ flexGrow: part.count }} />
-              ))}
-            </div>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              {mix.map((part) => (
-                <li className="flex items-center justify-between gap-2" key={part.status}>
-                  <span className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className={`size-2 rounded-[2px] ${MIX_TONE[part.status]}`} />
-                    {STATUS_LABELS[locale][part.status]}
-                  </span>
-                  <span className="font-medium tabular-nums">{numbers.format(part.count)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </figure>
+      {showMix ? (
+        <figure className="border-foreground flex flex-col gap-3 border-t pt-3">
+          <figcaption className="text-muted-foreground text-[0.8125rem]">{copy.figures.mixTitle}</figcaption>
+          <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-sm">
+            {mix.map((part) => (
+              <span className={MIX_TONE[part.status]} key={part.status} style={{ flexGrow: part.count }} />
+            ))}
+          </div>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+            {mix.map((part) => (
+              <li className="flex items-center justify-between gap-2" key={part.status}>
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={`size-2 rounded-[2px] ${MIX_TONE[part.status]}`} />
+                  {STATUS_LABELS[locale][part.status]}
+                </span>
+                <span className="font-medium tabular-nums">{numbers.format(part.count)}</span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      ) : null}
 
-      {actions.status === "ready" ? (
+      {showWeek ? (
         <figure className="border-foreground flex flex-col gap-3 border-t pt-3">
           <figcaption className="text-muted-foreground flex justify-between gap-2 text-[0.8125rem]">
             <span>{copy.figures.weekTitle}</span>
@@ -474,7 +520,7 @@ function Figures({
         </figure>
       ) : null}
 
-      {projects.length > 0 ? (
+      {showStages ? (
         <figure className="border-foreground flex flex-col gap-2 border-t pt-3">
           <figcaption className="text-muted-foreground text-[0.8125rem]">{copy.figures.stagesTitle}</figcaption>
           <ul className="flex flex-col gap-1.5 text-sm">
@@ -499,34 +545,6 @@ function Figures({
         </figure>
       ) : null}
     </section>
-  );
-}
-
-/** Where a project is: five steps from design to site works, the reached ones filled. Wording comes from the stage names, not colour alone. */
-function StageBar({
-  stage,
-  copy,
-  numbers,
-}: {
-  readonly stage: ProjectStageKey;
-  readonly copy: (typeof roleHomeCopy)["en"]["projects"];
-  readonly numbers: Intl.NumberFormat;
-}) {
-  const step = STAGE_ORDER.indexOf(stage) + 1;
-  return (
-    <div className="flex flex-col gap-2">
-      <div aria-hidden="true" className="flex gap-1">
-        {STAGE_ORDER.map((key, index) => (
-          <span className={`h-1 flex-1 rounded-full ${index < step ? "bg-primary" : "bg-border"}`} key={key} />
-        ))}
-      </div>
-      <p className="text-muted-foreground flex justify-between gap-2 text-[0.8125rem]">
-        <span>
-          {copy.stage}: <span className="text-foreground font-medium">{copy.stages[stage]}</span>
-        </span>
-        <span className="tabular-nums">{interpolate(copy.stageOf, { step: numbers.format(step) })}</span>
-      </p>
-    </div>
   );
 }
 
@@ -588,5 +606,104 @@ function FactsRow({
         </dl>
       ) : null}
     </div>
+  );
+}
+
+type StatusCopy = Copy["projects"]["status"];
+
+/** Where one project stands, in a few figures; a figure the viewer cannot read says so instead of showing zero. */
+function StatusGrid({
+  status,
+  copy,
+  numbers,
+}: {
+  readonly status: ProjectStatus;
+  readonly copy: StatusCopy;
+  readonly numbers: Intl.NumberFormat;
+}) {
+  const n = (value: number) => numbers.format(value);
+  // With no active contract there is nothing to count yet; with one the viewer cannot read, say so.
+  const contractFigure = (present: boolean) => {
+    if (status.activeContracts === 0) return copy.noContract;
+    return present ? null : copy.notVisible;
+  };
+  const cells: { id: string; label: string; value: string; note?: string | null; alert?: boolean }[] = [
+    {
+      id: "design",
+      label: copy.design,
+      value:
+        status.design && status.design.approvedPercent !== null
+          ? `${n(status.design.approvedPercent)}%`
+          : copy.notVisible,
+      note: status.design
+        ? [
+            status.design.awaitingCeo > 0
+              ? interpolate(copy.awaitingCeo, { count: n(status.design.awaitingCeo) })
+              : null,
+            status.design.openComments > 0
+              ? interpolate(copy.openComments, { count: n(status.design.openComments) })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null
+        : null,
+      alert: Boolean(status.design && status.design.awaitingCeo > 0),
+    },
+    {
+      id: "payments",
+      label: copy.payments,
+      value:
+        contractFigure(status.payments !== null) ??
+        (status.payments?.certificates ? n(status.payments.certificates) : copy.none),
+      note:
+        status.payments && status.payments.certificates > 0
+          ? interpolate(copy.paidOf, { paid: n(status.payments.paid), total: n(status.payments.certificates) })
+          : null,
+    },
+    {
+      id: "ncrs",
+      label: copy.ncrs,
+      value: contractFigure(status.site !== null) ?? (status.site?.openNcrs ? n(status.site.openNcrs) : copy.none),
+      note: status.site && status.site.lateNcrs > 0 ? interpolate(copy.late, { count: n(status.site.lateNcrs) }) : null,
+      alert: Boolean(status.site && status.site.lateNcrs > 0),
+    },
+    {
+      id: "rfis",
+      label: copy.rfis,
+      value:
+        contractFigure(status.site?.openRfis != null) ?? (status.site?.openRfis ? n(status.site.openRfis) : copy.none),
+    },
+    {
+      id: "risks",
+      label: copy.risks,
+      value:
+        contractFigure(status.site?.openRisks != null) ??
+        (status.site?.openRisks ? n(status.site.openRisks) : copy.none),
+      note: status.site?.highRisks ? interpolate(copy.high, { count: n(status.site.highRisks) }) : null,
+      alert: Boolean(status.site?.highRisks),
+    },
+    {
+      id: "pass",
+      label: copy.pass,
+      value: status.firstTimePass !== null ? `${n(status.firstTimePass)}%` : "—",
+      note: status.firstTimePass !== null ? copy.passNote : null,
+    },
+  ];
+  return (
+    <section aria-label={copy.title} className="border-t pt-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+        {cells.map((cell) => (
+          <div className="flex min-w-0 flex-col gap-0.5" key={cell.id}>
+            <dt className="text-muted-foreground text-xs">{cell.label}</dt>
+            <dd className="text-sm font-semibold tabular-nums">{cell.value}</dd>
+            {cell.note ? (
+              <dd className={cell.alert ? "text-destructive text-xs font-medium" : "text-muted-foreground text-xs"}>
+                {cell.note}
+              </dd>
+            ) : null}
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

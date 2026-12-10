@@ -249,7 +249,8 @@ export function SiteContractorDrawingReviewQueue({ locale, timeZone }: { locale:
               {item.drawingNumber} · {item.title}
             </h3>
             <p className="text-muted-foreground mt-2 text-sm">
-              {item.discipline} · Design revision {item.designRevisionRef.businessVersion}
+              {(dashboardMessages[locale].workspace.design.disciplines as Record<string, string>)[item.discipline] ?? item.discipline}{" "}
+              · {copy.designRevision} <bdi dir="ltr">{item.designRevisionRef.businessVersion}</bdi>
             </p>
             <label
               htmlFor={`contractor-drawing-decision-${item.ref.recordId}`}

@@ -1010,6 +1010,8 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1documents'
   /api/v1/tenders/{tenderId}/documents/{fileVersionId}/download:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1documents~1{fileVersionId}~1download'
+  /api/v1/projects/{projectId}/tenders:
+    $ref: './project-activity.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tenders'
   /api/v1/tenders/{tenderId}/status:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1status'
   /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives:

@@ -763,6 +763,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/tenders",
+      "name": "tender.project-tenders.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/site/daily-reports/{dailyReportId}",
       "name": "site.daily-reports.show"
     },

@@ -35,8 +35,10 @@ test("sidebar and command search share company-type and current role-permission 
   assert.match(items, /"tender-reviews"[\s\S]*?roleId: "owner-technical-evaluator", permissionId: "tender\.prequalification\.evaluate"/);
   assert.match(items, /"tender-technical-reviews"[\s\S]*?roleId: "design-project-director", permissionId: "tender\.evaluation\.score"/);
   assert.match(items, /"tender-openings"[\s\S]*?roleId: "owner-tender-committee-chair", permissionId: "tender\.opening\.attend"/);
-  // Owner pick 9 Dec 2026: outside a project the sidebar lists the person's own work; inside, the project route.
-  assert.match(sidebar, /project \? \[\] : sidebarItemsFor\(locale, companyTypes, accessGrants, context\)/);
+  // Owner pick 10 Dec 2026 ("one menu"): the person's own work and company pages are always listed; the chosen
+  // project's route sits between them.
+  assert.match(sidebar, /const items = sidebarItemsFor\(locale, companyTypes, accessGrants, context\)\.map\(/);
+  assert.match(sidebar, /<NavMain\s+items=\{items\}\s+project=\{/);
   assert.match(sidebar, /const context = useWorkContext\(\);/);
   assert.match(search, /sidebarItemsFor\(locale, companyTypes, accessGrants\)/);
   assert.match(layout, /companyTypes=\{account\.customer\.companyTypes\}/);

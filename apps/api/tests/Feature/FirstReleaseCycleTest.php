@@ -83,6 +83,20 @@ final class FirstReleaseCycleTest extends TestCase
         $this->actAs('director');
         $this->postJson("/api/v1/tenders/{$this->tender}/letter-of-award/commands:respond", ['decision' => 'accept'])->assertOk()->assertJsonPath('data.state', 'accepted');
 
+        // The project's tender list: each owner person sees what their role opens; bid counts only with status access.
+        $this->actAs('chair');
+        $this->getJson("/api/v1/projects/{$this->project}/tenders")->assertOk()
+            ->assertJsonPath('data.items.0.tenderId', $this->tender)->assertJsonPath('data.items.0.awardState', 'accepted')
+            ->assertJsonPath('data.items.0.links.openingSession', true);
+        $this->actAs('ceo');
+        $this->getJson("/api/v1/projects/{$this->project}/tenders")->assertOk()
+            ->assertJsonPath('data.items.0.tenderId', $this->tender)->assertJsonPath('data.items.0.links.status', false)
+            ->assertJsonPath('data.items.0.counts', null)->assertJsonPath('data.canCreate', false);
+        $this->actAs('pm');
+        $this->getJson("/api/v1/projects/{$this->project}/tenders")->assertOk()->assertJsonPath('data.items', []);
+        $this->actAs('director');
+        $this->getJson("/api/v1/projects/{$this->project}/tenders")->assertNotFound();
+
         // --- Contract: draft from the letter, BOQ with rates, SLA, signing -------------------------------------------
         $this->actAs('procurement');
         $contract = $this->post("/api/v1/tenders/{$this->tender}/contract-draft", [

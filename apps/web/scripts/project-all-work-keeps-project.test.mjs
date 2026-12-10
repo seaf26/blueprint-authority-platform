@@ -2,27 +2,56 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-// Owner report 2026-12-10: "All my work" (and Home) must keep the chosen project in the header picker; a project is
-// un-chosen only on purpose from the picker, and someone with one project always has it.
+// Owner report 2026-12-10: Home must keep the chosen project in the header picker; a project is un-chosen only on
+// purpose from the picker, and someone with one project always has it. The same day the owner picked "one menu":
+// the side menu is the same on every page, so the "All my work" switch between two menus is gone.
 const root = new URL("../src/", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
-test("All my work shows the company menu but keeps the chosen project", async () => {
-  const [context, sidebar, routeNav] = await Promise.all([
+test("one menu on every page: own work on top, the chosen project's stages under its name, company at the bottom", async () => {
+  const [context, sidebar, routeNav, navMain, items] = await Promise.all([
     source("app/(main)/dashboard/_components/work-context.tsx"),
     source("app/(main)/dashboard/_components/sidebar/app-sidebar.tsx"),
     source("app/(main)/dashboard/_components/sidebar/project-route-nav.tsx"),
+    source("app/(main)/dashboard/_components/sidebar/nav-main.tsx"),
+    source("navigation/sidebar/sidebar-items.ts"),
   ]);
-  // The leave action only records where "All my work" was pressed; it never clears the remembered project.
-  assert.match(context, /<LeaveProject\.Provider value=\{\(\) => setAllWork\(\{ from: pathname, left: false \}\)\}>/);
-  assert.doesNotMatch(context, /setLeaving|current = fromAddress\.projectId \? remembered : \{\}/);
-  // It ends at the next project page once the page where it was pressed is left, even the same project page.
-  assert.match(context, /const showingAllWork = allWork !== null && \(!allWork\.left \|\| !fromAddress\.projectId\);/);
-  assert.match(context, /if \(allWork !== null && !allWork\.left && pathname !== allWork\.from\) setAllWork\(\{ \.\.\.allWork, left: true \}\);/);
-  // The sidebar switches menus; the place bar still reads the chosen project from the unchanged work context.
-  assert.match(sidebar, /const project = showingAllWork \? undefined : chosen;/);
-  assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes, accessGrants, context\)/);
-  assert.match(routeNav, /leaveProject\(\);[\s\S]*router\.push\("\/dashboard"\);/);
+  // The menu no longer switches: the chosen project's block is shown whenever a project is chosen, on any page.
+  assert.match(sidebar, /const project = context\.projectId \? projects\.find\(\(\{ id \}\) => id === context\.projectId\) : undefined;/);
+  assert.match(sidebar, /const items = sidebarItemsFor\(locale, companyTypes, accessGrants, context\)\.map\(/);
+  assert.match(sidebar, /project \? <ProjectRouteNav locale=\{locale\} companyTypes=\{companyTypes\} project=\{project\} \/> : undefined/);
+  // The project block is drawn after the first group (Home, Projects) and before the company pages.
+  assert.match(navMain, /\{index === 0 \? project : null\}/);
+  assert.match(navMain, /\{index > 0 \? <SidebarSeparator \/> : null\}/);
+  // No second menu to switch to, so nothing leaves the project or hides its stages.
+  assert.doesNotMatch(routeNav, /allMyWork|leaveProject|useLeaveProject/);
+  assert.doesNotMatch(context, /LeaveProject|ShowingAllWork|allWork/);
+  assert.doesNotMatch(sidebar, /showingAllWork/);
+  // The project block names itself and its project.
+  assert.match(routeNav, /\{copy\.projectContext\}/);
+  assert.match(routeNav, /<bdi dir="auto">\{project\.label\}<\/bdi>/);
+  // The person's own tender lists are named in the plural so they are not taken for the project's Tender stage.
+  assert.match(items, /tender: messages\.tendersList,/);
+});
+
+test("the menu's own entries and the project stages never share an icon, and Home tiles use the stage icons", async () => {
+  const [items, icons, routeNav, tiles, locale] = await Promise.all([
+    source("navigation/sidebar/sidebar-items.ts"),
+    source("navigation/sidebar/project-stage-icons.ts"),
+    source("app/(main)/dashboard/_components/sidebar/project-route-nav.tsx"),
+    source("app/(main)/dashboard/_components/project-parts.tsx"),
+    source("lib/i18n/dashboard-locale.ts"),
+  ]);
+  const used = (text) => [...text.matchAll(/(?:icon|\w+): ([A-Z]\w+),/g)].map((match) => match[1]);
+  const stageIcons = new Set(used(icons.slice(icons.indexOf("PROJECT_STAGE_ICONS"))));
+  assert.equal(stageIcons.size, 7, "one icon per stage");
+  for (const icon of used(items.slice(items.indexOf("export const sidebarItems")))) {
+    assert.ok(!stageIcons.has(icon), `${icon} is used by a menu entry and a project stage`);
+  }
+  assert.match(routeNav, /PROJECT_STAGE_ICONS\[stage\.id\]/);
+  assert.equal((tiles.match(/PROJECT_STAGE_ICONS\[part\.id\]/g) ?? []).length, 2);
+  assert.match(locale, /tendersList: "Tenders",/);
+  assert.match(locale, /tendersList: "المناقصات",/);
 });
 
 test("the picker has a visible Clear project choice in EN and AR, hidden for a sole project", async () => {

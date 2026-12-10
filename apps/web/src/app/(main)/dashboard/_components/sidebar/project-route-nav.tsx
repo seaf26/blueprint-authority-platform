@@ -3,23 +3,12 @@
 import { useEffect } from "react";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-
-import {
-  ArrowLeft,
-  ClipboardList,
-  FolderOpen,
-  Handshake,
-  HardHat,
-  History,
-  LayoutDashboard,
-  type LucideIcon,
-  Wallet,
-} from "lucide-react";
+import { usePathname } from "next/navigation";
 
 import {
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -27,37 +16,25 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type { ProjectReach } from "@/navigation/sidebar/project-reach.mjs";
-import {
-  activeRouteOf,
-  isRoutePageActive,
-  type ProjectStageId,
-  projectRouteFor,
-} from "@/navigation/sidebar/project-route";
+import { activeRouteOf, isRoutePageActive, projectRouteFor } from "@/navigation/sidebar/project-route";
+import { PROJECT_STAGE_ICONS } from "@/navigation/sidebar/project-stage-icons";
 import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
 
 import { ContractMenu } from "../header/place-bar";
 import { useProjectContracts } from "../use-project-contracts";
-import { useChooseWorkContext, useLeaveProject, useWorkContext } from "../work-context";
+import { useChooseWorkContext, useWorkContext } from "../work-context";
 import { useNavCounts } from "./use-nav-counts";
 import { useTeamChatAccess } from "./use-team-chat-access";
 
-const STAGE_ICONS: Record<ProjectStageId, LucideIcon> = {
-  overview: LayoutDashboard,
-  design: FolderOpen,
-  tender: ClipboardList,
-  contract: Handshake,
-  site: HardHat,
-  payments: Wallet,
-  records: History,
-};
-
 /**
- * Owner pick 9 Dec 2026: inside a project the sidebar is the project's route. Stages sit on one line in lifecycle
- * order; the stage you are in is marked on the line and its pages open under it.
+ * The chosen project's block in the side menu (owner pick 10 Dec 2026, "one menu"): the project's name, then its
+ * stages on one line in lifecycle order; the stage you are in is marked on the line and its pages open under it.
+ * It sits between the person's own work (Home, Projects) and the company pages, on every page.
  */
 export function ProjectRouteNav({
   locale,
@@ -70,10 +47,8 @@ export function ProjectRouteNav({
 }) {
   const copy = dashboardMessages[locale].nav;
   const pathname = usePathname();
-  const router = useRouter();
   const context = useWorkContext();
   const choose = useChooseWorkContext();
-  const leaveProject = useLeaveProject();
   const contracts = useProjectContracts(project.id);
   const canReadTeamChat = useTeamChatAccess(context.contractId);
   const counts = useNavCounts(context.contractId);
@@ -96,24 +71,14 @@ export function ProjectRouteNav({
   }).filter((stage) => !(stage.needsContract && contracts !== null && contracts.length === 0));
   const active = activeRouteOf(stages, pathname);
 
-  const leave = () => {
-    leaveProject();
-    setOpenMobile(false);
-    router.push("/dashboard");
-  };
-
   return (
     <>
-      <SidebarGroup className="pb-0">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={leave} tooltip={copy.allMyWork} className="text-muted-foreground">
-              <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-              <span>{copy.allMyWork}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        <div className="px-2 pt-3 pb-1 group-data-[collapsible=icon]:hidden">
+      <SidebarSeparator />
+      <SidebarGroup>
+        <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+          {copy.projectContext}
+        </SidebarGroupLabel>
+        <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
           <p className="text-sidebar-foreground text-[0.9375rem] leading-5 font-semibold">
             <bdi dir="auto">{project.label}</bdi>
           </p>
@@ -130,14 +95,12 @@ export function ProjectRouteNav({
             </div>
           ) : null}
         </div>
-      </SidebarGroup>
-      <SidebarGroup>
         <SidebarGroupContent>
           <nav aria-label={copy.projectRoute}>
             <SidebarMenu className="gap-0">
               {stages.map((stage, index) => {
                 const current = active.stage?.id === stage.id;
-                const Icon = STAGE_ICONS[stage.id];
+                const Icon = PROJECT_STAGE_ICONS[stage.id];
                 const last = index === stages.length - 1;
                 const stageIsPage = current && !active.page && stage.pages.length === 0;
                 return (
