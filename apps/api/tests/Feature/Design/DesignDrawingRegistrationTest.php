@@ -898,6 +898,56 @@ final class DesignDrawingRegistrationTest extends TestCase
             ->assertJsonPath('error.code', 'DRAWING_NOT_FOUND');
     }
 
+    public function test_batch_revision_read_returns_each_drawing_exactly_like_the_single_read_and_hides_foreign_drawings(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+
+        $drawingId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload())
+            ->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000071',
+            'revision_code' => 'A',
+        ])->assertCreated();
+        $missingId = '93000000-0000-0000-0000-000000000071';
+        $batchUrl = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawing-revisions?drawing_ids=';
+
+        $single = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions')
+            ->assertOk()->json('data');
+        $this->getJson($batchUrl.$drawingId.','.$missingId)
+            ->assertOk()
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.drawings.0.drawing_id', $drawingId)
+            ->assertJsonPath('data.drawings.0.available', true)
+            ->assertJsonPath('data.drawings.0.revisions', $single)
+            ->assertJsonPath('data.drawings.1.drawing_id', $missingId)
+            ->assertJsonPath('data.drawings.1.available', false)
+            ->assertJsonPath('data.drawings.1.revisions', null);
+
+        $this->getJson($batchUrl)->assertStatus(422)->assertJsonPath('error.code', 'INVALID_DRAWING_IDS');
+        $this->getJson($batchUrl.'not-a-uuid')->assertStatus(422);
+        $this->getJson($batchUrl.$drawingId.','.$drawingId)->assertStatus(422);
+    }
+
+    public function test_batch_revision_read_sees_a_permission_removed_after_an_earlier_read(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+
+        $drawingId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload())
+            ->assertCreated()->json('data.id');
+        $batchUrl = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawing-revisions?drawing_ids='.$drawingId;
+        $this->getJson($batchUrl)->assertOk()->assertJsonPath('data.drawings.0.available', true);
+
+        // The per-request lookup memory must never carry an earlier answer past a change to the account or grant.
+        DB::table('customer_accounts')->where('id', self::CUSTOMER_ACCOUNT_ID)->update(['status' => 'suspended']);
+        $this->getJson($batchUrl)->assertOk()->assertJsonPath('data.drawings.0.available', false);
+    }
+
     public function test_revision_reservation_replays_identically_and_rejects_duplicate_codes(): void
     {
         $user = $this->createDesignGrant();

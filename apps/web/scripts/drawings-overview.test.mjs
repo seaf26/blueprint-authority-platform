@@ -107,7 +107,10 @@ test("Drawings page follows the Stitch W-02 order and keeps every existing panel
     last = at;
   }
   assert.equal((page.match(/<DisciplineReadiness /g) ?? []).length, 1, "readiness panel appears once");
-  assert.match(page, /const drawingRevisions = cache\(projectDesignDrawingRevisions\)/);
+  // One combined, request-cached revisions read for all drawings (not one API call per drawing).
+  assert.match(page, /const drawingRevisionsByKey = cache\(/);
+  assert.match(page, /projectDesignDrawingRevisionsMany\(handle, projectId,/);
+  assert.doesNotMatch(page, /drawingRevisions\(handle, projectId, drawing\.id\)/);
   assert.match(page, /projectDesignComments\(handle, projectId, null, 100\)/);
   assert.match(page, /<a href="#readiness">\{copy\.jumpToBlocker\}<\/a>/);
   assert.doesNotMatch(page, /Batch Export|Upload New Revision/);

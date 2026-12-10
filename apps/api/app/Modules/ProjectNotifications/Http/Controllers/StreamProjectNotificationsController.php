@@ -4,6 +4,7 @@ namespace App\Modules\ProjectNotifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\RequestLookupMemo;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ final class StreamProjectNotificationsController extends Controller
         return response()->stream(function () use ($user, $projectId, $notifications): void {
             $last = null;
             for ($tick = 0; $tick < 25; $tick++) {
+                // This request stays open; forget remembered lookups so access removed meanwhile is seen.
+                app(RequestLookupMemo::class)->forgetAll();
                 $result = $notifications->list($user, $projectId);
                 if ($result['status'] !== 'ready') {
                     echo "event: access-revoked\ndata: {}\n\n";

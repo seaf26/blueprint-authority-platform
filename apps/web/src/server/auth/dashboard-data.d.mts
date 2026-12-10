@@ -3062,6 +3062,28 @@ export function loadProjectDesignDrawingRevisions(
   drawingId: string,
 ): Promise<ProjectDesignDrawingRevisionsResult>;
 
+export function loadProjectDesignDrawingRevisionsBatch(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
+    requestRevisionsBatch: (accessToken: string, projectId: string, drawingIds: string[]) => Promise<Response>;
+    now?: () => number;
+  },
+  projectId: string,
+  drawingIds: string[],
+): Promise<
+  | { status: "ready"; byDrawing: Map<string, ProjectDesignDrawingRevisionsResult> }
+  | { status: "unauthenticated" | "inaccessible" | "unavailable" }
+>;
+
 export function submitDesignRevisionDecision(
   sessionHandle: string | null | undefined,
   dependencies: {

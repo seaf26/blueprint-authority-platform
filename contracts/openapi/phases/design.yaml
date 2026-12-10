@@ -514,6 +514,60 @@ paths:
           $ref: '#/components/responses/NotFoundOrInaccessible'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawing-revisions:
+    get:
+      operationId: listPermittedDesignDrawingRevisionsBatch
+      summary: Read the revision histories of several permitted Design drawings in one request.
+      description: Performance read for drawing lists. For each requested drawing it applies exactly the same checks and returns exactly the same data as listPermittedDesignDrawingRevisions. A drawing that is missing or not visible to the current actor comes back with available false and no data, so the caller can treat it as that endpoint's 404. Read-only; changes nothing.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: drawing_ids
+        in: query
+        required: true
+        description: Comma-separated drawing identifiers, 1 to 200, no duplicates.
+        schema: { type: string, minLength: 36, maxLength: 7400 }
+      responses:
+        '200':
+          description: One entry per requested drawing, in the requested order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [project_id, drawings]
+                    properties:
+                      project_id: { type: string, format: uuid }
+                      drawings:
+                        type: array
+                        maxItems: 200
+                        items:
+                          type: object
+                          required: [drawing_id, available, revisions]
+                          properties:
+                            drawing_id: { type: string, format: uuid }
+                            available: { type: boolean }
+                            revisions:
+                              oneOf:
+                              - type: 'null'
+                              - $ref: '#/components/schemas/DesignRevisionListEnvelope/properties/data'
+                          additionalProperties: false
+                    additionalProperties: false
+                  meta:
+                    $ref: '#/components/schemas/DesignRevisionListEnvelope/properties/meta'
+                additionalProperties: false
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions:
     get:
       operationId: listPermittedDesignDrawingRevisions

@@ -16,7 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import {
   projectDesignDependencies,
-  projectDesignDrawingRevisions,
+  projectDesignDrawingRevisionsMany,
   projectDesignDrawings,
   projectDesignConceptGate,
   projectDesignConceptHistory,
@@ -55,8 +55,13 @@ import {
   latestRevision,
 } from "./drawings-overview.mjs";
 
-// One revisions read per drawing per request, shared by the register and the transmittal composer.
-const drawingRevisions = cache(projectDesignDrawingRevisions);
+// One combined revisions read for all of the project's drawings per request, shared by the register and the
+// transmittal composer (the key is the comma-joined drawing ids, so both callers hit the same cached read).
+const drawingRevisionsByKey = cache((handle: string, projectId: string, drawingIdsKey: string) =>
+  projectDesignDrawingRevisionsMany(handle, projectId, drawingIdsKey === "" ? [] : drawingIdsKey.split(",")),
+);
+const drawingRevisionsFor = (handle: string, projectId: string, drawings: readonly { id: string }[]) =>
+  drawingRevisionsByKey(handle, projectId, drawings.map((drawing) => drawing.id).join(","));
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -448,11 +453,9 @@ async function TransmittalRevisionSection({
   const copy = dashboardMessages[locale].workspace.design.transmittalComposer;
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
-  const revisionResults = result.status === "ready"
-    ? await Promise.all(result.drawings.map(async (drawing) => ({
-        drawing,
-        revisions: await drawingRevisions(handle, projectId, drawing.id),
-      })))
+  const revisionMap = result.status === "ready" ? await drawingRevisionsFor(handle, projectId, result.drawings) : null;
+  const revisionResults = result.status === "ready" && revisionMap
+    ? result.drawings.map((drawing) => ({ drawing, revisions: revisionMap.get(drawing.id) ?? { status: "unavailable" as const } }))
     : [];
   if (revisionResults.some(({ revisions }) => revisions.status === "unauthenticated")) redirect("/auth/v2/login");
 
@@ -777,9 +780,11 @@ async function DrawingRegisterSection({
   if (shown.length === 0) {
     return <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">{overview.emptyFilter}</p>;
   }
-  const revisionResults = await Promise.all(
-    shown.map(async (drawing) => ({ drawing, revisions: await drawingRevisions(handle, projectId, drawing.id) })),
-  );
+  const revisionMap = await drawingRevisionsFor(handle, projectId, result.drawings);
+  const revisionResults = shown.map((drawing) => ({
+    drawing,
+    revisions: revisionMap.get(drawing.id) ?? { status: "unavailable" as const },
+  }));
   if (revisionResults.some(({ revisions }) => revisions.status === "unauthenticated")) redirect("/auth/v2/login");
   const blockers = freezeBlockersByDrawing(readiness);
   const frozen = frozenDrawingIds(readiness);

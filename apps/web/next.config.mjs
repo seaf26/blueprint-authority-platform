@@ -4,6 +4,8 @@ const nextConfig = {
   // self-contained server.js. Local `next dev` / `next start` are unchanged.
   ...(process.env.NEXT_OUTPUT_STANDALONE === "1" ? { output: "standalone" } : {}),
   reactCompiler: true,
+  // Development only: the dev server log lists every server-side API call a page makes, with its time.
+  logging: { fetches: { fullUrl: true } },
   compiler: {
     removeConsole: process.env.NODE_ENV === "production",
   },

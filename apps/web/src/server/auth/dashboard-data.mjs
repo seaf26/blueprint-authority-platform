@@ -5861,6 +5861,62 @@ export async function loadProjectDesignDrawingRevisions(sessionHandle, dependenc
   return result.status === "response" ? decodeDesignDrawingRevisions(result.response, projectId, drawingId) : result;
 }
 
+const DRAWING_REVISIONS_BATCH_SIZE = 200;
+
+/**
+ * Revision histories for many drawings with one API call per 200 drawings (instead of one per drawing).
+ * Each drawing's result has exactly the shape loadProjectDesignDrawingRevisions returns for it.
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestRevisionsBatch:(accessToken:string,projectId:string,drawingIds:string[])=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {string} projectId
+ * @param {string[]} drawingIds
+ */
+export async function loadProjectDesignDrawingRevisionsBatch(sessionHandle, dependencies, projectId, drawingIds) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId) || !Array.isArray(drawingIds)) return { status: "inaccessible" };
+  const ids = [...new Set(drawingIds)];
+  /** @type {Map<string, object>} */
+  const byDrawing = new Map();
+  for (const id of ids) if (typeof id !== "string" || !UUID_PATTERN.test(id)) byDrawing.set(id, { status: "inaccessible" });
+  const valid = ids.filter((id) => !byDrawing.has(id));
+  for (let start = 0; start < valid.length; start += DRAWING_REVISIONS_BATCH_SIZE) {
+    const chunk = valid.slice(start, start + DRAWING_REVISIONS_BATCH_SIZE);
+    const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+      dependencies.requestRevisionsBatch(token, projectId, chunk),
+    );
+    if (result.status !== "response") return result;
+    const decoded = await decodeDesignDrawingRevisionsBatch(result.response, projectId, chunk);
+    if (decoded.status !== "ready") return decoded;
+    for (const [id, entry] of decoded.byDrawing) byDrawing.set(id, entry);
+  }
+  return { status: "ready", byDrawing };
+}
+
+async function decodeDesignDrawingRevisionsBatch(response, projectId, drawingIds) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 404 || response.status === 403) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const body = await response.json();
+    const drawings = body?.data?.drawings;
+    if (body?.data?.project_id !== projectId || !Array.isArray(drawings) || drawings.length !== drawingIds.length) return { status: "unavailable" };
+    const byDrawing = new Map();
+    for (let index = 0; index < drawings.length; index++) {
+      const entry = drawings[index];
+      const drawingId = drawingIds[index];
+      if (!entry || entry.drawing_id !== drawingId || typeof entry.available !== "boolean") return { status: "unavailable" };
+      if (!entry.available) {
+        byDrawing.set(drawingId, { status: "inaccessible" });
+        continue;
+      }
+      const parsed = parseDesignDrawingRevisionsResponse({ data: entry.revisions }, projectId, drawingId);
+      byDrawing.set(drawingId, parsed === null ? { status: "unavailable" } : { status: "ready", ...parsed });
+    }
+    return { status: "ready", byDrawing };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 async function decodeDesignRevisionReservation(response, input) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403) return { status: "forbidden" };

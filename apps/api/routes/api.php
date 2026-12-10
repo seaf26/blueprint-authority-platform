@@ -65,6 +65,7 @@ use App\Modules\Design\Http\Controllers\ListDesignCeoDecisionQueueController;
 use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
 use App\Modules\Design\Http\Controllers\ListDesignDependencyResponsiblesController;
 use App\Modules\Design\Http\Controllers\ListDesignDisciplineLeadCandidatesController;
+use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsBatchController;
 use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
 use App\Modules\Design\Http\Controllers\ListEligibleDesignReviewersController;
 use App\Modules\Design\Http\Controllers\ListProjectDesignCommentsController;
@@ -1229,6 +1230,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/revision-decision-queue', ListDesignCeoDecisionQueueController::class)
             ->whereUuid('projectId')
             ->name('design.revisions.ceo-queue');
+        Route::get('projects/{projectId}/design/drawing-revisions', ListDesignDrawingRevisionsBatchController::class)
+            ->whereUuid('projectId')
+            ->name('design.drawing-revisions.batch');
         Route::get('projects/{projectId}/design/drawings/{drawingId}/revisions', ListDesignDrawingRevisionsController::class)
             ->whereUuid('projectId')
             ->whereUuid('drawingId')

@@ -127,6 +127,7 @@ import {
   recordDesignDependency as recordDesignDependencyCommand,
   closeDesignDependency as closeDesignDependencyCommand,
   loadProjectDesignDrawingRevisions,
+  loadProjectDesignDrawingRevisionsBatch,
   loadProjectDesignCeoDecisionQueue,
   loadProjectDesignDrawings,
   loadProjectDesignEligibleReviewers,
@@ -3046,6 +3047,41 @@ export async function projectDesignDrawingRevisions(handle: string, projectId: s
     },
     projectId,
     drawingId,
+  );
+}
+
+/**
+ * Revision histories for many drawings in one API call (per 200 drawings). Returns one result per drawing id,
+ * each shaped exactly like projectDesignDrawingRevisions; if the whole call fails, every drawing gets that status.
+ */
+export async function projectDesignDrawingRevisionsMany(handle: string, projectId: string, drawingIds: string[]) {
+  const result = await loadProjectDesignDrawingRevisionsBatch(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRevisionsBatch: async (accessToken, project, drawings) => {
+        const url = new URL(
+          `/api/v1/projects/${encodeURIComponent(project)}/design/drawing-revisions`,
+          required("IDENTITY_API_BASE_URL"),
+        );
+        url.searchParams.set("drawing_ids", drawings.join(","));
+        return fetch(url, {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        });
+      },
+    },
+    projectId,
+    drawingIds,
+  );
+  type One = Awaited<ReturnType<typeof projectDesignDrawingRevisions>>;
+  const failed: One | null = result.status === "ready" ? null : { status: result.status };
+  return new Map<string, One>(
+    drawingIds.map((id) => [id, failed ?? (result.status === "ready" ? result.byDrawing.get(id) : undefined) ?? { status: "unavailable" }]),
   );
 }
 

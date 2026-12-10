@@ -5,13 +5,20 @@ namespace App\Modules\Projects\Services;
 use App\Modules\IdentityAccess\Projects\ProjectReadReference;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\Projects\Repositories\Contracts\ProjectRepository;
+use App\Support\RequestLookupMemo;
 
 /** Publishes only the reference fields Identity Access needs after its own grant check. */
 final readonly class EloquentProjectReadReferenceReader implements ProjectReadReferenceReader
 {
-    public function __construct(private ProjectRepository $projects) {}
+    public function __construct(private ProjectRepository $projects, private RequestLookupMemo $memo) {}
 
     public function find(string $projectId): ?ProjectReadReference
+    {
+        // Read-only access checks call this many times per request; see RequestLookupMemo.
+        return $this->memo->remember('project-read-reference:'.$projectId, fn (): ?ProjectReadReference => $this->load($projectId));
+    }
+
+    private function load(string $projectId): ?ProjectReadReference
     {
         $project = $this->projects->find($projectId);
 

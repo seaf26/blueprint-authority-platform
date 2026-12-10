@@ -15,7 +15,7 @@ import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-
 import {
   permittedProjectDetails,
   projectDesignComments,
-  projectDesignDrawingRevisions,
+  projectDesignDrawingRevisionsMany,
   projectDesignDrawings,
   readCookie,
   requestHasTrustedOrigin,
@@ -95,8 +95,9 @@ async function readRows(
     const design = dashboardMessages[locale].workspace.design;
     const statuses = design.drawingsOverview.revisionStatuses as Record<string, string>;
     const rows: Rows["rows"] = [];
+    const revisionMap = await projectDesignDrawingRevisionsMany(handle, projectId, result.drawings.map((drawing) => drawing.id));
     for (const drawing of result.drawings) {
-      const revisions = await projectDesignDrawingRevisions(handle, projectId, drawing.id);
+      const revisions = revisionMap.get(drawing.id) ?? { status: "unavailable" as const };
       if (revisions.status === "unauthenticated") return "unauthenticated";
       if (revisions.status !== "ready") return "unavailable";
       const latest = latestRevision(revisions.revisions);

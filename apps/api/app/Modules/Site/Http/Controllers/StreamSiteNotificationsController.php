@@ -4,6 +4,7 @@ namespace App\Modules\Site\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\RequestLookupMemo;
 use App\Modules\Site\Services\ListSiteNotifications;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,8 @@ final class StreamSiteNotificationsController extends Controller
         return response()->stream(function () use ($user, $contractId, $notifications): void {
             $last = null;
             for ($tick = 0; $tick < 25; $tick++) {
+                // This request stays open; forget remembered lookups so access removed meanwhile is seen.
+                app(RequestLookupMemo::class)->forgetAll();
                 $result = $notifications->list($user, $contractId);
                 if ($result['status'] !== 'ready') {
                     echo "event: access-revoked\ndata: {}\n\n";

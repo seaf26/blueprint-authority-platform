@@ -44,6 +44,7 @@ import {
   loadProjectDesignComment,
   loadProjectDesignComments,
   loadProjectDesignDrawingRevisions,
+  loadProjectDesignDrawingRevisionsBatch,
   submitDesignDrawingRevision,
   loadProjectDesignDrawings,
   loadProjectDesignDependencies,
@@ -5560,6 +5561,55 @@ test("fails closed on malformed or inaccessible Design drawing responses", async
       "bad-id",
     ),
     { status: "inaccessible" },
+  );
+});
+
+test("loads revision histories for many drawings with one API call and maps each drawing like the single read", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const visible = "00000000-0000-0000-0000-000000000002";
+  const hidden = "00000000-0000-0000-0000-000000000005";
+  const calls = [];
+  const base = { getSessionCredentials: async () => session(), refreshTokens: async () => null, rotateSession: async () => false };
+  const result = await loadProjectDesignDrawingRevisionsBatch(
+    "opaque-session",
+    {
+      ...base,
+      requestRevisionsBatch: async (token, project, drawingIds) => {
+        calls.push({ token, project, drawingIds });
+        return projectsResponse(200, {
+          data: {
+            project_id: projectId,
+            drawings: [
+              { drawing_id: visible, available: true, revisions: { project_id: projectId, drawing_id: visible, can_submit: false, revisions: [] } },
+              { drawing_id: hidden, available: false, revisions: null },
+            ],
+          },
+        });
+      },
+    },
+    projectId,
+    [visible, hidden, visible, "not-a-uuid"],
+  );
+  assert.equal(calls.length, 1, "one API call for all drawings");
+  assert.deepEqual(calls[0].drawingIds, [visible, hidden], "duplicates and malformed ids are not sent");
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.byDrawing.get(visible), { status: "ready", projectId, drawingId: visible, canSubmit: false, revisions: [] });
+  assert.deepEqual(result.byDrawing.get(hidden), { status: "inaccessible" });
+  assert.deepEqual(result.byDrawing.get("not-a-uuid"), { status: "inaccessible" });
+
+  assert.deepEqual(
+    await loadProjectDesignDrawingRevisionsBatch("opaque-session", { ...base, requestRevisionsBatch: async () => projectsResponse(401, {}) }, projectId, [visible]),
+    { status: "unauthenticated" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDrawingRevisionsBatch(
+      "opaque-session",
+      { ...base, requestRevisionsBatch: async () => projectsResponse(200, { data: { project_id: projectId, drawings: [{ drawing_id: hidden, available: false, revisions: null }] } }) },
+      projectId,
+      [visible],
+    ),
+    { status: "unavailable" },
+    "an answer for a different drawing is rejected",
   );
 });
 
