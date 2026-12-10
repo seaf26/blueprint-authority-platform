@@ -1,0 +1,69 @@
+# Deploy to the live server on every push to main (owner decision 11 Dec 2026).
+#
+# Live address: https://srv1821736.hstgr.cloud (Hostinger VPS).
+# The job copies the pushed commit to /opt/blueprint on the server and runs
+# deploy/server/deploy.sh there, which builds, backs up, migrates and restarts.
+#
+# Needs one repository secret, DEPLOY_SSH_KEY: the private half of the deploy
+# key whose public half is in /home/bpdeploy/.ssh/authorized_keys on the server.
+# The server's settings file (deploy/.env.production) never leaves the server.
+name: Deploy
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time; a newer push waits for the running one to finish.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: 187.55.228.143
+  DEPLOY_USER: bpdeploy
+  DEPLOY_DIR: /opt/blueprint
+  # The server's SSH host key, so the job only ever talks to this server.
+  DEPLOY_HOST_KEY: "187.55.228.143 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpGEP3/FoB8clvAFr3U73FjchBpflJcIS7H+KO011Mj"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          test -n "$DEPLOY_SSH_KEY" || { echo "Add the DEPLOY_SSH_KEY repository secret first."; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Copy the code to the server
+        run: |
+          rsync -az --delete \
+            --exclude '.git/' \
+            --exclude 'deploy/.env.production' \
+            --exclude 'node_modules/' \
+            --exclude 'apps/api/vendor/' \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            ./ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
+
+      - name: Release
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash $DEPLOY_DIR/deploy/server/deploy.sh ${GITHUB_SHA::12}"
+
+      - name: Check the live site
+        run: curl -fsS -o /dev/null -w "https://srv1821736.hstgr.cloud answered %{http_code}\n" https://srv1821736.hstgr.cloud/
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
