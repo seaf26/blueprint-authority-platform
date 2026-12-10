@@ -47,3 +47,12 @@ test("the revision upload asks for the DWG or DXF and still accepts a PDF", asyn
   assert.match(copy, /zoomIn: "Zoom in"/);
   assert.match(copy, /zoomIn: "تكبير"/);
 });
+
+test("a DWG or DXF shows the download and the drawing viewer button, not a 'cannot be previewed' box", async () => {
+  const [workspace, preview] = await Promise.all([read("drawing-workspace.tsx"), read("evidence-preview.tsx")]);
+  assert.match(workspace, /downloadOnly=\{revision\.viewerAvailable === true\}/);
+  assert.match(preview, /if \(autoOpen && !downloadOnly\) void loadPreview\(\);/);
+  assert.match(preview, /\{preview && !downloadOnly \? \(/);
+  // The drawing viewer stays one press away: its first opening may start a paid Autodesk conversion.
+  assert.doesNotMatch(workspace, /<DesignRevisionDrawingViewer[^>]*autoOpen/);
+});

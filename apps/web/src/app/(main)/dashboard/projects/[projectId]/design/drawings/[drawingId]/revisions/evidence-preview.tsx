@@ -47,6 +47,7 @@ export function DesignRevisionEvidencePreview({
   previewGroupId,
   hideStatus,
   autoOpen,
+  downloadOnly,
 }: {
   projectId: string;
   drawingId: string;
@@ -60,6 +61,8 @@ export function DesignRevisionEvidencePreview({
   hideStatus?: boolean;
   /** Open the preview as soon as the page shows (the drawing workspace shows the drawing straight away). */
   autoOpen?: boolean;
+  /** A DWG or DXF: the drawing viewer shows it, so only the download is offered here (no "cannot be previewed" box). */
+  downloadOnly?: boolean;
 }) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const previewInstanceId = useId();
@@ -164,7 +167,7 @@ export function DesignRevisionEvidencePreview({
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads once when the page shows; loadPreview reads the latest state.
   useEffect(() => {
     // Load on mount. A fresh load each time, so React's development double mount cannot leave it stuck loading.
-    if (autoOpen) void loadPreview();
+    if (autoOpen && !downloadOnly) void loadPreview();
   }, [autoOpen]);
 
   const previewId = `design-evidence-preview-${previewInstanceId}`;
@@ -173,21 +176,23 @@ export function DesignRevisionEvidencePreview({
   return (
     <div className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-controls={previewId}
-          aria-expanded={preview !== null}
-          onClick={() => void openPreview()}
-        >
-          {preview ? copy.closePreview : copy.preview}
-        </Button>
+        {downloadOnly ? null : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-controls={previewId}
+            aria-expanded={preview !== null}
+            onClick={() => void openPreview()}
+          >
+            {preview ? copy.closePreview : copy.preview}
+          </Button>
+        )}
         <Button asChild size="sm" variant="ghost">
           <a href={downloadUrl}>{copy.download}</a>
         </Button>
       </div>
-      {preview ? (
+      {preview && !downloadOnly ? (
         <div id={previewId} className="grid gap-2">
           {hideStatus ? null : (
             <div className="flex flex-wrap items-center gap-2">

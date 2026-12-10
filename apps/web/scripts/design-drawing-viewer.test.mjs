@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { openDesignDrawingRevisionViewer } from "../src/server/auth/dashboard-data.mjs";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 // Spec 300: Autodesk viewer for Design CAD drawings.
 
@@ -147,7 +148,7 @@ test("same-origin route, page and component keep the viewer private, exact and l
   const revisions = "app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/";
   const [route, page, component, bff, locale] = await Promise.all([
     readFile(new URL("app/api/design/projects/[projectId]/drawings/[drawingId]/revisions/[revisionId]/viewer/route.ts", root), "utf8"),
-    readFile(new URL(`${revisions}page.tsx`, root), "utf8"),
+    readDrawingRevisionPage(),
     readFile(new URL(`${revisions}drawing-viewer.tsx`, root), "utf8"),
     readFile(new URL("server/auth/bff.ts", root), "utf8"),
     readFile(new URL("lib/i18n/dashboard-locale.ts", root), "utf8"),
@@ -184,7 +185,7 @@ test("same-origin route, page and component keep the viewer private, exact and l
     "notConfigured", "unsupported", "unavailable", "accessChanged", "loadFailed", "title", "placeHint", "placeFailed",
   ]) {
     for (const block of blocks) {
-      assert.match(block, new RegExp(`(^|\\n) {12}${key}: `), `viewer copy key ${key} must exist in English and Arabic`);
+      assert.match(block, new RegExp(`(^|\\n) {12}${key}:\\s`), `viewer copy key ${key} must exist in English and Arabic`);
     }
   }
 });

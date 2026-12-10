@@ -149,6 +149,7 @@ export function DrawingWorkspace({
                   revisionStatusLabel={statusLabel(revision)}
                   hideStatus
                   autoOpen
+                  downloadOnly={revision.viewerAvailable === true}
                   locale={locale}
                   copy={copy}
                 />
