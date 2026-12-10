@@ -4,7 +4,7 @@
 # The job copies the pushed commit to /opt/blueprint on the server and runs
 # deploy/server/deploy.sh there, which builds, backs up, migrates and restarts.
 #
-# Needs one repository secret, DEPLOY_SSH_KEY: the private half of the deploy
+# Needs one repository secret, BLUEPRINT_DEPLOY_ED25519: the private half of the deploy
 # key whose public half is in /home/bpdeploy/.ssh/authorized_keys on the server.
 # The server's settings file (deploy/.env.production) never leaves the server.
 name: Deploy
@@ -38,9 +38,9 @@ jobs:
 
       - name: Set up SSH
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.BLUEPRINT_DEPLOY_ED25519 }}
         run: |
-          test -n "$DEPLOY_SSH_KEY" || { echo "Add the DEPLOY_SSH_KEY repository secret first."; exit 1; }
+          test -n "$DEPLOY_SSH_KEY" || { echo "Add the BLUEPRINT_DEPLOY_ED25519 repository secret first."; exit 1; }
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
