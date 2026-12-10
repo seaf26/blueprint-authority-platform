@@ -218,8 +218,8 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(page, /id="site-rfi-routing"/);
   assert.match(page, /id="site-ncr-workflow"/);
   assert.match(page, /id="site-drawing-review"/);
-  assert.match(page, /id="site-daily-progress-report"/);
-  assert.match(page, /id="site-meeting-minutes"/);
+  assert.match(page, /id(?:=|: )"site-daily-progress-report"/);
+  assert.match(page, /id(?:=|: )"site-meeting-minutes"/);
   assert.match(locale, /siteCommandCenter:\s*\{[\s\S]*?title: "Site command center"/);
   assert.match(locale, /siteCommandCenter:\s*\{[\s\S]*?title: "مركز متابعة الموقع"/);
   assert.match(locale, /siteGradeOutcomeNoticeTitle: "A Site inspection outcome was recorded\."/);

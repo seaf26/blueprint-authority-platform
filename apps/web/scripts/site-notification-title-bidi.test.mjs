@@ -41,8 +41,9 @@ test("Site notification titles localize only coded system notices and preserve a
   assert.match(page, /formatProjectDateTime\(notification\.occurredAt, locale, timeZone\)/);
   assert.match(page, /notification\.readAt \? copy\.notificationRead : copy\.notificationUnread/);
   assert.match(page, /href=\{notification\.targetPath\}/);
-  assert.match(workspacePage, /openReview = params\.section === "review"/);
-  assert.match(workspacePage, /<details open=\{openReview\}/);
+  // 10 Dec 2026 owner decision: the review queues always show, so a notification link lands on them without `section`.
+  assert.match(workspacePage, /aria-labelledby="site-review-title"/);
+  assert.doesNotMatch(workspacePage, /<details open=\{openReview\}/);
   assert.match(escalationPage, /site-contractor-drawing-escalations/);
   assert.match(escalationPage, /copy\.fullHistory/);
   assert.match(escalationPage, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);

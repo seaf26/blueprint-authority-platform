@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortRef } from "@/components/short-ref";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { useRef, useState } from "react";
 
@@ -403,7 +404,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                         <span aria-hidden="true"> · </span>
                         <bdi dir="auto">{localDateTime(attachment.recordedAt, locale, timeZone)}</bdi>
                         <span aria-hidden="true"> · </span>
-                        <bdi dir="ltr" className="break-all">{attachment.fileVersionId}</bdi>
+                        <ShortRef id={attachment.fileVersionId} />
                       </p>
                       <div className="mt-3">
                         <SiteEvidencePreview

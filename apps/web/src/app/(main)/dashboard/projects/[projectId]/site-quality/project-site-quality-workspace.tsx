@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortRef } from "@/components/short-ref";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -307,8 +308,8 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
                   {summary.records.length ? <ul className="grid gap-2">
                     {summary.records.map((item) => <li key={item.ref.recordId}>
                       {canOpenInspections ? <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={inspectionHref(item)}>
-                        <bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi> · {copy.openRecord}
-                      </Link> : <span className="text-sm"><bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi></span>}
+                        <ShortRef id={item.ref.recordId} /> <bdi dir="ltr">v{item.ref.businessVersion}</bdi> · {copy.openRecord}
+                      </Link> : <span className="text-sm"><ShortRef id={item.ref.recordId} /> <bdi dir="ltr">v{item.ref.businessVersion}</bdi></span>}
                     </li>)}
                   </ul> : <p className="text-muted-foreground text-sm">{copy.noInspections}</p>}
                 </div>
@@ -330,8 +331,8 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
                   {summary.records.length ? <ul className="grid gap-2">
                     {summary.records.map((item) => <li key={item.ref.recordId}>
                       {canOpenInspections ? <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={inspectionHref(item)}>
-                        <bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi> · {copy.openRecord}
-                      </Link> : <span className="text-sm"><bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi></span>}
+                        <ShortRef id={item.ref.recordId} /> <bdi dir="ltr">v{item.ref.businessVersion}</bdi> · {copy.openRecord}
+                      </Link> : <span className="text-sm"><ShortRef id={item.ref.recordId} /> <bdi dir="ltr">v{item.ref.businessVersion}</bdi></span>}
                     </li>)}
                   </ul> : <p className="text-muted-foreground text-sm">{copy.noInspections}</p>}
                 </div>
@@ -355,7 +356,7 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone, repor
                   {records.length ? <ul className="grid gap-2">
                     {records.map((item) => <li key={item.ref.recordId}>
                       <Link aria-label={`${copy.openRecord}: ${item.ref.recordId} v${item.ref.businessVersion}`} className="text-sm text-primary underline-offset-4 hover:underline" href={ncrHref(item)}>
-                        <bdi dir="ltr">{item.ref.recordId} v{item.ref.businessVersion}</bdi> · {copy.openRecord}
+                        <ShortRef id={item.ref.recordId} /> <bdi dir="ltr">v{item.ref.businessVersion}</bdi> · {copy.openRecord}
                       </Link>
                     </li>)}
                   </ul> : <p className="text-muted-foreground text-sm">{copy.noNcrs}</p>}

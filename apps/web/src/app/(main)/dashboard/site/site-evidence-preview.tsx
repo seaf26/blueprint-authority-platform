@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useOpenOnView } from "@/hooks/use-open-on-view";
 
 import {
   detectSiteEvidenceFormat,
@@ -20,6 +21,8 @@ type Props = {
   loadingLabel: string;
   unsupportedLabel: string;
   failedLabel: string;
+  /** Open by itself when scrolled into view (default). Set false for a list where the reader picks one. */
+  openOnView?: boolean;
 };
 
 type PreviewState =
@@ -75,12 +78,15 @@ export function SiteEvidencePreview({
   loadingLabel,
   unsupportedLabel,
   failedLabel,
+  openOnView = true,
 }: Props) {
   const previewId = useId();
   const requestId = useRef(0);
   const requestController = useRef<AbortController | null>(null);
   const objectUrl = useRef<string | null>(null);
   const [preview, setPreview] = useState<PreviewState>({ status: "closed" });
+  const shown = useRef(false);
+  const viewRef = useOpenOnView<HTMLDivElement>(openOnView, () => void open());
 
   function close() {
     requestId.current += 1;
@@ -101,8 +107,15 @@ export function SiteEvidencePreview({
     [],
   );
 
+  // A newly picked file replaces the one on screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload only when the picked file changes.
+  useEffect(() => {
+    if (file && shown.current) void open();
+  }, [file]);
+
   async function open() {
     close();
+    shown.current = true;
     const currentRequest = requestId.current;
     const controller = new AbortController();
     requestController.current = controller;
@@ -167,12 +180,18 @@ export function SiteEvidencePreview({
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2" ref={viewRef}>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           aria-controls={previewId}
           aria-expanded={preview.status !== "closed"}
-          onClick={() => (preview.status === "closed" ? void open() : close())}
+          onClick={() => {
+            if (preview.status === "closed") void open();
+            else {
+              shown.current = false;
+              close();
+            }
+          }}
           size="sm"
           type="button"
           variant="outline"

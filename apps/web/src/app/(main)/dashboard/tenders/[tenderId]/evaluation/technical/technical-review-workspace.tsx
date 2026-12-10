@@ -579,7 +579,8 @@ export function TenderTechnicalReviewWorkspace({
               </CardHeader>
 
               <CardContent className="grid gap-6">
-                <details className="group rounded-xl border p-4" key={selectedBid.bidId}>
+                {/* Owner rule 10 Dec 2026: the bidder's submission shows at once; the fold only lets the evaluator tuck it away. */}
+                <details className="group rounded-xl border p-4" key={selectedBid.bidId} open>
                   <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-medium">
                     <span>{copy.submissionMaterials}</span>
                     <span className="text-muted-foreground text-sm font-normal">

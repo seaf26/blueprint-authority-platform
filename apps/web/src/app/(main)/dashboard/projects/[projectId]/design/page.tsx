@@ -180,9 +180,8 @@ export default async function Page({ params, searchParams }: PageProps) {
       </div>
 
 
-      <Fold title={dashboardMessages[locale].designMetrics.title}>
-        <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
-      </Fold>
+      {/* Owner rule 10 Dec 2026: figures show at once; the panel carries its own title. */}
+      <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
 
       <Fold title={dashboardMessages[locale].workspace.design.drawingsOverview.noticesTitle}>
         <ProjectNotificationsPanel

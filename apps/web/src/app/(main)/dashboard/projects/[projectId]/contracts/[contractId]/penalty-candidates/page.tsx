@@ -1,3 +1,4 @@
+import { ShortRef } from "@/components/short-ref";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -137,7 +138,7 @@ export default async function Page({ params, searchParams }: Props) {
                       {item.penalty_rules_ref ? (
                         <div className="mt-1 space-y-2">
                           <p className="font-medium" dir="ltr">
-                            <bdi>{item.penalty_rules_ref.recordType}</bdi> · <bdi>{item.penalty_rules_ref.recordId}</bdi> · v{item.penalty_rules_ref.businessVersion} · <bdi>{item.penalty_rules_ref.fileVersionId}</bdi>
+                            <bdi>{item.penalty_rules_ref.recordType}</bdi> · <ShortRef id={item.penalty_rules_ref.recordId} /> · v{item.penalty_rules_ref.businessVersion} · <ShortRef id={item.penalty_rules_ref.fileVersionId} />
                           </p>
                           <SiteEvidencePreview
                             closeLabel={previewCopy.closePreview}
@@ -152,7 +153,7 @@ export default async function Page({ params, searchParams }: Props) {
                         </div>
                       ) : <p className="mt-1">{copy.noRulesSource}</p>}
                       <p className="mt-3 text-xs text-muted-foreground">
-                        {copy.sourceOnly}: <bdi dir="ltr">{item.source_ref.recordId}</bdi> · v{item.source_ref.businessVersion}
+                        {copy.sourceOnly}: <ShortRef id={item.source_ref.recordId} /> · v{item.source_ref.businessVersion}
                       </p>
                     </div>
                   </CardContent>
@@ -186,7 +187,7 @@ export default async function Page({ params, searchParams }: Props) {
                   <Card>
                     <CardHeader>
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <CardTitle className="text-base">{copy.ncrLabel} <bdi dir="ltr">{item.ncr_ref.recordId}</bdi></CardTitle>
+                        <CardTitle className="text-base">{copy.ncrLabel} <ShortRef id={item.ncr_ref.recordId} /></CardTitle>
                         <Badge variant={item.response_was_timely ? "secondary" : "outline"}>
                           {item.response_was_timely ? copy.ncrOnTime : copy.ncrLate}
                         </Badge>
@@ -209,7 +210,7 @@ export default async function Page({ params, searchParams }: Props) {
                               <li key={`${revision.revision_ref.recordId}:${revision.revision_ref.businessVersion}`} className="rounded-md bg-muted/40 p-3">
                                 <p>{formatDate(revision.previous_deadline_at, locale, timeZone)} → {formatDate(revision.revised_deadline_at, locale, timeZone)}</p>
                                 <p className="mt-1 text-muted-foreground">{copy.ncrReason}: <bdi dir="auto">{revision.reason}</bdi></p>
-                                <p className="mt-1 text-xs text-muted-foreground">{copy.ncrChangedBy}: <bdi dir="ltr">{revision.authority_role}</bdi> · <bdi dir="ltr">{revision.decided_by_customer_account_id}</bdi> · {formatDate(revision.decided_at, locale, timeZone)}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">{copy.ncrChangedBy}: <bdi dir="ltr">{revision.authority_role}</bdi> · <ShortRef id={revision.decided_by_customer_account_id} /> · {formatDate(revision.decided_at, locale, timeZone)}</p>
                               </li>
                             ))}
                           </ol>
@@ -228,7 +229,7 @@ export default async function Page({ params, searchParams }: Props) {
                         </div>
                       ) : null}
                       <div className="border-t pt-3 text-xs text-muted-foreground">
-                        <p>{copy.ncrSource}: <bdi dir="ltr">{item.ncr_ref.recordId}</bdi> · v{item.ncr_ref.businessVersion}</p>
+                        <p>{copy.ncrSource}: <ShortRef id={item.ncr_ref.recordId} /> · v{item.ncr_ref.businessVersion}</p>
                         <Button asChild size="sm" variant="outline"><Link href={`/dashboard/site?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}&section=review#site-ncr-${encodeURIComponent(item.ncr_ref.recordId)}`}>{copy.openNcrRecord}</Link></Button>
                         {item.first_response_ref ? <p className="mt-1">{copy.ncrResponseSource}: <bdi dir="ltr">{item.first_response_ref.recordId}</bdi> · v{item.first_response_ref.businessVersion}</p> : null}
                         {item.issued_penalty_rules_ref ? (
@@ -305,7 +306,7 @@ export default async function Page({ params, searchParams }: Props) {
                           <SiteEvidencePreview closeLabel={previewCopy.closePreview} downloadLabel={previewCopy.openOrDownloadFile} failedLabel={previewCopy.previewFailed} href={`/api/contracts/${encodeURIComponent(contractId)}/penalty-rules/${encodeURIComponent(item.issued_penalty_rules_ref.fileVersionId)}/content`} label={item.issued_penalty_rules_ref.fileVersionId} loadingLabel={previewCopy.previewLoading} previewLabel={previewCopy.previewFile} unsupportedLabel={previewCopy.previewUnsupported} />
                         </div>
                       ) : <p className="mt-1">{copy.noRulesSource}</p>}
-                      <p className="mt-3">{copy.sourceOnly}: <bdi dir="ltr">{item.source_ref.recordId}</bdi> · v{item.source_ref.businessVersion}</p>
+                      <p className="mt-3">{copy.sourceOnly}: <ShortRef id={item.source_ref.recordId} /> · v{item.source_ref.businessVersion}</p>
                     </div>
                   </CardContent>
                 </Card>

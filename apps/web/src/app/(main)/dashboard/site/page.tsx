@@ -2,30 +2,32 @@ import { cookies } from "next/headers";
 
 import type { Metadata } from "next";
 
+import { PageFrame } from "@/components/app/page-frame";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectDateInputValue } from "@/lib/i18n/project-date";
+import { siteCreateCopy } from "@/lib/i18n/site-create-copy";
 import { permittedProjectDetails, projectSiteQualityDashboard, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { DailyProgressReportForm } from "./daily-progress-report-form";
-import { InspectionsOverview } from "./inspections-overview";
 import { overviewPeriod, type QualityReport } from "./inspection-figures.mjs";
+import { InspectionsOverview } from "./inspections-overview";
 import { SiteCommandCenter } from "./site-command-center";
-import { SiteContractorDrawingForm } from "./site-contractor-drawing-form";
 import { SiteContractorDrawingEscalations } from "./site-contractor-drawing-escalations";
+import { SiteContractorDrawingForm } from "./site-contractor-drawing-form";
 import { SiteContractorDrawingHistory } from "./site-contractor-drawing-history";
 import { SiteContractorDrawingReviewQueue } from "./site-contractor-drawing-review-queue";
+import { SiteCreateForms } from "./site-create-forms";
+import { SiteDrawingsOnPhone } from "./site-drawings-on-phone";
 import { SiteInspectionHistory } from "./site-inspection-history";
 import { SiteInspectionQueue } from "./site-inspection-queue";
 import { SiteInspectionRequestForm } from "./site-inspection-request-form";
-import { SiteDrawingsOnPhone } from "./site-drawings-on-phone";
-import { SiteOutboxList } from "./site-outbox";
 import { SiteMeetingMinutes } from "./site-meeting-minutes";
 import { SiteNcrWorkflow } from "./site-ncr-workflow";
+import { SiteOutboxList } from "./site-outbox";
 import { SiteRfiForm } from "./site-rfi-form";
 import { SiteRfiHistory } from "./site-rfi-history";
 import { SiteRfiResponseQueue } from "./site-rfi-response-queue";
 import { SiteRfiRoutingQueue } from "./site-rfi-routing-queue";
-import { PageFrame } from "@/components/app/page-frame";
 
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies();
@@ -45,9 +47,8 @@ export default async function Page({
   let timeZone = "UTC";
   const params = await searchParams;
   const projectIdValue = params.projectId;
-  const openReview = params.section === "review";
-  // A pin on a drawing opens the RFI form here (spec 348 phase 5).
-  const openSubmit = params.section === "submit";
+  // Owner decision 10 Dec 2026: review queues always show; each create form opens from its own button.
+  // Links into a form (a drawing pin, a report, a notification) name it after "#"; `section` is no longer needed.
   const projectId = typeof projectIdValue === "string" ? projectIdValue : null;
   const contractId = typeof params.contractId === "string" && UUID.test(params.contractId) ? params.contractId : null;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
@@ -83,51 +84,46 @@ export default async function Page({
           />
         ) : null}
       </SiteCommandCenter>
-      <details open={openSubmit} className="group border-b py-3">
-        <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
-          {groups.submit}
-        </summary>
-        <div className="grid grid-cols-1 gap-6 pt-5">
-          <section id="site-contractor-drawing-form">
-            <SiteContractorDrawingForm locale={locale} />
-          </section>
-          <section id="site-inspection-request">
-            <SiteInspectionRequestForm locale={locale} timeZone={timeZone} />
-          </section>
-          <section id="site-rfi-form">
-            <SiteRfiForm locale={locale} />
-          </section>
-          <section id="site-daily-progress-report">
-            <DailyProgressReportForm locale={locale} timeZone={timeZone} initialReportDate={projectDateInputValue(timeZone)} />
-          </section>
-          <section id="site-meeting-minutes">
-            <SiteMeetingMinutes locale={locale} timeZone={timeZone} />
-          </section>
-        </div>
-      </details>
-      <details open={openReview} className="group border-b py-3">
-        <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+      <SiteCreateForms
+        copy={siteCreateCopy[locale]}
+        forms={[
+          { id: "site-contractor-drawing-form", node: <SiteContractorDrawingForm locale={locale} /> },
+          { id: "site-inspection-request", node: <SiteInspectionRequestForm locale={locale} timeZone={timeZone} /> },
+          { id: "site-rfi-form", node: <SiteRfiForm locale={locale} /> },
+          {
+            id: "site-daily-progress-report",
+            node: (
+              <DailyProgressReportForm
+                locale={locale}
+                timeZone={timeZone}
+                initialReportDate={projectDateInputValue(timeZone)}
+              />
+            ),
+          },
+          { id: "site-meeting-minutes", node: <SiteMeetingMinutes locale={locale} timeZone={timeZone} /> },
+        ]}
+      />
+      <section aria-labelledby="site-review-title" className="grid gap-6 border-b pb-6">
+        <h2 className="text-lg font-semibold" id="site-review-title">
           {groups.review}
-        </summary>
-        <div className="grid grid-cols-1 gap-6 pt-5">
-          <section id="site-drawing-review">
-            <SiteContractorDrawingEscalations locale={locale} timeZone={timeZone} />
-            <SiteContractorDrawingReviewQueue locale={locale} timeZone={timeZone} />
-          </section>
-          <section id="site-rfi-routing">
-            <SiteRfiRoutingQueue locale={locale} timeZone={timeZone} />
-          </section>
-          <section id="site-rfi-response">
-            <SiteRfiResponseQueue locale={locale} />
-          </section>
-          <section id="site-ncr-workflow">
-            <SiteNcrWorkflow locale={locale} timeZone={timeZone} />
-          </section>
-          <section id="site-inspection-queue">
-            <SiteInspectionQueue locale={locale} timeZone={timeZone} />
-          </section>
-        </div>
-      </details>
+        </h2>
+        <section id="site-drawing-review">
+          <SiteContractorDrawingEscalations locale={locale} timeZone={timeZone} />
+          <SiteContractorDrawingReviewQueue locale={locale} timeZone={timeZone} />
+        </section>
+        <section id="site-rfi-routing">
+          <SiteRfiRoutingQueue locale={locale} timeZone={timeZone} />
+        </section>
+        <section id="site-rfi-response">
+          <SiteRfiResponseQueue locale={locale} />
+        </section>
+        <section id="site-ncr-workflow">
+          <SiteNcrWorkflow locale={locale} timeZone={timeZone} />
+        </section>
+        <section id="site-inspection-queue">
+          <SiteInspectionQueue locale={locale} timeZone={timeZone} />
+        </section>
+      </section>
       <details className="group border-b py-3">
         <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
           {groups.history}

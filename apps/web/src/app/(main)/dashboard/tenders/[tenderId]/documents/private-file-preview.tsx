@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useOpenOnView } from "@/hooks/use-open-on-view";
 import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
 
 type Copy = {
@@ -23,19 +24,20 @@ type PreviewState =
   | { status: "ready-image"; url: string; mediaType: "image/png" | "image/jpeg" | "image/webp" }
   | { status: "ready-text"; text: string };
 
-const PREVIEW_OPEN_EVENT = "ba:tender-private-file-preview-open";
-
 export function TenderPrivateFilePreview({
   fileUrl,
   fileLabel,
   locale,
   copy,
+  openOnView = true,
 }: {
   /** Same-origin authenticated BFF path for one exact private FileVersion. */
   fileUrl: string;
   fileLabel: string;
   locale: "en" | "ar";
   copy: Copy;
+  /** Open by itself when scrolled into view (default). Every file on the page can be open at once. */
+  openOnView?: boolean;
 }) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const previewInstanceId = useId();
@@ -55,28 +57,25 @@ export function TenderPrivateFilePreview({
   }, []);
 
   useEffect(() => {
-    function closeWhenAnotherFileOpens(event: Event) {
-      const otherInstanceId = (event as CustomEvent<string>).detail;
-      if (otherInstanceId !== previewInstanceId) close();
-    }
-
-    window.addEventListener(PREVIEW_OPEN_EVENT, closeWhenAnotherFileOpens);
     return () => {
-      window.removeEventListener(PREVIEW_OPEN_EVENT, closeWhenAnotherFileOpens);
       requestNumber.current += 1;
       pendingRequest.current?.abort();
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     };
-  }, [close, previewInstanceId]);
+  }, []);
+
+  const viewRef = useOpenOnView<HTMLDivElement>(openOnView, () => void loadPreview());
 
   async function openPreview() {
     if (preview) {
       close();
       return;
     }
+    await loadPreview();
+  }
 
+  async function loadPreview() {
     close();
-    window.dispatchEvent(new CustomEvent(PREVIEW_OPEN_EVENT, { detail: previewInstanceId }));
     const currentRequest = requestNumber.current;
     const controller = new AbortController();
     pendingRequest.current = controller;
@@ -142,7 +141,7 @@ export function TenderPrivateFilePreview({
   const previewId = `tender-file-preview-${previewInstanceId}`;
 
   return (
-    <div className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <div className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} ref={viewRef}>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"

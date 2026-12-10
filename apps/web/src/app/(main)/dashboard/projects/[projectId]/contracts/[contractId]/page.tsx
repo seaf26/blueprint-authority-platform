@@ -7,7 +7,6 @@ import type { Metadata } from "next";
 import { cn } from "cn";
 import { Check } from "lucide-react";
 
-import { Fold } from "@/components/app/fold";
 import { PageFrame } from "@/components/app/page-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -224,14 +223,11 @@ export default async function ContractOverviewPage({ params }: Props) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6">
+      {/* Owner rule 10 Dec 2026: the contract's key facts (contractor, payment period, completion date) show at once. */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TermsCard copy={copy} locale={locale} timeZone={timeZone} draft={draft} retentionPercent={retentionPercent} base={base} format={format} />
         <AppointmentsCard copy={copy} locale={locale} timeZone={timeZone} appointments={appointments} base={base} />
       </div>
-
-      {/* The value, retention and BOQ lines are already in the tiles above, so the full terms open on request. */}
-      <Fold title={copy.terms.title}>
-        <TermsCard copy={copy} locale={locale} timeZone={timeZone} draft={draft} retentionPercent={retentionPercent} base={base} format={format} />
-      </Fold>
     </PageFrame>
   );
 }

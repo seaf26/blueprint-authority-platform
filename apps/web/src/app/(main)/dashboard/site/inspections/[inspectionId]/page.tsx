@@ -1,3 +1,4 @@
+import { ShortRef } from "@/components/short-ref";
 import { cookies } from "next/headers";
 import { PageHeader } from "@/components/app/page-header";
 import Link from "next/link";
@@ -189,11 +190,11 @@ export default async function Page({
             {item.adjustedDueAt ? formatDateTime(item.adjustedDueAt, locale, timeZone) : copy.noDeadline}
           </p>
           <p>
-            {copy.drawing}: {item.drawingRef.recordId} v{item.drawingRef.businessVersion}
+            {copy.drawing}: <ShortRef id={item.drawingRef.recordId} /> v{item.drawingRef.businessVersion}
           </p>
           {item.linkedRfiAnswerRef ? (
             <p>
-              {copy.linkedRfiAnswer}: {item.linkedRfiAnswerRef.recordId} v{item.linkedRfiAnswerRef.businessVersion}
+              {copy.linkedRfiAnswer}: <ShortRef id={item.linkedRfiAnswerRef.recordId} /> v{item.linkedRfiAnswerRef.businessVersion}
             </p>
           ) : null}
           <div className="flex flex-col gap-1">
@@ -366,7 +367,7 @@ export default async function Page({
                             className="underline underline-offset-4"
                             href={`#site-grade-d-ncr-response-${decision.responseRef.recordId}`}
                           >
-                            {decision.responseRef.recordId} v{decision.responseRef.businessVersion}
+                            <ShortRef id={decision.responseRef.recordId} /> v{decision.responseRef.businessVersion}
                           </a>
                         </p>
                       </li>

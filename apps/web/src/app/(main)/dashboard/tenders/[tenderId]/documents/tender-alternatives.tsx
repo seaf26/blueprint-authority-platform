@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortRef } from "@/components/short-ref";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -133,7 +134,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
         <div className="text-xs text-muted-foreground">{copy.versions.replace("{package}", String(item.packageVersion)).replace("{bid}", String(item.bidVersion)).replace("{alternative}", String(item.businessVersion))}</div>
         <div className="space-y-2"><h3 className="text-sm font-medium">{copy.evidence}</h3>
           {item.evidence.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noEvidence}</p> : item.evidence.map((file, index) => <div key={file.fileVersionId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
-            <bdi className="break-all text-xs" dir="ltr">{file.fileVersionId}</bdi>
+            <span className="text-xs"><ShortRef id={file.fileVersionId} /></span>
             <TenderPrivateFilePreview copy={copy.preview} fileLabel={`${copy.evidence} ${index + 1}`} fileUrl={evidencePath(item, file.fileVersionId)} locale={locale} />
           </div>)}
         </div>

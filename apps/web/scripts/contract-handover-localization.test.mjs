@@ -119,7 +119,8 @@ test("contract handover panel has complete English and Arabic copy", async () =>
   assert.match(panel, /label=\{copy\.effectiveDate\}/);
   assert.doesNotMatch(panel, /label=\{copy\.handoverDate\}/);
   assert.match(panel, /<bdi dir="ltr">\{attachment\.mediaType\}<\/bdi>/);
-  assert.match(panel, /<bdi dir="ltr" className="break-all">\{attachment\.fileVersionId\}<\/bdi>/);
+  // 10 Dec 2026: IDs show as a short reference (full ID on hover), still left-to-right.
+  assert.match(panel, /<ShortRef id=\{attachment\.fileVersionId\} \/>/);
   assert.match(panel, /localDateTime\(attachment\.recordedAt, locale, timeZone\)/);
   // Owner decision 2026-12-01: sign-off is an in-app confirmation of the exact handover version, using the pinned command and version.
   assert.match(panel, /async function signHandover\(/);

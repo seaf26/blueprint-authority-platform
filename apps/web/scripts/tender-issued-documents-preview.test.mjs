@@ -46,10 +46,10 @@ test("preview lifecycle, fallback download, and localization remain available", 
   assert.match(preview, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(preview, /URL\.createObjectURL/);
   assert.match(preview, /URL\.revokeObjectURL/);
-  assert.match(preview, /PREVIEW_OPEN_EVENT/);
+  // 10 Dec 2026 owner rule: files open by themselves as they scroll into view, all at once if wanted.
+  assert.match(preview, /useOpenOnView<HTMLDivElement>\(openOnView, \(\) => void loadPreview\(\)\)/);
+  assert.doesNotMatch(preview, /PREVIEW_OPEN_EVENT/);
   assert.match(preview, /pendingRequest\.current\?\.abort\(\)/);
-  assert.match(preview, /closeWhenAnotherFileOpens[\s\S]*?otherInstanceId !== previewInstanceId[\s\S]*?close\(\)/);
-  assert.match(preview, /new CustomEvent\(PREVIEW_OPEN_EVENT, \{ detail: previewInstanceId \}\)/);
   assert.match(preview, /currentRequest !== requestNumber\.current/);
   assert.match(preview, /<iframe[\s\S]*?title=\{copy\.previewTitle/);
   assert.match(preview, /aria-label=\{`\$\{preview \? copy\.closePreview : copy\.previewFile\}: \$\{fileLabel\}`\}/);

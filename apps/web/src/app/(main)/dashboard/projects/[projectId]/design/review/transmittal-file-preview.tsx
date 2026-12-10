@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useOpenOnView } from "@/hooks/use-open-on-view";
 
 const MAX_PREVIEW_BYTES = 20 * 1024 * 1024;
-const OPEN_EVENT = "ba:design-transmittal-preview-open";
 
 type Copy = {
   preview: string;
@@ -70,6 +70,7 @@ export function TransmittalFilePreview({
   label,
   locale,
   copy,
+  openOnView = true,
 }: {
   projectId: string;
   transmittalId: string;
@@ -77,6 +78,8 @@ export function TransmittalFilePreview({
   label: string;
   locale: "en" | "ar";
   copy: Copy;
+  /** Open by itself when scrolled into view (default). Every drawing in the transmittal can be open at once. */
+  openOnView?: boolean;
 }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const instanceId = useId();
@@ -95,25 +98,25 @@ export function TransmittalFilePreview({
   }, []);
 
   useEffect(() => {
-    const closeOther = (event: Event) => {
-      if ((event as CustomEvent<string>).detail !== instanceId) close();
-    };
-    window.addEventListener(OPEN_EVENT, closeOther);
     return () => {
-      window.removeEventListener(OPEN_EVENT, closeOther);
       requestId.current += 1;
       controllerRef.current?.abort();
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     };
-  }, [close, instanceId]);
+  }, []);
+
+  const viewRef = useOpenOnView<HTMLDivElement>(openOnView, () => void loadPreview());
 
   async function togglePreview() {
     if (preview) {
       close();
       return;
     }
+    await loadPreview();
+  }
+
+  async function loadPreview() {
     close();
-    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: instanceId }));
     const currentId = requestId.current;
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -145,7 +148,7 @@ export function TransmittalFilePreview({
 
   const panelId = `transmittal-preview-${instanceId}`;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2" ref={viewRef}>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" aria-controls={panelId} aria-expanded={preview !== null} onClick={() => void togglePreview()}>
           {preview ? copy.closePreview : copy.preview}

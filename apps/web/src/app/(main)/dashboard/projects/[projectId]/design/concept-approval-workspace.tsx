@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortRef } from "@/components/short-ref";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -136,7 +137,7 @@ export function ConceptApprovalWorkspace({
                       <p className="font-medium">{copy.sequence.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.sequence))}</p>
                       <p className="text-sm text-muted-foreground">{copy.submittedAt.replace("{date}", dateLabel(item.submittedAt))}</p>
                       <p className="text-sm" dir="auto">{item.filename}</p>
-                      <p className="text-xs text-muted-foreground">{copy.fileVersion}: <bdi>{item.fileVersionId}</bdi> · v{item.businessVersion}</p>
+                      <p className="text-xs text-muted-foreground">{copy.fileVersion}: <ShortRef id={item.fileVersionId} /> · v{item.businessVersion}</p>
                     </div>
                     <Badge variant={item.state === "approved" ? "default" : "secondary"}>{stateLabel(item.state)}</Badge>
                   </div>
