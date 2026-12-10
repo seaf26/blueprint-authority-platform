@@ -1711,6 +1711,7 @@ export const dashboardMessages = {
         transmittalReviewDescription:
           "Owner receipt assignment and the exact packages currently assigned for your review.",
         transmittalReviewPage: {
+          nothingForRole: "There are no transmittals for you to receive or review in this project.",
           title: "Design transmittal review",
           notificationsTitle: "Project notifications",
           notificationsDescription: "Current notices for work assigned to your account.",
@@ -2146,6 +2147,8 @@ export const dashboardMessages = {
           unknown: "Unknown",
         },
         revisionHistory: {
+          technicalDetails: "Technical details",
+          previewModel: "This is a 3D model or CAD file. Download it and open it in your drawing program.",
           title: "Revision history",
           drawing: "Drawing {drawingId}",
           backToRegister: "Drawing register",
@@ -7671,6 +7674,7 @@ export const dashboardMessages = {
         transmittalReview: "مراجعة الإرسال",
         transmittalReviewDescription: "تعيين استلام المالك والحزم المحددة المسندة إلى مراجعتك حاليًا.",
         transmittalReviewPage: {
+          nothingForRole: "لا توجد في هذا المشروع خطابات إرسال لتستلمها أو تراجعها.",
           title: "مراجعة الإرسال المستندي للتصميم",
           notificationsTitle: "إشعارات المشروع",
           notificationsDescription: "إشعارات حالية عن الأعمال المسندة إلى حسابك.",
@@ -8095,6 +8099,8 @@ export const dashboardMessages = {
           unknown: "غير معروف",
         },
         revisionHistory: {
+          technicalDetails: "تفاصيل فنية",
+          previewModel: "هذا ملف نموذج ثلاثي الأبعاد أو ملف CAD. نزّله وافتحه في برنامج الرسم لديك.",
           title: "سجل المراجعات",
           drawing: "الرسم {drawingId}",
           backToRegister: "سجل الرسومات",

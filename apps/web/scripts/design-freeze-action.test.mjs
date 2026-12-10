@@ -7,6 +7,7 @@ import {
   isTerminalUnfreezeResponse,
   unfreezeIntent,
 } from "../src/lib/design-unfreeze-retry.mjs";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const componentPath = new URL(
   "../src/app/(main)/dashboard/projects/[projectId]/design/discipline-readiness.tsx",
@@ -40,7 +41,7 @@ test("discipline freeze and reasoned unfreeze send the double-submit CSRF token 
 
 test("Design revision decisions use a localized in-app confirmation without changing the command body", async () => {
   const decisionSource = await readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/decision-controls.tsx", import.meta.url), "utf8");
-  const pageSource = await readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", import.meta.url), "utf8");
+  const pageSource = await readDrawingRevisionPage();
   const localeSource = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
 
   assert.match(decisionSource, /<DialogContent lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\} showCloseButton=\{false\}>/);

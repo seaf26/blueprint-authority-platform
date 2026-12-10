@@ -56,13 +56,20 @@ export default async function Page({ params }: PageProps) {
     projectNotifications(handle, projectId),
   ]);
   if ([inbox.status, reviewers.status, queue.status, notifications.status].includes("unauthenticated")) redirect("/auth/v2/login");
+  // A queue this role can never open is left out rather than shown as an empty box.
+  const showInbox = inbox.status !== "inaccessible";
+  const showQueue = queue.status !== "inaccessible";
+  const notices =
+    notifications.status === "ready"
+      ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned")
+      : [];
 
   return (
     <PageFrame locale={locale}>
       <PageHeader
         locale={locale}
         title={copy.title}
-        description={<bdi dir="auto">{interpolate(copy.project, { id: projectId })}</bdi>}
+        description={<bdi dir="auto">{project.status === "ready" ? project.project.label : interpolate(copy.project, { id: projectId.slice(0, 8) })}</bdi>}
         actions={
           <Button asChild variant="outline">
             <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.drawingRegister}</Link>
@@ -70,15 +77,11 @@ export default async function Page({ params }: PageProps) {
         }
       />
 
-      <ProjectNotificationsPanel
-        projectId={projectId}
-        locale={locale}
-        timeZone={timeZone}
-        status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
-        initialItems={notifications.status === "ready" ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned") : []}
-        copy={copy}
-      />
+      {!showInbox && !showQueue ? (
+        <p className="text-muted-foreground rounded-md border border-dashed px-4 py-6 text-sm" role="status">{copy.nothingForRole}</p>
+      ) : null}
 
+      {showInbox ? (
       <Card>
         <CardHeader>
           <CardTitle>{copy.awaitingReceipt}</CardTitle>
@@ -98,7 +101,9 @@ export default async function Page({ params }: PageProps) {
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {showQueue ? (
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -196,6 +201,18 @@ export default async function Page({ params }: PageProps) {
           )}
         </CardContent>
       </Card>
+      ) : null}
+
+      {notices.length > 0 ? (
+        <ProjectNotificationsPanel
+          projectId={projectId}
+          locale={locale}
+          timeZone={timeZone}
+          status="ready"
+          initialItems={notices}
+          copy={copy}
+        />
+      ) : null}
     </PageFrame>
   );
 }

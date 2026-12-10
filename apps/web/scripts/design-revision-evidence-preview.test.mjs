@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const root = new URL("../src/", import.meta.url);
-const pageFile = new URL(
-  "app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx",
-  root,
-);
 const previewFile = new URL(
   "app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/evidence-preview.tsx",
   root,
@@ -25,7 +22,7 @@ const localeFile = new URL("lib/i18n/dashboard-locale.ts", root);
 
 test("attached Design revision rows use the exact tuple stream and retain download", async () => {
   const [page, preview, route, bff, core] = await Promise.all([
-    readFile(pageFile, "utf8"),
+    readDrawingRevisionPage(),
     readFile(previewFile, "utf8"),
     readFile(sameOriginRouteFile, "utf8"),
     readFile(bffFile, "utf8"),
@@ -34,7 +31,7 @@ test("attached Design revision rows use the exact tuple stream and retain downlo
 
   assert.match(page, /revision\.fileVersionId\s*\?\s*\(/);
   assert.match(page, /revisionId=\{revision\.revisionId\}/);
-  assert.match(page, /revisionStatusLabel=\{statusLabel\}/);
+  assert.match(page, /revisionStatusLabel=\{statusLabel\(revision\)\}/);
   assert.match(page, /submitted: copy\.submitted/);
   assert.match(page, /frozen: copy\.frozen/);
   assert.match(core, /\["awaiting_evidence", "draft", "submitted", "pending-ceo-approval", "approved", "rejected", "frozen"\]/);
@@ -61,13 +58,13 @@ test("attached Design revision rows use the exact tuple stream and retain downlo
 
 test("Design revision comparison opens two exact revision previews side by side", async () => {
   const [page, comparison, preview, locale] = await Promise.all([
-    readFile(pageFile, "utf8"),
+    readDrawingRevisionPage(),
     readFile(comparisonFile, "utf8"),
     readFile(previewFile, "utf8"),
     readFile(localeFile, "utf8"),
   ]);
 
-  assert.match(page, /<DesignRevisionComparison[^>]*revisions=\{result\.revisions\}/);
+  assert.match(page, /<DesignRevisionComparison[^>]*revisions=\{revisions\}/);
   assert.match(comparison, /fileVersionId !== null/);
   assert.match(preview, /revisions\/\$\{encodeURIComponent\(revisionId\)\}\/evidence/);
   assert.doesNotMatch(comparison, /fileVersionId\}\//);

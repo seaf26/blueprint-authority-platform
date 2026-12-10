@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,21 +6,14 @@ import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
-import { permittedProjectDetails, projectDesignDrawingRevisions, SESSION_COOKIE } from "@/server/auth/bff";
+import { permittedProjectDetails, projectDesignComments, projectDesignDrawingRevisions, projectDesignDrawings, SESSION_COOKIE } from "@/server/auth/bff";
+import type { DesignComment } from "@/server/auth/dashboard-data.mjs";
 
-import { DecisionControls } from "./decision-controls";
-import { DesignRevisionEvidencePreview } from "./evidence-preview";
-import { DesignRevisionSiteTools } from "./revision-site-tools";
-import { DesignRevisionComparison } from "./revision-comparison";
-import { EvidenceUploadForm } from "./evidence-upload-form";
+import { DrawingWorkspace, type WorkspaceComments } from "./drawing-workspace";
 import { RevisionReservationForm } from "./revision-reservation-form";
-import { RaiseDesignCommentForm } from "./raise-comment-form";
-import { SubmissionControls } from "./submission-controls";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string; drawingId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -36,8 +27,23 @@ export async function generateMetadata({ params }: { params: Promise<{ projectId
 
 type PageProps = {
   params: Promise<{ projectId: string; drawingId: string }>;
-  searchParams: Promise<{ phase?: string | string[]; design_discipline?: string | string[] }>;
+  searchParams: Promise<{ phase?: string | string[]; design_discipline?: string | string[]; revision?: string | string[] }>;
 };
+
+/** This project's design comments, a few pages at most; the workspace keeps the ones on this drawing. */
+async function loadWorkspaceComments(handle: string, projectId: string): Promise<WorkspaceComments> {
+  const comments: DesignComment[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 8; page += 1) {
+    const result = await projectDesignComments(handle, projectId, cursor, 100);
+    if (result.status === "inaccessible" || result.status === "unauthenticated") return { status: "hidden" };
+    if (result.status !== "ready") return comments.length > 0 ? { status: "ready", comments } : { status: "unavailable" };
+    comments.push(...result.comments);
+    if (!result.nextCursor) break;
+    cursor = result.nextCursor;
+  }
+  return { status: "ready", comments };
+}
 
 export default async function Page({ params, searchParams }: PageProps) {
   const cookieStore = await cookies();
@@ -57,15 +63,31 @@ export default async function Page({ params, searchParams }: PageProps) {
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   copy = dashboardMessages[locale].workspace.design.revisionHistory;
 
-  const result = await projectDesignDrawingRevisions(handle, projectId, drawingId);
+  const [result, register, comments] = await Promise.all([
+    projectDesignDrawingRevisions(handle, projectId, drawingId),
+    projectDesignDrawings(handle, projectId),
+    loadWorkspaceComments(handle, projectId),
+  ]);
+  const selectedRevisionId = typeof query.revision === "string" ? query.revision : null;
+  const basePath = `/dashboard/projects/${encodeURIComponent(projectId)}/design/drawings/${encodeURIComponent(drawingId)}/revisions${scopeQuery}`;
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+  const drawing = register.status === "ready" ? register.drawings.find((item) => item.id === drawingId) : undefined;
+  const disciplines = dashboardMessages[locale].workspace.design.disciplines;
 
   return (
     <PageFrame locale={locale}>
       <PageHeader
         locale={locale}
-        title={copy.title}
-        description={<bdi dir="auto">{interpolate(copy.drawing, { drawingId })}</bdi>}
+        title={drawing ? drawing.title : copy.title}
+        description={
+          drawing ? (
+            <>
+              <bdi dir="ltr">{drawing.drawingNumber}</bdi> · {disciplines[drawing.discipline] ?? drawing.discipline} · {copy.title}
+            </>
+          ) : (
+            <bdi dir="auto">{interpolate(copy.drawing, { drawingId: drawingId.slice(0, 8) })}</bdi>
+          )
+        }
         actions={
           <Button asChild variant="outline">
             <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design${scopeQuery}`}>
@@ -75,46 +97,33 @@ export default async function Page({ params, searchParams }: PageProps) {
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.revisions}</CardTitle>
-          <CardDescription>{copy.description}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <RevisionListContent locale={locale} timeZone={timeZone} result={result} />
-        </CardContent>
-      </Card>
+      {result.status === "ready" && result.revisions.length > 0 ? (
+        <DrawingWorkspace
+          locale={locale}
+          timeZone={timeZone}
+          projectId={result.projectId}
+          drawingId={result.drawingId}
+          canSubmit={result.canSubmit}
+          revisions={result.revisions}
+          selectedRevisionId={selectedRevisionId}
+          basePath={basePath}
+          comments={comments}
+        />
+      ) : (
+        <RevisionListContent locale={locale} result={result} />
+      )}
     </PageFrame>
   );
 }
 
 function RevisionListContent({
   locale,
-  timeZone,
   result,
 }: {
   locale: DashboardLocale;
-  timeZone: string;
   result: Awaited<ReturnType<typeof projectDesignDrawingRevisions>>;
 }) {
   const copy = dashboardMessages[locale].workspace.design.revisionHistory;
-  const formatDateTime = (value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    try {
-      return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone,
-      }).format(date);
-    } catch {
-      return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "UTC",
-      }).format(date);
-    }
-  };
   if (result.status === "inaccessible") {
     return (
       <p role="status" className="text-muted-foreground text-sm">
@@ -148,180 +157,6 @@ function RevisionListContent({
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <RevisionReservationForm projectId={result.projectId} drawingId={result.drawingId} revisions={result.revisions} locale={locale} copy={copy.revisionReservation} />
-      <DesignRevisionComparison projectId={result.projectId} drawingId={result.drawingId} revisions={result.revisions} locale={locale} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-        <thead>
-          <tr className="text-muted-foreground border-b text-start">
-            <th className="py-3 pe-4 font-medium">{copy.revision}</th>
-            <th className="py-3 pe-4 font-medium">{copy.status}</th>
-            <th className="py-3 pe-4 font-medium">{copy.evidenceVersion}</th>
-            <th className="py-3 pe-4 font-medium">{copy.uploader}</th>
-            <th className="py-3 pe-4 font-medium">{copy.evidenceUploaded}</th>
-            <th className="py-3 pe-4 font-medium">{copy.created}</th>
-            <th className="py-3 font-medium">{copy.record}</th>
-            <th className="py-3 ps-4 font-medium">{copy.evidenceAction}</th>
-            <th className="py-3 ps-4 font-medium">{copy.reviewDecision}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.revisions.map((revision) => {
-            const statusLabel = {
-              awaiting_evidence: copy.awaitingEvidence,
-              draft: copy.draft,
-              submitted: copy.submitted,
-              "pending-ceo-approval": copy.pendingApproval,
-              approved: copy.approved,
-              rejected: copy.rejected,
-              frozen: copy.frozen,
-            }[revision.status] ?? copy.unknown;
-
-            return (
-              <Fragment key={revision.revisionId}>
-              <tr id={`revision-${revision.revisionId}`} className={revision.fileVersionId ? "" : "border-b last:border-0"}>
-                <td className="py-3 pe-4 font-medium" dir="auto">
-                  {revision.revisionCode}
-                  {revision.supersedesRevisionId ? <p className="text-muted-foreground mt-1 text-xs">{copy.supersedesRevision}: <Link className="underline" href={`#revision-${revision.supersedesRevisionId}`}>{result.revisions.find((candidate) => candidate.revisionId === revision.supersedesRevisionId)?.revisionCode ?? revision.supersedesRevisionId}</Link></p> : null}
-                  {revision.supersededBy ? <p className="text-muted-foreground mt-1 text-xs">{copy.supersededBy}: <Link className="underline" href={`#revision-${revision.supersededBy.revisionId}`}>{revision.supersededBy.revisionCode}</Link></p> : null}
-                </td>
-                <td className="py-3 pe-4">
-                  <div className="space-y-2">
-                    <Badge variant="secondary">{statusLabel}</Badge>
-                    {revision.submittedAt ? (
-                      <p className="text-muted-foreground text-xs">{copy.submittedAt}: {formatDateTime(revision.submittedAt)}</p>
-                    ) : null}
-                    {revision.decisionHistory.technicalSignoff || revision.decisionHistory.ceoDecision ? (
-                      <details className="text-xs">
-                        <summary className="cursor-pointer">{copy.decisionHistory}</summary>
-                        <div className="mt-2 grid gap-2" dir="auto">
-                          {revision.decisionHistory.technicalSignoff ? (
-                            <div className="grid gap-1">
-                              <span className="font-medium">{copy.technicalSignoff}</span>
-                              <span>{copy.sourceBusinessVersion}: {revision.decisionHistory.technicalSignoff.sourceBusinessVersion}</span>
-                              <span>{copy.resultBusinessVersion}: {revision.decisionHistory.technicalSignoff.resultBusinessVersion}</span>
-                              <span>{copy.signedBy}: <code dir="ltr">{revision.decisionHistory.technicalSignoff.signedByCustomerAccountId}</code></span>
-                              <span>{copy.record}: <code dir="ltr">{revision.decisionHistory.technicalSignoff.recordId}</code></span>
-                              <span>{copy.recordedAt}: {formatDateTime(revision.decisionHistory.technicalSignoff.recordedAt)}</span>
-                            </div>
-                          ) : null}
-                          {revision.decisionHistory.ceoDecision ? (
-                            <div className="grid gap-1">
-                              <span className="font-medium">{copy.ceoDecision}: {revision.decisionHistory.ceoDecision.decision === "approved" ? copy.approved : copy.rejected}</span>
-                              <span>{copy.sourceBusinessVersion}: {revision.decisionHistory.ceoDecision.sourceBusinessVersion}</span>
-                              <span>{copy.decidedBy}: <code dir="ltr">{revision.decisionHistory.ceoDecision.decidedByCustomerAccountId}</code></span>
-                              <span>{copy.record}: <code dir="ltr">{revision.decisionHistory.ceoDecision.recordId}</code></span>
-                              <span>{copy.decidedAt}: {formatDateTime(revision.decisionHistory.ceoDecision.decidedAt)}</span>
-                              {revision.decisionHistory.ceoDecision.reason ? <span>{copy.rejectionReason}: <span dir="auto">{revision.decisionHistory.ceoDecision.reason}</span></span> : null}
-                            </div>
-                          ) : null}
-                        </div>
-                      </details>
-                    ) : null}
-                  </div>
-                </td>
-                <td className="py-3 pe-4">
-                  {revision.fileVersionId ? (
-                    <details className="text-xs">
-                      <summary className="cursor-pointer">{copy.evidenceVersion}</summary>
-                      <code className="mt-1 block break-all" dir="ltr">{revision.fileVersionId}</code>
-                    </details>
-                  ) : copy.notAttached}
-                </td>
-                <td className="py-3 pe-4">
-                  {revision.evidenceUploaderActorId ? (
-                    <details className="text-xs">
-                      <summary className="cursor-pointer">{copy.uploader}</summary>
-                      <code className="mt-1 block break-all" dir="ltr">{revision.evidenceUploaderActorId}</code>
-                    </details>
-                  ) : copy.notRecorded}
-                </td>
-                <td className="py-3 pe-4">
-                  {revision.evidenceUploadedAt ? formatDateTime(revision.evidenceUploadedAt) : copy.notRecorded}
-                </td>
-                <td className="py-3 pe-4">{formatDateTime(revision.createdAt)}</td>
-                <td className="py-3">v{revision.recordVersion}</td>
-                <td className="py-3 ps-4">
-                  <div className="grid gap-2">
-                    {revision.status === "awaiting_evidence" ? (
-                      <EvidenceUploadForm
-                        projectId={result.projectId}
-                        drawingId={result.drawingId}
-                        revisionId={revision.revisionId}
-                        locale={locale}
-                        copy={dashboardMessages[locale].workspace.design.revisionEvidenceUpload}
-                      />
-                    ) : (
-                      <span className="text-muted-foreground">{copy.attached}</span>
-                    )}
-                    {revision.fileVersionId ? (
-                      <DesignRevisionEvidencePreview
-                        projectId={result.projectId}
-                        drawingId={result.drawingId}
-                        revisionId={revision.revisionId}
-                        revisionCode={revision.revisionCode}
-                        revisionStatusLabel={statusLabel}
-                        locale={locale}
-                        copy={copy}
-                      />
-                    ) : null}
-                  </div>
-                </td>
-                <td className="py-3 ps-4">
-                  <div className="grid gap-3">
-                    {revision.canRaiseComment ? (
-                      <RaiseDesignCommentForm
-                        projectId={result.projectId}
-                        drawingId={result.drawingId}
-                        revisionId={revision.revisionId}
-                        locale={locale}
-                        timeZone={timeZone}
-                      />
-                    ) : null}
-                    <SubmissionControls
-                      projectId={result.projectId}
-                      drawingId={result.drawingId}
-                      revision={revision}
-                      canSubmit={result.canSubmit}
-                      copy={copy.submissionControls}
-                    />
-                    <DecisionControls
-                      projectId={result.projectId}
-                      drawingId={result.drawingId}
-                      revision={revision}
-                      canApproveCeo={revision.canApproveCeo}
-                      canRejectCeo={revision.canRejectCeo}
-                      locale={locale}
-                      copy={copy.decisionControls}
-                    />
-                  </div>
-                </td>
-              </tr>
-              {revision.fileVersionId ? (
-                // The drawing viewer and Site notes need the full table width; a table cell would squeeze them.
-                <tr className="border-b last:border-0">
-                  <td colSpan={9} className="pb-4">
-                    <DesignRevisionSiteTools
-                      projectId={result.projectId}
-                      drawingId={result.drawingId}
-                      revisionId={revision.revisionId}
-                      revisionCode={revision.revisionCode}
-                      locale={locale}
-                      viewerAvailable={revision.viewerAvailable === true}
-                      viewerCopy={copy.viewer}
-                      notesCopy={copy.siteNotes}
-                    />
-                  </td>
-                </tr>
-              ) : null}
-              </Fragment>
-            );
-          })}
-        </tbody>
-        </table>
-      </div>
-    </div>
-  );
+  // Drawings with revisions are shown by the drawing workspace.
+  return null;
 }

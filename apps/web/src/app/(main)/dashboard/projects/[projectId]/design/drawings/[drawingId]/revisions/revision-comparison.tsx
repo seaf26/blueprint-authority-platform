@@ -38,17 +38,8 @@ export function DesignRevisionComparison({
   const groupId = `design-revision-compare:${projectId}:${drawingId}`;
   const previewCopy = dashboardMessages[locale].workspace.design.revisionHistory;
 
-  if (candidates.length < 2) {
-    return (
-      <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-        <CardHeader>
-          <CardTitle>{copy.compareTitle}</CardTitle>
-          <CardDescription>{copy.compareDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="text-muted-foreground text-sm">{copy.compareNeedsTwo}</CardContent>
-      </Card>
-    );
-  }
+  // Nothing to compare yet, so nothing is shown.
+  if (candidates.length < 2) return null;
 
   const selector = (id: string, value: string, onChange: (value: string) => void) => (
     <label className="grid min-w-0 gap-2 text-sm">

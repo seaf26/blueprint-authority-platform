@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const route = new URL(
   "../src/app/api/design/projects/[projectId]/drawings/[drawingId]/revisions/[revisionId]/[action]/route.ts",
@@ -19,10 +20,6 @@ const submitRoute = new URL(
   import.meta.url,
 );
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
-const page = new URL(
-  "../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx",
-  import.meta.url,
-);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("Design decision BFF route requires trusted origin, CSRF, and a server session before parsing commands", async () => {
@@ -50,7 +47,7 @@ test("Design decisions cross the BFF with only exact revision IDs and versions o
 test("revision decision controls are state-gated, send CSRF and preserve command identity for retries", async () => {
   const [controlSource, pageSource, localeSource] = await Promise.all([
     readFile(controls, "utf8"),
-    readFile(page, "utf8"),
+    readDrawingRevisionPage(),
     readFile(locale, "utf8"),
   ]);
 
@@ -66,7 +63,7 @@ test("revision decision controls are state-gated, send CSRF and preserve command
   assert.match(localeSource, /ownerHelper: "قرار الرئيس التنفيذي للمالك\. لا يجوز للمراجع الفني نفسه اتخاذ القرار\."/);
   assert.match(controlSource, /revision\.status === "awaiting_evidence"\) return/);
   assert.match(pageSource, /<DecisionControls[\s\S]*?copy=\{copy\.decisionControls\}/);
-  assert.match(pageSource, /<DecisionControls[\s\S]*?projectId=\{result\.projectId\}/);
+  assert.match(pageSource, /<DecisionControls[\s\S]*?projectId=\{projectId\}/);
 });
 
 test("Design draft submission is capability-gated and uses the authenticated CSRF-protected BFF", async () => {
@@ -74,7 +71,7 @@ test("Design draft submission is capability-gated and uses the authenticated CSR
     readFile(submission, "utf8"),
     readFile(submitRoute, "utf8"),
     readFile(bff, "utf8"),
-    readFile(page, "utf8"),
+    readDrawingRevisionPage(),
   ]);
 
   assert.match(submissionSource, /revision\.status !== "draft" \|\| !revision\.fileVersionId \|\| !canSubmit/);

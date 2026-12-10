@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const root = new URL("../src/", import.meta.url);
 
 test("Design revision supersession is explicit, scoped, retained, and localized", async () => {
   const [form, page, apiRoute, parser, bff, locale, apiService, repository, openapi, migration] = await Promise.all([
     readFile(new URL("app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/revision-reservation-form.tsx", root), "utf8"),
-    readFile(new URL("app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", root), "utf8"),
+    readDrawingRevisionPage(),
     readFile(new URL("app/api/design/projects/[projectId]/drawings/[drawingId]/revisions/route.ts", root), "utf8"),
     readFile(new URL("server/auth/dashboard-data.mjs", root), "utf8"),
     readFile(new URL("server/auth/bff.ts", root), "utf8"),

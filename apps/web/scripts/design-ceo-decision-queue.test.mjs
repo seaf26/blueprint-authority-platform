@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const root = new URL("../src/", import.meta.url);
 
@@ -13,7 +14,7 @@ test("Owner CEO Design queue stays project scoped and opens exact revision histo
     readFile(new URL("../../../contracts/openapi/phases/design.yaml", import.meta.url), "utf8"),
     readFile(new URL("../../../contracts/openapi/v1.yaml", import.meta.url), "utf8"),
     readFile(new URL("../../../contracts/fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"),
-    readFile(new URL("app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", root), "utf8"),
+    readDrawingRevisionPage(),
     readFile(new URL("app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/decision-controls.tsx", root), "utf8"),
     readFile(new URL("server/auth/dashboard-data.mjs", root), "utf8"),
   ]);

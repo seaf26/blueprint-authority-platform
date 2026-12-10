@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const componentPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/decision-controls.tsx", import.meta.url);
-const pagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", import.meta.url);
 const registerPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/page.tsx", import.meta.url);
 const reviewPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx", import.meta.url);
 const localePath = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
@@ -11,7 +11,7 @@ const localePath = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.ur
 test("Design revision decisions use localized copy and keep the existing command contract", async () => {
   const [component, page, registerPage, reviewPage, locale] = await Promise.all([
     readFile(componentPath, "utf8"),
-    readFile(pagePath, "utf8"),
+    readDrawingRevisionPage(),
     readFile(registerPagePath, "utf8"),
     readFile(reviewPagePath, "utf8"),
     readFile(localePath, "utf8"),

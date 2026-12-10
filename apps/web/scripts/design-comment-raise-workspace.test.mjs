@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { raiseDesignComment } from "../src/server/auth/dashboard-data.mjs";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const projectId = "00000000-0000-4000-8000-000000000236";
 const revisionId = "00000000-0000-4000-8000-000000000237";
@@ -44,7 +45,6 @@ const raiseInput = {
 const root = new URL("../src/", import.meta.url);
 const routeFile = new URL("app/api/design/projects/[projectId]/revisions/[revisionId]/comments/route.ts", root);
 const formFile = new URL("app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/raise-comment-form.tsx", root);
-const pageFile = new URL("app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", root);
 const bffFile = new URL("server/auth/bff.ts", root);
 const coreFile = new URL("server/auth/dashboard-data.mjs", root);
 const declarationFile = new URL("server/auth/dashboard-data.d.mts", root);
@@ -53,7 +53,7 @@ const openapiFile = new URL("../../../contracts/openapi/phases/design.yaml", imp
 
 test("revision comment raise uses the exact revision, closed request shape, and server receipt", async () => {
   const [route, form, page, bff, core, declaration, locale, openapi] = await Promise.all([
-    readFile(routeFile, "utf8"), readFile(formFile, "utf8"), readFile(pageFile, "utf8"),
+    readFile(routeFile, "utf8"), readFile(formFile, "utf8"), readDrawingRevisionPage(),
     readFile(bffFile, "utf8"), readFile(coreFile, "utf8"), readFile(declarationFile, "utf8"),
     readFile(localeFile, "utf8"), readFile(openapiFile, "utf8"),
   ]);

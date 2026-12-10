@@ -17,6 +17,7 @@ type Copy = {
   previewLoading: string;
   previewTitle: string;
   previewUnsupported: string;
+  previewModel?: string;
   status: string;
 };
 
@@ -26,6 +27,7 @@ type PreviewState =
   | { status: "unavailable" }
   | { status: "access-changed" }
   | { status: "unsupported" }
+  | { status: "model" }
   | { status: "ready-pdf"; url: string }
   | { status: "ready-image"; url: string; mediaType: "image/png" | "image/jpeg" | "image/webp" }
   | { status: "ready-text"; text: string };
@@ -41,6 +43,8 @@ export function DesignRevisionEvidencePreview({
   locale,
   copy,
   previewGroupId,
+  hideStatus,
+  autoOpen,
 }: {
   projectId: string;
   drawingId: string;
@@ -50,6 +54,10 @@ export function DesignRevisionEvidencePreview({
   locale: DashboardLocale;
   copy: Copy;
   previewGroupId?: string;
+  /** Set where the status is already shown beside the preview. */
+  hideStatus?: boolean;
+  /** Open the preview as soon as the page shows (the drawing workspace shows the drawing straight away). */
+  autoOpen?: boolean;
 }) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const previewInstanceId = useId();
@@ -90,7 +98,10 @@ export function DesignRevisionEvidencePreview({
       close();
       return;
     }
+    await loadPreview();
+  }
 
+  async function loadPreview() {
     close();
     window.dispatchEvent(new CustomEvent(PREVIEW_OPEN_EVENT, { detail: { instanceId: previewInstanceId, groupId: previewGroupId ?? null } }));
     const currentRequest = requestNumber.current;
@@ -131,6 +142,9 @@ export function DesignRevisionEvidencePreview({
         const url = URL.createObjectURL(new Blob([result.bytes], { type: result.mediaType }));
         objectUrl.current = url;
         setPreview({ status: "ready-image", url, mediaType: result.mediaType });
+      } else if (/^\s*(ISO-10303-21|0\s+SECTION)/.test(result.text)) {
+        // IFC, STEP and DXF files are text inside, but their source tells a reader nothing.
+        setPreview({ status: "model" });
       } else {
         setPreview({ status: "ready-text", text: result.text });
       }
@@ -140,6 +154,12 @@ export function DesignRevisionEvidencePreview({
       if (pendingRequest.current === controller) pendingRequest.current = null;
     }
   }
+
+  useEffect(() => {
+    // Load on mount. A fresh load each time, so React's development double mount cannot leave it stuck loading.
+    if (autoOpen) void loadPreview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen]);
 
   const previewId = `design-evidence-preview-${previewInstanceId}`;
   const downloadUrl = `/api/design/projects/${encodeURIComponent(projectId)}/drawings/${encodeURIComponent(drawingId)}/revisions/${encodeURIComponent(revisionId)}/evidence`;
@@ -163,10 +183,12 @@ export function DesignRevisionEvidencePreview({
       </div>
       {preview ? (
         <div id={previewId} className="grid gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground text-sm">{copy.status}</span>
-            <Badge variant="secondary">{revisionStatusLabel}</Badge>
-          </div>
+          {hideStatus ? null : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-sm">{copy.status}</span>
+              <Badge variant="secondary">{revisionStatusLabel}</Badge>
+            </div>
+          )}
           {preview.status === "loading" ? (
             <p role="status" className="text-muted-foreground rounded-lg border p-4 text-sm">
               {copy.previewLoading}
@@ -190,6 +212,11 @@ export function DesignRevisionEvidencePreview({
           {preview.status === "unsupported" ? (
             <p role="status" className="text-muted-foreground rounded-lg border p-4 text-sm">
               {copy.previewUnsupported}
+            </p>
+          ) : null}
+          {preview.status === "model" ? (
+            <p role="status" className="text-muted-foreground rounded-lg border p-4 text-sm">
+              {copy.previewModel ?? copy.previewUnsupported}
             </p>
           ) : null}
           {preview.status === "ready-pdf" ? (

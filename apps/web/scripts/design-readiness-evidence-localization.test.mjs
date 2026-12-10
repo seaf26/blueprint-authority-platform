@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const readinessPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/discipline-readiness.tsx", import.meta.url);
 const uploadPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/evidence-upload-form.tsx", import.meta.url);
 const designPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/page.tsx", import.meta.url);
-const revisionsPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", import.meta.url);
 const localePath = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("Design readiness and evidence upload use locale copy without changing commands", async () => {
@@ -13,7 +13,7 @@ test("Design readiness and evidence upload use locale copy without changing comm
     readFile(readinessPath, "utf8"),
     readFile(uploadPath, "utf8"),
     readFile(designPagePath, "utf8"),
-    readFile(revisionsPagePath, "utf8"),
+    readDrawingRevisionPage(),
     readFile(localePath, "utf8"),
   ]);
 

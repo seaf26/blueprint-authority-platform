@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const formPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/revision-reservation-form.tsx", import.meta.url);
 const routePath = new URL("../src/app/api/design/projects/[projectId]/drawings/[drawingId]/revisions/route.ts", import.meta.url);
-const pagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", import.meta.url);
 const bffPath = new URL("../src/server/auth/bff.ts", import.meta.url);
 const dataPath = new URL("../src/server/auth/dashboard-data.mjs", import.meta.url);
 const localePath = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
@@ -14,7 +14,7 @@ test("Design revision reservation follows the API contract and refreshes the exi
   const [form, route, page, bff, data, locale, openApi] = await Promise.all([
     readFile(formPath, "utf8"),
     readFile(routePath, "utf8"),
-    readFile(pagePath, "utf8"),
+    readDrawingRevisionPage(),
     readFile(bffPath, "utf8"),
     readFile(dataPath, "utf8"),
     readFile(localePath, "utf8"),

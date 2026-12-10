@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const composerFile = new URL(
   "../src/app/(main)/dashboard/projects/[projectId]/design/transmittal-composer.tsx",
@@ -8,10 +9,6 @@ const composerFile = new URL(
 );
 const reviewFile = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx", import.meta.url);
 const receiptFile = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/receipt-form.tsx", import.meta.url);
-const revisionsFile = new URL(
-  "../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx",
-  import.meta.url,
-);
 const uploadFile = new URL(
   "../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/evidence-upload-form.tsx",
   import.meta.url,
@@ -24,7 +21,7 @@ test("Design file references are collapsed without removing exact file previews"
     readFile(composerFile, "utf8"),
     readFile(reviewFile, "utf8"),
     readFile(receiptFile, "utf8"),
-    readFile(revisionsFile, "utf8"),
+    readDrawingRevisionPage(),
     readFile(uploadFile, "utf8"),
     readFile(readinessFile, "utf8"),
     readFile(localeFile, "utf8"),

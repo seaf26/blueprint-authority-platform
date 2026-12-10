@@ -4,11 +4,11 @@ import test from "node:test";
 
 import { formatReviewDuration } from "../src/lib/i18n/review-duration.mjs";
 import { submitDesignTransmittalDraft } from "../src/server/auth/dashboard-data.mjs";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 const composerPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/transmittal-composer.tsx", import.meta.url);
 const localePath = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const pagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/page.tsx", import.meta.url);
-const revisionHistoryPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/page.tsx", import.meta.url);
 const routePath = new URL("../src/app/api/design/projects/[projectId]/transmittals/route.ts", import.meta.url);
 const reviewPagePath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx", import.meta.url);
 const receiptFormPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/receipt-form.tsx", import.meta.url);
@@ -18,7 +18,7 @@ test("Design transmittal review displays sent and received times in project loca
   const [source, receiptForm, revisionHistoryPage, locale] = await Promise.all([
     readFile(reviewPagePath, "utf8"),
     readFile(receiptFormPath, "utf8"),
-    readFile(revisionHistoryPagePath, "utf8"),
+    readDrawingRevisionPage(),
     readFile(localePath, "utf8"),
   ]);
   assert.match(source, /permittedProjectDetails\(handle, projectId\)/);
@@ -26,7 +26,9 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(source, /formatDate\(item\.sentAt, locale, timeZone\)/);
   assert.match(source, /formatDate\(item\.receivedAt, locale, timeZone\)/);
   assert.match(source, /href=\{`\/dashboard\/projects\/\$\{encodeURIComponent\(projectId\)\}\/design\/drawings\/\$\{encodeURIComponent\(revision\.drawingId\)\}\/revisions#revision-\$\{encodeURIComponent\(revision\.revisionId\)\}`\}/);
-  assert.match(revisionHistoryPage, /<tr id=\{`revision-\$\{revision\.revisionId\}`\}/);
+  // Links end in "#revision-<id>": the workspace opens that revision and its drawing card carries the anchor.
+  assert.match(revisionHistoryPage, /<Card id=\{`revision-\$\{revision\.revisionId\}`\}/);
+  assert.match(revisionHistoryPage, /\/\^#revision-\(\.\+\)\$\/\.exec\(window\.location\.hash\)/);
   assert.match(source, /\{copy\.openRevisionHistory\}/);
   assert.match(source, /formatRelativeAge\(item\.receivedAt, locale\)/);
   assert.match(source, /Intl\.RelativeTimeFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
