@@ -4,8 +4,10 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
+
+import { DesignSheetViewer, type SheetSource } from "./design-sheet-viewer";
 
 type Copy = {
   preview: string;
@@ -28,8 +30,8 @@ type PreviewState =
   | { status: "access-changed" }
   | { status: "unsupported" }
   | { status: "model" }
-  | { status: "ready-pdf"; url: string }
-  | { status: "ready-image"; url: string; mediaType: "image/png" | "image/jpeg" | "image/webp" }
+  | { status: "ready-pdf"; url: string; sheet: SheetSource }
+  | { status: "ready-image"; url: string; mediaType: "image/png" | "image/jpeg" | "image/webp"; sheet: SheetSource }
   | { status: "ready-text"; text: string };
 
 const PREVIEW_OPEN_EVENT = "ba:design-revision-evidence-preview-open";
@@ -103,7 +105,11 @@ export function DesignRevisionEvidencePreview({
 
   async function loadPreview() {
     close();
-    window.dispatchEvent(new CustomEvent(PREVIEW_OPEN_EVENT, { detail: { instanceId: previewInstanceId, groupId: previewGroupId ?? null } }));
+    window.dispatchEvent(
+      new CustomEvent(PREVIEW_OPEN_EVENT, {
+        detail: { instanceId: previewInstanceId, groupId: previewGroupId ?? null },
+      }),
+    );
     const currentRequest = requestNumber.current;
     const controller = new AbortController();
     pendingRequest.current = controller;
@@ -137,11 +143,11 @@ export function DesignRevisionEvidencePreview({
       } else if (result.format === "pdf") {
         const url = URL.createObjectURL(new Blob([result.bytes], { type: "application/pdf" }));
         objectUrl.current = url;
-        setPreview({ status: "ready-pdf", url });
+        setPreview({ status: "ready-pdf", url, sheet: { kind: "pdf", bytes: new Uint8Array(result.bytes) } });
       } else if (result.format === "image") {
         const url = URL.createObjectURL(new Blob([result.bytes], { type: result.mediaType }));
         objectUrl.current = url;
-        setPreview({ status: "ready-image", url, mediaType: result.mediaType });
+        setPreview({ status: "ready-image", url, mediaType: result.mediaType, sheet: { kind: "image", url } });
       } else if (/^\s*(ISO-10303-21|0\s+SECTION)/.test(result.text)) {
         // IFC, STEP and DXF files are text inside, but their source tells a reader nothing.
         setPreview({ status: "model" });
@@ -155,10 +161,10 @@ export function DesignRevisionEvidencePreview({
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads once when the page shows; loadPreview reads the latest state.
   useEffect(() => {
     // Load on mount. A fresh load each time, so React's development double mount cannot leave it stuck loading.
     if (autoOpen) void loadPreview();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpen]);
 
   const previewId = `design-evidence-preview-${previewInstanceId}`;
@@ -220,28 +226,46 @@ export function DesignRevisionEvidencePreview({
             </p>
           ) : null}
           {preview.status === "ready-pdf" ? (
-            <iframe
-              className="h-[min(75vh,900px)] w-full rounded-lg border bg-white"
-              referrerPolicy="no-referrer"
-              src={preview.url}
+            // The in-app viewer (zoom, move, pages, full screen); the browser's own viewer if this device cannot draw it.
+            <DesignSheetViewer
+              source={preview.sheet}
               title={copy.previewTitle.replace("{name}", revisionCode)}
+              locale={locale}
+              fallback={
+                <iframe
+                  className="h-[min(75vh,900px)] w-full rounded-lg border bg-white"
+                  referrerPolicy="no-referrer"
+                  src={preview.url}
+                  title={copy.previewTitle.replace("{name}", revisionCode)}
+                />
+              }
             />
           ) : null}
           {preview.status === "ready-text" ? (
-            <pre className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap" dir="auto">
+            <pre
+              className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap"
+              dir="auto"
+            >
               {preview.text}
             </pre>
           ) : null}
           {preview.status === "ready-image" ? (
-            <div className="max-h-[min(75vh,900px)] overflow-auto rounded-lg border bg-muted/20 p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="mx-auto h-auto max-w-full object-contain"
-                src={preview.url}
-                alt={revisionCode}
-                onError={() => setPreview({ status: "unsupported" })}
-              />
-            </div>
+            <DesignSheetViewer
+              source={preview.sheet}
+              title={copy.previewTitle.replace("{name}", revisionCode)}
+              locale={locale}
+              fallback={
+                <div className="max-h-[min(75vh,900px)] overflow-auto rounded-lg border bg-muted/20 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="mx-auto h-auto max-w-full object-contain"
+                    src={preview.url}
+                    alt={revisionCode}
+                    onError={() => setPreview({ status: "unsupported" })}
+                  />
+                </div>
+              }
+            />
           ) : null}
         </div>
       ) : null}

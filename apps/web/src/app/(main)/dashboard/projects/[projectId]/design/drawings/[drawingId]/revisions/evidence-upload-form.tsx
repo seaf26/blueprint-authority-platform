@@ -9,6 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { drawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
+
+/** CAD files open in the drawing viewer with layers; a PDF is a flat print. */
+function drawingFileKind(name: string): "cad" | "pdf" | null {
+  if (/\.(dwg|dxf)$/i.test(name)) return "cad";
+  if (/\.pdf$/i.test(name)) return "pdf";
+  return null;
+}
 
 type Props = {
   projectId: string;
@@ -49,6 +57,8 @@ function messageFor(status: string, copy: Props["copy"]): string {
 export function EvidenceUploadForm({ projectId, drawingId, revisionId, locale, copy }: Props) {
   const router = useRouter();
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const uploadCopy = drawingWorkspaceCopy[locale].upload;
+  const [chosenKind, setChosenKind] = useState<"cad" | "pdf" | null>(null);
   const dirtyKey = `design-revision-evidence-${revisionId}`;
   const formRef = useRef<HTMLFormElement>(null);
   const commandIds = useRef<{ upload: string; attach: string } | null>(null);
@@ -152,7 +162,10 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId, locale, c
             name="file"
             type="file"
             disabled={submitting || partialUpload !== null}
+            aria-describedby={`evidence-file-hint-${revisionId}`}
             onChange={(event) => {
+              const name = event.currentTarget.files?.[0]?.name ?? "";
+              setChosenKind(drawingFileKind(name));
               if (event.currentTarget.files?.length) markDirty(dirtyKey);
               else if (!partialUpload) clearDirty(dirtyKey);
             }}
@@ -162,6 +175,11 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId, locale, c
           {submitting ? copy.uploading : copy.uploadAndAttach}
         </Button>
       </form>
+      {/* Owner, 10 Dec 2026: ask designers for the CAD file, which the drawing viewer can open with layers and
+          measurements. Asked, not required: a PDF can still be sent. */}
+      <p id={`evidence-file-hint-${revisionId}`} className="text-muted-foreground text-xs" role="status">
+        {chosenKind ? uploadCopy[chosenKind === "pdf" ? "pdfChosen" : "cadChosen"] : uploadCopy.askCad}
+      </p>
       {hasUnsavedChanges ? <p className="text-muted-foreground text-xs" role="status">{copy.unsavedChanges}</p> : null}
       {partialUpload ? (
         <div className="flex flex-wrap items-center gap-2">

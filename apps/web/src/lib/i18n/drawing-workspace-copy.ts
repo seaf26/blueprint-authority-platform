@@ -49,6 +49,27 @@ const en = {
   actionsTitle: "Your next step on {code}",
   moreTitle: "More",
   justNow: "just now",
+  sheet: {
+    toolbar: "Drawing controls",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    fit: "Fit to screen",
+    zoomLevel: "{percent}%",
+    fullScreen: "Full screen",
+    exitFullScreen: "Exit full screen",
+    previousPage: "Previous page",
+    nextPage: "Next page",
+    page: "Page {page} of {count}",
+    hint: "Drag to move. Pinch, Ctrl + scroll or double-click to zoom.",
+    loading: "Opening the drawing…",
+  },
+  upload: {
+    askCad:
+      "Please upload the drawing's DWG or DXF file. Reviewers can then open it in the drawing viewer with its layers and measurements. A PDF shows only as a picture.",
+    pdfChosen:
+      "This is a PDF, so reviewers will see a picture only. If you have the DWG or DXF, upload that instead. You can still send the PDF.",
+    cadChosen: "DWG or DXF: reviewers can open it in the drawing viewer once it has been prepared.",
+  },
 };
 
 type DrawingWorkspaceCopy = typeof en;
@@ -98,6 +119,27 @@ const ar: DrawingWorkspaceCopy = {
   actionsTitle: "خطوتك التالية على {code}",
   moreTitle: "المزيد",
   justNow: "الآن",
+  sheet: {
+    toolbar: "أدوات عرض اللوحة",
+    zoomIn: "تكبير",
+    zoomOut: "تصغير",
+    fit: "ملاءمة الشاشة",
+    zoomLevel: "{percent}٪",
+    fullScreen: "ملء الشاشة",
+    exitFullScreen: "الخروج من ملء الشاشة",
+    previousPage: "الصفحة السابقة",
+    nextPage: "الصفحة التالية",
+    page: "صفحة {page} من {count}",
+    hint: "اسحب للتحريك. للتكبير: قرّب إصبعين أو Ctrl مع عجلة الفأرة أو انقر مرتين.",
+    loading: "جارٍ فتح اللوحة…",
+  },
+  upload: {
+    askCad:
+      "يُرجى رفع ملف اللوحة بصيغة DWG أو DXF، ليتمكن المراجعون من فتحه في عارض الرسومات بطبقاته وقياساته. أما ملف PDF فيظهر كصورة فقط.",
+    pdfChosen:
+      "هذا ملف PDF، لذا سيرى المراجعون صورة فقط. إن كان لديك ملف DWG أو DXF فارفعه بدلًا منه. ويمكنك إرسال ملف PDF مع ذلك.",
+    cadChosen: "ملف DWG أو DXF: يمكن للمراجعين فتحه في عارض الرسومات بعد تجهيزه.",
+  },
 };
 
 export const drawingWorkspaceCopy: Record<DashboardLocale, DrawingWorkspaceCopy> = { en, ar };
