@@ -89,6 +89,26 @@ test("cookie-authenticated mutations require same-origin double-submit CSRF", ()
   assert.equal(bffCore.requestHasValidCsrf(replayed), false);
 });
 
+test("behind a reverse proxy the configured public address is trusted, and nothing else", () => {
+  // The live server's Next.js sees its own listening address, not the public one.
+  const url = "https://0.0.0.0:3000/api/auth/login";
+  const previous = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.test";
+  try {
+    const fromSite = new Request(url, { method: "POST", headers: { origin: "https://app.example.test" } });
+    const fromElsewhere = new Request(url, { method: "POST", headers: { origin: "https://evil.example.test" } });
+    const noOrigin = new Request(url, { method: "POST" });
+    assert.equal(bffCore.requestHasTrustedOrigin(fromSite), true);
+    assert.equal(bffCore.requestHasTrustedOrigin(fromElsewhere), false);
+    assert.equal(bffCore.requestHasTrustedOrigin(noOrigin), false);
+    process.env.NEXT_PUBLIC_SITE_URL = "not a url";
+    assert.equal(bffCore.requestHasTrustedOrigin(fromSite), false);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = previous;
+  }
+});
+
 test("the BFF uses the actual secret-gated internal API route", () => {
   assert.equal(bffCore.internalBffPath("sessions/session-handle"), "/api/internal/bff/sessions/session-handle");
 });

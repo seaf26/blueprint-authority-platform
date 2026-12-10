@@ -20,7 +20,16 @@ function readCookie(cookieHeader, name) {
   try { return decodeURIComponent(value); } catch { return null; }
 }
 
-function requestHasTrustedOrigin(request) { const origin = request.headers.get("origin"); return origin !== null && origin === new URL(request.url).origin; }
+// Behind a reverse proxy (the live server), request.url is the app's own listening address
+// (e.g. https://0.0.0.0:3000), so the configured public address is trusted as well. Nothing else is.
+function configuredPublicOrigin() {
+  try { return process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).origin : null; } catch { return null; }
+}
+function requestHasTrustedOrigin(request) {
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  return origin === new URL(request.url).origin || origin === configuredPublicOrigin();
+}
 function safeEqual(left, right) { return Buffer.byteLength(left) === Buffer.byteLength(right) && timingSafeEqual(Buffer.from(left), Buffer.from(right)); }
 function requestHasValidCsrf(request) { const cookie = readCookie(request.headers.get("cookie"), CSRF_COOKIE); const header = request.headers.get("x-csrf-token"); return Boolean(cookie && header && safeEqual(cookie, header)); }
 function pkceChallenge(verifier) { return createHash("sha256").update(verifier).digest("base64url"); }
