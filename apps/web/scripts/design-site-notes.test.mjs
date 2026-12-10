@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readDrawingRevisionPage } from "./drawing-revision-page-source.mjs";
 
 import {
   addDesignRevisionSiteNote,
@@ -170,7 +171,7 @@ test("routes require session, CSRF and exact fields; the panel keeps drafts guar
     readFile(new URL("app/(main)/dashboard/_components/site-notes-panel.tsx", root), "utf8"),
     readFile(new URL(`${revisions}drawing-viewer.tsx`, root), "utf8"),
     readFile(new URL("lib/i18n/dashboard-locale.ts", root), "utf8"),
-    readFile(new URL(`${revisions}page.tsx`, root), "utf8"),
+    readDrawingRevisionPage(),
   ]);
 
   for (const source of [list, withdraw]) {
