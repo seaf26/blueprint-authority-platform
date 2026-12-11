@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Services\Assistant\SiteAssistantModel;
 use App\Modules\Tender\Services\MaterializeTenderPrequalificationDecisionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -1153,6 +1154,134 @@ final class TenderPrequalificationSubmissionTest extends TestCase
         $this->assertDatabaseCount('tender_prequalification_attempts', 1);
         $this->assertDatabaseCount('tender_prequalification_attempt_evidence', 6);
         $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_prequal_summary_is_off_by_default_and_only_for_the_technical_evaluator(): void
+    {
+        $this->seedPrequalAnswers();
+        $this->fakePrequalSummaryModel(false);
+        $owner = $this->ownerEvaluator();
+        $url = '/api/v1/tenders/'.self::TENDER_ID.'/prequalification/summary';
+
+        Passport::actingAs($owner);
+        $this->getJson($url)->assertOk()->assertExactJson(['data' => ['available' => false, 'remainingThisMonth' => 0]]);
+        $this->postJson($url, ['registrationId' => self::REGISTRATION_ID])->assertNotFound()->assertJsonPath('error.code', 'ASSISTANT_DISABLED');
+
+        $fake = $this->fakePrequalSummaryModel(true);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.available', true);
+        $this->postJson($url, ['registrationId' => '8a000000-0000-0000-0000-000000000099'])->assertNotFound()->assertJsonPath('error.code', 'PREQUAL_SUMMARY_NOT_FOUND');
+        $this->postJson($url, ['registrationId' => self::REGISTRATION_ID, 'score' => 5])->assertStatus(422);
+
+        Passport::actingAs($this->contractor);
+        $this->getJson($url)->assertNotFound()->assertJsonPath('error.code', 'PREQUAL_SUMMARY_NOT_FOUND');
+        $this->postJson($url, ['registrationId' => self::REGISTRATION_ID])->assertNotFound();
+        $this->assertSame([], $fake->calls);
+        $this->assertSame(0, DB::table('site_assistant_uses')->count());
+    }
+
+    public function test_prequal_summary_describes_one_contractor_and_drops_judgements_and_invented_figures(): void
+    {
+        $this->seedPrequalAnswers();
+        $fake = $this->fakePrequalSummaryModel(true, [
+            'overview' => 'Synthetic Contractor has 12 years in contracting. It is strong enough to pass.',
+            'facts' => [
+                'Annual turnover EGP 85,000,000',
+                'Work in hand EGP 30,000,000',
+                'One similar project: Villa compound, Sheikh Zayed, EGP 45,000,000',
+                'Recommended for prequalification',
+            ],
+            'gaps' => ['The similar project has no completion year.'],
+        ]);
+        Passport::actingAs($this->ownerEvaluator());
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/prequalification/summary', ['registrationId' => self::REGISTRATION_ID, 'locale' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.overview', 'Synthetic Contractor has 12 years in contracting.')
+            ->assertJsonPath('data.facts', ['Annual turnover EGP 85,000,000', 'One similar project: Villa compound, Sheikh Zayed, EGP 45,000,000'])
+            ->assertJsonPath('data.gaps', ['Required answer missing: Commercial register number', 'The similar project has no completion year.']);
+
+        $this->assertCount(1, $fake->calls);
+        [$system, $messages] = $fake->calls[0];
+        $this->assertStringContainsString('Describe; never judge', $system);
+        $sent = $messages[0]['content'];
+        $this->assertStringContainsString('Villa compound, Sheikh Zayed', $sent);
+        $this->assertStringContainsString('85,000,000', $sent);
+        $this->assertStringNotContainsString('Rival tower', $sent);
+        $use = DB::table('site_assistant_uses')->sole();
+        $this->assertSame('prequal-summary', $use->purpose);
+        $this->assertNull($use->contract_id);
+        $this->assertSame(self::PROJECT_ID, $use->project_id);
+    }
+
+    private function ownerEvaluator(): User
+    {
+        return User::query()->findOrFail(CustomerAccountLoginIdentity::query()->where('customer_account_id', '67000000-0000-0000-0000-000000000001')->value('user_id'));
+    }
+
+    private function seedPrequalAnswers(): void
+    {
+        config(['services.site_assistant.monthly_drafts_per_company' => 300]);
+        DB::table('tender_prequalification_questionnaires')->insert([
+            'tender_package_id' => self::TENDER_ID, 'project_id' => self::PROJECT_ID, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'questions' => json_encode([
+                ['key' => 'q1', 'en' => 'Years in contracting business', 'ar' => 'عدد سنوات العمل في المقاولات', 'type' => 'number', 'required' => true],
+                ['key' => 'q2', 'en' => 'Annual turnover last financial year (EGP)', 'ar' => 'حجم الأعمال السنوي', 'type' => 'number', 'required' => true],
+                ['key' => 'q3', 'en' => 'Similar projects', 'ar' => 'مشروعات مماثلة', 'type' => 'table', 'required' => true,
+                    'columns' => [['key' => 'c1', 'en' => 'Project', 'ar' => 'المشروع'], ['key' => 'c2', 'en' => 'Value (EGP)', 'ar' => 'القيمة']]],
+                ['key' => 'q4', 'en' => 'Commercial register number', 'ar' => 'رقم السجل التجاري', 'type' => 'text', 'required' => true],
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+        ]);
+        DB::table('tender_prequalification_answers')->insert([
+            'registration_id' => self::REGISTRATION_ID, 'tender_package_id' => self::TENDER_ID, 'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'record_version' => 1, 'updated_by_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'created_at' => now(), 'updated_at' => now(),
+            'answers' => json_encode(['q1' => 12, 'q2' => 85000000, 'q3' => [['c1' => 'Villa compound, Sheikh Zayed', 'c2' => '45,000,000']]], JSON_THROW_ON_ERROR),
+        ]);
+        Company::query()->create(['id' => self::RIVAL_COMPANY_ID, 'label' => 'Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        DB::table('tender_registrations')->insert([
+            'id' => self::RIVAL_REGISTRATION_ID, 'tender_package_id' => self::TENDER_ID, 'project_id' => self::PROJECT_ID, 'company_id' => self::RIVAL_COMPANY_ID,
+            'representative_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'state' => 'registered', 'business_version' => 1, 'record_version' => 1,
+            'command_id' => 'registration-rival-summary-fixture', 'command_fingerprint' => hash('sha256', 'registration-rival-summary-fixture'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tender_prequalification_answers')->insert([
+            'registration_id' => self::RIVAL_REGISTRATION_ID, 'tender_package_id' => self::TENDER_ID, 'company_id' => self::RIVAL_COMPANY_ID,
+            'record_version' => 1, 'updated_by_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'created_at' => now(), 'updated_at' => now(),
+            'answers' => json_encode(['q1' => 3, 'q3' => [['c1' => 'Rival tower', 'c2' => '9,000,000']]], JSON_THROW_ON_ERROR),
+        ]);
+    }
+
+    /** @param array<string,mixed>|null $output */
+    private function fakePrequalSummaryModel(bool $configured, ?array $output = null): object
+    {
+        $fake = new class($configured, $output) implements SiteAssistantModel
+        {
+            /** @var list<array{string,array<int,mixed>}> */
+            public array $calls = [];
+
+            /** @param array<string,mixed>|null $output */
+            public function __construct(public bool $configured, public ?array $output) {}
+
+            public function isConfigured(): bool
+            {
+                return $this->configured;
+            }
+
+            public function modelName(): string
+            {
+                return 'fake-model';
+            }
+
+            public function complete(string $system, array $messages, array $schema): array
+            {
+                $this->calls[] = [$system, $messages];
+
+                return ['outcome' => 'answered', 'output' => $this->output ?? ['overview' => 'A contractor.', 'facts' => [], 'gaps' => []],
+                    'inputTokens' => 900, 'outputTokens' => 150, 'cacheReadTokens' => 0];
+            }
+        };
+        $this->app->instance(SiteAssistantModel::class, $fake);
+
+        return $fake;
     }
 
     private function submitUrl(?string $tenderId = null): string

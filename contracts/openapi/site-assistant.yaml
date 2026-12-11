@@ -133,6 +133,320 @@ paths:
         '503':
           description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/contracts/{contractId}/site/rfi-assistant:
+    get:
+      operationId: readSiteRfiAssistant
+      summary: Spec 351. Whether the RFI assistant is on for this engineer and contract, and drafts left this month.
+      description: >-
+        Same people as the RFI form itself (Contractor site engineer with the RFI submit grant on an available Site). Others get the same 404 as for an unknown contract. The monthly
+        cap is shared with the other assistants.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability. available is false while the assistant is turned off or the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/rfi-assistant/drafts:
+    post:
+      operationId: draftSiteRfiWithAssistant
+      summary: Spec 351. Ask the assistant to fill in the RFI form from a photo and the engineer's words. Nothing is sent.
+      description: >-
+        The engineer's words, the form as it stands and an optional photo go to the model; the whole form comes back,
+        checked against the form's own limits and fixed lists. Counts towards the company's monthly cap; one usage row
+        with token counts (purpose rfi) but no text or photo is stored.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 4000 }
+                history:
+                  type: string
+                  maxLength: 60000
+                  description: JSON list (max 24) of earlier turns, each {role engineer|assistant, text up to 4000 characters}.
+                current:
+                  type: string
+                  maxLength: 30000
+                  description: JSON object of the form as it stands (RfiDraft shape). Values are trimmed to the form's limits.
+                locale: { type: string, enum: [en, ar] }
+                photo: { type: string, format: binary, description: 'One JPEG, PNG or WebP photo, up to 5 MB. Not stored.' }
+      responses:
+        '200':
+          description: Reply and checked draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RfiDraftEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible contract (RFI_ASSISTANT_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/contracts/{contractId}/site/ncr-assistant:
+    get:
+      operationId: readSiteNcrAssistant
+      summary: Spec 351. Whether the NCR assistant is on for this engineer and contract, and drafts left this month.
+      description: >-
+        Same people as the NCR form itself (appointed resident engineer with the NCR raise grant on an available Site). Others get the same 404 as for an unknown contract. The monthly
+        cap is shared with the other assistants.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability. available is false while the assistant is turned off or the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/ncr-assistant/drafts:
+    post:
+      operationId: draftSiteNcrWithAssistant
+      summary: Spec 351. Ask the assistant to fill in the NCR form from a photo and the engineer's words. Nothing is sent.
+      description: >-
+        The engineer's words, the form as it stands and an optional photo go to the model; the whole form comes back,
+        checked against the form's own limits and fixed lists. Counts towards the company's monthly cap; one usage row
+        with token counts (purpose ncr) but no text or photo is stored.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 4000 }
+                history:
+                  type: string
+                  maxLength: 60000
+                  description: JSON list (max 24) of earlier turns, each {role engineer|assistant, text up to 4000 characters}.
+                current:
+                  type: string
+                  maxLength: 30000
+                  description: JSON object of the form as it stands (NcrDraft shape). Values are trimmed to the form's limits.
+                locale: { type: string, enum: [en, ar] }
+                photo: { type: string, format: binary, description: 'One JPEG, PNG or WebP photo, up to 5 MB. Not stored.' }
+      responses:
+        '200':
+          description: Reply and checked draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/NcrDraftEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible contract (NCR_ASSISTANT_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/company/price-buildups/{buildupId}/rate-suggestions:
+    get:
+      operationId: readBoqRateSuggestionAvailability
+      summary: Spec 355. Whether AI rate-item suggestions are on for this build-up and person.
+      description: >-
+        Only people who can edit the company's price build-ups, for a build-up of their own company. Others get the same
+        404 as for an unknown build-up. available is false while the assistant is off, the library is empty or the
+        monthly cap is used.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: buildupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: suggestBoqRateItems
+      summary: Spec 355. Suggest the company's own rate-library items for BOQ lines. Nothing is saved.
+      description: >-
+        The AI sees only line ref, description and unit, and library code, description, unit and discipline: no
+        quantities, costs or rates. Suggestions naming a line not sent or a code not in the library are dropped. One usage
+        row with token counts (purpose boq-match) but no text is stored.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: buildupId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lines]
+              properties:
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 150
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [line, description]
+                    properties:
+                      line: { type: integer, minimum: 0, maximum: 499 }
+                      ref: { type: [string, 'null'], maxLength: 40 }
+                      description: { type: string, minLength: 1, maxLength: 600 }
+                      unit: { type: [string, 'null'], maxLength: 20 }
+                locale: { type: string, enum: [en, ar] }
+      responses:
+        '200':
+          description: Suggestions and lines with no good match.
+          content: { application/json: { schema: { $ref: '#/components/schemas/BoqRateSuggestionsEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible build-up (RATE_SUGGESTIONS_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid lines (INVALID_REQUEST), empty library (RATE_LIBRARY_EMPTY) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/tenders/{tenderId}/prequalification/summary:
+    get:
+      operationId: readPrequalAnswerSummary
+      summary: Spec 354. Whether the AI summary of pre-qualification answers is on for this evaluator and tender.
+      description: >-
+        Only the owner's technical evaluator on a published tender with pre-qualification questions. Others get the same
+        404 as for an unknown tender. The monthly cap is shared with the other assistants.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability. available is false while the assistant is turned off or the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: summarisePrequalAnswers
+      summary: Spec 354. Summarise one contractor's pre-qualification answers. Describes only; nothing is kept.
+      description: >-
+        Reads only that contractor's answers. No ranking, comparison or Pass/Fail suggestion; judging lines and figures not
+        found in the answers are removed. Required answers left empty are always listed in gaps. One usage row with token
+        counts (purpose prequal-summary) but no text is stored.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [registrationId]
+              properties:
+                registrationId: { type: string, format: uuid }
+                locale: { type: string, enum: [en, ar] }
+      responses:
+        '200':
+          description: The summary.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PrequalSummaryEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible tender or contractor (PREQUAL_SUMMARY_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST), no answers yet (PREQUAL_SUMMARY_NO_ANSWERS) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/projects/{projectId}/ask:
+    get:
+      operationId: readAskYourProject
+      summary: Spec 353. Whether "Ask your project" is on for this manager and project, and answers left this month.
+      description: >-
+        Only managers (owner CEO or project manager, consultant project director, resident engineer, contractor site
+        manager) on a project with an active site contract. Others get the same 404 as for an unknown project. The monthly
+        cap is shared with the other assistants.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability. available is false while the assistant is turned off or the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProjectAskAvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: askYourProject
+      summary: Spec 353. Ask a question about the project's site and progress records. Read-only; nothing is kept.
+      description: >-
+        The answer uses only NCRs, inspections, RFIs, meetings, daily reports, tasks and programme dates the caller can
+        already read, with no money fields. Sources are keys of those records; the app builds the links. One usage row
+        with token counts (purpose ask-project) but no text is stored.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question]
+              properties:
+                question: { type: string, minLength: 1, maxLength: 500 }
+                history:
+                  type: array
+                  maxItems: 16
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [role, text]
+                    properties:
+                      role: { type: string, enum: [person, assistant] }
+                      text: { type: string, minLength: 1, maxLength: 4000 }
+                locale: { type: string, enum: [en, ar] }
+      responses:
+        '200':
+          description: The answer and the records it rests on.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProjectAnswerEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible project (PROJECT_ASSISTANT_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:
@@ -140,6 +454,91 @@ components:
       description: Error envelope with a stable code.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   schemas:
+    BoqRateSuggestionsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [suggestions, noMatch, remainingThisMonth]
+          properties:
+            suggestions:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [line, rateItemId, code, description, unit, unitDiffers, reason]
+                properties:
+                  line: { type: integer, minimum: 0 }
+                  rateItemId: { type: string, format: uuid }
+                  code: { type: string }
+                  description: { type: string }
+                  unit: { type: string }
+                  unitDiffers: { type: boolean }
+                  reason: { type: string }
+            noMatch:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [line, reason]
+                properties:
+                  line: { type: integer, minimum: 0 }
+                  reason: { type: string }
+            remainingThisMonth: { type: integer, minimum: 0 }
+    PrequalSummaryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [overview, facts, gaps, remainingThisMonth]
+          properties:
+            overview: { type: string, maxLength: 901 }
+            facts: { type: array, maxItems: 12, items: { type: string } }
+            gaps: { type: array, items: { type: string } }
+            remainingThisMonth: { type: integer, minimum: 0 }
+    ProjectAskAvailabilityEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, remainingThisMonth, roles]
+          properties:
+            available: { type: boolean }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            roles:
+              type: array
+              description: The manager roles the caller holds on the project; the Site page shows the box only to its own managers.
+              items: { type: string, enum: [owner-ceo, owner-project-manager, consultant-project-director, execution-resident-engineer, contractor-site-manager] }
+    ProjectAnswerEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [answer, sources, remainingThisMonth]
+          properties:
+            answer: { type: string, maxLength: 2500 }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            sources:
+              type: array
+              maxItems: 8
+              items:
+                type: object
+                additionalProperties: false
+                required: [kind, id, contractId, label, open]
+                properties:
+                  kind: { type: string, enum: [ncr, inspection, rfi, meeting, daily-report, task, programme] }
+                  id: { type: string, format: uuid }
+                  contractId: { type: string, format: uuid }
+                  label: { type: string, maxLength: 120 }
+                  open: { type: boolean, description: False when the caller cannot open that record's own page (owner staff and single inspections). }
     DailyReportDraftEnvelope:
       type: object
       required: [data]
@@ -233,6 +632,51 @@ components:
                   count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
                   location: { type: [string, 'null'], maxLength: 160 }
                   notes: { type: [string, 'null'], maxLength: 300 }
+    RfiDraftEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [reply, draft, observations, remainingThisMonth]
+          properties:
+            reply: { type: string, maxLength: 1500 }
+            observations: { type: array, maxItems: 3, items: { type: string, maxLength: 300 } }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            draft: { $ref: '#/components/schemas/RfiDraft' }
+    RfiDraft:
+      type: object
+      additionalProperties: false
+      required: [drawingId, subject, question]
+      properties:
+        drawingId: { type: [string, 'null'], format: uuid, description: 'One of the drawings the RFI form offers, or null.' }
+        subject: { type: [string, 'null'], maxLength: 255 }
+        question: { type: [string, 'null'], maxLength: 10000 }
+    NcrDraftEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [reply, draft, observations, remainingThisMonth]
+          properties:
+            reply: { type: string, maxLength: 1500 }
+            observations: { type: array, maxItems: 3, items: { type: string, maxLength: 300 } }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            draft: { $ref: '#/components/schemas/NcrDraft' }
+    NcrDraft:
+      type: object
+      additionalProperties: false
+      required: [discipline, severity, location, description, correctiveAction, deadline]
+      properties:
+        discipline: { type: [string, 'null'], enum: [Architectural, Structural, Mechanical, Electrical, Plumbing, null], description: 'Only a discipline the engineer may raise NCRs for.' }
+        severity: { type: [string, 'null'], maxLength: 32, description: 'minor, major or critical when the assistant chose it.' }
+        location: { type: [string, 'null'], maxLength: 255 }
+        description: { type: [string, 'null'], maxLength: 10000 }
+        correctiveAction: { type: [string, 'null'], maxLength: 10000 }
+        deadline: { type: [string, 'null'], pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$', description: 'Project local time, only when the engineer said one; null otherwise.' }
     DailyReportLines:
       type: array
       maxItems: 20

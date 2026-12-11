@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "cn";
 import { CameraIcon, ImagePlusIcon, MicIcon, RotateCcwIcon } from "lucide-react";
 
+import {
+  AiAllowance,
+  AiMark,
+  AiStatus,
+  AiVoiceBars,
+  AiWorkingSteps,
+  clock,
+  useElapsed,
+} from "@/components/ai/ai-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { VoiceTextarea } from "@/components/voice-textarea";
@@ -26,6 +35,8 @@ export type SiteAssistantNotes = { observations: string[] };
 
 type Turn = { role: "engineer" | "assistant"; text: string };
 type ErrorKey = keyof (typeof siteAssistantCopy)["en"]["errors"];
+/** Words for one Snap and speak panel; the RFI and NCR forms bring their own (spec 351). */
+export type SiteAssistantWords = (typeof siteAssistantCopy)["en"];
 type CameraState = "idle" | "starting" | "live" | "blocked";
 
 type SpeechResultLike = { isFinal: boolean; 0: { transcript: string } };
@@ -94,8 +105,11 @@ function snapFrame(video: HTMLVideoElement | null): Promise<File | null> {
  * Spec 301, design C "Snap and speak": one held button takes the photo and listens; on release the
  * photo and words go to the assistant, which only fills in the inspection request form through onDraft.
  * The engineer checks the review card and presses Send, which uses the normal request command.
+ *
+ * Spec 351 reuses the same panel on the RFI and NCR forms: they pass their own endpoint, words and the form as it
+ * stands (currentForm), and have no voice notes.
  */
-export function SiteInspectionAssistant({
+export function SiteInspectionAssistant<D = SiteAssistantDraft>({
   contractId,
   locale,
   csrf,
@@ -105,19 +119,33 @@ export function SiteInspectionAssistant({
   onAvailability,
   onFallback,
   onRecording,
+  endpoint = "site-inspection-assistant",
+  words,
+  currentForm,
+  testId = "site-inspection-assistant",
 }: {
   contractId: string;
   locale: DashboardLocale;
   csrf: string;
   photo: File | null;
   onPhoto: (file: File) => void;
-  onDraft: (draft: SiteAssistantDraft, notes: SiteAssistantNotes) => void;
+  onDraft: (draft: D, notes: SiteAssistantNotes) => void;
   onAvailability: (available: boolean) => void;
   onFallback: () => void;
   /** Owner 8 Dec 2026: the held recording is kept as one of the request's voice notes; a new hold replaces the last one. */
-  onRecording: (note: PendingVoiceNote, replaces: string | null) => void;
+  onRecording?: (note: PendingVoiceNote, replaces: string | null) => void;
+  /** Path under /api/contracts/{contractId}/ for availability; drafts go to {endpoint}/drafts. */
+  endpoint?: string;
+  words?: SiteAssistantWords;
+  /** The form as it stands, sent with each request so hand edits are kept (spec 351). */
+  currentForm?: () => unknown;
+  testId?: string;
 }) {
-  const copy = siteAssistantCopy[locale];
+  const copy = words ?? siteAssistantCopy[locale];
+  const ids = useId();
+  const titleId = `${ids}-title`;
+  const photoId = `${ids}-photo`;
+  const messageId = `${ids}-message`;
   const [available, setAvailable] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -131,6 +159,9 @@ export function SiteInspectionAssistant({
   const [heard, setHeard] = useState("");
   const [notHeard, setNotHeard] = useState(false);
   const [preview, setPreview] = useState("");
+  // The recording's own microphone, so the sound bars follow the real voice level.
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
+  const listened = useElapsed(holding);
   const shrunk = useRef<{ source: File; result: File } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -146,7 +177,7 @@ export function SiteInspectionAssistant({
 
   useEffect(() => {
     let alive = true;
-    void fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-inspection-assistant`, { cache: "no-store" })
+    void fetch(`/api/contracts/${encodeURIComponent(contractId)}/${endpoint}`, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((body) => {
         if (!alive) return;
@@ -159,7 +190,7 @@ export function SiteInspectionAssistant({
     return () => {
       alive = false;
     };
-  }, [contractId, onAvailability]);
+  }, [contractId, endpoint, onAvailability]);
 
   useEffect(() => {
     setSpeech(speechRecognition() !== null);
@@ -256,7 +287,7 @@ export function SiteInspectionAssistant({
   /** Records the voice while the button is held, as a voice note for the request (max 2 minutes). */
   function startRecording() {
     const type = recorderType();
-    if (type === null || !navigator.mediaDevices?.getUserMedia) {
+    if (!onRecording || type === null || !navigator.mediaDevices?.getUserMedia) {
       recorded.current = null;
       return;
     }
@@ -270,6 +301,7 @@ export function SiteInspectionAssistant({
       const media = type
         ? new MediaRecorder(microphone, { mimeType: type, audioBitsPerSecond: 32000 })
         : new MediaRecorder(microphone);
+      setMicStream(microphone);
       const chunks: Blob[] = [];
       const startedAt = Date.now();
       const done = new Promise<PendingVoiceNote | null>((resolve) => {
@@ -278,6 +310,7 @@ export function SiteInspectionAssistant({
         };
         media.onstop = () => {
           for (const track of microphone.getTracks()) track.stop();
+          setMicStream(null);
           recorder.current = null;
           const recordedType = [media.mimeType, type].find((value) => value.length > 0) ?? "audio/webm";
           const blob = new Blob(chunks, { type: recordedType.split(";")[0] });
@@ -301,7 +334,7 @@ export function SiteInspectionAssistant({
     if (recorder.current?.state === "recording") recorder.current.stop();
     const note = await (recorded.current ?? Promise.resolve(null));
     recorded.current = null;
-    if (!note) return;
+    if (!note || !onRecording) return;
     onRecording(note, lastRecording.current);
     lastRecording.current = note.id;
   }
@@ -355,6 +388,7 @@ export function SiteInspectionAssistant({
       body.append("message", text);
       body.append("history", JSON.stringify(turns.slice(-12)));
       body.append("locale", locale);
+      if (currentForm) body.append("current", JSON.stringify(currentForm() ?? {}));
       if (photoToSend) {
         if (shrunk.current?.source !== photoToSend) {
           try {
@@ -366,10 +400,11 @@ export function SiteInspectionAssistant({
         }
         body.append("photo", shrunk.current.result, shrunk.current.result.name);
       }
-      const response = await fetch(
-        `/api/contracts/${encodeURIComponent(contractId)}/site-inspection-assistant/drafts`,
-        { method: "POST", headers: { "X-CSRF-Token": csrf }, body },
-      );
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/${endpoint}/drafts`, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf },
+        body,
+      });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.status !== "ready") {
         const status = result?.status as string | undefined;
@@ -387,7 +422,7 @@ export function SiteInspectionAssistant({
       setRemaining(result.remainingThisMonth);
       setMessage("");
       setNotHeard(false);
-      onDraft(result.draft as SiteAssistantDraft, {
+      onDraft(result.draft as D, {
         observations: Array.isArray(result.observations) ? result.observations : [],
       });
     } catch {
@@ -415,15 +450,21 @@ export function SiteInspectionAssistant({
 
   return (
     <section
-      aria-labelledby="site-assistant-title"
-      className="bg-muted/30 flex flex-col gap-3 rounded-lg border p-3"
-      data-testid="site-inspection-assistant"
+      aria-labelledby={titleId}
+      className="bg-card flex flex-col gap-3 rounded-xl border p-3 shadow-xs"
+      data-testid={testId}
     >
-      <div className="flex flex-col gap-1">
-        <h3 id="site-assistant-title" className="font-medium">
-          {copy.title}
-        </h3>
-        {!drafted ? <p className="text-muted-foreground text-sm">{copy.description}</p> : null}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <AiMark />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 id={titleId} className="font-medium">
+              {copy.title}
+            </h3>
+            {!drafted ? <p className="text-muted-foreground text-sm">{copy.description}</p> : null}
+          </div>
+        </div>
+        <AiStatus busy={busy || holding} label={busy || holding ? copy.working : copy.ready} />
       </div>
 
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border bg-black/90 text-white">
@@ -459,16 +500,28 @@ export function SiteInspectionAssistant({
           </button>
         ) : null}
         {holding || (heard && !drafted) ? (
-          <p role="status" dir="auto" className="absolute inset-x-2 bottom-2 rounded-md bg-black/70 px-3 py-2 text-sm">
-            {heard || copy.listening}
-          </p>
+          <div className="absolute inset-x-2 bottom-2 flex flex-col gap-1.5 rounded-lg bg-black/70 px-3 py-2 backdrop-blur-sm">
+            {holding ? (
+              <div className="flex items-center gap-3 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span aria-hidden className="bg-destructive size-2 animate-pulse rounded-full" />
+                  {copy.listening}
+                </span>
+                <AiVoiceBars active={holding} className="h-5 flex-1 justify-end text-white/90" stream={micStream} />
+                <bdi className="tabular-nums">{clock(listened, locale)}</bdi>
+              </div>
+            ) : null}
+            <p role="status" dir="auto" className="text-sm">
+              {heard || (holding ? "" : copy.listening)}
+            </p>
+          </div>
         ) : null}
       </div>
       {photo && !holding ? <p className="text-muted-foreground text-xs">{copy.photoTaken}</p> : null}
 
       <input
         ref={fileInput}
-        id="site-assistant-photo"
+        id={photoId}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         capture="environment"
@@ -534,11 +587,22 @@ export function SiteInspectionAssistant({
         ) : null}
       </div>
 
+      {busy ? (
+        <AiWorkingSteps
+          active={busy}
+          locale={locale}
+          steps={photo ? copy.steps : copy.steps.slice(1)}
+          title={copy.asking}
+        />
+      ) : null}
       {lastReply ? (
-        <p dir="auto" className="bg-background rounded-md border px-3 py-2 text-sm" aria-live="polite">
-          <span className="text-muted-foreground block text-xs">{copy.assistant}</span>
-          {lastReply.text}
-        </p>
+        <div className="bg-muted/40 flex gap-2.5 rounded-lg border px-3 py-2 text-sm" aria-live="polite">
+          <AiMark className="size-6 rounded-md [&_svg]:size-3" />
+          <p dir="auto" className="min-w-0">
+            <span className="text-muted-foreground block text-xs">{copy.assistant}</span>
+            {lastReply.text}
+          </p>
+        </div>
       ) : null}
       {notHeard ? (
         <p role="status" className="text-sm">
@@ -557,7 +621,7 @@ export function SiteInspectionAssistant({
             {drafted ? copy.correction : copy.message}
             <VoiceTextarea
               locale={locale}
-              id="site-assistant-message"
+              id={messageId}
               dir="auto"
               rows={2}
               value={message}
@@ -590,15 +654,17 @@ export function SiteInspectionAssistant({
           {copy.errors[error]}
         </p>
       ) : null}
-      <p className="text-muted-foreground text-xs">
-        {remaining !== null
-          ? `${copy.remaining.replace(
+      <div className="flex flex-wrap items-center gap-2">
+        {remaining !== null ? (
+          <AiAllowance>
+            {copy.remaining.replace(
               "{count}",
               new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(remaining),
-            )} `
-          : ""}
-        {copy.disclaimer}
-      </p>
+            )}
+          </AiAllowance>
+        ) : null}
+        <p className="text-muted-foreground text-xs">{copy.disclaimer}</p>
+      </div>
     </section>
   );
 }

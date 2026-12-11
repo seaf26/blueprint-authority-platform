@@ -883,7 +883,7 @@ function parseTenderEvaluationQueueResponse(body, tenderId) {
         !Number.isFinite(Date.parse(version.server_recorded_at)) ||
         !(
           version.expires_at === null ||
-          (typeof version.expires_at === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(version.expires_at))
+          (typeof version.expires_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(version.expires_at))
         )
       )
         return null;

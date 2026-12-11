@@ -19,7 +19,12 @@ test("talk through the day only fills in the report and never issues it", async 
   assert.match(panel, /onClick=\{\(\) => \(talkingNow\.current \? void endTalk\(\) : startTalk\(\)\)\}/);
   assert.match(panel, /MAX_VOICE_NOTE_SECONDS \* 1000/);
   // Phones end recognition after a pause: it restarts while the engineer is still talking.
-  assert.match(panel, /if \(talkingNow\.current && recognition\.current === listener\) \{\s*listen\(\);/);
+  assert.match(
+    panel,
+    /talkingNow\.current &&\s*recognition\.current === listener &&\s*!speechBlocked\.current &&\s*restarts\.current < 30/,
+  );
+  // ...but a refused microphone or dead speech service never restarts in a loop.
+  assert.match(panel, /"not-allowed", "service-not-allowed", "audio-capture"/);
   // The form as it stands goes with every request, so hand-typed changes are kept.
   assert.match(panel, /body\.append\("current", JSON\.stringify\(currentReport\(\)\)\)/);
   assert.match(panel, /shrinkPhoto\(photo\)/);

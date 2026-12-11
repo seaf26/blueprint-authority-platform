@@ -24,6 +24,7 @@ import {
   sheetHasContent,
 } from "@/lib/site/daily-report-sheet";
 
+import { AssistantReviewCard } from "./assistant-review-card";
 import { DailyReportSheetFields } from "./daily-report-sheet-fields";
 import { dailyReportAssistantCopy } from "./site-assistant-copy";
 import { type DailyReportAssistantDraft, SiteDailyReportAssistant } from "./site-daily-report-assistant";
@@ -732,34 +733,13 @@ export function DailyProgressReportForm({
         onSubmit={submit}
       >
         {showReview ? (
-          <section aria-labelledby="site-dr-review-title" className="flex flex-col gap-2 rounded-lg border p-3">
-            <div className="flex flex-col gap-0.5">
-              <h3 id="site-dr-review-title" className="font-medium">
-                {assistantCopy.reviewTitle}
-              </h3>
-              <p className="text-muted-foreground text-xs">{assistantCopy.reviewHelp}</p>
-            </div>
-            <ul className="flex flex-col divide-y rounded-md border">
-              {reviewRows.map((row) => (
-                <li key={row.field}>
-                  <button
-                    type="button"
-                    onClick={() => editField(row.field)}
-                    className="hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col gap-0.5 px-3 py-2 text-start focus-visible:ring-3 focus-visible:outline-none"
-                  >
-                    <span className="text-muted-foreground text-xs">{row.label}</span>
-                    <span
-                      dir="auto"
-                      className={
-                        row.value || !row.required ? "text-sm whitespace-pre-line" : "text-destructive text-sm"
-                      }
-                    >
-                      {row.value || (row.required ? assistantCopy.missing : assistantCopy.none)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <AssistantReviewCard
+            id="site-dr-review"
+            words={assistantCopy}
+            rows={reviewRows.map((row) => ({ ...row, optional: !row.required }))}
+            observations={assistantObservations ?? []}
+            onEdit={editField}
+          >
             {voiceNotes.length ? (
               <div className="flex flex-col gap-1.5">
                 <p className="text-muted-foreground text-xs">{siteVoiceNoteCopy[locale].listTitle}</p>
@@ -776,19 +756,7 @@ export function DailyProgressReportForm({
                 ))}
               </div>
             ) : null}
-            {assistantObservations?.length ? (
-              <div className="text-sm" role="note">
-                <p className="font-medium">{assistantCopy.checkPhoto}</p>
-                <ul className="list-disc ps-5">
-                  {assistantObservations.map((note) => (
-                    <li key={note} dir="auto">
-                      {note}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </section>
+          </AssistantReviewCard>
         ) : null}
         {manualHidden ? (
           <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,6 +21,8 @@ import {
   toCsv,
 } from "@/lib/company/rates";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+
+import { BoqLineSuggestion, BoqSuggestPanel, type LineSuggestion } from "./boq-rate-suggestions";
 
 const box = "h-9 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-70";
 
@@ -47,6 +49,8 @@ export function BuildupEditor({ locale, initial }: { locale: DashboardLocale; in
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Spec 355: AI suggestions by line position, each tied to the line's wording when it was made.
+  const [suggested, setSuggested] = useState<Record<number, LineSuggestion>>({});
   const editable = state.canEdit;
   const items = new Map(state.items.map((item) => [item.id, item]));
   const factor = (1 + (numberFrom(overhead) ?? 0) / 100) * (1 + (numberFrom(profit) ?? 0) / 100);
@@ -71,6 +75,29 @@ export function BuildupEditor({ locale, initial }: { locale: DashboardLocale; in
 
   const setLine = (index: number, patch: Partial<LineDraft>) =>
     setLines((list) => list.map((line, at) => (at === index ? { ...line, ...patch } : line)));
+
+  /** A suggestion still applies only while its line keeps the same wording and has no rate item. */
+  const openSuggestions = Object.fromEntries(
+    Object.entries(suggested).filter(
+      ([at, item]) => lines[Number(at)]?.description === item.description && !lines[Number(at)]?.rateItemId,
+    ),
+  ) as Record<number, LineSuggestion>;
+  const dropSuggestion = (index: number) =>
+    setSuggested((all) => Object.fromEntries(Object.entries(all).filter(([at]) => Number(at) !== index)));
+  function acceptSuggestions(indexes: number[]) {
+    const chosen = new Map<number, LineSuggestion>();
+    for (const index of indexes)
+      if (openSuggestions[index]?.kind === "match") chosen.set(index, openSuggestions[index]);
+    setLines((list) =>
+      list.map((line, at) => {
+        const item = chosen.get(at);
+        return item?.kind === "match"
+          ? { ...line, rateItemId: item.rateItemId, manualRate: "", unit: line.unit?.trim() ? line.unit : item.unit }
+          : line;
+      }),
+    );
+    setSuggested((all) => Object.fromEntries(Object.entries(all).filter(([at]) => !chosen.has(Number(at)))));
+  }
 
   function input(): BuildupInput {
     return {
@@ -216,6 +243,17 @@ export function BuildupEditor({ locale, initial }: { locale: DashboardLocale; in
         </CardContent>
       </Card>
 
+      {editable ? (
+        <BoqSuggestPanel
+          buildupId={state.id}
+          lines={lines}
+          locale={locale}
+          onAcceptAll={() => acceptSuggestions(Object.keys(openSuggestions).map(Number))}
+          onClear={() => setSuggested({})}
+          onResult={(found) => setSuggested((all) => ({ ...all, ...found }))}
+          open={openSuggestions}
+        />
+      ) : null}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full min-w-[60rem] text-sm">
           <thead className="bg-muted/50">
@@ -234,103 +272,119 @@ export function BuildupEditor({ locale, initial }: { locale: DashboardLocale; in
           <tbody>
             {lines.map((line, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: lines have no identity of their own; the position is the line.
-              <tr key={index} className="border-t align-top">
-                <td className="px-1 py-1">
-                  <input
-                    className={box}
-                    dir="ltr"
-                    aria-label={copy.ref}
-                    disabled={!editable}
-                    maxLength={40}
-                    value={line.ref ?? ""}
-                    onChange={(e) => setLine(index, { ref: e.target.value })}
-                  />
-                </td>
-                <td className="px-1 py-1">
-                  <input
-                    className={box}
-                    dir="auto"
-                    aria-label={copy.description}
-                    disabled={!editable}
-                    maxLength={300}
-                    value={line.description}
-                    onChange={(e) => setLine(index, { description: e.target.value })}
-                  />
-                  {priced[index].missing ? <span className="text-destructive text-xs">{copy.missingItem}</span> : null}
-                </td>
-                <td className="px-1 py-1">
-                  <input
-                    className={box}
-                    dir="auto"
-                    aria-label={copy.unit}
-                    disabled={!editable}
-                    maxLength={20}
-                    value={line.unit ?? ""}
-                    onChange={(e) => setLine(index, { unit: e.target.value })}
-                  />
-                </td>
-                <td className="px-1 py-1">
-                  <input
-                    className={box}
-                    dir="ltr"
-                    aria-label={copy.qty}
-                    disabled={!editable}
-                    inputMode="decimal"
-                    value={line.quantity}
-                    onChange={(e) => setLine(index, { quantity: e.target.value })}
-                  />
-                </td>
-                <td className="px-1 py-1">
-                  <select
-                    className={box}
-                    aria-label={copy.rateItem}
-                    dir="ltr"
-                    disabled={!editable}
-                    value={line.rateItemId ?? ""}
-                    onChange={(e) => {
-                      const item = items.get(e.target.value);
-                      setLine(index, {
-                        rateItemId: e.target.value || null,
-                        unit: line.unit?.trim() ? line.unit : (item?.unit ?? line.unit),
-                      });
-                    }}
-                  >
-                    <option value="">{copy.none}</option>
-                    {state.items.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.code} · {item.description.slice(0, 40)}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-1 py-1">
-                  <input
-                    className={box}
-                    dir="ltr"
-                    aria-label={copy.manualRate}
-                    disabled={!editable || Boolean(line.rateItemId)}
-                    inputMode="decimal"
-                    value={line.rateItemId ? "" : line.manualRate}
-                    placeholder={line.rateItemId ? money(priced[index].direct, locale) : ""}
-                    onChange={(e) => setLine(index, { manualRate: e.target.value })}
-                  />
-                </td>
-                <td className="px-2 py-2 text-end">{money(priced[index].unitRate, locale)}</td>
-                <td className="px-2 py-2 text-end font-medium">{money(priced[index].amount, locale)}</td>
-                <td className="px-1 py-1">
-                  {editable ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`${copy.remove} ${index + 1}`}
-                      onClick={() => setLines((list) => list.filter((_, at) => at !== index))}
+              <Fragment key={index}>
+                <tr className="border-t align-top">
+                  <td className="px-1 py-1">
+                    <input
+                      className={box}
+                      dir="ltr"
+                      aria-label={copy.ref}
+                      disabled={!editable}
+                      maxLength={40}
+                      value={line.ref ?? ""}
+                      onChange={(e) => setLine(index, { ref: e.target.value })}
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      className={box}
+                      dir="auto"
+                      aria-label={copy.description}
+                      disabled={!editable}
+                      maxLength={300}
+                      value={line.description}
+                      onChange={(e) => setLine(index, { description: e.target.value })}
+                    />
+                    {priced[index].missing ? (
+                      <span className="text-destructive text-xs">{copy.missingItem}</span>
+                    ) : null}
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      className={box}
+                      dir="auto"
+                      aria-label={copy.unit}
+                      disabled={!editable}
+                      maxLength={20}
+                      value={line.unit ?? ""}
+                      onChange={(e) => setLine(index, { unit: e.target.value })}
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      className={box}
+                      dir="ltr"
+                      aria-label={copy.qty}
+                      disabled={!editable}
+                      inputMode="decimal"
+                      value={line.quantity}
+                      onChange={(e) => setLine(index, { quantity: e.target.value })}
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <select
+                      className={box}
+                      aria-label={copy.rateItem}
+                      dir="ltr"
+                      disabled={!editable}
+                      value={line.rateItemId ?? ""}
+                      onChange={(e) => {
+                        const item = items.get(e.target.value);
+                        setLine(index, {
+                          rateItemId: e.target.value || null,
+                          unit: line.unit?.trim() ? line.unit : (item?.unit ?? line.unit),
+                        });
+                      }}
                     >
-                      ×
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
+                      <option value="">{copy.none}</option>
+                      {state.items.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.code} · {item.description.slice(0, 40)}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      className={box}
+                      dir="ltr"
+                      aria-label={copy.manualRate}
+                      disabled={!editable || Boolean(line.rateItemId)}
+                      inputMode="decimal"
+                      value={line.rateItemId ? "" : line.manualRate}
+                      placeholder={line.rateItemId ? money(priced[index].direct, locale) : ""}
+                      onChange={(e) => setLine(index, { manualRate: e.target.value })}
+                    />
+                  </td>
+                  <td className="px-2 py-2 text-end">{money(priced[index].unitRate, locale)}</td>
+                  <td className="px-2 py-2 text-end font-medium">{money(priced[index].amount, locale)}</td>
+                  <td className="px-1 py-1">
+                    {editable ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`${copy.remove} ${index + 1}`}
+                        onClick={() => setLines((list) => list.filter((_, at) => at !== index))}
+                      >
+                        ×
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+                {editable && openSuggestions[index] ? (
+                  <tr>
+                    <td className="px-1 pb-2" colSpan={9}>
+                      <BoqLineSuggestion
+                        locale={locale}
+                        onAccept={() => acceptSuggestions([index])}
+                        onIgnore={() => dropSuggestion(index)}
+                        suggestion={openSuggestions[index]}
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             ))}
           </tbody>
           <tfoot>

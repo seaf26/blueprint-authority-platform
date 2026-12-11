@@ -97,7 +97,8 @@ final readonly class DraftDailyReportWithAssistant
             'status' => 'ready',
             'reply' => Str::limit(is_string($output['reply'] ?? null) ? trim($output['reply']) : '', 1500, ''),
             'draft' => $this->checkedDraft(is_array($output['report'] ?? null) ? $output['report'] : [], $context['today']),
-            'observations' => $this->observations($output['observations'] ?? null),
+            // Notes are about the photo: without one there is nothing to note.
+            'observations' => $photo === null ? [] : $this->observations($output['observations'] ?? null),
             'remainingThisMonth' => $remaining,
         ];
     }
@@ -105,8 +106,9 @@ final readonly class DraftDailyReportWithAssistant
     /** @return array<string,mixed> */
     public static function schema(): array
     {
+        // The API allows at most 16 nullable fields per schema, so text that was not said is "" and only
+        // numbers are nullable. checkedDraft() turns "" into null.
         $string = ['type' => 'string'];
-        $nullableString = ['anyOf' => [['type' => 'string'], ['type' => 'null']]];
         $nullableInteger = ['anyOf' => [['type' => 'integer'], ['type' => 'null']]];
         $nullableNumber = ['anyOf' => [['type' => 'number'], ['type' => 'null']]];
         $list = ['type' => 'array', 'items' => $string];
@@ -123,18 +125,18 @@ final readonly class DraftDailyReportWithAssistant
         $sheet = [
             'type' => 'object',
             'properties' => [
-                'weatherCondition' => ['anyOf' => [['type' => 'string', 'enum' => DailyReportSheets::WEATHER], ['type' => 'null']]],
-                'temperature' => $nullableString,
-                'humidity' => $nullableString,
-                'notes' => $nullableString,
+                'weatherCondition' => ['type' => 'string', 'enum' => [...DailyReportSheets::WEATHER, '']],
+                'temperature' => $string,
+                'humidity' => $string,
+                'notes' => $string,
                 'activities' => $table([
-                    'activity' => $nullableString, 'location' => $nullableString, 'hours' => $nullableString,
-                    'quantityDone' => $nullableNumber, 'unit' => $nullableString, 'crews' => $nullableInteger,
+                    'activity' => $string, 'location' => $string, 'hours' => $string,
+                    'quantityDone' => $nullableNumber, 'unit' => $string, 'crews' => $nullableInteger,
                 ]),
-                'materials' => $table(['material' => $nullableString, 'quantity' => $nullableString, 'notes' => $nullableString]),
-                'staff' => $table(['role' => $nullableString, 'count' => $nullableInteger]),
-                'workers' => $table(['trade' => $nullableString, 'count' => $nullableInteger, 'notes' => $nullableString]),
-                'equipment' => $table(['name' => $nullableString, 'count' => $nullableInteger, 'location' => $nullableString, 'notes' => $nullableString]),
+                'materials' => $table(['material' => $string, 'quantity' => $string, 'notes' => $string]),
+                'staff' => $table(['role' => $string, 'count' => $nullableInteger]),
+                'workers' => $table(['trade' => $string, 'count' => $nullableInteger, 'notes' => $string]),
+                'equipment' => $table(['name' => $string, 'count' => $nullableInteger, 'location' => $string, 'notes' => $string]),
             ],
             'required' => ['weatherCondition', 'temperature', 'humidity', 'notes', 'activities', 'materials', 'staff', 'workers', 'equipment'],
             'additionalProperties' => false,
@@ -147,8 +149,8 @@ final readonly class DraftDailyReportWithAssistant
                 'report' => [
                     'type' => 'object',
                     'properties' => [
-                        'reportDate' => $nullableString + ['description' => 'YYYY-MM-DD.'],
-                        'weather' => $nullableString,
+                        'reportDate' => $string + ['description' => 'YYYY-MM-DD.'],
+                        'weather' => $string,
                         'labourCount' => $nullableInteger,
                         'equipment' => $list,
                         'completedActivities' => $list,
@@ -238,22 +240,23 @@ You get the report as it stands now (it may already have values typed by hand). 
 Fields:
 - reportDate: the day the report is about, YYYY-MM-DD. Today is {$today} ({$timeZone}). Keep the current value unless the engineer names another day; never later than today and never before {$earliest}.
 - weather: one short line, for example "Sunny, 32°C, light wind".
-- labourCount: total number of people working on site that day. If the engineer gives numbers per trade or role, add them up. null if no numbers were given.
+- labourCount: total number of people working on site that day. If the engineer says a total, use that total. If they give only numbers per trade or role, add them up. If a total they said does not match the parts, keep their total and point out the difference in the reply. null if no numbers were given.
 - equipment: one line per kind of equipment with its number, for example "Tower crane x1".
 - completedActivities: work finished today, one line each, with location (level, zone, grid) and quantity when said.
 - ongoingActivities: work started or still going, one line each.
 - issues: problems on site (quality, safety, design questions, access), one line each.
 - delays: anything that held work up, with the cause and how long when said, one line each.
 - sheet: the details of the paper form.
-  - weatherCondition: one of {$weather}, or null. "rainy" for rain; "unworkable" only if the weather stopped work.
-  - temperature and humidity: short text such as "32°C" or "45%", or null.
-  - notes: anything worth recording that fits nowhere else, or null.
-  - activities: one row per activity done or going today: activity, location, hours (for example "8" or "07:00-15:00"), quantityDone (a number) with its unit (for example "m3", "m2", "t", "no."), crews (a number). Use null for anything not said.
+  - weatherCondition: one of {$weather}, or "". "rainy" for rain; "unworkable" only if the weather stopped work.
+  - temperature and humidity: short text such as "32°C" or "45%", or "".
+  - notes: anything worth recording that fits nowhere else, or "".
+  - activities: one row per activity done or going today: activity, location, hours (for example "8" or "07:00-15:00"), quantityDone (a number) with its unit (for example "m3", "m2", "t", "no."), crews (a number). Use "" (text) or null (numbers) for anything not said.
   - materials: one row per material delivered or used, with quantity (text with unit) and notes.
   - staff: engineers, supervisors, foremen and other staff by role with their count.
   - workers: workers by trade (carpenters, steel fixers, masons, labourers...) with their count.
   - equipment: one row per kind of equipment with count and location.
   Fill the sheet from the same words as the main fields: for example workers by trade go both into labourCount (the total) and sheet.workers.
+- Text that was not said is an empty string ""; numbers that were not said are null. Never fill a value with "not given" or a guess.
 - Write every value in the language the engineer used. Keep numbers, grid lines and units exactly as said. Never invent quantities, counts, names or causes. If something important is unclear, leave it out and ask about it in the reply.
 - Each list has at most 20 lines; each line at most 300 characters. Each table has at most 40 rows.
 - observations: up to 3 short, careful notes about what the photo may show that the engineer could add or check (for example workers without helmets, debris, standing water). Say "may" or "appears": you cannot see everything. Use an empty list if nothing stands out or there is no photo.

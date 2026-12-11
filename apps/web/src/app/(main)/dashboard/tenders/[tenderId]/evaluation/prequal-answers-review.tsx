@@ -3,8 +3,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { answerText, type EvaluatorAnswers, prequalQuestionsCopy, textOf } from "@/lib/tender/prequal-questions";
 
+import { PrequalSummary } from "./prequal-summary";
+
 /** Every registered contractor's answers to the pre-qualification questions, for the evaluator (spec 345). */
-export function PrequalAnswersReview({ locale, data }: { locale: DashboardLocale; data: EvaluatorAnswers }) {
+export function PrequalAnswersReview({
+  locale,
+  data,
+  tenderId,
+}: {
+  locale: DashboardLocale;
+  data: EvaluatorAnswers;
+  /** Spec 354: when given, the evaluator can ask the AI for a summary of each contractor's answers. */
+  tenderId?: string;
+}) {
   const copy = prequalQuestionsCopy[locale];
   if (data.questions.length === 0) return null;
   return (
@@ -33,6 +44,9 @@ export function PrequalAnswersReview({ locale, data }: { locale: DashboardLocale
                 )}
               </span>
             </div>
+            {tenderId && Object.keys(contractor.answers).length > 0 ? (
+              <PrequalSummary locale={locale} registrationId={contractor.registrationId} tenderId={tenderId} />
+            ) : null}
             {Object.keys(contractor.answers).length === 0 ? (
               <p className="text-muted-foreground text-sm">{copy.noAnswers}</p>
             ) : (

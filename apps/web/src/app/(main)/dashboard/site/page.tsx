@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { ProjectAskBox } from "../projects/[projectId]/project-ask-box";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectDateInputValue } from "@/lib/i18n/project-date";
 import { siteCreateCopy } from "@/lib/i18n/site-create-copy";
@@ -83,6 +84,15 @@ export default async function Page({
           />
         ) : null}
       </SiteCommandCenter>
+      {/* Spec 353, owner 11 Dec 2026: the site's own managers ask here, as they cannot open the project Overview.
+          Owner 11 Dec: below the waiting site work, so that work stays first on a phone. */}
+      {projectId && UUID.test(projectId) ? (
+        <ProjectAskBox
+          forRoles={["execution-resident-engineer", "contractor-site-manager"]}
+          locale={locale}
+          projectId={projectId}
+        />
+      ) : null}
       <SiteCreateForms
         copy={siteCreateCopy[locale]}
         forms={[

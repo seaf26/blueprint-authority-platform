@@ -5,6 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { ImagePlusIcon, MicIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
 
+import {
+  AiAllowance,
+  AiMark,
+  AiStatus,
+  AiVoiceBars,
+  AiWorkingSteps,
+  clock,
+  useElapsed,
+} from "@/components/ai/ai-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { VoiceTextarea } from "@/components/voice-textarea";
@@ -86,10 +95,16 @@ export function SiteDailyReportAssistant({
   const [heard, setHeard] = useState("");
   const [notHeard, setNotHeard] = useState(false);
   const [preview, setPreview] = useState("");
+  // The recording's own microphone, so the sound bars follow the real voice level.
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
+  const talked = useElapsed(talking);
   const fileInput = useRef<HTMLInputElement>(null);
   const recognition = useRef<SpeechLike | null>(null);
   const listeningEnded = useRef<Promise<void> | null>(null);
   const committed = useRef("");
+  // Restarts after a pause are fine; a refused microphone or a dead service must not restart forever.
+  const restarts = useRef(0);
+  const speechBlocked = useRef(false);
   const transcript = useRef("");
   const talkingNow = useRef(false);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -157,11 +172,19 @@ export function SiteDailyReportAssistant({
       transcript.current = `${committed.current} ${finals}`.trim();
       setHeard(`${committed.current} ${finals}${interim}`.trim());
     };
-    listener.onerror = () => undefined;
+    listener.onerror = (event) => {
+      if (
+        ["not-allowed", "service-not-allowed", "audio-capture", "network", "language-not-supported"].includes(
+          event.error,
+        )
+      )
+        speechBlocked.current = true;
+    };
     listeningEnded.current = new Promise((resolve) => {
       listener.onend = () => {
         committed.current = transcript.current;
-        if (talkingNow.current && recognition.current === listener) {
+        if (talkingNow.current && recognition.current === listener && !speechBlocked.current && restarts.current < 30) {
+          restarts.current += 1;
           listen();
           return;
         }
@@ -204,6 +227,7 @@ export function SiteDailyReportAssistant({
       const media = type
         ? new MediaRecorder(microphone, { mimeType: type, audioBitsPerSecond: 32000 })
         : new MediaRecorder(microphone);
+      setMicStream(microphone);
       const chunks: Blob[] = [];
       const startedAt = Date.now();
       const done = new Promise<PendingVoiceNote | null>((resolve) => {
@@ -212,6 +236,7 @@ export function SiteDailyReportAssistant({
         };
         media.onstop = () => {
           for (const track of microphone.getTracks()) track.stop();
+          setMicStream(null);
           recorder.current = null;
           const recordedType = [media.mimeType, type].find((value) => value.length > 0) ?? "audio/webm";
           const blob = new Blob(chunks, { type: recordedType.split(";")[0] });
@@ -245,6 +270,8 @@ export function SiteDailyReportAssistant({
     setHeard("");
     committed.current = "";
     transcript.current = "";
+    restarts.current = 0;
+    speechBlocked.current = false;
     listen();
     startRecording();
     // A voice note is at most 2 minutes, so the talk stops there too.
@@ -339,14 +366,20 @@ export function SiteDailyReportAssistant({
   return (
     <section
       aria-labelledby="site-daily-assistant-title"
-      className="bg-muted/30 flex flex-col gap-3 rounded-lg border p-3"
+      className="bg-card flex flex-col gap-3 rounded-xl border p-3 shadow-xs"
       data-testid="site-daily-report-assistant"
     >
-      <div className="flex flex-col gap-1">
-        <h3 id="site-daily-assistant-title" className="font-medium">
-          {copy.title}
-        </h3>
-        {!drafted ? <p className="text-muted-foreground text-sm">{copy.description}</p> : null}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <AiMark />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 id="site-daily-assistant-title" className="font-medium">
+              {copy.title}
+            </h3>
+            {!drafted ? <p className="text-muted-foreground text-sm">{copy.description}</p> : null}
+          </div>
+        </div>
+        <AiStatus busy={busy || talking} label={busy || talking ? copy.working : copy.ready} />
       </div>
 
       {speech ? (
@@ -373,9 +406,21 @@ export function SiteDailyReportAssistant({
         </p>
       )}
       {talking || (heard && busy) ? (
-        <p role="status" dir="auto" className="bg-background rounded-md border px-3 py-2 text-sm">
-          {heard || copy.listening}
-        </p>
+        <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border px-3 py-2">
+          {talking ? (
+            <div className="flex items-center gap-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span aria-hidden className="bg-destructive size-2 animate-pulse rounded-full" />
+                {copy.listening}
+              </span>
+              <AiVoiceBars active={talking} className="text-primary h-6 flex-1 justify-end" stream={micStream} />
+              <bdi className="text-muted-foreground tabular-nums">{clock(talked, locale)}</bdi>
+            </div>
+          ) : null}
+          <p role="status" dir="auto" className="text-sm">
+            {heard || (talking ? "" : copy.listening)}
+          </p>
+        </div>
       ) : null}
 
       <input
@@ -414,11 +459,15 @@ export function SiteDailyReportAssistant({
       </div>
       {photo ? <p className="text-muted-foreground text-xs">{copy.photoAdded}</p> : null}
 
+      {busy ? <AiWorkingSteps active={busy} locale={locale} steps={copy.steps} title={copy.asking} /> : null}
       {lastReply ? (
-        <p dir="auto" className="bg-background rounded-md border px-3 py-2 text-sm" aria-live="polite">
-          <span className="text-muted-foreground block text-xs">{copy.assistant}</span>
-          {lastReply.text}
-        </p>
+        <div className="bg-muted/40 flex gap-2.5 rounded-lg border px-3 py-2 text-sm" aria-live="polite">
+          <AiMark className="size-6 rounded-md [&_svg]:size-3" />
+          <p dir="auto" className="min-w-0">
+            <span className="text-muted-foreground block text-xs">{copy.assistant}</span>
+            {lastReply.text}
+          </p>
+        </div>
       ) : null}
       {notHeard ? (
         <p role="status" className="text-sm">
@@ -463,15 +512,17 @@ export function SiteDailyReportAssistant({
           {copy.errors[error]}
         </p>
       ) : null}
-      <p className="text-muted-foreground text-xs">
-        {remaining !== null
-          ? `${copy.remaining.replace(
+      <div className="flex flex-wrap items-center gap-2">
+        {remaining !== null ? (
+          <AiAllowance>
+            {copy.remaining.replace(
               "{count}",
               new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(remaining),
-            )} `
-          : ""}
-        {copy.disclaimer}
-      </p>
+            )}
+          </AiAllowance>
+        ) : null}
+        <p className="text-muted-foreground text-xs">{copy.disclaimer}</p>
+      </div>
     </section>
   );
 }

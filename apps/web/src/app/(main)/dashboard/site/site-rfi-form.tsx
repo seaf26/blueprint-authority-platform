@@ -14,8 +14,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
+import { AssistantReviewCard } from "./assistant-review-card";
 import { fillHandoff, handoffPictureFile, markupHandoffCopy, takeMarkupHandoff } from "./drawing-markup/markup-handoff";
 import { PinPicturePreview } from "./drawing-markup/pin-picture-preview";
+import { issueAssistantCopy } from "./site-assistant-copy";
+import { type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
+
+/** Spec 351: what the RFI assistant fills in. The drawing is always one of this form's own options. */
+type RfiDraft = { drawingId: string | null; subject: string | null; question: string | null };
 
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type OptionsResponse = { status: string; items?: Drawing[] };
@@ -46,8 +52,17 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
   const [fromPin, setFromPin] = useState<string | null>(null);
   const [pinFile, setPinFile] = useState<File | null>(null);
   const handoffTried = useRef(false);
+  // Spec 351, design C: with the assistant on, the full form sits behind "Fill in by hand".
+  const [assistantOn, setAssistantOn] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [assistantNotes, setAssistantNotes] = useState<SiteAssistantNotes | null>(null);
+  // The form starts on its first drawing; the assistant only hears about a drawing someone actually chose.
+  const [drawingChosen, setDrawingChosen] = useState(false);
+  const assistantWords = issueAssistantCopy.rfi[locale];
   const drawing = useMemo(() => drawings.find((item) => item.id === drawingId) ?? null, [drawings, drawingId]);
   const locked = Boolean(rfiId);
+  const manualHidden = assistantOn && !manualOpen && !locked && !submitted;
+  const showReview = manualHidden && assistantNotes !== null;
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -83,7 +98,10 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
     const handoff = takeMarkupHandoff("rfi", contractId);
     if (!handoff) return;
     const words = markupHandoffCopy[locale];
-    if (drawings.some((item) => item.id === handoff.shopDrawingId)) setDrawingId(handoff.shopDrawingId);
+    if (drawings.some((item) => item.id === handoff.shopDrawingId)) {
+      setDrawingId(handoff.shopDrawingId);
+      setDrawingChosen(true);
+    }
     setSubject(fillHandoff(words.subject, handoff, locale).slice(0, 255));
     setQuestion(fillHandoff(words.body, handoff, locale));
     setFromPin(fillHandoff(words.filledFrom, handoff, locale));
@@ -96,8 +114,46 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
     window.requestAnimationFrame(() => document.getElementById("site-rfi-form")?.scrollIntoView({ block: "start" }));
   }, [state, contractId, drawings, locale, navigation]);
 
+  // Tapping a review line opens the full form at that field.
+  function editField(id: string) {
+    setManualOpen(true);
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id);
+      field?.scrollIntoView({ block: "center" });
+      field?.focus();
+    });
+  }
+
+  // Spec 351: the photo taken in the assistant panel is the RFI's supporting file.
+  function takeAssistantPhoto(picture: File) {
+    setFile(picture);
+    setPinFile(null);
+    navigation.markDirty("site-rfi-compose");
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(picture);
+      if (fileInputRef.current) fileInputRef.current.files = transfer.files;
+    } catch {
+      // Older browsers cannot set a file input; the photo is still kept in state for sending.
+    }
+  }
+
+  function applyAssistantDraft(draft: RfiDraft, notes: SiteAssistantNotes) {
+    setAssistantNotes(notes);
+    // No drawing that fits: the engineer chooses one, rather than keeping the form's first drawing by default.
+    const fits = Boolean(draft.drawingId && drawings.some((item) => item.id === draft.drawingId));
+    setDrawingId(fits && draft.drawingId ? draft.drawingId : "");
+    setDrawingChosen(fits);
+    setSubject((draft.subject ?? "").slice(0, 255));
+    setQuestion((draft.question ?? "").slice(0, 10000));
+    navigation.markDirty("site-rfi-compose");
+  }
+
   function reset() {
     navigation.clearDirty("site-rfi-compose");
+    setAssistantNotes(null);
+    setManualOpen(false);
+    setDrawingChosen(false);
     setSubject("");
     setQuestion("");
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -203,70 +259,120 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
             className="flex flex-col gap-4"
             onChange={() => navigation.markDirty("site-rfi-compose")}
             onSubmit={(event) => void submit(event)}
+            onInvalidCapture={() => setManualOpen(true)}
           >
             {fromPin ? (
               <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
                 {fromPin}
               </p>
             ) : null}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-drawing">{copy.relatedDrawing}</Label>
-              <NativeSelect
-                id="site-rfi-drawing"
-                value={drawingId}
-                disabled={locked || busy || submitted}
-                onChange={(event) => setDrawingId(event.target.value)}
-              >
-                {drawings.map((item) => (
-                  <option key={item.id} value={item.id} dir="auto">
-                    {item.drawingNumber} · {item.title} ·{" "}
-                    {disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline} · v
-                    {item.businessVersion}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-subject">{copy.subject}</Label>
-              <Input
-                id="site-rfi-subject"
-                value={subject}
-                maxLength={255}
-                required
-                disabled={locked || busy || submitted}
-                dir="auto"
-                onChange={(event) => setSubject(event.target.value)}
+            {contractId && !locked && !submitted ? (
+              <SiteInspectionAssistant<RfiDraft>
+                contractId={contractId}
+                locale={locale}
+                csrf={csrf}
+                photo={file?.type.startsWith("image/") ? file : null}
+                onPhoto={takeAssistantPhoto}
+                onDraft={applyAssistantDraft}
+                onAvailability={setAssistantOn}
+                onFallback={() => setManualOpen(true)}
+                endpoint="site-issue-assistant/rfi"
+                words={assistantWords}
+                currentForm={() => ({ drawingId: drawingChosen ? drawingId : "", subject, question })}
+                testId="site-rfi-assistant"
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-question">{copy.question}</Label>
-              <Textarea
-                id="site-rfi-question"
-                value={question}
-                maxLength={10000}
-                required
-                disabled={locked || busy || submitted}
-                dir="auto"
-                onChange={(event) => setQuestion(event.target.value)}
+            ) : null}
+            {showReview ? (
+              <AssistantReviewCard
+                id="site-rfi-review"
+                words={assistantWords}
+                observations={assistantNotes?.observations ?? []}
+                onEdit={editField}
+                rows={[
+                  {
+                    field: "site-rfi-drawing",
+                    label: copy.relatedDrawing,
+                    value: drawing ? `${drawing.drawingNumber} · ${drawing.title}` : "",
+                    missing: assistantWords.chooseDrawing,
+                  },
+                  { field: "site-rfi-subject", label: copy.subject, value: subject.trim() },
+                  { field: "site-rfi-question", label: copy.question, value: question.trim() },
+                ]}
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-attachment">{copy.supportingFile}</Label>
-              <Input
-                ref={fileInputRef}
-                id="site-rfi-attachment"
-                type="file"
-                disabled={locked || busy || submitted}
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              />
-              {file && pinFile === file ? (
-                <PinPicturePreview
-                  file={file}
-                  caption={markupHandoffCopy[locale].pictureAttached.replace("{name}", file.name)}
+            ) : null}
+            {manualHidden ? (
+              <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>
+                {showReview ? assistantWords.editAll : assistantWords.byHand}
+              </Button>
+            ) : null}
+            <div hidden={manualHidden} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="site-rfi-drawing">{copy.relatedDrawing}</Label>
+                <NativeSelect
+                  id="site-rfi-drawing"
+                  value={drawingId}
+                  disabled={locked || busy || submitted}
+                  onChange={(event) => {
+                    setDrawingId(event.target.value);
+                    setDrawingChosen(true);
+                  }}
+                >
+                  {drawingId === "" ? (
+                    <option value="" disabled>
+                      {assistantWords.chooseDrawing}
+                    </option>
+                  ) : null}
+                  {drawings.map((item) => (
+                    <option key={item.id} value={item.id} dir="auto">
+                      {item.drawingNumber} · {item.title} ·{" "}
+                      {disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline} · v
+                      {item.businessVersion}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="site-rfi-subject">{copy.subject}</Label>
+                <Input
+                  id="site-rfi-subject"
+                  value={subject}
+                  maxLength={255}
+                  required
+                  disabled={locked || busy || submitted}
+                  dir="auto"
+                  onChange={(event) => setSubject(event.target.value)}
                 />
-              ) : null}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="site-rfi-question">{copy.question}</Label>
+                <Textarea
+                  id="site-rfi-question"
+                  value={question}
+                  maxLength={10000}
+                  required
+                  disabled={locked || busy || submitted}
+                  dir="auto"
+                  onChange={(event) => setQuestion(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="site-rfi-attachment">{copy.supportingFile}</Label>
+                <Input
+                  ref={fileInputRef}
+                  id="site-rfi-attachment"
+                  type="file"
+                  disabled={locked || busy || submitted}
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+                {file && pinFile === file ? (
+                  <PinPicturePreview
+                    file={file}
+                    caption={markupHandoffCopy[locale].pictureAttached.replace("{name}", file.name)}
+                  />
+                ) : null}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" hidden={manualHidden && !showReview}>
               <Button type="submit" disabled={busy || submitted || state !== "ready" || !drawing}>
                 {submitLabel}
               </Button>

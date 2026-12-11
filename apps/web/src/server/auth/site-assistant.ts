@@ -289,3 +289,434 @@ export async function draftSiteDailyReportWithAssistant(
     remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
   };
 }
+
+/** Spec 351: the RFI and NCR forms' assistants. Every value is re-checked here before it reaches the browser. */
+export type SiteIssueKind = "rfi" | "ncr";
+export type RfiAssistantDraft = { drawingId: string | null; subject: string | null; question: string | null };
+export type NcrAssistantDraft = {
+  discipline: string | null;
+  severity: string | null;
+  location: string | null;
+  description: string | null;
+  correctiveAction: string | null;
+  deadline: string | null;
+};
+const NCR_DISCIPLINES = new Set(["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"]);
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+function issueText(value: unknown, max: number): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === "string" && value.length <= max ? value : undefined;
+}
+
+function parseIssueDraft(kind: SiteIssueKind, value: unknown): RfiAssistantDraft | NcrAssistantDraft | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const draft = value as Record<string, unknown>;
+  if (kind === "rfi") {
+    const drawingId =
+      draft.drawingId === null || (typeof draft.drawingId === "string" && UUID.test(draft.drawingId))
+        ? draft.drawingId
+        : undefined;
+    const subject = issueText(draft.subject, 255);
+    const question = issueText(draft.question, 10000);
+    if (drawingId === undefined || subject === undefined || question === undefined) return null;
+    return { drawingId: drawingId as string | null, subject, question };
+  }
+  const discipline =
+    draft.discipline === null || (typeof draft.discipline === "string" && NCR_DISCIPLINES.has(draft.discipline))
+      ? (draft.discipline as string | null)
+      : undefined;
+  const deadline =
+    draft.deadline === null || (typeof draft.deadline === "string" && LOCAL_DATE_TIME.test(draft.deadline))
+      ? (draft.deadline as string | null)
+      : undefined;
+  const severity = issueText(draft.severity, 32);
+  const location = issueText(draft.location, 255);
+  const description = issueText(draft.description, 10000);
+  const correctiveAction = issueText(draft.correctiveAction, 10000);
+  if ([discipline, deadline, severity, location, description, correctiveAction].includes(undefined)) return null;
+  return {
+    discipline: discipline ?? null,
+    severity: severity ?? null,
+    location: location ?? null,
+    description: description ?? null,
+    correctiveAction: correctiveAction ?? null,
+    deadline: deadline ?? null,
+  };
+}
+
+export async function siteIssueAssistantAvailability(
+  handle: string,
+  kind: SiteIssueKind,
+  contractId: string,
+): Promise<Failure | { status: "ready"; available: boolean; remainingThisMonth: number }> {
+  if (!UUID.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/site/${kind}-assistant`), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  // An older API without spec 351 also answers 404: the form then simply has no assistant.
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const body = (await result.response.json().catch(() => null))?.data;
+  if (typeof body?.available !== "boolean" || !Number.isSafeInteger(body?.remainingThisMonth))
+    return { status: "unavailable" };
+  return { status: "ready", available: body.available, remainingThisMonth: body.remainingThisMonth };
+}
+
+export async function draftSiteIssueWithAssistant(
+  handle: string,
+  kind: SiteIssueKind,
+  contractId: string,
+  input: { message: string; history: string; current: string; locale: "en" | "ar"; photo: File | null },
+): Promise<
+  | Failure
+  | { status: "declined" | "limit-reached" | "busy" | "disabled" }
+  | {
+      status: "ready";
+      reply: string;
+      draft: RfiAssistantDraft | NcrAssistantDraft;
+      observations: string[];
+      remainingThisMonth: number;
+    }
+> {
+  if (!UUID.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) => {
+    const body = new FormData();
+    body.append("message", input.message);
+    body.append("history", input.history);
+    body.append("current", input.current);
+    body.append("locale", input.locale);
+    if (input.photo) body.append("photo", input.photo, input.photo.name || "photo.jpg");
+    return fetch(apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/site/${kind}-assistant/drafts`), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      body,
+    });
+  });
+  if (result.status !== "response") return result;
+  const response = result.response;
+  const payload = await response.json().catch(() => null);
+  const code = payload?.error?.code;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (code === "ASSISTANT_DISABLED") return { status: "disabled" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (code === "ASSISTANT_DECLINED") return { status: "declined" };
+  if (code === "ASSISTANT_LIMIT_REACHED") return { status: "limit-reached" };
+  if (response.status === 429 || code === "ASSISTANT_UNAVAILABLE") return { status: "busy" };
+  if (!response.ok) return { status: "unavailable" };
+  const data = payload?.data;
+  const draft = parseIssueDraft(kind, data?.draft);
+  if (typeof data?.reply !== "string" || !draft || !Array.isArray(data?.observations)) return { status: "unavailable" };
+  return {
+    status: "ready",
+    reply: data.reply,
+    draft,
+    observations: data.observations.filter((note: unknown): note is string => typeof note === "string").slice(0, 3),
+    remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
+  };
+}
+
+/** Spec 353: "Ask your project" (managers; read-only answers about site and progress records). */
+export type ProjectAnswerSource = {
+  kind: "ncr" | "inspection" | "rfi" | "meeting" | "daily-report" | "task" | "programme";
+  id: string;
+  contractId: string;
+  label: string;
+  open: boolean;
+};
+export type ProjectAskTurn = { role: "person" | "assistant"; text: string };
+
+const SOURCE_KINDS = new Set(["ncr", "inspection", "rfi", "meeting", "daily-report", "task", "programme"]);
+
+function parseSources(value: unknown): ProjectAnswerSource[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is ProjectAnswerSource =>
+        typeof item === "object" &&
+        item !== null &&
+        SOURCE_KINDS.has(item.kind) &&
+        UUID.test(String(item.id)) &&
+        UUID.test(String(item.contractId)) &&
+        typeof item.label === "string" &&
+        typeof item.open === "boolean",
+    )
+    .slice(0, 8)
+    .map((item) => ({
+      kind: item.kind,
+      id: item.id,
+      contractId: item.contractId,
+      label: item.label.slice(0, 120),
+      open: item.open,
+    }));
+}
+
+export async function projectAskAvailability(
+  handle: string,
+  projectId: string,
+): Promise<Failure | { status: "ready"; available: boolean; remainingThisMonth: number; roles: string[] }> {
+  if (!UUID.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/projects/${encodeURIComponent(projectId)}/ask`), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  // Not a manager on this project, or an older API without spec 353: the page simply has no box.
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const body = (await result.response.json().catch(() => null))?.data;
+  if (typeof body?.available !== "boolean" || !Number.isSafeInteger(body?.remainingThisMonth))
+    return { status: "unavailable" };
+  return {
+    status: "ready",
+    available: body.available,
+    remainingThisMonth: body.remainingThisMonth,
+    roles: Array.isArray(body.roles)
+      ? body.roles.filter((role: unknown): role is string => typeof role === "string")
+      : [],
+  };
+}
+
+export async function askYourProject(
+  handle: string,
+  projectId: string,
+  input: { question: string; history: ProjectAskTurn[]; locale: "en" | "ar" },
+): Promise<
+  | Failure
+  | { status: "declined" | "limit-reached" | "busy" | "disabled" }
+  | { status: "ready"; answer: string; sources: ProjectAnswerSource[]; remainingThisMonth: number }
+> {
+  if (!UUID.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/projects/${encodeURIComponent(projectId)}/ask`), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(input),
+    }),
+  );
+  if (result.status !== "response") return result;
+  const response = result.response;
+  const payload = await response.json().catch(() => null);
+  const code = payload?.error?.code;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (code === "ASSISTANT_DISABLED") return { status: "disabled" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (code === "ASSISTANT_DECLINED") return { status: "declined" };
+  if (code === "ASSISTANT_LIMIT_REACHED") return { status: "limit-reached" };
+  if (response.status === 429 || code === "ASSISTANT_UNAVAILABLE") return { status: "busy" };
+  if (!response.ok) return { status: "unavailable" };
+  const data = payload?.data;
+  if (typeof data?.answer !== "string" || !data.answer.trim()) return { status: "unavailable" };
+  return {
+    status: "ready",
+    answer: data.answer.slice(0, 2500),
+    sources: parseSources(data.sources),
+    remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
+  };
+}
+
+export type PrequalSummary = { overview: string; facts: string[]; gaps: string[]; remainingThisMonth: number };
+
+function textList(value: unknown, max: number): string[] {
+  return Array.isArray(value)
+    ? value
+        .filter((line): line is string => typeof line === "string" && line.trim() !== "")
+        .slice(0, max)
+        .map((line) => line.slice(0, 300))
+    : [];
+}
+
+/** Spec 354: whether the AI summary of pre-qualification answers is on for this evaluator and tender. */
+export async function prequalSummaryAvailability(
+  handle: string,
+  tenderId: string,
+): Promise<Failure | { status: "ready"; available: boolean; remainingThisMonth: number }> {
+  if (!UUID.test(tenderId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/tenders/${encodeURIComponent(tenderId)}/prequalification/summary`), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  // Not the technical evaluator, or an older API without spec 354: the page simply has no button.
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const body = (await result.response.json().catch(() => null))?.data;
+  if (typeof body?.available !== "boolean" || !Number.isSafeInteger(body?.remainingThisMonth))
+    return { status: "unavailable" };
+  return { status: "ready", available: body.available, remainingThisMonth: body.remainingThisMonth };
+}
+
+/** Spec 354: summarises one contractor's pre-qualification answers. Describes only; nothing is kept. */
+export async function summarisePrequalAnswers(
+  handle: string,
+  tenderId: string,
+  input: { registrationId: string; locale: "en" | "ar" },
+): Promise<
+  | Failure
+  | { status: "declined" | "limit-reached" | "busy" | "disabled" | "no-answers" }
+  | ({ status: "ready" } & PrequalSummary)
+> {
+  if (!UUID.test(tenderId) || !UUID.test(input.registrationId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/tenders/${encodeURIComponent(tenderId)}/prequalification/summary`), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(input),
+    }),
+  );
+  if (result.status !== "response") return result;
+  const response = result.response;
+  const payload = await response.json().catch(() => null);
+  const code = payload?.error?.code;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (code === "ASSISTANT_DISABLED") return { status: "disabled" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (code === "PREQUAL_SUMMARY_NO_ANSWERS") return { status: "no-answers" };
+  if (code === "ASSISTANT_DECLINED") return { status: "declined" };
+  if (code === "ASSISTANT_LIMIT_REACHED") return { status: "limit-reached" };
+  if (response.status === 429 || code === "ASSISTANT_UNAVAILABLE") return { status: "busy" };
+  if (!response.ok) return { status: "unavailable" };
+  const data = payload?.data;
+  if (typeof data?.overview !== "string") return { status: "unavailable" };
+  return {
+    status: "ready",
+    overview: data.overview.slice(0, 900),
+    facts: textList(data.facts, 12),
+    gaps: textList(data.gaps, 30),
+    remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
+  };
+}
+
+export type BoqRateSuggestion = {
+  line: number;
+  rateItemId: string;
+  code: string;
+  description: string;
+  unit: string;
+  unitDiffers: boolean;
+  reason: string;
+};
+
+/** Spec 355: whether AI rate-item suggestions are on for this build-up and person. */
+export async function boqRateSuggestionAvailability(
+  handle: string,
+  buildupId: string,
+): Promise<Failure | { status: "ready"; available: boolean; remainingThisMonth: number }> {
+  if (!UUID.test(buildupId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/company/price-buildups/${encodeURIComponent(buildupId)}/rate-suggestions`), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  // Not an editor of this build-up, or an older API without spec 355: the page simply has no button.
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const body = (await result.response.json().catch(() => null))?.data;
+  if (typeof body?.available !== "boolean" || !Number.isSafeInteger(body?.remainingThisMonth))
+    return { status: "unavailable" };
+  return { status: "ready", available: body.available, remainingThisMonth: body.remainingThisMonth };
+}
+
+/** Spec 355: asks for rate-library suggestions for BOQ lines. Only wording and units are sent; nothing is saved. */
+export async function suggestBoqRateItems(
+  handle: string,
+  buildupId: string,
+  input: {
+    lines: { line: number; ref: string | null; description: string; unit: string | null }[];
+    locale: "en" | "ar";
+  },
+): Promise<
+  | Failure
+  | { status: "declined" | "limit-reached" | "busy" | "disabled" | "empty-library" }
+  | {
+      status: "ready";
+      suggestions: BoqRateSuggestion[];
+      noMatch: { line: number; reason: string }[];
+      remainingThisMonth: number;
+    }
+> {
+  if (!UUID.test(buildupId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/company/price-buildups/${encodeURIComponent(buildupId)}/rate-suggestions`), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(input),
+    }),
+  );
+  if (result.status !== "response") return result;
+  const response = result.response;
+  const payload = await response.json().catch(() => null);
+  const code = payload?.error?.code;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (code === "ASSISTANT_DISABLED") return { status: "disabled" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (code === "RATE_LIBRARY_EMPTY") return { status: "empty-library" };
+  if (code === "ASSISTANT_DECLINED") return { status: "declined" };
+  if (code === "ASSISTANT_LIMIT_REACHED") return { status: "limit-reached" };
+  if (response.status === 429 || code === "ASSISTANT_UNAVAILABLE") return { status: "busy" };
+  if (!response.ok) return { status: "unavailable" };
+  const data = payload?.data;
+  if (!Array.isArray(data?.suggestions) || !Array.isArray(data?.noMatch)) return { status: "unavailable" };
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+  return {
+    status: "ready",
+    suggestions: data.suggestions
+      .filter(
+        (item: Record<string, unknown> | null): item is Record<string, unknown> =>
+          Number.isSafeInteger(item?.line) && typeof item?.rateItemId === "string" && UUID.test(item.rateItemId),
+      )
+      .map((item: Record<string, unknown>) => ({
+        line: item.line as number,
+        rateItemId: item.rateItemId as string,
+        code: text(item.code, 40),
+        description: text(item.description, 300),
+        unit: text(item.unit, 20),
+        unitDiffers: item.unitDiffers === true,
+        reason: text(item.reason, 200),
+      })),
+    noMatch: data.noMatch
+      .filter((item: Record<string, unknown> | null): item is Record<string, unknown> =>
+        Number.isSafeInteger(item?.line),
+      )
+      .map((item: Record<string, unknown>) => ({ line: item.line as number, reason: text(item.reason, 200) })),
+    remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
+  };
+}

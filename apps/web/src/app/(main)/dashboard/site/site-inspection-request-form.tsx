@@ -16,6 +16,7 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 import { keepSiteList, phoneIsOffline, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
+import { AssistantReviewCard } from "./assistant-review-card";
 import { siteAssistantCopy } from "./site-assistant-copy";
 import { type SiteAssistantDraft, type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
 import { inspectionOutboxItem, isOfflineError } from "./site-inspection-offline.mjs";
@@ -493,29 +494,13 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
           />
         ) : null}
         {showReview ? (
-          <section aria-labelledby="site-ir-review-title" className="flex flex-col gap-2 rounded-lg border p-3">
-            <div className="flex flex-col gap-0.5">
-              <h3 id="site-ir-review-title" className="font-medium">
-                {assistantCopy.reviewTitle}
-              </h3>
-              <p className="text-muted-foreground text-xs">{assistantCopy.reviewHelp}</p>
-            </div>
-            <ul className="flex flex-col divide-y rounded-md border">
-              {reviewRows.map((row) => (
-                <li key={row.field}>
-                  <button
-                    type="button"
-                    onClick={() => editField(row.field)}
-                    className="hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col gap-0.5 px-3 py-2 text-start focus-visible:ring-3 focus-visible:outline-none"
-                  >
-                    <span className="text-muted-foreground text-xs">{row.label}</span>
-                    <span dir="auto" className={row.value ? "text-sm" : "text-destructive text-sm"}>
-                      {row.value || assistantCopy.missing}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <AssistantReviewCard
+            id="site-ir-review"
+            words={assistantCopy}
+            rows={reviewRows}
+            observations={assistantNotes?.observations ?? []}
+            onEdit={editField}
+          >
             {voiceNotes.length ? (
               <div className="flex flex-col gap-1.5">
                 <p className="text-muted-foreground text-xs">{siteVoiceNoteCopy[locale].listTitle}</p>
@@ -532,19 +517,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
                 ))}
               </div>
             ) : null}
-            {assistantNotes?.observations.length ? (
-              <div className="text-sm" role="note">
-                <p className="font-medium">{assistantCopy.checkPhoto}</p>
-                <ul className="list-disc ps-5">
-                  {assistantNotes.observations.map((note) => (
-                    <li key={note} dir="auto">
-                      {note}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </section>
+          </AssistantReviewCard>
         ) : null}
         {manualHidden ? (
           <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>

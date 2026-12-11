@@ -73,6 +73,8 @@ const mocks = {
   "@/components/ui/native-select": { NativeSelect: element("select") },
   "@/components/ui/textarea": { Textarea: element("textarea") },
   "./site-inspection-assistant": { SiteInspectionAssistant: () => null },
+  // Spec 351: Snap and speak on the RFI form; not exercised by these render checks.
+  "./assistant-review-card": { AssistantReviewCard: () => null },
   "./site-assistant-copy": {
     siteAssistantCopy: Object.fromEntries(
       ["en", "ar"].map((locale) => [
@@ -80,6 +82,7 @@ const mocks = {
         { rows: { area: "", workItem: "", drawing: "", activity: "", typeAndWindow: "" }, noWindow: "" },
       ]),
     ),
+    issueAssistantCopy: { rfi: { en: {}, ar: {} }, ncr: { en: {}, ar: {} } },
   },
   "./site-voice-notes": {
     SiteVoiceNoteRecorder: () => null,

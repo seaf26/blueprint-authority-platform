@@ -19,6 +19,7 @@ use Throwable;
  * - counts and notification titles only, with a link; no comment text, prices or bid details;
  * - once a day per project at 08:00 in the project's time zone, and nothing on a day with nothing new or waiting;
  * - English and Arabic together.
+ * Owner decision 2026-12-11 (spec 352): early warnings may add one short sentence each (no money, bids or comment text).
  * Everything in it is read with the recipient's own current permissions, through the same reads as their inbox.
  */
 final readonly class DailyDigests
@@ -58,6 +59,7 @@ final readonly class DailyDigests
         private ProjectNotifications $notifications,
         private DesignTeamWorkload $workload,
         private ListDesignCeoDecisionQueue $ceoQueue,
+        private DigestWarnings $warnings,
     ) {}
 
     /** @return array{status:'available',preference:array{enabled:bool,record_version:int,email_on_file:bool,send_hour:int}}|array{status:'not-found'} */
@@ -167,12 +169,14 @@ final readonly class DailyDigests
         $waiting = $this->waiting($user, (string) $project->id);
         $newCount = array_sum(array_column($new, 'count'));
         $waitingCount = array_sum($waiting);
+        $signals = $this->warnings->find($user, (string) $project->id, $now);
         $email = trim((string) $user->email);
-        $status = $newCount + $waitingCount === 0 ? 'empty' : ($email === '' ? 'no-email' : 'queued');
+        $status = $newCount + $waitingCount + count($signals) === 0 ? 'empty' : ($email === '' ? 'no-email' : 'queued');
 
         $claimed = DB::table('daily_digest_deliveries')->insertOrIgnore([
             'id' => (string) Str::uuid(), 'customer_account_id' => $accountId, 'project_id' => $project->id, 'local_date' => $localDate,
             'status' => $status, 'new_notifications' => $newCount, 'waiting_items' => $waitingCount,
+            'warning_items' => count($signals),
             'covers_from' => $from, 'covers_until' => $now, 'created_at' => $now,
         ]);
         if ($claimed !== 1) {
@@ -180,7 +184,9 @@ final readonly class DailyDigests
         }
         if ($status === 'queued') {
             $url = rtrim((string) config('identity_access.onboarding.web_url'), '/').'/dashboard/projects/'.rawurlencode((string) $project->id);
-            Mail::to($email)->queue(new DailyDigestMail((string) $project->label, $localDate, $new, $waiting, $url));
+            // Worded only once the day is claimed, so a rerun never pays for the AI twice.
+            $warnings = $this->warnings->words($user, (string) $project->id, (string) $project->label, $signals);
+            Mail::to($email)->queue(new DailyDigestMail((string) $project->label, $localDate, $new, $waiting, $url, $warnings));
         }
 
         return $status === 'no-email' ? 'no_email' : $status;

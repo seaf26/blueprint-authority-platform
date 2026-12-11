@@ -24,6 +24,10 @@ export const siteAssistantCopy = {
     correctionPlaceholder: "For example: it is grid C6, not C5",
     ask: "Fill in the form",
     asking: "Filling in the form…",
+    ready: "Ready",
+    working: "Working",
+    steps: ["Looking at the photo", "Reading what you said", "Matching it to this contract", "Filling in the form"],
+    reviewBadge: "Check before sending",
     startAgain: "Start again",
     byHand: "Fill in by hand",
     reviewTitle: "Check and send",
@@ -43,7 +47,7 @@ export const siteAssistantCopy = {
     assistant: "Assistant",
     applied: "The request below was filled in. Check every line before you send.",
     checkPhoto: "Worth checking before you send:",
-    remaining: "{count} assistant drafts left this month for your company.",
+    remaining: "{count} drafts left this month",
     cameraBlocked: "The camera could not be opened. Allow it in the browser settings, or use Add photo.",
     errors: {
       declined: "The assistant could not help with this. Fill in the form yourself.",
@@ -77,6 +81,10 @@ export const siteAssistantCopy = {
     correctionPlaceholder: "مثال: المحور C6 مش C5",
     ask: "املأ النموذج",
     asking: "جارٍ ملء النموذج…",
+    ready: "جاهز",
+    working: "يعمل",
+    steps: ["فحص الصورة", "قراءة ما قلته", "مطابقته مع هذا العقد", "ملء النموذج"],
+    reviewBadge: "راجِع قبل الإرسال",
     startAgain: "ابدأ من جديد",
     byHand: "املأ يدويًا",
     reviewTitle: "راجع وأرسل",
@@ -96,7 +104,7 @@ export const siteAssistantCopy = {
     assistant: "المساعد",
     applied: "تم ملء الطلب بالأسفل. راجع كل سطر قبل الإرسال.",
     checkPhoto: "يُفضّل التأكد قبل الإرسال:",
-    remaining: "متبقٍ لشركتك {count} مسودة من المساعد هذا الشهر.",
+    remaining: "متبقٍ {count} مسودة هذا الشهر",
     cameraBlocked: "تعذّر فتح الكاميرا. اسمح بها من إعدادات المتصفح، أو استخدم أضف صورة.",
     errors: {
       declined: "لم يتمكن المساعد من المساعدة في هذا الطلب. املأ النموذج بنفسك.",
@@ -132,6 +140,10 @@ export const dailyReportAssistantCopy = {
     correctionPlaceholder: "For example: it was 42 workers, not 45",
     ask: "Fill in the report",
     asking: "Filling in the report…",
+    ready: "Ready",
+    working: "Working",
+    steps: ["Reading what you said", "Sorting people, trades and equipment", "Filling in the report"],
+    reviewBadge: "Check before issuing",
     startAgain: "Start again",
     byHand: "Fill in by hand",
     reviewTitle: "Check and issue",
@@ -154,7 +166,7 @@ export const dailyReportAssistantCopy = {
     editAll: "Show all fields",
     assistant: "Assistant",
     checkPhoto: "Worth checking before you issue:",
-    remaining: "{count} assistant drafts left this month for your company.",
+    remaining: "{count} drafts left this month",
     errors: {
       declined: "The assistant could not help with this. Fill in the report yourself.",
       "limit-reached": "Your company has used its assistant drafts for this month. Fill in the report yourself.",
@@ -185,6 +197,10 @@ export const dailyReportAssistantCopy = {
     correctionPlaceholder: "مثال: العمالة كانت ٤٢ مش ٤٥",
     ask: "املأ التقرير",
     asking: "جارٍ ملء التقرير…",
+    ready: "جاهز",
+    working: "يعمل",
+    steps: ["قراءة ما قلته", "ترتيب العمالة والمهن والمعدات", "ملء التقرير"],
+    reviewBadge: "راجِع قبل الإصدار",
     startAgain: "ابدأ من جديد",
     byHand: "املأ يدويًا",
     reviewTitle: "راجع وأصدر",
@@ -206,7 +222,7 @@ export const dailyReportAssistantCopy = {
     editAll: "إظهار كل الحقول",
     assistant: "المساعد",
     checkPhoto: "يُفضّل التأكد قبل الإصدار:",
-    remaining: "متبقٍ لشركتك {count} مسودة من المساعد هذا الشهر.",
+    remaining: "متبقٍ {count} مسودة هذا الشهر",
     errors: {
       declined: "لم يتمكن المساعد من المساعدة في هذا. املأ التقرير بنفسك.",
       "limit-reached": "استهلكت شركتك مسودات المساعد لهذا الشهر. املأ التقرير بنفسك.",
@@ -218,3 +234,74 @@ export const dailyReportAssistantCopy = {
     disclaimer: "المسودات من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء. لا يصدر شيء حتى تضغط إصدار.",
   },
 } satisfies Record<DashboardLocale, unknown>;
+
+/**
+ * Spec 351 (owner go-ahead 11 Dec 2026): words for Snap and speak on the RFI and NCR forms. Each starts from the
+ * inspection request's words and changes only what differs; the review rows reuse the forms' own field labels.
+ */
+export const issueAssistantCopy = {
+  rfi: {
+    en: {
+      ...siteAssistantCopy.en,
+      description:
+        "Point the camera at the problem, hold the button and say what is unclear. Let go and the assistant writes the RFI for you to check.",
+      notHeard: "We didn't catch that. Type your question below, then press Fill in the form.",
+      photoTaken: "Photo taken. It is attached to the RFI.",
+      photoAlt: "Photo of the problem on site",
+      message: "What do you need to ask?",
+      messagePlaceholder: "For example: level 3, column C4, the starter bars clash with beam B2. Which bars go first?",
+      correctionPlaceholder: "For example: it is drawing S-102, not S-100",
+      applied: "The RFI below was filled in. Check every line before you send.",
+      disclaimer: "Drafts are made by AI and can be wrong. Nothing is sent until you press Submit RFI.",
+      chooseDrawing: "Choose the drawing. Tap to pick it.",
+    },
+    ar: {
+      ...siteAssistantCopy.ar,
+      description:
+        "وجّه الكاميرا على المشكلة، اضغط مطوّلًا على الزرار وقول إيه اللي مش واضح. سيب الزرار والمساعد يكتب طلب المعلومات وأنت تراجعه.",
+      notHeard: "لم نسمع الكلام بوضوح. اكتب استفسارك بالأسفل ثم اضغط املأ النموذج.",
+      photoTaken: "تم التقاط الصورة، وهي مرفقة بطلب المعلومات.",
+      photoAlt: "صورة المشكلة في الموقع",
+      message: "عايز تسأل عن إيه؟",
+      messagePlaceholder: "مثال: الدور التالت، عمود C4، الأشاير بتخبط في كمرة B2. مين ينزل الأول؟",
+      correctionPlaceholder: "مثال: اللوحة S-102 مش S-100",
+      applied: "تم ملء طلب المعلومات بالأسفل. راجع كل سطر قبل الإرسال.",
+      disclaimer: "المسودات من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء. لا يُرسل شيء حتى تضغط إرسال طلب المعلومات.",
+      chooseDrawing: "اختر اللوحة. اضغط لاختيارها.",
+    },
+  },
+  ncr: {
+    en: {
+      ...siteAssistantCopy.en,
+      description:
+        "Point the camera at the defect, hold the button and describe it. Let go and the assistant writes the NCR for you to check.",
+      notHeard: "We didn't catch that. Type what is wrong below, then press Fill in the form.",
+      photoTaken: "Photo taken. It is the NCR's evidence photo.",
+      photoAlt: "Photo of the defect",
+      message: "What is wrong?",
+      messagePlaceholder: "For example: honeycombing at the base of column C4, level 2, major, fix within 3 days",
+      correctionPlaceholder: "For example: it is minor, not major",
+      applied: "The NCR below was filled in. Check every line before you raise it.",
+      reviewTitle: "Check and raise",
+      disclaimer: "Drafts are made by AI and can be wrong. Nothing is raised until you press Raise NCR.",
+      severities: { minor: "Minor", major: "Major", critical: "Critical" },
+      noDeadline: "Not set. Tap to choose the deadline.",
+    },
+    ar: {
+      ...siteAssistantCopy.ar,
+      description:
+        "وجّه الكاميرا على العيب، اضغط مطوّلًا على الزرار واوصفه. سيب الزرار والمساعد يكتب حالة عدم المطابقة وأنت تراجعها.",
+      notHeard: "لم نسمع الكلام بوضوح. اكتب المشكلة بالأسفل ثم اضغط املأ النموذج.",
+      photoTaken: "تم التقاط الصورة، وهي صورة الإثبات في حالة عدم المطابقة.",
+      photoAlt: "صورة العيب",
+      message: "إيه المشكلة؟",
+      messagePlaceholder: "مثال: تعشيش في قاعدة عمود C4 الدور التاني، كبيرة، تتصلح خلال ٣ أيام",
+      correctionPlaceholder: "مثال: بسيطة مش كبيرة",
+      applied: "تم ملء حالة عدم المطابقة بالأسفل. راجع كل سطر قبل الإصدار.",
+      reviewTitle: "راجع وأصدر",
+      disclaimer: "المسودات من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء. لا يصدر شيء حتى تضغط إصدار حالة عدم مطابقة.",
+      severities: { minor: "بسيطة", major: "كبيرة", critical: "حرجة" },
+      noDeadline: "غير محدد. اضغط لاختيار الموعد.",
+    },
+  },
+} satisfies Record<"rfi" | "ncr", Record<DashboardLocale, unknown>>;

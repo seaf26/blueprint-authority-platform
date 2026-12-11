@@ -19,9 +19,12 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 import { keepSiteList, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { apiDateTime } from "./api-date-time.mjs";
+import { AssistantReviewCard } from "./assistant-review-card";
 import { fillHandoff, handoffPictureFile, markupHandoffCopy, takeMarkupHandoff } from "./drawing-markup/markup-handoff";
 import { PinPicturePreview } from "./drawing-markup/pin-picture-preview";
+import { issueAssistantCopy } from "./site-assistant-copy";
 import { SiteEvidencePreview } from "./site-evidence-preview";
+import { type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
 import { isOfflineError } from "./site-inspection-offline.mjs";
 import { ncrRaiseOutboxItem, ncrResponseOutboxItem } from "./site-offline-items.mjs";
 import { siteOutboxCopy } from "./site-outbox-copy";
@@ -61,6 +64,15 @@ type ListResult = { status: string; items?: Ncr[]; nextCursor?: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const disciplines = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] as const;
 type Discipline = (typeof disciplines)[number];
+/** Spec 351: what the NCR assistant fills in. The discipline is always one the engineer may raise NCRs for. */
+type NcrDraft = {
+  discipline: string | null;
+  severity: string | null;
+  location: string | null;
+  description: string | null;
+  correctiveAction: string | null;
+  deadline: string | null;
+};
 const csrf = () =>
   typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 const isoNow = () => apiDateTime(Date.now()) ?? "";
@@ -122,6 +134,15 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const [fromPin, setFromPin] = useState<string | null>(null);
   const [pinPicture, setPinPicture] = useState<File | null>(null);
   const handoffTried = useRef(false);
+  // Spec 351, design C: with the assistant on, the raise form sits behind "Fill in by hand".
+  const [assistantOn, setAssistantOn] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [assistantNotes, setAssistantNotes] = useState<SiteAssistantNotes | null>(null);
+  // The form starts on Structural; the assistant only hears about a discipline someone actually chose.
+  const [disciplineChosen, setDisciplineChosen] = useState(false);
+  const assistantWords = issueAssistantCopy.ncr[locale];
+  const manualHidden = assistantOn && !manualOpen;
+  const showReview = manualHidden && assistantNotes !== null;
   // Spec 347 phase 3: one set of ids per NCR version being answered, reused on every retry (and by the phone's outbox)
   // so a resend after a lost answer never files the response twice. Cleared once the response is accepted.
   const responseIds = useRef(
@@ -142,7 +163,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     if (!handoff) return;
     const words = markupHandoffCopy[locale];
     const match = disciplines.find((value) => value.toLowerCase() === handoff.discipline.toLowerCase());
-    if (match) setDiscipline(match);
+    if (match) {
+      setDiscipline(match);
+      setDisciplineChosen(true);
+    }
     setLocation(fillHandoff(words.location, handoff, locale).slice(0, 255));
     setDescription(fillHandoff(words.body, handoff, locale));
     setFromPin(fillHandoff(words.filledFrom, handoff, locale));
@@ -156,6 +180,49 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       document.getElementById("site-ncr-workflow")?.querySelector("form:last-of-type")?.scrollIntoView({ block: "start" }),
     );
   }, [state, contractId, locale, navigation]);
+
+  // Tapping a review line opens the full raise form at that field.
+  function editRaiseField(id: string) {
+    setManualOpen(true);
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id);
+      field?.scrollIntoView({ block: "center" });
+      field?.focus();
+    });
+  }
+
+  // Spec 351: the photo taken in the assistant panel is the NCR's evidence photo.
+  function takeAssistantPhoto(picture: File) {
+    setObservationFile(picture);
+    setPinPicture(null);
+    navigation.markDirty("site-ncr-raise");
+  }
+
+  function applyAssistantDraft(draft: NcrDraft, notes: SiteAssistantNotes) {
+    setAssistantNotes(notes);
+    const match = disciplines.find((value) => value === draft.discipline);
+    if (match) {
+      setDiscipline(match);
+      setDisciplineChosen(true);
+    }
+    setSeverity((draft.severity ?? "").slice(0, 32));
+    setLocation((draft.location ?? "").slice(0, 255));
+    setDescription((draft.description ?? "").slice(0, 10000));
+    setCorrectiveAction((draft.correctiveAction ?? "").slice(0, 10000));
+    if (draft.deadline) setDeadline(draft.deadline);
+    navigation.markDirty("site-ncr-raise");
+  }
+
+  // The deadline as the engineer will read it (project time, as typed in the form).
+  function deadlineText(value: string) {
+    const at = new Date(`${value}:00Z`);
+    if (!value || Number.isNaN(at.getTime())) return "";
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(at);
+  }
 
   function markNcrDraft(key: string) {
     navigation.markDirty(key);
@@ -275,6 +342,9 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       setSeverity("");
       setCorrectiveAction("");
       setDeadline("");
+      setAssistantNotes(null);
+      setManualOpen(false);
+      setDisciplineChosen(false);
       navigation.clearDirty("site-ncr-raise");
     };
     // Spec 347: with no signal the NCR is kept on the phone with the same ids and sent when signal returns.
@@ -723,6 +793,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           className="flex flex-col gap-3 border-t pt-5"
           onChange={() => navigation.markDirty("site-ncr-raise")}
           onSubmit={(event) => void raise(event)}
+          onInvalidCapture={() => setManualOpen(true)}
         >
           <h3 className="font-medium">{copy.raise.title}</h3>
           <p className="text-muted-foreground text-sm">{copy.raise.description}</p>
@@ -731,14 +802,72 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
               {fromPin}
             </p>
           ) : null}
+          {UUID.test(contractId) ? (
+            <SiteInspectionAssistant<NcrDraft>
+              contractId={contractId}
+              locale={locale}
+              csrf={csrf()}
+              photo={observationFile?.type.startsWith("image/") ? observationFile : null}
+              onPhoto={takeAssistantPhoto}
+              onDraft={applyAssistantDraft}
+              onAvailability={setAssistantOn}
+              onFallback={() => setManualOpen(true)}
+              endpoint="site-issue-assistant/ncr"
+              words={assistantWords}
+              currentForm={() => ({
+                discipline: disciplineChosen ? discipline : "",
+                severity,
+                location,
+                description,
+                correctiveAction,
+                deadline,
+              })}
+              testId="site-ncr-assistant"
+            />
+          ) : null}
+          {showReview ? (
+            <AssistantReviewCard
+              id="site-ncr-review"
+              words={assistantWords}
+              observations={assistantNotes?.observations ?? []}
+              onEdit={editRaiseField}
+              rows={[
+                { field: "site-ncr-discipline", label: copy.raise.discipline, value: copy.raise.disciplines[discipline] },
+                {
+                  field: "site-ncr-severity",
+                  label: copy.raise.severity,
+                  value:
+                    assistantWords.severities[severity.trim() as keyof typeof assistantWords.severities] ??
+                    severity.trim(),
+                },
+                { field: "site-ncr-location", label: copy.raise.location, value: location.trim() },
+                { field: "site-ncr-description", label: copy.raise.descriptionLabel, value: description.trim() },
+                { field: "site-ncr-corrective", label: copy.raise.correctiveAction, value: correctiveAction.trim() },
+                {
+                  field: "site-ncr-deadline",
+                  label: copy.raise.deadline,
+                  value: deadlineText(deadline),
+                  missing: assistantWords.noDeadline,
+                },
+              ]}
+            />
+          ) : null}
+          {manualHidden ? (
+            <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>
+              {showReview ? assistantWords.editAll : assistantWords.byHand}
+            </Button>
+          ) : null}
+          <div hidden={manualHidden} className="flex flex-col gap-3">
           <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Label>
               {copy.raise.discipline}
               <NativeSelect
+                id="site-ncr-discipline"
                 value={discipline}
                 onChange={(event) => {
                   setDiscipline(event.target.value as Discipline);
+                  setDisciplineChosen(true);
                   navigation.markDirty("site-ncr-raise");
                 }}
                 disabled={busy}
@@ -753,6 +882,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             <Label>
               {copy.raise.severity}
               <Input
+                id="site-ncr-severity"
                 value={severity}
                 onChange={(event) => {
                   setSeverity(event.target.value);
@@ -766,6 +896,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             <Label>
               {copy.raise.location}
               <Input
+                id="site-ncr-location"
                 value={location}
                 onChange={(event) => {
                   setLocation(event.target.value);
@@ -779,6 +910,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             <Label>
               {copy.raise.deadline}
               <Input
+                id="site-ncr-deadline"
                 type="datetime-local"
                 value={deadline}
                 onChange={(event) => {
@@ -793,6 +925,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           <Label>
             {copy.raise.descriptionLabel}
             <Textarea
+              id="site-ncr-description"
               value={description}
               onChange={(event) => {
                 setDescription(event.target.value);
@@ -806,6 +939,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           <Label>
             {copy.raise.correctiveAction}
             <Textarea
+              id="site-ncr-corrective"
               value={correctiveAction}
               onChange={(event) => {
                 setCorrectiveAction(event.target.value);
@@ -834,7 +968,8 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
               />
             ) : null}
           </Label>
-          <Button type="submit" disabled={busy || state !== "ready"}>
+          </div>
+          <Button type="submit" hidden={manualHidden && !showReview} disabled={busy || state !== "ready"}>
             {busy ? copy.raise.saving : copy.raise.submit}
           </Button>
         </form>

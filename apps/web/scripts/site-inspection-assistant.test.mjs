@@ -13,8 +13,10 @@ test("the assistant panel only fills in the form and never submits the request",
 
   assert.match(panel, /type="button"/);
   assert.doesNotMatch(panel, /site-inspections\/submit|site-inspections\/follow-up|\/evidence/);
-  assert.match(panel, /site-inspection-assistant\/drafts/);
-  assert.match(panel, /onDraft\(result\.draft as SiteAssistantDraft, \{/);
+  // Spec 351: the same panel serves the RFI and NCR forms; the inspection request keeps its own endpoint.
+  assert.match(panel, /endpoint = "site-inspection-assistant"/);
+  assert.match(panel, /\$\{endpoint\}\/drafts/);
+  assert.match(panel, /onDraft\(result\.draft as D, \{/);
   // Hidden unless the server says the assistant is on for this engineer.
   assert.match(panel, /if \(!available\) return null;/);
   // Photos are shrunk on the phone before upload.

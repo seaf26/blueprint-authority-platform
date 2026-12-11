@@ -13,18 +13,24 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
+use App\Modules\ProjectNotifications\Mail\DailyDigestMail;
+use App\Modules\ProjectNotifications\Services\DailyDigests;
+use App\Modules\ProjectNotifications\Services\DigestWarnings;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\Services\Assistant\SiteAssistantModel;
 use App\Modules\Site\Services\ListSiteNotifications;
 use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\MaterializeSiteRfiAnswerProjectNotification;
 use App\Modules\Site\Services\RecordSiteNotification;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -1130,6 +1136,284 @@ final class SiteRfiTest extends TestCase
             'drawingRefs' => [['recordType' => 'shop-drawing', 'recordId' => '77000000-0000-0000-0000-000000000001', 'businessVersion' => 1]], 'attachmentFileVersionIds' => [],
         ], ['Idempotency-Key' => 'site-rfi-wrong-discipline', 'If-Match' => '"1"'])->assertForbidden();
         self::assertSame(0, DB::table('site_rfis')->where('id', '81000000-0000-0000-0000-000000000096')->count());
+    }
+
+    /** Spec 351: off by default, and nothing reaches the model. */
+    public function test_rfi_and_ncr_assistants_are_off_by_default_and_send_nothing(): void
+    {
+        $fake = $this->fakeIssueAssistant(configured: false);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant')
+            ->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.remainingThisMonth', 0);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant/drafts', ['message' => 'Beam clash at B2'], ['Accept' => 'application/json'])
+            ->assertNotFound()->assertJsonPath('error.code', 'ASSISTANT_DISABLED');
+        self::assertSame([], $fake->calls);
+        self::assertSame(0, DB::table('site_assistant_uses')->count());
+    }
+
+    /** Spec 351: the RFI assistant is for the RFI submitter only and the NCR assistant for the appointed resident engineer only. */
+    public function test_rfi_and_ncr_assistants_follow_the_forms_own_people(): void
+    {
+        $fake = $this->fakeIssueAssistant();
+        // The contractor site engineer may submit RFIs but not raise NCRs.
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant')->assertOk()->assertJsonPath('data.available', true);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant')
+            ->assertNotFound()->assertJsonPath('error.code', 'NCR_ASSISTANT_NOT_FOUND');
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant/drafts', ['message' => 'Honeycombing'], ['Accept' => 'application/json'])
+            ->assertNotFound();
+
+        // The consultant's document controller may do neither.
+        Passport::actingAs($this->documentControllerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant')
+            ->assertNotFound()->assertJsonPath('error.code', 'RFI_ASSISTANT_NOT_FOUND');
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant')->assertNotFound();
+
+        // The resident engineer may raise NCRs, but only while the consultant's execution appointment is active.
+        $residentUser = $this->residentEngineerForAssistant();
+        Passport::actingAs($residentUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant')->assertOk()->assertJsonPath('data.available', true);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant')->assertNotFound();
+        DB::table('execution_appointments')->update(['effective_until' => now()->subMinute()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant')->assertNotFound();
+        self::assertSame([], $fake->calls);
+    }
+
+    /** Spec 351: the drawing comes only from the RFI form's own list; nothing is submitted. */
+    public function test_rfi_assistant_drafts_from_the_forms_own_drawings_and_records_use(): void
+    {
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        $fake = $this->fakeIssueAssistant(output: [
+            'reply' => 'Filled in. Which level is it?',
+            'rfi' => ['drawingId' => '77000000-0000-0000-0000-000000000001', 'subject' => "  Column C4:\n starter bar clash ", 'question' => "Starter bars clash with the beam.\nPlease confirm the lap."],
+            'observations' => ['The bars may be bent.'],
+        ]);
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant/drafts', [
+            'message' => 'العمود C4 الأشاير بتخبط في الكمرة',
+            'current' => json_encode(['drawingId' => '77000000-0000-0000-0000-000000000001', 'subject' => '', 'question' => '']),
+            'locale' => 'ar',
+            'photo' => UploadedFile::fake()->image('clash.jpg', 40, 40),
+        ], ['Accept' => 'application/json'])->assertOk()
+            ->assertJsonPath('data.draft.drawingId', '77000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.draft.subject', 'Column C4: starter bar clash')
+            ->assertJsonPath('data.draft.question', "Starter bars clash with the beam.\nPlease confirm the lap.")
+            ->assertJsonPath('data.observations.0', 'The bars may be bent.')
+            ->assertJsonPath('data.remainingThisMonth', 4);
+
+        [$system, $messages] = $fake->calls[0];
+        self::assertStringContainsString('S-100', $system);
+        $last = $messages[array_key_last($messages)];
+        self::assertSame('image', $last['content'][0]['type']);
+        self::assertStringContainsString('The RFI form as it stands now', $last['content'][1]['text']);
+        self::assertSame(1, DB::table('site_assistant_uses')->where('purpose', 'rfi')->where('company_id', self::CONTRACTOR_COMPANY_ID)->count());
+        self::assertSame(0, DB::table('site_rfis')->count(), 'The assistant never submits.');
+
+        // A drawing that is not in the form's list is dropped rather than trusted.
+        $fake->output = ['reply' => 'Done', 'rfi' => ['drawingId' => '77000000-0000-0000-0000-000000000099', 'subject' => '', 'question' => 'Q'], 'observations' => []];
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-assistant/drafts', ['message' => 'Use the other drawing'], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.draft.drawingId', null)->assertJsonPath('data.draft.subject', null);
+    }
+
+    /** Spec 351: only the engineer's own disciplines, a fixed severity, and a deadline only when one was said. */
+    public function test_ncr_assistant_keeps_to_the_engineers_disciplines_and_never_guesses_a_deadline(): void
+    {
+        Passport::actingAs($this->residentEngineerForAssistant());
+        $deadline = Carbon::now('Africa/Cairo')->addDays(3)->setTime(17, 0)->format('Y-m-d\TH:i');
+        $fake = $this->fakeIssueAssistant(output: [
+            'reply' => 'Filled in.',
+            'ncr' => ['discipline' => 'Structural', 'severity' => 'major', 'location' => 'Level 2, column C4', 'description' => 'Honeycombing at the column base.',
+                'correctiveAction' => 'Submit a repair method.', 'deadline' => $deadline],
+            'observations' => ['Exposed rebar may be visible.'],
+        ]);
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant/drafts', ['message' => 'Honeycombing at C4, fix within 3 days'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.draft.discipline', 'Structural')
+            ->assertJsonPath('data.draft.severity', 'major')
+            ->assertJsonPath('data.draft.location', 'Level 2, column C4')
+            ->assertJsonPath('data.draft.deadline', $deadline)
+            ->assertJsonPath('data.observations', []);
+        self::assertStringContainsString('one of Structural.', $fake->calls[0][0], 'Only the disciplines the engineer may raise NCRs for are offered.');
+        self::assertSame(1, DB::table('site_assistant_uses')->where('purpose', 'ncr')->where('company_id', self::CONSULTANT_COMPANY_ID)->count());
+        self::assertSame(0, DB::table('site_manual_ncrs')->count(), 'The assistant never raises.');
+
+        // A discipline the engineer may not raise, a past or badly written deadline, and a long severity are not trusted.
+        $fake->output = ['reply' => 'Done', 'ncr' => ['discipline' => 'Electrical', 'severity' => 'Very serious problem here that needs work', 'location' => '',
+            'description' => '', 'correctiveAction' => '', 'deadline' => '2020-01-01T17:00'], 'observations' => []];
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncr-assistant/drafts', ['message' => 'Cable tray'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.draft.discipline', null)
+            ->assertJsonPath('data.draft.severity', 'Very serious problem here that n')
+            ->assertJsonPath('data.draft.deadline', null);
+    }
+
+    /** Spec 352: early warnings come only from the person's own lists; the AI only words them, never with money. */
+    public function test_digest_warns_about_an_unanswered_rfi_in_plain_words_from_the_persons_own_registers(): void
+    {
+        $ownerUser = $this->ownerManagerForAssistant();
+        $ownerId = '74000000-0000-0000-0000-000000000061';
+        foreach (['81000000-0000-0000-0000-000000000071' => 9, '81000000-0000-0000-0000-000000000072' => 3] as $rfiId => $daysAgo) {
+            DB::table('site_rfis')->insert([
+                'id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+                'subject' => $daysAgo === 9 ? 'Beam depth at B3' : 'Recent question', 'question' => 'PRIVATE QUESTION TEXT',
+                'drawing_refs' => json_encode([], JSON_THROW_ON_ERROR), 'attachment_refs' => json_encode([], JSON_THROW_ON_ERROR),
+                'state' => 'submitted', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+                'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now()->subDays($daysAgo),
+                'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $warnings = app(DigestWarnings::class);
+        $now = CarbonImmutable::now();
+
+        $signals = $warnings->find($ownerUser, self::PROJECT_ID, $now);
+        self::assertSame(['rfi-unanswered'], array_column($signals, 'code'));
+        self::assertSame([['subject' => 'Beam depth at B3', 'daysWaiting' => 9]], $signals[0]['examples']);
+        self::assertSame([], $warnings->find(User::factory()->create(), self::PROJECT_ID, $now), 'Nobody gets warnings about records they cannot open.');
+
+        // AI off: fixed wording, nothing recorded.
+        $fake = $this->fakeIssueAssistant(configured: false);
+        $lines = app(DigestWarnings::class)->words($ownerUser, self::PROJECT_ID, 'Synthetic RFI Project', $signals);
+        self::assertSame('1 RFI has had no answer for more than 7 days: Beam depth at B3 (9 days waiting).', $lines[0]['en']);
+        self::assertSame('fixed', $lines[0]['source']);
+        self::assertSame([], $fake->calls);
+
+        // AI on: its sentence is used, given only titles and counts, and counted against the person's company.
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        $fake = $this->fakeIssueAssistant(output: ['warnings' => [['en' => 'The RFI on beam depth at B3 has waited 9 days for an answer.', 'ar' => 'طلب المعلومات عن عمق الكمرة عند B3 ينتظر الرد منذ ٩ أيام.']]]);
+        $lines = app(DigestWarnings::class)->words($ownerUser, self::PROJECT_ID, 'Synthetic RFI Project', $signals);
+        self::assertSame('The RFI on beam depth at B3 has waited 9 days for an answer.', $lines[0]['en']);
+        self::assertSame('assistant', $lines[0]['source']);
+        $sent = json_encode($fake->calls, JSON_UNESCAPED_UNICODE);
+        self::assertStringContainsString('Beam depth at B3', $sent);
+        self::assertStringNotContainsString('PRIVATE QUESTION TEXT', $sent);
+        self::assertSame(1, DB::table('site_assistant_uses')->where('purpose', 'digest-warning')->where('company_id', self::OWNER_COMPANY_ID)->count());
+
+        // A sentence that names money is dropped for the fixed wording.
+        $fake->output = ['warnings' => [['en' => 'The delay may cost EGP 50,000.', 'ar' => 'قد يكلف التأخير ٥٠٬٠٠٠ جنيه.']]];
+        $lines = app(DigestWarnings::class)->words($ownerUser, self::PROJECT_ID, 'Synthetic RFI Project', $signals);
+        self::assertSame('fixed', $lines[0]['source']);
+
+        // In the 08:00 e-mail: a digest with only warnings is still sent, and the count is kept.
+        Mail::fake();
+        DB::table('daily_digest_preferences')->insert(['customer_account_id' => $ownerId, 'enabled' => true, 'record_version' => 1, 'changed_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $at = $now->setTimezone('Africa/Cairo')->setTime(9, 0);
+        $fake->output = ['warnings' => [['en' => 'The RFI on beam depth at B3 has waited 9 days for an answer.', 'ar' => 'طلب المعلومات عن عمق الكمرة عند B3 ينتظر الرد منذ ٩ أيام.']]];
+        app(DailyDigests::class)->sendDue($at);
+        Mail::assertQueued(DailyDigestMail::class, static fn ($mail): bool => $mail->warnings[0]['source'] === 'assistant' && $mail->newItems === []);
+        self::assertSame(1, (int) DB::table('daily_digest_deliveries')->where('customer_account_id', $ownerId)->value('warning_items'));
+    }
+
+    /** Spec 353: Ask your project is off by default and only for managers. */
+    public function test_ask_your_project_is_off_by_default_and_only_for_managers(): void
+    {
+        $fake = $this->fakeIssueAssistant(configured: false);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/ask')->assertNotFound()->assertJsonPath('error.code', 'PROJECT_ASSISTANT_NOT_FOUND');
+
+        Passport::actingAs($this->ownerManagerForAssistant());
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/ask')->assertOk()->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.roles', ['owner-project-manager']);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/ask', ['question' => 'What is late?'])
+            ->assertNotFound()->assertJsonPath('error.code', 'ASSISTANT_DISABLED');
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/ask', ['question' => 'What is late?', 'action' => 'close all'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'INVALID_REQUEST');
+        self::assertSame([], $fake->calls);
+        self::assertSame(0, DB::table('site_assistant_uses')->count());
+    }
+
+    /** Spec 353: answers come from the manager's own records, without money, and point only at records it was given. */
+    public function test_ask_your_project_answers_from_the_managers_records_and_drops_unknown_sources(): void
+    {
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        Passport::actingAs($this->ownerManagerForAssistant());
+        DB::table('site_rfis')->insert([
+            'id' => '81000000-0000-0000-0000-000000000081', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'subject' => 'Beam depth at B3', 'question' => 'The beam is 60 cm but the ceiling is at 260.',
+            'drawing_refs' => json_encode([], JSON_THROW_ON_ERROR), 'attachment_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'state' => 'submitted', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now()->subDays(9),
+            'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $fake = $this->fakeIssueAssistant(output: ['answer' => 'One RFI is still unanswered: RFI 1 on beam depth at B3, waiting 9 days.', 'sources' => ['RFI-1', 'NCR-99', 'RFI-1', 'made-up']]);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/ask', [
+            'question' => 'ايه اللي متأخر؟',
+            'history' => [['role' => 'assistant', 'text' => 'Hello'], ['role' => 'person', 'text' => 'Any open RFIs?'], ['role' => 'assistant', 'text' => 'Let me check.']],
+            'locale' => 'ar',
+        ])->assertOk()
+            ->assertJsonPath('data.answer', 'One RFI is still unanswered: RFI 1 on beam depth at B3, waiting 9 days.')
+            ->assertJsonCount(1, 'data.sources')
+            ->assertJsonPath('data.sources.0.kind', 'rfi')
+            ->assertJsonPath('data.sources.0.id', '81000000-0000-0000-0000-000000000081')
+            ->assertJsonPath('data.sources.0.contractId', self::CONTRACT_ID)
+            ->assertJsonPath('data.sources.0.open', true)
+            ->assertJsonPath('data.remainingThisMonth', 4);
+
+        [$system, $messages] = $fake->calls[0];
+        self::assertStringContainsString('Beam depth at B3', $system);
+        self::assertStringContainsString('"key":"RFI-1"', $system);
+        self::assertStringContainsString('read-only', $system);
+        foreach (['amount', 'cash_flow', 'price', 'EGP'] as $money) {
+            self::assertStringNotContainsString($money, mb_substr($system, (int) mb_strpos($system, '(JSON):')), 'No money fields reach the AI.');
+        }
+        self::assertSame('user', $messages[0]['role'], 'The conversation starts with the person.');
+        self::assertSame('ايه اللي متأخر؟', $messages[array_key_last($messages)]['content']);
+        self::assertSame(1, DB::table('site_assistant_uses')->where('purpose', 'ask-project')->where('company_id', self::OWNER_COMPANY_ID)->count());
+        self::assertSame(1, DB::table('site_rfis')->count(), 'Asking never changes a record.');
+    }
+
+    private function ownerManagerForAssistant(): User
+    {
+        $ownerUser = User::factory()->create();
+        $ownerId = '74000000-0000-0000-0000-000000000061';
+        CustomerAccount::query()->create(['id' => $ownerId, 'company_id' => self::OWNER_COMPANY_ID, 'label' => 'Synthetic Owner Manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $ownerId, 'user_id' => $ownerUser->id]);
+        ScopedAccessGrant::query()->create(['id' => '80000000-0000-0000-0000-000000000061', 'customer_account_id' => $ownerId, 'company_id' => self::OWNER_COMPANY_ID, 'role_id' => 'owner-project-manager', 'permission_ids' => ['contract.read'], 'context' => [], 'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $ownerId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+
+        return $ownerUser;
+    }
+
+    private function residentEngineerForAssistant(): User
+    {
+        $residentUser = User::factory()->create();
+        $residentId = '74000000-0000-0000-0000-000000000051';
+        CustomerAccount::query()->create(['id' => $residentId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Resident Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $residentId, 'user_id' => $residentUser->id]);
+        ScopedAccessGrant::query()->create(['id' => '80000000-0000-0000-0000-000000000051', 'customer_account_id' => $residentId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'role_id' => 'execution-resident-engineer', 'permission_ids' => ['site.ncr.raise'], 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $residentId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+
+        return $residentUser;
+    }
+
+    private function fakeIssueAssistant(bool $configured = true, ?array $output = null): object
+    {
+        $fake = new class($configured, $output) implements SiteAssistantModel
+        {
+            /** @var list<array{string,array<int,mixed>}> */
+            public array $calls = [];
+
+            /** @param array<string,mixed>|null $output */
+            public function __construct(public bool $configured, public ?array $output) {}
+
+            public function isConfigured(): bool
+            {
+                return $this->configured;
+            }
+
+            public function modelName(): string
+            {
+                return 'fake-model';
+            }
+
+            public function complete(string $system, array $messages, array $schema): array
+            {
+                $this->calls[] = [$system, $messages];
+
+                return ['outcome' => 'answered', 'output' => $this->output ?? ['reply' => 'Which drawing?', 'rfi' => ['drawingId' => '', 'subject' => '', 'question' => ''], 'observations' => []],
+                    'inputTokens' => 1000, 'outputTokens' => 120, 'cacheReadTokens' => 0];
+            }
+        };
+        $this->app->instance(SiteAssistantModel::class, $fake);
+
+        return $fake;
     }
 
     private function seedCompletedSiteHandover(): void

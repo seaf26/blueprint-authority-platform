@@ -76,7 +76,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         {projectCopy.backToReviewQueue}
       </Link>
       <TenderReviewWorkspace locale={projectLocale} queue={result.queue} tenderId={tenderId} timeZone={timeZone} />
-      {answers ? <PrequalAnswersReview locale={projectLocale} data={answers} /> : null}
+      {answers ? <PrequalAnswersReview locale={projectLocale} data={answers} tenderId={tenderId} /> : null}
     </PageFrame>
   );
 }

@@ -99,6 +99,7 @@ use App\Modules\IdentityAccess\Http\Controllers\CompanyInvitationsController;
 use App\Modules\IdentityAccess\Http\Controllers\ConsultantCompaniesController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
+use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
@@ -177,6 +178,7 @@ use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
+use App\Modules\Site\Http\Controllers\AskYourProjectController;
 use App\Modules\Site\Http\Controllers\AssignSiteRfiController;
 use App\Modules\Site\Http\Controllers\ChangeManualSiteNcrDeadlineController;
 use App\Modules\Site\Http\Controllers\ClaimSiteInspectionController;
@@ -250,6 +252,7 @@ use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SiteFieldDrawingNotesController;
 use App\Modules\Site\Http\Controllers\SiteDailyReportAssistantController;
+use App\Modules\Site\Http\Controllers\SiteIssueAssistantController;
 use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
 use App\Modules\Site\Http\Controllers\FieldDrawingMarkupController;
 use App\Modules\Site\Http\Controllers\SiteSavedOnSiteController;
@@ -326,6 +329,7 @@ use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderCommitteeClarificationResponseController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\SummarisePrequalAnswersController;
 use App\Modules\Tender\Http\Controllers\TenderAlternativeOptionsController;
 use App\Modules\Tender\Http\Controllers\TenderOpeningAwardController;
 use App\Modules\Tender\Http\Controllers\UpdateTenderWorkFieldController;
@@ -429,6 +433,11 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.update');
         Route::post('company/price-buildups/{buildupId}/commands:remove', [CompanyRateLibraryController::class, 'removeBuildup'])
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.remove');
+        // Spec 355: AI suggests rate-library items for BOQ lines (wording and units only).
+        Route::get('company/price-buildups/{buildupId}/rate-suggestions', [BoqRateSuggestionsController::class, 'show'])
+            ->whereUuid('buildupId')->name('company-rates.buildups.rate-suggestions.show');
+        Route::post('company/price-buildups/{buildupId}/rate-suggestions', [BoqRateSuggestionsController::class, 'suggest'])
+            ->whereUuid('buildupId')->middleware('throttle:20,1')->name('company-rates.buildups.rate-suggestions.create');
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])
             ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
@@ -637,6 +646,11 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.prequalification-answers.update');
         Route::get('tenders/{tenderId}/prequalification/evaluation/answers', [TenderPrequalificationQuestionnaireController::class, 'evaluation'])
             ->whereUuid('tenderId')->name('tender.prequalification-answers.evaluation');
+        // Spec 354: AI summary of one contractor's answers for the evaluator; not kept.
+        Route::get('tenders/{tenderId}/prequalification/summary', [SummarisePrequalAnswersController::class, 'show'])
+            ->whereUuid('tenderId')->name('tender.prequalification-summary.show');
+        Route::post('tenders/{tenderId}/prequalification/summary', [SummarisePrequalAnswersController::class, 'summarise'])
+            ->whereUuid('tenderId')->middleware('throttle:20,1')->name('tender.prequalification-summary.create');
         // End owner request 2026-12-09 pre-qualification questions
         Route::get('tenders/{tenderId}/prequalification/evaluation', ReadTenderEvaluationQueueController::class)
             ->whereUuid('tenderId')
@@ -920,6 +934,26 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/site/daily-report-assistant/drafts', [SiteDailyReportAssistantController::class, 'draft'])
             ->whereUuid('contractId')
             ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.daily-reports.assistant.draft');
+        // Spec 351: Site Assistant for the RFI and NCR forms (drafts only).
+        Route::get('contracts/{contractId}/site/rfi-assistant', [SiteIssueAssistantController::class, 'rfi'])
+            ->whereUuid('contractId')
+            ->name('site.rfis.assistant.show');
+        Route::post('contracts/{contractId}/site/rfi-assistant/drafts', [SiteIssueAssistantController::class, 'rfiDraft'])
+            ->whereUuid('contractId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.rfis.assistant.draft');
+        Route::get('contracts/{contractId}/site/ncr-assistant', [SiteIssueAssistantController::class, 'ncr'])
+            ->whereUuid('contractId')
+            ->name('site.ncrs.assistant.show');
+        Route::post('contracts/{contractId}/site/ncr-assistant/drafts', [SiteIssueAssistantController::class, 'ncrDraft'])
+            ->whereUuid('contractId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.ncrs.assistant.draft');
+        // Spec 353: Ask your project (managers; read-only answers).
+        Route::get('projects/{projectId}/ask', [AskYourProjectController::class, 'show'])
+            ->whereUuid('projectId')
+            ->name('projects.ask.show');
+        Route::post('projects/{projectId}/ask', [AskYourProjectController::class, 'ask'])
+            ->whereUuid('projectId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('projects.ask');
         Route::get('contracts/{contractId}/site/saved-on-site', [SiteSavedOnSiteController::class, 'index'])
             ->whereUuid('contractId')
             ->middleware('throttle:120,1')->name('site.saved-on-site.index');
