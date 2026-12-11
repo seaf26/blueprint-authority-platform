@@ -22,7 +22,8 @@ import {
 } from "@/lib/site/forms/site-forms";
 
 const BASE = "/dashboard/site/forms";
-const selectClass = "min-h-9 rounded-md border bg-background px-3 py-1 text-sm";
+// Phone check 11 Dec 2026 (UX plan step 5): long option names must not push the list past a phone screen.
+const selectClass = "min-h-9 w-full max-w-full rounded-md border bg-background px-3 py-1 text-sm sm:w-auto";
 
 function errorText(code: string, copy: (typeof siteFormsCopy)[DashboardLocale]) {
   if (code === "FORBIDDEN") return copy.forbidden;

@@ -638,7 +638,8 @@ export function SiteCommandCenter({
         description={
           <>
             {copy.description}
-            <span className="mt-1 block text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</span>
+            {/* Phone check 11 Dec 2026 (UX plan step 5, "plain record pages"): no raw contract code here; the header
+                bar above already names the project and contract. */}
             {phoneKeptAt ? (
               <span className="mt-1 block text-xs" role="status">
                 {siteOutboxCopy[locale].listFromPhone.replace("{when}", formatProjectDateTime(phoneKeptAt, locale, timeZone))}

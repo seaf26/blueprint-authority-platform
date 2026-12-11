@@ -110,10 +110,11 @@ export function RoleHome({
         <p className="text-muted-foreground text-sm">
           {companyLabel} · {copy.roleLabel[kind]}
         </p>
-        <h1 className="text-3xl leading-tight font-semibold tracking-tight" id="home-day">
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl" id="home-day">
           {today}
         </h1>
-        <div className="flex max-w-[62ch] flex-col gap-2 text-xl leading-relaxed text-pretty">
+        {/* Phone check 11 Dec 2026 (UX plan step 5): smaller on a phone, so the task list shows on the first screen. */}
+        <div className="flex max-w-[62ch] flex-col gap-2 text-base leading-relaxed text-pretty sm:text-xl">
           <BriefLine copy={copy} facts={facts} numbers={numbers} />
           <p>
             {facts.total === 0
