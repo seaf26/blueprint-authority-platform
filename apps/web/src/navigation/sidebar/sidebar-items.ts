@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Gavel,
   House,
+  LifeBuoy,
   ListOrdered,
   type LucideIcon,
   ShieldCheck,
@@ -237,6 +238,13 @@ export const sidebarItems: NavGroup[] = [
         icon: Building2,
         visibleForCompanyTypes: ["Platform"],
       },
+      // UX plan step 6 (owner request 11 Dec 2026): a guide for each job, for everyone.
+      {
+        id: "help",
+        title: "Help and guides",
+        url: "/dashboard/help",
+        icon: LifeBuoy,
+      },
     ],
   },
 ];
@@ -304,6 +312,7 @@ export function sidebarItemsFor(
     "company-rates": messages.companyRates,
     "company-price-buildups": messages.companyPriceBuildups,
     "platform-companies": messages.platformCompanies,
+    help: messages.help,
   };
   return sidebarItems
     .map((group) => ({

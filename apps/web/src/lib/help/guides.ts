@@ -1,0 +1,980 @@
+/**
+ * The 13 job guides (owner request 11 Dec 2026, UX plan step 6). One short guide per job, in English and Arabic:
+ * what you do, where things are, and your main tasks step by step. Shown on the Help page and printable as a PDF.
+ * Menu words below match the app's own labels; keep them in step when a label changes.
+ */
+
+export type GuideText = { readonly en: string; readonly ar: string };
+
+export type GuideTask = {
+  readonly title: GuideText;
+  readonly steps: readonly GuideText[];
+};
+
+export type Guide = {
+  readonly id: string;
+  /** Company type the job belongs to, for grouping on the Help page. */
+  readonly company: "Any" | "Owner" | "Consultant" | "Contractor" | "Platform";
+  /** Role ids that make this the person's own guide. */
+  readonly roles: readonly string[];
+  readonly title: GuideText;
+  readonly who: GuideText;
+  readonly where: readonly GuideText[];
+  readonly tasks: readonly GuideTask[];
+  readonly tips: readonly GuideText[];
+};
+
+const t = (en: string, ar: string): GuideText => ({ en, ar });
+
+/** Shared opening lines that every guide starts from. */
+export const GUIDE_BASICS: readonly GuideText[] = [
+  t(
+    'Home shows today\'s date, a one-line summary and "Your tasks today": everything waiting on you, most urgent first. Click a task to go straight to it.',
+    "تعرض الرئيسية تاريخ اليوم وملخصًا في سطر و«مهامك اليوم»: كل ما ينتظرك، الأكثر إلحاحًا أولًا. اضغط على المهمة لتنتقل إليها مباشرة.",
+  ),
+  t(
+    "The side menu has your projects. Inside a project it shows the stages: Overview, Design, Tender, Contract, Site, Payments and Records. The arrow next to a stage shows its pages.",
+    "تضم القائمة الجانبية مشروعاتك. داخل المشروع تعرض المراحل: نظرة عامة، التصميم، المناقصة، العقد، الموقع، المستخلصات والسجلات. السهم بجانب المرحلة يعرض صفحاتها.",
+  ),
+  t(
+    'Press Ctrl+K (or the search button at the top) and type what you want to do, in English or Arabic, for example "payment" or "شهادة دفع".',
+    "اضغط Ctrl+K (أو زر البحث في الأعلى) واكتب ما تريد فعله بالعربية أو الإنجليزية، مثل «شهادة دفع» أو «payment».",
+  ),
+  t(
+    "The language button at the top switches between English and Arabic. The settings button changes colours and layout; your choice follows you on every device.",
+    "زر اللغة في الأعلى يبدّل بين العربية والإنجليزية. زر الإعدادات يغيّر الألوان والتخطيط، ويتبعك اختيارك على كل جهاز.",
+  ),
+];
+
+export const GUIDES: readonly Guide[] = [
+  {
+    id: "company-admin",
+    company: "Any",
+    roles: ["owner-administrator"],
+    title: t("Company administrator", "مسؤول الشركة"),
+    who: t(
+      "You set up your company: who works in it, what each person may do, the company profile and logo, and the subscription.",
+      "تجهّز شركتك: من يعمل بها، وما يحق لكل شخص فعله، وملف الشركة وشعارها، والاشتراك.",
+    ),
+    where: [
+      t("Company members: invite people and see who is active.", "أعضاء الشركة: دعوة الأشخاص ومعرفة النشطين منهم."),
+      t(
+        "Role access: give a person a role on the company, a project, a tender or a contract.",
+        "صلاحيات الأدوار: منح شخص دورًا على الشركة أو مشروع أو مناقصة أو عقد.",
+      ),
+      t(
+        "Company profile: name, address and the logo printed on your forms.",
+        "ملف الشركة: الاسم والعنوان والشعار الذي يُطبع على نماذجك.",
+      ),
+      t("Subscription: your plan and its limits.", "الاشتراك: باقتك وحدودها."),
+    ],
+    tasks: [
+      {
+        title: t("Invite a colleague", "دعوة زميل"),
+        steps: [
+          t("In the menu, open Company members.", "من القائمة افتح أعضاء الشركة."),
+          t(
+            'Under "Invite a colleague", type the email and a name or job title.',
+            "في «دعوة زميل» اكتب البريد الإلكتروني والاسم أو المسمى الوظيفي.",
+          ),
+          t(
+            "Tick Company administrator only if they should manage the company too, then press Send invitation.",
+            "اختر «مسؤول الشركة» فقط إن كان سيدير الشركة أيضًا، ثم اضغط إرسال الدعوة.",
+          ),
+        ],
+      },
+      {
+        title: t("Give someone a role", "منح شخص دورًا"),
+        steps: [
+          t("In the menu, open Role access.", "من القائمة افتح صلاحيات الأدوار."),
+          t(
+            "Choose the person, the role, and where it applies: the whole company, one project, one tender or one contract.",
+            "اختر الشخص والدور ومكان تطبيقه: الشركة كلها أو مشروع أو مناقصة أو عقد.",
+          ),
+          t(
+            "Set the dates and save. The person sees the new pages the next time they open the app.",
+            "حدّد التواريخ واحفظ. يرى الشخص الصفحات الجديدة عند فتح التطبيق مرة أخرى.",
+          ),
+        ],
+      },
+      {
+        title: t("Add your logo to printed forms", "إضافة شعارك إلى النماذج المطبوعة"),
+        steps: [
+          t("In the menu, open Company profile.", "من القائمة افتح ملف الشركة."),
+          t(
+            "Upload the logo and save. Site forms and reports print with it from then on.",
+            "ارفع الشعار واحفظ. تُطبع النماذج والتقارير الميدانية به بعد ذلك.",
+          ),
+        ],
+      },
+      {
+        title: t("Turn on two-step sign-in for everyone", "تفعيل الدخول بخطوتين للجميع"),
+        steps: [
+          t(
+            "Open Account settings from your name at the bottom of the menu.",
+            "افتح إعدادات الحساب من اسمك أسفل القائمة.",
+          ),
+          t(
+            'Turn on "Require two-step for everyone in your company". Only the billing administrator can change this.',
+            "فعّل «طلب الدخول بخطوتين لكل أفراد شركتك». يملك مسؤول الفواتير وحده تغيير ذلك.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Give each person only the roles they need. The app shows them only the pages those roles allow.",
+        "امنح كل شخص الأدوار التي يحتاجها فقط. يعرض له التطبيق الصفحات التي تسمح بها تلك الأدوار فقط.",
+      ),
+      t(
+        "When someone leaves, end their roles in Role access; their past records stay.",
+        "عند مغادرة شخص أنهِ أدواره من صلاحيات الأدوار؛ تبقى سجلاته السابقة.",
+      ),
+    ],
+  },
+  {
+    id: "owner-ceo",
+    company: "Owner",
+    roles: ["owner-ceo"],
+    title: t("Owner CEO", "الرئيس التنفيذي للمالك"),
+    who: t(
+      "You give the final word: you approve design revisions, award tenders, sign contracts and approve payment certificates.",
+      "لك الكلمة الأخيرة: تعتمد مراجعات التصميم، وترسي المناقصات، وتوقّع العقود، وتوافق على شهادات الدفع.",
+    ),
+    where: [
+      t(
+        "Home: every project's stage and figures, and what waits on you.",
+        "الرئيسية: مرحلة كل مشروع وأرقامه، وما ينتظرك.",
+      ),
+      t("Design: drawings waiting for your approval.", "التصميم: اللوحات التي تنتظر اعتمادك."),
+      t("Tender: opening session, award report and award.", "المناقصة: جلسة الفتح وتقرير الترسية والترسية."),
+      t("Contract and Payments: signing and payment certificates.", "العقد والمستخلصات: التوقيع وشهادات الدفع."),
+      t(
+        "Records: the activity log shows who did what on your projects.",
+        "السجلات: يعرض سجل النشاط من فعل ماذا في مشروعاتك.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Approve or reject a drawing revision", "اعتماد مراجعة لوحة أو رفضها"),
+        steps: [
+          t('On Home, click the drawing under "Your tasks today".', "من الرئيسية اضغط على اللوحة في «مهامك اليوم»."),
+          t(
+            "Look at the drawing and the consultant's sign-off, then press Approve or Reject and confirm.",
+            "راجع اللوحة وتوقيع الاستشاري، ثم اضغط اعتماد أو رفض وأكّد.",
+          ),
+        ],
+      },
+      {
+        title: t("Award a tender", "ترسية مناقصة"),
+        steps: [
+          t(
+            "Open the project, then Tender in the menu, then Opening session and award.",
+            "افتح المشروع ثم المناقصة من القائمة ثم جلسة الفتح والترسية.",
+          ),
+          t(
+            "Read the award report (you can print it), then approve the award.",
+            "اقرأ تقرير الترسية (يمكنك طباعته)، ثم اعتمد الترسية.",
+          ),
+        ],
+      },
+      {
+        title: t("Sign the contract", "توقيع العقد"),
+        steps: [
+          t('On Home, click "Contracts to sign".', "من الرئيسية اضغط «عقود للتوقيع»."),
+          t("Check the final version and sign.", "راجع النسخة النهائية ووقّع."),
+        ],
+      },
+      {
+        title: t("Approve a payment certificate", "الموافقة على شهادة دفع"),
+        steps: [
+          t(
+            'On Home, click the claim under "Payment claims to approve".',
+            "من الرئيسية اضغط على المستخلص في «مستخلصات للموافقة».",
+          ),
+          t(
+            "Check the certified amount, enter the payable amount and approve.",
+            "راجع المبلغ المعتمد، وأدخل المبلغ المستحق ووافق.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Ask your project (on the project Overview) answers questions about site work and progress.",
+        "«اسأل عن مشروعك» في نظرة عامة على المشروع يجيب عن أسئلة أعمال الموقع والتقدم.",
+      ),
+      t(
+        "Every list can be exported or printed; the export is logged.",
+        "يمكن تصدير أي قائمة أو طباعتها؛ ويُسجَّل التصدير.",
+      ),
+    ],
+  },
+  {
+    id: "owner-pm",
+    company: "Owner",
+    roles: ["owner-project-manager"],
+    title: t("Owner project manager", "مدير المشروع لدى المالك"),
+    who: t(
+      "You run the owner's projects: you create them, appoint the design consultant and the site supervision, and sign the site handover.",
+      "تدير مشروعات المالك: تنشئها، وتعيّن استشاري التصميم والإشراف على الموقع، وتوقّع تسليم الموقع.",
+    ),
+    where: [
+      t("Projects: all your projects and New project.", "المشروعات: كل مشروعاتك ومشروع جديد."),
+      t(
+        "Overview: where the project stands, its parts and each contract's pages.",
+        "نظرة عامة: موقف المشروع وأجزاؤه وصفحات كل عقد.",
+      ),
+      t("Contract > Appointments and Site handover.", "العقد > التعيينات وتسليم الموقع."),
+    ],
+    tasks: [
+      {
+        title: t("Start a new project", "بدء مشروع جديد"),
+        steps: [
+          t("In the menu, open Projects, then New project.", "من القائمة افتح المشروعات ثم مشروع جديد."),
+          t("Fill in the name, type, location and dates, and save.", "أدخل الاسم والنوع والموقع والتواريخ واحفظ."),
+        ],
+      },
+      {
+        title: t("Appoint the design consultant", "تعيين استشاري التصميم"),
+        steps: [
+          t("Open the project, then Design.", "افتح المشروع ثم التصميم."),
+          t("Choose the consultant company and the disciplines, and save.", "اختر شركة الاستشاري والتخصصات واحفظ."),
+        ],
+      },
+      {
+        title: t("Appoint site supervision", "تعيين الإشراف على الموقع"),
+        steps: [
+          t("Open the project, then Contract, then Appointments.", "افتح المشروع ثم العقد ثم التعيينات."),
+          t("Choose the supervising consultant and save.", "اختر استشاري الإشراف واحفظ."),
+        ],
+      },
+      {
+        title: t("Sign the site handover", "توقيع تسليم الموقع"),
+        steps: [
+          t("Open the project, then Contract, then Site handover.", "افتح المشروع ثم العقد ثم تسليم الموقع."),
+          t(
+            "Check the handover files and sign. The site opens once all three parties have signed.",
+            "راجع ملفات التسليم ووقّع. يُفتح الموقع بعد توقيع الأطراف الثلاثة.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "The project Overview shows each contract's pages at once: handover, programme, inspection deadlines and more.",
+        "تعرض نظرة عامة على المشروع صفحات كل عقد مباشرة: التسليم والبرنامج ومهل الفحص وغيرها.",
+      ),
+    ],
+  },
+  {
+    id: "owner-procurement",
+    company: "Owner",
+    roles: ["owner-procurement-manager", "owner-document-controller", "owner-technical-reviewer"],
+    title: t("Owner procurement and document control", "المشتريات وضبط المستندات لدى المالك"),
+    who: t(
+      "You prepare and run the tender, keep the project's documents in order, and draft the contract and its bill of quantities.",
+      "تجهّز المناقصة وتديرها، وتنظّم مستندات المشروع، وتعدّ مسودة العقد وجدول الكميات.",
+    ),
+    where: [
+      t("Tender: the tender's pages, from documents to opening.", "المناقصة: صفحات المناقصة من المستندات حتى الفتح."),
+      t("Contract > Draft & BOQ: the contract draft and bill of quantities.", "العقد > المسودة وجدول الكميات."),
+      t(
+        "Records > Documents: every project document in one place.",
+        "السجلات > المستندات: كل مستندات المشروع في مكان واحد.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Set the prequalification questions", "إعداد أسئلة التأهيل المسبق"),
+        steps: [
+          t(
+            "Open the project, then Tender, then Prequalification questions.",
+            "افتح المشروع ثم المناقصة ثم أسئلة التأهيل المسبق.",
+          ),
+          t("Add or edit the questions and save.", "أضف الأسئلة أو عدّلها واحفظ."),
+        ],
+      },
+      {
+        title: t("Set up the evaluation and committee", "إعداد التقييم واللجنة"),
+        steps: [
+          t("Open Tender, then Evaluation setup.", "افتح المناقصة ثم إعداد التقييم."),
+          t(
+            "Enter the criteria and weights, choose the committee, and save.",
+            "أدخل المعايير والأوزان، واختر اللجنة، واحفظ.",
+          ),
+        ],
+      },
+      {
+        title: t("Answer a bidder question or publish an addendum", "الرد على سؤال مقاول أو نشر ملحق"),
+        steps: [
+          t(
+            'On Home, click "Bidder questions to answer", or open Tender then Documents and questions.',
+            "من الرئيسية اضغط «أسئلة المتقدمين بانتظار الرد»، أو افتح المناقصة ثم المستندات والاستفسارات.",
+          ),
+          t("Write the answer, or add an addendum, and publish.", "اكتب الرد أو أضف ملحقًا، ثم انشر."),
+        ],
+      },
+      {
+        title: t("Import the bill of quantities", "استيراد جدول الكميات"),
+        steps: [
+          t("Open Contract, then Draft & BOQ.", "افتح العقد ثم المسودة وجدول الكميات."),
+          t(
+            'Under "Import from CSV", choose the file, press Import, check the rows and save.',
+            "في «الاستيراد من CSV» اختر الملف واضغط استيراد، وراجع الصفوف واحفظ.",
+          ),
+        ],
+      },
+    ],
+    tips: [t("Search (Ctrl+K) finds any document by name or number.", "البحث (Ctrl+K) يجد أي مستند بالاسم أو الرقم.")],
+  },
+  {
+    id: "owner-tender-committee",
+    company: "Owner",
+    roles: ["owner-technical-evaluator", "owner-tender-committee-chair", "owner-tender-committee-member"],
+    title: t("Tender committee and evaluators", "لجنة المناقصة والمقيّمون"),
+    who: t(
+      "You review the bidders' prequalification, score the technical bids, and open the bids in the opening session.",
+      "تراجع تأهيل المتقدمين، وتقيّم العروض الفنية، وتفتح العطاءات في جلسة الفتح.",
+    ),
+    where: [
+      t("Home: reviews and scoring waiting on you.", "الرئيسية: المراجعات والتقييمات التي تنتظرك."),
+      t(
+        "Tenders in the menu: Prequalification review, Technical bid review and Tender openings.",
+        "المناقصات في القائمة: مراجعة التأهيل، مراجعة العروض الفنية وجلسات فتح المظاريف.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Review a bidder's prequalification", "مراجعة تأهيل متقدم"),
+        steps: [
+          t('On Home, click the bidder under "Evaluations".', "من الرئيسية اضغط على المتقدم في «التقييمات»."),
+          t(
+            "Read the answers and documents, record your decision and save.",
+            "اقرأ الإجابات والمستندات، وسجّل قرارك واحفظ.",
+          ),
+        ],
+      },
+      {
+        title: t("Score a technical bid", "تقييم عرض فني"),
+        steps: [
+          t('On Home, click the bid under "Technical reviews".', "من الرئيسية اضغط على العرض في «المراجعات الفنية»."),
+          t(
+            "For each criterion, enter the score and your reasons, then record.",
+            "لكل معيار أدخل الدرجة وأسبابك، ثم سجّل.",
+          ),
+          t(
+            "If something is unclear, write a clarification request to the bidder on the same page.",
+            "إن كان هناك غموض اكتب طلب استيضاح للمتقدم في الصفحة نفسها.",
+          ),
+        ],
+      },
+      {
+        title: t("Join the opening session", "حضور جلسة الفتح"),
+        steps: [
+          t(
+            "Open the project, then Tender, then Opening session and award.",
+            "افتح المشروع ثم المناقصة ثم جلسة الفتح والترسية.",
+          ),
+          t(
+            "Check in, then follow the session as the bids are opened.",
+            "سجّل حضورك ثم تابع الجلسة أثناء فتح العطاءات.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Your scores stay private until the committee chair closes the review.",
+        "تبقى درجاتك خاصة حتى يغلق رئيس اللجنة المراجعة.",
+      ),
+    ],
+  },
+  {
+    id: "owner-finance",
+    company: "Owner",
+    roles: ["owner-finance", "owner-auditor"],
+    title: t("Owner finance and treasury", "المالية والخزينة لدى المالك"),
+    who: t(
+      "You approve the payment certificates sent by the consultant and record the payments made to the contractor.",
+      "توافق على شهادات الدفع المرسلة من الاستشاري وتسجّل المدفوعات للمقاول.",
+    ),
+    where: [
+      t("Home: payment claims to approve and payments to record.", "الرئيسية: مستخلصات للموافقة ومدفوعات للتسجيل."),
+      t(
+        "Payments: every certificate on the contract, with its status and history.",
+        "المستخلصات: كل شهادة على العقد بحالتها وسجلها.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Approve a payment certificate", "الموافقة على شهادة دفع"),
+        steps: [
+          t(
+            'On Home, click the claim under "Payment claims to approve".',
+            "من الرئيسية اضغط على المستخلص في «مستخلصات للموافقة».",
+          ),
+          t(
+            "Check the certified lines, enter the payable amount and approve.",
+            "راجع البنود المعتمدة، وأدخل المبلغ المستحق ووافق.",
+          ),
+        ],
+      },
+      {
+        title: t("Record a payment", "تسجيل دفعة"),
+        steps: [
+          t(
+            'On Home, click the certificate under "Payments to record".',
+            "من الرئيسية اضغط على الشهادة في «مدفوعات للتسجيل».",
+          ),
+          t(
+            "Enter the transfer reference and date, attach the bank advice and save.",
+            "أدخل مرجع التحويل وتاريخه، وأرفق إشعار البنك واحفظ.",
+          ),
+          t(
+            "The contractor then confirms receipt; the certificate shows as Paid.",
+            "يؤكد المقاول الاستلام بعد ذلك؛ وتظهر الشهادة «مدفوعة».",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Search (Ctrl+K) only offers you payment actions; other contract changes are for other roles.",
+        "البحث (Ctrl+K) يعرض لك إجراءات الدفع فقط؛ تغييرات العقد الأخرى لأدوار أخرى.",
+      ),
+    ],
+  },
+  {
+    id: "consultant-director",
+    company: "Consultant",
+    roles: ["consultant-project-director", "design-project-director"],
+    title: t("Consultant project director", "مدير المشروع لدى الاستشاري"),
+    who: t(
+      "You lead your company's work on the project: you follow the design team, answer bidder questions and take part in the technical evaluation.",
+      "تقود عمل شركتك في المشروع: تتابع فريق التصميم، وتجيب أسئلة المتقدمين، وتشارك في التقييم الفني.",
+    ),
+    where: [
+      t("Home: your team's work and what waits on you.", "الرئيسية: عمل فريقك وما ينتظرك."),
+      t("Design: the drawing register, reviews and transmittals.", "التصميم: سجل اللوحات والمراجعات وكشوف الإرسال."),
+      t("Tender > Documents and questions.", "المناقصة > المستندات والاستفسارات."),
+    ],
+    tasks: [
+      {
+        title: t("Follow the design progress", "متابعة تقدم التصميم"),
+        steps: [
+          t("Open the project, then Design.", "افتح المشروع ثم التصميم."),
+          t(
+            "The register shows each drawing's status; click one to see its history.",
+            "يعرض السجل حالة كل لوحة؛ اضغط على أي لوحة لرؤية سجلها.",
+          ),
+        ],
+      },
+      {
+        title: t("Answer a bidder question", "الرد على سؤال متقدم"),
+        steps: [
+          t(
+            "Open the project, then Tender, then Documents and questions.",
+            "افتح المشروع ثم المناقصة ثم المستندات والاستفسارات.",
+          ),
+          t("Write the answer and send it.", "اكتب الرد وأرسله."),
+        ],
+      },
+      {
+        title: t("Score a technical bid", "تقييم عرض فني"),
+        steps: [
+          t('On Home, click the bid under "Technical reviews".', "من الرئيسية اضغط على العرض في «المراجعات الفنية»."),
+          t("Enter the score and reasons for each criterion, then record.", "أدخل الدرجة والأسباب لكل معيار ثم سجّل."),
+        ],
+      },
+    ],
+    tips: [
+      t("Design > Workload shows how busy each of your people is.", "التصميم > عبء العمل يعرض انشغال كل شخص من فريقك."),
+    ],
+  },
+  {
+    id: "consultant-design",
+    company: "Consultant",
+    roles: [
+      "design-lead-architect",
+      "design-discipline-engineer",
+      "design-document-controller",
+      "consultant-discipline-engineer",
+      "consultant-document-controller",
+    ],
+    title: t("Design engineer and document controller", "مهندس التصميم ومسؤول المستندات"),
+    who: t(
+      "You produce and issue the drawings: you upload revisions, answer review comments and send transmittals.",
+      "تُعِدّ اللوحات وتصدرها: ترفع المراجعات، وترد على ملاحظات المراجعة، وترسل كشوف الإرسال.",
+    ),
+    where: [
+      t(
+        "Design: the drawing register; click a drawing to open its page.",
+        "التصميم: سجل اللوحات؛ اضغط على لوحة لفتح صفحتها.",
+      ),
+      t(
+        "Design tabs: Drawings, Review, Comments and Transmittals.",
+        "تبويبات التصميم: اللوحات، المراجعة، الملاحظات وكشوف الإرسال.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Submit a new revision", "تقديم مراجعة جديدة"),
+        steps: [
+          t("Open the project, then Design, then the drawing.", "افتح المشروع ثم التصميم ثم اللوحة."),
+          t(
+            'In "Reserve a revision", enter the revision code and reserve it.',
+            "في «حجز مراجعة» أدخل رمز المراجعة واحجزه.",
+          ),
+          t("Upload the file and submit.", "ارفع الملف وقدّمه."),
+        ],
+      },
+      {
+        title: t("Answer a review comment", "الرد على ملاحظة مراجعة"),
+        steps: [
+          t(
+            "On Home, click the comment, or open Design then the Comments tab.",
+            "من الرئيسية اضغط على الملاحظة، أو افتح التصميم ثم تبويب الملاحظات.",
+          ),
+          t("Write your answer and submit.", "اكتب ردك وقدّمه."),
+        ],
+      },
+      {
+        title: t("Issue a transmittal", "إصدار كشف إرسال"),
+        steps: [
+          t(
+            "Open Design, then Transmittals, and press Create draft.",
+            "افتح التصميم ثم كشوف الإرسال واضغط إنشاء مسودة.",
+          ),
+          t(
+            "Add the drawings and the cover letter, then Issue and confirm.",
+            "أضف اللوحات وخطاب الغلاف، ثم إصدار وأكّد.",
+          ),
+        ],
+      },
+      {
+        title: t("Pin a comment on a drawing", "تثبيت ملاحظة على لوحة"),
+        steps: [
+          t("Open the drawing; the viewer opens as you scroll to it.", "افتح اللوحة؛ يفتح العارض عند الوصول إليه."),
+          t(
+            "Press Comment on drawing, click the spot, write the comment and submit.",
+            "اضغط «ملاحظة على اللوحة»، ثم اضغط على الموضع، واكتب الملاحظة وقدّمها.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t("Compare a revision with an earlier one from the drawing page.", "قارن مراجعة بمراجعة سابقة من صفحة اللوحة."),
+    ],
+  },
+  {
+    id: "consultant-site",
+    company: "Consultant",
+    roles: [
+      "execution-resident-engineer",
+      "execution-site-engineer",
+      "execution-scheduler",
+      "execution-document-controller",
+      "execution-quantity-surveyor",
+    ],
+    title: t(
+      "Site supervision: resident engineer, site engineer, QS",
+      "الإشراف على الموقع: المهندس المقيم ومهندس الموقع ومهندس الكميات",
+    ),
+    who: t(
+      "You supervise the works: you answer inspection requests, RFIs and NCRs, review the programme, and measure and certify payment claims.",
+      "تشرف على الأعمال: ترد على طلبات الفحص وطلبات الاستيضاح وتقارير عدم المطابقة، وتراجع البرنامج الزمني، وتقيس المستخلصات وتعتمدها.",
+    ),
+    where: [
+      t(
+        "Home: inspections, RFIs, NCRs and claims waiting on you.",
+        "الرئيسية: الفحوصات وطلبات الاستيضاح وتقارير عدم المطابقة والمستخلصات التي تنتظرك.",
+      ),
+      t(
+        "Site: the waiting queues first, then the records and history.",
+        "الموقع: قوائم الانتظار أولًا ثم السجلات والتاريخ.",
+      ),
+      t("Site forms: one button per form type.", "النماذج الميدانية: زر لكل نوع نموذج."),
+      t("Payments: certificates to measure and certify.", "المستخلصات: الشهادات للقياس والاعتماد."),
+    ],
+    tasks: [
+      {
+        title: t(
+          "Send a new inspection request to an engineer (resident engineer)",
+          "إرسال طلب فحص جديد إلى مهندس (المهندس المقيم)",
+        ),
+        steps: [
+          t(
+            'On Home, click the request under "Inspection requests to send to an engineer".',
+            "من الرئيسية اضغط على الطلب في «طلبات فحص لإرسالها إلى مهندس».",
+          ),
+          t("Choose the site engineer and press Send to engineer.", "اختر مهندس الموقع واضغط «أرسل إلى المهندس»."),
+        ],
+      },
+      {
+        title: t("Grade an inspection", "تقييم فحص"),
+        steps: [
+          t(
+            "On Home or the Site page, press Claim on the request.",
+            "من الرئيسية أو صفحة الموقع اضغط «استلام» على الطلب.",
+          ),
+          t(
+            "The inspection opens at the grade form: choose the grade, add notes or photos, and submit.",
+            "يفتح الفحص عند نموذج التقييم: اختر التقييم، وأضف ملاحظات أو صورًا، وقدّمه.",
+          ),
+        ],
+      },
+      {
+        title: t("Answer an RFI or close an NCR", "الرد على طلب استيضاح أو إغلاق تقرير عدم مطابقة"),
+        steps: [
+          t("On Home, click the RFI or NCR.", "من الرئيسية اضغط على طلب الاستيضاح أو تقرير عدم المطابقة."),
+          t("Write the answer or decision and submit.", "اكتب الرد أو القرار وقدّمه."),
+        ],
+      },
+      {
+        title: t("Certify a payment claim", "اعتماد مستخلص"),
+        steps: [
+          t(
+            'On Home, click the claim under "Payment claims to measure and certify" or "to certify".',
+            "من الرئيسية اضغط على المستخلص في «مستخلصات للقياس والاعتماد» أو «للاعتماد».",
+          ),
+          t(
+            "Check or adjust each quantity, add a note where you change one, and certify.",
+            "راجع كل كمية أو عدّلها، وأضف ملاحظة عند التعديل، ثم اعتمد.",
+          ),
+        ],
+      },
+      {
+        title: t("Review the programme", "مراجعة البرنامج الزمني"),
+        steps: [
+          t('On Home, click "Programmes to review".', "من الرئيسية اضغط «برامج زمنية للمراجعة»."),
+          t("Choose Approve or Reject, add your reason and submit.", "اختر اعتماد أو رفض، وأضف السبب وقدّم."),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "On site, use your phone: the app works offline and sends when you are back online.",
+        "في الموقع استخدم هاتفك: يعمل التطبيق دون اتصال ويرسل عند عودة الاتصال.",
+      ),
+    ],
+  },
+  {
+    id: "contractor-director",
+    company: "Contractor",
+    roles: ["contractor-director", "contractor-contracts-manager"],
+    title: t("Contractor director and contracts manager", "مدير المقاول ومدير العقود"),
+    who: t(
+      "You win and sign the work: you register for tenders, submit bids, answer the letter of award, sign the contract and confirm payments received.",
+      "تفوز بالعمل وتوقّعه: تسجّل في المناقصات، وتقدّم العطاءات، وترد على خطاب الترسية، وتوقّع العقد، وتؤكد استلام المدفوعات.",
+    ),
+    where: [
+      t("Tenders > My Tenders: the tenders you take part in.", "المناقصات > مناقصاتي: المناقصات التي تشارك فيها."),
+      t(
+        "Tender: the tender's documents, your prequalification and the letter of award.",
+        "المناقصة: مستندات المناقصة وتأهيلك وخطاب الترسية.",
+      ),
+      t("Contract and Payments.", "العقد والمستخلصات."),
+    ],
+    tasks: [
+      {
+        title: t("Submit a sealed bid", "تقديم عطاء مختوم"),
+        steps: [
+          t("Open the tender, then Documents and questions.", "افتح المناقصة ثم المستندات والاستفسارات."),
+          t("Upload the technical file and the financial file.", "ارفع الملف الفني والملف المالي."),
+          t(
+            "Press Submit. Nobody can open your bid before the opening session.",
+            "اضغط تقديم. لا يمكن لأحد فتح عطائك قبل جلسة الفتح.",
+          ),
+        ],
+      },
+      {
+        title: t("Accept or decline the letter of award", "قبول خطاب الترسية أو رفضه"),
+        steps: [
+          t('On Home, click "Letters of award to answer".', "من الرئيسية اضغط «خطابات ترسية بانتظار ردك»."),
+          t(
+            "Read the letter, add a note if needed, and accept or decline.",
+            "اقرأ الخطاب، وأضف ملاحظة إن لزم، ثم اقبل أو ارفض.",
+          ),
+        ],
+      },
+      {
+        title: t("Sign the contract", "توقيع العقد"),
+        steps: [
+          t('On Home, click "Contracts to sign".', "من الرئيسية اضغط «عقود للتوقيع»."),
+          t("Check the final version and sign.", "راجع النسخة النهائية ووقّع."),
+        ],
+      },
+      {
+        title: t("Confirm a payment received", "تأكيد استلام دفعة"),
+        steps: [
+          t("Open the project, then Payments.", "افتح المشروع ثم المستخلصات."),
+          t("Open the paid certificate and confirm receipt.", "افتح الشهادة المدفوعة وأكّد الاستلام."),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Ask tender questions from the Documents and questions page before the deadline.",
+        "اطرح أسئلة المناقصة من صفحة المستندات والاستفسارات قبل الموعد النهائي.",
+      ),
+    ],
+  },
+  {
+    id: "contractor-estimator",
+    company: "Contractor",
+    roles: ["contractor-estimator"],
+    title: t("Contractor estimator", "مهندس التسعير لدى المقاول"),
+    who: t(
+      "You price the work: you keep your company's rate library and price build-ups, and prepare the prices for bids.",
+      "تسعّر الأعمال: تحتفظ بمكتبة أسعار شركتك وتحليل الأسعار، وتجهّز الأسعار للعطاءات.",
+    ),
+    where: [
+      t("Company > Rate library: your company's private rates.", "الشركة > مكتبة الأسعار: أسعار شركتك الخاصة."),
+      t("Company > Price build-ups: how each price is made up.", "الشركة > تحليل الأسعار: مكوّنات كل سعر."),
+      t("Tenders > My Tenders: the tenders you are pricing.", "المناقصات > مناقصاتي: المناقصات التي تسعّرها."),
+    ],
+    tasks: [
+      {
+        title: t("Add or update a rate", "إضافة سعر أو تحديثه"),
+        steps: [
+          t("In the menu, open Rate library.", "من القائمة افتح مكتبة الأسعار."),
+          t("Add the item, unit and rate, and save.", "أضف البند والوحدة والسعر واحفظ."),
+        ],
+      },
+      {
+        title: t("Build up a price", "تحليل سعر"),
+        steps: [
+          t("In the menu, open Price build-ups, then New build-up.", "من القائمة افتح تحليل الأسعار ثم تحليل جديد."),
+          t(
+            "Add labour, material, plant and overheads; the total updates as you type. Save.",
+            "أضف العمالة والمواد والمعدات والمصاريف؛ يتحدّث الإجمالي أثناء الكتابة. احفظ.",
+          ),
+        ],
+      },
+      {
+        title: t("Prepare a bid's prices", "تجهيز أسعار عطاء"),
+        steps: [
+          t(
+            "Open the tender from My Tenders, then Documents and questions.",
+            "افتح المناقصة من مناقصاتي ثم المستندات والاستفسارات.",
+          ),
+          t(
+            "Download the bill of quantities, price it from your rate library and hand it to your director to submit.",
+            "نزّل جدول الكميات، وسعّره من مكتبة أسعارك، وسلّمه لمديرك ليقدّمه.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Your rate library is private to your company; the owner never sees it.",
+        "مكتبة أسعارك خاصة بشركتك؛ لا يراها المالك أبدًا.",
+      ),
+    ],
+  },
+  {
+    id: "contractor-site",
+    company: "Contractor",
+    roles: ["contractor-site-manager", "contractor-site-engineer", "contractor-document-controller"],
+    title: t("Contractor site manager and site engineer", "مدير الموقع ومهندس الموقع لدى المقاول"),
+    who: t(
+      "You run the work on site: you raise inspection requests and other site forms, write the daily report, submit the programme and claim payment.",
+      "تدير العمل في الموقع: تقدّم طلبات الفحص والنماذج الميدانية الأخرى، وتكتب التقرير اليومي، وتقدّم البرنامج الزمني، وتطالب بالمستخلصات.",
+    ),
+    where: [
+      t(
+        "Home: tasks from your site manager and anything returned to you.",
+        "الرئيسية: المهام من مدير الموقع وكل ما أُعيد إليك.",
+      ),
+      t(
+        'Site: waiting work first, then "Issued records and history".',
+        "الموقع: العمل المنتظر أولًا ثم «السجلات الصادرة والتاريخ».",
+      ),
+      t(
+        "Site forms, Site report, Staff tasks and Change log in the Site menu.",
+        "النماذج الميدانية وتقرير الموقع ومهام الفريق وسجل التغييرات في قائمة الموقع.",
+      ),
+      t("Contract > Programme, and Payments.", "العقد > البرنامج الزمني، والمستخلصات."),
+    ],
+    tasks: [
+      {
+        title: t("Raise an inspection request or another site form", "تقديم طلب فحص أو نموذج ميداني آخر"),
+        steps: [
+          t(
+            'Open Site forms (or press Ctrl+K and type "site form").',
+            "افتح النماذج الميدانية (أو اضغط Ctrl+K واكتب «نموذج ميداني»).",
+          ),
+          t("Press the button for the form you need, fill it in and submit.", "اضغط زر النموذج المطلوب، واملأه وقدّمه."),
+        ],
+      },
+      {
+        title: t("Write the daily report", "كتابة التقرير اليومي"),
+        steps: [
+          t("Open Site report.", "افتح تقرير الموقع."),
+          t(
+            "Fill in labour, plant, weather and work done; you can speak instead of typing. Submit.",
+            "املأ العمالة والمعدات والطقس والأعمال المنفذة؛ يمكنك التحدث بدل الكتابة. قدّم.",
+          ),
+        ],
+      },
+      {
+        title: t("Answer a returned inspection or an NCR", "الرد على فحص مُعاد أو تقرير عدم مطابقة"),
+        steps: [
+          t(
+            'On Home, click the item, or open Site and go to "Issued records and history".',
+            "من الرئيسية اضغط على البند، أو افتح الموقع وانتقل إلى «السجلات الصادرة والتاريخ».",
+          ),
+          t(
+            "Open the record, then resubmit, dispute the grade or answer the NCR.",
+            "افتح السجل ثم أعد التقديم أو اعترض على التقييم أو رد على التقرير.",
+          ),
+        ],
+      },
+      {
+        title: t("Hand out a task to your team (site manager)", "توزيع مهمة على فريقك (مدير الموقع)"),
+        steps: [
+          t("Open Staff tasks.", "افتح مهام الفريق."),
+          t(
+            "Write the task, choose the person and the due date, and save. It shows on their Home.",
+            "اكتب المهمة واختر الشخص وتاريخ الاستحقاق واحفظ. تظهر في صفحتهم الرئيسية.",
+          ),
+        ],
+      },
+      {
+        title: t("Submit the programme", "تقديم البرنامج الزمني"),
+        steps: [
+          t("Open Contract, then Programme.", "افتح العقد ثم البرنامج الزمني."),
+          t(
+            "Upload the CSV or Primavera P6 file, check the activities, save, then Submit.",
+            "ارفع ملف CSV أو Primavera P6، وراجع الأنشطة، واحفظ، ثم قدّم.",
+          ),
+        ],
+      },
+      {
+        title: t("Claim payment", "المطالبة بمستخلص"),
+        steps: [
+          t("Open Payments.", "افتح المستخلصات."),
+          t(
+            "Enter the quantities done this period, save the draft and submit.",
+            "أدخل الكميات المنفذة في هذه الفترة، واحفظ المسودة وقدّمها.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Add the app to your phone's home screen; it keeps working without signal and sends later.",
+        "أضف التطبيق إلى الشاشة الرئيسية لهاتفك؛ يعمل دون إشارة ويرسل لاحقًا.",
+      ),
+      t(
+        "Records to print gives the paper forms with your company logo.",
+        "«سجلات للطباعة» تعطيك النماذج الورقية بشعار شركتك.",
+      ),
+    ],
+  },
+  {
+    id: "platform-admin",
+    company: "Platform",
+    roles: ["platform-tender-operations"],
+    title: t("Platform administrator", "مسؤول المنصة"),
+    who: t(
+      "You run the platform: you add customer companies and set up tenders for them.",
+      "تدير المنصة: تضيف الشركات العميلة وتجهّز المناقصات لها.",
+    ),
+    where: [
+      t("Company > Customer companies.", "الشركة > الشركات العميلة."),
+      t("Tenders > Tender setup.", "المناقصات > إعداد المناقصة."),
+    ],
+    tasks: [
+      {
+        title: t("Add a customer company", "إضافة شركة عميلة"),
+        steps: [
+          t("In the menu, open Customer companies.", "من القائمة افتح الشركات العميلة."),
+          t(
+            "In the form, enter the company name, its type and its first administrator's email, and create it. The administrator gets an invitation.",
+            "في النموذج أدخل اسم الشركة ونوعها وبريد مسؤولها الأول، ثم أنشئها. تصل المسؤول دعوة.",
+          ),
+        ],
+      },
+      {
+        title: t("Set up a tender", "تجهيز مناقصة"),
+        steps: [
+          t("In the menu, open Tender setup and load the tender.", "من القائمة افتح إعداد المناقصة وحمّل المناقصة."),
+          t("Create the qualification criteria and save.", "أنشئ معايير التأهيل واحفظ."),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Customer data stays with each company; you see only what the platform needs.",
+        "تبقى بيانات العملاء لدى كل شركة؛ ترى ما تحتاجه المنصة فقط.",
+      ),
+    ],
+  },
+];
+
+/** The guides that fit this person: by their role ids, or by company type for the platform. */
+export function guidesFor(roleIds: readonly string[], companyTypes: readonly string[]): Guide[] {
+  return GUIDES.filter(
+    (guide) =>
+      guide.roles.some((role) => roleIds.includes(role)) ||
+      (guide.company === "Platform" && companyTypes.includes("Platform")),
+  );
+}
+
+export function guideById(id: string): Guide | undefined {
+  return GUIDES.find((guide) => guide.id === id);
+}
+
+/** Words on the Help pages themselves. */
+export const HELP_COPY = {
+  en: {
+    title: "Help and guides",
+    description: "A short guide for each job: what you do, where things are, and your main tasks step by step.",
+    basics: "Getting around",
+    yours: "Your guide",
+    yoursNone: "We could not tell your job from your roles. Pick the guide that fits you below.",
+    all: "All guides",
+    companies: {
+      Any: "Every company",
+      Owner: "Owner",
+      Consultant: "Consultant",
+      Contractor: "Contractor",
+      Platform: "Platform",
+    },
+    open: "Open guide",
+    back: "All guides",
+    who: "What you do",
+    where: "Where things are",
+    tasks: "Your main tasks",
+    tips: "Good to know",
+    print: "Print or save as PDF",
+    printHint: 'In the print window, choose "Save as PDF" to keep a copy.',
+    notFound: "This guide does not exist.",
+  },
+  ar: {
+    title: "المساعدة والأدلة",
+    description: "دليل قصير لكل وظيفة: ما تقوم به، وأين تجد الأشياء، ومهامك الرئيسية خطوة بخطوة.",
+    basics: "التنقل في التطبيق",
+    yours: "دليلك",
+    yoursNone: "لم نستطع معرفة وظيفتك من أدوارك. اختر الدليل المناسب لك أدناه.",
+    all: "كل الأدلة",
+    companies: {
+      Any: "كل الشركات",
+      Owner: "المالك",
+      Consultant: "الاستشاري",
+      Contractor: "المقاول",
+      Platform: "المنصة",
+    },
+    open: "فتح الدليل",
+    back: "كل الأدلة",
+    who: "ما تقوم به",
+    where: "أين تجد الأشياء",
+    tasks: "مهامك الرئيسية",
+    tips: "معلومات مفيدة",
+    print: "طباعة أو حفظ PDF",
+    printHint: "في نافذة الطباعة اختر «حفظ بصيغة PDF» للاحتفاظ بنسخة.",
+    notFound: "هذا الدليل غير موجود.",
+  },
+} as const;

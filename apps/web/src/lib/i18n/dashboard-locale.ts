@@ -33,6 +33,8 @@ export const dashboardMessages = {
       companyProfile: "Company profile",
       companyRates: "Rate library",
       companyPriceBuildups: "Price build-ups",
+      // UX plan step 6 (owner request 11 Dec 2026): the job guides.
+      help: "Help and guides",
       siteForms: "Site forms",
       siteRecords: "Records to print",
       siteItp: "Inspection & test plan",
@@ -6078,6 +6080,7 @@ export const dashboardMessages = {
       companyProfile: "ملف الشركة",
       companyRates: "مكتبة الأسعار",
       companyPriceBuildups: "تحليل الأسعار",
+      help: "المساعدة والأدلة",
       siteForms: "النماذج الميدانية",
       siteRecords: "سجلات للطباعة",
       siteItp: "خطة الفحص والاختبار",
