@@ -82,3 +82,10 @@ test("search offers contract changes only to people holding the matching permiss
   assert.match(search, /id: "appointments", pages: \["contract-appointments"\], needs: \["contract\.execution-appointment\.manage"\]/);
   assert.match(search, /action\.needs && held\.length > 0 && !action\.needs\.some/);
 });
+
+test("the Site page shows its history at once, where the contractor disputes, resubmits and answers NCRs", async () => {
+  const page = await source("app/(main)/dashboard/site/page.tsx");
+  assert.match(page, /<section aria-labelledby="site-history-title"/);
+  assert.match(page, /<h2 id="site-history-title"[^>]*>\s*\{groups\.history\}/);
+  assert.doesNotMatch(page, /<details/);
+});

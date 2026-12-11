@@ -123,10 +123,12 @@ export default async function Page({
           <SiteInspectionQueue locale={locale} timeZone={timeZone} />
         </section>
       </section>
-      <details className="group border-b py-3">
-        <summary className="focus-visible:ring-ring cursor-pointer list-none py-2 text-base font-semibold outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+      {/* UX plan step 4 (owner request 11 Dec 2026): disputing a grade, resubmitting and answering an NCR start here,
+          so the history shows at once instead of behind a fold. */}
+      <section aria-labelledby="site-history-title" className="border-b py-3">
+        <h2 id="site-history-title" className="py-2 text-base font-semibold">
           {groups.history}
-        </summary>
+        </h2>
         <div className="grid grid-cols-1 gap-6 pt-5">
           <section id="site-contractor-drawing-history">
             <SiteContractorDrawingHistory locale={locale} timeZone={timeZone} />
@@ -138,7 +140,7 @@ export default async function Page({
             <SiteInspectionHistory locale={locale} timeZone={timeZone} />
           </section>
         </div>
-      </details>
+      </section>
     </PageFrame>
   );
 }
