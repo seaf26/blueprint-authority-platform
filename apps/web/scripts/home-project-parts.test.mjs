@@ -42,7 +42,8 @@ test("the project Overview starts with where the project stands, using the same 
   );
   // The many contract links are folded away under one main button.
   assert.match(page, /\{copy\.openContract\}/);
-  assert.match(page, /<details>\s*<summary[^>]*>\s*\{copy\.moreForContract\}/);
+  // UX plan step 4 (owner request 11 Dec 2026): the contract's pages show at once, not behind a fold.
+  assert.match(page, /<div>\s*<p[^>]*>\s*\{copy\.moreForContract\}/);
 });
 
 test("no stage is shown to someone who cannot see enough to know it", () => {

@@ -11,12 +11,11 @@ test("meeting minutes group optional fields without dropping empty command array
     readFile(locale, "utf8"),
   ]);
 
-  assert.match(source, /<details[^>]*>[\s\S]*?copy\.decisionActionsSummary[\s\S]*?copy\.decisions[\s\S]*?copy\.actions[\s\S]*?<\/details>/);
-  assert.match(source, /<details[^>]*>[\s\S]*?copy\.filesSignaturesSummary[\s\S]*?copy\.issuedFiles[\s\S]*?copy\.requiredSignatures[\s\S]*?<\/details>/);
-  assert.match(source, /<summary[^>]*>[\s\S]*?copy\.decisionActionsSummary/);
-  assert.match(source, /<summary[^>]*>[\s\S]*?copy\.filesSignaturesSummary/);
-  assert.match(source, /copy\.meetingType[\s\S]*?copy\.meetingDate[\s\S]*?copy\.attendees[\s\S]*?copy\.agenda[\s\S]*?<details/);
-  assert.doesNotMatch(source, /<details[^>]*\bopen\b/);
+  // UX plan step 4 (owner request 11 Dec 2026): the groups show at once, as headed sections, not folds.
+  assert.match(source, /<h3[^>]*>\{copy\.decisionActionsSummary\}<\/h3>[\s\S]*?copy\.decisions[\s\S]*?copy\.actions[\s\S]*?<\/section>/);
+  assert.match(source, /<h3[^>]*>\{copy\.filesSignaturesSummary\}<\/h3>[\s\S]*?copy\.issuedFiles[\s\S]*?copy\.requiredSignatures[\s\S]*?<\/section>/);
+  assert.match(source, /copy\.meetingType[\s\S]*?copy\.meetingDate[\s\S]*?copy\.attendees[\s\S]*?copy\.agenda[\s\S]*?copy\.decisionActionsSummary/);
+  assert.doesNotMatch(source, /<details/);
   assert.match(source, /decisions: list\(decisions\)/);
   assert.match(source, /actions: nextActions/);
   assert.match(source, /issuedFileVersionIds: list\(issuedFiles\)/);

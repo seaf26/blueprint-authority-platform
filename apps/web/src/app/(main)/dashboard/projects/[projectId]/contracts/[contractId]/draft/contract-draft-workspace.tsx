@@ -279,8 +279,9 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
                   {pending ? copy.common.saving : text.boq.save}
                 </Button>
               </div>
-              <details className="rounded-md border p-4">
-                <summary className="cursor-pointer font-medium text-sm">{text.boq.importTitle}</summary>
+              {/* UX plan step 4 (owner request 11 Dec 2026): CSV import shows at once, not behind a fold. */}
+              <section className="rounded-md border p-4">
+                <h3 className="font-medium text-sm">{text.boq.importTitle}</h3>
                 <div className="mt-3 grid gap-3">
                   <p className="text-muted-foreground text-xs">{text.boq.importHelp}</p>
                   <input type="file" accept=".csv,text/csv" onChange={readCsvFile} aria-label={text.boq.importFile} className="text-sm" />
@@ -291,7 +292,7 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
                     </Button>
                   </div>
                 </div>
-              </details>
+              </section>
             </>
           ) : (
             <div className="overflow-x-auto">

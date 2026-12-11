@@ -75,3 +75,10 @@ test("step 4: the designer sees the new-revision form open; a transmittal draft 
   assert.match(composer, /onClick=\{\(\) => void createDraft\(true\)\}/);
   assert.match(composer, /onClick=\{\(\) => void issueTransmittal\(\)\}/, "issuing still asks first");
 });
+
+test("search offers contract changes only to people holding the matching permission", async () => {
+  const search = await source("app/(main)/dashboard/_components/header/search-dialog.tsx");
+  assert.match(search, /id: "boq", pages: \["contract-draft"\], needs: \["contract\.draft\.manage", "contract\.draft\.create"\]/);
+  assert.match(search, /id: "appointments", pages: \["contract-appointments"\], needs: \["contract\.execution-appointment\.manage"\]/);
+  assert.match(search, /action\.needs && held\.length > 0 && !action\.needs\.some/);
+});

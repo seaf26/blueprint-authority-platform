@@ -391,10 +391,11 @@ async function ProjectOverviewContent({
                       </Button>
                     </div>
                   </div>
-                  <details>
-                    <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
+                  {/* UX plan step 4 (owner request 11 Dec 2026): the contract's pages show at once, not behind a fold. */}
+                  <div>
+                    <p className="text-muted-foreground text-sm font-medium">
                       {copy.moreForContract}
-                    </summary>
+                    </p>
                     <div className="flex flex-wrap gap-2 pt-3">
                       <Button asChild size="sm" variant="outline">
                         <Link
@@ -478,7 +479,7 @@ async function ProjectOverviewContent({
                         </Button>
                       ) : null}
                     </div>
-                  </details>
+                  </div>
                 </div>
               ))
             : null}

@@ -49,7 +49,9 @@ type ActionId = keyof (typeof dashboardMessages)["en"]["search"]["actions"];
  * page where it is done, and shows only when the menu holds that page, so it never offers what the person cannot open.
  * An action naming several pages needs all of them.
  */
-const ACTIONS: ReadonlyArray<{ id: ActionId; pages: readonly string[] }> = [
+// `needs`: the action changes something, so it shows only to people holding one of these permissions (owner gap
+// 11 Dec 2026: treasury was offered "edit the bill of quantities" and "appoint contract staff").
+const ACTIONS: ReadonlyArray<{ id: ActionId; pages: readonly string[]; needs?: readonly string[] }> = [
   { id: "siteForm", pages: ["site-forms"] },
   { id: "siteReport", pages: ["site-report"] },
   { id: "siteTasks", pages: ["site-staff-tasks"] },
@@ -58,11 +60,15 @@ const ACTIONS: ReadonlyArray<{ id: ActionId; pages: readonly string[] }> = [
   { id: "siteChange", pages: ["site-changes"] },
   { id: "siteConcrete", pages: ["site-concrete"] },
   { id: "payment", pages: ["stage:payments"] },
-  { id: "programme", pages: ["contract-programme"] },
-  { id: "boq", pages: ["contract-draft"] },
-  { id: "handover", pages: ["contract-handover"] },
-  { id: "appointments", pages: ["contract-appointments"] },
-  { id: "completion", pages: ["contract-completion"] },
+  { id: "programme", pages: ["contract-programme"], needs: ["contract.programme.submit", "contract.programme.review"] },
+  { id: "boq", pages: ["contract-draft"], needs: ["contract.draft.manage", "contract.draft.create"] },
+  { id: "handover", pages: ["contract-handover"], needs: ["contract.handover.create", "contract.handover.sign"] },
+  { id: "appointments", pages: ["contract-appointments"], needs: ["contract.execution-appointment.manage"] },
+  {
+    id: "completion",
+    pages: ["contract-completion"],
+    needs: ["contract.completion.issue", "contract.completion.countersign", "contract.completion.configure"],
+  },
   { id: "drawings", pages: ["stage:design"] },
   { id: "teamChat", pages: ["team-chat"] },
   { id: "documents", pages: ["project-documents"] },
@@ -82,6 +88,7 @@ function getProjectItems(
   locale: DashboardLocale,
   stages: readonly ProjectRouteStage[],
   companyTypes: readonly string[],
+  accessGrants: readonly NavAccessGrant[],
 ): { pages: SearchItem[]; actions: SearchItem[] } {
   const copy = dashboardMessages[locale].search;
   const urls = new Map<string, string>();
@@ -100,6 +107,9 @@ function getProjectItems(
   const siteTeam = companyTypes.some((type) => SITE_TEAM.includes(type));
   const actions = ACTIONS.flatMap((action) => {
     if (action.id.startsWith("site") && !siteTeam) return [];
+    // With no grants listed we cannot tell, so the action stays; the page itself still checks.
+    const held = accessGrants.flatMap((grant) => grant.permissionIds);
+    if (action.needs && held.length > 0 && !action.needs.some((permission) => held.includes(permission))) return [];
     const url = urls.get(action.pages[0] ?? "");
     if (!url || !action.pages.every((page) => urls.has(page))) return [];
     return [
@@ -185,8 +195,8 @@ export function SearchDialog({
   );
   const stages = useProjectRoute();
   const projectItems = React.useMemo(
-    () => getProjectItems(locale, stages, companyTypes),
-    [locale, stages, companyTypes],
+    () => getProjectItems(locale, stages, companyTypes, accessGrants),
+    [locale, stages, companyTypes, accessGrants],
   );
   const recommendations = React.useMemo(() => getAvailableItems(searchItems), [searchItems]);
 

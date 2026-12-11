@@ -357,10 +357,9 @@ export function SiteMeetingMinutes({ locale, timeZone }: { locale: DashboardLoca
               required
             />
           </Label>
-          <details className="rounded-md border px-4 py-3">
-            <summary className="focus-visible:ring-ring cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2">
-              {copy.decisionActionsSummary}
-            </summary>
+          {/* UX plan step 4 (owner request 11 Dec 2026): decisions, actions, files and signatures show at once. */}
+          <section className="rounded-md border px-4 py-3">
+            <h3 className="text-sm font-medium">{copy.decisionActionsSummary}</h3>
             <div className="grid gap-4 pt-4">
               <p className="text-muted-foreground text-sm">{copy.decisionActionsDescription}</p>
               <Label>
@@ -382,11 +381,9 @@ export function SiteMeetingMinutes({ locale, timeZone }: { locale: DashboardLoca
                 />
               </Label>
             </div>
-          </details>
-          <details className="rounded-md border px-4 py-3">
-            <summary className="focus-visible:ring-ring cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2">
-              {copy.filesSignaturesSummary}
-            </summary>
+          </section>
+          <section className="rounded-md border px-4 py-3">
+            <h3 className="text-sm font-medium">{copy.filesSignaturesSummary}</h3>
             <div className="grid gap-4 pt-4">
               <p className="text-muted-foreground text-sm">{copy.filesSignaturesDescription}</p>
               <Label>
@@ -408,7 +405,7 @@ export function SiteMeetingMinutes({ locale, timeZone }: { locale: DashboardLoca
                 />
               </Label>
             </div>
-          </details>
+          </section>
           {minutes ? (
             <Label className="flex items-center gap-2">
               <Input
