@@ -281,6 +281,23 @@ export function DesignRevisionDrawingViewer({
     [drawingId, projectId, revisionId, stop],
   );
 
+  // UX plan step 4 (owner request 11 Dec 2026, "show, don't hide"): the viewer opens by itself the first time it
+  // scrolls into view, so pinning a comment needs no "Open" click. Closing it keeps it closed.
+  const root = useRef<HTMLDivElement | null>(null);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    const element = root.current;
+    if (!element || autoOpened.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (autoOpened.current || !entries.some((entry) => entry.isIntersecting)) return;
+      autoOpened.current = true;
+      observer.disconnect();
+      void load(false);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [load]);
+
   const viewerPayload = state?.status === "ready" ? state.viewer : null;
   useEffect(() => {
     if (!viewerPayload || !container.current) return;
@@ -389,7 +406,7 @@ export function DesignRevisionDrawingViewer({
   };
 
   return (
-    <div className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <div ref={root} className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -397,7 +414,11 @@ export function DesignRevisionDrawingViewer({
           variant="outline"
           aria-controls={panelId}
           aria-expanded={state !== null}
-          onClick={() => (state ? close() : void load(false))}
+          onClick={() => {
+            autoOpened.current = true;
+            if (state) close();
+            else void load(false);
+          }}
         >
           {state ? copy.close : copy.open}
         </Button>
