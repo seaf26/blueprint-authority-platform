@@ -7,7 +7,8 @@
 #   bash /opt/blueprint/deploy/server/deploy.sh <release tag>
 #
 # Steps: build the images, back up, apply database changes (site in
-# maintenance mode only while they run), start the new version, check health.
+# maintenance mode only while they run, and always switched back on exit),
+# start the new version, check health.
 # The settings file deploy/.env.production lives only on the server.
 set -euo pipefail
 
@@ -18,6 +19,17 @@ TAG="${1:-$(date -u +%Y%m%d%H%M%S)}"
 [ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE on the server." >&2; exit 1; }
 
 bp() { docker compose --env-file "$ENV_FILE" -f deploy/docker-compose.production.yml "$@"; }
+
+# Never leave the site in maintenance mode: if any step after "artisan down"
+# fails, switch it off again on the way out (the flag lives on the shared
+# storage volume, so a one-off container can clear it).
+in_maintenance=0
+leave_maintenance() {
+  if [ "$in_maintenance" = 1 ]; then
+    bp run --rm --user www-data api php artisan up >/dev/null 2>&1 || true
+  fi
+}
+trap leave_maintenance EXIT
 
 echo "== Release $TAG"
 sed -i "s/^RELEASE_TAG=.*/RELEASE_TAG=$TAG/" "$ENV_FILE"
@@ -33,9 +45,13 @@ if [ "${pending:-0}" -gt 0 ]; then
   echo "== $pending database change(s): backup, then migrate"
   if bp ps --status running --services | grep -qx api; then
     deploy/backup/backup.sh
-    bp exec -T --user www-data api php artisan down --retry=15 || true
+    bp exec -T --user www-data api php artisan down --retry=15 && in_maintenance=1 || true
   fi
   bp run --rm --user www-data api php artisan migrate --force
+  # End maintenance before starting the new version: the API health check
+  # answers 503 while in maintenance, so "up --wait" would never succeed.
+  bp run --rm --user www-data api php artisan up
+  in_maintenance=0
 fi
 
 echo "== Start"
