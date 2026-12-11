@@ -252,6 +252,13 @@ export function ProjectAskBox({
     if (turns.length > 0) endRef.current?.scrollIntoView({ block: "nearest" });
   }, [turns]);
 
+  // Spec 356: the Home "AI helpers" card links to #ask-your-project; the box appears only after its check, so scroll then.
+  useEffect(() => {
+    if (remaining === null || window.location.hash !== "#ask-your-project") return;
+    document.getElementById("ask-your-project")?.scrollIntoView({ block: "start" });
+    document.getElementById(`${id}-question`)?.focus({ preventScroll: true });
+  }, [remaining, id]);
+
   if (remaining === null) return null;
 
   async function ask(text: string) {
@@ -297,6 +304,7 @@ export function ProjectAskBox({
       aria-labelledby={`${id}-title`}
       className="bg-card flex scroll-mt-20 flex-col overflow-hidden rounded-xl border shadow-xs"
       data-testid="project-ask"
+      id="ask-your-project"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:px-5">
         <div className="flex min-w-0 items-center gap-3">

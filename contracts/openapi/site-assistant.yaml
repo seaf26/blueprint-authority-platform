@@ -382,6 +382,21 @@ paths:
         '503':
           description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/assistant/helpers:
+    get:
+      operationId: listAssistantHelpers
+      summary: Spec 356. The AI helpers the caller can use, for the "AI helpers" row on Home.
+      description: >-
+        Empty while the assistant is switched off. Each helper is listed only where that helper's own availability check
+        lets the caller open it, with up to three places (project, contract or tender) to open it from. Read-only; nothing
+        is sent to the model and nothing is stored. The monthly cap is shared with the other assistants.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The caller's helpers. available is false when the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AssistantHelpersEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/projects/{projectId}/ask:
     get:
       operationId: readAskYourProject
@@ -500,6 +515,39 @@ components:
             facts: { type: array, maxItems: 12, items: { type: string } }
             gaps: { type: array, items: { type: string } }
             remainingThisMonth: { type: integer, minimum: 0 }
+    AssistantHelpersEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, remainingThisMonth, helpers]
+          properties:
+            available: { type: boolean }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            helpers:
+              type: array
+              maxItems: 7
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, places]
+                properties:
+                  key: { type: string, enum: [daily-report, inspection-request, rfi, ncr, ask, prequal-summary, boq-suggestions] }
+                  places:
+                    type: array
+                    minItems: 1
+                    maxItems: 3
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [projectId, contractId, tenderId, projectLabel]
+                      properties:
+                        projectId: { type: [string, 'null'], format: uuid }
+                        contractId: { type: [string, 'null'], format: uuid }
+                        tenderId: { type: [string, 'null'], format: uuid }
+                        projectLabel: { type: [string, 'null'] }
     ProjectAskAvailabilityEnvelope:
       type: object
       required: [data]

@@ -21,6 +21,7 @@ import {
 import { activityActionKey, activityRecordHref } from "../projects/[projectId]/activity/activity-log.mjs";
 import type { HomeGroup, HomeKind } from "../role-home.mjs";
 import { capItems } from "../role-home.mjs";
+import { AiHelpersRow } from "./ai-helpers-row";
 import { BRIEF_LINK, DraftSentence, LeftOffPanel } from "./left-off";
 import type { HomeAction, HomeActions } from "./load-actions";
 import type { ProjectStatus } from "./load-project-status";
@@ -162,6 +163,10 @@ export function RoleHome({
           {facts.someUnavailable ? <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p> : null}
         </section>
       ) : null}
+
+      {/* Spec 356, owner 12 Dec 2026: the AI helpers this person can use, under what waits on them. Not drawn while the
+          AI is off or the person has none. */}
+      <AiHelpersRow locale={locale} />
 
       <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">

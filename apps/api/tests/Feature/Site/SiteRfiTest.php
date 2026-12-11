@@ -1361,6 +1361,51 @@ final class SiteRfiTest extends TestCase
         self::assertSame(1, DB::table('site_rfis')->count(), 'Asking never changes a record.');
     }
 
+    /** Spec 356: the Home row lists nothing while the AI is off, and each person only the helpers they can open. */
+    public function test_assistant_helpers_follow_each_helpers_own_access(): void
+    {
+        $this->fakeIssueAssistant(configured: false);
+        $this->getJson('/api/v1/assistant/helpers')->assertOk()
+            ->assertJsonPath('data.available', false)->assertJsonPath('data.remainingThisMonth', 0)->assertJsonPath('data.helpers', []);
+
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        $fake = $this->fakeIssueAssistant();
+        $keys = fn (array $data): array => array_column($data['helpers'], 'key');
+
+        // The contractor site engineer: the RFI helper on their contract, never the NCR or Ask helpers.
+        $engineer = $this->getJson('/api/v1/assistant/helpers')->assertOk()->assertJsonPath('data.available', true)
+            ->assertJsonPath('data.remainingThisMonth', 5)->json('data');
+        self::assertContains('rfi', $keys($engineer));
+        self::assertNotContains('ncr', $keys($engineer));
+        self::assertNotContains('ask', $keys($engineer));
+        self::assertNotContains('boq-suggestions', $keys($engineer), 'A site engineer does not edit price build-ups.');
+        $rfi = $engineer['helpers'][array_search('rfi', $keys($engineer), true)];
+        self::assertSame(['projectId' => self::PROJECT_ID, 'contractId' => self::CONTRACT_ID, 'tenderId' => null], array_intersect_key($rfi['places'][0], array_flip(['projectId', 'contractId', 'tenderId'])));
+
+        // The resident engineer: NCR by photo and Ask your project on the Site page (so with the contract).
+        Passport::actingAs($this->residentEngineerForAssistant());
+        $resident = $this->getJson('/api/v1/assistant/helpers')->assertOk()->json('data');
+        self::assertContains('ncr', $keys($resident));
+        self::assertNotContains('rfi', $keys($resident));
+        $ask = $resident['helpers'][array_search('ask', $keys($resident), true)];
+        self::assertSame(self::CONTRACT_ID, $ask['places'][0]['contractId']);
+
+        // The owner's project manager: Ask your project on the project Overview (no contract), with the project's name.
+        Passport::actingAs($this->ownerManagerForAssistant());
+        $owner = $this->getJson('/api/v1/assistant/helpers')->assertOk()->json('data');
+        self::assertSame(['ask'], $keys($owner));
+        self::assertNull($owner['helpers'][0]['places'][0]['contractId']);
+        self::assertSame(self::PROJECT_ID, $owner['helpers'][0]['places'][0]['projectId']);
+        self::assertNotSame('', (string) $owner['helpers'][0]['places'][0]['projectLabel']);
+
+        // The consultant's document controller: none.
+        Passport::actingAs($this->documentControllerUser);
+        $this->getJson('/api/v1/assistant/helpers')->assertOk()->assertJsonPath('data.helpers', []);
+
+        self::assertSame([], $fake->calls, 'Listing helpers never calls the AI.');
+        self::assertSame(0, DB::table('site_assistant_uses')->count(), 'Listing helpers uses none of the allowance.');
+    }
+
     private function ownerManagerForAssistant(): User
     {
         $ownerUser = User::factory()->create();

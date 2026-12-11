@@ -19,7 +19,8 @@ export function PrequalAnswersReview({
   const copy = prequalQuestionsCopy[locale];
   if (data.questions.length === 0) return null;
   return (
-    <Card>
+    // Spec 356: the Home "AI helpers" card links here.
+    <Card className="scroll-mt-20" id="prequal-answers">
       <CardHeader>
         <CardTitle>{copy.evaluatorTitle}</CardTitle>
         <CardDescription>{copy.evaluatorIntro}</CardDescription>

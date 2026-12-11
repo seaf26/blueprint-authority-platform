@@ -178,6 +178,7 @@ use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
+use App\Modules\Site\Http\Controllers\AssistantHelpersController;
 use App\Modules\Site\Http\Controllers\AskYourProjectController;
 use App\Modules\Site\Http\Controllers\AssignSiteRfiController;
 use App\Modules\Site\Http\Controllers\ChangeManualSiteNcrDeadlineController;
@@ -947,6 +948,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/site/ncr-assistant/drafts', [SiteIssueAssistantController::class, 'ncrDraft'])
             ->whereUuid('contractId')
             ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.ncrs.assistant.draft');
+        // Spec 356: the AI helpers this person can use, for the row on Home (nothing while the AI is off).
+        Route::get('assistant/helpers', [AssistantHelpersController::class, 'show'])->name('assistant.helpers.show');
         // Spec 353: Ask your project (managers; read-only answers).
         Route::get('projects/{projectId}/ask', [AskYourProjectController::class, 'show'])
             ->whereUuid('projectId')

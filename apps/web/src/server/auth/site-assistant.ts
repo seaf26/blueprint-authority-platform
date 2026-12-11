@@ -720,3 +720,76 @@ export async function suggestBoqRateItems(
     remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
   };
 }
+
+export const ASSISTANT_HELPER_KEYS = [
+  "daily-report",
+  "inspection-request",
+  "rfi",
+  "ncr",
+  "ask",
+  "prequal-summary",
+  "boq-suggestions",
+] as const;
+export type AssistantHelperKey = (typeof ASSISTANT_HELPER_KEYS)[number];
+export type AssistantHelperPlace = {
+  projectId: string | null;
+  contractId: string | null;
+  tenderId: string | null;
+  projectLabel: string | null;
+};
+
+/** Spec 356: the AI helpers this person can use, for the row on Home. Empty while the AI is switched off. */
+export async function assistantHelpers(handle: string): Promise<
+  | Failure
+  | {
+      status: "ready";
+      available: boolean;
+      remainingThisMonth: number;
+      helpers: { key: AssistantHelperKey; places: AssistantHelperPlace[] }[];
+    }
+> {
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl("/api/v1/assistant/helpers"), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  // An older API without spec 356: Home simply has no AI row.
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const body = (await result.response.json().catch(() => null))?.data;
+  if (
+    typeof body?.available !== "boolean" ||
+    !Number.isSafeInteger(body?.remainingThisMonth) ||
+    !Array.isArray(body?.helpers)
+  )
+    return { status: "unavailable" };
+  const id = (value: unknown) => (typeof value === "string" && UUID.test(value) ? value : null);
+  const helpers = (body.helpers as unknown[])
+    .filter(
+      (helper): helper is { key: AssistantHelperKey; places: unknown[] } =>
+        typeof helper === "object" &&
+        helper !== null &&
+        ASSISTANT_HELPER_KEYS.includes((helper as { key: AssistantHelperKey }).key) &&
+        Array.isArray((helper as { places: unknown }).places),
+    )
+    .map((helper) => ({
+      key: helper.key,
+      places: helper.places.slice(0, 3).map((place) => {
+        const row = (typeof place === "object" && place !== null ? place : {}) as Record<string, unknown>;
+        return {
+          projectId: id(row.projectId),
+          contractId: id(row.contractId),
+          tenderId: id(row.tenderId),
+          projectLabel: typeof row.projectLabel === "string" ? row.projectLabel.slice(0, 200) : null,
+        };
+      }),
+    }))
+    .filter((helper) => helper.places.length > 0);
+  return { status: "ready", available: body.available, remainingThisMonth: body.remainingThisMonth, helpers };
+}
