@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/command";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import type { ProjectRouteStage } from "@/navigation/sidebar/project-route";
 import type { NavAccessGrant, NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 
@@ -27,6 +28,7 @@ import {
   projectIdFromPath,
   projectSearchHref,
 } from "../../projects/[projectId]/search/project-search.mjs";
+import { useProjectRoute } from "../sidebar/project-route-store";
 
 type SearchItem = {
   id: string;
@@ -36,7 +38,82 @@ type SearchItem = {
   icon?: NavMainItem["icon"];
   disabled?: boolean;
   newTab?: boolean;
+  /** Other words that find this entry, such as the same action in the other language. */
+  keywords?: string[];
 };
+
+type ActionId = keyof (typeof dashboardMessages)["en"]["search"]["actions"];
+
+/**
+ * UX plan step 3 (owner request 11 Dec 2026): search also finds the things people come to do. Each action opens the
+ * page where it is done, and shows only when the menu holds that page, so it never offers what the person cannot open.
+ * An action naming several pages needs all of them.
+ */
+const ACTIONS: ReadonlyArray<{ id: ActionId; pages: readonly string[] }> = [
+  { id: "siteForm", pages: ["site-forms"] },
+  { id: "siteReport", pages: ["site-report"] },
+  { id: "siteTasks", pages: ["site-staff-tasks"] },
+  { id: "siteRisk", pages: ["site-risks"] },
+  { id: "siteItp", pages: ["site-itp"] },
+  { id: "siteChange", pages: ["site-changes"] },
+  { id: "siteConcrete", pages: ["site-concrete"] },
+  { id: "payment", pages: ["stage:payments"] },
+  { id: "programme", pages: ["contract-programme"] },
+  { id: "boq", pages: ["contract-draft"] },
+  { id: "handover", pages: ["contract-handover"] },
+  { id: "appointments", pages: ["contract-appointments"] },
+  { id: "completion", pages: ["contract-completion"] },
+  { id: "drawings", pages: ["stage:design"] },
+  { id: "teamChat", pages: ["team-chat"] },
+  { id: "documents", pages: ["project-documents"] },
+  { id: "activity", pages: ["activity-log"] },
+  // A bid and the letter of award are the bidder's; their own prequalification page marks the bidder.
+  { id: "bid", pages: ["tender-documents", "tender-prequalification"] },
+  { id: "letter", pages: ["tender-letterOfAward", "tender-prequalification"] },
+  { id: "tenderQuestion", pages: ["tender-documents"] },
+  { id: "score", pages: ["tender-technical"] },
+  { id: "award", pages: ["tender-openingSession"] },
+];
+
+// Site records are written by the site team (consultant and contractor); owner staff read them. Owner gap 11 Dec 2026.
+const SITE_TEAM = ["Consultant", "Contractor"];
+
+function getProjectItems(
+  locale: DashboardLocale,
+  stages: readonly ProjectRouteStage[],
+  companyTypes: readonly string[],
+): { pages: SearchItem[]; actions: SearchItem[] } {
+  const copy = dashboardMessages[locale].search;
+  const urls = new Map<string, string>();
+  const pages: SearchItem[] = [];
+  for (const stage of stages) {
+    if (stage.needsContract) continue;
+    urls.set(`stage:${stage.id}`, stage.url);
+    if (stage.pages.length === 0) {
+      pages.push({ id: `stage-${stage.id}`, group: copy.pagesGroup, label: stage.title, url: stage.url });
+    }
+    for (const page of stage.pages) {
+      urls.set(page.id, page.url);
+      pages.push({ id: page.id, group: copy.pagesGroup, label: `${stage.title} · ${page.title}`, url: page.url });
+    }
+  }
+  const siteTeam = companyTypes.some((type) => SITE_TEAM.includes(type));
+  const actions = ACTIONS.flatMap((action) => {
+    if (action.id.startsWith("site") && !siteTeam) return [];
+    const url = urls.get(action.pages[0] ?? "");
+    if (!url || !action.pages.every((page) => urls.has(page))) return [];
+    return [
+      {
+        id: `action-${action.id}`,
+        group: copy.actionsGroup,
+        label: copy.actions[action.id],
+        url,
+        keywords: [dashboardMessages.en.search.actions[action.id], dashboardMessages.ar.search.actions[action.id]],
+      },
+    ];
+  });
+  return { pages, actions };
+}
 
 function getSearchItems(
   locale: DashboardLocale,
@@ -85,7 +162,11 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog({ locale, companyTypes, accessGrants }: {
+export function SearchDialog({
+  locale,
+  companyTypes,
+  accessGrants,
+}: {
   locale: DashboardLocale;
   companyTypes: readonly string[];
   accessGrants: readonly NavAccessGrant[];
@@ -102,11 +183,17 @@ export function SearchDialog({ locale, companyTypes, accessGrants }: {
     () => getSearchItems(locale, companyTypes, accessGrants),
     [locale, companyTypes, accessGrants],
   );
+  const stages = useProjectRoute();
+  const projectItems = React.useMemo(
+    () => getProjectItems(locale, stages, companyTypes),
+    [locale, stages, companyTypes],
+  );
   const recommendations = React.useMemo(() => getAvailableItems(searchItems), [searchItems]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "j" && (e.metaKey || e.ctrlKey)) {
+      // Ctrl+K is the usual search key; Ctrl+J stays for people who learned it.
+      if ((e.key === "j" || e.key === "k") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -139,7 +226,8 @@ export function SearchDialog({ locale, companyTypes, accessGrants }: {
             <CommandItem
               disabled={item.disabled}
               key={`${group}-${item.id}`}
-              value={`${item.group} ${item.label}`}
+              value={`${item.group} ${item.label} ${item.id}`}
+              keywords={item.keywords}
               onSelect={() => handleSelect(item)}
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -163,7 +251,7 @@ export function SearchDialog({ locale, companyTypes, accessGrants }: {
         <Search data-icon="inline-start" />
         <span className="hidden sm:inline">{copy.label}</span>
         <kbd className="hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-medium text-[10px] sm:inline-flex">
-          <span className="text-xs">⌘</span>J
+          <span className="text-xs">⌘</span>K
         </kbd>
       </Button>
       <CommandDialog
@@ -194,7 +282,7 @@ export function SearchDialog({ locale, companyTypes, accessGrants }: {
                 <CommandSeparator />
               </>
             ) : null}
-            {query ? renderGroups(searchItems) : renderGroups(recommendations)}
+            {renderGroups([...projectItems.actions, ...projectItems.pages, ...(query ? searchItems : recommendations)])}
           </CommandList>
         </Command>
       </CommandDialog>

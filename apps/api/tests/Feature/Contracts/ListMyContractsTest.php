@@ -99,11 +99,29 @@ final class ListMyContractsTest extends TestCase
         $this->getJson('/api/v1/contracts')->assertOk()->assertJsonPath('data', []);
     }
 
-    public function test_the_owner_company_does_not_get_a_contractor_list(): void
+    public function test_owner_staff_without_a_contract_role_get_an_empty_list(): void
     {
         Passport::actingAs($this->ownerUser);
 
         $this->getJson('/api/v1/contracts')->assertOk()->assertJsonPath('data', []);
+    }
+
+    /** Owner request 11 Dec 2026 (UX plan step 2): owner finance reaches its contract, and only that one. */
+    public function test_owner_staff_with_a_contract_role_see_that_contract(): void
+    {
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000292', 'customer_account_id' => self::OWNER_ACCOUNT,
+            'company_id' => self::OWNER, 'role_id' => 'owner-finance', 'permission_ids' => ['contract.read'], 'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_A, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_A, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::OWNER_ACCOUNT, 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($this->ownerUser);
+
+        $response = $this->getJson('/api/v1/contracts')->assertOk();
+        self::assertSame([self::CONTRACT_A], array_column($response->json('data'), 'contract_id'));
     }
 
     public function test_it_needs_a_signed_in_user(): void

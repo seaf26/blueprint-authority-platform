@@ -203,6 +203,8 @@ export function TransmittalComposer({
     setMessage(null);
   }
 
+  // UX plan step 4 (owner request 11 Dec 2026): a draft goes to no one, so it is created without an extra "are you
+  // sure" step; issuing, which sends the package to the owner, still asks first.
   async function createDraft(confirmed = false) {
     if (selectedRevisionIds.length === 0) {
       setMessage({ text: copy.noSelection, error: true });
@@ -453,7 +455,7 @@ export function TransmittalComposer({
                 </div>
               ))}
             </div>
-            <Button disabled={busy !== null || selectedRevisionIds.length === 0} onClick={() => void createDraft()} type="button">
+            <Button disabled={busy !== null || selectedRevisionIds.length === 0} onClick={() => void createDraft(true)} type="button">
               {busy === "draft" ? copy.creatingDraft : copy.createDraft}
             </Button>
           </fieldset>

@@ -881,13 +881,10 @@ export function TenderTechnicalReviewWorkspace({
                                   </select>
                                 </Label>
                               ) : (
-                                <details className="group rounded-md border px-3 py-2">
-                                  <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-sm">
-                                    <span>{draft.evidence ? copy.optionalEvidenceSelected : copy.optionalEvidence}</span>
-                                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-                                  </summary>
-                                  <Label className="mt-3 grid gap-1.5 text-sm">
-                                    {copy.evidence}
+                                // UX plan step 4 (owner request 11 Dec 2026): optional evidence shows at once, not in a fold.
+                                <div>
+                                  <Label className="grid gap-1.5 text-sm">
+                                    {copy.optionalEvidence}
                                     <select
                                       aria-label={`${label} — ${copy.evidence}`}
                                       className="bg-background h-9 rounded-md border px-3 text-sm"
@@ -911,16 +908,14 @@ export function TenderTechnicalReviewWorkspace({
                                       ))}
                                     </select>
                                   </Label>
-                                </details>
+                                </div>
                               )}
                             </div>
-                            <details className="group">
-                              <summary className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs underline-offset-4 hover:underline">
-                                {copy.rationale}
-                              </summary>
+                            <Label className="grid gap-1.5 text-sm">
+                              {copy.rationale}
                               <textarea
                                 aria-label={`${label} — ${copy.rationale}`}
-                                className="bg-background mt-2 min-h-20 w-full rounded-md border p-3 text-sm"
+                                className="bg-background min-h-16 w-full rounded-md border p-3 text-sm"
                                 onChange={(event) => {
                                   markDirty("tender-technical-scores");
                                   setScores((state) => ({
@@ -934,7 +929,7 @@ export function TenderTechnicalReviewWorkspace({
                                 placeholder={copy.rationalePlaceholder}
                                 value={draft.rationale}
                               />
-                            </details>
+                            </Label>
                             {inputIssues.length > 0 ? (
                               <ul className="text-muted-foreground list-inside list-disc space-y-1 text-xs" role="status">
                                 {inputIssues.map((issue) => <li key={issue}>{issue}</li>)}
@@ -1000,8 +995,8 @@ export function TenderTechnicalReviewWorkspace({
                   </div>
                 </section>
 
-                <details className="rounded-xl border p-4">
-                  <summary className="cursor-pointer font-medium">{copy.clarification}</summary>
+                <section className="rounded-xl border p-4" aria-label={copy.clarification}>
+                  <h3 className="font-medium">{copy.clarification}</h3>
                   <p className="text-muted-foreground my-2 text-sm">{copy.clarificationIntro}</p>
                   <form className="grid gap-3 pt-2" onChange={() => markDirty(`tender-clarification:${selectedBid.bidId}`)} onSubmit={(event) => requestClarification(event, selectedBid)}>
                     <Label className="grid gap-1.5">
@@ -1055,7 +1050,7 @@ export function TenderTechnicalReviewWorkspace({
                         );
                       })}
                   </div>
-                </details>
+                </section>
               </CardContent>
             </Card>
             <TenderAlternatives

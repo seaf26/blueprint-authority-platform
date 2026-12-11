@@ -147,10 +147,16 @@ export function RoleHome({
             </span>
           </div>
           <WaitingList locale={locale} rows={shownRows} />
+          {/* UX plan step 2 (11 Dec 2026): the rest of the list opens here, so every task has a link, not only a count. */}
           {moreRows > 0 ? (
-            <p className="text-muted-foreground text-sm">
-              {interpolate(copy.waiting.more, { count: numbers.format(moreRows) })}
-            </p>
+            <details className="group">
+              <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
+                {interpolate(copy.waiting.more, { count: numbers.format(moreRows) })}
+              </summary>
+              <div className="pt-3">
+                <WaitingList locale={locale} rows={rows.slice(WAITING_CAP)} />
+              </div>
+            </details>
           ) : null}
           {facts.someUnavailable ? <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p> : null}
         </section>

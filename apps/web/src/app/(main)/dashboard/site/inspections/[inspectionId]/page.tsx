@@ -570,6 +570,8 @@ export default async function Page({
             />
           ) : null}
           {item.claim && item.state === "claimed" && !item.decision ? (
+            // UX plan step 4: claiming from the Site queue lands here, at the grade form.
+            <div id="grade" className="scroll-mt-24">
             <SiteInspectionGradeForm
               businessVersion={item.ref.businessVersion}
               contractId={contractId}
@@ -580,6 +582,7 @@ export default async function Page({
               locale={locale}
               quantityLimit={item.quantityLimit ?? null}
             />
+            </div>
           ) : null}
         </CardHeader>
       </Card>

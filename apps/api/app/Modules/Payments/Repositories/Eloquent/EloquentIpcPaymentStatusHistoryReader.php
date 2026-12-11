@@ -23,8 +23,9 @@ final readonly class EloquentIpcPaymentStatusHistoryReader implements IpcPayment
             ->leftJoin('payment_ipc_claim_approved_payables as payable', function ($join): void {
                 $join->on('payable.instruction_id', '=', 'instruction.id')
                     ->on('payable.claim_id', '=', 'claim.id')
-                    ->on('payable.claim_business_version', '=', 'claim.business_version')
-                    ->on('payable.owner_customer_account_id', '=', 'instruction.owner_customer_account_id');
+                    // One payable per instruction (unique). It may be added later by another Owner person with the
+                    // set-approved-payable command, so the approver is not matched (as the payment position does).
+                    ->on('payable.claim_business_version', '=', 'claim.business_version');
             })
             ->leftJoinSub($installments, 'settlement', 'settlement.instruction_id', '=', 'instruction.id')
             ->where('instruction.contract_id', $contractId)

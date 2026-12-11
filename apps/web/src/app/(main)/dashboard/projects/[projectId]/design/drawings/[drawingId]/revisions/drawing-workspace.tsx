@@ -308,15 +308,30 @@ export function DrawingWorkspace({
         <DesignRevisionComparison projectId={projectId} drawingId={drawingId} revisions={revisions} locale={locale} />
       </div>
 
-      <Fold title={copy.revisionReservation.title}>
-        <RevisionReservationForm
-          projectId={projectId}
-          drawingId={drawingId}
-          revisions={revisions}
-          locale={locale}
-          copy={copy.revisionReservation}
-        />
-      </Fold>
+      {/* UX plan step 4 (owner request 11 Dec 2026): the designer who may submit revisions sees the new-revision form
+          open; for everyone else it stays folded. */}
+      {canSubmit ? (
+        // The form carries its own heading.
+        <section id="new-revision" className="bg-card scroll-mt-16 rounded-xl border p-4">
+          <RevisionReservationForm
+            projectId={projectId}
+            drawingId={drawingId}
+            revisions={revisions}
+            locale={locale}
+            copy={copy.revisionReservation}
+          />
+        </section>
+      ) : (
+        <Fold title={copy.revisionReservation.title}>
+          <RevisionReservationForm
+            projectId={projectId}
+            drawingId={drawingId}
+            revisions={revisions}
+            locale={locale}
+            copy={copy.revisionReservation}
+          />
+        </Fold>
+      )}
 
       {/* Account and record references: kept for audit, out of the way. */}
       <details className="text-muted-foreground text-xs">

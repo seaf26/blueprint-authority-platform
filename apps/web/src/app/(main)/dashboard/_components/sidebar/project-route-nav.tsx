@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
+import { ChevronRight } from "lucide-react";
 
 import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -19,17 +22,20 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { ProjectReach } from "@/navigation/sidebar/project-reach.mjs";
 import { activeRouteOf, isRoutePageActive, projectRouteFor } from "@/navigation/sidebar/project-route";
 import { PROJECT_STAGE_ICONS } from "@/navigation/sidebar/project-stage-icons";
 import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
+import { tenderIdFromPath, tenderPagesFor } from "@/navigation/sidebar/tender-pages";
 
 import { ContractMenu } from "../header/place-bar";
 import { useProjectContracts } from "../use-project-contracts";
 import { useChooseWorkContext, useWorkContext } from "../work-context";
+import { publishProjectRoute } from "./project-route-store";
 import { useNavCounts } from "./use-nav-counts";
 import { useTeamChatAccess } from "./use-team-chat-access";
+import { useTenderMenu } from "./use-tender-menu";
 
 /**
  * The chosen project's block in the side menu (owner pick 10 Dec 2026, "one menu"): the project's name, then its
@@ -62,14 +68,45 @@ export function ProjectRouteNav({
       choose({ projectId: project.id, contractId: sole });
   }, [sole, context.contractId, context.projectId, project.id, choose]);
 
-  const stages = projectRouteFor(locale, {
-    projectId: project.id,
-    contractId: context.contractId,
-    companyTypes,
-    reach: project.reach,
-    hideTeamChat: canReadTeamChat === false,
-  }).filter((stage) => !(stage.needsContract && contracts !== null && contracts.length === 0));
+  // UX plan step 3 (owner request 11 Dec 2026): on a tender's pages, or for a tender-only role, the Tender stage lists
+  // that tender's pages, only those the server lets this person open.
+  const tenderId = tenderIdFromPath(pathname) ?? (project.reach.kind === "tender" ? project.reach.tenderId : undefined);
+  const tenderPages = useTenderMenu(tenderId);
+  const stages = useMemo(
+    () =>
+      projectRouteFor(locale, {
+        projectId: project.id,
+        contractId: context.contractId,
+        companyTypes,
+        reach: project.reach,
+        hideTeamChat: canReadTeamChat === false,
+      })
+        .filter((stage) => !(stage.needsContract && contracts !== null && contracts.length === 0))
+        .map((stage) =>
+          stage.id === "tender" && tenderId && tenderPages.length > 0
+            ? { ...stage, pages: tenderPagesFor(locale, tenderId, project.id, tenderPages) }
+            : stage,
+        ),
+    [
+      locale,
+      project.id,
+      project.reach,
+      context.contractId,
+      companyTypes,
+      canReadTeamChat,
+      contracts,
+      tenderId,
+      tenderPages,
+    ],
+  );
   const active = activeRouteOf(stages, pathname);
+  // The header search lists the same pages as this menu.
+  useEffect(() => publishProjectRoute(stages), [stages]);
+  useEffect(() => () => publishProjectRoute([]), []);
+  // Any stage's pages can be opened from the menu, not only the stage you are in (UX plan step 3).
+  const [openStages, setOpenStages] = useState<readonly string[]>([]);
+  const toggleStage = (id: string) =>
+    setOpenStages((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
 
   return (
     <>
@@ -103,6 +140,8 @@ export function ProjectRouteNav({
                 const Icon = PROJECT_STAGE_ICONS[stage.id];
                 const last = index === stages.length - 1;
                 const stageIsPage = current && !active.page && stage.pages.length === 0;
+                const canUnfold = !current && stage.pages.length > 0 && !rail;
+                const showPages = (current || openStages.includes(stage.id)) && stage.pages.length > 0 && !rail;
                 return (
                   <SidebarMenuItem key={stage.id} className="relative">
                     {/* The route line: one rule through every stage, a ring on the stage you are in. */}
@@ -143,7 +182,20 @@ export function ProjectRouteNav({
                         ) : null}
                       </Link>
                     </SidebarMenuButton>
-                    {current && stage.pages.length > 0 && !rail ? (
+                    {canUnfold ? (
+                      <SidebarMenuAction
+                        aria-expanded={openStages.includes(stage.id)}
+                        aria-label={interpolate(copy.showStagePages, { stage: stage.title })}
+                        className="top-2.5"
+                        onClick={() => toggleStage(stage.id)}
+                      >
+                        <ChevronRight
+                          aria-hidden="true"
+                          className={`transition-transform rtl:rotate-180 ${openStages.includes(stage.id) ? "rotate-90 rtl:rotate-90" : ""}`}
+                        />
+                      </SidebarMenuAction>
+                    ) : null}
+                    {showPages ? (
                       <SidebarMenuSub className="ms-5 border-none pe-0 pb-1">
                         {stage.pages.map((page) => {
                           const on = isRoutePageActive(page, pathname);
@@ -169,7 +221,9 @@ export function ProjectRouteNav({
                       </SidebarMenuSub>
                     ) : null}
                     {!current && stage.id === "site" && (counts["site-command-center"] ?? 0) > 0 ? (
-                      <SidebarMenuBadge>{counts["site-command-center"]}</SidebarMenuBadge>
+                      <SidebarMenuBadge className={canUnfold ? "end-7" : undefined}>
+                        {counts["site-command-center"]}
+                      </SidebarMenuBadge>
                     ) : null}
                   </SidebarMenuItem>
                 );

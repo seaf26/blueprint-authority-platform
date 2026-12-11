@@ -76,5 +76,6 @@ test("the contractor sees requests sent back and open NCRs only", () => {
 
 test("Home puts Site work ahead of the other lists", () => {
   const page = readFileSync(new URL("../src/app/(main)/dashboard/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /const groups = \[\.\.\.siteGroups, \.\.\.roleGroups\]/);
+  // Site work first, then payment claims (UX plan step 2), then the other lists.
+  assert.match(page, /const groups = \[\.\.\.siteGroups, \.\.\.paymentGroups, \.\.\.contractGroups, \.\.\.roleGroups\]/);
 });

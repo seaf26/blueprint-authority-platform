@@ -1430,6 +1430,14 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(9500, (int) $payable->amount_minor);
         self::assertSame($evidenceId, $payable->evidence_file_version_id);
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.approved-payable-set')->count());
+
+        // Owner report 11 Dec 2026: the status history follows the payable added later, as the payment position does.
+        $this->grantContractRead($context, $context['ownerUser']);
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-status-history')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.paymentStatus', 'Unpaid')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Available');
     }
 
     public function test_re_certification_requires_qs_source_current_scope_and_separate_actor_without_partial_writes(): void

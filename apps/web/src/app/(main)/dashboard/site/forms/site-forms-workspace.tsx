@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,6 +38,7 @@ export function SiteFormsWorkspace({
   forms,
   canOpen,
   timeZone,
+  highlight,
 }: {
   locale: DashboardLocale;
   projectId: string;
@@ -46,6 +47,8 @@ export function SiteFormsWorkspace({
   forms: SiteFormSummary[];
   canOpen: Record<Party, boolean>;
   timeZone: string;
+  /** A form type another page sent the person here to start (UX plan step 4); its button is marked and focused. */
+  highlight?: string;
 }) {
   const copy = siteFormsCopy[locale];
   const router = useRouter();
@@ -53,8 +56,7 @@ export function SiteFormsWorkspace({
   const openable = definitions
     .filter((definition) => canOpen[definition.opener])
     .sort((a, b) => a.paperNumber - b.paperNumber);
-  const [newType, setNewType] = useState(openable[0]?.type ?? "");
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState("");
   const [mineOnly, setMineOnly] = useState(false);
@@ -65,12 +67,18 @@ export function SiteFormsWorkspace({
   const waitingCount = forms.filter((form) => form.waitingOnMe).length;
   const dateText = (iso: string | null) => projectDay(iso, timeZone);
 
-  async function start() {
-    if (!newType) return;
-    setStarting(true);
+  const marked = openable.some((definition) => definition.type === highlight) ? highlight : undefined;
+  useEffect(() => {
+    if (marked) document.getElementById(`start-${marked}`)?.focus();
+  }, [marked]);
+
+  // UX plan step 4 (owner request 11 Dec 2026; owner pick 10 Dec "forms as buttons"): each form starts in one click.
+  async function start(formType: string) {
+    if (starting) return;
+    setStarting(formType);
     setError(null);
-    const result = await siteFormCall("POST", `/api/contracts/${contractId}/site-forms`, { formType: newType });
-    setStarting(false);
+    const result = await siteFormCall("POST", `/api/contracts/${contractId}/site-forms`, { formType });
+    setStarting(null);
     if (!result.ok) {
       setError(errorText(result.code, copy));
       return;
@@ -88,33 +96,43 @@ export function SiteFormsWorkspace({
       <PageHeader locale={locale} title={copy.pageTitle} description={copy.pageDescription} />
       <Card>
         {openable.length > 0 ? (
-          <CardContent className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {copy.chooseType}
-              <select className={selectClass} value={newType} onChange={(event) => setNewType(event.target.value)}>
-                {groups.map((group) => {
-                  const options = openable.filter((definition) => definition.opener === group.party);
-                  return options.length > 0 ? (
-                    <optgroup key={group.party} label={group.title}>
+          <>
+            <CardHeader>
+              <CardTitle>{copy.chooseType}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {groups.map((group) => {
+                const options = openable.filter((definition) => definition.opener === group.party);
+                return options.length > 0 ? (
+                  <section key={group.party} className="flex flex-col gap-2" aria-label={group.title}>
+                    <h3 className="text-muted-foreground text-sm font-medium">{group.title}</h3>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                       {options.map((definition) => (
-                        <option key={definition.type} value={definition.type}>
-                          {label(definition.title, locale)} ({definition.code})
-                        </option>
+                        <Button
+                          key={definition.type}
+                          id={`start-${definition.type}`}
+                          type="button"
+                          variant={definition.type === marked ? "default" : "outline"}
+                          className="h-auto min-h-10 justify-start whitespace-normal text-start"
+                          disabled={starting !== null}
+                          onClick={() => start(definition.type)}
+                        >
+                          {starting === definition.type
+                            ? copy.starting
+                            : `${label(definition.title, locale)} (${definition.code})`}
+                        </Button>
                       ))}
-                    </optgroup>
-                  ) : null;
-                })}
-              </select>
-            </label>
-            <Button type="button" onClick={start} disabled={starting || !newType}>
-              {starting ? copy.starting : copy.newForm}
-            </Button>
-            {error ? (
-              <p role="alert" className="text-destructive text-sm">
-                {error}
-              </p>
-            ) : null}
-          </CardContent>
+                    </div>
+                  </section>
+                ) : null;
+              })}
+              {error ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {error}
+                </p>
+              ) : null}
+            </CardContent>
+          </>
         ) : null}
       </Card>
 

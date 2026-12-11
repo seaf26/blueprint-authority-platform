@@ -113,6 +113,8 @@ export function NavMain({ items, project }: NavMainProps) {
   };
 
   const isSubmenuOpen = (item: NavMainParentItem) => {
+    // UX plan step 3 (owner request 11 Dec 2026): the Tenders lists start open, so they are never hidden one fold deep.
+    if (item.id === "tender") return true;
     return item.subItems.some((sub) => isPathWithinHref(path, sub.url));
   };
 

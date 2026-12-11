@@ -19,8 +19,10 @@ import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import type { ProjectStageKey } from "./_components/project-parts";
 import { loadMyActions } from "./_home/load-actions";
 import { loadConsultantGroups } from "./_home/load-consultant";
+import { type HomeContract, loadContractTaskGroups } from "./_home/load-contract-tasks";
 import { loadContractorGroups } from "./_home/load-contractor";
 import { loadOwnerGroups } from "./_home/load-owner";
+import { loadPaymentGroups } from "./_home/load-payments";
 import { loadProjectStatus, type ProjectStatus } from "./_home/load-project-status";
 import { type HomeSiteContract, loadSiteGroups } from "./_home/load-site";
 import { parseMyContracts } from "./_home/my-contracts.mjs";
@@ -96,12 +98,20 @@ export default async function Page() {
   const contractorContracts = new Map<string, string[]>();
   // Contracts whose Site is open, read for the "Your tasks today" list (owner request 11 Dec 2026).
   const siteContracts: HomeSiteContract[] = [];
+  // Every contract the person reaches, for contract tasks on Home (UX plan step 2).
+  const homeContracts: HomeContract[] = [];
   if (kind === "contractor") {
     const mine = await onboardingSessionRequest(handle, "GET", "/api/v1/contracts");
     if (mine.status === "unauthenticated") redirect("/auth/v2/login");
     listComplete = mine.status === "ok";
     const rows = mine.status === "ok" ? parseMyContracts(mine.data) : [];
     for (const row of rows) {
+      homeContracts.push({
+        projectId: row.projectId,
+        projectLabel: row.projectLabel,
+        contractId: row.contractId,
+        state: row.state,
+      });
       contractorContracts.set(row.projectId, [...(contractorContracts.get(row.projectId) ?? []), row.contractId]);
       if (row.state === "Active" && row.siteActivation === "Available")
         siteContracts.push({ projectId: row.projectId, projectLabel: row.projectLabel, contractId: row.contractId });
@@ -184,11 +194,51 @@ export default async function Page() {
         if (contract.state === "Active")
           siteContracts.push({ projectId: project.id, projectLabel: project.label, contractId: contract.id });
     });
-  const [siteGroups, roleGroups, actions] = await Promise.all([
+  // UX plan step 2 (owner request 11 Dec 2026): payment claims waiting on the owner's or consultant's people.
+  const paymentContracts: HomeSiteContract[] =
+    kind === "contractor"
+      ? []
+      : list.flatMap((project, index) =>
+          (detail[index]?.contracts ?? [])
+            .filter((contract) => contract.state === "Active")
+            .map((contract) => ({ projectId: project.id, projectLabel: project.label, contractId: contract.id })),
+        );
+  let reachedRows: ReturnType<typeof parseMyContracts> = [];
+  if (kind !== "contractor") {
+    list.forEach((project, index) => {
+      for (const contract of detail[index]?.contracts ?? [])
+        homeContracts.push({
+          projectId: project.id,
+          projectLabel: project.label,
+          contractId: contract.id,
+          state: contract.state,
+        });
+    });
+    // Owner and consultant staff who hold only a contract role (finance, treasury, resident engineer) reach their
+    // contracts through the contract list, not the project list.
+    const reached = await onboardingSessionRequest(handle, "GET", "/api/v1/contracts");
+    reachedRows = reached.status === "ok" ? parseMyContracts(reached.data) : [];
+    for (const row of reachedRows)
+      if (!homeContracts.some((contract) => contract.contractId === row.contractId))
+        homeContracts.push({
+          projectId: row.projectId,
+          projectLabel: row.projectLabel,
+          contractId: row.contractId,
+          state: row.state,
+        });
+    // A resident engineer reached only through the contract still has Site work on it (owner decision 11 Dec 2026).
+    if (kind === "consultant")
+      for (const row of homeContracts)
+        if (row.state === "Active" && !siteContracts.some((contract) => contract.contractId === row.contractId))
+          siteContracts.push({ projectId: row.projectId, projectLabel: row.projectLabel, contractId: row.contractId });
+  }
+  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions] = await Promise.all([
     // Site work goes first, so an inspection request waiting on a site engineer leads the list.
     kind === "consultant" || kind === "contractor"
       ? loadSiteGroups(handle, locale, now, kind, account.customer.id, siteContracts)
       : Promise.resolve([]),
+    loadPaymentGroups(handle, locale, paymentContracts),
+    loadContractTaskGroups(handle, locale, homeContracts, kind === "contractor"),
     kind === "contractor"
       ? loadContractorGroups(handle, locale, now)
       : kind === "consultant"
@@ -197,7 +247,39 @@ export default async function Page() {
     // Owner pick 9 Dec 2026: Home shows the person's own last actions, read with actor=me.
     loadMyActions(handle, list),
   ]);
-  const groups = [...siteGroups, ...roleGroups];
+  const groups = [...siteGroups, ...paymentGroups, ...contractGroups, ...roleGroups];
+  // UX gap found 11 Dec 2026: owner and consultant staff who hold only a contract role (treasury, finance, resident
+  // engineer) saw "No projects yet". Their projects now show through the contracts they may read, opening on the
+  // contract, the same way a contractor's do.
+  const reachedProjects: typeof projectRows = [];
+  for (const row of reachedRows) {
+    if (list.some((project) => project.id === row.projectId)) continue;
+    const own = reachedRows.filter((other) => other.projectId === row.projectId);
+    if (reachedProjects.some((project) => project.id === row.projectId)) continue;
+    const contractHref = `/dashboard/projects/${encodeURIComponent(row.projectId)}/contracts/${encodeURIComponent(row.contractId)}`;
+    const stages = own.map((other): ProjectStageKey => {
+      if (other.state === "Draft") return "contractDraft";
+      return other.siteActivation === "Available" ? "siteActive" : "contractActive";
+    });
+    reachedProjects.push({
+      id: row.projectId,
+      label: row.projectLabel,
+      href: own.length === 1 ? contractHref : `/dashboard/projects/${encodeURIComponent(row.projectId)}`,
+      stage: stages.reduce((best, stage) => (STAGE_RANK.indexOf(stage) > STAGE_RANK.indexOf(best) ? stage : best)),
+      profile: null,
+      status: null,
+      parts:
+        own.length === 1
+          ? projectPartsFor(locale, {
+              projectId: row.projectId,
+              companyTypes: account.customer.companyTypes,
+              contractId: row.contractId,
+              contractCount: null,
+              reach: { kind: "contract", contractId: row.contractId },
+            })
+          : [],
+    });
+  }
 
   return (
     <RoleHome
@@ -207,7 +289,7 @@ export default async function Page() {
       groups={groups}
       kind={kind}
       locale={locale}
-      projects={projectRows}
+      projects={[...projectRows, ...reachedProjects]}
       now={now}
       projectsComplete={listComplete}
     />

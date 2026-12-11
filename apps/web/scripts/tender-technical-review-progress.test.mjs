@@ -38,8 +38,11 @@ test("technical review shows one criterion at a time with accessible progress na
   assert.match(source, /copy\.criteriaProgress/);
   assert.match(source, /criterion\.evidenceRequired \? \(/);
   assert.match(source, /aria-required="true"/);
-  assert.match(source, /<details className="group rounded-md border px-3 py-2">/);
-  assert.match(source, /copy\.optionalEvidenceSelected : copy\.optionalEvidence/);
+  // Owner request 11 Dec 2026 (UX plan step 4): optional evidence, the rationale and the clarification form show at
+  // once instead of sitting in folds.
+  assert.doesNotMatch(source, /<details className="group rounded-md border px-3 py-2">/);
+  assert.match(source, /\{copy\.optionalEvidence\}/);
+  assert.doesNotMatch(source, /<summary className="cursor-pointer font-medium">\{copy\.clarification\}<\/summary>/);
   assert.match(source, /const inputIssues: string\[\] = \[\]/);
   assert.match(source, /copy\.scoreMissing/);
   assert.match(source, /copy\.scoreOutOfRange/);

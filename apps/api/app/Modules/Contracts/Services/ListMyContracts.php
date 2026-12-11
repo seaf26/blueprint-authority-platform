@@ -8,7 +8,8 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The contracts awarded to the caller's company that the caller may read, with the project each belongs to.
+ * The contracts the caller may read (awarded to or owned by their company, or held through a contract role), with the
+ * project each belongs to.
  * Every row goes through the same check as reading a single contract, so this list can never show more.
  */
 final readonly class ListMyContracts
@@ -28,8 +29,23 @@ final readonly class ListMyContracts
             return [];
         }
 
+        // Owner request 11 Dec 2026 (UX plan step 2): owner and consultant staff with a role on a contract (finance,
+        // resident engineer, ...) get their contract tasks on Home too. Candidates are the contracts awarded to or owned
+        // by the caller's company, plus those the caller holds a contract-scoped role on; each still passes the single
+        // contract read check below, so nothing becomes visible that was not already.
+        $granted = DB::table('scoped_access_grants')
+            ->where('customer_account_id', $actor->id)
+            ->whereNotNull('scope_contract_id')
+            ->pluck('scope_contract_id')
+            ->all();
         $rows = Contract::query()
-            ->where('awarded_company_id', $actor->company_id)
+            ->where(function ($query) use ($actor, $granted): void {
+                $query->where('awarded_company_id', $actor->company_id)
+                    ->orWhere('owner_company_id', $actor->company_id);
+                if ($granted !== []) {
+                    $query->orWhereIn('id', $granted);
+                }
+            })
             ->orderByDesc('created_at')
             ->limit(self::LIMIT)
             ->get(['id', 'project_id']);

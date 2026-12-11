@@ -70,7 +70,7 @@ export function LetterOfAwardResponse({ locale, copy, tenderId, letter }: { loca
           ) : null}
           {letter.response_reason ? (
             <div>
-              <dt className="text-muted-foreground">{text.declineReason}</dt>
+              <dt className="text-muted-foreground">{letter.state === "declined" ? text.declineReason : text.responseNote}</dt>
               <dd>{letter.response_reason}</dd>
             </div>
           ) : null}

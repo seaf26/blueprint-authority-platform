@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
@@ -39,6 +39,7 @@ type Item = {
 
 export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const canOpenInspections = useCanOpenSiteInspections();
+  const router = useRouter();
   const copy = siteInspectionQueueMessages[locale];
   const disciplineLabels = dashboardMessages[locale].siteContractorDrawings.disciplines;
   const search = useSearchParams();
@@ -98,6 +99,12 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
       });
       if (response.ok) {
         setClaimMessage(copy.claimSucceeded);
+        // UX plan step 4 (owner request 11 Dec 2026): claiming opens the inspection at its grade form, one click
+        // instead of "View details" then scrolling to Grade.
+        if (projectId && UUID.test(projectId) && canOpenInspections) {
+          router.push(`/dashboard/site/inspections/${inspectionId}?contractId=${contractId}&projectId=${projectId}#grade`);
+          return;
+        }
       } else if (response.status === 403) {
         setClaimMessage(copy.claimForbidden);
       } else if (response.status === 404 || response.status === 409) {

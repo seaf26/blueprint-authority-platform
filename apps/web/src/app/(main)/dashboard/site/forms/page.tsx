@@ -12,7 +12,9 @@ import { siteFormList, siteFormsContext } from "@/server/site-forms";
 
 import { SiteFormsWorkspace } from "./site-forms-workspace";
 
-type Props = { searchParams: Promise<{ projectId?: string | string[]; contractId?: string | string[] }> };
+type Props = {
+  searchParams: Promise<{ projectId?: string | string[]; contractId?: string | string[]; start?: string | string[] }>;
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
@@ -21,7 +23,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The AMC paper site forms on one contract (owner request 2026-12-08): start, fill, answer and print them. */
 export default async function Page({ searchParams }: Props) {
-  const context = await siteFormsContext(await searchParams);
+  const params = await searchParams;
+  const context = await siteFormsContext(params);
+  const highlight = typeof params.start === "string" ? params.start : undefined;
   const copy = siteFormsCopy[context.locale];
   const list = context.projectId && context.contractId ? await siteFormList(context.handle, context.contractId) : null;
   return (
@@ -35,6 +39,7 @@ export default async function Page({ searchParams }: Props) {
           forms={list.forms}
           canOpen={list.canOpen}
           timeZone={context.timeZone}
+          highlight={highlight}
         />
       ) : (
         <PageHeader
