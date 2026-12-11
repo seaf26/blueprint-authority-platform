@@ -116,7 +116,7 @@ export const GUIDES: readonly Guide[] = [
           ),
           t(
             'Turn on "Require two-step for everyone in your company". Only the billing administrator can change this.',
-            "فعّل «طلب الدخول بخطوتين لكل أفراد شركتك». يملك مسؤول الفواتير وحده تغيير ذلك.",
+            "فعّل «اشتراط الخطوتين لكل أفراد شركتك». يملك مسؤول الفواتير وحده تغيير ذلك.",
           ),
         ],
       },
@@ -169,8 +169,8 @@ export const GUIDES: readonly Guide[] = [
         title: t("Award a tender", "ترسية مناقصة"),
         steps: [
           t(
-            "Open the project, then Tender in the menu, then Opening session and award.",
-            "افتح المشروع ثم المناقصة من القائمة ثم جلسة الفتح والترسية.",
+            "Open the project, then Tender in the menu, then Bid opening and award.",
+            "افتح المشروع ثم المناقصة من القائمة ثم «فتح العطاءات والترسية».",
           ),
           t(
             "Read the award report (you can print it), then approve the award.",
@@ -238,15 +238,21 @@ export const GUIDES: readonly Guide[] = [
       {
         title: t("Appoint the design consultant", "تعيين استشاري التصميم"),
         steps: [
-          t("Open the project, then Design.", "افتح المشروع ثم التصميم."),
-          t("Choose the consultant company and the disciplines, and save.", "اختر شركة الاستشاري والتخصصات واحفظ."),
+          t(
+            "Open the project. On its Overview, find the Design Consultant box.",
+            "افتح المشروع. في نظرة عامة ابحث عن مربع «الاستشاري التصميمي».",
+          ),
+          t("Choose the consultant company and press Appoint.", "اختر شركة الاستشارات واضغط «تعيين»."),
         ],
       },
       {
         title: t("Appoint site supervision", "تعيين الإشراف على الموقع"),
         steps: [
           t("Open the project, then Contract, then Appointments.", "افتح المشروع ثم العقد ثم التعيينات."),
-          t("Choose the supervising consultant and save.", "اختر استشاري الإشراف واحفظ."),
+          t(
+            "In the Execution Consultant box, choose the consultant company and press Appoint.",
+            "في مربع «الاستشاري المشرف على التنفيذ» اختر شركة الاستشارات واضغط «تعيين».",
+          ),
         ],
       },
       {
@@ -289,8 +295,8 @@ export const GUIDES: readonly Guide[] = [
         title: t("Set the prequalification questions", "إعداد أسئلة التأهيل المسبق"),
         steps: [
           t(
-            "Open the project, then Tender, then Prequalification questions.",
-            "افتح المشروع ثم المناقصة ثم أسئلة التأهيل المسبق.",
+            "Open the project, then Tender, then Open tender, then Pre-qualification questions.",
+            "افتح المشروع ثم المناقصة ثم «فتح المناقصة» ثم «أسئلة التأهيل المسبق».",
           ),
           t("Add or edit the questions and save.", "أضف الأسئلة أو عدّلها واحفظ."),
         ],
@@ -298,7 +304,10 @@ export const GUIDES: readonly Guide[] = [
       {
         title: t("Set up the evaluation and committee", "إعداد التقييم واللجنة"),
         steps: [
-          t("Open Tender, then Evaluation setup.", "افتح المناقصة ثم إعداد التقييم."),
+          t(
+            "In the menu, open Tenders, then Tender openings, then Open readiness workspace, then Configure technical evaluation.",
+            "من القائمة افتح المناقصات ثم «جلسات فتح المظاريف» ثم «فتح مساحة الاستعداد» ثم «إعداد التقييم الفني».",
+          ),
           t(
             "Enter the criteria and weights, choose the committee, and save.",
             "أدخل المعايير والأوزان، واختر اللجنة، واحفظ.",
@@ -309,8 +318,8 @@ export const GUIDES: readonly Guide[] = [
         title: t("Answer a bidder question or publish an addendum", "الرد على سؤال مقاول أو نشر ملحق"),
         steps: [
           t(
-            'On Home, click "Bidder questions to answer", or open Tender then Documents and questions.',
-            "من الرئيسية اضغط «أسئلة المتقدمين بانتظار الرد»، أو افتح المناقصة ثم المستندات والاستفسارات.",
+            'On Home, click "Bidder questions to answer"; it opens the tender\'s documents page with the questions.',
+            "من الرئيسية اضغط «أسئلة المتقدمين بانتظار الرد»؛ تفتح صفحة مستندات المناقصة وفيها الأسئلة.",
           ),
           t("Write the answer, or add an addendum, and publish.", "اكتب الرد أو أضف ملحقًا، ثم انشر."),
         ],
@@ -321,7 +330,7 @@ export const GUIDES: readonly Guide[] = [
           t("Open Contract, then Draft & BOQ.", "افتح العقد ثم المسودة وجدول الكميات."),
           t(
             'Under "Import from CSV", choose the file, press Import, check the rows and save.',
-            "في «الاستيراد من CSV» اختر الملف واضغط استيراد، وراجع الصفوف واحفظ.",
+            "في «استيراد من ملف CSV» اختر الملف واضغط استيراد، وراجع الصفوف واحفظ.",
           ),
         ],
       },
@@ -373,8 +382,8 @@ export const GUIDES: readonly Guide[] = [
         title: t("Join the opening session", "حضور جلسة الفتح"),
         steps: [
           t(
-            "Open the project, then Tender, then Opening session and award.",
-            "افتح المشروع ثم المناقصة ثم جلسة الفتح والترسية.",
+            "In the menu, open Tenders, then Tender openings, then Open readiness workspace, then Opening session and award.",
+            "من القائمة افتح المناقصات ثم «جلسات فتح المظاريف» ثم «فتح مساحة الاستعداد» ثم «جلسة الفتح والترسية».",
           ),
           t(
             "Check in, then follow the session as the bids are opened.",
@@ -457,7 +466,7 @@ export const GUIDES: readonly Guide[] = [
     where: [
       t("Home: your team's work and what waits on you.", "الرئيسية: عمل فريقك وما ينتظرك."),
       t("Design: the drawing register, reviews and transmittals.", "التصميم: سجل اللوحات والمراجعات وكشوف الإرسال."),
-      t("Tender > Documents and questions.", "المناقصة > المستندات والاستفسارات."),
+      t("Home: bidder questions waiting for your answer.", "الرئيسية: أسئلة المتقدمين التي تنتظر ردك."),
     ],
     tasks: [
       {
@@ -474,8 +483,8 @@ export const GUIDES: readonly Guide[] = [
         title: t("Answer a bidder question", "الرد على سؤال متقدم"),
         steps: [
           t(
-            "Open the project, then Tender, then Documents and questions.",
-            "افتح المشروع ثم المناقصة ثم المستندات والاستفسارات.",
+            'On Home, click "Bidder questions to answer"; it opens the tender\'s documents page with the questions.',
+            "من الرئيسية اضغط «أسئلة المتقدمين بانتظار الرد»؛ تفتح صفحة مستندات المناقصة وفيها الأسئلة.",
           ),
           t("Write the answer and send it.", "اكتب الرد وأرسله."),
         ],
@@ -680,7 +689,10 @@ export const GUIDES: readonly Guide[] = [
       {
         title: t("Submit a sealed bid", "تقديم عطاء مختوم"),
         steps: [
-          t("Open the tender, then Documents and questions.", "افتح المناقصة ثم المستندات والاستفسارات."),
+          t(
+            "In the menu, open Tenders, then My Tenders, and press Issued documents on the tender.",
+            "من القائمة افتح المناقصات ثم مناقصاتي، واضغط «المستندات الصادرة» على المناقصة.",
+          ),
           t("Upload the technical file and the financial file.", "ارفع الملف الفني والملف المالي."),
           t(
             "Press Submit. Nobody can open your bid before the opening session.",
@@ -715,8 +727,8 @@ export const GUIDES: readonly Guide[] = [
     ],
     tips: [
       t(
-        "Ask tender questions from the Documents and questions page before the deadline.",
-        "اطرح أسئلة المناقصة من صفحة المستندات والاستفسارات قبل الموعد النهائي.",
+        "Ask tender questions from the tender's Issued documents page before the deadline.",
+        "اطرح أسئلة المناقصة من صفحة «المستندات الصادرة» قبل الموعد النهائي.",
       ),
     ],
   },
@@ -756,8 +768,8 @@ export const GUIDES: readonly Guide[] = [
         title: t("Prepare a bid's prices", "تجهيز أسعار عطاء"),
         steps: [
           t(
-            "Open the tender from My Tenders, then Documents and questions.",
-            "افتح المناقصة من مناقصاتي ثم المستندات والاستفسارات.",
+            "In My Tenders, press Issued documents on the tender.",
+            "في مناقصاتي اضغط «المستندات الصادرة» على المناقصة.",
           ),
           t(
             "Download the bill of quantities, price it from your rate library and hand it to your director to submit.",
@@ -789,7 +801,7 @@ export const GUIDES: readonly Guide[] = [
       ),
       t(
         'Site: waiting work first, then "Issued records and history".',
-        "الموقع: العمل المنتظر أولًا ثم «السجلات الصادرة والتاريخ».",
+        "الموقع: العمل المنتظر أولًا ثم «السجلات الصادرة وسجل التغييرات».",
       ),
       t(
         "Site forms, Site report, Staff tasks and Change log in the Site menu.",
@@ -823,7 +835,7 @@ export const GUIDES: readonly Guide[] = [
         steps: [
           t(
             'On Home, click the item, or open Site and go to "Issued records and history".',
-            "من الرئيسية اضغط على البند، أو افتح الموقع وانتقل إلى «السجلات الصادرة والتاريخ».",
+            "من الرئيسية اضغط على البند، أو افتح الموقع وانتقل إلى «السجلات الصادرة وسجل التغييرات».",
           ),
           t(
             "Open the record, then resubmit, dispute the grade or answer the NCR.",
@@ -999,8 +1011,8 @@ export const GUIDE_SCREENS: Readonly<Record<string, GuideText>> = {
     "نظرة عامة على المشروع: موقف المشروع وكل جزء منه.",
   ),
   "owner-procurement": t(
-    "Evaluation setup: criteria, weights and the committee.",
-    "إعداد التقييم: المعايير والأوزان واللجنة.",
+    "Evaluation criteria and committee: criteria, weights and the committee.",
+    "معايير التقييم واللجنة: المعايير والأوزان واللجنة.",
   ),
   "owner-tender-committee": t(
     "Technical bid review: the tenders assigned to you.",
