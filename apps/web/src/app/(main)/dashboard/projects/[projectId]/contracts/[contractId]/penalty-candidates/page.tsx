@@ -14,6 +14,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 type Props = {
   params: Promise<{ projectId: string; contractId: string }>;
@@ -57,7 +58,7 @@ export default async function Page({ params, searchParams }: Props) {
   const projectResult = await permittedProjectDetails(handle, projectId);
   if (projectResult.status === "unauthenticated") redirect("/auth/v2/login");
   if (projectResult.status === "ready") locale = projectResult.project.settings.uiLocale ?? locale;
-  const timeZone = projectResult.status === "ready" ? projectResult.project.settings.timezone ?? "UTC" : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, projectResult.status === "ready" ? projectResult.project.settings.timezone : null);
   const copy = dashboardMessages[locale].workspace.penaltyCandidates;
   const contracts = await projectContracts(handle, projectId);
   if (contracts.status === "unauthenticated") redirect("/auth/v2/login");

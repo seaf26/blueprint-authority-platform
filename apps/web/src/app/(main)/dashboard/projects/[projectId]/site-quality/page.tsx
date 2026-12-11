@@ -9,6 +9,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { ProjectSiteQualityWorkspace } from "./project-site-quality-workspace";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 type RouteProps = { params: Promise<{ projectId: string }> };
 type Props = RouteProps & {
@@ -45,7 +46,7 @@ export default async function ProjectSiteQualityPage({ params, searchParams }: P
   const copy = dashboardMessages[locale].siteCommandCenter.qualityDashboard;
   const project = await permittedProjectDetails(handle, projectId);
   if (project.status === "unauthenticated") redirect("/auth/v2/login");
-  const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>

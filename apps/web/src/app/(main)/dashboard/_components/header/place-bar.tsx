@@ -51,6 +51,8 @@ export function PlaceBar({
         contractId: context.contractId,
         companyTypes,
         reach: project.reach,
+        // Only names the page you are on; the menu itself shows the link to site staff alone.
+        showStaffTasks: true,
       })
     : [];
   const { stage, page } = activeRouteOf(stages, pathname);

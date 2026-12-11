@@ -35,6 +35,14 @@ final class UtcApiTimestamps
         return $response;
     }
 
+    /** The same marking for answers that are not JSON responses, such as the live notice streams. */
+    public static function mark(mixed $value): mixed
+    {
+        $changed = false;
+
+        return self::normalize($value, $changed);
+    }
+
     private static function normalize(mixed $value, bool &$changed): mixed
     {
         if (is_string($value)) {

@@ -23,6 +23,9 @@ function isRecord(value) {
 
 function isAllowedTargetPath(targetPath) {
   if (targetPath.startsWith("/dashboard/site?")) return true;
+  // The monthly quality report notice (spec 340s) links to its own page.
+  const report = /^\/dashboard\/site\/quality-report\?projectId=([0-9a-f-]{36})&contractId=([0-9a-f-]{36})&month=\d{4}-\d{2}$/i.exec(targetPath);
+  if (report && report.slice(1).every((id) => UUID.test(id))) return true;
   const target = /^\/dashboard\/site\/inspections\/([0-9a-f-]{36})\?projectId=([0-9a-f-]{36})&contractId=([0-9a-f-]{36})$/i.exec(targetPath);
   if (target && target.slice(1).every((id) => UUID.test(id))) return true;
   const teamChange = /^\/dashboard\/projects\/([0-9a-f-]{36})\/contracts\/([0-9a-f-]{36})\/team#site-team-change-([0-9a-f-]{36})$/i.exec(targetPath);

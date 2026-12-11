@@ -286,6 +286,7 @@ export function sidebarItemsFor(
     "site-quality-report": messages.siteQualityReport,
     "site-concrete": messages.siteConcrete,
     "site-risks": messages.siteRisks,
+    "site-staff-tasks": messages.siteStaffTasks,
     "site-changes": messages.siteChanges,
     payments: messages.payments,
     tenders: messages.myTenders,

@@ -4,7 +4,13 @@ import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import type { HomeGroup } from "../role-home.mjs";
 import { FAN_OUT_PROJECTS, whenText } from "./load-shared";
-import { consultantSiteTasks, contractorSiteTasks, type SiteTask, type SiteTaskKind } from "./site-today.mjs";
+import {
+  consultantSiteTasks,
+  contractorSiteTasks,
+  type SiteTask,
+  type SiteTaskKind,
+  staffSiteTasks,
+} from "./site-today.mjs";
 
 export type HomeSiteContract = {
   readonly projectId: string;
@@ -25,9 +31,11 @@ async function read(handle: string, path: string): Promise<ListRead> {
 }
 
 const ORDER: readonly SiteTaskKind[] = [
+  "inspectionToSend",
   "inspectionNew",
   "inspectionMine",
   "inspectionReturned",
+  "staffTask",
   "ncrAnswer",
   "rfiAnswer",
   "rfiRoute",
@@ -54,38 +62,51 @@ export async function loadSiteGroups(
     picked.map(async (contract) => {
       const base = `/api/v1/contracts/${encodeURIComponent(contract.contractId)}/site`;
       if (side === "consultant") {
-        const [queue, routing, answers] = await Promise.all([
+        const [queue, routing, answers, staff, toSend] = await Promise.all([
           read(handle, `${base}/inspections/queue`),
           read(handle, `${base}/rfi-routing-options`),
           read(handle, `${base}/rfi-response-options`),
+          read(handle, `${base}/staff-tasks`),
+          read(handle, `${base}/inspections/to-send`),
         ]);
         return {
           contract,
-          failed: !queue.ok && !routing.ok && !answers.ok,
-          tasks: consultantSiteTasks(
-            {
-              projectId: contract.projectId,
-              contractId: contract.contractId,
-              accountId,
-              queue: queue.data,
-              routing: routing.data,
-              answers: answers.data,
-            },
-            now,
-          ),
+          failed: !queue.ok && !routing.ok && !answers.ok && !staff.ok,
+          tasks: [
+            ...staffSiteTasks(
+              { projectId: contract.projectId, contractId: contract.contractId, staff: staff.data },
+              now,
+            ),
+            ...consultantSiteTasks(
+              {
+                projectId: contract.projectId,
+                contractId: contract.contractId,
+                accountId,
+                queue: queue.data,
+                routing: routing.data,
+                answers: answers.data,
+                toSend: toSend.data,
+              },
+              now,
+            ),
+          ],
         };
       }
-      const [mine, ncrs] = await Promise.all([
+      const [mine, ncrs, staff] = await Promise.all([
         read(handle, `${base}/my-inspection-requests`),
         read(handle, `${base}/ncrs`),
+        read(handle, `${base}/staff-tasks`),
       ]);
       return {
         contract,
-        failed: !mine.ok && !ncrs.ok,
-        tasks: contractorSiteTasks(
-          { projectId: contract.projectId, contractId: contract.contractId, mine: mine.data, ncrs: ncrs.data },
-          now,
-        ),
+        failed: !mine.ok && !ncrs.ok && !staff.ok,
+        tasks: [
+          ...staffSiteTasks({ projectId: contract.projectId, contractId: contract.contractId, staff: staff.data }, now),
+          ...contractorSiteTasks(
+            { projectId: contract.projectId, contractId: contract.contractId, mine: mine.data, ncrs: ncrs.data },
+            now,
+          ),
+        ],
       };
     }),
   );
@@ -100,7 +121,7 @@ export async function loadSiteGroups(
     title: copy[kind].title,
     items: (byKind.get(kind) ?? []).map(({ task, projectLabel }) => {
       const parts = [projectLabel];
-      if (task.place) parts.push(task.place);
+      if (task.place) parts.push(task.kind === "staffTask" ? interpolate(copy.from, { name: task.place }) : task.place);
       if (task.due) parts.push(interpolate(copy.due, { date: whenText(task.due, locale) }));
       else if (task.since) parts.push(interpolate(copy.since, { date: whenText(task.since, locale) }));
       return {

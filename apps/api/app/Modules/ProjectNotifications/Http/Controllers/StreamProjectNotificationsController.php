@@ -4,6 +4,7 @@ namespace App\Modules\ProjectNotifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Foundation\Http\Middleware\UtcApiTimestamps;
 use App\Support\RequestLookupMemo;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationLister;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +35,8 @@ final class StreamProjectNotificationsController extends Controller
 
                     return;
                 }
-                $payload = ['projectId' => $projectId, 'items' => $result['items']];
+                // A stream is not a JSON response, so the UTC marking middleware does not reach it; mark times here.
+                $payload = UtcApiTimestamps::mark(['projectId' => $projectId, 'items' => $result['items']]);
                 $fingerprint = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
                 if ($fingerprint !== $last) {
                     echo 'event: inbox'."\n".'data: '.json_encode($payload, JSON_THROW_ON_ERROR)."\n\n";

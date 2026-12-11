@@ -16,6 +16,7 @@ test("a well-formed contract row is read", () => {
       contractId: good.contract_id,
       projectId: good.project_id,
       projectLabel: "Synthetic villa",
+      projectTimeZone: null,
       state: "Active",
       siteActivation: "Available",
     },
@@ -40,4 +41,10 @@ test("anything that is not a list reads as empty", () => {
 
 test("a missing label falls back to the start of the project id", () => {
   assert.equal(parseMyContracts([{ ...good, project_label: " " }])[0].projectLabel, "75000000");
+});
+
+test("the project's time zone is kept for site staff who cannot read the project itself", () => {
+  assert.equal(parseMyContracts([{ ...good, project_timezone: "Africa/Cairo" }])[0].projectTimeZone, "Africa/Cairo");
+  assert.equal(parseMyContracts([{ ...good, project_timezone: "" }])[0].projectTimeZone, null);
+  assert.equal(parseMyContracts([{ ...good, project_timezone: 3 }])[0].projectTimeZone, null);
 });

@@ -363,6 +363,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/inspections/to-send",
+      "name": "site.inspections.to-send"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/correction-follow-ups/{correctionId}/evidence/{fileVersionId}",
       "name": "site.inspections.correction-evidence.download"
     },
@@ -475,6 +480,16 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/risks",
       "name": "site.risks.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/staff-tasks",
+      "name": "site.staff-tasks.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files/{fileVersionId}",
+      "name": "site.staff-tasks.files.show"
     },
     {
       "method": "GET",
@@ -1298,6 +1313,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:send",
+      "name": "site.inspections.send"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/itp",
       "name": "site.itp.store"
     },
@@ -1355,6 +1375,16 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/risks",
       "name": "site.risks.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/staff-tasks",
+      "name": "site.staff-tasks.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files",
+      "name": "site.staff-tasks.files.store"
     },
     {
       "method": "POST",
@@ -1980,6 +2010,11 @@
       "method": "PUT",
       "uri": "api/v1/contracts/{contractId}/site/risks/{riskId}",
       "name": "site.risks.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/site/staff-tasks/{taskId}",
+      "name": "site.staff-tasks.update"
     },
     {
       "method": "PUT",

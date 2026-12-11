@@ -48,6 +48,7 @@ import { type VariationPrefill, VariationOrders } from "./variation-orders";
 import { type MoneyPreview, paymentFigures } from "./payment-figures.mjs";
 import { PaymentsOverview } from "./payments-overview";
 import { ProjectNotificationsPanel } from "../../../project-notifications-panel";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string; contractId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -87,7 +88,7 @@ export default async function Page({ params, searchParams }: Props) {
   if (!handle) redirect("/auth/v2/login");
   const project = await permittedProjectDetails(handle, projectId);
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
-  const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
   copy = dashboardMessages[locale].workspace.payments;
   const contracts = await projectContracts(handle, projectId);
   if (contracts.status === "unauthenticated") redirect("/auth/v2/login");

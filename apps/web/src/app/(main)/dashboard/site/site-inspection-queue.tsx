@@ -35,6 +35,8 @@ type Item = {
   current_assignee: { id: string; label: string } | null;
   assignable_accounts: Array<{ id: string; label: string }>;
   work_item: { code: string; description: string; discipline: string };
+  /** A new request the Resident Engineer may send to one engineer (owner decision 11 Dec 2026). */
+  sendable?: boolean;
 };
 
 export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
@@ -57,10 +59,21 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
     if (!contractId || !UUID.test(contractId)) return;
     setState("loading");
     try {
-      const response = await fetch(`/api/contracts/${contractId}/site-inspections`, { cache: "no-store" });
+      const [response, toSend] = await Promise.all([
+        fetch(`/api/contracts/${contractId}/site-inspections`, { cache: "no-store" }),
+        // New requests the Resident Engineer may send; empty or refused for everyone else.
+        fetch(`/api/contracts/${contractId}/site-inspections-to-send`, { cache: "no-store" })
+          .then(async (reply) => (reply.ok ? ((await reply.json().catch(() => null))?.data?.items ?? []) : []))
+          .catch(() => []),
+      ]);
       const body = await response.json().catch(() => null);
       if (response.status === 403 || response.status === 404) return setState("denied");
       if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
+      const queued = body.items as Item[];
+      const sendable = (Array.isArray(toSend) ? (toSend as Item[]) : [])
+        .filter((item) => typeof item?.id === "string" && !queued.some((queuedItem) => queuedItem.id === item.id))
+        .map((item) => ({ ...item, sendable: true }));
+      body.items = [...sendable, ...queued];
       setItems(body.items);
       setSelectedAssignees((current) => {
         const next = { ...current };
@@ -140,6 +153,27 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
       await load();
     }
   };
+  const send = async (item: Item) => {
+    if (!contractId || !selectedAssignees[item.id]) return;
+    setClaiming(item.id);
+    setClaimMessage("");
+    try {
+      const response = await fetch(`/api/contracts/${contractId}/site-inspections/${item.id}/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ targetAccountId: selectedAssignees[item.id] }),
+      });
+      if (response.ok) setClaimMessage(copy.sendSucceeded);
+      else if (response.status === 403) setClaimMessage(copy.sendForbidden);
+      else if (response.status === 404 || response.status === 409) setClaimMessage(copy.sendUnavailable);
+      else setClaimMessage(copy.sendFailed);
+    } catch {
+      setClaimMessage(copy.sendFailed);
+    } finally {
+      setClaiming(null);
+      await load();
+    }
+  };
   if (!contractId || !UUID.test(contractId))
     return <Status locale={locale} title={copy.invalidScopeTitle} detail={copy.invalidScopeDetail} />;
   if (state === "denied") return <Status locale={locale} title={copy.accessDeniedTitle} detail={copy.accessDeniedDetail} />;
@@ -213,7 +247,41 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
                 </bdi>
               </Badge>
             </div>
-            {item.state === "open" ? (
+            {item.sendable ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm">{copy.notTakenYet}</p>
+                {item.assignable_accounts.length ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor={`site-send-${item.id}`}>
+                      {copy.chooseEngineer}
+                    </label>
+                    <select
+                      id={`site-send-${item.id}`}
+                      className="h-10 rounded-md border bg-background px-3 text-sm"
+                      value={selectedAssignees[item.id] ?? ""}
+                      onChange={(event) =>
+                        setSelectedAssignees((current) => ({ ...current, [item.id]: event.target.value }))
+                      }
+                    >
+                      <option value="" disabled>
+                        {copy.chooseEngineer}
+                      </option>
+                      {item.assignable_accounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.label}
+                        </option>
+                      ))}
+                    </select>
+                    <Button disabled={claiming === item.id || !selectedAssignees[item.id]} onClick={() => void send(item)}>
+                      {claiming === item.id ? copy.sending : copy.send}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">{copy.noEngineer}</p>
+                )}
+              </div>
+            ) : null}
+            {!item.sendable && (item.state === "open" ? (
               <Button disabled={claiming === item.id} onClick={() => void claim(item.id)}>
                 {claiming === item.id ? copy.claiming : copy.claimInspection}
               </Button>
@@ -251,7 +319,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
                   </>
                 ) : null}
               </div>
-            )}
+            ))}
             {projectId && UUID.test(projectId) && canOpenInspections ? (
               <Button asChild variant="outline">
                 <Link href={`/dashboard/site/inspections/${item.id}?contractId=${contractId}&projectId=${projectId}`}>

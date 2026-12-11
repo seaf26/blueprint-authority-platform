@@ -88,7 +88,7 @@ final class ListMyContractsTest extends TestCase
         $response = $this->getJson('/api/v1/contracts')->assertOk();
         self::assertSame([[
             'contract_id' => self::CONTRACT_A, 'project_id' => self::PROJECT_A, 'project_label' => 'Synthetic villa',
-            'state' => 'Active', 'site_activation' => 'Locked',
+            'project_timezone' => 'Africa/Cairo', 'state' => 'Active', 'site_activation' => 'Locked',
         ]], $response->json('data'));
     }
 

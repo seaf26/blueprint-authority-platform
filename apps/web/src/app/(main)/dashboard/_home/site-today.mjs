@@ -11,7 +11,8 @@ function status(due, now) {
   const time = Date.parse(due ?? "");
   if (Number.isNaN(time)) return "pending";
   if (time < now) return "overdue";
-  if (time - now <= DAY_MS) return "at-risk";
+  // Same rule as the rest of Home: due within three days is "due soon".
+  if (time - now <= 3 * DAY_MS) return "at-risk";
   return "pending";
 }
 
@@ -24,8 +25,23 @@ export function siteHref(projectId, contractId, anchor) {
  * Consultant side. `queue` is the inspection queue, `routing` the RFIs to route, `answers` the RFIs to answer.
  * An open request may be taken by this engineer; a taken one counts only when this person holds it.
  */
-export function consultantSiteTasks({ projectId, contractId, accountId, queue, routing, answers }, now) {
+export function consultantSiteTasks({ projectId, contractId, accountId, queue, routing, answers, toSend }, now) {
   const tasks = [];
+  // Owner decision 11 Dec 2026: new requests the Resident Engineer may send to one engineer.
+  for (const item of list(toSend)) {
+    if (typeof item.id !== "string") continue;
+    const due = text(item.adjusted_due_at) ?? text(item.due_at);
+    tasks.push({
+      kind: "inspectionToSend",
+      id: `ir-send:${item.id}`,
+      title: text(item.activity) ?? text(item.work_item?.description) ?? "—",
+      number: item.inspection_number ?? null,
+      place: text(item.location_grid) ?? text(item.work_item?.contract_location),
+      href: siteHref(projectId, contractId, `site-inspection-${item.id}`),
+      due,
+      status: status(due, now),
+    });
+  }
   for (const item of list(queue)) {
     const mine = item.state === "claimed" && item.current_assignee?.id === accountId;
     if (item.state !== "open" && !mine) continue;
@@ -102,6 +118,36 @@ export function contractorSiteTasks({ projectId, contractId, mine, ncrs }, now) 
       place: text(item.location),
       href: siteHref(projectId, contractId, `site-ncr-${id}`),
       due,
+      status: status(due, now),
+    });
+  }
+  return tasks;
+}
+
+/** Link to one task on the contract's Staff tasks page, where it is marked done. */
+export function staffTaskHref(projectId, contractId, taskId) {
+  return `/dashboard/site/tasks?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}#staff-task-${taskId}`;
+}
+
+/**
+ * Tasks a site manager gave this person (owner decision 11 Dec 2026). `staff` is the contract's staff-task list as the
+ * API returned it to this person; only their own open tasks count, due at the end of the due day in project time.
+ */
+export function staffSiteTasks({ projectId, contractId, staff }, now) {
+  const tasks = [];
+  const rows = staff && Array.isArray(staff.tasks) ? staff.tasks : [];
+  for (const task of rows) {
+    if (task?.isMine !== true || task.status !== "open" || typeof task.id !== "string") continue;
+    const due = text(task.dueAt);
+    tasks.push({
+      kind: "staffTask",
+      id: `staff-task:${task.id}`,
+      title: text(task.title) ?? "—",
+      number: null,
+      place: text(task.givenBy?.name),
+      href: staffTaskHref(projectId, contractId, task.id),
+      due,
+      since: due ? null : text(task.givenAt),
       status: status(due, now),
     });
   }

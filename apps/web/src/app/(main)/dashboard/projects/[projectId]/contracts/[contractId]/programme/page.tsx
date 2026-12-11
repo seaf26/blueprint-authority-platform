@@ -15,6 +15,7 @@ import { ProgrammeWorkspace, type ProgrammeWorkspaceData } from "./programme-wor
 import { ProgrammeNotifications } from "./programme-notifications";
 import { programmeCopy } from "./programme-copy";
 import { ContractTermsPreview } from "./contract-terms-preview";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,7 +40,7 @@ export default async function Page({ params }: Props) {
     projectNotifications(handle, projectId),
   ]);
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
-  const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
   if (contracts.status === "unauthenticated" || result.status === "unauthenticated" || notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (contracts.status !== "ready" || !contracts.contracts.some((contract) => contract.id === contractId)) return <Unavailable locale={locale} />;
   if (result.status !== "ready") return <Unavailable locale={locale} />;

@@ -1,0 +1,120 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Site inspection send contract
+  version: 0.1.0-site-inspection-send
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Owner decision 2026-12-11. Besides site engineers taking a new inspection request themselves, the consultant's
+    resident engineer may send a new (not yet taken) request straight to one site engineer of their own company. It is
+    recorded as that engineer's claim plus an assignment with no previous holder, and the engineer is notified; a later
+    move uses the existing reassign command. The pinned Site phase contract is not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/site/inspections/to-send:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listSiteInspectionsToSend
+      summary: New inspection requests the resident engineer may send, each with the site engineers who may take it.
+      description: Empty for anyone who is not the resident engineer for a request's discipline.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/InspectionToSend' } }
+                  meta: { type: object }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { description: "CONTRACT_NOT_FOUND, the Site is not open.", $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:send:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: inspectionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: sendSiteInspection
+      summary: Send a new inspection request to one site engineer (resident engineer only).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetAccountId]
+              properties:
+                targetAccountId: { type: string, format: uuid }
+      responses:
+        '201': { description: "Sent; the engineer now holds the request.", content: { application/json: { schema: { $ref: '#/components/schemas/ClaimEnvelope' } } } }
+        '200': { description: "The same command again; the recorded result.", content: { application/json: { schema: { $ref: '#/components/schemas/ClaimEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { description: "FORBIDDEN, not the resident engineer.", $ref: '#/components/responses/Error' }
+        '404': { description: "INSPECTION_REQUEST_NOT_FOUND.", $ref: '#/components/responses/Error' }
+        '409': { description: "INSPECTION_ALREADY_CLAIMED, ASSIGNEE_NOT_AVAILABLE, INSPECTION_SOURCE_CHANGED, INSPECTION_RELEASE_REQUIRED or IDEMPOTENCY_CONFLICT.", $ref: '#/components/responses/Error' }
+        '422': { description: "INVALID_REQUEST.", $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    InspectionToSend:
+      type: object
+      required: [id, inspection_number, state, record_version, assignable_accounts, activity, submitted_at]
+      properties:
+        id: { type: string, format: uuid }
+        inspection_number: { type: [integer, 'null'] }
+        state: { type: string, enum: [open] }
+        record_version: { type: integer }
+        assignable_accounts:
+          type: array
+          description: Site engineers of the caller's company who may take this request.
+          items:
+            type: object
+            required: [id, label]
+            properties: { id: { type: string, format: uuid }, label: { type: string } }
+        work_item: { type: object }
+        location_grid: { type: [string, 'null'] }
+        activity: { type: string }
+        inspection_type: { type: [string, 'null'] }
+        submitted_at: { type: string, format: date-time }
+        due_at: { type: [string, 'null'], format: date-time }
+        adjusted_due_at: { type: [string, 'null'], format: date-time }
+    ClaimEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [claim_id, inspection_request_id, customer_account_id, consultant_company_id, record_version]
+          properties:
+            claim_id: { type: string, format: uuid }
+            inspection_request_id: { type: string, format: uuid }
+            customer_account_id: { type: string, format: uuid, description: The engineer who now holds the request. }
+            consultant_company_id: { type: string, format: uuid }
+            claimed_at: { type: string }
+            record_version: { type: integer }
+        meta: { type: object }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }

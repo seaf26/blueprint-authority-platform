@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Foundation;
 
+use App\Modules\Foundation\Http\Middleware\UtcApiTimestamps;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -36,6 +37,20 @@ final class UtcApiTimestampsTest extends TestCase
             ->assertJsonPath('data.items.1.dueAt', null)
             ->assertJsonPath('data.amount', 14250000);
         $this->assertStringContainsString('"empty":{}', $response->getContent());
+    }
+
+    /** The live notice streams are not JSON responses, so they mark their own times (owner report 11 Dec 2026). */
+    public function test_stream_payloads_mark_raw_times_as_utc_the_same_way(): void
+    {
+        $marked = UtcApiTimestamps::mark([
+            'items' => [['occurredAt' => '2026-12-11 14:59:58', 'readAt' => null, 'title' => 'IR 7']],
+            'unreadCount' => 1,
+        ]);
+
+        $this->assertSame('2026-12-11T14:59:58.000000Z', $marked['items'][0]['occurredAt']);
+        $this->assertNull($marked['items'][0]['readAt']);
+        $this->assertSame('IR 7', $marked['items'][0]['title']);
+        $this->assertSame(1, $marked['unreadCount']);
     }
 
     public function test_the_database_session_reads_and_writes_times_in_utc(): void

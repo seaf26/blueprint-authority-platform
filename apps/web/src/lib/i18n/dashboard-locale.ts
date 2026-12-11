@@ -39,6 +39,7 @@ export const dashboardMessages = {
       siteQualityReport: "Monthly quality report",
       siteConcrete: "Concrete poured",
       siteRisks: "Risk register",
+      siteStaffTasks: "Staff tasks",
       siteChanges: "Change log",
       showStagePages: "Show the pages of {stage}",
       tenderPages: {
@@ -766,6 +767,7 @@ export const dashboardMessages = {
         "site.ir.submit": "Submitted an inspection request",
         "site.ir.claim": "Took an inspection request",
         "site.ir.reassign": "Reassigned an inspection request",
+        "site.ir.send": "Sent an inspection request to a site engineer",
         "site.ir.grade-a": "Graded an inspection A",
         "site.ir.grade-b": "Graded an inspection B",
         "site.ir.grade-c": "Graded an inspection C",
@@ -6082,6 +6084,7 @@ export const dashboardMessages = {
       siteQualityReport: "تقرير الجودة الشهري",
       siteConcrete: "الخرسانة المصبوبة",
       siteRisks: "سجل المخاطر",
+      siteStaffTasks: "مهام الفريق",
       siteChanges: "سجل التغييرات",
       showStagePages: "عرض صفحات {stage}",
       tenderPages: {
@@ -6804,6 +6807,7 @@ export const dashboardMessages = {
         "site.ir.submit": "قدّم طلب فحص",
         "site.ir.claim": "تولّى طلب فحص",
         "site.ir.reassign": "أعاد إسناد طلب فحص",
+        "site.ir.send": "أرسل طلب فحص إلى مهندس موقع",
         "site.ir.grade-a": "منح الفحص الدرجة A",
         "site.ir.grade-b": "منح الفحص الدرجة B",
         "site.ir.grade-c": "منح الفحص الدرجة C",

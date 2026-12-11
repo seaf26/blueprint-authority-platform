@@ -15,6 +15,8 @@ const approvedContractFiles = [
   "openapi/site-assistant.yaml",
   "openapi/site-voice-notes.yaml",
   "openapi/site-saved-on-site.yaml",
+  "openapi/site-staff-tasks.yaml",
+  "openapi/site-inspection-send.yaml",
   "openapi/site-drawing-markups.yaml",
   "openapi/two-step-sign-in.yaml",
   "openapi/site-forms.yaml",

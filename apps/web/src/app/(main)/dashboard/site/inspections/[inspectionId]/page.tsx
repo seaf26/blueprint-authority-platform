@@ -41,6 +41,7 @@ import { listSavedOnSite } from "@/server/auth/site-saved-on-site";
 
 import { savedOnSiteText } from "../../site-outbox-copy";
 import { SiteInspectionGradeForm } from "./site-inspection-grade-form";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -112,7 +113,7 @@ export default async function Page({
     listSavedOnSite(handle, contractId, "inspection-request", [inspectionId]).catch(() => null),
   ]);
   if (projectResult.status === "ready") locale = projectResult.project.settings.uiLocale ?? locale;
-  const timeZone = projectResult.status === "ready" ? projectResult.project.settings.timezone ?? "UTC" : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, projectResult.status === "ready" ? projectResult.project.settings.timezone : null);
   copy = dashboardMessages[locale].siteInspection;
   const actionHistory =
     disputeContext.status === "ready" && disputeContext.context.disputeRef

@@ -41,6 +41,16 @@ const en = {
   reassignForbidden: "Your current access does not allow reassignment.",
   reassignUnavailable: "The response window may have expired, or the inspection or selected engineer is no longer eligible. Refresh to review the current assignment.",
   reassignFailed: "The reassignment was not confirmed. Refresh the queue before retrying.",
+  // Owner decision 11 Dec 2026: the Resident Engineer sends a new request straight to one engineer.
+  notTakenYet: "Not taken yet. Send it to an engineer, or let an engineer take it.",
+  chooseEngineer: "Choose a site engineer",
+  noEngineer: "No site engineer of your company can take this request yet.",
+  send: "Send to engineer",
+  sending: "Sending…",
+  sendSucceeded: "Sent. The engineer now has it on their Home and in their queue, and was notified.",
+  sendForbidden: "Only the Resident Engineer can send a request to an engineer.",
+  sendUnavailable: "An engineer has already taken this request, or the chosen engineer can no longer take it. The list has been refreshed.",
+  sendFailed: "Sending was not confirmed. Refresh the list before trying again.",
 } as const;
 
 type QueueMessages = { [Key in keyof typeof en]: string };
@@ -87,5 +97,14 @@ export const siteInspectionQueueMessages = {
     reassignForbidden: "صلاحيتك الحالية لا تسمح بإعادة الإسناد.",
     reassignUnavailable: "قد تكون نافذة الاستجابة قد انتهت، أو لم يعد الفحص أو المهندس المختار مؤهلًا. حدّث القائمة لمراجعة الإسناد الحالي.",
     reassignFailed: "لم يتأكد إتمام إعادة الإسناد. حدّث القائمة قبل إعادة المحاولة.",
+    notTakenYet: "لم يستلمه أحد بعد. أرسله إلى مهندس، أو اترك أحد المهندسين يستلمه.",
+    chooseEngineer: "اختر مهندس موقع",
+    noEngineer: "لا يوجد بعد مهندس موقع في شركتك يمكنه استلام هذا الطلب.",
+    send: "أرسل إلى المهندس",
+    sending: "جارٍ الإرسال…",
+    sendSucceeded: "تم الإرسال. أصبح الطلب لدى المهندس في صفحته الرئيسية وقائمته، ووصله تنبيه.",
+    sendForbidden: "المهندس المقيم وحده يمكنه إرسال طلب إلى مهندس.",
+    sendUnavailable: "استلم مهندس هذا الطلب بالفعل، أو لم يعد المهندس المختار قادرًا على استلامه. تم تحديث القائمة.",
+    sendFailed: "لم يتأكد الإرسال. حدّث القائمة قبل إعادة المحاولة.",
   } satisfies QueueMessages,
 } satisfies Record<DashboardLocale, QueueMessages>;

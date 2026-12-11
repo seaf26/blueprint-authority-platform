@@ -28,6 +28,7 @@ import { SiteRfiForm } from "./site-rfi-form";
 import { SiteRfiHistory } from "./site-rfi-history";
 import { SiteRfiResponseQueue } from "./site-rfi-response-queue";
 import { SiteRfiRoutingQueue } from "./site-rfi-routing-queue";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies();
@@ -56,10 +57,8 @@ export default async function Page({
   let overview: { report: QualityReport; period: { from: string; to: string } } | null = null;
   if (handle && projectId && UUID.test(projectId)) {
     const project = await permittedProjectDetails(handle, projectId);
-    if (project.status === "ready") {
-      locale = project.project.settings.uiLocale ?? locale;
-      timeZone = project.project.settings.timezone ?? "UTC";
-    }
+    if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
+    timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
     if (contractId && project.status === "ready") {
       const period = overviewPeriod(projectDateInputValue(timeZone));
       const quality = await projectSiteQualityDashboard(handle, projectId, period.from, period.to);

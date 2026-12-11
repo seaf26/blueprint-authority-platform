@@ -58,6 +58,7 @@ export const ACTIVITY_ACTION_KEYS = Object.freeze([
   "site.ir.submit",
   "site.ir.claim",
   "site.ir.reassign",
+  "site.ir.send",
   "site.ir.grade-a",
   "site.ir.grade-b",
   "site.ir.grade-c",

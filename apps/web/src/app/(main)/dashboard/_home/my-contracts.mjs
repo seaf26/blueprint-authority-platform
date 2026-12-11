@@ -11,6 +11,7 @@ export function parseMyContracts(payload) {
       contract_id: contractId,
       project_id: projectId,
       project_label: label,
+      project_timezone: timeZone,
       state,
       site_activation: siteActivation,
     } = item;
@@ -22,6 +23,7 @@ export function parseMyContracts(payload) {
       contractId,
       projectId,
       projectLabel: typeof label === "string" && label.trim() !== "" ? label : projectId.slice(0, 8),
+      projectTimeZone: typeof timeZone === "string" && timeZone.trim() !== "" ? timeZone : null,
       state,
       siteActivation,
     });

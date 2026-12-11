@@ -1,0 +1,219 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Site staff tasks contract
+  version: 0.1.0-site-staff-tasks
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Owner decision 2026-12-11. A site manager — the consultant's resident engineer or the contractor's site manager —
+    gives a task (title, notes, due date, an optional link to a page in the app, optional files) to one of their own
+    company's site staff on the contract. The person given it marks it done with a short note and may send files back.
+    Every manager of that company on the contract sees all its tasks; staff see only their own; the other company and
+    the owner see none (404). Each change is kept as a history row. The pinned Site phase contract is not changed.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/site/staff-tasks:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listSiteStaffTasks
+      summary: The caller's tasks on this contract (all of their company's tasks for a site manager, with the staff list).
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: "The tasks.", content: { application/json: { schema: { $ref: '#/components/schemas/StaffTaskListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { description: "Not site staff of either side on this contract, or the Site is not open.", $ref: '#/components/responses/Error' }
+    post:
+      operationId: giveSiteStaffTask
+      summary: Give a task to one of the caller's own company's site staff (site manager only).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StaffTaskInput' } } }
+      responses:
+        '201':
+          description: The task list with the new task; taskId names it.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StaffTaskListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { description: "FORBIDDEN, not a site manager.", $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { description: "VALIDATION_FAILED, including a person who is not the caller's site staff.", $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/staff-tasks/{taskId}:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: changeSiteStaffTask
+      summary: >-
+        done (the person given it, with an optional note) · reopen (a manager; or the person given it, a task they marked
+        done) · cancel (a manager, an open task) · due (a manager, a new or cleared due date).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, recordVersion]
+              properties:
+                action: { type: string, enum: [done, reopen, cancel, due] }
+                recordVersion: { type: integer, minimum: 1 }
+                note: { type: [string, 'null'], maxLength: 2000 }
+                dueDate: { type: [string, 'null'], format: date }
+      responses:
+        '200': { description: "The task list after the change.", content: { application/json: { schema: { $ref: '#/components/schemas/StaffTaskListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: "VERSION_CONFLICT.", $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
+    post:
+      operationId: addSiteStaffTaskFile
+      summary: >-
+        Add a file to an open task: a manager's file goes with the task ("brief"), the person given it sends the result
+        ("result"). Up to 5 of each; PDF, picture, Word, Excel or text, up to 20 MB.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: object, required: [fileVersionId], properties: { fileVersionId: { type: [string, 'null'], format: uuid } } }
+        '200': { description: "Replay of the same upload." }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: "IDEMPOTENCY_CONFLICT.", $ref: '#/components/responses/Error' }
+        '422': { description: "VALIDATION_FAILED or TASK_FILE_LIMIT_REACHED.", $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files/{fileVersionId}:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadSiteStaffTaskFile
+      summary: Download one file of a task the caller may see.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: "The file.", content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { description: "TASK_FILE_UNAVAILABLE.", $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    StaffTaskInput:
+      type: object
+      required: [title, assigneeAccountId]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: [string, 'null'], maxLength: 4000 }
+        dueDate: { type: [string, 'null'], format: date }
+        assigneeAccountId: { type: string, format: uuid }
+        link:
+          type: [object, 'null']
+          description: A page inside the app (the href starts with /dashboard/).
+          required: [label, href]
+          properties:
+            label: { type: string, maxLength: 200 }
+            href: { type: string, maxLength: 500 }
+    Person:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    StaffTask:
+      type: object
+      required: [id, number, title, status, assignee, givenBy, givenAt, recordVersion, files, history]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        title: { type: string }
+        notes: { type: [string, 'null'] }
+        dueDate: { type: [string, 'null'], format: date }
+        dueAt: { type: [string, 'null'], format: date-time, description: End of the due day in the project's time zone. }
+        late: { type: boolean }
+        link: { type: [object, 'null'], properties: { label: { type: string }, href: { type: string } } }
+        status: { type: string, enum: [open, done, cancelled] }
+        assignee: { $ref: '#/components/schemas/Person' }
+        givenBy: { $ref: '#/components/schemas/Person' }
+        givenAt: { type: string, format: date-time }
+        doneAt: { type: [string, 'null'], format: date-time }
+        doneNote: { type: [string, 'null'] }
+        recordVersion: { type: integer }
+        isMine: { type: boolean }
+        canComplete: { type: boolean }
+        canReopen: { type: boolean }
+        canCancel: { type: boolean }
+        canChangeDue: { type: boolean }
+        canAddFile: { type: boolean }
+        files:
+          type: array
+          items:
+            type: object
+            required: [fileVersionId, kind, filename, by, addedAt]
+            properties:
+              fileVersionId: { type: string, format: uuid }
+              kind: { type: string, enum: [brief, result] }
+              filename: { type: string }
+              by: { type: string }
+              addedAt: { type: string, format: date-time }
+        history:
+          type: array
+          items:
+            type: object
+            required: [action, by, at]
+            properties:
+              action: { type: string, enum: [given, done, reopen, cancel, due, file] }
+              by: { type: string }
+              at: { type: string, format: date-time }
+    StaffTaskListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [side, canGive, today, timeZone, staff, tasks]
+          properties:
+            taskId: { type: string, format: uuid, description: Only after giving a task. }
+            side: { type: string, enum: [contractor, consultant] }
+            canGive: { type: boolean }
+            today: { type: string, format: date }
+            timeZone: { type: string }
+            staff: { type: array, items: { $ref: '#/components/schemas/Person' }, description: Empty unless the caller can give tasks. }
+            tasks: { type: array, items: { $ref: '#/components/schemas/StaffTask' } }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }

@@ -4,6 +4,7 @@ namespace App\Modules\Site\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Foundation\Http\Middleware\UtcApiTimestamps;
 use App\Support\RequestLookupMemo;
 use App\Modules\Site\Services\ListSiteNotifications;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +34,8 @@ final class StreamSiteNotificationsController extends Controller
 
                     return;
                 }
-                $payload = ['items' => $result['items'], 'unreadCount' => $result['unreadCount'], 'mutedCategories' => $result['mutedCategories']];
+                // A stream is not a JSON response, so the UTC marking middleware does not reach it; mark times here.
+                $payload = UtcApiTimestamps::mark(['items' => $result['items'], 'unreadCount' => $result['unreadCount'], 'mutedCategories' => $result['mutedCategories']]);
                 $fingerprint = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
                 if ($fingerprint !== $last) {
                     echo 'event: inbox'."\n".'data: '.json_encode($payload, JSON_THROW_ON_ERROR)."\n\n";

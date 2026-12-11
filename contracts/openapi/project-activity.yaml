@@ -38,6 +38,7 @@ paths:
                         contract_id: { type: string, format: uuid }
                         project_id: { type: string, format: uuid }
                         project_label: { type: string }
+                        project_timezone: { type: [string, 'null'], description: "The project's time zone (IANA name), for showing times." }
                         state: { type: string, enum: [Draft, Active] }
                         site_activation: { type: string, enum: [Locked, Available] }
                   meta: { type: object }

@@ -33,6 +33,7 @@ import { ContractMenu } from "../header/place-bar";
 import { useProjectContracts } from "../use-project-contracts";
 import { useChooseWorkContext, useWorkContext } from "../work-context";
 import { publishProjectRoute } from "./project-route-store";
+import { useContractAccess } from "./use-contract-access";
 import { useNavCounts } from "./use-nav-counts";
 import { useTeamChatAccess } from "./use-team-chat-access";
 import { useTenderMenu } from "./use-tender-menu";
@@ -57,6 +58,7 @@ export function ProjectRouteNav({
   const choose = useChooseWorkContext();
   const contracts = useProjectContracts(project.id);
   const canReadTeamChat = useTeamChatAccess(context.contractId);
+  const canOpenStaffTasks = useContractAccess(context.contractId, "staff-tasks");
   const counts = useNavCounts(context.contractId);
   const { state, isMobile, setOpenMobile } = useSidebar();
   const rail = state === "collapsed" && !isMobile;
@@ -80,6 +82,7 @@ export function ProjectRouteNav({
         companyTypes,
         reach: project.reach,
         hideTeamChat: canReadTeamChat === false,
+        showStaffTasks: canOpenStaffTasks === true,
       })
         .filter((stage) => !(stage.needsContract && contracts !== null && contracts.length === 0))
         .map((stage) =>
@@ -94,6 +97,7 @@ export function ProjectRouteNav({
       context.contractId,
       companyTypes,
       canReadTeamChat,
+      canOpenStaffTasks,
       contracts,
       tenderId,
       tenderPages,

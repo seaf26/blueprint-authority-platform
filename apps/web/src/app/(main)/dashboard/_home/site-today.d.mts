@@ -1,10 +1,12 @@
 export type SiteTaskKind =
   | "inspectionNew"
   | "inspectionMine"
+  | "inspectionToSend"
   | "rfiRoute"
   | "rfiAnswer"
   | "inspectionReturned"
-  | "ncrAnswer";
+  | "ncrAnswer"
+  | "staffTask";
 
 export type SiteTask = {
   readonly kind: SiteTaskKind;
@@ -28,11 +30,19 @@ export function consultantSiteTasks(
     queue: unknown;
     routing: unknown;
     answers: unknown;
+    toSend?: unknown;
   },
   now: number,
 ): SiteTask[];
 
 export function contractorSiteTasks(
   input: { projectId: string; contractId: string; mine: unknown; ncrs: unknown },
+  now: number,
+): SiteTask[];
+
+export function staffTaskHref(projectId: string, contractId: string, taskId: string): string;
+
+export function staffSiteTasks(
+  input: { projectId: string; contractId: string; staff: unknown },
   now: number,
 ): SiteTask[];

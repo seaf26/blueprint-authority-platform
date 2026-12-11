@@ -21,7 +21,7 @@ final readonly class ListMyContracts
         private ReadScopedContract $read,
     ) {}
 
-    /** @return list<array{contract_id:string,project_id:string,project_label:string,state:string,site_activation:string}> */
+    /** @return list<array{contract_id:string,project_id:string,project_label:string,project_timezone:?string,state:string,site_activation:string}> */
     public function execute(User $user): array
     {
         $actor = $this->authority->customerAccountFor($user);
@@ -53,7 +53,7 @@ final readonly class ListMyContracts
             return [];
         }
 
-        $labels = DB::table('projects')->whereIn('id', $rows->pluck('project_id')->all())->pluck('label', 'id');
+        $projects = DB::table('projects')->whereIn('id', $rows->pluck('project_id')->all())->get(['id', 'label', 'timezone'])->keyBy('id');
         $items = [];
         foreach ($rows as $row) {
             $contract = $this->read->execute($user, $row->id);
@@ -63,7 +63,10 @@ final readonly class ListMyContracts
             $items[] = [
                 'contract_id' => $contract['contract_id'],
                 'project_id' => $row->project_id,
-                'project_label' => (string) ($labels[$row->project_id] ?? ''),
+                'project_label' => (string) ($projects[$row->project_id]->label ?? ''),
+                // Site staff who reach a project only through a contract cannot read its settings; their pages show
+                // times in the project's own time zone from here (owner report 11 Dec 2026).
+                'project_timezone' => $projects[$row->project_id]->timezone ?? null,
                 'state' => $contract['state'],
                 'site_activation' => $contract['site_activation'],
             ];

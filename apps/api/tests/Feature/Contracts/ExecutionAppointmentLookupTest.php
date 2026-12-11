@@ -428,6 +428,70 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.reassign')->count());
     }
 
+    /** Owner decision 11 Dec 2026: the Resident Engineer sends a new request straight to one site engineer. */
+    public function test_the_resident_engineer_sends_a_new_inspection_straight_to_one_site_engineer(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $toSend = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/to-send';
+        $send = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:send';
+        $payload = ['targetAccountId' => self::CONSULTANT_ACCOUNT_ID];
+
+        // A site engineer has nothing to send and may not send.
+        Passport::actingAs($this->consultantUser);
+        $this->getJson($toSend)->assertOk()->assertJsonCount(0, 'data.items');
+        $this->postJson($send, $payload, ['Idempotency-Key' => '82000000-0000-0000-0000-000000000090'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        // The Resident Engineer sees the new request and the engineers who may take it.
+        $reUser = $this->residentEngineerUser();
+        $reAccountId = '65000000-0000-0000-0000-000000000008';
+        Passport::actingAs($reUser);
+        $this->getJson($toSend)->assertOk()
+            ->assertJsonPath('data.items.0.id', $inspectionId)
+            ->assertJsonPath('data.items.0.state', 'open')
+            ->assertJsonPath('data.items.0.assignable_accounts.0.id', self::CONSULTANT_ACCOUNT_ID);
+        $this->getJson($toSend.'?x=1')->assertNotFound();
+        $this->postJson($send, ['targetAccountId' => self::CONSULTANT_ACCOUNT_ID, 'extra' => 1], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000091'])
+            ->assertStatus(422);
+        $this->postJson($send, ['targetAccountId' => $reAccountId], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000092'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'ASSIGNEE_NOT_AVAILABLE');
+        self::assertSame('submitted', DB::table('site_inspection_requests')->where('id', $inspectionId)->value('state'));
+
+        $commandId = '82000000-0000-0000-0000-000000000093';
+        $this->postJson($send, $payload, ['Idempotency-Key' => $commandId])
+            ->assertCreated()->assertJsonPath('data.customer_account_id', self::CONSULTANT_ACCOUNT_ID);
+        self::assertSame('claimed', DB::table('site_inspection_requests')->where('id', $inspectionId)->value('state'));
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
+        $assignment = DB::table('site_inspection_reassignments')->where('command_id', $commandId)->first();
+        self::assertNotNull($assignment);
+        self::assertNull($assignment->from_customer_account_id);
+        self::assertSame($reAccountId, $assignment->actor_customer_account_id);
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, $assignment->to_customer_account_id);
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.send')->where('actor_customer_account_id', $reAccountId)->count());
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.claim')->count());
+
+        // The same command again returns the recorded result; a second send is refused, the request is taken.
+        $this->postJson($send, $payload, ['Idempotency-Key' => $commandId])->assertOk()
+            ->assertJsonPath('data.customer_account_id', self::CONSULTANT_ACCOUNT_ID);
+        $this->postJson($send, $payload, ['Idempotency-Key' => '82000000-0000-0000-0000-000000000094'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'INSPECTION_ALREADY_CLAIMED');
+        $this->getJson($toSend)->assertOk()->assertJsonCount(0, 'data.items');
+        self::assertSame(1, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->count());
+
+        // The engineer is told and holds it in the queue; the Resident Engineer can still move it later.
+        $notice = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)->where('category', 'assigned')->first();
+        self::assertNotNull($notice);
+        self::assertContains($notice->id, array_column(app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID)['items'], 'id'));
+        Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')->assertOk()
+            ->assertJsonPath('data.items.0.state', 'claimed')
+            ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID);
+        Passport::actingAs($reUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')->assertOk()
+            ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID);
+    }
+
     public function test_only_an_appointed_resident_engineer_can_reassign_a_claimed_inspection_to_an_eligible_site_engineer(): void
     {
         $this->seedClaimableSiteInspection();

@@ -10,6 +10,7 @@ use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Contracts\SiteDisciplineMap;
@@ -23,6 +24,9 @@ final readonly class ClaimSiteInspection
     /** @var list<string> */
     private const CLAIM_ROLES = ['execution-site-engineer'];
 
+    /** @var list<string> Owner decision 11 Dec 2026: the Resident Engineer may send a new request to one engineer. */
+    private const SEND_ROLES = ['execution-resident-engineer'];
+
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
@@ -30,18 +34,40 @@ final readonly class ClaimSiteInspection
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
+        private CustomerAccountRepository $accounts,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /** @param array{command_id:string} $input
      * @return array{status:string,result?:array<string,mixed>} */
     public function execute(User $user, string $contractId, string $inspectionId, array $input): array
     {
+        return $this->commit($user, $contractId, $inspectionId, $input['command_id'], null);
+    }
+
+    /**
+     * Owner decision 11 Dec 2026: the Resident Engineer sends a new (not yet taken) request straight to one site
+     * engineer of their own company. It is recorded as that engineer's claim, plus an assignment with no previous holder,
+     * so the engineer's queue, the response window and a later move work exactly as after a normal claim.
+     *
+     * @param  array{command_id:string,target_account_id:string}  $input
+     * @return array{status:string,result?:array<string,mixed>}
+     */
+    public function send(User $user, string $contractId, string $inspectionId, array $input): array
+    {
+        return $this->commit($user, $contractId, $inspectionId, $input['command_id'], $input['target_account_id']);
+    }
+
+    /** @return array{status:string,result?:array<string,mixed>} */
+    private function commit(User $user, string $contractId, string $inspectionId, string $commandId, ?string $targetId): array
+    {
+        $input = ['command_id' => $commandId];
         $account = $this->authority->customerAccountFor($user);
         if ($account === null) {
             return ['status' => 'inaccessible'];
         }
 
-        return DB::transaction(function () use ($user, $account, $contractId, $inspectionId, $input): array {
+        return DB::transaction(function () use ($user, $account, $contractId, $inspectionId, $input, $targetId): array {
             $currentAccount = $this->authority->customerAccountFor($user);
             if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
                 return ['status' => 'inaccessible'];
@@ -52,11 +78,33 @@ final readonly class ClaimSiteInspection
                 return ['status' => 'inaccessible'];
             }
 
-            $fingerprint = hash('sha256', json_encode([
+            $fingerprint = hash('sha256', json_encode($targetId === null ? [
                 'contractId' => $contract->id,
                 'inspectionId' => $inspectionId,
                 'actorId' => $account->id,
+            ] : [
+                'contractId' => $contract->id,
+                'inspectionId' => $inspectionId,
+                'actorId' => $account->id,
+                'targetAccountId' => $targetId,
+                'transition' => 'site.ir.send',
             ], JSON_THROW_ON_ERROR));
+            // Who will hold the request: the person claiming, or the engineer the Resident Engineer chose.
+            $assignee = $currentAccount;
+            if ($targetId !== null) {
+                // Only the Resident Engineer may send; checked before anything about the chosen engineer.
+                if (! $this->access->allows(new ScopedAccessRequest(
+                    $currentAccount->id, 'site.ir.claim', ScopedGrantScope::contract($contract->projectId, $contract->id),
+                    AppointmentRequirement::Execution, now(), self::SEND_ROLES, phase: 'Execution', recordState: 'claimed',
+                ))) {
+                    return ['status' => 'denied'];
+                }
+                $assignee = $this->accounts->findWithCompany($targetId);
+                if ($assignee === null || $assignee->status !== 'active' || $assignee->company_id !== $currentAccount->company_id
+                    || $assignee->id === $currentAccount->id) {
+                    return ['status' => 'target-unavailable'];
+                }
+            }
 
             $request = $this->inspections->inspectionForUpdate($inspectionId);
             if ($request === null || $request->contract_id !== $contract->id || $request->project_id !== $contract->projectId) {
@@ -71,10 +119,10 @@ final readonly class ClaimSiteInspection
                 }
                 $claimForRequest = $this->inspections->claimForRequest($request->id);
                 if ($priorCommand->inspection_request_id !== $request->id
-                    || $priorCommand->customer_account_id !== $currentAccount->id
+                    || $priorCommand->customer_account_id !== $assignee->id
                     || $claimForRequest === null
                     || $claimForRequest->command_id !== $priorCommand->command_id
-                    || $claimForRequest->customer_account_id !== $currentAccount->id
+                    || $claimForRequest->customer_account_id !== $assignee->id
                     || (int) $claimForRequest->record_version !== (int) $priorCommand->record_version
                     || $request->state !== 'claimed') {
                     return ['status' => 'denied'];
@@ -105,8 +153,15 @@ final readonly class ClaimSiteInspection
                 || ! $this->contractorDrawingEvidenceIsExact($contract, $drawing)) {
                 return ['status' => 'stale-source'];
             }
-            if (! $this->authorized($currentAccount->id, $contract, $request->discipline, $isReplay ? 'submitted' : $request->state)) {
+            if ($targetId !== null && ! $this->access->allows(new ScopedAccessRequest(
+                $currentAccount->id, 'site.ir.claim', ScopedGrantScope::contract($contract->projectId, $contract->id),
+                AppointmentRequirement::Execution, now(), self::SEND_ROLES, phase: 'Execution',
+                discipline: $request->discipline, recordState: 'claimed',
+            ))) {
                 return ['status' => 'denied'];
+            }
+            if (! $this->authorized($assignee->id, $contract, $request->discipline, $isReplay ? 'submitted' : $request->state)) {
+                return ['status' => $targetId === null ? 'denied' : 'target-unavailable'];
             }
 
             $appointmentId = $this->contracts->activeExecutionAppointmentId(
@@ -129,7 +184,7 @@ final readonly class ClaimSiteInspection
             $claim = [
                 'id' => $claimId,
                 'inspection_request_id' => $request->id,
-                'customer_account_id' => $account->id,
+                'customer_account_id' => $assignee->id,
                 'consultant_company_id' => $account->company_id,
                 'execution_appointment_id' => $appointmentId,
                 'command_id' => $input['command_id'],
@@ -144,14 +199,18 @@ final readonly class ClaimSiteInspection
                 throw new RuntimeException('The Site inspection state changed while it was being claimed.');
             }
 
+            $assignmentId = $targetId === null ? null : (string) Str::uuid();
             $this->inspections->appendAudit([
                 'id' => (string) Str::uuid(),
-                'action' => 'site.ir.claim',
+                'action' => $targetId === null ? 'site.ir.claim' : 'site.ir.send',
                 'actor_customer_account_id' => $account->id,
                 'company_id' => $account->company_id,
                 'project_id' => $contract->projectId,
                 'record_id' => $request->id,
-                'metadata' => json_encode(['claimId' => $claimId, 'appointmentId' => $appointmentId], JSON_THROW_ON_ERROR),
+                'metadata' => json_encode($targetId === null
+                    ? ['claimId' => $claimId, 'appointmentId' => $appointmentId]
+                    : ['claimId' => $claimId, 'appointmentId' => $appointmentId, 'assignmentId' => $assignmentId, 'toAccountId' => $assignee->id],
+                    JSON_THROW_ON_ERROR),
                 'occurred_at' => $at,
                 'created_at' => $at,
             ]);
@@ -170,10 +229,15 @@ final readonly class ClaimSiteInspection
                 'scope' => ['projectId' => $contract->projectId, 'contractId' => $contract->id],
                 'occurredAt' => $at->toISOString(),
                 'recordedAt' => $at->toISOString(),
-                'attribution' => ['actorId' => $account->id, 'organisationId' => $account->company_id, 'roleReference' => 'execution-site-engineer'],
+                'attribution' => ['actorId' => $account->id, 'organisationId' => $account->company_id,
+                    'roleReference' => $targetId === null ? 'execution-site-engineer' : 'execution-resident-engineer'],
                 'correlationId' => (string) Str::uuid(),
                 'causationId' => $input['command_id'],
-                'payload' => ['kind' => 'workflow-transition', 'transition' => 'site.ir.claim', 'result' => $sourceRef, 'evidenceRefs' => []],
+                'payload' => $targetId === null
+                    ? ['kind' => 'workflow-transition', 'transition' => 'site.ir.claim', 'result' => $sourceRef, 'evidenceRefs' => []]
+                    : ['kind' => 'workflow-transition', 'transition' => 'site.ir.send', 'result' => $sourceRef,
+                        'assignmentRef' => ['recordType' => 'inspection-assignment', 'recordId' => $assignmentId, 'businessVersion' => 1],
+                        'assignedToAccountId' => $assignee->id, 'evidenceRefs' => []],
             ];
             $this->inspections->appendOutboxMessage([
                 'id' => (string) Str::uuid(),
@@ -189,6 +253,27 @@ final readonly class ClaimSiteInspection
                 'created_at' => $at,
                 'updated_at' => $at,
             ]);
+
+            if ($targetId !== null) {
+                $result = $this->result((object) $claim);
+                $this->inspections->createReassignment([
+                    'id' => $assignmentId, 'inspection_request_id' => $request->id, 'command_id' => $input['command_id'],
+                    'command_fingerprint' => $fingerprint, 'actor_customer_account_id' => $account->id,
+                    'from_customer_account_id' => null, 'to_customer_account_id' => $assignee->id,
+                    'execution_appointment_id' => $appointmentId, 'source_record_version' => (int) $request->record_version,
+                    'result_business_version' => ((int) $request->business_version) + 1,
+                    'result_record_version' => ((int) $request->record_version) + 1,
+                    'result' => json_encode($result, JSON_THROW_ON_ERROR), 'occurred_at' => $at,
+                ]);
+                // The engineer is told, the same way as when a taken request is moved to them.
+                $this->notifications->record($eventId, $assignee->id, $contract->projectId, $contract->id, 'assigned',
+                    $request->activity, '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-inspection-'.$request->id,
+                    'site.ir.claim', true, $request->discipline, $at, [
+                        'record_type' => 'site.inspection-reassignment',
+                        'record_id' => $assignmentId,
+                        'business_version' => 1,
+                    ]);
+            }
 
             return ['status' => 'claimed', 'result' => $this->result((object) $claim)];
         }, 3);

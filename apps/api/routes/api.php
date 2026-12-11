@@ -222,6 +222,7 @@ use App\Modules\Site\Http\Controllers\ReadProjectSiteQualityDashboardController;
 use App\Modules\Site\Http\Controllers\DailyReportSheetController;
 use App\Modules\Site\Http\Controllers\ConcreteQuantityController;
 use App\Modules\Site\Http\Controllers\ContractRiskController;
+use App\Modules\Site\Http\Controllers\ContractStaffTaskController;
 use App\Modules\Site\Http\Controllers\SiteFormController;
 use App\Modules\Site\Http\Controllers\SiteItpController;
 use App\Modules\Site\Http\Controllers\SiteQualityMonthlyReportController;
@@ -234,6 +235,7 @@ use App\Modules\Site\Http\Controllers\ReadSiteGradeDisputeContextController;
 use App\Modules\Site\Http\Controllers\ReadSiteGradeDisputeHistoryController;
 use App\Modules\Site\Http\Controllers\ReadSiteInspectionCoordinationController;
 use App\Modules\Site\Http\Controllers\ReassignSiteInspectionController;
+use App\Modules\Site\Http\Controllers\SendSiteInspectionController;
 use App\Modules\Site\Http\Controllers\RecordGradeCCorrectionController;
 use App\Modules\Site\Http\Controllers\RecordSiteGradeDisputeActionController;
 use App\Modules\Site\Http\Controllers\RecordSiteInspectionCoordinationController;
@@ -1077,6 +1079,17 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('site.risks.store');
         Route::put('contracts/{contractId}/site/risks/{riskId}', [ContractRiskController::class, 'update'])
             ->whereUuid('contractId')->whereUuid('riskId')->name('site.risks.update');
+        // Staff tasks (owner decision 11 Dec 2026): a site manager gives tasks to their own company's site staff.
+        Route::get('contracts/{contractId}/site/staff-tasks', [ContractStaffTaskController::class, 'index'])
+            ->whereUuid('contractId')->name('site.staff-tasks.index');
+        Route::post('contracts/{contractId}/site/staff-tasks', [ContractStaffTaskController::class, 'store'])
+            ->whereUuid('contractId')->name('site.staff-tasks.store');
+        Route::put('contracts/{contractId}/site/staff-tasks/{taskId}', [ContractStaffTaskController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('taskId')->name('site.staff-tasks.update');
+        Route::post('contracts/{contractId}/site/staff-tasks/{taskId}/files', [ContractStaffTaskController::class, 'attach'])
+            ->whereUuid('contractId')->whereUuid('taskId')->name('site.staff-tasks.files.store');
+        Route::get('contracts/{contractId}/site/staff-tasks/{taskId}/files/{fileVersionId}', [ContractStaffTaskController::class, 'file'])
+            ->whereUuid('contractId')->whereUuid('taskId')->whereUuid('fileVersionId')->name('site.staff-tasks.files.show');
         Route::get('contracts/{contractId}/site/itp/{planId}', [SiteItpController::class, 'show'])
             ->whereUuid('contractId')->whereUuid('planId')->name('site.itp.show');
         Route::put('contracts/{contractId}/site/itp/{planId}', [SiteItpController::class, 'update'])
@@ -1166,6 +1179,13 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')
             ->whereUuid('inspectionId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.reassign');
+        // Owner decision 11 Dec 2026: the Resident Engineer sends a new request straight to one site engineer.
+        Route::get('contracts/{contractId}/site/inspections/to-send', [SendSiteInspectionController::class, 'index'])
+            ->whereUuid('contractId')->name('site.inspections.to-send');
+        Route::post('contracts/{contractId}/site/inspections/{inspectionId}/commands:send', [SendSiteInspectionController::class, 'send'])
+            ->whereUuid('contractId')
+            ->whereUuid('inspectionId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.send');
         Route::get('contracts/{contractId}/site-handover/eligible-signers', ListEligibleContractSiteHandoverSignersController::class)
             ->whereUuid('contractId')
             ->name('contracts.site-handover.eligible-signers');

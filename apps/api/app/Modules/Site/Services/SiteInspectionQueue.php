@@ -39,8 +39,19 @@ final readonly class SiteInspectionQueue
         private CustomerAccountRepository $accounts,
     ) {}
 
+    /**
+     * Owner decision 11 Dec 2026: the Resident Engineer's list of new requests nobody has taken yet, each with the
+     * site engineers of the RE's company who may take it, so the RE can send it straight to one of them.
+     *
+     * @return array{status:string,items:list<array<string,mixed>>}
+     */
+    public function toSend(User $user, string $contractId): array
+    {
+        return $this->list($user, $contractId, true);
+    }
+
     /** @return array{status:string,items:list<array<string,mixed>>} */
-    public function list(User $user, string $contractId): array
+    public function list(User $user, string $contractId, bool $toSend = false): array
     {
         $contract = $this->contracts->contractForSite($contractId);
         $actor = $this->authority->customerAccountFor($user);
@@ -52,13 +63,22 @@ final readonly class SiteInspectionQueue
         }
 
         $rows = $this->inspections->openForContract($contract->projectId, $contract->id);
+        $actorAppointmentId = $toSend
+            ? $this->contracts->activeExecutionAppointmentId($actor->company_id, $contract->projectId, $contract->id, now())
+            : null;
+        if ($toSend && $actorAppointmentId === null) {
+            return ['status' => 'ready', 'items' => []];
+        }
 
         $items = [];
         foreach ($rows as $row) {
-            $canClaim = $this->canClaim($actor->id, $contract, $row->discipline, $row->state === 'submitted' ? 'submitted' : 'claimed');
+            if ($toSend && ($row->state !== 'submitted' || ! $this->canReassign($actor->id, $contract, $row->discipline))) {
+                continue;
+            }
+            $canClaim = ! $toSend && $this->canClaim($actor->id, $contract, $row->discipline, $row->state === 'submitted' ? 'submitted' : 'claimed');
             $canReassign = $row->state === 'claimed' && $row->current_assignee_company_id === $actor->company_id
                 && $this->canReassign($actor->id, $contract, $row->discipline);
-            if (($row->state === 'submitted' && ! $canClaim) || ($row->state === 'claimed' && ! $canClaim && ! $canReassign)) {
+            if (! $toSend && (($row->state === 'submitted' && ! $canClaim) || ($row->state === 'claimed' && ! $canClaim && ! $canReassign))) {
                 continue;
             }
             if ($row->state === 'claimed' && $row->current_assignee_company_id !== $actor->company_id) {
@@ -90,7 +110,7 @@ final readonly class SiteInspectionQueue
             $responseWindow = $clock['adjustedDueAt'] === null
                 ? null
                 : $this->responseWindows->forInspection($row, $clock['adjustedDueAt']);
-            $assignableAccounts = [];
+            $assignableAccounts = $toSend ? $this->engineersWhoMayTake($actor->company_id, $contract, $row->discipline, $actorAppointmentId) : [];
             $currentAssignee = null;
             if ($row->state === 'claimed') {
                 $current = $this->accounts->find($row->current_assignee_account_id);
@@ -145,6 +165,25 @@ final readonly class SiteInspectionQueue
         }
 
         return ['status' => 'ready', 'items' => $items];
+    }
+
+    /** @return list<array{id:string,label:string}> */
+    private function engineersWhoMayTake(string $companyId, SiteContractSnapshot $contract, string $discipline, string $appointmentId): array
+    {
+        $engineers = [];
+        $candidateIds = $this->grants->activeCandidateCustomerAccountIdsForContractAction(
+            $companyId, $contract->projectId, $contract->id, 'site.ir.claim', self::CLAIM_ROLES, now(),
+        );
+        foreach ($candidateIds as $candidateId) {
+            $candidate = $this->accounts->find($candidateId);
+            if ($candidate !== null && $candidate->status === 'active' && $candidate->company_id === $companyId
+                && $this->contracts->activeExecutionAppointmentId($companyId, $contract->projectId, $contract->id, now()) === $appointmentId
+                && $this->canClaim($candidate->id, $contract, $discipline, 'submitted')) {
+                $engineers[] = ['id' => $candidate->id, 'label' => $candidate->label];
+            }
+        }
+
+        return $engineers;
     }
 
     private function currentDrawingSourceIsExact(SiteContractSnapshot $contract, object $request): bool

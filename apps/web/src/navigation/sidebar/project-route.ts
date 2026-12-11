@@ -35,6 +35,8 @@ export interface ProjectRouteInput {
   reach?: ProjectReach;
   /** True once the chosen contract's chat is known to be closed to this person. */
   hideTeamChat?: boolean;
+  /** True once the server says this person is site staff on the chosen contract (owner decision 11 Dec 2026). */
+  showStaffTasks?: boolean;
 }
 
 const BUSINESS = ["Owner", "Client", "Consultant", "Contractor"];
@@ -48,7 +50,7 @@ function siteUrl(path: string, projectId: string, contractId?: string) {
 
 export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
   const copy = dashboardMessages[locale].nav;
-  const { projectId, contractId, companyTypes, hideTeamChat } = input;
+  const { projectId, contractId, companyTypes, hideTeamChat, showStaffTasks } = input;
   const reach = input.reach ?? { kind: "project" };
   const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
   const project = `/dashboard/projects/${encodeURIComponent(projectId)}`;
@@ -120,6 +122,9 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
           },
           { id: "site-concrete", title: copy.siteConcrete, url: siteUrl("/concrete", projectId, contractId) },
           { id: "site-risks", title: copy.siteRisks, url: siteUrl("/risks", projectId, contractId) },
+          ...(showStaffTasks && contractId
+            ? [{ id: "site-staff-tasks", title: copy.siteStaffTasks, url: siteUrl("/tasks", projectId, contractId) }]
+            : []),
           { id: "site-changes", title: copy.siteChanges, url: siteUrl("/changes", projectId, contractId) },
         ]
       : [],

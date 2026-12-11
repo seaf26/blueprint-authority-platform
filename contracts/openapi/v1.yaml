@@ -190,6 +190,18 @@ paths:
     $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1risks'
   /api/v1/contracts/{contractId}/site/risks/{riskId}:
     $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1risks~1{riskId}'
+  /api/v1/contracts/{contractId}/site/staff-tasks:
+    $ref: './site-staff-tasks.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1staff-tasks'
+  /api/v1/contracts/{contractId}/site/staff-tasks/{taskId}:
+    $ref: './site-staff-tasks.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1staff-tasks~1{taskId}'
+  /api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files:
+    $ref: './site-staff-tasks.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1staff-tasks~1{taskId}~1files'
+  /api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files/{fileVersionId}:
+    $ref: './site-staff-tasks.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1staff-tasks~1{taskId}~1files~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/site/inspections/to-send:
+    $ref: './site-inspection-send.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1inspections~1to-send'
+  /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:send:
+    $ref: './site-inspection-send.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1commands:send'
   /api/v1/contracts/{contractId}/site/itp/{planId}:
     $ref: './site-forms.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1itp~1{planId}'
   /api/v1/contracts/{contractId}/site/itp/{planId}/commands:issue:

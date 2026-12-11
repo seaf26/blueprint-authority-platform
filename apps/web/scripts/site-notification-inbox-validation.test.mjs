@@ -73,3 +73,13 @@ test("the ordinary inbox BFF and SSE client share the strict notification parser
   assert.match(openapi, /site-team-change-approved/);
   assert.match(openapi, /site-team-change-rejected/);
 });
+
+test("the monthly quality report notice is accepted, so it does not hide the rest of the inbox", async () => {
+  const { parseSiteNotificationInbox } = await import("../src/lib/site-notification-inbox.mjs");
+  const id = "a7d8a8f3-ba01-4339-8d7c-b959b7e941c6";
+  const p = "ea58c72a-1f48-4d41-8c11-24e156fe1f99";
+  const c = "bb89e6ae-66b1-4e53-9572-fd98b1b64896";
+  const item = (targetPath) => ({ id, category: "assigned", title: "x", systemNoticeCode: null, targetPath, readAt: null, occurredAt: "2026-12-11 14:36:38" });
+  assert.ok(parseSiteNotificationInbox({ items: [item(`/dashboard/site/quality-report?projectId=${p}&contractId=${c}&month=2026-12`)], unreadCount: 1, mutedCategories: [] }));
+  assert.equal(parseSiteNotificationInbox({ items: [item(`/dashboard/site/quality-report?projectId=${p}&contractId=${c}&month=x`)], unreadCount: 1, mutedCategories: [] }), null);
+});

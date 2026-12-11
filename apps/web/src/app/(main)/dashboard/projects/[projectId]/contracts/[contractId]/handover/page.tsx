@@ -26,6 +26,7 @@ import { OpenFieldDrawingButton } from "../../../../../site/drawing-markup/field
 import { KeepFieldDrawingsButton } from "../../../../../site/site-drawings-on-phone";
 import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
 import { SiteHandoverPanel } from "./site-handover-panel";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +59,7 @@ export default async function Page({ params }: Props) {
 
   const project = await permittedProjectDetails(handle, projectId);
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
-  const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
   copy = dashboardMessages[locale].workspace.handover;
 
   // Read the contract itself (not the project's contract list): Contractor site staff hold a role on the contract

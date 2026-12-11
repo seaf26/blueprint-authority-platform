@@ -32,6 +32,7 @@ import {
   SIGNING_ROLES,
 } from "./contract-overview.mjs";
 import type { DraftData } from "./draft/contract-draft-workspace";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -69,7 +70,7 @@ export default async function ContractOverviewPage({ params }: Props) {
 
   let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   if (project.status === "ready") locale = resolveDashboardLocale(project.project.settings.uiLocale ?? locale);
-  const timeZone = project.status === "ready" ? (project.project.settings.timezone ?? "UTC") : "UTC";
+  const timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
   const copy = dashboardMessages[locale].workspace.contractOverview;
 
   const contract = handoverResult.status === "ready" ? handoverResult.contract : null;
