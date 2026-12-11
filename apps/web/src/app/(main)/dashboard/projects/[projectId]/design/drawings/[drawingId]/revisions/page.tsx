@@ -8,6 +8,7 @@ import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { permittedProjectDetails, projectDesignComments, projectDesignDrawingRevisions, projectDesignDrawings, SESSION_COOKIE } from "@/server/auth/bff";
 import type { DesignComment } from "@/server/auth/dashboard-data.mjs";
@@ -78,7 +79,7 @@ export default async function Page({ params, searchParams }: PageProps) {
     <PageFrame locale={locale}>
       <PageHeader
         locale={locale}
-        title={drawing ? drawing.title : copy.title}
+        title={drawing ? oneLanguage(drawing.title, locale) : copy.title}
         description={
           drawing ? (
             <>
@@ -108,6 +109,17 @@ export default async function Page({ params, searchParams }: PageProps) {
           selectedRevisionId={selectedRevisionId}
           basePath={basePath}
           comments={comments}
+          sheet={
+            drawing
+              ? {
+                  scale: drawing.scale,
+                  sheetSize: drawing.sheetSize,
+                  projection: drawing.projection,
+                  cadReference: drawing.cadReference,
+                  recordVersion: drawing.recordVersion,
+                }
+              : null
+          }
         />
       ) : (
         <RevisionListContent locale={locale} result={result} />

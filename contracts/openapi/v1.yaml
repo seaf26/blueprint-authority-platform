@@ -660,6 +660,8 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1dependencies~1{dependencyId}~1commands~1close'
   /api/v1/projects/{projectId}/design/drawings:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/sheet-details:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1sheet-details'
   /api/v1/projects/{projectId}/design/revision-decision-queue:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1revision-decision-queue'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions:
@@ -890,6 +892,10 @@ paths:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1inspection-assistant'
   /api/v1/contracts/{contractId}/site/inspection-assistant/drafts:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1inspection-assistant~1drafts'
+  /api/v1/contracts/{contractId}/site/daily-report-assistant:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1daily-report-assistant'
+  /api/v1/contracts/{contractId}/site/daily-report-assistant/drafts:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1daily-report-assistant~1drafts'
   /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}:
     $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}'
   /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}:

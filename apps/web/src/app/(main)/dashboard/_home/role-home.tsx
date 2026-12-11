@@ -5,6 +5,7 @@ import { STATUS_LABELS, StatusBadge } from "@/components/app/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
 import type { ProjectPart } from "@/navigation/sidebar/project-parts";
@@ -588,7 +589,7 @@ function FactsRow({
     <div className="flex flex-col gap-3 border-y py-3">
       {facts.location ? (
         <p className="text-muted-foreground text-[0.8125rem]" dir="auto">
-          {facts.location}
+          {oneLanguage(facts.location, locale)}
         </p>
       ) : null}
       {items.length > 0 ? (

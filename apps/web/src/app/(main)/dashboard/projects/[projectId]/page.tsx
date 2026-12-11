@@ -19,6 +19,7 @@ import {
 import {
   currentCustomer,
   draftContractSiteInspectionSlaConfiguration,
+  myTenderClarificationsToAnswer,
   permittedProjectDetails,
   projectContracts,
   projectDesignTenderReadiness,
@@ -173,6 +174,14 @@ async function ProjectOverviewContent({
   // An outside design company opens it through one discipline's Design view, which offers only that view.
   const account = result.status === "ready" && !scopeQuery ? await currentCustomer(handle) : null;
   const companyTypes = account?.status === "ready" ? account.customer.companyTypes : [];
+  // Owner request 11 Dec 2026: the consultant project director answers bidder questions; this is their way in.
+  const questionTenders = companyTypes.includes("Consultant")
+    ? await myTenderClarificationsToAnswer(handle).then((answer) =>
+        answer.status === "ready" && result.status === "ready"
+          ? answer.tenders.filter((tender) => tender.projectId === result.project.id)
+          : [],
+      )
+    : [];
   const projectStatus =
     result.status === "ready" && account?.status === "ready"
       ? await loadProjectStatus(
@@ -321,6 +330,15 @@ async function ProjectOverviewContent({
               {copy.manageDocuments}
             </Link>
           </Button>
+          {questionTenders.map((tender) => (
+            <Button asChild key={tender.tenderId} variant={tender.waiting > 0 ? "default" : "outline"}>
+              <Link
+                href={`/dashboard/tenders/${encodeURIComponent(tender.tenderId)}/documents?projectId=${encodeURIComponent(tender.projectId)}#clarifications`}
+              >
+                {interpolate(copy.bidderQuestions, { tender: tender.packageNumber, count: String(tender.waiting) })}
+              </Link>
+            </Button>
+          ))}
         </CardContent>
       </Card>
 
@@ -502,9 +520,9 @@ async function ProjectOverviewContent({
                   key={result.project.settings.settingsVersion}
                   projectId={result.project.id}
                   settingsVersion={result.project.settings.settingsVersion}
-                  locale={result.project.settings.uiLocale}
+                  locale={result.project.settings.savedUiLocale}
                   copy={copy}
-                /> : <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>}
+                /> : <p className="text-sm font-medium">{(result.project.settings.savedUiLocale ?? locale) === "ar" ? copy.languageArabic : copy.languageEnglish}</p>}
               </div>
               {result.project.settings.canManage ? <ProjectRegionalSettingsControl
                 key={result.project.settings.settingsVersion}

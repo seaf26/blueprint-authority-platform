@@ -20,6 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
@@ -350,7 +351,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
                 <Label htmlFor="variation-work-item">{copy.workItemId}</Label>
                 <select id="variation-work-item" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.workItemId} onChange={(event) => updateDraft({ workItemId: event.target.value })} required disabled={working || editing !== null || history.workItems.length === 0}>
                   <option value="">{history.workItems.length === 0 ? copy.noWorkItems : copy.selectWorkItem}</option>
-                  {history.workItems.map((workItem) => <option key={workItem.id} value={workItem.id}>{workItem.itemCode} · {workItem.description}</option>)}
+                  {history.workItems.map((workItem) => <option key={workItem.id} value={workItem.id}>{workItem.itemCode} · {oneLanguage(workItem.description, locale)}</option>)}
                 </select>
                 {editing ? <p className="text-xs text-muted-foreground">{copy.workItemPinned}</p> : null}
                 {history.workItems.length === 0 ? <p className="text-xs text-muted-foreground">{copy.noWorkItems}</p> : null}

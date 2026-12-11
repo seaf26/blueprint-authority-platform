@@ -29,7 +29,7 @@ type ErrorKey = keyof (typeof siteAssistantCopy)["en"]["errors"];
 type CameraState = "idle" | "starting" | "live" | "blocked";
 
 type SpeechResultLike = { isFinal: boolean; 0: { transcript: string } };
-type SpeechLike = {
+export type SpeechLike = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
@@ -43,7 +43,7 @@ type SpeechLike = {
 
 const MAX_EDGE = 1568;
 
-function speechRecognition(): (new () => SpeechLike) | null {
+export function speechRecognition(): (new () => SpeechLike) | null {
   if (typeof window === "undefined") return null;
   const candidate = window as unknown as {
     SpeechRecognition?: new () => SpeechLike;
@@ -63,7 +63,7 @@ function canvasToFile(canvas: HTMLCanvasElement): Promise<File | null> {
 }
 
 /** Shrinks a phone photo before it is sent, so it uploads fast on site and costs fewer tokens. */
-async function shrinkPhoto(file: File): Promise<File> {
+export async function shrinkPhoto(file: File): Promise<File> {
   if (typeof createImageBitmap !== "function") return file;
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));

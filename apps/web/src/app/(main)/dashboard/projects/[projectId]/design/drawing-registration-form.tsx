@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { drawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
 
 type Copy = DashboardLocaleCopy<typeof dashboardMessages.en.workspace.design.drawingRegistration>;
 type Discipline = keyof Copy["disciplines"];
@@ -69,10 +70,14 @@ export function DrawingRegistrationForm({
     const title = form.get("title");
     const drawingType = form.get("drawing_type");
     const scale = form.get("scale");
+    const sheetSize = form.get("sheet_size");
+    const projection = form.get("projection");
+    const cadReference = form.get("cad_reference");
     if (
       typeof discipline !== "string" || !DISCIPLINE_KEYS.includes(discipline as Discipline) ||
       typeof drawingNumber !== "string" || typeof title !== "string" || typeof drawingType !== "string" ||
-      typeof scale !== "string"
+      typeof scale !== "string" ||
+      typeof sheetSize !== "string" || typeof projection !== "string" || typeof cadReference !== "string"
     ) {
       setMessage(copy.invalid);
       return;
@@ -102,6 +107,10 @@ export function DrawingRegistrationForm({
           title,
           drawing_type: drawingType,
           scale: scale.trim() ? scale : null,
+          // Optional sheet details (owner decision 10 Dec 2026); sent only when filled in.
+          ...(sheetSize.trim() ? { sheet_size: sheetSize.trim() } : {}),
+          ...(projection ? { projection } : {}),
+          ...(cadReference.trim() ? { cad_reference: cadReference.trim() } : {}),
         }),
       });
       const result = await response.json();
@@ -126,6 +135,7 @@ export function DrawingRegistrationForm({
   }
 
   const inputClass = "min-w-0";
+  const sheet = drawingWorkspaceCopy[locale].sheetDetails;
 
   return (
     <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-3 rounded-lg border p-4">
@@ -162,6 +172,22 @@ export function DrawingRegistrationForm({
         <label className="grid gap-1 text-sm" htmlFor="design-drawing-scale">
           {copy.scale}
           <Input id="design-drawing-scale" name="scale" maxLength={64} dir="auto" disabled={pending} onChange={edited} className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-sm" htmlFor="design-drawing-sheet-size">
+          {interpolate(sheet.optionalLabel, { label: sheet.sheetSize })}
+          <Input id="design-drawing-sheet-size" name="sheet_size" maxLength={32} dir="ltr" placeholder="A1" disabled={pending} onChange={edited} className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-sm" htmlFor="design-drawing-projection">
+          {interpolate(sheet.optionalLabel, { label: sheet.projection })}
+          <select id="design-drawing-projection" name="projection" disabled={pending} onChange={edited} className="h-9 rounded-md border border-input bg-background px-3 text-sm">
+            <option value="">{sheet.none}</option>
+            <option value="first-angle">{sheet.projections["first-angle"]}</option>
+            <option value="third-angle">{sheet.projections["third-angle"]}</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm sm:col-span-2" htmlFor="design-drawing-cad-reference">
+          {interpolate(sheet.optionalLabel, { label: sheet.cadReference })}
+          <Input id="design-drawing-cad-reference" name="cad_reference" maxLength={128} dir="ltr" disabled={pending} onChange={edited} className={inputClass} />
         </label>
         <div className="flex flex-wrap items-end gap-3 sm:col-span-2">
           <Button type="submit" disabled={pending}>{pending ? copy.submitting : copy.submit}</Button>

@@ -23,6 +23,8 @@ import { csvDateTime, parseApprovalLog, reviewTimeSummary } from "../design-expo
 import { reviewDuration } from "../design-metrics.mjs";
 import { PrintableReviewTimes, type ReviewRow, type ReviewSummaryRow } from "./printable-review-times";
 
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
+
 type Props = { params: Promise<{ projectId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,7 +90,7 @@ export default async function Page({ params }: Props) {
   const reviews: ReviewRow[] = report.reviews.map((item) => ({
     id: item.decisionId,
     drawingNumber: item.drawingNumber,
-    drawingTitle: item.drawingTitle,
+    drawingTitle: oneLanguage(item.drawingTitle, locale),
     discipline: disciplines[item.discipline],
     revisionCode: item.revisionCode,
     received: csvDateTime(item.receivedAt, timeZone),

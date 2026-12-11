@@ -22,6 +22,7 @@ import { loadConsultantGroups } from "./_home/load-consultant";
 import { loadContractorGroups } from "./_home/load-contractor";
 import { loadOwnerGroups } from "./_home/load-owner";
 import { loadProjectStatus, type ProjectStatus } from "./_home/load-project-status";
+import { type HomeSiteContract, loadSiteGroups } from "./_home/load-site";
 import { parseMyContracts } from "./_home/my-contracts.mjs";
 import { RoleHome } from "./_home/role-home";
 import { parseProjectProfile } from "./projects/[projectId]/project-profile.mjs";
@@ -93,6 +94,8 @@ export default async function Page() {
   // contracts it may read, and read the stage straight from the contract, because the project pages are closed to it.
   const contractorStage = new Map<string, ProjectStageKey>();
   const contractorContracts = new Map<string, string[]>();
+  // Contracts whose Site is open, read for the "Your tasks today" list (owner request 11 Dec 2026).
+  const siteContracts: HomeSiteContract[] = [];
   if (kind === "contractor") {
     const mine = await onboardingSessionRequest(handle, "GET", "/api/v1/contracts");
     if (mine.status === "unauthenticated") redirect("/auth/v2/login");
@@ -100,6 +103,8 @@ export default async function Page() {
     const rows = mine.status === "ok" ? parseMyContracts(mine.data) : [];
     for (const row of rows) {
       contractorContracts.set(row.projectId, [...(contractorContracts.get(row.projectId) ?? []), row.contractId]);
+      if (row.state === "Active" && row.siteActivation === "Available")
+        siteContracts.push({ projectId: row.projectId, projectLabel: row.projectLabel, contractId: row.contractId });
       const stage: ProjectStageKey =
         row.state === "Draft" ? "contractDraft" : row.siteActivation === "Available" ? "siteActive" : "contractActive";
       const known = contractorStage.get(row.projectId);
@@ -173,7 +178,17 @@ export default async function Page() {
     status: detail[index]?.status ?? null,
     parts: partsOf(project, detail[index]?.contracts),
   }));
-  const [groups, actions] = await Promise.all([
+  if (kind === "consultant")
+    list.forEach((project, index) => {
+      for (const contract of detail[index]?.contracts ?? [])
+        if (contract.state === "Active")
+          siteContracts.push({ projectId: project.id, projectLabel: project.label, contractId: contract.id });
+    });
+  const [siteGroups, roleGroups, actions] = await Promise.all([
+    // Site work goes first, so an inspection request waiting on a site engineer leads the list.
+    kind === "consultant" || kind === "contractor"
+      ? loadSiteGroups(handle, locale, now, kind, account.customer.id, siteContracts)
+      : Promise.resolve([]),
     kind === "contractor"
       ? loadContractorGroups(handle, locale, now)
       : kind === "consultant"
@@ -182,6 +197,7 @@ export default async function Page() {
     // Owner pick 9 Dec 2026: Home shows the person's own last actions, read with actor=me.
     loadMyActions(handle, list),
   ]);
+  const groups = [...siteGroups, ...roleGroups];
 
   return (
     <RoleHome

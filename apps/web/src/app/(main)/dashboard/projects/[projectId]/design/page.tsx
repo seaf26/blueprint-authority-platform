@@ -14,6 +14,7 @@ import { PageFrame } from "@/components/app/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import {
   projectDesignDependencies,
@@ -429,7 +430,7 @@ async function TransmittalRevisionSection({
     ? revisionResults.flatMap(({ drawing, revisions }) => revisions.status === "ready"
         ? revisions.revisions.filter((revision) => revision.fileVersionId !== null).map((revision) => ({
             drawingNumber: drawing.drawingNumber,
-            drawingTitle: drawing.title,
+            drawingTitle: oneLanguage(drawing.title, locale),
             discipline: drawing.discipline,
             drawingId: drawing.id,
             revisionId: revision.revisionId,
@@ -513,7 +514,7 @@ function DrawingListContent({
                   {drawing.drawingNumber}
                 </Link>
               </td>
-              <td className="py-3 pe-4">{drawing.title}</td>
+              <td className="py-3 pe-4">{oneLanguage(drawing.title, locale)}</td>
               <td className="py-3 pe-4">
                 {copy.disciplines[drawing.discipline as keyof typeof copy.disciplines] ?? drawing.discipline}
               </td>
@@ -781,7 +782,7 @@ async function DrawingRegisterSection({
                       <bdi dir="ltr">{drawing.drawingNumber}</bdi>
                     </Link>
                     <p className="text-muted-foreground" dir="auto">
-                      {drawing.title}
+                      {oneLanguage(drawing.title, locale)}
                     </p>
                     {blocker ? (
                       <span className="border-foreground mt-1 inline-block whitespace-nowrap rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">

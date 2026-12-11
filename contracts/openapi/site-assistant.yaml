@@ -69,6 +69,70 @@ paths:
         '503':
           description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/contracts/{contractId}/site/daily-report-assistant:
+    get:
+      operationId: readSiteDailyReportAssistant
+      summary: Spec 350. Whether the daily report assistant is on for this engineer and contract, and drafts left this month.
+      description: >-
+        Same people as the daily report itself (Contractor site engineer on an available Site). Others get the same 404
+        as for an unknown contract. The monthly cap is shared with the inspection assistant.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Availability. available is false while the assistant is turned off or the monthly cap is used.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/daily-report-assistant/drafts:
+    post:
+      operationId: draftSiteDailyReportWithAssistant
+      summary: Spec 350. Ask the assistant to fill in a daily report draft from the engineer's words. Nothing is issued.
+      description: >-
+        The engineer's words, the form as it stands and an optional photo go to the model; the whole report comes back,
+        checked against the daily report's own limits. Counts towards the company's monthly cap; one usage row with token
+        counts (purpose daily-report) but no text or photo is stored.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 4000 }
+                history:
+                  type: string
+                  maxLength: 60000
+                  description: JSON list (max 24) of earlier turns, each {role engineer|assistant, text up to 4000 characters}.
+                current:
+                  type: string
+                  maxLength: 40000
+                  description: JSON object of the report as it stands (DailyReportDraft shape). Values are trimmed to the report's limits.
+                locale: { type: string, enum: [en, ar] }
+                photo: { type: string, format: binary, description: 'One JPEG, PNG or WebP photo, up to 5 MB. Not stored.' }
+      responses:
+        '200':
+          description: Reply and checked draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportDraftEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Unknown or inaccessible contract (DAILY_REPORT_ASSISTANT_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE, retryable).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:
@@ -76,6 +140,103 @@ components:
       description: Error envelope with a stable code.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   schemas:
+    DailyReportDraftEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [reply, draft, observations, remainingThisMonth]
+          properties:
+            reply: { type: string, maxLength: 1500 }
+            observations: { type: array, maxItems: 3, items: { type: string, maxLength: 300 } }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            draft: { $ref: '#/components/schemas/DailyReportDraft' }
+    DailyReportDraft:
+      type: object
+      additionalProperties: false
+      required: [reportDate, weather, labourCount, equipment, completedActivities, ongoingActivities, issues, delays, sheet]
+      properties:
+        reportDate: { type: [string, 'null'], format: date, description: Today or up to 7 days back in the project time zone. }
+        weather: { type: [string, 'null'], maxLength: 160 }
+        labourCount: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+        equipment: { $ref: '#/components/schemas/DailyReportLines' }
+        completedActivities: { $ref: '#/components/schemas/DailyReportLines' }
+        ongoingActivities: { $ref: '#/components/schemas/DailyReportLines' }
+        issues: { $ref: '#/components/schemas/DailyReportLines' }
+        delays: { $ref: '#/components/schemas/DailyReportLines' }
+        sheet:
+          type: object
+          additionalProperties: false
+          required: [weatherCondition, temperature, humidity, notes, activities, materials, staff, workers, equipment]
+          properties:
+            weatherCondition: { type: [string, 'null'], enum: [very-good, good, moderate, rainy, unworkable, null] }
+            temperature: { type: [string, 'null'], maxLength: 20 }
+            humidity: { type: [string, 'null'], maxLength: 20 }
+            notes: { type: [string, 'null'], maxLength: 2000 }
+            activities:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [activity, location, hours, quantityDone, unit, crews]
+                properties:
+                  activity: { type: [string, 'null'], maxLength: 300 }
+                  location: { type: [string, 'null'], maxLength: 160 }
+                  hours: { type: [string, 'null'], maxLength: 20 }
+                  quantityDone: { type: [number, 'null'], minimum: 0, maximum: 1000000000 }
+                  unit: { type: [string, 'null'], maxLength: 20 }
+                  crews: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+            materials:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [material, quantity, notes]
+                properties:
+                  material: { type: [string, 'null'], maxLength: 200 }
+                  quantity: { type: [string, 'null'], maxLength: 60 }
+                  notes: { type: [string, 'null'], maxLength: 300 }
+            staff:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [role, count]
+                properties:
+                  role: { type: [string, 'null'], maxLength: 120 }
+                  count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+            workers:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [trade, count, notes]
+                properties:
+                  trade: { type: [string, 'null'], maxLength: 120 }
+                  count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+                  notes: { type: [string, 'null'], maxLength: 300 }
+            equipment:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [name, count, location, notes]
+                properties:
+                  name: { type: [string, 'null'], maxLength: 160 }
+                  count: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+                  location: { type: [string, 'null'], maxLength: 160 }
+                  notes: { type: [string, 'null'], maxLength: 300 }
+    DailyReportLines:
+      type: array
+      maxItems: 20
+      items: { type: string, minLength: 1, maxLength: 300 }
     ErrorEnvelope:
       type: object
       required: [error]

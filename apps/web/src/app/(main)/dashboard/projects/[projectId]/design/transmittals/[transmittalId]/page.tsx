@@ -26,6 +26,8 @@ import {
   transmittalRegisterHref,
 } from "../transmittal-register.mjs";
 
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
+
 type Props = { params: Promise<{ projectId: string; transmittalId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -244,7 +246,7 @@ function RecordView({
                         {document.drawingNumber ?? "—"}
                       </bdi>
                       <p className="text-muted-foreground text-xs" dir="auto">
-                        {document.title ?? record.untitled}
+                        {document.title ? oneLanguage(document.title, locale) : record.untitled}
                       </p>
                     </td>
                     <td className="px-4 py-3">

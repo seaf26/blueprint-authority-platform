@@ -24,7 +24,8 @@ export async function loadOwnerGroups(
             id: `${project.id}:${item.revisionId}`,
             title: interpolate(copy.ceo.item, { number: item.drawingNumber, title: item.drawingTitle }),
             context: interpolate(copy.ceo.context, { project: project.label, revision: item.revisionCode }),
-            href: `/dashboard/projects/${encodeURIComponent(project.id)}/design`,
+            // Straight to the revision, where Approve and Reject are.
+            href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/drawings/${encodeURIComponent(item.drawingId)}/revisions#revision-${encodeURIComponent(item.revisionId)}`,
             status: "in-review" as const,
             due: null,
           })),

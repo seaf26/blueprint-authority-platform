@@ -2757,6 +2757,54 @@ export async function loadMyTenderOpenings(sessionHandle, dependencies) {
   }
 }
 
+/** Owner request 11 Dec 2026 (UX plan): tenders whose bidder questions the consultant project director answers. */
+export async function loadMyTenderClarificationsToAnswer(sessionHandle, dependencies) {
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMyTenderClarificationsToAnswer(token),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  // 404: a server older than this list; Home then simply shows no bidder-question row.
+  if (result.response.status === 403 || result.response.status === 404) return { status: "denied" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const tenders = parseMyTenderClarificationsToAnswerResponse(await result.response.json());
+    return tenders === null ? { status: "unavailable" } : { status: "ready", tenders };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+function parseMyTenderClarificationsToAnswerResponse(body) {
+  if (!Array.isArray(body?.data)) return null;
+  const tenders = [];
+  for (const item of body.data) {
+    if (
+      !isRecord(item) ||
+      typeof item.tender_id !== "string" ||
+      !UUID_PATTERN.test(item.tender_id) ||
+      typeof item.project_id !== "string" ||
+      !UUID_PATTERN.test(item.project_id) ||
+      typeof item.package_number !== "string" ||
+      !Number.isInteger(item.questions) ||
+      !Number.isInteger(item.waiting) ||
+      item.waiting < 0 ||
+      item.waiting > item.questions ||
+      !(item.oldest_waiting_at === null || typeof item.oldest_waiting_at === "string")
+    )
+      return null;
+    tenders.push({
+      tenderId: item.tender_id,
+      projectId: item.project_id,
+      packageNumber: item.package_number,
+      questions: item.questions,
+      waiting: item.waiting,
+      oldestWaitingAt: item.oldest_waiting_at,
+    });
+  }
+  return tenders;
+}
+
 export async function loadActiveTenderWorkFields(sessionHandle, dependencies) {
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
     dependencies.requestTenderWorkFields(token),
@@ -4496,6 +4544,9 @@ function parseDesignDrawingResponse(body, projectId) {
       typeof item.drawing_type !== "string" ||
       item.drawing_type.trim().length === 0 ||
       !(item.scale === null || typeof item.scale === "string") ||
+      !optionalSheetText(item.sheet_size) ||
+      !(item.projection === undefined || item.projection === null || SHEET_PROJECTIONS.has(item.projection)) ||
+      !optionalSheetText(item.cad_reference) ||
       item.status !== "draft" ||
       !Number.isSafeInteger(item.record_version) ||
       item.record_version < 1 ||
@@ -4513,6 +4564,10 @@ function parseDesignDrawingResponse(body, projectId) {
       title: item.title,
       drawingType: item.drawing_type,
       scale: item.scale,
+      // Older APIs do not send sheet details yet; read them as empty.
+      sheetSize: item.sheet_size ?? null,
+      projection: item.projection ?? null,
+      cadReference: item.cad_reference ?? null,
       status: item.status,
       recordVersion: item.record_version,
       businessRevision: item.business_revision,
@@ -4812,6 +4867,85 @@ export async function loadProjectDesignDrawings(sessionHandle, dependencies, pro
   return result.status === "response" ? decodeDesignDrawings(result.response, projectId) : result;
 }
 
+const SHEET_PROJECTIONS = new Set(["first-angle", "third-angle"]);
+
+/** A sheet detail from the API: absent (older API), null or text. */
+function optionalSheetText(value) {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+/** Optional sheet details typed by the designer: null or text within the API's limits. */
+function validSheetDetailsInput(input) {
+  const fits = (value, max) => value === null || value === undefined || (typeof value === "string" && value.trim().length <= max);
+  return (
+    fits(input?.scale, 64) &&
+    fits(input?.sheetSize, 32) &&
+    fits(input?.cadReference, 128) &&
+    (input?.projection === null || input?.projection === undefined || SHEET_PROJECTIONS.has(input.projection))
+  );
+}
+
+async function decodeDesignDrawingSheetDetails(response, input) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "forbidden" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (response.status === 409) {
+    try {
+      const code = (await response.json())?.error?.code;
+      if (code === "DISCIPLINE_FROZEN") return { status: "frozen" };
+      return { status: "stale" };
+    } catch {
+      return { status: "stale" };
+    }
+  }
+  if (response.status === 422) return { status: "invalid" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const item = (await response.json())?.data;
+    if (
+      !item ||
+      typeof item !== "object" ||
+      item.id !== input.drawingId ||
+      item.project_id !== input.projectId ||
+      !optionalSheetText(item.scale) ||
+      !optionalSheetText(item.sheet_size) ||
+      !(item.projection === null || SHEET_PROJECTIONS.has(item.projection)) ||
+      !optionalSheetText(item.cad_reference) ||
+      !Number.isSafeInteger(item.record_version) ||
+      item.record_version < 1
+    )
+      return { status: "unavailable" };
+    return {
+      status: "saved",
+      recordVersion: item.record_version,
+      scale: item.scale ?? null,
+      sheetSize: item.sheet_size ?? null,
+      projection: item.projection ?? null,
+      cadReference: item.cad_reference ?? null,
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * The designer saves a drawing's optional sheet details (owner decision 10 Dec 2026).
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestSave:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,drawingId:string,expectedRecordVersion:number,scale:string|null,sheetSize:string|null,projection:string|null,cadReference:string|null}} input
+ */
+export async function submitDesignDrawingSheetDetails(sessionHandle, dependencies, input) {
+  if (
+    ![input?.projectId, input?.drawingId].every((value) => typeof value === "string" && UUID_PATTERN.test(value)) ||
+    !Number.isSafeInteger(input?.expectedRecordVersion) ||
+    input.expectedRecordVersion < 1 ||
+    !validSheetDetailsInput(input)
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestSave(token, input));
+  return result.status === "response" ? decodeDesignDrawingSheetDetails(result.response, input) : result;
+}
+
 async function decodeDesignDrawingRegistration(response, input) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403) return { status: "forbidden" };
@@ -4865,7 +4999,7 @@ async function decodeDesignDrawingRegistration(response, input) {
 /**
  * @param {string|null|undefined} sessionHandle
  * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestRegister:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
- * @param {{projectId:string,commandId:string,discipline:string,drawingNumber:string,title:string,drawingType:string,scale:string|null}} input
+ * @param {{projectId:string,commandId:string,discipline:string,drawingNumber:string,title:string,drawingType:string,scale:string|null,sheetSize?:string|null,projection?:string|null,cadReference?:string|null}} input
  */
 export async function submitDesignDrawingRegistration(sessionHandle, dependencies, input) {
   const disciplines = ["architectural", "structural", "mep", "low-current", "civil"];
@@ -4881,7 +5015,8 @@ export async function submitDesignDrawingRegistration(sessionHandle, dependencie
     typeof input?.drawingType !== "string" ||
     input.drawingType.trim().length < 1 ||
     input.drawingType.trim().length > 128 ||
-    !(input?.scale === null || (typeof input?.scale === "string" && input.scale.trim().length <= 64))
+    !(input?.scale === null || (typeof input?.scale === "string" && input.scale.trim().length <= 64)) ||
+    !validSheetDetailsInput(input)
   )
     return { status: "invalid" };
 

@@ -1,6 +1,6 @@
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
-import { projectDesignReceiptInbox, projectDesignReviewQueue } from "@/server/auth/bff";
+import { myTenderClarificationsToAnswer, projectDesignReceiptInbox, projectDesignReviewQueue } from "@/server/auth/bff";
 
 import type { HomeGroup } from "../role-home.mjs";
 import { dueStatus } from "../role-home.mjs";
@@ -14,7 +14,7 @@ export async function loadConsultantGroups(
   projects: readonly HomeProject[],
 ): Promise<HomeGroup[]> {
   const copy = roleHomeCopy[locale].groups;
-  const [reviews, receipts, evaluator] = await Promise.all([
+  const [reviews, receipts, questions, evaluator] = await Promise.all([
     perProjectGroup(
       projects,
       (project) => projectDesignReviewQueue(handle, project.id),
@@ -44,13 +44,39 @@ export async function loadConsultantGroups(
           id: `${project.id}:${item.transmittalId}`,
           title: interpolate(copy.receipts.item, { number: item.issueNumber }),
           context: interpolate(copy.receipts.context, { project: project.label, date: whenText(item.sentAt, locale) }),
-          href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/transmittals`,
+          // The receive form (record receipt, assign reviewers) is on the Review page.
+          href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/review`,
           status: "pending" as const,
           due: null,
         })),
       { id: "receipts", title: copy.receipts.title },
     ),
+    loadBidderQuestionsGroup(handle, locale),
     loadEvaluatorGroups(handle, locale, now),
   ]);
-  return [reviews, receipts, ...evaluator];
+  return [reviews, receipts, questions, ...evaluator];
+}
+
+/** Bidder questions waiting for the project director's answer; one row per tender, opening its question list. */
+async function loadBidderQuestionsGroup(handle: string, locale: DashboardLocale): Promise<HomeGroup> {
+  const copy = roleHomeCopy[locale].groups.bidderQuestions;
+  const head = { id: "bidder-questions", title: copy.title };
+  const result = await myTenderClarificationsToAnswer(handle);
+  if (result.status !== "ready") return { ...head, items: [], unavailable: result.status !== "denied" };
+  return {
+    ...head,
+    items: result.tenders
+      .filter((tender) => tender.waiting > 0)
+      .map((tender) => ({
+        id: tender.tenderId,
+        title: interpolate(copy.item, { tender: tender.packageNumber }),
+        context: interpolate(copy.context, {
+          count: String(tender.waiting),
+          date: whenText(tender.oldestWaitingAt, locale),
+        }),
+        href: `/dashboard/tenders/${encodeURIComponent(tender.tenderId)}/documents?projectId=${encodeURIComponent(tender.projectId)}#clarifications`,
+        status: "pending" as const,
+        due: null,
+      })),
+  };
 }

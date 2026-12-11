@@ -22,6 +22,8 @@ import { WorkspaceHeader } from "../../../../_components/workspace-header";
 import { type ApprovalLog, parseApprovalLog } from "../design-exports.mjs";
 import { ExportCsvButton } from "../export-csv-button";
 
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
+
 type Props = { params: Promise<{ projectId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -143,7 +145,7 @@ function ApprovalTable({
                         <bdi dir="ltr">{item.drawingNumber}</bdi>
                       </Link>
                       <p className="text-muted-foreground" dir="auto">
-                        {item.drawingTitle}
+                        {oneLanguage(item.drawingTitle, locale)}
                       </p>
                     </td>
                     <td className="py-3 pe-4">{disciplines[item.discipline]}</td>

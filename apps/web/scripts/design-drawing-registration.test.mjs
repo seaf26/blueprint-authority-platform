@@ -31,7 +31,7 @@ test("Design drawing registration follows the approved contract and current sess
   assert.match(form, /"X-CSRF-Token": csrf/);
   assert.match(form, /router\.refresh\(\)/);
   assert.match(route, /requestHasTrustedOrigin\(request\).*requestHasValidCsrf\(request\)/s);
-  assert.match(route, /allowedKeys = new Set\(\["command_id", "discipline", "drawing_number", "title", "drawing_type", "scale"\]\)/);
+  assert.match(route, /allowedKeys = new Set\(\["command_id", "discipline", "drawing_number", "title", "drawing_type", "scale", "sheet_size", "projection", "cad_reference"\]\)/);
   assert.match(route, /registerProjectDesignDrawing\(handle/);
   assert.match(bff, /Authorization: `Bearer \$\{accessToken\}`/);
   assert.match(bff, /command_id: drawing\.commandId/);

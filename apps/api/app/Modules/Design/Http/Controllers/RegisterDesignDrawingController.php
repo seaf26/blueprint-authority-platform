@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Design\Models\DesignDrawing;
 use App\Modules\Design\Services\DesignDrawingRegistrationService;
+use App\Modules\Design\Services\DesignDrawingSheetDetails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -15,7 +16,7 @@ final class RegisterDesignDrawingController extends Controller
 {
     public function __invoke(Request $request, string $projectId, DesignDrawingRegistrationService $registration): JsonResponse
     {
-        $allowedKeys = ['command_id', 'discipline', 'drawing_number', 'title', 'drawing_type', 'scale'];
+        $allowedKeys = ['command_id', 'discipline', 'drawing_number', 'title', 'drawing_type', ...DesignDrawingSheetDetails::FIELDS];
         $unknownKeys = array_diff(array_keys($request->all()), $allowedKeys);
 
         $validated = $request->validate([
@@ -24,7 +25,7 @@ final class RegisterDesignDrawingController extends Controller
             'drawing_number' => ['required', 'string', 'min:1', 'max:128', 'regex:/\S/'],
             'title' => ['required', 'string', 'min:1', 'max:255', 'regex:/\S/'],
             'drawing_type' => ['required', 'string', 'min:1', 'max:128', 'regex:/\S/'],
-            'scale' => ['nullable', 'string', 'max:64'],
+            ...DesignDrawingSheetDetails::rules(),
         ]);
 
         if ($unknownKeys !== []) {
@@ -42,7 +43,7 @@ final class RegisterDesignDrawingController extends Controller
             'drawing_number' => $validated['drawing_number'],
             'title' => $validated['title'],
             'drawing_type' => $validated['drawing_type'],
-            'scale' => $validated['scale'] ?? null,
+            ...DesignDrawingSheetDetails::fromInput($validated),
         ]);
 
         return match ($outcome->status) {
@@ -72,7 +73,7 @@ final class RegisterDesignDrawingController extends Controller
                 'drawing_number' => $drawing->drawing_number,
                 'title' => $drawing->title,
                 'drawing_type' => $drawing->drawing_type,
-                'scale' => $drawing->scale,
+                ...DesignDrawingSheetDetails::of($drawing),
                 'status' => $drawing->status,
                 'record_version' => $drawing->record_version,
                 'business_revision' => $drawing->business_revision,

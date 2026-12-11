@@ -492,6 +492,44 @@ paths:
           $ref: '#/components/responses/InvalidRequest'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/sheet-details:
+    put:
+      operationId: updateDesignDrawingSheetDetails
+      summary: Record or correct a drawing's optional sheet details (scale, sheet size, projection, CAD reference).
+      description: Same authority as registration (design.drawing.register grant, role-matched Design appointment and an active
+        assignment to the drawing's discipline). A frozen discipline refuses changes. Saving the current values again returns
+        the drawing unchanged; otherwise expected_record_version must match and the record version increases by one. Every
+        change writes a design audit row with the values before and after.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDesignDrawingSheetDetailsWire'
+      responses:
+        '200':
+          description: The drawing's sheet details after the save (or unchanged when the same values were sent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingSheetDetailsEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/revision-decision-queue:
     get:
       operationId: listDesignCeoRevisionDecisionQueue
@@ -3114,6 +3152,69 @@ components:
         scale:
           type: [string, 'null']
           maxLength: 64
+        sheet_size:
+          type: [string, 'null']
+          maxLength: 32
+          description: Optional sheet size as written on the title block, for example A1. Blank is stored as null.
+        projection:
+          type: [string, 'null']
+          enum: [first-angle, third-angle, null]
+        cad_reference:
+          type: [string, 'null']
+          maxLength: 128
+          description: Optional name or reference of the source CAD file.
+      additionalProperties: false
+    UpdateDesignDrawingSheetDetailsWire:
+      type: object
+      required: [expected_record_version]
+      description: Replaces the drawing's optional sheet details. Omitted or blank fields become null.
+      properties:
+        expected_record_version:
+          type: integer
+          minimum: 1
+        scale:
+          type: [string, 'null']
+          maxLength: 64
+        sheet_size:
+          type: [string, 'null']
+          maxLength: 32
+          description: Optional sheet size as written on the title block, for example A1. Blank is stored as null.
+        projection:
+          type: [string, 'null']
+          enum: [first-angle, third-angle, null]
+        cad_reference:
+          type: [string, 'null']
+          maxLength: 128
+          description: Optional name or reference of the source CAD file.
+      additionalProperties: false
+    DesignDrawingSheetDetailsEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, project_id, discipline, drawing_number, scale, sheet_size, projection, cad_reference, record_version]
+          properties:
+            id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            discipline:
+              type: string
+              enum: [architectural, structural, mep, low-current, civil]
+            drawing_number: { type: string }
+            scale: { type: [string, 'null'] }
+            sheet_size: { type: [string, 'null'] }
+            projection: { type: [string, 'null'], enum: [first-angle, third-angle, null] }
+            cad_reference: { type: [string, 'null'] }
+            record_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+            source_version: { type: integer, minimum: 1 }
+          additionalProperties: false
       additionalProperties: false
     ReserveDesignDrawingRevisionWire:
       type: object
@@ -3416,7 +3517,7 @@ components:
       properties:
         data:
           type: object
-          required: [id, project_id, discipline, drawing_number, title, drawing_type, scale, status, record_version, business_revision]
+          required: [id, project_id, discipline, drawing_number, title, drawing_type, scale, sheet_size, projection, cad_reference, status, record_version, business_revision]
           properties:
             id: *id001
             project_id: *id001
@@ -3430,6 +3531,13 @@ components:
             drawing_type:
               type: string
             scale:
+              type: [string, 'null']
+            sheet_size:
+              type: [string, 'null']
+            projection:
+              type: [string, 'null']
+              enum: [first-angle, third-angle, null]
+            cad_reference:
               type: [string, 'null']
             status:
               const: draft
@@ -3468,7 +3576,7 @@ components:
               type: array
               items:
                 type: object
-                required: [id, project_id, discipline, drawing_number, title, drawing_type, scale, status, record_version, business_revision, registered_at]
+                required: [id, project_id, discipline, drawing_number, title, drawing_type, scale, sheet_size, projection, cad_reference, status, record_version, business_revision, registered_at]
                 properties:
                   id: *id001
                   project_id: *id001
@@ -3482,6 +3590,13 @@ components:
                   drawing_type:
                     type: string
                   scale:
+                    type: [string, 'null']
+                  sheet_size:
+                    type: [string, 'null']
+                  projection:
+                    type: [string, 'null']
+                    enum: [first-angle, third-angle, null]
+                  cad_reference:
                     type: [string, 'null']
                   status:
                     const: draft

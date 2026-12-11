@@ -1368,6 +1368,34 @@ export type MyTenderEvaluation = {
   initialDeadline: string;
 };
 
+export type MyTenderClarificationsToAnswer = {
+  tenderId: string;
+  projectId: string;
+  packageNumber: string;
+  questions: number;
+  waiting: number;
+  oldestWaitingAt: string | null;
+};
+
+export function loadMyTenderClarificationsToAnswer(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
+    requestMyTenderClarificationsToAnswer: (accessToken: string) => Promise<Response>;
+    now?: () => number;
+  },
+): Promise<
+  { status: "ready"; tenders: MyTenderClarificationsToAnswer[] } | { status: "unauthenticated" | "denied" | "unavailable" }
+>;
+
 export type MyTenderOpening = {
   tenderId: string;
   projectId: string;
@@ -1780,6 +1808,10 @@ export type ProjectDesignDrawing = {
   title: string;
   drawingType: string;
   scale: string | null;
+  /** Optional sheet details (owner decision 10 Dec 2026); null when not given or when the API is older. */
+  sheetSize: string | null;
+  projection: DesignDrawingProjection | null;
+  cadReference: string | null;
   status: "draft";
   recordVersion: number;
   businessRevision: number;
@@ -1921,7 +1953,47 @@ export type DesignDrawingRegistrationInput = {
   title: string;
   drawingType: string;
   scale: string | null;
+  sheetSize?: string | null;
+  projection?: DesignDrawingProjection | null;
+  cadReference?: string | null;
 };
+
+export type DesignDrawingProjection = "first-angle" | "third-angle";
+
+export type DesignDrawingSheetDetailsInput = {
+  projectId: string;
+  drawingId: string;
+  expectedRecordVersion: number;
+  scale: string | null;
+  sheetSize: string | null;
+  projection: DesignDrawingProjection | null;
+  cadReference: string | null;
+};
+
+export type DesignDrawingSheetDetailsResult =
+  | {
+      status: "saved";
+      recordVersion: number;
+      scale: string | null;
+      sheetSize: string | null;
+      projection: DesignDrawingProjection | null;
+      cadReference: string | null;
+    }
+  | { status: "unauthenticated" | "forbidden" | "inaccessible" | "frozen" | "stale" | "invalid" | "unavailable" };
+
+export function submitDesignDrawingSheetDetails(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestSave: (accessToken: string, input: DesignDrawingSheetDetailsInput) => Promise<Response>;
+    now?: () => number;
+  },
+  input: DesignDrawingSheetDetailsInput,
+): Promise<DesignDrawingSheetDetailsResult>;
 
 export type DesignDrawingRegistrationResult =
   | { status: "created" | "replayed"; drawingId: string; drawingNumber: string; recordVersion: number }

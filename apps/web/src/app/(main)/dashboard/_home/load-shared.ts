@@ -68,7 +68,8 @@ export async function loadEvaluatorGroups(handle: string, locale: DashboardLocal
       { id: "evaluations", title: copy.evaluations.title },
       copy.evaluations.context,
       evaluations,
-      (id) => `/dashboard/tenders/${encodeURIComponent(id)}/prequalification`,
+      // The evaluator's own review page, as the Prequalification review list opens it (not the bidder's page).
+      (id) => `/dashboard/tenders/${encodeURIComponent(id)}/evaluation`,
       locale,
       now,
     ),
@@ -76,7 +77,7 @@ export async function loadEvaluatorGroups(handle: string, locale: DashboardLocal
       { id: "technical-reviews", title: copy.technicalReviews.title },
       copy.technicalReviews.context,
       technical,
-      (id) => `/dashboard/tenders/${encodeURIComponent(id)}/evaluation`,
+      (id) => `/dashboard/tenders/${encodeURIComponent(id)}/evaluation/technical`,
       locale,
       now,
     ),

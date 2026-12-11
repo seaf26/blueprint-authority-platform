@@ -24,7 +24,7 @@ final readonly class DesignDrawingRegistrationService
         private EloquentDesignRegistrationAuditRepository $audits,
     ) {}
 
-    /** @param array{discipline: string, drawing_number: string, title: string, drawing_type: string, scale: string|null, command_id: string} $input */
+    /** @param array{discipline: string, drawing_number: string, title: string, drawing_type: string, scale: string|null, sheet_size?: string|null, projection?: string|null, cad_reference?: string|null, command_id: string} $input */
     public function register(User $user, string $projectId, array $input): DesignDrawingRegistrationOutcome
     {
         $account = $this->authority->customerAccountFor($user);
@@ -44,17 +44,27 @@ final readonly class DesignDrawingRegistrationService
         }
 
         $normalizedNumber = mb_strtoupper(trim($input['drawing_number']));
-        $fingerprint = hash('sha256', json_encode([
+        $sheet = [
+            'sheet_size' => $input['sheet_size'] ?? null,
+            'projection' => $input['projection'] ?? null,
+            'cad_reference' => $input['cad_reference'] ?? null,
+        ];
+        $fingerprintInput = [
             'projectId' => $projectId,
             'discipline' => $input['discipline'],
             'drawingNumber' => $normalizedNumber,
             'title' => trim($input['title']),
             'drawingType' => trim($input['drawing_type']),
             'scale' => $input['scale'] === null ? null : trim($input['scale']),
-        ], JSON_THROW_ON_ERROR));
+        ];
+        // Sheet details join the fingerprint only when given, so retries of earlier commands still replay.
+        if (array_filter($sheet, static fn (?string $value): bool => $value !== null) !== []) {
+            $fingerprintInput['sheet'] = $sheet;
+        }
+        $fingerprint = hash('sha256', json_encode($fingerprintInput, JSON_THROW_ON_ERROR));
 
         try {
-            return DB::transaction(function () use ($user, $account, $projectId, $input, $normalizedNumber, $fingerprint): DesignDrawingRegistrationOutcome {
+            return DB::transaction(function () use ($user, $account, $projectId, $input, $normalizedNumber, $fingerprint, $sheet): DesignDrawingRegistrationOutcome {
                 $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $input['discipline']);
                 if ($authorizationFailure !== null) {
                     return $authorizationFailure;
@@ -85,6 +95,7 @@ final readonly class DesignDrawingRegistrationService
                     'title' => trim($input['title']),
                     'drawing_type' => trim($input['drawing_type']),
                     'scale' => $input['scale'] === null ? null : trim($input['scale']),
+                    ...$sheet,
                     'status' => 'draft',
                     'command_id' => $input['command_id'],
                     'command_fingerprint' => $fingerprint,

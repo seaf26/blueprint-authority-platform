@@ -16,6 +16,7 @@ import { RaiseDesignCommentForm } from "./raise-comment-form";
 import { DesignRevisionComparison } from "./revision-comparison";
 import { RevisionHashLink } from "./revision-hash-link";
 import { RevisionReservationForm } from "./revision-reservation-form";
+import { DrawingSheetDetails, type DrawingSheetDetailsValue } from "./sheet-details";
 import { DesignRevisionSiteTools } from "./revision-site-tools";
 import { SubmissionControls } from "./submission-controls";
 import { commentPinsFor } from "./comment-pins";
@@ -40,6 +41,7 @@ export function DrawingWorkspace({
   selectedRevisionId,
   basePath,
   comments,
+  sheet = null,
 }: {
   locale: DashboardLocale;
   timeZone: string;
@@ -51,6 +53,8 @@ export function DrawingWorkspace({
   /** The page's own path with any scope query, used to build the revision links. */
   basePath: string;
   comments: WorkspaceComments;
+  /** The drawing's optional sheet details and record version, from the drawing register; null when not loaded. */
+  sheet?: (DrawingSheetDetailsValue & { recordVersion: number }) | null;
 }) {
   const copy = dashboardMessages[locale].workspace.design.revisionHistory;
   const text = drawingWorkspaceCopy[locale];
@@ -206,6 +210,16 @@ export function DrawingWorkspace({
                     </span>
                   ) : null}
                 </p>
+              ) : null}
+              {sheet ? (
+                <DrawingSheetDetails
+                  projectId={projectId}
+                  drawingId={drawingId}
+                  recordVersion={sheet.recordVersion}
+                  value={sheet}
+                  canEdit={canSubmit}
+                  copy={text.sheetDetails}
+                />
               ) : null}
               {ceoDecision?.reason ? (
                 <p className="bg-muted/40 rounded-md border px-3 py-2 text-sm">

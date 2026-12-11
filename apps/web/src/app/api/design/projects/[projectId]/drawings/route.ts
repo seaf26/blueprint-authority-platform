@@ -45,7 +45,9 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   const input = body as Record<string, unknown>;
-  const allowedKeys = new Set(["command_id", "discipline", "drawing_number", "title", "drawing_type", "scale"]);
+  const allowedKeys = new Set(["command_id", "discipline", "drawing_number", "title", "drawing_type", "scale", "sheet_size", "projection", "cad_reference"]);
+  const optionalText = (value: unknown, max: number) =>
+    value === undefined || value === null || (typeof value === "string" && value.trim().length <= max);
   if (
     Object.keys(input).some((key) => !allowedKeys.has(key)) ||
     typeof input.command_id !== "string" || !UUID.test(input.command_id) ||
@@ -53,7 +55,10 @@ export async function POST(request: Request, { params }: RouteContext) {
     typeof input.drawing_number !== "string" || input.drawing_number.length > 128 || !/\S/.test(input.drawing_number) ||
     typeof input.title !== "string" || input.title.length > 255 || !/\S/.test(input.title) ||
     typeof input.drawing_type !== "string" || input.drawing_type.length > 128 || !/\S/.test(input.drawing_type) ||
-    !(input.scale === undefined || input.scale === null || (typeof input.scale === "string" && input.scale.length <= 64))
+    !(input.scale === undefined || input.scale === null || (typeof input.scale === "string" && input.scale.length <= 64)) ||
+    !optionalText(input.sheet_size, 32) ||
+    !optionalText(input.cad_reference, 128) ||
+    !(input.projection === undefined || input.projection === null || input.projection === "first-angle" || input.projection === "third-angle")
   ) {
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   }
@@ -66,5 +71,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     title: input.title,
     drawingType: input.drawing_type,
     scale: typeof input.scale === "string" ? input.scale : null,
+    sheetSize: typeof input.sheet_size === "string" && input.sheet_size.trim() ? input.sheet_size.trim() : null,
+    projection: input.projection === "first-angle" || input.projection === "third-angle" ? input.projection : null,
+    cadReference: typeof input.cad_reference === "string" && input.cad_reference.trim() ? input.cad_reference.trim() : null,
   }));
 }

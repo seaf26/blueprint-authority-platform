@@ -7511,6 +7511,132 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_assistant_uses')->where('outcome', 'failed')->count());
     }
 
+    /** Spec 350: the daily report assistant shares the spec 301 switch; off means nothing offered and nothing sent. */
+    public function test_daily_report_assistant_is_off_by_default_and_sends_nothing(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $this->grantDailyReportSubmissionAuthority();
+        $fake = $this->fakeSiteAssistantModel(configured: false);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant')
+            ->assertOk()
+            ->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.remainingThisMonth', 0);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant/drafts', ['message' => 'Sunny, 40 workers'], ['Accept' => 'application/json'])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ASSISTANT_DISABLED');
+        self::assertSame([], $fake->calls);
+        self::assertSame(0, DB::table('site_assistant_uses')->count());
+    }
+
+    /** Spec 350: only people who may write daily reports on the contract can use it. */
+    public function test_daily_report_assistant_is_hidden_from_people_who_cannot_write_daily_reports(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $fake = $this->fakeSiteAssistantModel();
+
+        // The inspection submitter without the daily report permission.
+        $this->actAsContractorSubmitter();
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'DAILY_REPORT_ASSISTANT_NOT_FOUND');
+
+        Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant')->assertNotFound();
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant/drafts', ['message' => 'Show me the BOQ'], ['Accept' => 'application/json'])
+            ->assertNotFound();
+        self::assertSame([], $fake->calls);
+    }
+
+    /** Spec 350: the whole report comes back checked against the report's own limits; nothing is issued. */
+    public function test_daily_report_assistant_drafts_a_checked_report_from_the_current_form_and_records_use(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $this->grantDailyReportSubmissionAuthority();
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        $today = now('UTC')->toDateString();
+        $fake = $this->fakeSiteAssistantModel(output: [
+            'reply' => 'Filled in. How many hours did the pour take?',
+            'report' => [
+                'reportDate' => $today,
+                'weather' => "Sunny,\n 32°C",
+                'labourCount' => 45,
+                'equipment' => ['Tower crane x1', '', 'Concrete pump x1'],
+                'completedActivities' => ['Level 3 slab rebar, grid B-C', str_repeat('x', 400)],
+                'ongoingActivities' => ['Formwork level 4'],
+                'issues' => [],
+                'delays' => ['Concrete arrived 2 hours late'],
+                'sheet' => [
+                    'weatherCondition' => 'good', 'temperature' => '32°C', 'humidity' => null, 'notes' => null,
+                    'activities' => [['activity' => 'Slab rebar', 'location' => 'Level 3', 'hours' => '8', 'quantityDone' => 12.5, 'unit' => 't', 'crews' => 2, 'rateItemId' => '11111111-1111-1111-1111-111111111111']],
+                    'materials' => [['material' => 'Ready-mix C30', 'quantity' => '30 m3', 'notes' => null]],
+                    'staff' => [['role' => 'Site engineer', 'count' => 2]],
+                    'workers' => [['trade' => 'Steel fixers', 'count' => 20, 'notes' => null], ['trade' => null, 'count' => null, 'notes' => null]],
+                    'equipment' => [['name' => 'Tower crane', 'count' => 1, 'location' => 'North side', 'notes' => null]],
+                ],
+            ],
+            'observations' => ['Two workers may be without helmets.'],
+        ]);
+
+        $current = ['reportDate' => $today, 'weather' => 'Hot', 'labourCount' => 40, 'equipment' => [], 'completedActivities' => [],
+            'ongoingActivities' => [], 'issues' => [], 'delays' => [], 'sheet' => ['weatherCondition' => null]];
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant/drafts', [
+            'message' => 'الجو مشمس ٣٢ درجة، ٤٥ عامل، خلصنا حديد سقف الدور التالت',
+            'current' => json_encode($current),
+            'locale' => 'ar',
+            'photo' => UploadedFile::fake()->image('site.jpg', 40, 40),
+        ], ['Accept' => 'application/json'])->assertOk()
+            ->assertJsonPath('data.reply', 'Filled in. How many hours did the pour take?')
+            ->assertJsonPath('data.draft.reportDate', $today)
+            ->assertJsonPath('data.draft.weather', 'Sunny, 32°C')
+            ->assertJsonPath('data.draft.labourCount', 45)
+            ->assertJsonPath('data.draft.equipment', ['Tower crane x1', 'Concrete pump x1'])
+            ->assertJsonPath('data.draft.completedActivities.0', 'Level 3 slab rebar, grid B-C')
+            ->assertJsonPath('data.draft.delays.0', 'Concrete arrived 2 hours late')
+            ->assertJsonPath('data.draft.sheet.weatherCondition', 'good')
+            ->assertJsonPath('data.draft.sheet.activities.0.quantityDone', 12.5)
+            ->assertJsonPath('data.draft.sheet.activities.0.crews', 2)
+            ->assertJsonMissingPath('data.draft.sheet.activities.0.rateItemId')
+            ->assertJsonCount(1, 'data.draft.sheet.workers')
+            ->assertJsonPath('data.observations.0', 'Two workers may be without helmets.')
+            ->assertJsonPath('data.remainingThisMonth', 4);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant')->assertOk()
+            ->assertJsonPath('data.available', true)->assertJsonPath('data.remainingThisMonth', 4);
+        self::assertCount(1, $fake->calls);
+        [$system, $messages] = $fake->calls[0];
+        self::assertStringContainsString('daily progress report', $system);
+        $last = $messages[array_key_last($messages)];
+        self::assertSame('image', $last['content'][0]['type']);
+        self::assertStringContainsString('"weather":"Hot"', $last['content'][1]['text'], 'The model sees the form as it stands.');
+        self::assertStringContainsString('٤٥ عامل', $last['content'][2]['text']);
+        self::assertSame(1, DB::table('site_assistant_uses')->where('purpose', 'daily-report')->where('outcome', 'answered')->count());
+        self::assertSame(0, DB::table('site_daily_reports')->count(), 'The assistant never creates or issues a report.');
+
+        // Values outside the report's limits are dropped rather than trusted.
+        $fake->output = ['reply' => 'Done', 'observations' => [], 'report' => [
+            'reportDate' => now('UTC')->addDays(3)->toDateString(), 'weather' => null, 'labourCount' => -4,
+            'equipment' => 'crane', 'completedActivities' => [], 'ongoingActivities' => [], 'issues' => [], 'delays' => [],
+            'sheet' => ['weatherCondition' => 'stormy', 'temperature' => str_repeat('9', 30), 'humidity' => null, 'notes' => null,
+                'activities' => [], 'materials' => [], 'staff' => [['role' => 'Foreman', 'count' => 1.5]], 'workers' => [], 'equipment' => []],
+        ]];
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant/drafts', ['message' => 'Change it'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.draft.reportDate', null)
+            ->assertJsonPath('data.draft.labourCount', null)
+            ->assertJsonPath('data.draft.equipment', [])
+            ->assertJsonPath('data.draft.sheet.weatherCondition', null)
+            ->assertJsonPath('data.draft.sheet.temperature', str_repeat('9', 20))
+            ->assertJsonPath('data.draft.sheet.staff.0.count', null);
+
+        // A malformed form is refused before anything is sent.
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-report-assistant/drafts', ['message' => 'Hi', 'current' => '[1,2]'], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'INVALID_REQUEST');
+        self::assertCount(2, $fake->calls);
+    }
+
     /** @param array<string,mixed>|null $output */
     private function fakeSiteAssistantModel(bool $configured = true, ?array $output = null): object
     {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
 
@@ -257,7 +258,7 @@ export function ProjectProfileCard({
         ) : (
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             <Fact label={copy.type}>{profile.type ? copy.types[profile.type] : notSet}</Fact>
-            <Fact label={copy.location}>{profile.location ? <bdi>{profile.location}</bdi> : notSet}</Fact>
+            <Fact label={copy.location}>{profile.location ? <bdi dir="auto">{oneLanguage(profile.location, locale)}</bdi> : notSet}</Fact>
             {profile.budgetVisible ? (
               <Fact label={copy.budget}>
                 {profile.budget ? (

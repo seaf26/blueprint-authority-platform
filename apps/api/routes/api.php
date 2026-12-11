@@ -80,6 +80,7 @@ use App\Modules\Design\Http\Controllers\RecordDesignDependencyController;
 use App\Modules\Design\Http\Controllers\RecordDesignExportController;
 use App\Modules\Design\Http\Controllers\RecordDesignTechnicalSignoffController;
 use App\Modules\Design\Http\Controllers\RegisterDesignDrawingController;
+use App\Modules\Design\Http\Controllers\UpdateDesignDrawingSheetDetailsController;
 use App\Modules\Design\Http\Controllers\ReserveDesignDrawingRevisionController;
 use App\Modules\Design\Http\Controllers\ResolveDesignCommentController;
 use App\Modules\Design\Http\Controllers\RespondToDesignCommentController;
@@ -246,6 +247,7 @@ use App\Modules\Site\Http\Controllers\ReviewManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SiteFieldDrawingNotesController;
+use App\Modules\Site\Http\Controllers\SiteDailyReportAssistantController;
 use App\Modules\Site\Http\Controllers\SiteInspectionAssistantController;
 use App\Modules\Site\Http\Controllers\FieldDrawingMarkupController;
 use App\Modules\Site\Http\Controllers\SiteSavedOnSiteController;
@@ -294,6 +296,7 @@ use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
 use App\Modules\Tender\Http\Controllers\ListProjectTendersController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderRegistrationsController;
+use App\Modules\Tender\Http\Controllers\ListMyTenderClarificationsToAnswerController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderTechnicalReviewsController;
 use App\Modules\Tender\Http\Controllers\ListTenderClarificationsController;
 use App\Modules\Tender\Http\Controllers\ListTenderOpportunitiesController;
@@ -619,6 +622,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')->whereUuid('workFieldId')->name('tender.criteria-versions.activate');
         Route::get('tenders/my-evaluation-tenders', ListMyTenderEvaluationsController::class)->name('tender.prequalification.my-evaluations');
         Route::get('tenders/my-technical-review-tenders', ListMyTenderTechnicalReviewsController::class)->name('tender.technical-review.index');
+        // Owner request 2026-12-11 (UX plan): a way in for the consultant project director to answer bidder questions.
+        Route::get('tenders/my-clarifications-to-answer', ListMyTenderClarificationsToAnswerController::class)->name('tender.clarifications.to-answer');
         // Owner request 2026-12-09: pre-qualification questions (spec 345)
         Route::get('tenders/{tenderId}/prequalification/questions', [TenderPrequalificationQuestionnaireController::class, 'questions'])
             ->whereUuid('tenderId')->name('tender.prequalification-questions.show');
@@ -906,6 +911,13 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/site/inspection-assistant/drafts', [SiteInspectionAssistantController::class, 'draft'])
             ->whereUuid('contractId')
             ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.inspections.assistant.draft');
+        // Spec 350: Site Assistant for the daily progress report (drafts only).
+        Route::get('contracts/{contractId}/site/daily-report-assistant', [SiteDailyReportAssistantController::class, 'show'])
+            ->whereUuid('contractId')
+            ->name('site.daily-reports.assistant.show');
+        Route::post('contracts/{contractId}/site/daily-report-assistant/drafts', [SiteDailyReportAssistantController::class, 'draft'])
+            ->whereUuid('contractId')
+            ->middleware([RequireCompanyMutationEntitlement::class, 'throttle:20,1'])->name('site.daily-reports.assistant.draft');
         Route::get('contracts/{contractId}/site/saved-on-site', [SiteSavedOnSiteController::class, 'index'])
             ->whereUuid('contractId')
             ->middleware('throttle:120,1')->name('site.saved-on-site.index');
@@ -1228,6 +1240,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('projects/{projectId}/design/drawings', RegisterDesignDrawingController::class)
             ->whereUuid('projectId')
             ->name('design.drawings.register');
+        Route::put('projects/{projectId}/design/drawings/{drawingId}/sheet-details', UpdateDesignDrawingSheetDetailsController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawings.sheet-details.update');
         Route::get('projects/{projectId}/design/drawings', ListProjectDesignDrawingsController::class)
             ->whereUuid('projectId')
             ->name('design.drawings.index');

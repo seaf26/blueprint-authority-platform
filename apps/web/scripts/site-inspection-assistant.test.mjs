@@ -72,7 +72,10 @@ test("the browser never holds the AI key and the draft route checks origin and C
 });
 
 test("the panel speaks English and Arabic and says nothing is sent until the engineer presses Send", async () => {
-  const copy = await read("src/app/(main)/dashboard/site/site-assistant-copy.ts");
+  // The file also holds the spec 350 daily report words; this test covers the inspection request part only.
+  const [copy] = (await read("src/app/(main)/dashboard/site/site-assistant-copy.ts")).split(
+    "export const dailyReportAssistantCopy",
+  );
 
   assert.match(copy, /Nothing is sent until you press Send\./);
   assert.match(copy, /لا يُرسل شيء حتى تضغط إرسال\./);

@@ -198,7 +198,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             />
           ) : null}
           {clarificationResult.status === "ready" ? (
-            <Card>
+            <Card id="clarifications" className="scroll-mt-24">
               <CardHeader>
                 <CardTitle>{copy.clarifications}</CardTitle>
                 <CardDescription>

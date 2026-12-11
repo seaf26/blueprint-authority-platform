@@ -1,4 +1,5 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { hasValidSiteQualitySeverityLabelLength } from '@/lib/site-quality-label-length.mjs';
 
 import * as bffCore from "./bff-core.js";
@@ -100,6 +101,7 @@ import {
   loadActorIpcQuantityDisputes as loadActorIpcQuantityDisputesCommand,
   loadMyTenderEvaluations,
   loadMyTenderOpenings,
+  loadMyTenderClarificationsToAnswer,
   loadMyTenderRegistrations,
   loadPaymentIpcClaimOptions,
   loadPaymentIpcClaimDrafts,
@@ -225,6 +227,7 @@ import {
   configureProjectDesignDrawingPrefix as configureProjectDesignDrawingPrefixCommand,
   submitDesignDisciplineUnfreeze,
   submitDesignDrawingRegistration,
+  submitDesignDrawingSheetDetails,
   submitDesignRevisionDecision,
   submitDesignDrawingRevision,
   submitDesignRevisionEvidence,
@@ -831,6 +834,9 @@ export async function registerProjectDesignDrawing(
     title: string;
     drawingType: string;
     scale: string | null;
+    sheetSize?: string | null;
+    projection?: "first-angle" | "third-angle" | null;
+    cadReference?: string | null;
   },
 ) {
   return submitDesignDrawingRegistration(
@@ -856,6 +862,51 @@ export async function registerProjectDesignDrawing(
             title: drawing.title.trim(),
             drawing_type: drawing.drawingType.trim(),
             scale: drawing.scale?.trim() || null,
+            // Sheet details go only when given, so an older API that does not know them still accepts the drawing.
+            ...(drawing.sheetSize?.trim() ? { sheet_size: drawing.sheetSize.trim() } : {}),
+            ...(drawing.projection ? { projection: drawing.projection } : {}),
+            ...(drawing.cadReference?.trim() ? { cad_reference: drawing.cadReference.trim() } : {}),
+          }),
+        }),
+    },
+    input,
+  );
+}
+
+export async function saveProjectDesignDrawingSheetDetails(
+  handle: string,
+  input: {
+    projectId: string;
+    drawingId: string;
+    expectedRecordVersion: number;
+    scale: string | null;
+    sheetSize: string | null;
+    projection: "first-angle" | "third-angle" | null;
+    cadReference: string | null;
+  },
+) {
+  return submitDesignDrawingSheetDetails(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSave: async (accessToken, details) =>
+        fetch(projectDesignPath(details.projectId, `drawings/${encodeURIComponent(details.drawingId)}/sheet-details`), {
+          method: "PUT",
+          cache: "no-store",
+          redirect: "error",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            expected_record_version: details.expectedRecordVersion,
+            scale: details.scale?.trim() || null,
+            sheet_size: details.sheetSize?.trim() || null,
+            projection: details.projection,
+            cad_reference: details.cadReference?.trim() || null,
           }),
         }),
     },
@@ -2759,6 +2810,22 @@ export async function myTenderOpenings(handle: string) {
   });
 }
 
+/** Tenders whose bidder questions this consultant project director answers (owner request 11 Dec 2026). */
+export async function myTenderClarificationsToAnswer(handle: string) {
+  return loadMyTenderClarificationsToAnswer(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestMyTenderClarificationsToAnswer: async (accessToken) =>
+      fetch(new URL("/api/v1/tenders/my-clarifications-to-answer", required("IDENTITY_API_BASE_URL")), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  });
+}
+
 export async function tenderEvaluationQueue(handle: string, tenderId: string) {
   return loadTenderEvaluationQueue(
     handle,
@@ -3845,8 +3912,12 @@ export async function retryProjectDesignRevisionEvidenceAttach(
   );
 }
 
+/**
+ * `settings.uiLocale` is the language to read the project in: the language the viewer chose, or, when they have never
+ * chosen one, the project's own setting. `settings.savedUiLocale` is the stored project setting, for the settings form.
+ */
 export async function permittedProjectDetails(handle: string, projectId: string, selectors: ProjectSelectors = {}) {
-  return loadProjectDetails(
+  const result = await loadProjectDetails(
     handle,
     {
       getSessionCredentials,
@@ -3868,6 +3939,11 @@ export async function permittedProjectDetails(handle: string, projectId: string,
     projectId,
     selectors,
   );
+  if (result.status !== "ready") return result;
+  const chosen = (await cookies()).get("ba_locale")?.value;
+  const settings = result.project.settings;
+  const uiLocale = chosen === "en" || chosen === "ar" ? chosen : settings.uiLocale;
+  return { ...result, project: { ...result.project, settings: { ...settings, uiLocale, savedUiLocale: settings.uiLocale } } };
 }
 
 export async function setProjectUiLocale(

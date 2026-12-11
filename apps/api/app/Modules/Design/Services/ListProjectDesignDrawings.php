@@ -13,7 +13,7 @@ final readonly class ListProjectDesignDrawings
         private DesignDrawingRepository $drawings,
     ) {}
 
-    /** @return list<array{id: string, project_id: string, discipline: string, drawing_number: string, title: string, drawing_type: string, scale: string|null, status: string, record_version: int, business_revision: int, registered_at: string}>|null */
+    /** @return list<array{id: string, project_id: string, discipline: string, drawing_number: string, title: string, drawing_type: string, scale: string|null, sheet_size: string|null, projection: string|null, cad_reference: string|null, status: string, record_version: int, business_revision: int, registered_at: string}>|null */
     public function forCurrentUser(User $user, string $projectId): ?array
     {
         $visibleDisciplines = $this->access->visibleDisciplinesForCurrentUser($user, $projectId);
@@ -30,7 +30,7 @@ final readonly class ListProjectDesignDrawings
                 'drawing_number' => $drawing->drawing_number,
                 'title' => $drawing->title,
                 'drawing_type' => $drawing->drawing_type,
-                'scale' => $drawing->scale,
+                ...DesignDrawingSheetDetails::of($drawing),
                 'status' => $drawing->status,
                 'record_version' => (int) $drawing->record_version,
                 'business_revision' => (int) $drawing->business_revision,

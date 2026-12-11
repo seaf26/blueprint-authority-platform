@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { type BoqLineInput, parseBoqCsv, toMinorUnits } from "@/lib/boq-csv.mjs";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
@@ -311,7 +312,7 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
                     {data.items.map((line) => (
                       <tr key={line.item_code} className="border-b align-top">
                         <td className="py-2 pe-4" dir="ltr">{line.item_code}</td>
-                        <td className="py-2 pe-4">{line.description}</td>
+                        <td className="py-2 pe-4">{oneLanguage(line.description, locale)}</td>
                         <td className="py-2 pe-4" dir="ltr">{line.unit ?? copy.common.none}</td>
                         <td className="py-2 pe-4" dir="ltr">{line.quantity}</td>
                         <td className="py-2 pe-4">{line.unit_rate_minor === null ? copy.common.none : money(line.unit_rate_minor, data.currency, locale)}</td>

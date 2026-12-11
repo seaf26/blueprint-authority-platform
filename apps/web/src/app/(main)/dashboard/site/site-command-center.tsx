@@ -452,10 +452,14 @@ export function SiteCommandCenter({
       if (!target) return false;
 
       const disclosure = target.closest("details");
-      if (disclosure && !disclosure.open) {
-        disclosure.open = true;
-        window.requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
-      }
+      if (disclosure && !disclosure.open) disclosure.open = true;
+      // A link from Home ("Your tasks today") arrives by client navigation, where the browser does not jump to the
+      // anchor itself. Jump now, and once more after the lists above have loaded and pushed it down.
+      window.requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
+      for (const delay of [1500, 3000])
+        window.setTimeout(() => {
+          if (window.location.hash.slice(1) === encodedId) target.scrollIntoView({ block: "start" });
+        }, delay);
       return true;
     };
 
