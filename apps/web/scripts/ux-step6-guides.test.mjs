@@ -37,3 +37,18 @@ test("Help and guides is in everyone's menu, in English and Arabic", async () =>
   assert.match(locale, /help: "Help and guides",/);
   assert.match(locale, /help: "المساعدة والأدلة",/);
 });
+
+test("each guide has a screenshot in English and Arabic, with a caption", async () => {
+  const { existsSync } = await import("node:fs");
+  const guides = await source("lib/help/guides.ts");
+  const ids = [...guides.matchAll(/^ {4}id: "([a-z-]+)",$/gm)].map((match) => match[1]);
+  const screens = guides.slice(guides.indexOf("export const GUIDE_SCREENS"));
+  for (const id of ids) {
+    assert.match(screens, new RegExp(`"${id}": t\\(`), `no caption for ${id}`);
+    for (const locale of ["en", "ar"]) {
+      assert.ok(existsSync(new URL(`../public/help/${id}-${locale}.jpg`, import.meta.url)), `${id}-${locale}.jpg`);
+    }
+  }
+  const page = await source("app/(main)/dashboard/help/[guideId]/page.tsx");
+  assert.match(page, /src=\{`\/help\/\$\{guide\.id\}-\$\{locale\}\.jpg`\}/);
+});

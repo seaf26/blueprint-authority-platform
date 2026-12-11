@@ -951,6 +951,7 @@ export const HELP_COPY = {
     tips: "Good to know",
     print: "Print or save as PDF",
     printHint: 'In the print window, choose "Save as PDF" to keep a copy.',
+    screen: "What it looks like",
     notFound: "This guide does not exist.",
   },
   ar: {
@@ -975,6 +976,57 @@ export const HELP_COPY = {
     tips: "معلومات مفيدة",
     print: "طباعة أو حفظ PDF",
     printHint: "في نافذة الطباعة اختر «حفظ بصيغة PDF» للاحتفاظ بنسخة.",
+    screen: "كيف تبدو الصفحة",
     notFound: "هذا الدليل غير موجود.",
   },
 } as const;
+
+/**
+ * One screenshot per guide, taken from the practice project by status/guide-screens.mjs (owner said "Yes, add
+ * screenshots", 11 Dec 2026). Files: public/help/<guide id>-<en|ar>.jpg. Retake them when these pages change.
+ */
+export const GUIDE_SCREENS: Readonly<Record<string, GuideText>> = {
+  "company-admin": t(
+    "Company members: invite people and see who is active.",
+    "أعضاء الشركة: دعوة الأشخاص ومعرفة النشطين منهم.",
+  ),
+  "owner-ceo": t(
+    "Home: what waits on you, then each project's stage and figures.",
+    "الرئيسية: ما ينتظرك، ثم مرحلة كل مشروع وأرقامه.",
+  ),
+  "owner-pm": t(
+    "The project Overview: where the project stands and each part.",
+    "نظرة عامة على المشروع: موقف المشروع وكل جزء منه.",
+  ),
+  "owner-procurement": t(
+    "Evaluation setup: criteria, weights and the committee.",
+    "إعداد التقييم: المعايير والأوزان واللجنة.",
+  ),
+  "owner-tender-committee": t(
+    "Technical bid review: the tenders assigned to you.",
+    "مراجعة العروض الفنية: المناقصات المسندة إليك.",
+  ),
+  "owner-finance": t(
+    "Payments: every certificate on the contract and its status.",
+    "المستخلصات: كل شهادة على العقد وحالتها.",
+  ),
+  "consultant-director": t(
+    "Design: the drawing register with each drawing's status.",
+    "التصميم: سجل اللوحات وحالة كل لوحة.",
+  ),
+  "consultant-design": t("Transmittals: drafts and issued transmittals.", "كشوف الإرسال: المسودات والكشوف الصادرة."),
+  "consultant-site": t(
+    "Site: the work waiting for follow-up on this contract.",
+    "الموقع: الأعمال التي تنتظر المتابعة في هذا العقد.",
+  ),
+  "contractor-director": t(
+    "My Tenders: the tenders your company takes part in.",
+    "مناقصاتي: المناقصات التي تشارك فيها شركتك.",
+  ),
+  "contractor-estimator": t("Rate library: your company's private rates.", "مكتبة الأسعار: أسعار شركتك الخاصة."),
+  "contractor-site": t("Site forms: one button for each paper form.", "النماذج الميدانية: زر لكل نموذج ورقي."),
+  "platform-admin": t(
+    "Customer companies: add a company and its first administrator.",
+    "الشركات العميلة: إضافة شركة ومسؤولها الأول.",
+  ),
+};

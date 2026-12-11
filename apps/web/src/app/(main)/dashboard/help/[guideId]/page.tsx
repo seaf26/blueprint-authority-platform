@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -7,7 +8,7 @@ import type { Metadata } from "next";
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
-import { GUIDE_BASICS, guideById, HELP_COPY } from "@/lib/help/guides";
+import { GUIDE_BASICS, GUIDE_SCREENS, guideById, HELP_COPY } from "@/lib/help/guides";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 import { PrintGuideButton } from "./print-guide-button";
@@ -31,6 +32,7 @@ export default async function GuidePage({ params }: Props) {
   const copy = HELP_COPY[locale];
   const guide = guideById(guideId);
   if (!guide) notFound();
+  const screen = GUIDE_SCREENS[guide.id];
 
   return (
     <PageFrame locale={locale}>
@@ -40,7 +42,7 @@ export default async function GuidePage({ params }: Props) {
         #help-guide, #help-guide * { visibility: visible !important; }
         #help-guide { position: absolute; inset: 0; padding: 0 12mm; }
         #help-guide .no-print { display: none !important; }
-        #help-guide section { break-inside: avoid; }
+        #help-guide section, #help-guide figure { break-inside: avoid; }
       }`}</style>
       <article id="help-guide" className="flex flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
         <PageHeader
@@ -69,6 +71,25 @@ export default async function GuidePage({ params }: Props) {
             ))}
           </ul>
         </section>
+
+        {screen ? (
+          <figure aria-labelledby="guide-screen" className="flex flex-col gap-2">
+            <h2 id="guide-screen" className="text-lg font-semibold">
+              {copy.screen}
+            </h2>
+            <Image
+              src={`/help/${guide.id}-${locale}.jpg`}
+              alt={screen[locale]}
+              width={1280}
+              height={800}
+              // Loaded at once so the picture is there when the guide is printed.
+              loading="eager"
+              sizes="(min-width: 1024px) 896px, 100vw"
+              className="h-auto w-full max-w-4xl rounded-lg border shadow-sm"
+            />
+            <figcaption className="text-muted-foreground text-sm">{screen[locale]}</figcaption>
+          </figure>
+        ) : null}
 
         <section aria-labelledby="guide-tasks" className="flex flex-col gap-4">
           <h2 id="guide-tasks" className="text-lg font-semibold">
