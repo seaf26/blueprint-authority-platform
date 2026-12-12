@@ -15,7 +15,11 @@ test("the simple role screen chooses people, roles and places from lists and sen
   assert.match(form, /fetch\("\/api\/access-grants"/);
   assert.match(form, /crypto\.randomUUID\(\)/);
   assert.match(form, /permissionIds/);
-  assert.match(form, /restrictions: options\.restrictions/);
+  // Ready-made restrictions, except that a site engineer's role names the disciplines they inspect (12 Dec 2026).
+  assert.match(form, /: options\.restrictions,/);
+  assert.match(form, /SITE_ENGINEER_ROLE = "execution-site-engineer"/);
+  assert.match(form, /disciplines: SITE_DISCIPLINES\.filter/);
+  assert.match(form, /copy\.disciplinesMissing/);
   // Nothing the administrator types decides who, what or where: only lists, an end date and a note.
   assert.doesNotMatch(form, /name="target_account_id"|name="role_id"|name="permission_ids"/);
   assert.match(workspace, /<details/);

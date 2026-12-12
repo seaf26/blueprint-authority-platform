@@ -116,6 +116,8 @@ export async function loadSiteGroups(
     for (const task of tasks)
       byKind.set(task.kind, [...(byKind.get(task.kind) ?? []), { task, projectLabel: contract.projectLabel }]);
 
+  // Request numbers in the reader's own digits, like every other number on Home.
+  const requestNumbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { useGrouping: false });
   const groups: HomeGroup[] = ORDER.filter((kind) => byKind.has(kind)).map((kind) => ({
     id: `site-${kind}`,
     title: copy[kind].title,
@@ -127,7 +129,9 @@ export async function loadSiteGroups(
       return {
         id: task.id,
         title:
-          task.number === null ? task.title : interpolate(copy.numbered, { number: task.number, title: task.title }),
+          task.number === null
+            ? task.title
+            : interpolate(copy.numbered, { number: requestNumbers.format(task.number), title: task.title }),
         context: parts.join(" · "),
         href: task.href,
         status: task.status,

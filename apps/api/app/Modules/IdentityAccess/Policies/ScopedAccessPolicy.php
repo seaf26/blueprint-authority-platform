@@ -233,11 +233,35 @@ final readonly class ScopedAccessPolicy implements ScopedAccessAuthorizer
             if (($restrictions['disciplines'] ?? null) !== ['ALL_DISCIPLINES'] || $request->phase !== 'Design' || $request->discipline !== null) {
                 return false;
             }
-        } elseif (! $this->restrictionMatches($restrictions['disciplines'] ?? null, $request->discipline, 'ALL_DISCIPLINES')) {
+        } elseif (! $this->restrictionMatches($restrictions['disciplines'] ?? null, $request->discipline, 'ALL_DISCIPLINES')
+            && ! $this->siteEngineerGeneralWork($grant, $request)) {
+            return false;
+        } elseif ($this->needsNamedSiteDiscipline($grant, $request)
+            && ! in_array($request->discipline, $restrictions['disciplines'] ?? [], true)) {
             return false;
         }
 
         return $this->restrictionMatches($restrictions['phases'] ?? null, $request->phase, 'ALL_PHASES');
+    }
+
+    /**
+     * Owner decision 12 Dec 2026: a site engineer takes, or is sent, only inspection requests in a discipline their
+     * company admin has named on the grant. "All disciplines" does not count; nothing comes until one is set.
+     */
+    private function needsNamedSiteDiscipline(ScopedAccessGrant $grant, ScopedAccessRequest $request): bool
+    {
+        return $grant->role_id === 'execution-site-engineer'
+            && $request->permissionId === 'site.ir.claim'
+            && $request->discipline !== null;
+    }
+
+    /**
+     * A site engineer's named disciplines narrow only discipline work (such as inspection requests); work that names no
+     * discipline (reading the contract, Site lists, daily reports) stays as the role's permissions allow.
+     */
+    private function siteEngineerGeneralWork(ScopedAccessGrant $grant, ScopedAccessRequest $request): bool
+    {
+        return $grant->role_id === 'execution-site-engineer' && $request->discipline === null;
     }
 
     /**

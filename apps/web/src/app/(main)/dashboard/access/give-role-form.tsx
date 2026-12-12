@@ -30,6 +30,11 @@ export type RoleAssignmentOptions = {
 
 const KIND_ORDER: ScopeKind[] = ["company", "project", "tender", "contract"];
 
+// Owner decision 12 Dec 2026: a site engineer gets inspection requests only in the disciplines named on the role.
+const SITE_ENGINEER_ROLE = "execution-site-engineer";
+const SITE_DISCIPLINES = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] as const;
+const MEP_DISCIPLINES: readonly string[] = ["Mechanical", "Electrical", "Plumbing"];
+
 function csrfToken() {
   const entry = document.cookie.split(";").map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith("blueprint-csrf="));
   if (!entry) return null;
@@ -57,6 +62,7 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
   const [placeIndex, setPlaceIndex] = useState("");
   const [until, setUntil] = useState(() => localDate(1));
   const [note, setNote] = useState("");
+  const [disciplines, setDisciplines] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [message, setMessage] = useState<{ kind: "done" | "error"; text: string } | null>(null);
@@ -91,6 +97,8 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
     if (!person || !role || !place?.role_ids.includes(role.role_id) || permissionIds.length === 0) {
       return setMessage({ kind: "error", text: copy.incomplete });
     }
+    const namesDisciplines = role.role_id === SITE_ENGINEER_ROLE;
+    if (namesDisciplines && disciplines.length === 0) return setMessage({ kind: "error", text: copy.disciplinesMissing });
     if (!Number.isFinite(untilTime) || untilTime <= Date.now() || until > localDate(options.max_years, 1)) {
       return setMessage({ kind: "error", text: copy.untilInvalid });
     }
@@ -118,7 +126,9 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
           effectiveFrom: new Date().toISOString(),
           effectiveUntil: new Date(untilTime).toISOString(),
           context: {},
-          restrictions: options.restrictions,
+          restrictions: namesDisciplines
+            ? { ...options.restrictions, disciplines: SITE_DISCIPLINES.filter((name) => disciplines.includes(name)) }
+            : options.restrictions,
           reason: note.trim() || copy.defaultReason,
         }),
       });
@@ -191,6 +201,42 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
           </select>
         </label>
         <p className="-mt-3 text-muted-foreground text-xs">{copy.placeHelp}</p>
+        {roleId === SITE_ENGINEER_ROLE ? (
+          <fieldset className="grid gap-2 text-sm">
+            <legend className="mb-1.5">{copy.disciplines}</legend>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={MEP_DISCIPLINES.every((name) => disciplines.includes(name))}
+                onChange={(event) =>
+                  setDisciplines((current) =>
+                    event.target.checked
+                      ? [...new Set([...current, ...MEP_DISCIPLINES])]
+                      : current.filter((name) => !MEP_DISCIPLINES.includes(name)),
+                  )
+                }
+              />
+              {copy.disciplineMep}
+            </label>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {SITE_DISCIPLINES.map((name) => (
+                <label key={name} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={disciplines.includes(name)}
+                    onChange={(event) =>
+                      setDisciplines((current) =>
+                        event.target.checked ? [...current, name] : current.filter((other) => other !== name),
+                      )
+                    }
+                  />
+                  {copy.disciplineNames[name]}
+                </label>
+              ))}
+            </div>
+            <p className="text-muted-foreground text-xs">{copy.disciplinesHelp}</p>
+          </fieldset>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5 text-sm">{copy.until}
             <input type="date" className={fieldClass} required value={until} min={localDate(0, -1)} max={localDate(options.max_years, 1)} onChange={(event) => setUntil(event.target.value)} />

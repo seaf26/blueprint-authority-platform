@@ -162,6 +162,10 @@ final readonly class SiteInspectionQueue
                 'response_window_started_at' => $responseWindow === null ? null : $responseWindow['startsAt']->toISOString(),
                 'response_window_ends_at' => $responseWindow === null ? null : $responseWindow['endsAt']->toISOString(),
             ];
+            if ($toSend) {
+                // So the resident engineer can be told which discipline no engineer has yet (owner decision 12 Dec 2026).
+                $items[array_key_last($items)]['discipline'] = $row->discipline;
+            }
         }
 
         return ['status' => 'ready', 'items' => $items];

@@ -259,7 +259,11 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
         array $phases = ['Execution'],
         array $recordStates = ['ALL_RECORD_STATES'],
     ): void {
-        $restrictions = ['phases' => $phases, 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => $recordStates];
+        // A site engineer's role names their disciplines; "all disciplines" brings no inspection requests (12 Dec 2026).
+        $disciplines = $role === 'execution-site-engineer'
+            ? ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing']
+            : ['ALL_DISCIPLINES'];
+        $restrictions = ['phases' => $phases, 'disciplines' => $disciplines, 'recordStates' => $recordStates];
         $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
         if ($existing !== null) {
             if ($existing->customer_account_id !== $accountId || $existing->company_id !== $companyId

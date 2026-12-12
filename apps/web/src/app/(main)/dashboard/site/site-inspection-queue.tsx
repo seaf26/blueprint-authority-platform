@@ -37,6 +37,8 @@ type Item = {
   work_item: { code: string; description: string; discipline: string };
   /** A new request the Resident Engineer may send to one engineer (owner decision 11 Dec 2026). */
   sendable?: boolean;
+  /** The request's own discipline; sent only with requests to send. */
+  discipline?: string;
 };
 
 export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
@@ -277,7 +279,14 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground text-sm">{copy.noEngineer}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {item.discipline
+                      ? copy.noEngineerFor.replace(
+                          "{discipline}",
+                          disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline,
+                        )
+                      : copy.noEngineer}
+                  </p>
                 )}
               </div>
             ) : null}

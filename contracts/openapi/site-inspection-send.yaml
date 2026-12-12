@@ -80,11 +80,12 @@ components:
         record_version: { type: integer }
         assignable_accounts:
           type: array
-          description: Site engineers of the caller's company who may take this request.
+          description: Site engineers of the caller's company who may take this request; only those whose role names the request's discipline (owner decision 2026-12-12).
           items:
             type: object
             required: [id, label]
             properties: { id: { type: string, format: uuid }, label: { type: string } }
+        discipline: { type: string, enum: [Architectural, Structural, Mechanical, Electrical, Plumbing], description: "The request's discipline." }
         work_item: { type: object }
         location_grid: { type: [string, 'null'] }
         activity: { type: string }

@@ -170,7 +170,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'role_id' => 'execution-site-engineer',
             'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review'],
             'context' => [],
-            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            // A site engineer's role names their disciplines; "all disciplines" no longer brings inspection requests.
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'], 'recordStates' => ['ALL_RECORD_STATES']],
             'scope_kind' => 'contract',
             'scope_company_id' => null,
             'scope_project_id' => self::PROJECT_ID,
@@ -378,11 +379,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertNotContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
         DB::table('site_notifications')->where('id', $reassignmentNotice->id)->update(['source_business_version' => 1]);
 
-        $targetGrant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']];
+        $targetGrant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['submitted']];
         $targetGrant->save();
         self::assertNotContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
 
-        $targetGrant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['claimed']];
+        $targetGrant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['claimed']];
         $targetGrant->save();
         self::assertContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
 
@@ -492,6 +493,39 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID);
     }
 
+    public function test_a_site_engineer_gets_inspection_requests_only_in_a_discipline_named_on_their_role(): void
+    {
+        // Owner decision 12 Dec 2026: "all disciplines" or another discipline brings nothing; the named one does.
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $toSend = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/to-send';
+        $claim = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:claim';
+        $send = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:send';
+        $reUser = $this->residentEngineerUser();
+        $restrict = static fn (array $disciplines) => ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')
+            ->update(['restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => $disciplines, 'recordStates' => ['ALL_RECORD_STATES']]]);
+
+        foreach ([['ALL_DISCIPLINES'], ['Mechanical', 'Electrical', 'Plumbing']] as $index => $disciplines) {
+            $restrict($disciplines);
+            Passport::actingAs($reUser);
+            $this->getJson($toSend)->assertOk()
+                ->assertJsonPath('data.items.0.id', $inspectionId)
+                ->assertJsonPath('data.items.0.discipline', 'Structural')
+                ->assertJsonCount(0, 'data.items.0.assignable_accounts');
+            $this->postJson($send, ['targetAccountId' => self::CONSULTANT_ACCOUNT_ID], ['Idempotency-Key' => '82000000-0000-0000-0000-00000000012'.$index])
+                ->assertStatus(409)->assertJsonPath('error.code', 'ASSIGNEE_NOT_AVAILABLE');
+            Passport::actingAs($this->consultantUser);
+            $this->postJson($claim, [], ['Idempotency-Key' => '82000000-0000-0000-0000-00000000013'.$index])->assertForbidden();
+            self::assertSame('submitted', DB::table('site_inspection_requests')->where('id', $inspectionId)->value('state'));
+        }
+
+        $restrict(['Structural']);
+        Passport::actingAs($reUser);
+        $this->getJson($toSend)->assertOk()->assertJsonPath('data.items.0.assignable_accounts.0.id', self::CONSULTANT_ACCOUNT_ID);
+        Passport::actingAs($this->consultantUser);
+        $this->postJson($claim, [], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000139'])->assertCreated();
+    }
+
     public function test_only_an_appointed_resident_engineer_can_reassign_a_claimed_inspection_to_an_eligible_site_engineer(): void
     {
         $this->seedClaimableSiteInspection();
@@ -515,6 +549,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $reGrant->id = '95000000-0000-0000-0000-000000000008';
         $reGrant->customer_account_id = $reAccountId;
         $reGrant->role_id = 'execution-resident-engineer';
+        $reGrant->restrictions = ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']];
         $reGrant->save();
 
         $payload = ['targetAccountId' => $targetAccountId, 'recordVersion' => 2];
@@ -8019,6 +8054,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $grant->id = '95000000-0000-0000-0000-000000000008';
         $grant->customer_account_id = $accountId;
         $grant->role_id = 'execution-resident-engineer';
+        $grant->restrictions = ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']];
         $grant->effective_until = '2026-10-28 00:00:00';
         $grant->save();
 
