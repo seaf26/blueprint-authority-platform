@@ -91,6 +91,7 @@ export const projectAskCopy = {
     assistant: "Answer",
     sources: "Based on",
     notLinked: "open it from the Site page",
+    paperCopy: "opens the printed copy (read only)",
     left: "{count} answers left this month",
     disclaimer:
       "Answers are written by AI and can be wrong: open the record to check. Nothing is changed. The chat stays on this device until you start over or sign out.",
@@ -124,6 +125,7 @@ export const projectAskCopy = {
     assistant: "الإجابة",
     sources: "المصادر",
     notLinked: "افتحه من صفحة الموقع",
+    paperCopy: "يفتح النسخة المطبوعة (للقراءة فقط)",
     left: "متبقٍ {count} إجابة هذا الشهر",
     disclaimer:
       "الإجابات من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء: افتح السجل للتأكد. لا يتغير أي شيء. تبقى المحادثة على هذا الجهاز حتى تبدأ من جديد أو تسجّل الخروج.",
@@ -170,6 +172,16 @@ const SOURCE_ICONS = {
 
 type Copy = (typeof projectAskCopy)[DashboardLocale];
 
+/**
+ * Owner request 13 Dec 2026: owner staff cannot open a single inspection (9 Dec decision), but they can read the
+ * inspection-request register, so an inspection they cannot open links to its read-only printed copy instead.
+ */
+export function paperHref(projectId: string, source: Source): string | null {
+  if (source.kind !== "inspection") return null;
+  const query = new URLSearchParams({ kind: "ir", id: source.id, projectId, contractId: source.contractId });
+  return `/dashboard/site/records/print?${query.toString()}`;
+}
+
 /** One numbered source: a link when the person can open the record, plain words when they cannot. */
 function SourceLink({
   projectId,
@@ -184,6 +196,14 @@ function SourceLink({
   className: string;
   children: ReactNode;
 }) {
+  const paper = source.open ? null : paperHref(projectId, source);
+  if (paper) {
+    return (
+      <Link className={className} dir="auto" href={paper} title={`${source.label} (${copy.paperCopy})`}>
+        {children}
+      </Link>
+    );
+  }
   return source.open ? (
     <Link className={className} dir="auto" href={sourceHref(projectId, source)} title={source.label}>
       {children}
@@ -420,7 +440,7 @@ export function ProjectAskBox({
                         );
                         return (
                           <li className="min-w-0" key={`${source.kind}-${source.id}`}>
-                            {source.open ? (
+                            {source.open || paperHref(projectId, source) ? (
                               <SourceLink
                                 className="hover:bg-muted flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors"
                                 copy={copy}
