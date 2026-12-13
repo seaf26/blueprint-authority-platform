@@ -3,7 +3,13 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
-import { FormLetterheadFooter, type Letterhead, letterheadName, PartyMark } from "@/components/print/letterhead";
+import {
+  FormLetterheadFooter,
+  type Letterhead,
+  LetterheadBand,
+  letterheadName,
+  ownBand,
+} from "@/components/print/letterhead";
 import { PrintableSheet } from "@/components/site-forms/printable-sheet";
 import { fill, money, plain, ratesCopy } from "@/lib/company/rates";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -47,9 +53,7 @@ export default async function Page({ params }: { params: Promise<{ buildupId: st
   return (
     <PrintableSheet locale={locale} backHref={backHref} failed={null}>
       <article className="form-sheet" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-        <header className="form-letterhead" dir="ltr">
-          <PartyMark party={company} locale={locale} align={locale === "ar" ? "end" : "start"} />
-        </header>
+        <LetterheadBand band={ownBand(company, locale === "ar" ? "right" : "left")} locale={locale} />
         <h1>{ratesCopy[locale].sheetTitle}</h1>
         <p className="form-subtitle">({ratesCopy[locale === "ar" ? "en" : "ar"].sheetTitle})</p>
         <div className="form-fields">

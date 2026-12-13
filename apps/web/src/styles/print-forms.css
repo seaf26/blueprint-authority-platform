@@ -12,6 +12,10 @@
   min-height: 22mm;
 }
 
+.form-letterhead-center {
+  grid-template-columns: 1fr;
+}
+
 .form-mark {
   display: flex;
   align-items: center;

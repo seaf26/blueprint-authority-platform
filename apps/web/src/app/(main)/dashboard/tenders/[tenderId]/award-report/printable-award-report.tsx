@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { createPortal } from "react-dom";
 
+import { type Letterhead, LetterheadBand, ownBand } from "@/components/print/letterhead";
 import { Button } from "@/components/ui/button";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { postJson } from "@/lib/onboarding-client";
@@ -43,6 +44,7 @@ export function PrintableAwardReport({
   bids,
   minutes,
   award,
+  company = null,
 }: {
   locale: DashboardLocale;
   projectId: string;
@@ -54,6 +56,8 @@ export function PrintableAwardReport({
   bids: AwardBidRow[];
   minutes: AwardMinutesBlock | null;
   award: AwardFact[] | null;
+  /** The reader's own company letterhead, laid out as that company chose (owner request 2026-12-13). */
+  company?: Letterhead | null;
 }) {
   const copy = dashboardMessages[locale].awardReport;
   const columns = copy.columns;
@@ -80,6 +84,7 @@ export function PrintableAwardReport({
   const head = "py-1.5 pe-3 text-start font-semibold";
   const paper = (
     <article data-print-paper lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-5 text-sm">
+      {company ? <LetterheadBand band={ownBand(company, locale === "ar" ? "right" : "left")} locale={locale} /> : null}
       <header className="space-y-2 border-b pb-3">
         <h2 className="text-lg font-semibold">{copy.title}</h2>
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">

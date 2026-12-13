@@ -39,6 +39,14 @@ final class CompanyProfileController extends Controller
             return $this->error('VALIDATION_FAILED', 'Send record_version and a profile object of known fields.', 422);
         }
         foreach ($changes as $key => $value) {
+            $choices = CompanyProfiles::LAYOUT_CHOICES[$key] ?? null;
+            if ($choices !== null) {
+                if ($value !== null && ! in_array($value, $choices, true)) {
+                    return $this->error('VALIDATION_FAILED', 'Unknown paper layout choice.', 422);
+                }
+
+                continue;
+            }
             $limit = CompanyProfiles::TEXT_LIMITS[$key] ?? null;
             if ($limit === null || ($value !== null && (! is_string($value) || mb_strlen($value) > $limit || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', $value) === 1))) {
                 return $this->error('VALIDATION_FAILED', 'Unknown field or value too long.', 422);

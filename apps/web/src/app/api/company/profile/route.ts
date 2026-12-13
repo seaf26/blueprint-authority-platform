@@ -9,14 +9,21 @@ const LIMITS: Record<string, number> = {
   website: 160,
 };
 
+/** Paper layout choices (owner request 2026-12-13); null keeps the standard layout. */
+const CHOICES: Record<string, readonly string[]> = {
+  logo_position: ["left", "center", "right"],
+  second_logo: ["none", "owner", "consultant", "contractor"],
+};
+
 const isProfileChanges = (value: unknown) =>
   value !== null &&
   typeof value === "object" &&
   !Array.isArray(value) &&
   Object.keys(value).length > 0 &&
-  Object.entries(value as Record<string, unknown>).every(
-    ([key, text]) =>
-      Object.hasOwn(LIMITS, key) && (text === null || (typeof text === "string" && text.length <= LIMITS[key])),
+  Object.entries(value as Record<string, unknown>).every(([key, text]) =>
+    Object.hasOwn(CHOICES, key)
+      ? text === null || (typeof text === "string" && CHOICES[key].includes(text))
+      : Object.hasOwn(LIMITS, key) && (text === null || (typeof text === "string" && text.length <= LIMITS[key])),
   );
 
 /** The caller's own company letterhead (names, contact lines, logo) for printed site forms. */

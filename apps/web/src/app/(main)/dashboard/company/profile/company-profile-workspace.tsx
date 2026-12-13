@@ -2,7 +2,14 @@
 
 import { useRef, useState } from "react";
 
-import { FormLetterheadFooter, type Letterhead, PartyMark } from "@/components/print/letterhead";
+import {
+  type LetterheadBandParties as Band,
+  FormLetterheadFooter,
+  type Letterhead,
+  LetterheadBand,
+  type LogoPosition,
+  type SecondLogo,
+} from "@/components/print/letterhead";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CompanyProfileCopy } from "@/lib/i18n/company-profile-copy";
@@ -40,6 +47,20 @@ const DIRECTIONS: Record<TextField, "rtl" | "ltr" | "auto"> = {
 };
 const fieldClass = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-70";
 
+type PositionChoice = LogoPosition | "standard";
+const POSITIONS: { value: PositionChoice; label: keyof CompanyProfileCopy }[] = [
+  { value: "standard", label: "positionStandard" },
+  { value: "left", label: "positionLeft" },
+  { value: "center", label: "positionCenter" },
+  { value: "right", label: "positionRight" },
+];
+const SECONDS: { value: SecondLogo; label: keyof CompanyProfileCopy; type: string | null }[] = [
+  { value: "none", label: "secondNone", type: null },
+  { value: "owner", label: "secondOwner", type: "Owner" },
+  { value: "consultant", label: "secondConsultant", type: "Consultant" },
+  { value: "contractor", label: "secondContractor", type: "Contractor" },
+];
+
 type Outcome = { ok: true; data: CompanyProfile } | { ok: false; status: number; code: string };
 
 async function send(path: string, init: RequestInit): Promise<Outcome> {
@@ -76,6 +97,12 @@ export function CompanyProfileWorkspace({
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const editable = profile.can_edit;
+  const [position, setPosition] = useState<PositionChoice>(initial.logo_position ?? "standard");
+  const [second, setSecond] = useState<SecondLogo>(initial.second_logo ?? "none");
+  // A company does not pick its own kind as "the other side".
+  const secondChoices = SECONDS.filter(
+    (choice) => choice.type === null || !profile.company_types.includes(choice.type),
+  );
 
   async function refresh() {
     const response = await fetch("/api/company/profile", { credentials: "same-origin", cache: "no-store" }).catch(
@@ -94,6 +121,8 @@ export function CompanyProfileWorkspace({
     setPending(false);
     if (result.ok) {
       setProfile(result.data);
+      setPosition(result.data.logo_position ?? "standard");
+      setSecond(result.data.second_logo ?? "none");
       setDraft(
         Object.fromEntries(TEXT_FIELDS.map((key) => [key, result.data[key] ?? ""])) as Record<TextField, string>,
       );
@@ -131,6 +160,24 @@ export function CompanyProfileWorkspace({
     await finish(result, copy.saved);
   }
 
+  async function saveLayout() {
+    if (pending || !editable) return;
+    setPending(true);
+    setMessage(null);
+    const result = await send("/api/company/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        record_version: profile.record_version,
+        profile: {
+          logo_position: position === "standard" ? null : position,
+          second_logo: position === "standard" || position === "center" || second === "none" ? null : second,
+        },
+      }),
+    });
+    await finish(result, copy.layoutSaved);
+  }
+
   async function uploadLogo(file: File) {
     if (pending || !editable) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 524288) {
@@ -163,6 +210,27 @@ export function CompanyProfileWorkspace({
     ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, draft[key].trim() || null])),
   };
 
+  // The preview shows the chosen layout, with a stand-in for the other company's logo.
+  const other: Letterhead = {
+    company_id: "other",
+    company_label: copy.otherCompany,
+    name_en: copy.otherCompany,
+    name_ar: copy.otherCompany,
+    address: null,
+    phone: null,
+    email: null,
+    website: null,
+    logo: null,
+  };
+  const showSecond = position !== "standard" && position !== "center" && second !== "none";
+  const previewBands: Record<PositionChoice, Band> = {
+    standard: { left: preview, center: null, right: other },
+    center: { left: null, center: preview, right: null },
+    left: { left: preview, center: null, right: showSecond ? other : null },
+    right: { left: showSecond ? other : null, center: null, right: preview },
+  };
+  const previewBand = previewBands[position];
+
   return (
     <div className="grid gap-6">
       {message ? (
@@ -183,10 +251,7 @@ export function CompanyProfileWorkspace({
         </CardHeader>
         <CardContent>
           <div className="form-paper-preview" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
-            <header className="form-letterhead">
-              <PartyMark party={preview} locale={locale} align="start" />
-              <div className="form-mark" />
-            </header>
+            <LetterheadBand band={previewBand} locale={locale} />
             <div className="form-preview-body" />
             <FormLetterheadFooter party={preview} locale={locale} />
           </div>
@@ -228,6 +293,68 @@ export function CompanyProfileWorkspace({
                   {copy.removeLogo}
                 </Button>
               ) : null}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.layoutTitle}</CardTitle>
+          <CardDescription>{copy.layoutHint}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-5">
+          <fieldset className="grid gap-2" disabled={!editable || pending}>
+            <legend className="mb-1 text-sm font-medium">{copy.positionLabel}</legend>
+            <div className="flex flex-wrap gap-2">
+              {POSITIONS.map((choice) => (
+                <label
+                  key={choice.value}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                >
+                  <input
+                    type="radio"
+                    name="logo-position"
+                    value={choice.value}
+                    checked={position === choice.value}
+                    onChange={() => setPosition(choice.value)}
+                  />
+                  {copy[choice.label]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset
+            className="grid gap-2"
+            disabled={!editable || pending || position === "standard" || position === "center"}
+          >
+            <legend className="mb-1 text-sm font-medium">{copy.secondLabel}</legend>
+            <div className="flex flex-wrap gap-2">
+              {secondChoices.map((choice) => (
+                <label
+                  key={choice.value}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:disabled]:opacity-60"
+                >
+                  <input
+                    type="radio"
+                    name="second-logo"
+                    value={choice.value}
+                    checked={second === choice.value}
+                    onChange={() => setSecond(choice.value)}
+                  />
+                  {copy[choice.label]}
+                </label>
+              ))}
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {position === "center" ? copy.secondCenterNote : copy.secondContractNote}
+            </p>
+          </fieldset>
+          {editable ? (
+            <div>
+              <Button type="button" disabled={pending} onClick={() => void saveLayout()}>
+                {pending ? copy.saving : copy.saveLayout}
+              </Button>
             </div>
           ) : null}
         </CardContent>

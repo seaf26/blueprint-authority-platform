@@ -14,6 +14,9 @@ final class CompanyProfiles
 {
     public const TEXT_LIMITS = ['name_en' => 160, 'name_ar' => 160, 'address' => 300, 'phone' => 80, 'email' => 160, 'website' => 160];
 
+    /** Paper layout choices (owner request 2026-12-13). Null keeps the standard layout. */
+    public const LAYOUT_CHOICES = ['logo_position' => ['left', 'center', 'right'], 'second_logo' => ['none', 'owner', 'consultant', 'contractor']];
+
     public const LOGO_MAX_BYTES = 524288;
 
     /** @var array<int,string> Media types we accept, keyed by what the file's own bytes say. SVG is refused: it can carry script. */
@@ -93,6 +96,7 @@ final class CompanyProfiles
             return ['status' => 'not-found'];
         }
         $project = DB::table('projects')->where('id', $contract->project_id)->first(['id', 'label']);
+        $viewer = DB::table('company_profiles')->where('company_id', $account->company_id)->first(['logo_position', 'second_logo']);
 
         return ['status' => 'available', 'letterhead' => [
             'contract_id' => (string) $contract->id,
@@ -100,6 +104,12 @@ final class CompanyProfiles
             'owner' => $this->present((string) $contract->owner_company_id, false),
             'consultants' => array_map(fn (string $id): array => $this->present($id, false), $consultants),
             'contractor' => $this->present((string) $contract->awarded_company_id, false),
+            // The layout the reader's own company chose for the papers its people print.
+            'viewer' => [
+                'company_id' => (string) $account->company_id,
+                'logo_position' => $viewer?->logo_position,
+                'second_logo' => $viewer?->second_logo,
+            ],
         ]];
     }
 
@@ -146,6 +156,8 @@ final class CompanyProfiles
             'phone' => $row?->phone, 'email' => $row?->email, 'website' => $row?->website,
             'logo' => $row !== null && $row->logo_base64 !== null && $row->logo_media_type !== null
                 ? 'data:'.$row->logo_media_type.';base64,'.$row->logo_base64 : null,
+            'logo_position' => $row?->logo_position,
+            'second_logo' => $row?->second_logo,
         ];
 
         return $withVersion ? $profile + ['record_version' => $row === null ? 0 : (int) $row->record_version] : $profile;

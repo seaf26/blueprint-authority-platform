@@ -14,7 +14,13 @@ export type Letterhead = {
   email: string | null;
   website: string | null;
   logo: string | null;
+  /** Paper layout (owner request 2026-12-13). Missing or null = the standard layout. */
+  logo_position?: LogoPosition | null;
+  second_logo?: SecondLogo | null;
 };
+
+export type LogoPosition = "left" | "center" | "right";
+export type SecondLogo = "none" | "owner" | "consultant" | "contractor";
 
 export type ContractLetterhead = {
   contract_id: string;
@@ -22,6 +28,8 @@ export type ContractLetterhead = {
   owner: Letterhead;
   consultants: Letterhead[];
   contractor: Letterhead;
+  /** The layout chosen by the reader's own company. Older APIs leave it out. */
+  viewer?: { company_id: string; logo_position: LogoPosition | null; second_logo: SecondLogo | null };
 };
 
 export function letterheadName(party: Letterhead | null | undefined, locale: "en" | "ar"): string {
@@ -45,12 +53,13 @@ export function PartyMark({
 }: {
   party: Letterhead | null | undefined;
   locale: "en" | "ar";
-  align: "start" | "end";
+  align: "start" | "center" | "end";
 }) {
   if (!party) return <div className="form-mark" />;
   const name = letterheadName(party, locale);
+  const justify = { start: "flex-start", center: "center", end: "flex-end" }[align];
   return (
-    <div className="form-mark" style={{ justifyContent: align === "start" ? "flex-start" : "flex-end" }}>
+    <div className="form-mark" style={{ justifyContent: justify }}>
       {isSafeLogo(party.logo) ? (
         // biome-ignore lint/performance/noImgElement: a data: URL logo printed on paper; next/image adds nothing here.
         <img src={party.logo} alt={name} className="form-mark-logo" />
@@ -61,7 +70,72 @@ export function PartyMark({
   );
 }
 
-/** Top band: the consultant (who supervises and signs) on the reading-start side, the owner on the other. */
+export type LetterheadBandParties = { left: Letterhead | null; center: Letterhead | null; right: Letterhead | null };
+type Band = LetterheadBandParties;
+
+/**
+ * Which logo goes where at the top of the paper (owner request 2026-12-13). The reader's own company may choose where
+ * its logo sits (left, centre or right) and whether another party's logo prints on the other side. Without a choice
+ * the standard layout stays: the consultant (who supervises and signs) on the left, the owner on the right.
+ */
+export function letterheadBand(
+  letterhead: ContractLetterhead | null,
+  layout?: { company_id: string; logo_position: LogoPosition | null; second_logo: SecondLogo | null } | null,
+): Band {
+  const consultant = letterhead?.consultants[0] ?? null;
+  const standard: Band = {
+    left: consultant ?? letterhead?.contractor ?? null,
+    center: null,
+    right: letterhead?.owner ?? null,
+  };
+  const choice = layout ?? letterhead?.viewer ?? null;
+  if (!letterhead || !choice?.logo_position) return standard;
+  const parties = [letterhead.owner, ...letterhead.consultants, letterhead.contractor];
+  const own = parties.find((party) => party?.company_id === choice.company_id) ?? null;
+  if (!own) return standard;
+  const pick: Record<SecondLogo, Letterhead | null> = {
+    none: null,
+    owner: letterhead.owner,
+    consultant,
+    contractor: letterhead.contractor,
+  };
+  const picked = choice.second_logo ? pick[choice.second_logo] : null;
+  const second = picked && picked.company_id !== own.company_id ? picked : null;
+  if (choice.logo_position === "center") return { left: null, center: own, right: null };
+  return choice.logo_position === "left"
+    ? { left: own, center: null, right: second }
+    : { left: second, center: null, right: own };
+}
+
+/** One company's own layout on a paper that has no contract (price build-up, award report). */
+export function ownBand(company: Letterhead | null, standard: "left" | "right" = "left"): Band {
+  const position = company?.logo_position ?? standard;
+  if (!company) return { left: null, center: null, right: null };
+  return {
+    left: position === "left" ? company : null,
+    center: position === "center" ? company : null,
+    right: position === "right" ? company : null,
+  };
+}
+
+/** Top band of a printed paper, laid out left to right whatever the language, as on the paper forms. */
+export function LetterheadBand({ band, locale }: { band: Band; locale: "en" | "ar" }) {
+  if (band.center) {
+    return (
+      <header className="form-letterhead form-letterhead-center" dir="ltr">
+        <PartyMark party={band.center} locale={locale} align="center" />
+      </header>
+    );
+  }
+  return (
+    <header className="form-letterhead" dir="ltr">
+      {band.left ? <PartyMark party={band.left} locale={locale} align="start" /> : <div className="form-mark" />}
+      {band.right ? <PartyMark party={band.right} locale={locale} align="end" /> : <div className="form-mark" />}
+    </header>
+  );
+}
+
+/** Top band for a contract paper, following the reader's company layout. */
 export function FormLetterheadHeader({
   letterhead,
   locale,
@@ -70,13 +144,7 @@ export function FormLetterheadHeader({
   locale: "en" | "ar";
 }) {
   if (!letterhead) return null;
-  const consultant = letterhead.consultants[0] ?? null;
-  return (
-    <header className="form-letterhead">
-      <PartyMark party={consultant ?? letterhead.contractor} locale={locale} align="start" />
-      <PartyMark party={letterhead.owner} locale={locale} align="end" />
-    </header>
-  );
+  return <LetterheadBand band={letterheadBand(letterhead)} locale={locale} />;
 }
 
 /** Footer band: contact lines of the issuing company. */

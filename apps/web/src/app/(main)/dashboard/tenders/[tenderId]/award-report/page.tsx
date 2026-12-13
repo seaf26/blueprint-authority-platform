@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import type { Letterhead } from "@/components/print/letterhead";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -60,6 +61,9 @@ export default async function Page({ params }: Props) {
   const timeZone = settings?.timezone ?? "UTC";
   const projectLabel = project.status === "ready" ? project.project.label : null;
   if (!report.openedAt) return <Notice locale={locale} kind="not-opened" tenderId={tenderId} />;
+  // The reader's own letterhead and paper layout; the report prints without it if the profile cannot be read.
+  const profile = await onboardingSessionRequest(handle, "GET", "/api/v1/company/profile");
+  const company = profile.status === "ok" ? (profile.data as Letterhead) : null;
 
   const copy = dashboardMessages[locale].awardReport;
   const numberLocale = locale === "ar" ? "ar-EG" : "en-GB";
@@ -163,6 +167,7 @@ export default async function Page({ params }: Props) {
         bids={bids}
         minutes={minutes}
         award={award}
+        company={company}
       />
     </PageFrame>
   );

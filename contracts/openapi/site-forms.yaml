@@ -52,6 +52,8 @@ paths:
                     phone: { type: [string, 'null'], maxLength: 80 }
                     email: { type: [string, 'null'], maxLength: 160 }
                     website: { type: [string, 'null'], maxLength: 160 }
+                    logo_position: { type: [string, 'null'], enum: [left, center, right, null], description: 'Where this company''s logo prints at the top of the papers its people print. Null = standard layout.' }
+                    second_logo: { type: [string, 'null'], enum: [none, owner, consultant, contractor, null], description: 'Another party of the contract whose logo prints on the other side. Ignored when logo_position is center.' }
       responses:
         '200':
           description: The saved letterhead.
@@ -966,6 +968,8 @@ components:
         email: { type: [string, 'null'] }
         website: { type: [string, 'null'] }
         logo: { type: [string, 'null'], description: 'data: URL of a PNG, JPEG or WebP image' }
+        logo_position: { type: [string, 'null'], enum: [left, center, right, null] }
+        second_logo: { type: [string, 'null'], enum: [none, owner, consultant, contractor, null] }
     CompanyProfileEnvelope:
       type: object
       required: [data, meta]
@@ -997,6 +1001,14 @@ components:
             owner: { $ref: '#/components/schemas/Letterhead' }
             consultants: { type: array, items: { $ref: '#/components/schemas/Letterhead' } }
             contractor: { $ref: '#/components/schemas/Letterhead' }
+            viewer:
+              type: object
+              description: The paper layout chosen by the reader's own company (owner request 2026-12-13).
+              required: [company_id, logo_position, second_logo]
+              properties:
+                company_id: { type: string, format: uuid }
+                logo_position: { type: [string, 'null'], enum: [left, center, right, null] }
+                second_logo: { type: [string, 'null'], enum: [none, owner, consultant, contractor, null] }
         meta: { type: object }
     DailyReportSheet:
       type: object

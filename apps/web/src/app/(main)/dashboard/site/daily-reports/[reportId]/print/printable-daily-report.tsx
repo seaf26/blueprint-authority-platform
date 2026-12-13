@@ -9,8 +9,8 @@ import { createPortal } from "react-dom";
 import {
   type ContractLetterhead,
   FormLetterheadFooter,
+  FormLetterheadHeader,
   letterheadName,
-  PartyMark,
 } from "@/components/print/letterhead";
 import { SignatureImage } from "@/components/site-forms/signature-image";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,6 @@ function DailyReportSheetPaper({
   const { report, sheet } = data;
   const content = report.content;
   const day = new Date(`${report.reportDate}T12:00:00Z`).getUTCDay();
-  const consultant = letterhead?.consultants[0] ?? null;
 
   const activities = sheet?.activities.length
     ? sheet.activities
@@ -91,10 +90,7 @@ function DailyReportSheetPaper({
   return (
     <article className="form-sheet" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       {/* The paper keeps the consultant's mark on the left and the owner's on the right in both languages. */}
-      <header className="form-letterhead" dir="ltr">
-        <PartyMark party={consultant ?? letterhead?.contractor} locale={locale} align="start" />
-        <PartyMark party={letterhead?.owner} locale={locale} align="end" />
-      </header>
+      <FormLetterheadHeader letterhead={letterhead} locale={locale} />
       <h1>{copy.printTitle}</h1>
       {report.state !== "issued" ? <p className="form-subtitle">{copy.draftMark}</p> : null}
       {report.correctsReportId ? <p className="form-subtitle">{copy.correctionMark}</p> : null}

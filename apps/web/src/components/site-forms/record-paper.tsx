@@ -1,8 +1,8 @@
 import {
   type ContractLetterhead,
   FormLetterheadFooter,
+  FormLetterheadHeader,
   letterheadName,
-  PartyMark,
 } from "@/components/print/letterhead";
 import { SignatureImage } from "@/components/site-forms/signature-image";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -113,10 +113,7 @@ export function RecordPaper({
   const align = { textAlign: locale === "ar" ? "right" : "left" } as const;
   return (
     <article className="form-sheet" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <header className="form-letterhead" dir="ltr">
-        <PartyMark party={consultant ?? letterhead?.contractor} locale={locale} align="start" />
-        <PartyMark party={letterhead?.owner} locale={locale} align="end" />
-      </header>
+      <FormLetterheadHeader letterhead={letterhead} locale={locale} />
       <h1>{doc.title[locale]}</h1>
       <p className="form-subtitle">({doc.title[locale === "ar" ? "en" : "ar"]})</p>
 
