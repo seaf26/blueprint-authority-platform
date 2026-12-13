@@ -19,13 +19,17 @@ import {
 import { AiAllowance, AiMark, AiStatus, AiWorkingSteps } from "@/components/ai/ai-parts";
 import { Button } from "@/components/ui/button";
 import { VoiceTextarea } from "@/components/voice-textarea";
+import { askKey, readKeptChat, writeKeptChat } from "@/lib/ai/ask-history";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
 
+import { useViewerAccountId } from "../../_components/viewer-access";
+
 /**
  * Spec 353 (AI job 4): "Ask your project" on the project Overview. Owner decisions 11 Dec 2026: managers only, site and
- * progress records only (no money), the chat is not kept. The box shows only when the API says this person may ask and
- * the assistant is on. Answers are read-only and link to the records they used.
+ * progress records only (no money). The box shows only when the API says this person may ask and the assistant is on.
+ * Answers are read-only and link to the records they used. Owner request 13 Dec 2026: the chat is kept on this device
+ * (per person and project) until "Start over" or sign-out, so leaving the page no longer loses it.
  */
 
 type Source = {
@@ -36,6 +40,28 @@ type Source = {
   open: boolean;
 };
 type Turn = { role: "person"; text: string } | { role: "assistant"; text: string; sources: Source[] };
+
+const SOURCE_KINDS = new Set(["ncr", "inspection", "rfi", "meeting", "daily-report", "task", "programme"]);
+function isTurn(value: unknown): value is Turn {
+  if (!value || typeof value !== "object") return false;
+  const turn = value as { role?: unknown; text?: unknown; sources?: unknown };
+  if (typeof turn.text !== "string") return false;
+  if (turn.role === "person") return true;
+  return (
+    turn.role === "assistant" &&
+    Array.isArray(turn.sources) &&
+    turn.sources.every(
+      (source) =>
+        source &&
+        typeof source === "object" &&
+        SOURCE_KINDS.has((source as Source).kind) &&
+        typeof (source as Source).id === "string" &&
+        typeof (source as Source).contractId === "string" &&
+        typeof (source as Source).label === "string" &&
+        typeof (source as Source).open === "boolean",
+    )
+  );
+}
 
 export const projectAskCopy = {
   en: {
@@ -67,7 +93,7 @@ export const projectAskCopy = {
     notLinked: "open it from the Site page",
     left: "{count} answers left this month",
     disclaimer:
-      "Answers are written by AI and can be wrong: open the record to check. Nothing is changed and the chat is not kept.",
+      "Answers are written by AI and can be wrong: open the record to check. Nothing is changed. The chat stays on this device until you start over or sign out.",
     failed: {
       declined: "The assistant could not answer that. Try asking in another way.",
       "limit-reached": "Your company has used this month's answers.",
@@ -100,7 +126,7 @@ export const projectAskCopy = {
     notLinked: "افتحه من صفحة الموقع",
     left: "متبقٍ {count} إجابة هذا الشهر",
     disclaimer:
-      "الإجابات من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء: افتح السجل للتأكد. لا يتغير أي شيء ولا تُحفظ المحادثة.",
+      "الإجابات من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء: افتح السجل للتأكد. لا يتغير أي شيء. تبقى المحادثة على هذا الجهاز حتى تبدأ من جديد أو تسجّل الخروج.",
     failed: {
       declined: "لم يستطع المساعد الإجابة. جرّب صياغة السؤال بطريقة أخرى.",
       "limit-reached": "استهلكت شركتك إجابات هذا الشهر.",
@@ -230,6 +256,19 @@ export function ProjectAskBox({
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
   // A string, so a new array from the parent does not ask the server again on every render.
   const roleKey = forRoles?.join(",") ?? "";
+  const accountId = useViewerAccountId();
+  const storageKey = accountId ? askKey(accountId, projectId) : null;
+  const [restored, setRestored] = useState(false);
+
+  // The earlier chat comes back when the page opens again on this device.
+  useEffect(() => {
+    if (storageKey) setTurns(readKeptChat(storageKey, isTurn));
+    setRestored(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (restored && storageKey) writeKeptChat(storageKey, turns);
+  }, [turns, restored, storageKey]);
 
   useEffect(() => {
     let live = true;

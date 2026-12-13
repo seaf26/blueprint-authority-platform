@@ -5,10 +5,13 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { clearKeptAskChats } from "@/lib/ai/ask-history";
 import { clearAllDrafts } from "@/lib/form-drafts/form-drafts.client";
 import { wipeOfflineData } from "@/lib/offline/idb-store.mjs";
 
 type LogoutButtonProps = {
+  /** A small button for the top bar of every page; errors show beside it. */
+  compact?: boolean;
   label: string;
   pendingLabel: string;
   errorLabel: string;
@@ -28,7 +31,13 @@ function csrfCookieValue() {
   }
 }
 
-export function LogoutButton({ label, pendingLabel, errorLabel, missingCsrfLabel }: LogoutButtonProps) {
+export function LogoutButton({
+  compact = false,
+  label,
+  pendingLabel,
+  errorLabel,
+  missingCsrfLabel,
+}: LogoutButtonProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +64,8 @@ export function LogoutButton({ label, pendingLabel, errorLabel, missingCsrfLabel
       }
       // Owner request 9 Dec 2026: half-filled form drafts are cleared on sign-out too.
       clearAllDrafts();
+      // Owner request 13 Dec 2026: "Ask your project" chats are kept on this device until sign-out.
+      clearKeptAskChats();
       // Spec 347 (owner decision 9 Dec 2026): signing out wipes everything kept on this phone for offline use.
       await wipeOfflineData();
       window.location.assign("/auth/v2/login");
@@ -62,6 +73,30 @@ export function LogoutButton({ label, pendingLabel, errorLabel, missingCsrfLabel
       setError(errorLabel);
       setPending(false);
     }
+  }
+
+  if (compact) {
+    return (
+      <div className="flex items-center gap-2">
+        {error ? (
+          <p className="hidden max-w-48 text-destructive text-xs md:block" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <Button
+          aria-label={pending ? pendingLabel : label}
+          disabled={pending}
+          onClick={signOut}
+          size="sm"
+          title={error ?? label}
+          type="button"
+          variant="ghost"
+        >
+          <LogOut aria-hidden="true" />
+          <span className="hidden md:inline">{pending ? pendingLabel : label}</span>
+        </Button>
+      </div>
+    );
   }
 
   return (

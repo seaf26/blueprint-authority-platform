@@ -26,8 +26,8 @@ import { getPreference } from "@/server/server-actions";
 import { AccountPreferencesSync } from "./_components/account-preferences-sync";
 import { FormDraftKeeper } from "./_components/form-draft-keeper";
 import { LayoutControls } from "./_components/header/layout-controls";
-import { DashboardLocaleSync } from "./_components/header/locale-sync";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
+import { DashboardLocaleSync } from "./_components/header/locale-sync";
 import { PlaceBar } from "./_components/header/place-bar";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
@@ -35,6 +35,7 @@ import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
 import { ViewerAccessProvider } from "./_components/viewer-access";
 import { WorkContextProvider } from "./_components/work-context";
+import { LogoutButton } from "./account/_components/logout-button";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
@@ -105,7 +106,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 
   return (
     <WorkContextProvider accountId={account.customer.id} initial={rememberedWork}>
-      <ViewerAccessProvider companyTypes={account.customer.companyTypes}>
+      <ViewerAccessProvider companyTypes={account.customer.companyTypes} accountId={account.customer.id}>
         <SidebarProvider
           dir={direction}
           defaultOpen={defaultOpen}
@@ -173,6 +174,14 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   <LocaleSwitcher locale={locale} />
                   <LayoutControls locale={locale} />
                   <ThemeSwitcher locale={locale} />
+                  {/* Owner request 13 Dec 2026: sign out from every page, not only from Account settings. */}
+                  <LogoutButton
+                    compact
+                    label={dashboardMessages[locale].accountSettings.signOut}
+                    pendingLabel={dashboardMessages[locale].accountSettings.signingOut}
+                    errorLabel={dashboardMessages[locale].accountSettings.signOutError}
+                    missingCsrfLabel={dashboardMessages[locale].accountSettings.signOutMissingCsrf}
+                  />
                 </div>
               </div>
             </header>
