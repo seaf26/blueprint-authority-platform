@@ -1406,6 +1406,52 @@ final class SiteRfiTest extends TestCase
         self::assertSame(0, DB::table('site_assistant_uses')->count(), 'Listing helpers uses none of the allowance.');
     }
 
+    /** Spec 357: the agent plans only forms the person may fill, drafts each with that form's assistant, and sends nothing. */
+    public function test_site_agent_plans_only_the_persons_own_forms_and_sends_nothing(): void
+    {
+        $this->fakeIssueAssistant(configured: false);
+        $this->getJson('/api/v1/agent')->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.contracts', []);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/agent/plans', ['request' => 'RFI about C4'], ['Accept' => 'application/json'])
+            ->assertNotFound()->assertJsonPath('error.code', 'ASSISTANT_DISABLED');
+
+        config(['services.site_assistant.monthly_drafts_per_company' => 5]);
+        $fake = $this->fakeIssueAssistant();
+        $place = $this->getJson('/api/v1/agent')->assertOk()->assertJsonPath('data.available', true)->json('data.contracts.0');
+        self::assertSame(self::CONTRACT_ID, $place['contractId']);
+        self::assertContains('rfi', $place['forms']);
+        self::assertNotContains('ncr', $place['forms'], 'Only the resident engineer raises NCRs.');
+
+        // The plan asks for an RFI, an NCR the engineer may not raise, a second RFI and a payment: only the first RFI stays.
+        $fake->outputs = [
+            ['reply' => 'I will prepare an RFI.', 'steps' => [
+                ['form' => 'rfi', 'request' => 'Ask how to lap the starter bars at column C4.'],
+                ['form' => 'ncr', 'request' => 'Honeycombing at C4.'],
+                ['form' => 'rfi', 'request' => 'A second question.'],
+                ['form' => 'payment', 'request' => 'Pay the contractor.'],
+            ]],
+            ['reply' => 'Filled in.', 'rfi' => ['drawingId' => '77000000-0000-0000-0000-000000000001', 'subject' => 'Starter bars at C4', 'question' => 'Please confirm the lap length.'], 'observations' => []],
+        ];
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/agent/plans', ['request' => 'Ask the designer about the C4 starter bars and pay the contractor', 'locale' => 'en'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.reply', 'I will prepare an RFI.')
+            ->assertJsonCount(1, 'data.steps')
+            ->assertJsonPath('data.steps.0.form', 'rfi')
+            ->assertJsonPath('data.steps.0.status', 'ready')
+            ->assertJsonPath('data.steps.0.draft.subject', 'Starter bars at C4')
+            ->assertJsonPath('data.remainingThisMonth', 3);
+
+        [$plannerPrompt] = $fake->calls[0];
+        self::assertStringContainsString('- rfi:', $plannerPrompt);
+        self::assertStringNotContainsString('- ncr:', $plannerPrompt, 'The planner is only offered the forms this person may fill.');
+        self::assertStringContainsString('lap the starter bars', (string) json_encode($fake->calls[1][1]), "The RFI assistant drafts the agent's step.");
+        self::assertSame(1, DB::table('site_assistant_uses')->where('purpose', 'agent-plan')->count());
+        self::assertSame(0, DB::table('site_rfis')->count(), 'The agent never sends a form.');
+
+        Passport::actingAs($this->documentControllerUser);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/agent/plans', ['request' => 'RFI about C4'], ['Accept' => 'application/json'])
+            ->assertNotFound()->assertJsonPath('error.code', 'AGENT_NOT_FOUND');
+    }
+
     private function ownerManagerForAssistant(): User
     {
         $ownerUser = User::factory()->create();
@@ -1448,9 +1494,15 @@ final class SiteRfiTest extends TestCase
                 return 'fake-model';
             }
 
+            /** @var list<array<string,mixed>> answers given in turn before falling back to */
+            public array $outputs = [];
+
             public function complete(string $system, array $messages, array $schema): array
             {
                 $this->calls[] = [$system, $messages];
+                if ($this->outputs !== []) {
+                    return ['outcome' => 'answered', 'output' => array_shift($this->outputs), 'inputTokens' => 1000, 'outputTokens' => 120, 'cacheReadTokens' => 0];
+                }
 
                 return ['outcome' => 'answered', 'output' => $this->output ?? ['reply' => 'Which drawing?', 'rfi' => ['drawingId' => '', 'subject' => '', 'question' => ''], 'observations' => []],
                     'inputTokens' => 1000, 'outputTokens' => 120, 'cacheReadTokens' => 0];

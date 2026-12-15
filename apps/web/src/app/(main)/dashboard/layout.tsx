@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -31,6 +31,7 @@ import { DashboardLocaleSync } from "./_components/header/locale-sync";
 import { PlaceBar } from "./_components/header/place-bar";
 import { QuickCreateMenu } from "./_components/header/quick-create-menu";
 import { SearchDialog } from "./_components/header/search-dialog";
+import { SiteAgentButton } from "./_components/header/site-agent-button";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
@@ -163,6 +164,10 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   />
                 </div>
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                  {/* Spec 357, owner 15 Dec 2026: the site agent, on every page. Not drawn while the AI is off. */}
+                  <Suspense fallback={null}>
+                    <SiteAgentButton locale={locale} />
+                  </Suspense>
                   {/* Owner request 15 Dec 2026: a "+" shortcut to create any record the person may create. */}
                   <QuickCreateMenu
                     locale={locale}

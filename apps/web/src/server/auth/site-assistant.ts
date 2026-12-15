@@ -793,3 +793,123 @@ export async function assistantHelpers(handle: string): Promise<
     .filter((helper) => helper.places.length > 0);
   return { status: "ready", available: body.available, remainingThisMonth: body.remainingThisMonth, helpers };
 }
+
+export const SITE_AGENT_FORMS = ["inspection-request", "rfi", "ncr", "daily-report"] as const;
+export type SiteAgentForm = (typeof SITE_AGENT_FORMS)[number];
+export type SiteAgentPlace = { projectId: string; contractId: string; projectLabel: string; forms: SiteAgentForm[] };
+export type SiteAgentStep = {
+  form: SiteAgentForm;
+  request: string;
+  status: "ready" | "failed" | "limit-reached";
+  reply: string;
+  draft: Record<string, unknown> | null;
+  observations: string[];
+};
+
+const isAgentForm = (value: unknown): value is SiteAgentForm => SITE_AGENT_FORMS.includes(value as SiteAgentForm);
+
+/** Spec 357: where this person can use the site agent. Empty while the AI is switched off. */
+export async function siteAgentPlaces(
+  handle: string,
+): Promise<Failure | { status: "ready"; available: boolean; remainingThisMonth: number; contracts: SiteAgentPlace[] }> {
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl("/api/v1/agent"), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const body = (await result.response.json().catch(() => null))?.data;
+  if (
+    typeof body?.available !== "boolean" ||
+    !Number.isSafeInteger(body?.remainingThisMonth) ||
+    !Array.isArray(body?.contracts)
+  )
+    return { status: "unavailable" };
+  const contracts = (body.contracts as Record<string, unknown>[])
+    .filter(
+      (row) =>
+        typeof row?.projectId === "string" &&
+        UUID.test(row.projectId) &&
+        typeof row.contractId === "string" &&
+        UUID.test(row.contractId) &&
+        Array.isArray(row.forms),
+    )
+    .map((row) => ({
+      projectId: row.projectId as string,
+      contractId: row.contractId as string,
+      projectLabel: typeof row.projectLabel === "string" ? row.projectLabel.slice(0, 200) : "",
+      forms: (row.forms as unknown[]).filter(isAgentForm),
+    }))
+    .filter((row) => row.forms.length > 0);
+  return { status: "ready", available: body.available, remainingThisMonth: body.remainingThisMonth, contracts };
+}
+
+/** Spec 357: asks the agent to split a request into site-form steps and draft each. Nothing is sent. */
+export async function planSiteAgentRequest(
+  handle: string,
+  contractId: string,
+  input: { request: string; locale: "en" | "ar"; photo: File | null },
+): Promise<
+  | Failure
+  | { status: "declined" | "limit-reached" | "busy" | "disabled" }
+  | { status: "ready"; reply: string; steps: SiteAgentStep[]; remainingThisMonth: number }
+> {
+  if (!UUID.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) => {
+    const body = new FormData();
+    body.append("request", input.request);
+    body.append("locale", input.locale);
+    if (input.photo) body.append("photo", input.photo, input.photo.name || "photo.jpg");
+    return fetch(apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/agent/plans`), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      body,
+    });
+  });
+  if (result.status !== "response") return result;
+  const response = result.response;
+  const payload = await response.json().catch(() => null);
+  const code = payload?.error?.code;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (code === "ASSISTANT_DISABLED") return { status: "disabled" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (code === "ASSISTANT_DECLINED") return { status: "declined" };
+  if (code === "ASSISTANT_LIMIT_REACHED") return { status: "limit-reached" };
+  if (response.status === 429 || code === "ASSISTANT_UNAVAILABLE") return { status: "busy" };
+  if (!response.ok) return { status: "unavailable" };
+  const data = payload?.data;
+  if (typeof data?.reply !== "string" || !Array.isArray(data?.steps)) return { status: "unavailable" };
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+  const steps: SiteAgentStep[] = (data.steps as Record<string, unknown>[])
+    .filter((step) => isAgentForm(step?.form))
+    .slice(0, 4)
+    .map((step) => ({
+      form: step.form as SiteAgentForm,
+      request: text(step.request, 1500),
+      status: step.status === "ready" ? "ready" : step.status === "limit-reached" ? "limit-reached" : "failed",
+      reply: text(step.reply, 1500),
+      draft:
+        step.status === "ready" && typeof step.draft === "object" && step.draft !== null && !Array.isArray(step.draft)
+          ? (step.draft as Record<string, unknown>)
+          : null,
+      observations: Array.isArray(step.observations)
+        ? step.observations.filter((note): note is string => typeof note === "string").slice(0, 8)
+        : [],
+    }));
+  return {
+    status: "ready",
+    reply: data.reply.slice(0, 1000),
+    steps,
+    remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
+  };
+}

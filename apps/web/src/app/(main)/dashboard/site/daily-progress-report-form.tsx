@@ -11,6 +11,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VoiceTextarea } from "@/components/voice-textarea";
+import { useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
@@ -115,6 +116,15 @@ export function DailyProgressReportForm({
   const locked = Boolean(history.length) || Boolean(submitCommandId);
   const manualHidden = assistantOn && !manualOpen && !locked;
   const showReview = manualHidden && assistantObservations !== null;
+  // Spec 357: the agent panel fills this form; the person checks the review card and presses Send.
+  useAgentFill("daily-report", contractId || null, draftLoadStatus === "ready" && assistantOn, (fill) => {
+    if (fill.photo) takeAssistantPhoto(fill.photo);
+    applyAssistantDraft(fill.draft as DailyReportAssistantDraft, fill.observations);
+    window.setTimeout(
+      () => document.querySelector("[data-testid=site-dr-review]")?.scrollIntoView({ block: "center" }),
+      300,
+    );
+  });
 
   useEffect(() => {
     setReportDate(projectDateInputValue(timeZone));

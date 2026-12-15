@@ -382,6 +382,61 @@ paths:
         '503':
           description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/agent:
+    get:
+      operationId: readSiteAgent
+      summary: Spec 357. Where the caller can use the site agent, with the site forms it may fill on each contract.
+      description: >-
+        Built from the same checks as the AI helpers row. available is false while the assistant is switched off, the
+        monthly cap is used, or the caller may fill no site form. Read-only.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The caller's agent places.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteAgentPlacesEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/agent/plans:
+    post:
+      operationId: planSiteAgentRequest
+      summary: Spec 357. Split one request into site-form steps and draft each with that form's own assistant.
+      description: >-
+        One planning call (usage purpose agent-plan) plus one draft per step from the form's own assistant (its usual
+        purpose). At most four steps, each form at most once, only forms the caller may fill on this contract. Nothing is
+        sent, saved or kept: each step is filled into its form, where the person confirms and sends it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request: { type: string, minLength: 1, maxLength: 2000 }
+                locale: { type: string, enum: [en, ar] }
+                photo: { type: string, format: binary, description: 'One JPEG, PNG or WebP photo, up to 5 MB. Not stored.' }
+      responses:
+        '200':
+          description: The plan and a draft per step. A step whose draft failed has status failed or limit-reached and no draft.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteAgentPlanEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404':
+          description: Unknown contract, no site form for the caller there (AGENT_NOT_FOUND), or the assistant is off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: The monthly cap is used (ASSISTANT_LIMIT_REACHED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   /api/v1/assistant/helpers:
     get:
       operationId: listAssistantHelpers
@@ -515,6 +570,57 @@ components:
             facts: { type: array, maxItems: 12, items: { type: string } }
             gaps: { type: array, items: { type: string } }
             remainingThisMonth: { type: integer, minimum: 0 }
+    SiteAgentPlacesEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, remainingThisMonth, contracts]
+          properties:
+            available: { type: boolean }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            contracts:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [projectId, contractId, projectLabel, forms]
+                properties:
+                  projectId: { type: string, format: uuid }
+                  contractId: { type: string, format: uuid }
+                  projectLabel: { type: string }
+                  forms:
+                    type: array
+                    items: { type: string, enum: [inspection-request, rfi, ncr, daily-report] }
+    SiteAgentPlanEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [reply, steps, remainingThisMonth]
+          properties:
+            reply: { type: string, maxLength: 1000 }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            steps:
+              type: array
+              maxItems: 4
+              items:
+                type: object
+                additionalProperties: false
+                required: [form, request, status]
+                properties:
+                  form: { type: string, enum: [inspection-request, rfi, ncr, daily-report] }
+                  request: { type: string, maxLength: 1500 }
+                  status: { type: string, enum: [ready, failed, limit-reached] }
+                  reply: { type: string }
+                  draft:
+                    type: [object, 'null']
+                    description: The same draft that form's own assistant returns.
+                  observations: { type: array, items: { type: string } }
     AssistantHelpersEnvelope:
       type: object
       required: [data]

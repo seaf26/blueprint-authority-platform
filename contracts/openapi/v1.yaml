@@ -916,6 +916,10 @@ paths:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1ncr-assistant'
   /api/v1/contracts/{contractId}/site/ncr-assistant/drafts:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1ncr-assistant~1drafts'
+  /api/v1/agent:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1agent'
+  /api/v1/contracts/{contractId}/agent/plans:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1agent~1plans'
   /api/v1/assistant/helpers:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1assistant~1helpers'
   /api/v1/projects/{projectId}/ask:

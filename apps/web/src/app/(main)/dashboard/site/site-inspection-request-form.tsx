@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { VoiceTextarea } from "@/components/voice-textarea";
+import { useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -125,6 +126,15 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
   const manualHidden = assistantOn && !manualOpen && !staged && !submitted;
   const showReview = manualHidden && assistantNotes !== null;
+  // Spec 357: the agent panel fills this form; the person checks the review card and presses Send.
+  useAgentFill("inspection-request", contractId || null, state === "ready" && assistantOn, (fill) => {
+    if (fill.photo) takeAssistantPhoto(fill.photo);
+    applyAssistantDraft(fill.draft as SiteAssistantDraft, { observations: fill.observations });
+    window.setTimeout(
+      () => document.querySelector("[data-testid=site-ir-review]")?.scrollIntoView({ block: "center" }),
+      300,
+    );
+  });
   const shortDate = (value: string) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
       day: "numeric",

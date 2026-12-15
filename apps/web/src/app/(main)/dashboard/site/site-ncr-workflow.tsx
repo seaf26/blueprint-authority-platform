@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { useAgentFill } from "@/lib/agent-fill";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -143,6 +144,15 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const assistantWords = issueAssistantCopy.ncr[locale];
   const manualHidden = assistantOn && !manualOpen;
   const showReview = manualHidden && assistantNotes !== null;
+  // Spec 357: the agent panel fills this form; the person checks the review card and presses Send.
+  useAgentFill("ncr", contractId || null, state === "ready" && assistantOn, (fill) => {
+    if (fill.photo) takeAssistantPhoto(fill.photo);
+    applyAssistantDraft(fill.draft as NcrDraft, { observations: fill.observations });
+    window.setTimeout(
+      () => document.querySelector("[data-testid=site-ncr-review]")?.scrollIntoView({ block: "center" }),
+      300,
+    );
+  });
   // Spec 347 phase 3: one set of ids per NCR version being answered, reused on every retry (and by the phone's outbox)
   // so a resend after a lost answer never files the response twice. Cleared once the response is accepted.
   const responseIds = useRef(

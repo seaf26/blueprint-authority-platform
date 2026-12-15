@@ -106,6 +106,7 @@ const mocks = {
     takeMarkupHandoff: () => null,
   },
   "./drawing-markup/pin-picture-preview": { PinPicturePreview: () => null },
+  "@/lib/agent-fill": { useAgentFill: () => undefined },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
     useUnsavedDashboardNavigation: () => ({
       hasUnsavedChanges: false,

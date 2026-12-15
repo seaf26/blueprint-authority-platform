@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
@@ -63,6 +64,15 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
   const locked = Boolean(rfiId);
   const manualHidden = assistantOn && !manualOpen && !locked && !submitted;
   const showReview = manualHidden && assistantNotes !== null;
+  // Spec 357: the agent panel fills this form; the person checks the review card and presses Send.
+  useAgentFill("rfi", contractId || null, state === "ready" && assistantOn, (fill) => {
+    if (fill.photo) takeAssistantPhoto(fill.photo);
+    applyAssistantDraft(fill.draft as RfiDraft, { observations: fill.observations });
+    window.setTimeout(
+      () => document.querySelector("[data-testid=site-rfi-review]")?.scrollIntoView({ block: "center" }),
+      300,
+    );
+  });
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
