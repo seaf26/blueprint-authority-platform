@@ -33,3 +33,13 @@ test("the Site page header shows no raw contract code", async () => {
   const site = await source("app/(main)/dashboard/site/site-command-center.tsx");
   assert.doesNotMatch(site, /contractId\.slice\(0, 8\)/);
 });
+
+test("the project Overview is layout A: number tiles, then the project beside a side column", async () => {
+  const page = await source("app/(main)/dashboard/projects/[projectId]/page.tsx");
+  assert.match(page, /data-testid="overview-tiles"/);
+  assert.match(page, /<NumberTile/);
+  assert.match(page, /xl:grid-cols-\[minmax\(0,1fr\)_minmax\(18rem,24rem\)\]/);
+  assert.ok(page.indexOf('data-testid="overview-tiles"') < page.indexOf('id="overview-where"'));
+  assert.ok(page.indexOf('id="contracts"') < page.indexOf("<aside"), "contracts stay in the main column");
+  assert.ok(page.indexOf("<aside") < page.indexOf("<ProjectProfileCard"), "the profile sits in the side column");
+});

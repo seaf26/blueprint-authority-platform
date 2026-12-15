@@ -40,6 +40,7 @@ import { projectPartsFor } from "@/navigation/sidebar/project-parts";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
 
 import { loadProjectStatus } from "../../_home/load-project-status";
+import { NumberTile } from "../../_components/number-tile";
 import { type PartLines, PartTiles, StageBar, statusLines } from "../../_components/project-parts";
 import { homeKindFor } from "../../role-home.mjs";
 
@@ -268,8 +269,86 @@ async function ProjectOverviewContent({
           ],
         };
 
+  // Layout A (owner 16 Dec 2026, "do the project overview page the same way" as Home): number tiles across the top,
+  // then where the project stands, its contracts and tender beside a side column of profile, consultants and settings.
+  const partUrl = (id: string) =>
+    parts.find((part) => part.id === id)?.url ?? `/dashboard/projects/${encodeURIComponent(result.project.id)}`;
+  const statusCopy = cardCopy.status;
+  const n = (value: number) => numbers.format(value);
+  const tiles: {
+    key: string;
+    label: string;
+    value: string;
+    href: string;
+    note?: string | null;
+    tone?: "danger" | "warning";
+  }[] = [];
+  const design = projectStatus?.design;
+  if (design && design.approvedPercent !== null)
+    tiles.push({
+      key: "design",
+      label: statusCopy.design,
+      value: `${n(design.approvedPercent)}%`,
+      href: partUrl("design"),
+      note: design.awaitingCeo > 0 ? interpolate(statusCopy.awaitingCeo, { count: n(design.awaitingCeo) }) : null,
+      tone: design.awaitingCeo > 0 ? "warning" : undefined,
+    });
+  const site = projectStatus?.site;
+  if (site) {
+    tiles.push({
+      key: "ncrs",
+      label: statusCopy.ncrs,
+      value: n(site.openNcrs),
+      href: partUrl("site"),
+      note: site.lateNcrs > 0 ? interpolate(statusCopy.late, { count: n(site.lateNcrs) }) : null,
+      tone: site.lateNcrs > 0 ? "danger" : undefined,
+    });
+    if (site.openRfis !== null)
+      tiles.push({ key: "rfis", label: statusCopy.rfis, value: n(site.openRfis), href: partUrl("site") });
+  }
+  const payments = projectStatus?.payments;
+  if (payments)
+    tiles.push({
+      key: "payments",
+      label: statusCopy.payments,
+      value: n(payments.certificates),
+      href: partUrl("payments"),
+      note:
+        payments.certificates > 0
+          ? interpolate(statusCopy.paidOf, { paid: n(payments.paid), total: n(payments.certificates) })
+          : null,
+    });
+  if (projectStatus && projectStatus.firstTimePass !== null && tiles.length < 4)
+    tiles.push({
+      key: "pass",
+      label: statusCopy.pass,
+      value: `${n(projectStatus.firstTimePass)}%`,
+      href: partUrl("site"),
+      note: statusCopy.passNote,
+    });
+  const shownTiles = tiles.slice(0, 4);
+
   return (
     <>
+      {shownTiles.length > 0 ? (
+        <section aria-label={statusCopy.title}>
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="overview-tiles">
+            {shownTiles.map((tile) => (
+              <NumberTile
+                href={tile.href}
+                key={tile.key}
+                label={tile.label}
+                note={tile.note}
+                tone={tile.tone}
+                value={tile.value}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
       {parts.length > 0 ? (
         <section aria-labelledby="overview-where" className="bg-card flex flex-col gap-5 rounded-lg border p-5 md:p-6">
           <h2 className="text-lg font-semibold" id="overview-where">
@@ -283,14 +362,6 @@ async function ProjectOverviewContent({
       {/* Spec 353: shows only for managers while the AI assistant is on. */}
       <ProjectAskBox locale={locale} projectId={result.project.id} />
 
-      {profile && result.status === "ready" ? (
-        <ProjectProfileCard
-          locale={locale}
-          projectId={result.project.id}
-          profile={profile}
-          defaultCurrency={result.project.settings.currency}
-        />
-      ) : null}
 
       {shownMetrics || canSeeWorkload || parts.length === 0 ? (
         <Card id="drawings" className="scroll-mt-16">
@@ -496,6 +567,18 @@ async function ProjectOverviewContent({
         </CardContent>
       </Card>
 
+      </div>
+
+      <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-20">
+      {profile && result.status === "ready" ? (
+        <ProjectProfileCard
+          locale={locale}
+          projectId={result.project.id}
+          profile={profile}
+          defaultCurrency={result.project.settings.currency}
+        />
+      ) : null}
+
       {designAppointments?.status === "ok" && result.status === "ready" ? (
         <ConsultantAppointmentsPanel
           kind="design"
@@ -572,6 +655,8 @@ async function ProjectOverviewContent({
           </details>
         </CardContent>
       </Card>
+      </aside>
+      </div>
     </>
   );
 }
