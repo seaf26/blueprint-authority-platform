@@ -53,3 +53,8 @@
 [data-dashboard-content] [data-slot="table-cell"] {
   padding-block: 0.625rem;
 }
+
+/* AI Elements (16 Dec 2026): the Trace fold arrow points toward the reading direction in Arabic. */
+[dir="rtl"] [data-slot="trace-collapsible-trigger"] > [data-slot="trace-icon"]:last-child svg {
+  scale: -1 1;
+}

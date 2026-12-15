@@ -1,11 +1,10 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 
 import Link from "next/link";
 
 import {
-  ArrowUpIcon,
   CalendarRangeIcon,
   CircleHelpIcon,
   ClipboardCheckIcon,
@@ -17,8 +16,26 @@ import {
 } from "lucide-react";
 
 import { AiAllowance, AiMark, AiStatus, AiWorkingSteps } from "@/components/ai/ai-parts";
+import { PromptInput } from "@/components/ai-elements/prompt-input";
+import {
+  InlineCitation,
+  inlineCitationClass,
+  SourceNumber,
+  Sources,
+  sourceRowClass,
+} from "@/components/ai-elements/sources";
+import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
-import { VoiceTextarea } from "@/components/voice-textarea";
+import { Message, MessageContent } from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { askKey, readKeptChat, writeKeptChat } from "@/lib/ai/ask-history";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
@@ -90,6 +107,10 @@ export const projectAskCopy = {
     you: "You",
     assistant: "Answer",
     sources: "Based on",
+    basedOn: "Based on {count} records",
+    basedOnOne: "Based on 1 record",
+    openRecord: "Click to open the record.",
+    toEnd: "Go to the latest answer",
     notLinked: "open it from the Site page",
     paperCopy: "opens the printed copy (read only)",
     left: "{count} answers left this month",
@@ -124,6 +145,10 @@ export const projectAskCopy = {
     you: "أنت",
     assistant: "الإجابة",
     sources: "المصادر",
+    basedOn: "بناءً على {count} سجلات",
+    basedOnOne: "بناءً على سجل واحد",
+    openRecord: "اضغط لفتح السجل.",
+    toEnd: "انتقل إلى آخر إجابة",
     notLinked: "افتحه من صفحة الموقع",
     paperCopy: "يفتح النسخة المطبوعة (للقراءة فقط)",
     left: "متبقٍ {count} إجابة هذا الشهر",
@@ -238,17 +263,25 @@ function AnswerText({
         if (index % 2 === 0) return <span key={key}>{part}</span>;
         const source = sources[Number(part) - 1];
         if (!source) return null;
+        const Icon = SOURCE_ICONS[source.kind] ?? ClipboardCheckIcon;
         return (
-          <SourceLink
-            className="bg-muted text-foreground hover:bg-accent mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 align-text-top text-[11px] leading-none font-medium tabular-nums"
-            copy={copy}
+          <InlineCitation
             key={key}
-            projectId={projectId}
-            source={source}
+            trigger={
+              <SourceLink className={inlineCitationClass} copy={copy} projectId={projectId} source={source}>
+                <span className="sr-only">{copy.sourceNumber.replace("{count}", numbers.format(Number(part)))}: </span>
+                {numbers.format(Number(part))}
+              </SourceLink>
+            }
           >
-            <span className="sr-only">{copy.sourceNumber.replace("{count}", numbers.format(Number(part)))}: </span>
-            {numbers.format(Number(part))}
-          </SourceLink>
+            <span className="flex items-center gap-2 font-medium">
+              <Icon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
+              <bdi>{source.label}</bdi>
+            </span>
+            <span className="text-muted-foreground">
+              {source.open ? copy.openRecord : paperHref(projectId, source) ? copy.paperCopy : copy.notLinked}
+            </span>
+          </InlineCitation>
         );
       })}
     </p>
@@ -272,7 +305,6 @@ export function ProjectAskBox({
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
   // A string, so a new array from the parent does not ask the server again on every render.
   const roleKey = forRoles?.join(",") ?? "";
@@ -306,10 +338,6 @@ export function ProjectAskBox({
       live = false;
     };
   }, [projectId, roleKey]);
-
-  useEffect(() => {
-    if (turns.length > 0) endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [turns]);
 
   // Spec 356: the Home "AI helpers" card links to #ask-your-project; the box appears only after its check, so scroll then.
   useEffect(() => {
@@ -395,152 +423,130 @@ export function ProjectAskBox({
         </div>
       </header>
 
-      <div className="flex flex-col gap-5 px-4 py-4 md:px-5">
-        {turns.length > 0 ? (
-          <ol aria-live="polite" className="flex flex-col gap-5" data-testid="project-ask-turns">
-            {turns.map((turn, index) => (
-              <li
-                // Turns are only ever appended or cleared, so their position is a stable key.
-                // biome-ignore lint/suspicious/noArrayIndexKey: append-only list
-                key={index}
-                className={
-                  turn.role === "person"
-                    ? "bg-muted max-w-[85%] self-end rounded-2xl rounded-ee-md px-4 py-2 text-sm"
-                    : "flex flex-col gap-3 text-sm"
-                }
-              >
-                <span className="sr-only">{turn.role === "person" ? copy.you : copy.assistant}: </span>
-                {turn.role === "assistant" ? (
-                  <AnswerText
-                    copy={copy}
-                    numbers={numbers}
-                    projectId={projectId}
-                    sources={turn.sources}
-                    text={turn.text}
-                  />
-                ) : (
-                  <p className="whitespace-pre-line" dir="auto">
-                    {turn.text}
-                  </p>
-                )}
-                {turn.role === "assistant" && turn.sources.length > 0 ? (
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-muted-foreground text-xs font-medium">{copy.sources}</span>
-                    <ol className="grid gap-1.5 sm:grid-cols-2">
-                      {turn.sources.map((source, place) => {
-                        const Icon = SOURCE_ICONS[source.kind] ?? ClipboardCheckIcon;
-                        const row = (
-                          <>
-                            <span className="bg-muted grid size-5 shrink-0 place-items-center rounded-md border text-[11px] font-medium tabular-nums">
-                              {numbers.format(place + 1)}
-                            </span>
-                            <Icon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-                            <span className="truncate">{source.label}</span>
-                          </>
-                        );
-                        return (
-                          <li className="min-w-0" key={`${source.kind}-${source.id}`}>
-                            {source.open || paperHref(projectId, source) ? (
-                              <SourceLink
-                                className="hover:bg-muted flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors"
-                                copy={copy}
-                                projectId={projectId}
-                                source={source}
+      {turns.length > 0 ? (
+        <MessageScrollerProvider autoScroll>
+          {/* Grows with the chat up to a cap, then scrolls inside. */}
+          <div className="relative flex max-h-[min(60vh,36rem)] flex-col">
+            <MessageScroller className="h-auto min-h-0 flex-1 basis-auto">
+              <MessageScrollerViewport aria-label={copy.title}>
+                <MessageScrollerContent
+                  aria-busy={busy}
+                  className="gap-6 px-4 py-4 md:px-5"
+                  data-testid="project-ask-turns"
+                >
+                  {turns.map((turn, index) => {
+                    // Turns are only ever appended or cleared, so their position is a stable id.
+                    const messageId = `turn-${index}`;
+                    if (turn.role === "person") {
+                      return (
+                        <MessageScrollerItem key={messageId} messageId={messageId} scrollAnchor>
+                          <Message align="end">
+                            <MessageContent>
+                              <span className="sr-only">{copy.you}: </span>
+                              <Bubble align="end" variant="muted">
+                                <BubbleContent className="whitespace-pre-line" dir="auto">
+                                  {turn.text}
+                                </BubbleContent>
+                              </Bubble>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      );
+                    }
+                    return (
+                      <MessageScrollerItem key={messageId} messageId={messageId}>
+                        <Message>
+                          <MessageContent className="gap-3">
+                            <span className="sr-only">{copy.assistant}: </span>
+                            <AnswerText
+                              copy={copy}
+                              numbers={numbers}
+                              projectId={projectId}
+                              sources={turn.sources}
+                              text={turn.text}
+                            />
+                            {turn.sources.length > 0 ? (
+                              <Sources
+                                title={
+                                  turn.sources.length === 1
+                                    ? copy.basedOnOne
+                                    : copy.basedOn.replace("{count}", numbers.format(turn.sources.length))
+                                }
                               >
-                                {row}
-                              </SourceLink>
-                            ) : (
-                              <SourceLink
-                                className="text-muted-foreground flex items-center gap-2 rounded-lg border border-dashed px-2 py-1.5 text-xs"
-                                copy={copy}
-                                projectId={projectId}
-                                source={source}
-                              >
-                                {row}
-                              </SourceLink>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-            {busy ? (
-              <li>
-                <AiWorkingSteps active={busy} locale={locale} steps={copy.steps} title={copy.asking} />
-              </li>
-            ) : null}
-          </ol>
-        ) : (
-          <div className="flex flex-wrap gap-2">
+                                {turn.sources.map((source, place) => {
+                                  const Icon = SOURCE_ICONS[source.kind] ?? ClipboardCheckIcon;
+                                  const reachable = source.open || paperHref(projectId, source) !== null;
+                                  return (
+                                    <li className="min-w-0" key={`${source.kind}-${source.id}`}>
+                                      <SourceLink
+                                        className={sourceRowClass(reachable)}
+                                        copy={copy}
+                                        projectId={projectId}
+                                        source={source}
+                                      >
+                                        <SourceNumber>{numbers.format(place + 1)}</SourceNumber>
+                                        <Icon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
+                                        <span className="truncate">{source.label}</span>
+                                      </SourceLink>
+                                    </li>
+                                  );
+                                })}
+                              </Sources>
+                            ) : null}
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    );
+                  })}
+                  {busy ? (
+                    <MessageScrollerItem messageId="working">
+                      <Message>
+                        <MessageContent>
+                          <AiWorkingSteps active={busy} locale={locale} steps={copy.steps} title={copy.asking} />
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  ) : null}
+                </MessageScrollerContent>
+              </MessageScrollerViewport>
+              <MessageScrollerButton aria-label={copy.toEnd} title={copy.toEnd} />
+            </MessageScroller>
+          </div>
+        </MessageScrollerProvider>
+      ) : (
+        <div className="px-4 py-4 md:px-5">
+          <Suggestions>
             {copy.examples.map((example) => (
-              <button
-                className="hover:bg-muted focus-visible:ring-ring/50 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:ring-3 focus-visible:outline-none disabled:opacity-50"
-                disabled={busy}
-                key={example}
-                onClick={() => void ask(example)}
-                type="button"
-              >
+              <Suggestion disabled={busy} key={example} onClick={() => void ask(example)}>
                 {example}
-              </button>
+              </Suggestion>
             ))}
-          </div>
-        )}
-        <div ref={endRef} />
-      </div>
-
-      <form
-        className="bg-muted/30 flex flex-col gap-2 border-t px-4 py-3 md:px-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask(question);
-        }}
-      >
-        <div className="bg-background focus-within:ring-ring/50 flex flex-col rounded-xl border shadow-xs focus-within:ring-3">
-          <label className="sr-only" htmlFor={`${id}-question`}>
-            {copy.label}
-          </label>
-          <VoiceTextarea
-            className="min-h-24 resize-none border-0 bg-transparent pb-11 shadow-none focus-visible:ring-0 dark:bg-transparent"
-            dir="auto"
-            disabled={busy}
-            id={`${id}-question`}
-            locale={locale}
-            maxLength={500}
-            onChange={(event) => setQuestion(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void ask(question);
-              }
-            }}
-            placeholder={copy.placeholder}
-            rows={2}
-            value={question}
-          />
-          <div className="flex items-center justify-between gap-2 px-2 pb-2">
-            <AiAllowance>{copy.left.replace("{count}", numbers.format(remaining))}</AiAllowance>
-            <Button
-              aria-label={busy ? copy.asking : copy.ask}
-              className="rounded-full"
-              disabled={busy || !question.trim()}
-              size="icon"
-              title={copy.ask}
-              type="submit"
-            >
-              <ArrowUpIcon aria-hidden />
-            </Button>
-          </div>
+          </Suggestions>
         </div>
+      )}
+
+      <div className="bg-muted/30 flex flex-col gap-2 border-t px-4 py-3 md:px-5">
+        <PromptInput
+          busy={busy}
+          id={`${id}-question`}
+          label={copy.label}
+          locale={locale}
+          maxLength={500}
+          onSubmit={() => void ask(question)}
+          onValueChange={setQuestion}
+          placeholder={copy.placeholder}
+          rows={2}
+          submitLabel={busy ? copy.asking : copy.ask}
+          tools={<AiAllowance>{copy.left.replace("{count}", numbers.format(remaining))}</AiAllowance>}
+          value={question}
+        />
         {problem ? (
           <p className="text-destructive text-sm" role="alert">
             {problem}
           </p>
         ) : null}
         <p className="text-muted-foreground text-center text-xs">{copy.disclaimer}</p>
-      </form>
+      </div>
     </section>
   );
 }

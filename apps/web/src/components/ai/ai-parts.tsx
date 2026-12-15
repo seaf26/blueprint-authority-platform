@@ -3,7 +3,19 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { cn } from "cn";
-import { CheckIcon, GaugeIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react";
+import { CircleCheckIcon, CircleDotIcon, CircleIcon, GaugeIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react";
+
+import { TRACE_CONTENT_RTL } from "@/components/ai-elements/plan";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
 
 /**
  * Shared look for the app's AI boxes (owner 11 Dec 2026, after the React Bits "AI & Agents" previews): a small AI mark,
@@ -96,39 +108,39 @@ export function AiWorkingSteps({
     maximumFractionDigits: 1,
   }).format(elapsed);
   const current = Math.min(steps.length - 1, Math.floor((elapsed * 1000) / stepMs));
+  // The AI Elements "Task" pattern (owner request 16 Dec 2026): the steps as Trace lines under one running title.
   return (
-    <div className="bg-muted/30 flex flex-col gap-2 rounded-lg border px-3 py-2.5" data-slot="ai-working-steps">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
-          {title}
-        </span>
-        <bdi className="text-muted-foreground tabular-nums">{seconds}</bdi>
-      </div>
-      <ol className="flex flex-col gap-1">
-        {steps.map((step, index) => {
-          const done = index < current;
-          const now = index === current;
-          return (
-            <li
-              key={step}
-              className={cn(
-                "flex items-center gap-2 text-xs transition-opacity",
-                done && "text-muted-foreground",
-                !done && !now && "opacity-40",
-              )}
-            >
-              <span aria-hidden className="grid size-4 place-items-center">
-                {done ? <CheckIcon className="size-3.5" /> : null}
-                {now ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : null}
-                {!done && !now ? <span className="bg-muted-foreground/50 size-1 rounded-full" /> : null}
-              </span>
-              <span className={cn(now && "font-medium")}>{step}</span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <Trace className="bg-muted/30 rounded-lg border px-3 py-2.5" data-slot="ai-working-steps">
+      <TraceCollapsible defaultOpen>
+        <TraceCollapsibleTrigger>
+          <TraceLine status="running">
+            <TraceIcon>
+              <LoaderCircleIcon className="animate-spin" />
+            </TraceIcon>
+            <TraceTitle>{title}</TraceTitle>
+            <TraceDescription>
+              <bdi className="tabular-nums">{seconds}</bdi>
+            </TraceDescription>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className={TRACE_CONTENT_RTL}>
+          <Trace className="gap-1.5">
+            {steps.map((step, index) => {
+              const done = index < current;
+              const now = index === current;
+              return (
+                <TraceLine className="text-xs" key={step} status={now ? "running" : done ? undefined : "pending"}>
+                  <TraceIcon className={cn(!done && !now && "opacity-60")}>
+                    {done ? <CircleCheckIcon /> : now ? <CircleDotIcon /> : <CircleIcon />}
+                  </TraceIcon>
+                  <TraceTitle className="whitespace-normal">{step}</TraceTitle>
+                </TraceLine>
+              );
+            })}
+          </Trace>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "cn";
@@ -62,18 +62,16 @@ function appendText(textarea: HTMLTextAreaElement, text: string) {
 }
 
 /**
- * A textarea with a microphone button: the person speaks in Arabic or English and the words
- * are typed into the box, where they can check and fix them. The button is hidden in browsers
- * without speech recognition. Speech is handled by the browser's own speech service.
+ * Speech-to-text into a textarea: the person speaks in Arabic or English and the words are typed into the box, where
+ * they can check and fix them. Speech is handled by the browser's own speech service. Shared by VoiceTextarea and the
+ * AI prompt boxes (components/ai-elements/prompt-input.tsx).
  */
-export function VoiceTextarea({
-  locale,
-  className,
-  disabled,
-  ...props
-}: ComponentProps<typeof Textarea> & { locale: Locale }) {
+export function useVoiceTyping(
+  textareaRef: RefObject<HTMLTextAreaElement | null>,
+  locale: Locale,
+  disabled: boolean | undefined,
+) {
   const text = copy[locale];
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -125,6 +123,49 @@ export function VoiceTextarea({
     }
   }
 
+  return {
+    supported,
+    listening,
+    toggle,
+    label: listening ? text.stop : text.speak,
+    status: listening ? text.listening : "",
+    problem: problem === "blocked" ? text.blocked : problem === "failed" ? text.failed : "",
+  };
+}
+
+/** The listening line and any microphone problem, under a voice box. */
+export function VoiceTypingNotes({ voice }: { voice: ReturnType<typeof useVoiceTyping> }) {
+  return (
+    <>
+      {voice.status ? (
+        <p role="status" className="text-muted-foreground text-xs font-normal">
+          {voice.status}
+        </p>
+      ) : null}
+      {voice.problem ? (
+        <p role="alert" className="text-destructive text-xs font-normal">
+          {voice.problem}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A textarea with a microphone button: the person speaks in Arabic or English and the words
+ * are typed into the box, where they can check and fix them. The button is hidden in browsers
+ * without speech recognition. Speech is handled by the browser's own speech service.
+ */
+export function VoiceTextarea({
+  locale,
+  className,
+  disabled,
+  ...props
+}: ComponentProps<typeof Textarea> & { locale: Locale }) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const voice = useVoiceTyping(textareaRef, locale, disabled);
+  const { supported, listening } = voice;
+
   return (
     <div data-slot="voice-field" className="grid gap-1.5">
       <div className="relative">
@@ -132,11 +173,11 @@ export function VoiceTextarea({
         {supported ? (
           <button
             type="button"
-            onClick={toggle}
+            onClick={voice.toggle}
             disabled={disabled}
             aria-pressed={listening}
-            aria-label={listening ? text.stop : text.speak}
-            title={listening ? text.stop : text.speak}
+            aria-label={voice.label}
+            title={voice.label}
             className={cn(
               "absolute end-2 bottom-2 inline-flex size-8 items-center justify-center rounded-full border bg-background text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
               listening && "animate-pulse border-destructive bg-destructive text-white hover:bg-destructive",
@@ -150,16 +191,7 @@ export function VoiceTextarea({
           </button>
         ) : null}
       </div>
-      {listening ? (
-        <p role="status" className="text-muted-foreground text-xs font-normal">
-          {text.listening}
-        </p>
-      ) : null}
-      {problem ? (
-        <p role="alert" className="text-destructive text-xs font-normal">
-          {problem === "blocked" ? text.blocked : text.failed}
-        </p>
-      ) : null}
+      <VoiceTypingNotes voice={voice} />
     </div>
   );
 }
