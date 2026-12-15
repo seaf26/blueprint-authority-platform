@@ -29,6 +29,7 @@ import { LayoutControls } from "./_components/header/layout-controls";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { DashboardLocaleSync } from "./_components/header/locale-sync";
 import { PlaceBar } from "./_components/header/place-bar";
+import { QuickCreateMenu } from "./_components/header/quick-create-menu";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 import { OutboxSender } from "./_components/outbox-sender";
@@ -162,6 +163,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   />
                 </div>
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                  {/* Owner request 15 Dec 2026: a "+" shortcut to create any record the person may create. */}
+                  <QuickCreateMenu
+                    locale={locale}
+                    companyTypes={account.customer.companyTypes}
+                    accessGrants={accessGrants}
+                  />
                   <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
                     <Link
                       aria-label={dashboardMessages[locale].nav.accountSettings}
