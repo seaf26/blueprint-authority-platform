@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { cn } from "cn";
 import {
   CameraIcon,
   CheckIcon,
@@ -52,7 +53,7 @@ import { csrfToken } from "@/lib/onboarding-client";
  * The button is not drawn while the AI is off or the person may fill no site form.
  */
 type Form = AgentFillForm;
-type Place = { projectId: string; contractId: string; projectLabel: string; forms: Form[] };
+export type AgentPlace = { projectId: string; contractId: string; projectLabel: string; forms: Form[] };
 type Step = {
   form: Form;
   request: string;
@@ -177,28 +178,9 @@ const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export function SiteAgentButton({ locale }: { locale: DashboardLocale }) {
   const copy = siteAgentCopy[locale];
-  const router = useRouter();
-  const pathname = usePathname();
-  const search = useSearchParams();
-  const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
-  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [places, setPlaces] = useState<AgentPlace[] | null>(null);
   const [remaining, setRemaining] = useState(0);
   const [open, setOpen] = useState(false);
-  const [contractId, setContractId] = useState("");
-  const [request, setRequest] = useState("");
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  const [result, setResult] = useState<{
-    reply: string;
-    steps: Step[];
-    contractId: string;
-    photo: File | null;
-    request: string;
-  } | null>(null);
-  const [stepStates, setStepStates] = useState<StepState[]>([]);
-  const photoInput = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
     let live = true;
     void fetch("/api/agent", { cache: "no-store" })
@@ -215,95 +197,7 @@ export function SiteAgentButton({ locale }: { locale: DashboardLocale }) {
     };
   }, []);
 
-  // The contract on screen, when the person may use the agent there; otherwise their first.
-  const onScreen = search.get("contractId");
-  useEffect(() => {
-    if (!places) return;
-    const here = places.find((place) => place.contractId === onScreen);
-    setContractId(
-      (current) => here?.contractId ?? (places.some((p) => p.contractId === current) ? current : places[0].contractId),
-    );
-  }, [places, onScreen]);
-
   if (!places || places.length === 0) return null;
-  const place = places.find((item) => item.contractId === contractId) ?? places[0];
-
-  async function prepare() {
-    const text = request.trim();
-    if (!text || busy) return;
-    setBusy(true);
-    setProblem("");
-    setResult(null);
-    try {
-      const body = new FormData();
-      body.append("request", text.slice(0, 2000));
-      body.append("locale", locale);
-      if (photo) body.append("photo", photo, photo.name || "photo.jpg");
-      const response = await fetch(`/api/contracts/${encodeURIComponent(place.contractId)}/agent/plans`, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "X-CSRF-Token": csrfToken() ?? "" },
-        body,
-      });
-      const data = await response.json().catch(() => null);
-      if (data?.status !== "ready" || !Array.isArray(data.steps)) {
-        const key = data?.status as keyof typeof copy.failed;
-        setProblem(copy.failed[key in copy.failed ? key : "other"]);
-        return;
-      }
-      setResult({ reply: data.reply, steps: data.steps, contractId: place.contractId, photo, request: text });
-      setStepStates(data.steps.map(() => "waiting"));
-      setRemaining(Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0);
-    } catch {
-      setProblem(copy.failed.other);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function openForm(step: Step, fill: boolean) {
-    if (!result) return;
-    const target = places?.find((item) => item.contractId === result.contractId);
-    if (!target) return;
-    if (fill && step.draft) {
-      requestAgentFill({
-        form: step.form,
-        contractId: target.contractId,
-        draft: step.draft,
-        observations: step.observations,
-        photo: result.photo,
-      });
-    }
-    const anchor = AGENT_FORM_ANCHORS[step.form];
-    setOpen(false);
-    if (pathname === "/dashboard/site" && onScreen === target.contractId) {
-      window.location.hash = anchor;
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-      return;
-    }
-    router.push(
-      `/dashboard/site?projectId=${encodeURIComponent(target.projectId)}&contractId=${encodeURIComponent(target.contractId)}#${anchor}`,
-    );
-  }
-
-  function confirm(index: number) {
-    const step = result?.steps[index];
-    if (!step || step.status !== "ready") return;
-    setStepStates((states) => states.map((state, at) => (at === index ? "filled" : state)));
-    openForm(step, true);
-  }
-
-  const nextWaiting = result
-    ? result.steps.findIndex((step, index) => step.status === "ready" && (stepStates[index] ?? "waiting") === "waiting")
-    : -1;
-
-  function startAgain() {
-    setResult(null);
-    setStepStates([]);
-    setRequest("");
-    setPhoto(null);
-    setProblem("");
-  }
 
   return (
     <>
@@ -335,233 +229,380 @@ export function SiteAgentButton({ locale }: { locale: DashboardLocale }) {
               </div>
             </div>
           </SheetHeader>
-
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-            {places.length > 1 ? (
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-muted-foreground">{copy.contract}</span>
-                <select
-                  className="bg-background h-9 rounded-md border px-2"
-                  disabled={busy}
-                  onChange={(event) => setContractId(event.target.value)}
-                  value={place.contractId}
-                >
-                  {places.map((item) => (
-                    <option key={item.contractId} value={item.contractId}>
-                      {item.projectLabel || item.contractId.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <p className="text-sm font-medium">
-                <bdi>{place.projectLabel}</bdi>
-              </p>
-            )}
-            <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
-              {copy.canDo}
-              {place.forms.map((form) => (
-                <span className="bg-muted rounded-full px-2 py-0.5" key={form}>
-                  {copy.forms[form]}
-                </span>
-              ))}
-            </p>
-
-            {result || busy ? (
-              <Message align="end">
-                <MessageContent>
-                  <span className="sr-only">{copy.you}: </span>
-                  <Bubble align="end" variant="muted">
-                    <BubbleContent className="whitespace-pre-line" dir="auto">
-                      {result?.request ?? request}
-                    </BubbleContent>
-                  </Bubble>
-                </MessageContent>
-              </Message>
-            ) : null}
-
-            {result ? (
-              <Message data-testid="site-agent-result">
-                <MessageContent className="gap-3">
-                  {result.reply || result.steps.length === 0 ? (
-                    <p className="text-sm leading-relaxed" dir="auto">
-                      {result.reply || copy.nothing}
-                    </p>
-                  ) : null}
-                  {result.steps.length > 0 ? (
-                    <Plan
-                      progress={copy.progress
-                        .replace("{done}", numbers.format(stepStates.filter((state) => state !== "waiting").length))
-                        .replace("{count}", numbers.format(result.steps.length))}
-                      steps={result.steps.map((step, index) => ({
-                        key: `${index}-${step.form}`,
-                        title: `${numbers.format(index + 1)}. ${copy.forms[step.form]}`,
-                        status: planStatus(step, stepStates[index] ?? "waiting", index === nextWaiting),
-                      }))}
-                      title={copy.plan}
-                    />
-                  ) : null}
-                  <ol className="flex flex-col gap-3">
-                    {result.steps.map((step, index) => {
-                      const Icon = ICONS[step.form];
-                      const state = stepStates[index] ?? "waiting";
-                      return (
-                        <li
-                          data-form={step.form}
-                          data-testid="site-agent-step"
-                          // biome-ignore lint/suspicious/noArrayIndexKey: a step's place in the plan is its identity.
-                          key={index}
-                        >
-                          <Confirmation
-                            state={
-                              step.status !== "ready"
-                                ? "failed"
-                                : state === "filled"
-                                  ? "accepted"
-                                  : state === "skipped"
-                                    ? "rejected"
-                                    : "waiting"
-                            }
-                          >
-                            <ConfirmationHeader icon={<Icon />}>
-                              <span className="text-muted-foreground text-xs tabular-nums">
-                                {numbers.format(index + 1)}
-                              </span>
-                              <span>{copy.forms[step.form]}</span>
-                            </ConfirmationHeader>
-                            <ConfirmationBody>
-                              <p>{step.request}</p>
-                              {step.status === "ready" && step.reply ? (
-                                <p className="text-muted-foreground text-xs">{step.reply}</p>
-                              ) : null}
-                            </ConfirmationBody>
-                            {step.status !== "ready" ? (
-                              <ConfirmationOutcome icon={<TriangleAlertIcon aria-hidden />} tone="error">
-                                {step.status === "limit-reached" ? copy.stepLimit : copy.stepFailed}
-                              </ConfirmationOutcome>
-                            ) : state === "filled" ? (
-                              <ConfirmationOutcome icon={<CheckIcon aria-hidden className="text-primary" />}>
-                                <span>{copy.filled}</span>
-                                <button
-                                  className="underline underline-offset-2"
-                                  onClick={() => openForm(step, false)}
-                                  type="button"
-                                >
-                                  {copy.openAgain}
-                                </button>
-                              </ConfirmationOutcome>
-                            ) : state === "skipped" ? (
-                              <ConfirmationOutcome icon={<CircleSlashIcon aria-hidden />} tone="muted">
-                                {copy.skipped}
-                              </ConfirmationOutcome>
-                            ) : (
-                              <ConfirmationActions>
-                                <Button onClick={() => confirm(index)} size="sm" type="button">
-                                  <CheckIcon aria-hidden />
-                                  {copy.confirm}
-                                </Button>
-                                <Button
-                                  onClick={() =>
-                                    setStepStates((states) =>
-                                      states.map((value, at) => (at === index ? "skipped" : value)),
-                                    )
-                                  }
-                                  size="sm"
-                                  type="button"
-                                  variant="ghost"
-                                >
-                                  {copy.skip}
-                                </Button>
-                              </ConfirmationActions>
-                            )}
-                          </Confirmation>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                  <Button className="self-start" onClick={startAgain} size="sm" type="button" variant="outline">
-                    {copy.again}
-                  </Button>
-                </MessageContent>
-              </Message>
-            ) : busy ? (
-              <Message>
-                <MessageContent>
-                  <AiWorkingSteps active={busy} locale={locale} steps={copy.steps} title={copy.working} stepMs={2500} />
-                </MessageContent>
-              </Message>
-            ) : null}
-            {problem ? (
-              <p className="text-destructive text-sm" role="alert">
-                {problem}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="flex flex-col gap-2 border-t px-4 py-3">
-            {result || busy ? null : (
-              <PromptInput
-                attachments={
-                  photo ? (
-                    <Attachment size="sm">
-                      <AttachmentMedia>
-                        <CameraIcon />
-                      </AttachmentMedia>
-                      <AttachmentContent>
-                        <AttachmentTitle>
-                          <bdi>{photo.name}</bdi>
-                        </AttachmentTitle>
-                      </AttachmentContent>
-                      <AttachmentActions>
-                        <AttachmentAction aria-label={copy.removePhoto} onClick={() => setPhoto(null)}>
-                          <XIcon />
-                        </AttachmentAction>
-                      </AttachmentActions>
-                    </Attachment>
-                  ) : undefined
-                }
-                className="[&_textarea]:min-h-28"
-                label={copy.request}
-                locale={locale}
-                maxLength={2000}
-                onSubmit={() => void prepare()}
-                onValueChange={setRequest}
-                placeholder={copy.placeholder}
-                sendOn="mod-enter"
-                submitLabel={copy.send}
-                tools={
-                  photo ? null : (
-                    <InputGroupButton onClick={() => photoInput.current?.click()} size="xs" variant="ghost">
-                      <CameraIcon aria-hidden />
-                      {copy.photo}
-                    </InputGroupButton>
-                  )
-                }
-                value={request}
-              />
-            )}
-            <input
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                event.target.value = "";
-                if (file && PHOTO_TYPES.has(file.type) && file.size <= 5 * 1024 * 1024) setPhoto(file);
-              }}
-              ref={photoInput}
-              type="file"
-            />
-            {result || busy ? null : (
-              <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <MicIcon aria-hidden className="size-3.5 shrink-0" />
-                {copy.note}
-              </p>
-            )}
-            <AiAllowance>{copy.left.replace("{count}", numbers.format(remaining))}</AiAllowance>
-          </div>
+          <SiteAgentWorkspace
+            locale={locale}
+            onLeave={() => setOpen(false)}
+            onRemaining={setRemaining}
+            places={places}
+            remaining={remaining}
+          />
         </SheetContent>
       </Sheet>
+    </>
+  );
+}
+
+/**
+ * The agent itself: the contract, the request box, the plan and one confirmation per form. Drawn in the top-bar panel
+ * and, full width, on the project's AI assistant page (owner request 16 Dec 2026).
+ */
+export function SiteAgentWorkspace({
+  locale,
+  places,
+  remaining,
+  onRemaining,
+  onLeave,
+  layout = "panel",
+}: {
+  locale: DashboardLocale;
+  places: AgentPlace[];
+  remaining: number;
+  onRemaining: (remaining: number) => void;
+  /** Called when a confirmed form opens on the Site page. */
+  onLeave?: () => void;
+  layout?: "panel" | "page";
+}) {
+  const copy = siteAgentCopy[locale];
+  const page = layout === "page";
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
+  const [contractId, setContractId] = useState("");
+  const [request, setRequest] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [result, setResult] = useState<{
+    reply: string;
+    steps: Step[];
+    contractId: string;
+    photo: File | null;
+    request: string;
+  } | null>(null);
+  const [stepStates, setStepStates] = useState<StepState[]>([]);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  // The contract on screen, when the person may use the agent there; otherwise their first.
+  const onScreen = search.get("contractId");
+  useEffect(() => {
+    if (!places) return;
+    const here = places.find((place) => place.contractId === onScreen);
+    setContractId(
+      (current) => here?.contractId ?? (places.some((p) => p.contractId === current) ? current : places[0].contractId),
+    );
+  }, [places, onScreen]);
+
+  const place = places.find((item) => item.contractId === contractId) ?? places[0];
+
+  async function prepare() {
+    const text = request.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setProblem("");
+    setResult(null);
+    try {
+      const body = new FormData();
+      body.append("request", text.slice(0, 2000));
+      body.append("locale", locale);
+      if (photo) body.append("photo", photo, photo.name || "photo.jpg");
+      const response = await fetch(`/api/contracts/${encodeURIComponent(place.contractId)}/agent/plans`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "X-CSRF-Token": csrfToken() ?? "" },
+        body,
+      });
+      const data = await response.json().catch(() => null);
+      if (data?.status !== "ready" || !Array.isArray(data.steps)) {
+        const key = data?.status as keyof typeof copy.failed;
+        setProblem(copy.failed[key in copy.failed ? key : "other"]);
+        return;
+      }
+      setResult({ reply: data.reply, steps: data.steps, contractId: place.contractId, photo, request: text });
+      setStepStates(data.steps.map(() => "waiting"));
+      onRemaining(Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0);
+    } catch {
+      setProblem(copy.failed.other);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openForm(step: Step, fill: boolean) {
+    if (!result) return;
+    const target = places?.find((item) => item.contractId === result.contractId);
+    if (!target) return;
+    if (fill && step.draft) {
+      requestAgentFill({
+        form: step.form,
+        contractId: target.contractId,
+        draft: step.draft,
+        observations: step.observations,
+        photo: result.photo,
+      });
+    }
+    const anchor = AGENT_FORM_ANCHORS[step.form];
+    onLeave?.();
+    if (pathname === "/dashboard/site" && onScreen === target.contractId) {
+      window.location.hash = anchor;
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      return;
+    }
+    router.push(
+      `/dashboard/site?projectId=${encodeURIComponent(target.projectId)}&contractId=${encodeURIComponent(target.contractId)}#${anchor}`,
+    );
+  }
+
+  function confirm(index: number) {
+    const step = result?.steps[index];
+    if (!step || step.status !== "ready") return;
+    setStepStates((states) => states.map((state, at) => (at === index ? "filled" : state)));
+    openForm(step, true);
+  }
+
+  const nextWaiting = result
+    ? result.steps.findIndex((step, index) => step.status === "ready" && (stepStates[index] ?? "waiting") === "waiting")
+    : -1;
+
+  function startAgain() {
+    setResult(null);
+    setStepStates([]);
+    setRequest("");
+    setPhoto(null);
+    setProblem("");
+  }
+
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className={cn("flex w-full flex-col gap-4 px-4 py-4", page && "mx-auto max-w-3xl py-6")}>
+          {places.length > 1 ? (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted-foreground">{copy.contract}</span>
+              <select
+                className="bg-background h-9 rounded-md border px-2"
+                disabled={busy}
+                onChange={(event) => setContractId(event.target.value)}
+                value={place.contractId}
+              >
+                {places.map((item) => (
+                  <option key={item.contractId} value={item.contractId}>
+                    {item.projectLabel || item.contractId.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="text-sm font-medium">
+              <bdi>{place.projectLabel}</bdi>
+            </p>
+          )}
+          {page ? <p className="text-sm">{copy.intro}</p> : null}
+          <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
+            {copy.canDo}
+            {place.forms.map((form) => (
+              <span className="bg-muted rounded-full px-2 py-0.5" key={form}>
+                {copy.forms[form]}
+              </span>
+            ))}
+          </p>
+
+          {result || busy ? (
+            <Message align="end">
+              <MessageContent>
+                <span className="sr-only">{copy.you}: </span>
+                <Bubble align="end" variant="muted">
+                  <BubbleContent className="whitespace-pre-line" dir="auto">
+                    {result?.request ?? request}
+                  </BubbleContent>
+                </Bubble>
+              </MessageContent>
+            </Message>
+          ) : null}
+
+          {result ? (
+            <Message data-testid="site-agent-result">
+              <MessageContent className="gap-3">
+                {result.reply || result.steps.length === 0 ? (
+                  <p className="text-sm leading-relaxed" dir="auto">
+                    {result.reply || copy.nothing}
+                  </p>
+                ) : null}
+                {result.steps.length > 0 ? (
+                  <Plan
+                    progress={copy.progress
+                      .replace("{done}", numbers.format(stepStates.filter((state) => state !== "waiting").length))
+                      .replace("{count}", numbers.format(result.steps.length))}
+                    steps={result.steps.map((step, index) => ({
+                      key: `${index}-${step.form}`,
+                      title: `${numbers.format(index + 1)}. ${copy.forms[step.form]}`,
+                      status: planStatus(step, stepStates[index] ?? "waiting", index === nextWaiting),
+                    }))}
+                    title={copy.plan}
+                  />
+                ) : null}
+                <ol className="flex flex-col gap-3">
+                  {result.steps.map((step, index) => {
+                    const Icon = ICONS[step.form];
+                    const state = stepStates[index] ?? "waiting";
+                    return (
+                      <li
+                        data-form={step.form}
+                        data-testid="site-agent-step"
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a step's place in the plan is its identity.
+                        key={index}
+                      >
+                        <Confirmation
+                          state={
+                            step.status !== "ready"
+                              ? "failed"
+                              : state === "filled"
+                                ? "accepted"
+                                : state === "skipped"
+                                  ? "rejected"
+                                  : "waiting"
+                          }
+                        >
+                          <ConfirmationHeader icon={<Icon />}>
+                            <span className="text-muted-foreground text-xs tabular-nums">
+                              {numbers.format(index + 1)}
+                            </span>
+                            <span>{copy.forms[step.form]}</span>
+                          </ConfirmationHeader>
+                          <ConfirmationBody>
+                            <p>{step.request}</p>
+                            {step.status === "ready" && step.reply ? (
+                              <p className="text-muted-foreground text-xs">{step.reply}</p>
+                            ) : null}
+                          </ConfirmationBody>
+                          {step.status !== "ready" ? (
+                            <ConfirmationOutcome icon={<TriangleAlertIcon aria-hidden />} tone="error">
+                              {step.status === "limit-reached" ? copy.stepLimit : copy.stepFailed}
+                            </ConfirmationOutcome>
+                          ) : state === "filled" ? (
+                            <ConfirmationOutcome icon={<CheckIcon aria-hidden className="text-primary" />}>
+                              <span>{copy.filled}</span>
+                              <button
+                                className="underline underline-offset-2"
+                                onClick={() => openForm(step, false)}
+                                type="button"
+                              >
+                                {copy.openAgain}
+                              </button>
+                            </ConfirmationOutcome>
+                          ) : state === "skipped" ? (
+                            <ConfirmationOutcome icon={<CircleSlashIcon aria-hidden />} tone="muted">
+                              {copy.skipped}
+                            </ConfirmationOutcome>
+                          ) : (
+                            <ConfirmationActions>
+                              <Button onClick={() => confirm(index)} size="sm" type="button">
+                                <CheckIcon aria-hidden />
+                                {copy.confirm}
+                              </Button>
+                              <Button
+                                onClick={() =>
+                                  setStepStates((states) =>
+                                    states.map((value, at) => (at === index ? "skipped" : value)),
+                                  )
+                                }
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                              >
+                                {copy.skip}
+                              </Button>
+                            </ConfirmationActions>
+                          )}
+                        </Confirmation>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <Button className="self-start" onClick={startAgain} size="sm" type="button" variant="outline">
+                  {copy.again}
+                </Button>
+              </MessageContent>
+            </Message>
+          ) : busy ? (
+            <Message>
+              <MessageContent>
+                <AiWorkingSteps active={busy} locale={locale} steps={copy.steps} title={copy.working} stepMs={2500} />
+              </MessageContent>
+            </Message>
+          ) : null}
+          {problem ? (
+            <p className="text-destructive text-sm" role="alert">
+              {problem}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="border-t">
+        <div className={cn("flex w-full flex-col gap-2 px-4 py-3", page && "mx-auto max-w-3xl")}>
+          {result || busy ? null : (
+            <PromptInput
+              attachments={
+                photo ? (
+                  <Attachment size="sm">
+                    <AttachmentMedia>
+                      <CameraIcon />
+                    </AttachmentMedia>
+                    <AttachmentContent>
+                      <AttachmentTitle>
+                        <bdi>{photo.name}</bdi>
+                      </AttachmentTitle>
+                    </AttachmentContent>
+                    <AttachmentActions>
+                      <AttachmentAction aria-label={copy.removePhoto} onClick={() => setPhoto(null)}>
+                        <XIcon />
+                      </AttachmentAction>
+                    </AttachmentActions>
+                  </Attachment>
+                ) : undefined
+              }
+              className="[&_textarea]:min-h-28"
+              label={copy.request}
+              locale={locale}
+              maxLength={2000}
+              onSubmit={() => void prepare()}
+              onValueChange={setRequest}
+              placeholder={copy.placeholder}
+              sendOn="mod-enter"
+              submitLabel={copy.send}
+              tools={
+                photo ? null : (
+                  <InputGroupButton onClick={() => photoInput.current?.click()} size="xs" variant="ghost">
+                    <CameraIcon aria-hidden />
+                    {copy.photo}
+                  </InputGroupButton>
+                )
+              }
+              value={request}
+            />
+          )}
+          <input
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              event.target.value = "";
+              if (file && PHOTO_TYPES.has(file.type) && file.size <= 5 * 1024 * 1024) setPhoto(file);
+            }}
+            ref={photoInput}
+            type="file"
+          />
+          {result || busy ? null : (
+            <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <MicIcon aria-hidden className="size-3.5 shrink-0" />
+              {copy.note}
+            </p>
+          )}
+          <AiAllowance>{copy.left.replace("{count}", numbers.format(remaining))}</AiAllowance>
+        </div>
+      </div>
     </>
   );
 }

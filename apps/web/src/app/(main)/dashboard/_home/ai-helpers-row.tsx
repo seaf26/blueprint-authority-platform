@@ -19,6 +19,8 @@ import {
 import { AiAllowance, AiMark } from "@/components/ai/ai-parts";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
+import { aiAssistantHref } from "../projects/[projectId]/project-ask-box";
+
 /**
  * Spec 356 (owner decision 12 Dec 2026): an "AI helpers" row on Home, under what waits on the person. One card per AI
  * helper this person's job can use, each opening the page where it lives, ready to use. The server lists only helpers
@@ -94,9 +96,8 @@ export function helperHref(key: Key, place: Place): string | null {
     case "ncr":
       return site("site-ncr-workflow");
     case "ask":
-      // Owner and consultant managers ask on the project Overview; the site's own managers on the Site page.
-      if (place.contractId) return site("ask-your-project");
-      return place.projectId ? `/dashboard/projects/${encodeURIComponent(place.projectId)}#ask-your-project` : null;
+      // Owner request 16 Dec 2026: every manager asks on the project's AI assistant page.
+      return place.projectId ? aiAssistantHref(place.projectId) : null;
     case "prequal-summary":
       return place.tenderId
         ? `/dashboard/tenders/${encodeURIComponent(place.tenderId)}/evaluation#prequal-answers`

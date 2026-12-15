@@ -177,6 +177,8 @@ export function activeRouteOf(
     if (page) return { stage, page };
   }
   // Longest stage address that the page sits under (a contract page under the contract, a design record under Design).
+  // The AI assistant page belongs to no stage (owner request 16 Dec 2026); it has its own menu line.
+  if (/^\/dashboard\/projects\/[^/]+\/assistant(\/|$)/.test(pathname)) return {};
   let best: ProjectRouteStage | undefined;
   for (const stage of stages) {
     const base = pathOf(stage.url);

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, SparklesIcon } from "lucide-react";
 
 import {
   SidebarGroup,
@@ -29,6 +29,8 @@ import { PROJECT_STAGE_ICONS } from "@/navigation/sidebar/project-stage-icons";
 import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
 import { tenderIdFromPath, tenderPagesFor } from "@/navigation/sidebar/tender-pages";
 
+import { useAiAssistantAvailable } from "../../projects/[projectId]/assistant/ai-assistant";
+import { aiAssistantHref } from "../../projects/[projectId]/project-ask-box";
 import { ContractMenu } from "../header/place-bar";
 import { useProjectContracts } from "../use-project-contracts";
 import { useChooseWorkContext, useWorkContext } from "../work-context";
@@ -60,6 +62,8 @@ export function ProjectRouteNav({
   const canReadTeamChat = useTeamChatAccess(context.contractId);
   const canOpenStaffTasks = useContractAccess(context.contractId, "staff-tasks");
   const counts = useNavCounts(context.contractId);
+  const aiAvailable = useAiAssistantAvailable(project.id);
+  const aiActive = pathname === `/dashboard/projects/${project.id}/assistant`;
   const { state, isMobile, setOpenMobile } = useSidebar();
   const rail = state === "collapsed" && !isMobile;
 
@@ -234,6 +238,25 @@ export function ProjectRouteNav({
               })}
             </SidebarMenu>
           </nav>
+          {/* Owner request 16 Dec 2026: the AI assistant page, apart from the stage line; only for people who may use it. */}
+          {aiAvailable ? (
+            <SidebarMenu className="mt-1">
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={aiActive} tooltip={copy.aiAssistant} className="h-9">
+                  <Link
+                    aria-current={aiActive ? "page" : undefined}
+                    data-testid="nav-ai-assistant"
+                    href={aiAssistantHref(project.id, undefined, context.contractId)}
+                    onClick={() => setOpenMobile(false)}
+                    prefetch={false}
+                  >
+                    <SparklesIcon aria-hidden="true" />
+                    <span className={aiActive ? "font-semibold" : ""}>{copy.aiAssistant}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          ) : null}
         </SidebarGroupContent>
       </SidebarGroup>
     </>

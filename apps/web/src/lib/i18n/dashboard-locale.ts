@@ -43,6 +43,7 @@ export const dashboardMessages = {
       siteRisks: "Risk register",
       siteStaffTasks: "Staff tasks",
       siteChanges: "Change log",
+      aiAssistant: "AI assistant",
       showStagePages: "Show the pages of {stage}",
       tenderPages: {
         status: "Tender summary",
@@ -6089,6 +6090,7 @@ export const dashboardMessages = {
       siteRisks: "سجل المخاطر",
       siteStaffTasks: "مهام الفريق",
       siteChanges: "سجل التغييرات",
+      aiAssistant: "المساعد الذكي",
       showStagePages: "عرض صفحات {stage}",
       tenderPages: {
         status: "ملخص المناقصة",

@@ -48,7 +48,7 @@ import { ChooseSoleContract } from "../../_components/work-context";
 import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompany } from "../../_components/consultant-appointments-panel";
 import { parseDesignMetrics } from "./design/design-metrics.mjs";
 import { DesignProgressSummary } from "./design/design-progress-panel";
-import { ProjectAskBox } from "./project-ask-box";
+import { AskYourProjectLink } from "./project-ask-box";
 import { ProjectLocaleControl } from "./project-locale-control";
 import { parseProjectProfile } from "./project-profile.mjs";
 import { ProjectProfileCard } from "./project-profile-card";
@@ -360,7 +360,7 @@ async function ProjectOverviewContent({
       ) : null}
 
       {/* Spec 353: shows only for managers while the AI assistant is on. */}
-      <ProjectAskBox locale={locale} projectId={result.project.id} />
+      <AskYourProjectLink locale={locale} projectId={result.project.id} />
 
 
       {shownMetrics || canSeeWorkload || parts.length === 0 ? (
