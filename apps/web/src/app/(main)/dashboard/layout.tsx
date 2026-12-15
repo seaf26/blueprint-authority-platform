@@ -195,11 +195,18 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             {/* Pages can set data-content-padding="false" to render full-bleed app layouts. */}
             <div
               data-dashboard-content=""
-              className="min-h-0 min-w-0 flex-1 overflow-x-hidden px-4 pt-5 pb-10 has-data-[content-padding=false]:p-0 md:px-8 md:pt-7 md:has-data-[content-padding=false]:p-0"
+              className="min-h-0 min-w-0 flex-1 overflow-x-hidden px-4 pt-5 pb-24 md:pb-10 has-data-[content-padding=false]:p-0 md:px-8 md:pt-7 md:has-data-[content-padding=false]:p-0"
             >
               {children}
             </div>
           </SidebarInset>
+          {/* On phones the + Create button floats in the bottom corner instead (owner request 15 Dec 2026). */}
+          <QuickCreateMenu
+            floating
+            locale={locale}
+            companyTypes={account.customer.companyTypes}
+            accessGrants={accessGrants}
+          />
           <ServiceWorkerRegistration />
           <OutboxSender />
           <FormDraftKeeper accountId={account.customer.id} locale={locale} />

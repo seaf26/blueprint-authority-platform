@@ -189,10 +189,13 @@ export function QuickCreateMenu({
   locale,
   companyTypes,
   accessGrants,
+  floating = false,
 }: {
   locale: DashboardLocale;
   companyTypes: readonly string[];
   accessGrants: readonly NavAccessGrant[];
+  /** Phones (owner request 15 Dec 2026): a round button in the bottom corner, in thumb reach; the top bar is full. */
+  floating?: boolean;
 }) {
   const copy = quickCreateCopy[locale];
   const router = useRouter();
@@ -226,12 +229,23 @@ export function QuickCreateMenu({
   return (
     <DropdownMenu dir={locale === "ar" ? "rtl" : "ltr"}>
       <DropdownMenuTrigger asChild>
-        <Button aria-label={copy.title} size="sm" title={copy.title}>
-          <Plus aria-hidden="true" />
-          <span className="hidden md:inline">{copy.button}</span>
-        </Button>
+        {floating ? (
+          <Button
+            aria-label={copy.title}
+            className="fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 h-12 rounded-full px-5 shadow-lg md:hidden"
+            title={copy.title}
+          >
+            <Plus aria-hidden="true" />
+            {copy.button}
+          </Button>
+        ) : (
+          <Button aria-label={copy.title} className="hidden md:inline-flex" size="sm" title={copy.title}>
+            <Plus aria-hidden="true" />
+            {copy.button}
+          </Button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto">
+      <DropdownMenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto" side={floating ? "top" : "bottom"}>
         <DropdownMenuLabel>{copy.title}</DropdownMenuLabel>
         {groups.map(({ group, items: groupItems }) => (
           <React.Fragment key={group}>
