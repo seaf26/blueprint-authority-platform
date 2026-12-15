@@ -168,12 +168,6 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   <Suspense fallback={null}>
                     <SiteAgentButton locale={locale} />
                   </Suspense>
-                  {/* Owner request 15 Dec 2026: a "+" shortcut to create any record the person may create. */}
-                  <QuickCreateMenu
-                    locale={locale}
-                    companyTypes={account.customer.companyTypes}
-                    accessGrants={accessGrants}
-                  />
                   <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
                     <Link
                       aria-label={dashboardMessages[locale].nav.accountSettings}
@@ -193,6 +187,16 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                     pendingLabel={dashboardMessages[locale].accountSettings.signingOut}
                     errorLabel={dashboardMessages[locale].accountSettings.signOutError}
                     missingCsrfLabel={dashboardMessages[locale].accountSettings.signOutMissingCsrf}
+                  />
+                  {/* Owner pick 15 Dec 2026 (design option A): + Create at the end of the bar, set apart by a divider. */}
+                  <Separator
+                    orientation="vertical"
+                    className="mx-1 hidden data-[orientation=vertical]:h-5 data-[orientation=vertical]:self-center md:block"
+                  />
+                  <QuickCreateMenu
+                    locale={locale}
+                    companyTypes={account.customer.companyTypes}
+                    accessGrants={accessGrants}
                   />
                 </div>
               </div>
