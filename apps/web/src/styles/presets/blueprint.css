@@ -3,12 +3,13 @@ label: Blueprint
 value: blueprint
 */
 
-/* Matches the public website: square corners, hairlines instead of shadows, ink on paper, one soft blue accent. */
+/* Ink on paper with one soft blue accent, like the public website. Owner 15 Dec 2026 ("i dont like the sharp border"):
+   rounded corners, faint lines, and white cards lifted by a soft shadow instead of a hard outline. */
 :root[data-theme-preset="blueprint"] {
-  --radius: 0rem;
+  --radius: 0.75rem;
   --background: #fafaf8;
   --foreground: #141413;
-  --card: #fafaf8;
+  --card: #ffffff;
   --card-foreground: #141413;
   --popover: #ffffff;
   --popover-foreground: #141413;
@@ -21,7 +22,7 @@ value: blueprint
   --accent: #e8eefc;
   --accent-foreground: #1f4fb8;
   --destructive: #a3261c;
-  --border: #d6d6d0;
+  --border: #e8e8e3;
   --input: #85857e;
   --ring: #2457d6;
   --chart-1: #2457d6;
@@ -35,13 +36,13 @@ value: blueprint
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e8eefc;
   --sidebar-accent-foreground: #1f4fb8;
-  --sidebar-border: #d6d6d0;
+  --sidebar-border: #e8e8e3;
   --sidebar-ring: #2457d6;
-  --shadow-2xs: none;
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow: none;
-  --shadow-md: none;
+  --shadow-2xs: 0px 1px 2px 0px rgb(20 20 19 / 0.04);
+  --shadow-xs: 0px 1px 2px 0px rgb(20 20 19 / 0.05);
+  --shadow-sm: 0px 1px 3px 0px rgb(20 20 19 / 0.06), 0px 1px 2px -1px rgb(20 20 19 / 0.05);
+  --shadow: 0px 1px 3px 0px rgb(20 20 19 / 0.06), 0px 1px 2px -1px rgb(20 20 19 / 0.05);
+  --shadow-md: 0px 4px 12px 0px rgb(20 20 19 / 0.07), 0px 2px 4px -1px rgb(20 20 19 / 0.05);
   --shadow-lg: 0px 8px 24px 0px rgb(20 20 19 / 0.12);
   --shadow-xl: 0px 12px 32px 0px rgb(20 20 19 / 0.14);
   --shadow-2xl: 0px 16px 40px 0px rgb(20 20 19 / 0.16);
@@ -50,7 +51,7 @@ value: blueprint
 .dark:root[data-theme-preset="blueprint"] {
   --background: #121211;
   --foreground: #f5f5f2;
-  --card: #121211;
+  --card: #1b1b1a;
   --card-foreground: #f5f5f2;
   --popover: #1b1b1a;
   --popover-foreground: #f5f5f2;
@@ -63,7 +64,7 @@ value: blueprint
   --accent: #1d2433;
   --accent-foreground: #9bb8ff;
   --destructive: #ff9a8f;
-  --border: #2c2c2a;
+  --border: #262624;
   --input: #444441;
   --ring: #9bb8ff;
   --chart-1: #9bb8ff;
@@ -77,7 +78,7 @@ value: blueprint
   --sidebar-primary-foreground: #121211;
   --sidebar-accent: #1d2433;
   --sidebar-accent-foreground: #9bb8ff;
-  --sidebar-border: #2c2c2a;
+  --sidebar-border: #232321;
   --sidebar-ring: #9bb8ff;
   --shadow-lg: 0px 8px 24px 0px rgb(0 0 0 / 0.5);
   --shadow-xl: 0px 12px 32px 0px rgb(0 0 0 / 0.55);

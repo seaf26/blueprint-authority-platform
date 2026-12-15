@@ -79,7 +79,7 @@ html[lang="ar"] body {
 /* Default theme styles (used when no data-theme-preset is set or when 'default' is selected).
 These serve as the fallback; there is no separate default.css file. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --card: #ffffff;
   --card-foreground: #141413;
   --popover: #ffffff;
@@ -93,7 +93,7 @@ These serve as the fallback; there is no separate default.css file. */
   --accent: #ebebe6;
   --accent-foreground: #141413;
   --destructive: #a3261c;
-  --border: #e3e3de;
+  --border: #e8e8e3;
   --input: #85857e;
   --ring: #2457d6;
   --chart-1: oklch(0.87 0 0);
@@ -107,7 +107,7 @@ These serve as the fallback; there is no separate default.css file. */
   --sidebar-primary-foreground: #fafaf8;
   --sidebar-accent: #ebebe6;
   --sidebar-accent-foreground: #141413;
-  --sidebar-border: #e3e3de;
+  --sidebar-border: #e8e8e3;
   --sidebar-ring: #2457d6;
 
   /* fonts */
@@ -140,7 +140,7 @@ These serve as the fallback; there is no separate default.css file. */
   --accent: #2a2a28;
   --accent-foreground: #f5f5f2;
   --destructive: #ff9a8f;
-  --border: #2c2c2a;
+  --border: #262624;
   --input: #7d7d77;
   --ring: #7ea2ff;
   --chart-1: oklch(0.87 0 0);
@@ -154,7 +154,7 @@ These serve as the fallback; there is no separate default.css file. */
   --sidebar-primary-foreground: #121211;
   --sidebar-accent: #2a2a28;
   --sidebar-accent-foreground: #f5f5f2;
-  --sidebar-border: #2c2c2a;
+  --sidebar-border: #232321;
   --sidebar-ring: #7ea2ff;
   --success: #7fd49b;
   --success-bg: #12301e;
@@ -456,4 +456,19 @@ label:has(
 /* A little more air between one field and the next inside a form. */
 form:has(> label, > [data-slot="label"]) {
   row-gap: 1rem;
+}
+
+/* Owner 15 Dec 2026 ("i dont like the sharp border"): cards get a faint edge and a soft shadow instead of the hard
+   outline ring. Every theme except Brutalist, whose hard edges are the point of it. */
+:root:not([data-theme-preset="brutalist"]) [data-slot="card"] {
+  box-shadow:
+    0 0 0 1px rgb(20 20 19 / 0.05),
+    0 1px 3px 0 rgb(20 20 19 / 0.06),
+    0 6px 16px -4px rgb(20 20 19 / 0.06);
+}
+.dark:root:not([data-theme-preset="brutalist"]) [data-slot="card"] {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.06),
+    0 1px 3px 0 rgb(0 0 0 / 0.4),
+    0 6px 16px -4px rgb(0 0 0 / 0.35);
 }
