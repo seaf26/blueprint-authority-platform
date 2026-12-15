@@ -86,6 +86,14 @@ const en = {
     none: "Nothing is waiting on you today.",
     unavailable: "Some lists could not be loaded; reload the page in a moment.",
   },
+  // Layout A, owner 16 Dec 2026: the number tiles across the top of Home.
+  numberTiles: {
+    label: "Today in numbers",
+    waiting: "Waiting on you",
+    late: "Late",
+    soon: "Due in 3 days",
+    projects: "Projects",
+  },
   waiting: {
     title: "Your tasks today",
     count: "{count} items",
@@ -251,6 +259,13 @@ const ar: DashboardLocaleCopy<typeof en> = {
     projectMany: "{count} مشروعات",
     none: "لا شيء ينتظرك اليوم.",
     unavailable: "تعذّر تحميل بعض القوائم؛ أعد تحميل الصفحة بعد قليل.",
+  },
+  numberTiles: {
+    label: "اليوم بالأرقام",
+    waiting: "ينتظرك",
+    late: "متأخر",
+    soon: "مستحق خلال ٣ أيام",
+    projects: "المشروعات",
   },
   waiting: {
     title: "مهامك اليوم",

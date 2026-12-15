@@ -155,7 +155,7 @@ export function AiHelpersRow({ locale }: { locale: DashboardLocale }) {
             : copy.usedUp}
         </AiAllowance>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
         {cards.map((card) => {
           const Icon = ICONS[card.key];
           const words = copy.helpers[card.key];

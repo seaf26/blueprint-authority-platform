@@ -62,7 +62,7 @@ test("Home leaves out lists with nothing in them instead of drawing empty boxes"
     source("app/(main)/dashboard/_home/role-home.tsx"),
     source("app/(main)/dashboard/_home/left-off.tsx"),
   ]);
-  assert.match(home, /\{rows\.length > 0 \? \(\s*<section aria-labelledby="home-waiting"/);
+  assert.match(home, /\{rows\.length > 0 \? \(\s*<section\s+aria-labelledby="home-waiting"/);
   assert.doesNotMatch(home, /copy\.needs\.emptyTitle/, "no 'nothing is waiting' box; the brief already says it");
   assert.match(home, /<LeftOffPanel accountId=\{accountId\} hideWhenEmpty locale=\{locale\} \/>/);
   assert.match(leftOff, /if \(hideWhenEmpty && \(drafts === null \|\| drafts\.length === 0\)\) return null;/);

@@ -10,10 +10,23 @@ test("the Site form list's filter fits a phone screen", async () => {
   assert.match(forms, /const selectClass = "[^"]*\bw-full max-w-full\b[^"]*sm:w-auto"/);
 });
 
-test("Home's day and summary are smaller on a phone so the task list shows on the first screen", async () => {
+test("Home's day and summary are small so the number tiles and tasks show on the first screen", async () => {
+  // Layout A (owner 16 Dec 2026) made the header smaller still than the 11 Dec phone fix.
   const home = await source("app/(main)/dashboard/_home/role-home.tsx");
-  assert.match(home, /<h1 className="text-2xl[^"]*sm:text-3xl" id="home-day">/);
-  assert.match(home, /flex-col gap-2 text-base leading-relaxed text-pretty sm:text-xl/);
+  assert.match(home, /<h1 className="text-2xl[^"]*" id="home-day">/);
+  assert.match(home, /flex-col gap-1 text-sm leading-relaxed text-pretty sm:text-base/);
+});
+
+test("Home is layout A: number tiles, then tasks and projects beside a side column", async () => {
+  const home = await source("app/(main)/dashboard/_home/role-home.tsx");
+  assert.match(home, /data-testid="home-tiles"/);
+  for (const tile of ["waiting", "late", "soon", "projects"])
+    assert.match(home, new RegExp(`copy\\.numberTiles\\.${tile}`));
+  assert.match(home, /xl:grid-cols-\[minmax\(0,1fr\)_minmax\(16rem,22rem\)\]/);
+  assert.ok(home.indexOf('data-testid="home-tiles"') < home.indexOf('aria-labelledby="home-waiting"'));
+  assert.ok(home.indexOf('aria-labelledby="home-waiting"') < home.indexOf("<aside"));
+  const copy = await source("lib/i18n/role-home-copy.ts");
+  assert.equal([...copy.matchAll(/numberTiles: \{/g)].length, 2, "English and Arabic");
 });
 
 test("the Site page header shows no raw contract code", async () => {

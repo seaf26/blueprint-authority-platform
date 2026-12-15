@@ -105,122 +105,166 @@ export function RoleHome({
   );
   const roomy = shownProjects.length <= ROOMY_PROJECTS;
 
+  const tileCount = (value: number) => numbers.format(value);
+
   return (
     <PageFrame locale={locale}>
-      <section aria-labelledby="home-day" className="flex flex-col gap-4 pt-2">
+      {/* Layout A "command center" (owner 16 Dec 2026, "doesnt look like premium dashboard"): a short header, a row of
+          number tiles, then today's tasks and projects beside a side column of figures and recent work. */}
+      <section aria-labelledby="home-day" className="flex flex-col gap-1.5 pt-2">
         <p className="text-muted-foreground text-sm">
           {companyLabel} · {copy.roleLabel[kind]}
         </p>
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl" id="home-day">
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight" id="home-day">
           {today}
         </h1>
-        {/* Phone check 11 Dec 2026 (UX plan step 5): smaller on a phone, so the task list shows on the first screen. */}
-        <div className="flex max-w-[62ch] flex-col gap-2 text-base leading-relaxed text-pretty sm:text-xl">
+        <div className="text-muted-foreground flex max-w-[70ch] flex-col gap-1 text-sm leading-relaxed text-pretty sm:text-base">
           <BriefLine copy={copy} facts={facts} numbers={numbers} />
-          <p>
-            {facts.total === 0
-              ? copy.brief.none
-              : interpolate(facts.total === 1 ? copy.brief.totalOne : copy.brief.total, {
-                  count: numbers.format(facts.total),
-                  projects:
-                    projects.length === 1 && projectsComplete
-                      ? copy.brief.projectOne
-                      : interpolate(copy.brief.projectMany, { count: projectCount }),
-                })}
-            {facts.someUnavailable ? ` ${copy.brief.unavailable}` : ""}
-          </p>
           <DraftSentence accountId={accountId} locale={locale} />
+          {facts.someUnavailable ? <p>{copy.brief.unavailable}</p> : null}
         </div>
       </section>
 
-      {/* Owner report 2026-12-10 ("the home page is still weak", "the main features do not appear right away"):
-          what waits on the person comes first when there is any, then their projects with every part one click away.
-          A list with nothing in it is left out instead of drawn as an empty box. */}
-      {rows.length > 0 ? (
-        <section aria-labelledby="home-waiting" className="flex min-w-0 flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold" id="home-waiting">
-              {copy.waiting.title}
-            </h2>
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {rows.length === 1
-                ? copy.waiting.countOne
-                : interpolate(copy.waiting.count, { count: numbers.format(rows.length) })}
-            </span>
-          </div>
-          <WaitingList locale={locale} rows={shownRows} />
-          {/* UX plan step 2 (11 Dec 2026): the rest of the list opens here, so every task has a link, not only a count. */}
-          {moreRows > 0 ? (
-            <details className="group">
-              <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
-                {interpolate(copy.waiting.more, { count: numbers.format(moreRows) })}
-              </summary>
-              <div className="pt-3">
-                <WaitingList locale={locale} rows={rows.slice(WAITING_CAP)} />
+      <section aria-label={copy.numberTiles.label}>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="home-tiles">
+          <Tile href="#home-waiting" label={copy.numberTiles.waiting} value={tileCount(facts.total)} />
+          <Tile
+            href="#home-waiting"
+            label={copy.numberTiles.late}
+            tone={facts.lateCount > 0 ? "danger" : undefined}
+            value={tileCount(facts.lateCount)}
+          />
+          <Tile
+            href="#home-waiting"
+            label={copy.numberTiles.soon}
+            tone={facts.soonCount > 0 ? "warning" : undefined}
+            value={tileCount(facts.soonCount)}
+          />
+          <Tile href="/dashboard/projects" label={copy.numberTiles.projects} value={projectCount} />
+        </ul>
+      </section>
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {/* Owner report 2026-12-10: what waits on the person comes first; a list with nothing in it is left out. */}
+          {rows.length > 0 ? (
+            <section
+              aria-labelledby="home-waiting"
+              className="bg-card flex min-w-0 scroll-mt-20 flex-col gap-3 rounded-xl border p-4 sm:p-5"
+              id="home-waiting-card"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-lg font-semibold" id="home-waiting">
+                  {copy.waiting.title}
+                </h2>
+                <span className="text-muted-foreground text-sm tabular-nums">
+                  {rows.length === 1
+                    ? copy.waiting.countOne
+                    : interpolate(copy.waiting.count, { count: numbers.format(rows.length) })}
+                </span>
               </div>
-            </details>
+              <WaitingList locale={locale} rows={shownRows} />
+              {/* UX plan step 2 (11 Dec 2026): the rest of the list opens here, so every task has a link. */}
+              {moreRows > 0 ? (
+                <details className="group">
+                  <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
+                    {interpolate(copy.waiting.more, { count: numbers.format(moreRows) })}
+                  </summary>
+                  <div className="pt-3">
+                    <WaitingList locale={locale} rows={rows.slice(WAITING_CAP)} />
+                  </div>
+                </details>
+              ) : null}
+              {facts.someUnavailable ? <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p> : null}
+            </section>
           ) : null}
-          {facts.someUnavailable ? <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p> : null}
-        </section>
-      ) : null}
 
-      {/* Spec 356, owner 12 Dec 2026: the AI helpers this person can use, under what waits on them. Not drawn while the
-          AI is off or the person has none. */}
-      <AiHelpersRow locale={locale} />
+          {/* Spec 356, owner 12 Dec 2026: the AI helpers this person can use. Not drawn while the AI is off. */}
+          <AiHelpersRow locale={locale} />
 
-      <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold" id="home-projects">
-            {copy.projects.title}
-          </h2>
-          <Link
-            className="text-sm font-medium underline-offset-4 hover:underline"
-            href="/dashboard/projects"
-            prefetch={false}
-          >
-            {copy.projects.all}
-          </Link>
+          <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-lg font-semibold" id="home-projects">
+                {copy.projects.title}
+              </h2>
+              <Link
+                className="text-sm font-medium underline-offset-4 hover:underline"
+                href="/dashboard/projects"
+                prefetch={false}
+              >
+                {copy.projects.all}
+              </Link>
+            </div>
+            {shownProjects.length === 0 ? (
+              <EmptyState title={copy.projects.empty} />
+            ) : (
+              <ul className={roomy ? "grid gap-4" : "grid gap-4 xl:grid-cols-2"}>
+                {shownProjects.map((project) => (
+                  <ProjectCard
+                    copy={copy}
+                    key={project.id}
+                    locale={locale}
+                    numbers={numbers}
+                    project={project}
+                    roomy={roomy}
+                  />
+                ))}
+              </ul>
+            )}
+            {moreProjects > 0 ? (
+              <p className="text-muted-foreground text-sm">
+                {interpolate(copy.projects.more, { count: numbers.format(moreProjects) })}
+              </p>
+            ) : null}
+          </section>
         </div>
-        {shownProjects.length === 0 ? (
-          <EmptyState title={copy.projects.empty} />
-        ) : (
-          <ul className={roomy ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
-            {shownProjects.map((project) => (
-              <ProjectCard
-                copy={copy}
-                key={project.id}
-                locale={locale}
-                numbers={numbers}
-                project={project}
-                roomy={roomy}
-              />
-            ))}
-          </ul>
-        )}
-        {moreProjects > 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {interpolate(copy.projects.more, { count: numbers.format(moreProjects) })}
-          </p>
-        ) : null}
-      </section>
 
-      {/* Unfinished forms, the person's last actions and a few figures: each shows only when it has something. */}
-      <div className="grid items-start gap-x-10 gap-y-8 md:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))]">
-        <LeftOffPanel accountId={accountId} hideWhenEmpty locale={locale} />
-        {actions.status === "unavailable" || actions.items.length > 0 ? (
-          <LastActions actions={actions} copy={copy} locale={locale} />
-        ) : null}
-        <Figures
-          actions={actions}
-          copy={copy}
-          locale={locale}
-          now={now}
-          numbers={numbers}
-          projects={projects}
-          rows={rows}
-        />
+        {/* Side column: figures, unfinished forms and the person's last actions, each a card only when it has something. */}
+        <aside className="*:bg-card flex min-w-0 flex-col gap-4 *:rounded-xl *:border *:p-4">
+          <Figures
+            actions={actions}
+            copy={copy}
+            locale={locale}
+            now={now}
+            numbers={numbers}
+            projects={projects}
+            rows={rows}
+          />
+          <LeftOffPanel accountId={accountId} hideWhenEmpty locale={locale} />
+          {actions.status === "unavailable" || actions.items.length > 0 ? (
+            <LastActions actions={actions} copy={copy} locale={locale} />
+          ) : null}
+        </aside>
       </div>
     </PageFrame>
+  );
+}
+
+const TILE_TONE = { danger: "text-destructive", warning: "text-warning" } as const;
+
+/** One number tile: a small label over a large figure, the whole tile a link to where the figure comes from. */
+function Tile({
+  label,
+  value,
+  href,
+  tone,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly href: string;
+  readonly tone?: keyof typeof TILE_TONE;
+}) {
+  return (
+    <li>
+      <Link
+        className="bg-card hover:bg-muted/40 focus-visible:ring-ring/50 flex h-full flex-col gap-1 rounded-xl border p-4 transition-colors outline-none focus-visible:ring-3"
+        href={href}
+        prefetch={false}
+      >
+        <span className="text-muted-foreground text-[0.8125rem]">{label}</span>
+        <span className={`text-2xl font-semibold tabular-nums ${tone ? TILE_TONE[tone] : ""}`}>{value}</span>
+      </Link>
+    </li>
   );
 }
 
@@ -340,7 +384,7 @@ function BriefLine({
 /** The waiting items, late first. Each row: status (glyph and word), the item as a link, its detail and its kind. */
 function WaitingList({ rows, locale }: { readonly rows: readonly WaitingRow[]; readonly locale: DashboardLocale }) {
   return (
-    <ul className="border-foreground flex flex-col border-t">
+    <ul className="flex flex-col border-t">
       {rows.map((row) => (
         <li
           className="grid gap-x-4 gap-y-1 border-b py-3 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,12rem)]"
@@ -392,7 +436,7 @@ function LastActions({
   const shown = actions.items.slice(0, ACTIONS_SHOWN);
   return (
     <section aria-labelledby="home-actions" className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold" id="home-actions">
+      <h2 className="text-base font-semibold" id="home-actions">
         {copy.actions.title}
       </h2>
       {actions.status === "unavailable" ? (
@@ -405,7 +449,7 @@ function LastActions({
             const href = activityRecordHref(action.projectId, action, { canOpenTransmittals: false });
             const label = actionLabel(action, locale);
             return (
-              <li className="flex flex-col gap-0.5 border-b py-2 text-sm" key={action.id}>
+              <li className="flex flex-col gap-0.5 border-b py-2 text-sm last:border-b-0" key={action.id}>
                 {href ? (
                   <Link className="font-medium underline-offset-4 hover:underline" href={href} prefetch={false}>
                     {label}
@@ -480,7 +524,7 @@ function Figures({
       </h2>
 
       {showMix ? (
-        <figure className="border-foreground flex flex-col gap-3 border-t pt-3">
+        <figure className="flex flex-col gap-3 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0">
           <figcaption className="text-muted-foreground text-[0.8125rem]">{copy.figures.mixTitle}</figcaption>
           <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-sm">
             {mix.map((part) => (
@@ -502,7 +546,7 @@ function Figures({
       ) : null}
 
       {showWeek ? (
-        <figure className="border-foreground flex flex-col gap-3 border-t pt-3">
+        <figure className="flex flex-col gap-3 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0">
           <figcaption className="text-muted-foreground flex justify-between gap-2 text-[0.8125rem]">
             <span>{copy.figures.weekTitle}</span>
             <span className="text-foreground font-medium tabular-nums">
@@ -534,7 +578,7 @@ function Figures({
       ) : null}
 
       {showStages ? (
-        <figure className="border-foreground flex flex-col gap-2 border-t pt-3">
+        <figure className="flex flex-col gap-2 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0">
           <figcaption className="text-muted-foreground text-[0.8125rem]">{copy.figures.stagesTitle}</figcaption>
           <ul className="flex flex-col gap-1.5 text-sm">
             {stages.stages.map(({ stage, count }) => (
