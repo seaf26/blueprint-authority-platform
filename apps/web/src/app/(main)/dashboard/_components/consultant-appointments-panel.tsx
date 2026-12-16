@@ -27,6 +27,7 @@ export function ConsultantAppointmentsPanel({
   copy,
   appointments,
   companies,
+  canManage = true,
 }: {
   kind: "design" | "execution";
   targetId: string;
@@ -34,10 +35,15 @@ export function ConsultantAppointmentsPanel({
   copy: OnboardingCopy;
   appointments: AppointmentRow[];
   companies: ConsultantCompany[];
+  /** False when the viewer may only look (the owner CEO): no Appoint form, no End buttons. */
+  canManage?: boolean;
 }) {
   const text = copy.appointments;
   const heading = kind === "design" ? text.design : text.execution;
-  const base = kind === "design" ? `/api/projects/${targetId}/design-appointments` : `/api/contracts/${targetId}/execution-appointments`;
+  const base =
+    kind === "design"
+      ? `/api/projects/${targetId}/design-appointments`
+      : `/api/contracts/${targetId}/execution-appointments`;
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -108,12 +114,20 @@ export function ConsultantAppointmentsPanel({
                 {appointments.map((appointment) => (
                   <tr key={appointment.appointment_id} className="border-b">
                     <td className="py-3 pe-4 font-medium">{appointment.consultant_company_label}</td>
-                    <td className="py-3 pe-4">{text.statuses[appointment.status as keyof typeof text.statuses] ?? appointment.status}</td>
+                    <td className="py-3 pe-4">
+                      {text.statuses[appointment.status as keyof typeof text.statuses] ?? appointment.status}
+                    </td>
                     <td className="py-3 pe-4">{formatDate(appointment.effective_from, locale)}</td>
                     <td className="py-3 pe-4">{formatDate(appointment.effective_until, locale)}</td>
                     <td className="py-3">
-                      {appointment.status === "active" ? (
-                        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => end(appointment.appointment_id)}>
+                      {canManage && appointment.status === "active" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={pending}
+                          onClick={() => end(appointment.appointment_id)}
+                        >
                           {text.end}
                         </Button>
                       ) : null}
@@ -124,13 +138,19 @@ export function ConsultantAppointmentsPanel({
             </table>
           </div>
         )}
-        {companies.length === 0 ? (
+        {canManage && companies.length === 0 ? (
           <p className="text-muted-foreground text-sm">{text.noCompanies}</p>
-        ) : (
+        ) : null}
+        {canManage && companies.length > 0 ? (
           <form onSubmit={appoint} className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1.5 text-sm">
               {text.company}
-              <select name="company" required defaultValue="" className="min-h-10 min-w-56 rounded-md border bg-background px-3 py-2 text-sm">
+              <select
+                name="company"
+                required
+                defaultValue=""
+                className="min-h-10 min-w-56 rounded-md border bg-background px-3 py-2 text-sm"
+              >
                 <option value="" disabled>
                   {text.choose}
                 </option>
@@ -145,7 +165,7 @@ export function ConsultantAppointmentsPanel({
               {pending ? copy.common.saving : text.appoint}
             </Button>
           </form>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );

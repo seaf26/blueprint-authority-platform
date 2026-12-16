@@ -24,7 +24,12 @@ import {
 } from "@/components/ui/sidebar";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { ProjectReach } from "@/navigation/sidebar/project-reach.mjs";
-import { activeRouteOf, isRoutePageActive, projectRouteFor } from "@/navigation/sidebar/project-route";
+import {
+  activeRouteOf,
+  CONTRACT_PAGE_ACCESS_ROUTES,
+  isRoutePageActive,
+  projectRouteFor,
+} from "@/navigation/sidebar/project-route";
 import { PROJECT_STAGE_ICONS } from "@/navigation/sidebar/project-stage-icons";
 import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
 import { tenderIdFromPath, tenderPagesFor } from "@/navigation/sidebar/tender-pages";
@@ -35,7 +40,7 @@ import { ContractMenu } from "../header/place-bar";
 import { useProjectContracts } from "../use-project-contracts";
 import { useChooseWorkContext, useWorkContext } from "../work-context";
 import { publishProjectRoute } from "./project-route-store";
-import { useContractAccess } from "./use-contract-access";
+import { useContractAccess, useRefusedContractPages } from "./use-contract-access";
 import { useNavCounts } from "./use-nav-counts";
 import { useTeamChatAccess } from "./use-team-chat-access";
 import { useTenderMenu } from "./use-tender-menu";
@@ -61,6 +66,7 @@ export function ProjectRouteNav({
   const contracts = useProjectContracts(project.id);
   const canReadTeamChat = useTeamChatAccess(context.contractId);
   const canOpenStaffTasks = useContractAccess(context.contractId, "staff-tasks");
+  const refusedContractPages = useRefusedContractPages(context.contractId, CONTRACT_PAGE_ACCESS_ROUTES);
   const counts = useNavCounts(context.contractId);
   const aiAvailable = useAiAssistantAvailable(project.id);
   const aiActive = pathname === `/dashboard/projects/${project.id}/assistant`;
@@ -87,6 +93,7 @@ export function ProjectRouteNav({
         reach: project.reach,
         hideTeamChat: canReadTeamChat === false,
         showStaffTasks: canOpenStaffTasks === true,
+        refusedContractPages,
       })
         .filter((stage) => !(stage.needsContract && contracts !== null && contracts.length === 0))
         .map((stage) =>
@@ -102,6 +109,7 @@ export function ProjectRouteNav({
       companyTypes,
       canReadTeamChat,
       canOpenStaffTasks,
+      refusedContractPages,
       contracts,
       tenderId,
       tenderPages,

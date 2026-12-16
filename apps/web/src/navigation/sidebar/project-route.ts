@@ -37,7 +37,20 @@ export interface ProjectRouteInput {
   hideTeamChat?: boolean;
   /** True once the server says this person is site staff on the chosen contract (owner decision 11 Dec 2026). */
   showStaffTasks?: boolean;
+  /** Contract page ids the server has refused to this person; those links are left out (owner decision 9 and 16 Dec 2026). */
+  refusedContractPages?: readonly string[];
 }
+
+/** Each contract page and the list route the menu asks to learn whether this person may open it. */
+export const CONTRACT_PAGE_ACCESS_ROUTES = {
+  "contract-overview": "site-handover",
+  "contract-draft": "draft",
+  "contract-handover": "site-handover",
+  "contract-team": "site-handover",
+  "contract-appointments": "execution-appointments",
+  "contract-programme": "programme",
+  "contract-completion": "completion",
+} as const;
 
 const BUSINESS = ["Owner", "Client", "Consultant", "Contractor"];
 
@@ -51,6 +64,7 @@ function siteUrl(path: string, projectId: string, contractId?: string) {
 export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
   const copy = dashboardMessages[locale].nav;
   const { projectId, contractId, companyTypes, hideTeamChat, showStaffTasks } = input;
+  const refused = new Set(input.refusedContractPages ?? []);
   const reach = input.reach ?? { kind: "project" };
   const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
   const project = `/dashboard/projects/${encodeURIComponent(projectId)}`;
@@ -95,7 +109,7 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
           { id: "contract-appointments", title: copy.contractAppointments, url: `${contract}/appointments` },
           { id: "contract-programme", title: copy.contractProgramme, url: `${contract}/programme` },
           { id: "contract-completion", title: copy.contractCompletion, url: `${contract}/completion` },
-        ],
+        ].filter((page) => !refused.has(page.id)),
       }
     : { id: "contract", title: copy.stageContract, url: chooseContract, pages: [], needsContract: true };
 

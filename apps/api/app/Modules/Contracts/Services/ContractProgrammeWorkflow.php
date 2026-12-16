@@ -40,6 +40,8 @@ final readonly class ContractProgrammeWorkflow
         }
         if ($actor->company_id === $contract->owner_company_id) {
             $roles = [...$roles, ...$this->roles($actor->id, $actor->company_id, $contract, 'contract.programme.read', AppointmentRequirement::None, ['owner-project-manager'])];
+            // The owner CEO may look at the programme (owner decision 16 Dec); no capability below is given to this role.
+            $roles = [...$roles, ...$this->roles($actor->id, $actor->company_id, $contract, 'contract.read', AppointmentRequirement::None, ['owner-ceo'])];
         }
         if (! in_array($actor->company_id, [$contract->owner_company_id, $contract->awarded_company_id], true)) {
             $roles = [...$roles, ...$this->roles($actor->id, $actor->company_id, $contract, 'contract.programme.read', AppointmentRequirement::Execution, ['execution-resident-engineer', 'execution-scheduler'])];
@@ -51,7 +53,7 @@ final readonly class ContractProgrammeWorkflow
         $revisions = DB::table('contract_programme_revisions')->where('contract_id', $contractId)->orderBy('programme_id')->orderBy('business_version')->get();
         $reviews = DB::table('contract_programme_reviews')->where('contract_id', $contractId)->orderBy('recorded_at')->get();
         $reports = DB::table('contract_weekly_progress_reports')->where('contract_id', $contractId)->orderBy('recorded_at')->get();
-        $canCompareProgress = count(array_intersect($roles, ['owner-project-manager', 'execution-resident-engineer', 'execution-scheduler'])) > 0;
+        $canCompareProgress = count(array_intersect($roles, ['owner-ceo', 'owner-project-manager', 'execution-resident-engineer', 'execution-scheduler'])) > 0;
         $baselineRevision = $programmeRef === null ? null : $revisions->first(fn (object $row): bool => $row->programme_id === ($programmeRef['recordId'] ?? $programmeRef['record_id'] ?? null)
             && (int) $row->business_version === (int) ($programmeRef['businessVersion'] ?? $programmeRef['business_version'] ?? 0)
         );

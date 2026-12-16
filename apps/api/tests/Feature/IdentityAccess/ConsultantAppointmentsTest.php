@@ -143,6 +143,27 @@ final class ConsultantAppointmentsTest extends TestCase
         $this->getJson($this->executionUrl())->assertForbidden();
     }
 
+    /** Owner decision 2026-12-16: the owner CEO may look at the Execution Consultant list but not change it. */
+    public function test_the_owner_ceo_sees_the_execution_consultant_but_cannot_change_it(): void
+    {
+        [$ceo, $ceoAccount] = $this->user($this->ownerCompany, []);
+        $this->grant($ceoAccount, $this->ownerCompany, 'owner-ceo', ['contract.read'], 'contract', $this->project, $this->contract);
+
+        Passport::actingAs($this->pm);
+        $appointmentId = $this->postJson($this->executionUrl(), ['consultant_company_id' => $this->consultantCompany])->assertCreated()->json('data.appointment_id');
+        $this->getJson($this->executionUrl())->assertOk()->assertJsonPath('data.can_manage', true);
+
+        Passport::actingAs($ceo);
+        $this->getJson($this->executionUrl())->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.can_manage', false);
+        $this->postJson($this->executionUrl(), ['consultant_company_id' => $this->consultantCompany])->assertForbidden();
+        $this->postJson($this->executionUrl().'/'.$appointmentId.'/commands:end')->assertForbidden();
+        self::assertSame('active', DB::table('execution_appointments')->where('id', $appointmentId)->value('status'));
+
+        // A plain owner user still sees nothing.
+        Passport::actingAs($this->plainOwnerUser);
+        $this->getJson($this->executionUrl())->assertForbidden();
+    }
+
     public function test_a_consultant_administrator_can_staff_only_while_the_company_is_appointed(): void
     {
         Carbon::setTestNow(now());

@@ -18,7 +18,7 @@ final class ExecutionConsultantAppointmentsController extends Controller
     {
         $result = $appointments->list($this->user($request), $contractId);
 
-        return $result['status'] === 'ok' ? $this->ok(['items' => $result['items'] ?? []]) : $this->denial($result['status']);
+        return $result['status'] === 'ok' ? $this->ok(['items' => $result['items'] ?? [], 'can_manage' => $result['can_manage'] ?? false]) : $this->denial($result['status']);
     }
 
     public function store(Request $request, string $contractId, ExecutionConsultantAppointments $appointments): JsonResponse

@@ -152,6 +152,37 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         self::assertSame(1, DB::table('contract_programme_audits')->where('action', 'contracts.programme.source.download.completed')->count());
     }
 
+    /** Owner decision 2026-12-16: the owner CEO may look at the programme and open its file, but gets no action. */
+    public function test_the_owner_ceo_can_read_the_programme_without_any_action(): void
+    {
+        $ceoUser = User::factory()->create();
+        $ceoAccount = '65000000-0000-0000-0000-000000000096';
+        CustomerAccount::query()->create(['id' => $ceoAccount, 'company_id' => self::OWNER, 'label' => 'Synthetic owner CEO', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $ceoAccount, 'user_id' => $ceoUser->id]);
+        $plainUser = User::factory()->create();
+        CustomerAccount::query()->create(['id' => '65000000-0000-0000-0000-000000000097', 'company_id' => self::OWNER, 'label' => 'Synthetic plain owner user', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => '65000000-0000-0000-0000-000000000097', 'user_id' => $plainUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000096', 'customer_account_id' => $ceoAccount,
+            'company_id' => self::OWNER, 'role_id' => 'owner-ceo', 'permission_ids' => ['contract.read'], 'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ceoAccount, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+
+        $workflow = app(ContractProgrammeWorkflow::class);
+        $read = $workflow->read($ceoUser, self::CONTRACT);
+        self::assertSame('ready', $read['status']);
+        self::assertSame(['can_submit' => false, 'can_review' => false, 'can_override_date' => false, 'can_report' => false], $read['data']['capabilities']);
+        self::assertCount(1, $read['data']['revisions']);
+        self::assertSame('ready', app(DownloadContractProgrammeSource::class)->execute($ceoUser, self::CONTRACT, self::PROGRAMME, 1, self::FILE_VERSION)['status']);
+        self::assertSame('denied', $workflow->submit($ceoUser, self::CONTRACT, self::PROGRAMME, 1, 1, 1, '88000000-0000-0000-0000-000000000096')['status']);
+
+        self::assertSame('denied', $workflow->read($plainUser, self::CONTRACT)['status']);
+        self::assertSame('inaccessible', app(DownloadContractProgrammeSource::class)->execute($plainUser, self::CONTRACT, self::PROGRAMME, 1, self::FILE_VERSION)['status']);
+    }
+
     public function test_private_source_download_reports_the_exact_content_length(): void
     {
         Passport::actingAs($this->contractorUser);

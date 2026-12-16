@@ -29,11 +29,16 @@ final readonly class ExecutionConsultantAppointments
 
     public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access) {}
 
-    /** @return array{status:string,items?:list<array<string,mixed>>} */
+    /** @return array{status:string,items?:list<array<string,mixed>>,can_manage?:bool} */
     public function list(User $user, string $contractId): array
     {
         $context = $this->context($user, $contractId, false);
-        if (is_string($context)) {
+        $canManage = ! is_string($context);
+        // The owner CEO may look at the appointments (owner decision 16 Dec) but not change them.
+        if ($context === 'denied' && $this->ownerCeoMayView($user, $contractId)) {
+            $context = 'view';
+        }
+        if (is_string($context) && $context !== 'view') {
             return ['status' => $context];
         }
         $items = DB::table('execution_appointments as appointment')
@@ -43,7 +48,21 @@ final readonly class ExecutionConsultantAppointments
             ->get(['appointment.*', 'companies.label as company_label'])
             ->map(fn (object $row): array => $this->present($row))->all();
 
-        return ['status' => 'ok', 'items' => $items];
+        return ['status' => 'ok', 'items' => $items, 'can_manage' => $canManage];
+    }
+
+    private function ownerCeoMayView(User $user, string $contractId): bool
+    {
+        $contract = DB::table('contracts')->where('id', $contractId)->first(['project_id', 'owner_company_id', 'state']);
+        $account = $this->authority->customerAccountFor($user);
+        if ($contract === null || $account === null || $account->company_id !== $contract->owner_company_id) {
+            return false;
+        }
+
+        return $this->access->authorizedRoleIds(new ScopedAccessRequest(
+            $account->id, 'contract.read', ScopedGrantScope::contract((string) $contract->project_id, $contractId),
+            AppointmentRequirement::None, now(), ['owner-ceo'], phase: 'Contracts', recordState: (string) $contract->state,
+        )) !== [];
     }
 
     /** @return array{status:string,item?:array<string,mixed>} */

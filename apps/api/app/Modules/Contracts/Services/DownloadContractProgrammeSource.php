@@ -42,6 +42,8 @@ final readonly class DownloadContractProgrammeSource
         }
         if ($actor->company_id === $contract->owner_company_id) {
             $roles = [...$roles, ...$this->authorizedRoles($actor->id, $contract, $contractId, AppointmentRequirement::None, ['owner-project-manager'])];
+            // The owner CEO may open the programme file too (owner decision 16 Dec).
+            $roles = [...$roles, ...$this->authorizedRoles($actor->id, $contract, $contractId, AppointmentRequirement::None, ['owner-ceo'], 'contract.read')];
         }
         if (! in_array($actor->company_id, [$contract->owner_company_id, $contract->awarded_company_id], true)) {
             $roles = [...$roles, ...$this->authorizedRoles($actor->id, $contract, $contractId, AppointmentRequirement::Execution, ['execution-resident-engineer', 'execution-scheduler'])];
@@ -153,11 +155,11 @@ final readonly class DownloadContractProgrammeSource
      * @param  list<string>  $allowedRoles
      * @return list<string>
      */
-    private function authorizedRoles(string $actorId, object $contract, string $contractId, AppointmentRequirement $appointment, array $allowedRoles): array
+    private function authorizedRoles(string $actorId, object $contract, string $contractId, AppointmentRequirement $appointment, array $allowedRoles, string $permission = 'contract.programme.read'): array
     {
         return $this->access->authorizedRoleIds(new ScopedAccessRequest(
             $actorId,
-            'contract.programme.read',
+            $permission,
             ScopedGrantScope::contract($contract->project_id, $contractId),
             $appointment,
             now(),
