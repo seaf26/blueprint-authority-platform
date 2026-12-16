@@ -156,11 +156,12 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId, locale, c
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="flex min-w-64 flex-col gap-2">
       <form className="flex flex-wrap items-end gap-2" onSubmit={submitUpload} ref={formRef}>
         <label className="flex min-w-52 flex-col gap-1 text-xs font-medium" htmlFor={`evidence-file-${revisionId}`}>
-          {copy.fileLabel}
+          {uploadCopy.fileLabel}
           <Input
             id={`evidence-file-${revisionId}`}
             name="file"
             type="file"
+            accept=".dwg,.dxf,.pdf,application/pdf"
             disabled={submitting || partialUpload !== null}
             aria-describedby={`evidence-file-hint-${revisionId}`}
             onChange={(event) => {

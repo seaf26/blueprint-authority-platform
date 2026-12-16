@@ -64,6 +64,7 @@ const en = {
     loading: "Opening the drawing…",
   },
   upload: {
+    fileLabel: "Drawing file (DWG, DXF or PDF)",
     askCad:
       "Please upload the drawing's DWG or DXF file. Reviewers can then open it in the drawing viewer with its layers and measurements. A PDF shows only as a picture.",
     pdfChosen:
@@ -172,6 +173,7 @@ const ar: DrawingWorkspaceCopy = {
     loading: "جارٍ فتح اللوحة…",
   },
   upload: {
+    fileLabel: "ملف الرسم (DWG أو DXF أو PDF)",
     askCad:
       "يُرجى رفع ملف اللوحة بصيغة DWG أو DXF، ليتمكن المراجعون من فتحه في عارض الرسومات بطبقاته وقياساته. أما ملف PDF فيظهر كصورة فقط.",
     pdfChosen:

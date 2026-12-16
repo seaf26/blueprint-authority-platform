@@ -40,7 +40,7 @@ import { ExportCsvButton } from "./export-csv-button";
 import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { DESIGN_DISCIPLINES, type DesignDiscipline, disciplineFreezeState } from "../../portfolio-overview.mjs";
 import { ProjectNotificationsPanel } from "../project-notifications-panel";
-import { DrawingRegistrationForm } from "./drawing-registration-form";
+import { DrawingRegistrationForm, UploadDrawingButton } from "./drawing-registration-form";
 import { ConceptGateSettings } from "./concept-gate-settings";
 import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
@@ -137,7 +137,8 @@ export default async function Page({ params, searchParams }: PageProps) {
         action={
           <>
             {/* Owner pick 9 Dec 2026: comments, transmittals and the approval log are tabs above the page now. */}
-            <Button asChild>
+            <UploadDrawingButton locale={locale} />
+            <Button asChild variant="outline">
               <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>{overview.openReview}</Link>
             </Button>
           </>
@@ -148,6 +149,8 @@ export default async function Page({ params, searchParams }: PageProps) {
       <DisciplineStrip locale={locale} readiness={readinessRecord} drawings={drawings} leads={teamRows} />
       {/* Owner request 16 Dec 2026: who leads each discipline shows near the top, with names. */}
       {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
+      {/* Owner request 16 Dec 2026: uploading a drawing is a card near the top, with a real file box. */}
+      <DrawingRegistrationForm projectId={projectId} locale={locale} copy={copy.drawingRegistration} prefix={drawingPrefix.status === "ready" ? drawingPrefix.prefix : null} />
 
       <Card id="register" className="scroll-mt-16">
         <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -173,10 +176,6 @@ export default async function Page({ params, searchParams }: PageProps) {
           </Suspense>
         </CardContent>
       </Card>
-
-      <Fold title={copy.drawingRegistration.title}>
-        <DrawingRegistrationForm projectId={projectId} locale={locale} copy={copy.drawingRegistration} prefix={drawingPrefix.status === "ready" ? drawingPrefix.prefix : null} />
-      </Fold>
 
       <div id="readiness" className="scroll-mt-16">
         <DisciplineReadiness projectId={projectId} result={readiness} locale={locale} copy={copy.disciplineReadiness} />
