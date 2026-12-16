@@ -138,7 +138,7 @@ test("new and older pages merge without duplicates, in posting order to the micr
 
 test("the page follows Stitch W-09 with real records only and no invented features", async () => {
   const [page, workspace] = await Promise.all([read("page.tsx"), read("team-chat-workspace.tsx")]);
-  assert.match(page, /onboardingSessionRequest\(handle, "GET", `\/api\/v1\/contracts\/\$\{contractId\}\/team-chat`\)/);
+  assert.match(page, /onboardingSessionRequest\(handle, "GET", `\/api\/v1\/contracts\/\$\{contractId\}\/team-chat\?seen=1`\)/);
   assert.match(page, /copy\.noticeTitle[\s\S]*copy\.noticeBody/);
   assert.match(page, /chat\.contractId !== contractId \|\| chat\.projectId !== projectId/);
   for (const marker of [
@@ -232,4 +232,44 @@ test("Team chat has its own project menu line and appears only once a contract i
   ]) {
     assert.ok(copy.includes(text), text);
   }
+});
+
+test("the menu shows the person's unread Team chat count, and only the open chat clears it", async () => {
+  // Owner request 16 Dec 2026: an unread count next to Team chat.
+  const sidebar = "../src/app/(main)/dashboard/_components/sidebar/";
+  const hook = await readFile(new URL(`${sidebar}use-team-chat-access.ts`, import.meta.url), "utf8");
+  assert.match(
+    hook,
+    /fetch\(`\/api\/contracts\/\$\{encodeURIComponent\(contractId\)\}\/team-chat`, \{ cache: "no-store" \}\)/,
+  );
+  assert.doesNotMatch(hook, /seen=1/, "the menu check never marks anything read");
+  assert.match(hook, /body\?\.data\?\.viewer\?\.unread_count/);
+  assert.match(hook, /window\.setInterval\(load, POLL_MS\)/);
+  assert.match(hook, /unread: onChatPage \? 0 :/, "no badge while the chat is open");
+
+  const menu = await readFile(new URL(`${sidebar}project-route-nav.tsx`, import.meta.url), "utf8");
+  assert.match(
+    menu,
+    /useTeamChatAccess\(context\.contractId, \/\\\/contracts\\\/\[\^\/\]\+\\\/chat\(\\\/\|\$\)\/\.test\(pathname\)\)/,
+  );
+  assert.match(menu, /teamChatState\.unread > 0 \?/);
+  assert.match(menu, /teamChatState\.unread > 99 \? "99\+" : teamChatState\.unread/);
+
+  const chat = new URL(
+    "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/chat/",
+    import.meta.url,
+  );
+  const [page, workspace] = await Promise.all([
+    readFile(new URL("page.tsx", chat), "utf8"),
+    readFile(new URL("team-chat-workspace.tsx", chat), "utf8"),
+  ]);
+  assert.match(page, /`\/api\/v1\/contracts\/\$\{contractId\}\/team-chat\?seen=1`/);
+  assert.match(workspace, /const query = before \? `\?before=\$\{encodeURIComponent\(before\)\}` : "\?seen=1";/);
+
+  const route = await readFile(
+    new URL("../src/app/api/contracts/[contractId]/team-chat/route.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(route, /\(seen !== null && seen !== "1"\)/);
+  assert.match(route, /else if \(seen\) query = "\?seen=1";/);
 });

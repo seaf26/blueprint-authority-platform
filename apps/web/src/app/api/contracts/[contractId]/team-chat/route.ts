@@ -10,9 +10,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ cont
   if (!isUuid(contractId)) return notFound();
   const url = new URL(request.url);
   const before = url.searchParams.get("before");
-  if ([...url.searchParams.keys()].some((key) => key !== "before") || (before !== null && !isUuid(before))) {
+  // seen=1: the chat page has the newest messages on screen, so the person's own unread count is cleared.
+  const seen = url.searchParams.get("seen");
+  if (
+    [...url.searchParams.keys()].some((key) => key !== "before" && key !== "seen") ||
+    (before !== null && !isUuid(before)) ||
+    (seen !== null && seen !== "1")
+  ) {
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   }
-  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+  let query = "";
+  if (before) query = `?before=${encodeURIComponent(before)}`;
+  else if (seen) query = "?seen=1";
   return sessionRead(request, `/api/v1/contracts/${contractId}/team-chat${query}`);
 }

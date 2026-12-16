@@ -39,6 +39,7 @@ final readonly class ContractTeamChat
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private CustomerAccountRepository $accounts,
+        private ContractTeamChatReadMarks $readMarks,
     ) {}
 
     /**
@@ -63,8 +64,12 @@ final readonly class ContractTeamChat
         return $row === null ? null : ['id' => (string) $row->id, 'postedAt' => $row->posted_at];
     }
 
-    /** @return array{status:string,data?:array<string,mixed>} */
-    public function read(User $user, string $contractId, ?string $beforeMessageId): array
+    /**
+     * @param  bool  $markSeen  The person has the newest page on screen (the chat page asks for this); older pages and
+     *                          the menu's own check never mark anything as read.
+     * @return array{status:string,data?:array<string,mixed>}
+     */
+    public function read(User $user, string $contractId, ?string $beforeMessageId, bool $markSeen = false): array
     {
         $context = $this->context($user, $contractId);
         if ($context === null) {
@@ -89,12 +94,15 @@ final readonly class ContractTeamChat
         $memberIds = array_column($members, 'account_id');
         $authors = $this->people($rows->pluck('author_customer_account_id')->unique()->values()->all(), $contract);
         $formerMembers = array_values(array_filter($authors, fn (array $person): bool => ! in_array($person['account_id'], $memberIds, true)));
+        if ($markSeen && $beforeMessageId === null && $rows->isNotEmpty()) {
+            $this->readMarks->markSeenUpTo($contractId, $actor->id, $rows->last()->posted_at);
+        }
 
         return ['status' => 'ready', 'data' => [
             'contract_id' => $contract->id,
             'project_id' => $contract->project_id,
             'contract_state' => $contract->state,
-            'viewer' => ['account_id' => $actor->id, 'can_post' => true],
+            'viewer' => ['account_id' => $actor->id, 'can_post' => true, 'unread_count' => $this->readMarks->unreadCount($contractId, $actor->id)],
             'members' => $members,
             'former_members' => $formerMembers,
             'messages' => $rows->map(fn (object $row): array => $this->present($row, $authors, $memberIds))->all(),

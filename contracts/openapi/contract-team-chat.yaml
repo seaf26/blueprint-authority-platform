@@ -24,6 +24,13 @@ paths:
           required: false
           description: Load the page of messages posted before this message.
           schema: { type: string, format: uuid }
+        - name: seen
+          in: query
+          required: false
+          description: >-
+            The person has the newest page on screen; their read mark moves to its newest message. Ignored with before.
+            Only the person's own unread count uses the mark; nobody is shown who has read what.
+          schema: { type: string, enum: ['1'] }
       responses:
         '200':
           description: Up to 100 messages in posting order, oldest first.
@@ -155,10 +162,14 @@ components:
             contract_state: { type: string }
             viewer:
               type: object
-              required: [account_id, can_post]
+              required: [account_id, can_post, unread_count]
               properties:
                 account_id: { type: string, format: uuid }
                 can_post: { type: boolean }
+                unread_count:
+                  description: Messages from other people posted after the newest one this person has had on screen.
+                  type: integer
+                  minimum: 0
             members: { type: array, items: { $ref: '#/components/schemas/Member' } }
             former_members:
               description: Authors on this page who can no longer open the contract.

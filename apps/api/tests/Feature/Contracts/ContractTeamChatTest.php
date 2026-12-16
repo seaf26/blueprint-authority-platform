@@ -192,6 +192,37 @@ final class ContractTeamChatTest extends TestCase
         $this->getJson($this->url().'?before='.Str::uuid())->assertStatus(422);
     }
 
+    public function test_each_person_gets_their_own_unread_count_that_only_the_open_chat_clears(): void
+    {
+        // Owner request 16 Dec 2026: an unread count next to Team chat in the menu.
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/messages'), ['body' => 'Pour on Thursday'], ['Idempotency-Key' => 'unread-1'])->assertCreated();
+        $this->postJson($this->url('/messages'), ['body' => 'Rebar delivered'], ['Idempotency-Key' => 'unread-2'])->assertCreated();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.viewer.unread_count', 0, 'your own messages are never unread');
+
+        Passport::actingAs($this->users['pm']);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.viewer.unread_count', 2);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.viewer.unread_count', 2, 'the menu check marks nothing read');
+        $this->getJson($this->url().'?seen=1')->assertOk()->assertJsonPath('data.viewer.unread_count', 0);
+
+        $this->travel(1)->seconds();
+        Passport::actingAs($this->users['re']);
+        $this->postJson($this->url('/messages'), ['body' => 'Inspection at 10'], ['Idempotency-Key' => 'unread-3'])->assertCreated();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.viewer.unread_count', 2, 'each person has their own mark');
+
+        Passport::actingAs($this->users['pm']);
+        $page = $this->getJson($this->url())->assertOk()->assertJsonPath('data.viewer.unread_count', 1);
+        $this->getJson($this->url().'?seen=1&before='.$page->json('data.messages.2.message_id'))->assertOk()
+            ->assertJsonPath('data.viewer.unread_count', 1, 'an older page never marks anything read');
+        $this->getJson($this->url().'?seen=1')->assertOk()->assertJsonPath('data.viewer.unread_count', 0);
+        self::assertSame(1, DB::table('contract_team_chat_reads')->where('contract_id', self::CONTRACT)->where('customer_account_id', $this->accountId('pm'))->count());
+
+        $this->getJson($this->url().'?seen=yes')->assertStatus(422);
+        Passport::actingAs($this->users['rival']);
+        $this->getJson($this->url().'?seen=1')->assertNotFound();
+        self::assertSame(0, DB::table('contract_team_chat_reads')->where('customer_account_id', $this->accountId('rival'))->count());
+    }
+
     private function url(string $suffix = ''): string
     {
         return '/api/v1/contracts/'.self::CONTRACT.'/team-chat'.$suffix;
@@ -242,6 +273,11 @@ final class ContractTeamChatTest extends TestCase
         $kinds = array_column($this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'), 'kind');
         self::assertNotContains('team-member-left', $kinds, 'another company that does not own the project is told nothing');
         self::assertNotContains('access-ended', $kinds);
+    }
+
+    private function accountId(string $key): string
+    {
+        return (string) CustomerAccountLoginIdentity::query()->where('user_id', $this->users[$key]->id)->value('customer_account_id');
     }
 
     private function account(string $key, string $companyId, string $label, string $role): void

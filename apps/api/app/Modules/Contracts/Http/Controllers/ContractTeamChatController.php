@@ -18,15 +18,19 @@ final class ContractTeamChatController extends Controller
         if (! $user instanceof User) {
             return $this->error('UNAUTHENTICATED', 'Authentication is required.', 401);
         }
-        if (array_diff(array_keys($request->query()), ['before']) !== []) {
-            return $this->error('INVALID_REQUEST', 'Only the before cursor is accepted.', 422);
+        if (array_diff(array_keys($request->query()), ['before', 'seen']) !== []) {
+            return $this->error('INVALID_REQUEST', 'Only the before cursor and seen are accepted.', 422);
+        }
+        $seen = $request->query('seen');
+        if ($seen !== null && $seen !== '1') {
+            return $this->error('INVALID_REQUEST', 'seen may only be 1.', 422);
         }
         $before = $request->query('before');
         if ($before !== null && (! is_string($before) || ! Str::isUuid($before))) {
             return $this->error('INVALID_REQUEST', 'The before cursor must be a message id.', 422);
         }
 
-        $result = $chat->read($user, $contractId, $before);
+        $result = $chat->read($user, $contractId, $before, $seen === '1');
 
         return match ($result['status']) {
             'ready' => response()->json(['data' => $result['data'], 'meta' => $this->meta()]),

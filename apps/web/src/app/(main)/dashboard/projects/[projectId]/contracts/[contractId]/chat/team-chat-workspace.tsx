@@ -53,7 +53,8 @@ function csrfToken(): string | null {
 
 async function readChat(contractId: string, before?: string): Promise<TeamChat | null> {
   try {
-    const query = before ? `?before=${encodeURIComponent(before)}` : "";
+    // The newest page is on screen, so it counts as read for this person (owner request 16 Dec 2026).
+    const query = before ? `?before=${encodeURIComponent(before)}` : "?seen=1";
     const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/team-chat${query}`, {
       credentials: "same-origin",
       cache: "no-store",

@@ -51,6 +51,12 @@ import { useTenderMenu } from "./use-tender-menu";
  * stages on one line in lifecycle order; the stage you are in is marked on the line and its pages open under it.
  * It sits between the person's own work (Home, Projects) and the company pages, on every page.
  */
+/** Spoken with the Team chat badge (owner request 16 Dec 2026). */
+const TEAM_CHAT_UNREAD: Record<DashboardLocale, string> = {
+  en: "Unread team chat messages: {count}",
+  ar: "رسائل غير مقروءة في محادثة الفريق: {count}",
+};
+
 export function ProjectRouteNav({
   locale,
   companyTypes,
@@ -65,7 +71,8 @@ export function ProjectRouteNav({
   const context = useWorkContext();
   const choose = useChooseWorkContext();
   const contracts = useProjectContracts(project.id);
-  const canReadTeamChat = useTeamChatAccess(context.contractId);
+  const teamChatState = useTeamChatAccess(context.contractId, /\/contracts\/[^/]+\/chat(\/|$)/.test(pathname));
+  const canReadTeamChat = teamChatState.canRead;
   const canOpenStaffTasks = useContractAccess(context.contractId, "staff-tasks");
   const refusedContractPages = useRefusedContractPages(context.contractId, CONTRACT_PAGE_ACCESS_ROUTES);
   const counts = useNavCounts(context.contractId);
@@ -282,6 +289,15 @@ export function ProjectRouteNav({
                       <span className={teamChatActive ? "font-semibold" : ""}>{teamChat.title}</span>
                     </Link>
                   </SidebarMenuButton>
+                  {/* Owner request 16 Dec 2026: messages from others this person has not seen yet. */}
+                  {teamChatState.unread > 0 ? (
+                    <SidebarMenuBadge
+                      aria-label={interpolate(TEAM_CHAT_UNREAD[locale], { count: String(teamChatState.unread) })}
+                      data-testid="nav-team-chat-unread"
+                    >
+                      {teamChatState.unread > 99 ? "99+" : teamChatState.unread}
+                    </SidebarMenuBadge>
+                  ) : null}
                 </SidebarMenuItem>
               ) : null}
               {/* Owner request 16 Dec 2026: the AI assistant page, apart from the stage line; only for people who may use it. */}

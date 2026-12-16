@@ -16,11 +16,11 @@ import {
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { projectTimeZone } from "@/server/project-time-zone";
 
 import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { parseTeamChat } from "./team-chat-records.mjs";
 import { TeamChatWorkspace } from "./team-chat-workspace";
-import { projectTimeZone } from "@/server/project-time-zone";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,11 +46,15 @@ export default async function Page({ params }: Props) {
 
   const [project, result] = await Promise.all([
     permittedProjectDetails(handle, projectId),
-    onboardingSessionRequest(handle, "GET", `/api/v1/contracts/${contractId}/team-chat`),
+    onboardingSessionRequest(handle, "GET", `/api/v1/contracts/${contractId}/team-chat?seen=1`),
   ]);
   if (project.status === "unauthenticated" || result.status === "unauthenticated") redirect("/auth/v2/login");
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
-  const timeZone = await projectTimeZone(handle, projectId, project.status === "ready" ? project.project.settings.timezone : null);
+  const timeZone = await projectTimeZone(
+    handle,
+    projectId,
+    project.status === "ready" ? project.project.settings.timezone : null,
+  );
   if (result.status === "failed" && result.httpStatus === 404) return <Unavailable locale={locale} />;
   const chat = result.status === "ok" ? parseTeamChat(result.data) : null;
   // The chat must belong to the project in the address; otherwise record links would point at the wrong pages.
