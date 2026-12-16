@@ -17,6 +17,7 @@ export const transmittalComposeCopy: Record<
     issueDraftChanged: string;
     openConceptGate: string;
     openConceptApproval: string;
+    openFullViewer: string;
   }
 > = {
   en: {
@@ -36,6 +37,7 @@ export const transmittalComposeCopy: Record<
     issueDraftChanged: "This draft changed in another window. Refresh the page, then issue again.",
     openConceptGate: "Go to the concept gate setting",
     openConceptApproval: "Go to the concept approval",
+    openFullViewer: "Open in full viewer",
   },
   ar: {
     newTransmittal: "إرسال مستندي جديد",
@@ -53,5 +55,6 @@ export const transmittalComposeCopy: Record<
     issueDraftChanged: "تغيّرت هذه المسودة في نافذة أخرى. حدّث الصفحة ثم أصدر مرة أخرى.",
     openConceptGate: "الانتقال إلى إعداد بوابة الفكرة",
     openConceptApproval: "الانتقال إلى اعتماد الفكرة",
+    openFullViewer: "فتح في العارض الكامل",
   },
 };

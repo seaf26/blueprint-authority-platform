@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { CheckCircle2, FileText } from "lucide-react";
+import { CheckCircle2, ExternalLink, FileText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,6 +186,7 @@ export function TransmittalComposer({
   const [issued, setIssued] = useState<IssueResult | null>(null);
   const [confirmationAction, setConfirmationAction] = useState<"create" | "issue" | null>(null);
   const previewFrame = useRef<HTMLIFrameElement>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const revisionById = useMemo(
     () => new Map(revisions.map((revision) => [revision.revisionId, revision])),
@@ -201,7 +202,9 @@ export function TransmittalComposer({
     }
     const url = URL.createObjectURL(file);
     if (previewFrame.current) previewFrame.current.src = url;
+    setPreviewUrl(url);
     return () => {
+      setPreviewUrl(null);
       if (previewFrame.current?.src === url) previewFrame.current.removeAttribute("src");
       URL.revokeObjectURL(url);
     };
@@ -594,9 +597,9 @@ export function TransmittalComposer({
               ) : issued ? null : (
                 <div className="space-y-3">
                   <p className="text-muted-foreground text-sm">{steps.coverLetterHint}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <FileDropInput
-                      aria-label={copy.chooseFile} className="min-w-0 flex-1"
+                  <FileDropInput
+                      aria-label={copy.chooseFile}
+                      accept=".pdf,application/pdf"
                       disabled={busy !== null || uploadRetryRequired}
                       onChange={(event) => {
                         const selected = event.currentTarget.files?.[0] ?? null;
@@ -609,6 +612,8 @@ export function TransmittalComposer({
                       }}
                       type="file"
                     />
+                  {/* Owner request 17 Dec 2026: the button sits under the drop box, with the full PDF viewer beside it. */}
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button disabled={busy !== null || !file} onClick={() => void uploadCoverLetter()} type="button">
                       {busy === "upload"
                         ? copy.uploading
@@ -616,6 +621,14 @@ export function TransmittalComposer({
                           ? copy.retryUpload
                           : copy.uploadCoverLetter}
                     </Button>
+                    {previewUrl && file?.type === "application/pdf" ? (
+                      <Button asChild type="button" variant="outline">
+                        <a href={previewUrl} rel="noreferrer" target="_blank">
+                          <ExternalLink aria-hidden />
+                          {steps.openFullViewer}
+                        </a>
+                      </Button>
+                    ) : null}
                   </div>
                   {file?.type === "application/pdf" ? (
                     <iframe
