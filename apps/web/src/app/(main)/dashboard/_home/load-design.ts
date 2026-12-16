@@ -25,7 +25,12 @@ export function loadDesignReviewGroup(
           project: project.label,
           date: whenText(item.reviewDueAt ?? item.receivedAt, locale),
         }),
-        href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/review`,
+        // Owner request 17 Dec 2026: one drawing opens straight on its revision, where the sign-off is;
+        // a package of several opens on that package in the review list.
+        href:
+          item.includedRevisions.length === 1
+            ? `/dashboard/projects/${encodeURIComponent(project.id)}/design/drawings/${encodeURIComponent(item.includedRevisions[0].drawingId)}/revisions#revision-${encodeURIComponent(item.includedRevisions[0].revisionId)}`
+            : `/dashboard/projects/${encodeURIComponent(project.id)}/design/review#transmittal-${encodeURIComponent(item.transmittalId)}`,
         status: item.overdue
           ? ("overdue" as const)
           : item.reviewDueAt
@@ -52,8 +57,8 @@ export function loadDesignReceiptGroup(
         id: `${project.id}:${item.transmittalId}`,
         title: interpolate(copy.receipts.item, { number: item.issueNumber }),
         context: interpolate(copy.receipts.context, { project: project.label, date: whenText(item.sentAt, locale) }),
-        // The receive form (record receipt, assign reviewers) is on the Review page.
-        href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/review`,
+        // The receive form (record receipt, assign reviewers) is on the Review page; land on it.
+        href: `/dashboard/projects/${encodeURIComponent(project.id)}/design/review#receive`,
         status: "pending" as const,
         due: null,
       })),

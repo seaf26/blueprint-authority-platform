@@ -85,7 +85,7 @@ export default async function Page({ params }: PageProps) {
       {showInbox ? <ReceiptSuccessBanner projectId={projectId} locale={locale} /> : null}
 
       {showInbox ? (
-      <Card>
+      <Card id="receive" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>{copy.awaitingReceipt}</CardTitle>
           <CardDescription>{copy.receiptDescription}</CardDescription>
@@ -124,7 +124,7 @@ export default async function Page({ params }: PageProps) {
                 {queue.items.map((item) => {
                   const reviewDuration = formatReviewDuration(item.reviewDueAt, locale, Date.now());
                   return (
-                    <div className="rounded-md border p-4" key={item.transmittalId}>
+                    <div className="scroll-mt-20 rounded-md border p-4 target:ring-2 target:ring-primary" id={`transmittal-${item.transmittalId}`} key={item.transmittalId}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-medium" dir="ltr">{item.issueNumber}</p>
                         <div className="flex flex-wrap items-center gap-2">
