@@ -153,6 +153,8 @@ export default async function Page({ params, searchParams }: PageProps) {
       <DisciplineStrip locale={locale} readiness={readinessRecord} drawings={drawings} leads={teamRows} />
       {/* Owner request 16 Dec 2026: who leads each discipline shows near the top, with names. */}
       {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
+      {/* Owner request 16 Dec 2026: the concept decision sits near the top, not at the end of the page. */}
+      <ConceptApprovalWorkspace projectId={projectId} locale={locale} timeZone={timeZone} result={conceptHistory} copy={copy.conceptApproval} />
       <RemovalRequestsPanel projectId={projectId} locale={locale} requests={removalRequests.status === "ok" ? parseRemovalRequests(removalRequests.data) : []} />
       {/* Owner request 16 Dec 2026: uploading a drawing is a card near the top, with a real file box. */}
       <DrawingRegistrationForm projectId={projectId} locale={locale} copy={copy.drawingRegistration} prefix={drawingPrefix.status === "ready" ? drawingPrefix.prefix : null} />
@@ -226,8 +228,6 @@ export default async function Page({ params, searchParams }: PageProps) {
           </Button>
         ) : null}
       </div>
-
-      <ConceptApprovalWorkspace projectId={projectId} locale={locale} timeZone={timeZone} result={conceptHistory} copy={copy.conceptApproval} />
 
       <Fold title={dashboardMessages[locale].workspace.design.drawingsOverview.settingsTitle}>
         <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />

@@ -36,7 +36,7 @@ final readonly class DownloadDesignConceptFile
             $projectId,
             $submission['submitted_by_company_id'],
             'design.concept',
-            $conceptId,
+            DesignConceptApprovalService::fileOwnerId($submission),
             (int) $submission['business_version'],
         );
         if ($metadata === null) {

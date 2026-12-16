@@ -172,7 +172,7 @@ final readonly class DesignConceptApprovalService
                     }
                     $metadata = $this->fileVersions->findOriginalVersionForOwner(
                         $input['file_version_id'], $projectId, $source['submitted_by_company_id'],
-                        'design.concept', $submissionId, $input['business_version'], null,
+                        'design.concept', self::fileOwnerId($source), $input['business_version'], null,
                     );
                     if ($metadata === null) {
                         return ['status' => 'denied'];
@@ -193,7 +193,7 @@ final readonly class DesignConceptApprovalService
                 }
                 $metadata = $this->fileVersions->findOriginalVersionForOwner(
                     $input['file_version_id'], $projectId, $latest['submitted_by_company_id'],
-                    'design.concept', $submissionId, $input['business_version'], null, true,
+                    'design.concept', self::fileOwnerId($latest), $input['business_version'], null, true,
                 );
                 if ($metadata === null || $metadata->uploaderCompanyId !== $latest['submitted_by_company_id']) {
                     return ['status' => 'inaccessible'];
@@ -259,7 +259,7 @@ final readonly class DesignConceptApprovalService
                 }
                 $metadata = $this->fileVersions->findOriginalVersionForOwner(
                     $input['file_version_id'], $projectId, $source['submitted_by_company_id'],
-                    'design.concept', $submissionId, $input['business_version'], null,
+                    'design.concept', self::fileOwnerId($source), $input['business_version'], null,
                 );
                 if ($metadata === null) {
                     return ['status' => 'denied'];
@@ -285,7 +285,7 @@ final readonly class DesignConceptApprovalService
         $decision = $approved['decision'];
         $metadata = $this->fileVersions->findOriginalVersionForOwner(
             $submission['file_version_id'], $projectId, $submission['submitted_by_company_id'],
-            'design.concept', $submission['id'], (int) $submission['business_version'], null, true,
+            'design.concept', self::fileOwnerId($submission), (int) $submission['business_version'], null, true,
         );
         if ($metadata === null || $metadata->id !== $decision['file_version_id']
             || (int) $decision['business_version'] !== (int) $submission['business_version']) {
@@ -360,5 +360,17 @@ final readonly class DesignConceptApprovalService
     private function uploadFingerprint(string $projectId, string $submissionId, string $fileVersionId, string $commandId, string $checksum): string
     {
         return hash('sha256', json_encode([$projectId, $submissionId, $fileVersionId, $commandId, $checksum], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * The concept file is stored under the upload command id (the submission row keeps it as command_id), while
+     * the row itself gets its own id. Fix 16 Dec 2026: look the file up by command_id, so the director can
+     * approve and preview concepts, including ones already submitted.
+     *
+     * @param  array<string, mixed>  $submission
+     */
+    public static function fileOwnerId(array $submission): string
+    {
+        return (string) ($submission['command_id'] ?? $submission['id']);
     }
 }
