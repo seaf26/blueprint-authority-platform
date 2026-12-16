@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import Link from "next/link";
+import { CircleCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -66,6 +67,7 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [message, setMessage] = useState<{ kind: "done" | "error"; text: string } | null>(null);
+  const [given, setGiven] = useState<{ grantId: string; person: string; role: string; place: string; until: string } | null>(null);
 
   const roleName = (id: string) => (copy.roleNames as Record<string, string>)[id] ?? id;
   const roles = useMemo(
@@ -134,12 +136,20 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
       });
       const result = await response.json().catch(() => null);
       if (response.status === 201 && result?.status === "issued" && typeof result.grantId === "string") {
-        setMessage({
-          kind: "done",
-          text: copy.done.replace("{person}", person.label).replace("{role}", roleName(role.role_id)).replace("{place}", placeName(place)),
+        setMessage(null);
+        setGiven({
+          grantId: result.grantId,
+          person: person.label,
+          role: roleName(role.role_id),
+          place: placeName(place),
+          until: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en", { dateStyle: "long" }).format(new Date(untilTime)),
         });
+        setPersonId("");
+        setRoleId("");
         setPlaceIndex("");
         setNote("");
+        setDisciplines([]);
+        setUntil(localDate(1));
         onRoleGiven?.({ grantId: result.grantId, recordVersion: Number(result.recordVersion) });
       } else if (response.status === 401) setMessage({ kind: "error", text: messages.common.sessionExpired });
       else if (response.status === 403 || response.status === 404) setMessage({ kind: "error", text: copy.refused });
@@ -166,6 +176,53 @@ export function GiveRoleForm({ locale, options, onRoleGiven }: {
     );
   }
   if (roles.length === 0) return <p className="text-sm">{copy.noRoles}</p>;
+
+  if (given) {
+    const rows: [string, string][] = [
+      [copy.donePerson, given.person],
+      [copy.doneRole, given.role],
+      [copy.donePlace, given.place],
+      [copy.doneUntil, given.until],
+    ];
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="grid gap-4 rounded-xl border border-emerald-600/30 bg-emerald-50 p-5 text-emerald-950 dark:border-emerald-400/30 dark:bg-emerald-950/40 dark:text-emerald-50"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+            <CircleCheck className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold text-base">{copy.doneTitle}</p>
+            <p className="text-sm opacity-90">
+              {copy.done.replace("{person}", given.person).replace("{role}", given.role).replace("{place}", given.place)}
+            </p>
+          </div>
+        </div>
+        <dl className="grid gap-x-6 gap-y-2 rounded-lg bg-background/70 p-4 text-sm text-foreground sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-muted-foreground text-xs">{label}</dt>
+              <dd className="font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-sm opacity-90">{copy.doneNext}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" onClick={() => setGiven(null)}>{copy.giveAnother}</Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => document.getElementById(`grant-${given.grantId}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+          >
+            {copy.seeInList}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const fieldClass = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm";
   return (

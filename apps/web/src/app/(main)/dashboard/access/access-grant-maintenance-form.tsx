@@ -186,7 +186,11 @@ export function AccessGrantMaintenanceForm({ locale, issuedGrant, manageableGran
         {listUnavailable ? <p role="status" className="text-muted-foreground text-sm">{copy.managedGrantsUnavailable}</p> : null}
         {grants.length === 0 && !listUnavailable ? <p className="text-muted-foreground text-sm">{copy.noManagedGrants}</p> : null}
         {grants.map((grant) => (
-          <div key={grant.grantId} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            key={grant.grantId}
+            id={`grant-${grant.grantId}`}
+            className={`flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${grant.grantId === issuedGrant?.grantId ? "border-emerald-600/50 bg-emerald-50 ring-2 ring-emerald-600/30 dark:bg-emerald-950/40" : ""}`}
+          >
             <div className="min-w-0 space-y-1 text-sm">
               <p className="font-medium">
                 {names?.people[grant.targetAccountId] ? `${names.people[grant.targetAccountId]} · ` : ""}{names?.roles[grant.roleId] ?? grant.roleId}
