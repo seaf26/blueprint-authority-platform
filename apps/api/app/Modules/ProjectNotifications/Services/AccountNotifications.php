@@ -1,0 +1,354 @@
+<?php
+
+namespace App\Modules\ProjectNotifications\Services;
+
+use App\Models\User;
+use App\Modules\Contracts\Services\ContractTeamChat;
+use App\Modules\Design\Services\DesignRecentActivity;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * The navbar bell (owner request 2026-12-16): one list of what is new for a person across all their projects.
+ * - project notices (design, payments, tender, site) come from the same reads as the project inbox, so each is
+ *   re-checked against the person's current permissions;
+ * - "you were added to a project" is read from the person's own active project grants of the last 30 days.
+ * Nothing here carries money, bid or comment text: only the notice code, the project name and a fixed link.
+ */
+final readonly class AccountNotifications
+{
+    private const ADDED_WINDOW_DAYS = 30;
+
+    private const CHAT_WINDOW_DAYS = 7;
+
+    private const LIMIT_PER_KIND = 15;
+
+    private const PER_PROJECT_LIMIT = 20;
+
+    private const FEED_LIMIT = 50;
+
+    public function __construct(
+        private CurrentCustomerAuthority $authority,
+        private ProjectNotifications $notifications,
+        private DesignRecentActivity $design,
+        private ContractTeamChat $chat,
+    ) {}
+
+    /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
+    public function feed(User $user): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null) {
+            return ['status' => 'inaccessible'];
+        }
+
+        $accountId = (string) $account->id;
+        $items = [];
+        $projects = $this->projectLabels($accountId);
+
+        foreach ($projects as $projectId => $label) {
+            $result = $this->notifications->list($user, $projectId);
+            if ($result['status'] !== 'ready') {
+                continue;
+            }
+            foreach (array_slice($result['items'], 0, self::PER_PROJECT_LIMIT) as $item) {
+                $items[] = [
+                    'id' => $item['id'],
+                    'kind' => 'notice',
+                    'code' => $item['code'],
+                    'projectId' => $projectId,
+                    'projectLabel' => $label,
+                    'targetPath' => $item['targetPath'],
+                    'readAt' => $item['readAt'],
+                    'occurredAt' => $item['occurredAt'],
+                ];
+            }
+        }
+
+        foreach ($this->derivedItems($user, $accountId, $projects) as $item) {
+            unset($item['key']);
+            $items[] = $item;
+        }
+
+        usort($items, static fn (array $a, array $b): int => strcmp((string) $b['occurredAt'], (string) $a['occurredAt']));
+        $unread = count(array_filter($items, static fn (array $item): bool => $item['readAt'] === null));
+
+        return ['status' => 'ready', 'unreadCount' => $unread, 'items' => array_slice($items, 0, self::FEED_LIMIT)];
+    }
+
+    /** @return array{status:'ready',changedCount:int}|array{status:'inaccessible'} */
+    public function markAllRead(User $user): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null) {
+            return ['status' => 'inaccessible'];
+        }
+
+        $accountId = (string) $account->id;
+        $changed = 0;
+        foreach (array_keys($this->projectLabels($accountId)) as $projectId) {
+            $result = $this->notifications->markAllRead($user, $projectId);
+            if ($result['status'] === 'ready') {
+                $changed += $result['changedCount'];
+            }
+        }
+        foreach ($this->derivedItems($user, $accountId, $this->projectLabels($accountId)) as $item) {
+            if ($item['readAt'] === null && $this->markKeyRead($accountId, $item['key'])) {
+                $changed++;
+            }
+        }
+
+        return ['status' => 'ready', 'changedCount' => $changed];
+    }
+
+    /** @return array{status:'ready'}|array{status:'inaccessible'} */
+    public function markRead(User $user, string $itemId): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null || ! Str::isUuid($itemId)) {
+            return ['status' => 'inaccessible'];
+        }
+        $accountId = (string) $account->id;
+
+        $projectId = DB::table('project_notifications')
+            ->where('id', $itemId)->where('recipient_customer_account_id', $accountId)->value('project_id');
+        if ($projectId !== null) {
+            return $this->notifications->markRead($user, (string) $projectId, $itemId)['status'] === 'ready'
+                ? ['status' => 'ready']
+                : ['status' => 'inaccessible'];
+        }
+
+        foreach ($this->derivedItems($user, $accountId, $this->projectLabels($accountId)) as $item) {
+            if ($item['id'] === $itemId) {
+                $this->markKeyRead($accountId, $item['key']);
+
+                return ['status' => 'ready'];
+            }
+        }
+
+        return ['status' => 'inaccessible'];
+    }
+
+    /**
+     * Items read straight from the records they describe, with the key their read mark is kept under.
+     *
+     * @param  array<string,string>  $projects  project id => label
+     * @return list<array<string,mixed>>
+     */
+    private function derivedItems(User $user, string $accountId, array $projects): array
+    {
+        $items = $this->addedToProject($accountId);
+        $since = now()->subDays(self::ADDED_WINDOW_DAYS);
+        foreach ($projects as $projectId => $label) {
+            foreach ($this->design->forUser($user, $projectId, $since) as $row) {
+                $items[] = [
+                    'id' => $row['id'],
+                    'key' => $row['kind'].':'.$row['id'],
+                    'kind' => $row['kind'],
+                    'code' => $row['code'],
+                    'projectId' => $projectId,
+                    'projectLabel' => $label,
+                    'drawingNumber' => $row['drawingNumber'],
+                    'revisionCode' => $row['revisionCode'],
+                    'targetPath' => $row['targetPath'],
+                    'readAt' => null,
+                    'occurredAt' => $row['occurredAt'],
+                ];
+            }
+        }
+
+        $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects)];
+
+        $read = $items === [] ? collect() : DB::table('account_notification_reads')
+            ->where('customer_account_id', $accountId)
+            ->whereIn('item_key', array_column($items, 'key'))
+            ->pluck('read_at', 'item_key');
+        foreach ($items as $index => $item) {
+            if ($item['readAt'] === null && isset($read[$item['key']])) {
+                $items[$index]['readAt'] = $read[$item['key']];
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * One item per contract chat the person can open right now: the newest message from someone else in the last 7 days.
+     * The message text never leaves the chat.
+     *
+     * @param  array<string,string>  $projects
+     * @return list<array<string,mixed>>
+     */
+    private function teamChat(User $user, array $projects): array
+    {
+        if ($projects === []) {
+            return [];
+        }
+        $since = now()->subDays(self::CHAT_WINDOW_DAYS);
+        $items = [];
+        $contracts = DB::table('contracts')->whereIn('project_id', array_keys($projects))->limit(40)->get(['id', 'project_id']);
+        foreach ($contracts as $contract) {
+            $latest = $this->chat->latestFromOthers($user, (string) $contract->id, $since);
+            if ($latest === null) {
+                continue;
+            }
+            $projectId = (string) $contract->project_id;
+            $items[] = [
+                'id' => $latest['id'],
+                'key' => 'chat:'.$latest['id'],
+                'kind' => 'team-chat-message',
+                'code' => 'team-chat-new',
+                'projectId' => $projectId,
+                'projectLabel' => $projects[$projectId],
+                'targetPath' => '/dashboard/projects/'.rawurlencode($projectId).'/contracts/'.rawurlencode((string) $contract->id).'/chat',
+                'readAt' => null,
+                'occurredAt' => $latest['postedAt'],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * People whose project access ended in the last 30 days, for the person who lost it, for everyone in their company,
+     * and for the project owner's company (the owner sees every company's recorded actions; owner decision 2026-12-06).
+     *
+     * @param  array<string,string>  $projects
+     * @return list<array<string,mixed>>
+     */
+    private function accessEnded(string $accountId, array $projects): array
+    {
+        $since = now()->subDays(self::ADDED_WINDOW_DAYS);
+        $companyId = DB::table('customer_accounts')->where('id', $accountId)->value('company_id');
+        $rows = DB::table('scoped_access_grants as grants')
+            ->join('projects', 'projects.id', '=', 'grants.scope_project_id')
+            ->join('customer_accounts as people', 'people.id', '=', 'grants.customer_account_id')
+            ->where('grants.status', 'revoked')
+            ->whereNotNull('grants.scope_project_id')
+            ->where('grants.revoked_at', '>=', $since)
+            ->where(function ($scope) use ($accountId, $companyId, $projects): void {
+                $scope->where('grants.customer_account_id', $accountId);
+                if ($projects !== []) {
+                    $scope->orWhere(function ($others) use ($accountId, $companyId, $projects): void {
+                        $others->whereIn('grants.scope_project_id', array_keys($projects))
+                            ->where('grants.customer_account_id', '!=', $accountId)
+                            ->where(fn ($who) => $who->where('grants.company_id', $companyId)->orWhere('projects.owner_company_id', $companyId));
+                    });
+                }
+            })
+            ->orderByDesc('grants.revoked_at')
+            ->limit(self::LIMIT_PER_KIND)
+            ->get(['grants.id', 'grants.role_id', 'grants.revoked_at', 'grants.customer_account_id', 'projects.id as project_id', 'projects.label', 'people.label as person']);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $own = (string) $row->customer_account_id === $accountId;
+            $items[] = [
+                'id' => (string) $row->id,
+                'key' => 'revoked:'.$row->id,
+                'kind' => $own ? 'access-ended' : 'team-member-left',
+                'code' => $own ? 'access-ended' : 'team-member-left',
+                'projectId' => (string) $row->project_id,
+                'projectLabel' => (string) $row->label,
+                'roleLabel' => Str::headline((string) $row->role_id),
+                'personLabel' => $own ? null : (string) $row->person,
+                // A person who lost access can no longer open the project, so their link goes to the project list.
+                'targetPath' => $own ? '/dashboard/projects' : '/dashboard/projects/'.rawurlencode((string) $row->project_id),
+                'readAt' => null,
+                'occurredAt' => $row->revoked_at,
+            ];
+        }
+
+        return $items;
+    }
+
+    private function markKeyRead(string $accountId, string $key): bool
+    {
+        $now = now();
+
+        return DB::table('account_notification_reads')->insertOrIgnore([
+            'id' => (string) Str::uuid(),
+            'customer_account_id' => $accountId,
+            'item_key' => $key,
+            'read_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]) > 0;
+    }
+
+    /** @return array<string,string> project id => label */
+    private function projectLabels(string $accountId): array
+    {
+        $now = now();
+        $ids = DB::table('scoped_access_grants')
+            ->where('customer_account_id', $accountId)
+            ->whereNotNull('scope_project_id')
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->where('effective_from', '<=', $now)
+            ->where('effective_until', '>', $now)
+            ->distinct()
+            ->pluck('scope_project_id')
+            ->merge(DB::table('project_notifications')->where('recipient_customer_account_id', $accountId)->distinct()->pluck('project_id'))
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        $labels = [];
+        foreach (DB::table('projects')->whereIn('id', $ids)->orderBy('label')->get(['id', 'label']) as $project) {
+            $labels[(string) $project->id] = (string) $project->label;
+        }
+
+        return $labels;
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function addedToProject(string $accountId): array
+    {
+        $now = now();
+        $rows = DB::table('scoped_access_grants as grants')
+            ->join('projects', 'projects.id', '=', 'grants.scope_project_id')
+            ->where('grants.customer_account_id', $accountId)
+            ->where('grants.grantor_customer_account_id', '!=', $accountId)
+            ->whereNotNull('grants.scope_project_id')
+            ->where('grants.status', 'active')
+            ->whereNull('grants.revoked_at')
+            ->where('grants.effective_from', '<=', $now)
+            ->where('grants.effective_until', '>', $now)
+            ->where('grants.created_at', '>=', $now->copy()->subDays(self::ADDED_WINDOW_DAYS))
+            ->orderByDesc('grants.created_at')
+            ->limit(self::FEED_LIMIT)
+            ->get(['grants.id', 'grants.role_id', 'grants.created_at', 'projects.id as project_id', 'projects.label']);
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $read = DB::table('account_notification_reads')
+            ->where('customer_account_id', $accountId)
+            ->whereIn('item_key', $rows->map(static fn (object $row): string => 'grant:'.$row->id)->all())
+            ->pluck('read_at', 'item_key');
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (string) $row->id,
+                'key' => 'grant:'.$row->id,
+                'kind' => 'added-to-project',
+                'code' => 'project-added',
+                'projectId' => (string) $row->project_id,
+                'projectLabel' => (string) $row->label,
+                'roleLabel' => Str::headline((string) $row->role_id),
+                'targetPath' => '/dashboard/projects/'.rawurlencode((string) $row->project_id),
+                'readAt' => $read['grant:'.$row->id] ?? null,
+                'occurredAt' => $row->created_at,
+            ];
+        }
+
+        return $items;
+    }
+}

@@ -163,6 +163,7 @@ use App\Modules\Penalties\Http\Controllers\ListMilestoneDateVarianceSourcesContr
 use App\Modules\Penalties\Http\Controllers\ListNcrResponseDeadlineCandidatesController;
 use App\Modules\Penalties\Http\Controllers\ListShopDrawingRejectionCandidatesController;
 use App\Modules\ProjectNotifications\Http\Controllers\DailyDigestPreferenceController;
+use App\Modules\ProjectNotifications\Http\Controllers\AccountNotificationsController;
 use App\Modules\ProjectNotifications\Http\Controllers\ListProjectNotificationsController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkAllProjectNotificationsReadController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkProjectNotificationReadController;
@@ -591,6 +592,12 @@ Route::prefix('v1')->group(function (): void {
             ->name('payments.ipc-payment-receipt.confirm');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
         // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
+        // Navbar bell, owner request 2026-12-16: what is new for me across my projects.
+        Route::get('me/notifications', [AccountNotificationsController::class, 'index'])->name('me.notifications.index');
+        Route::post('me/notifications/commands:read-all', [AccountNotificationsController::class, 'readAll'])
+            ->middleware('throttle:60,1')->name('me.notifications.read-all');
+        Route::post('me/notifications/{notificationId}/commands:read', [AccountNotificationsController::class, 'read'])
+            ->whereUuid('notificationId')->middleware('throttle:120,1')->name('me.notifications.read');
         Route::get('me/daily-digest', [DailyDigestPreferenceController::class, 'show'])->name('notifications.daily-digest.show');
         Route::put('me/daily-digest', [DailyDigestPreferenceController::class, 'update'])
             ->middleware('throttle:20,1')

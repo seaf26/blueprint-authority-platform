@@ -133,6 +133,105 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/me/notifications:
+    get:
+      operationId: listMyNotifications
+      summary: List what is new for the caller across their projects (the navbar bell).
+      description: >-
+        Owner request 2026-12-16. Merges the caller's project notices (each re-checked against current permissions) with
+        "you were added to a project" items from the caller's own active project grants of the last 30 days. Newest
+        first, at most 50. Only a notice code, the project name and a fixed link are returned; no money, bid or comment text.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The feed and the number of unread items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [unreadCount, items]
+                    properties:
+                      unreadCount: { type: integer, minimum: 0 }
+                      items:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          required: [id, kind, code, projectId, projectLabel, targetPath, readAt, occurredAt]
+                          properties:
+                            id: { type: string, format: uuid }
+                            kind: { type: string, enum: [notice, added-to-project, design-comment, design-revision, team-chat-message, team-member-left, access-ended] }
+                            drawingNumber: { type: string }
+                            revisionCode: { type: [string, 'null'] }
+                            personLabel: { type: [string, 'null'] }
+                            code: { type: string }
+                            projectId: { type: string, format: uuid }
+                            projectLabel: { type: string }
+                            roleLabel: { type: string }
+                            targetPath: { type: string }
+                            readAt: { type: [string, 'null'], format: date-time }
+                            occurredAt: { type: string, format: date-time }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/me/notifications/commands:read-all:
+    post:
+      operationId: markAllMyNotificationsRead
+      summary: Mark every item in the caller's bell as read.
+      description: Body must be an empty JSON object. Only the caller's own items are changed.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, maxProperties: 0 } } }
+      responses:
+        '200':
+          description: How many items changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, changedCount]
+                    properties:
+                      status: { type: string, enum: [read] }
+                      changedCount: { type: integer, minimum: 0 }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/me/notifications/{notificationId}/commands:read:
+    post:
+      operationId: markMyNotificationRead
+      summary: Mark one item in the caller's bell as read.
+      description: Body must be an empty JSON object. An item that is not the caller's gets 404.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: notificationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, maxProperties: 0 } } }
+      responses:
+        '200':
+          description: The item is read.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    properties:
+                      status: { type: string, enum: [read] }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/me/daily-digest:
     get:
       operationId: getMyDailyDigestPreference

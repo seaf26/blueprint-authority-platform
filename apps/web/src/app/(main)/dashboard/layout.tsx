@@ -28,6 +28,7 @@ import { FormDraftKeeper } from "./_components/form-draft-keeper";
 import { LayoutControls } from "./_components/header/layout-controls";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { DashboardLocaleSync } from "./_components/header/locale-sync";
+import { NotificationsBell } from "./_components/header/notifications-bell";
 import { PlaceBar } from "./_components/header/place-bar";
 import { QuickCreateMenu } from "./_components/header/quick-create-menu";
 import { SearchDialog } from "./_components/header/search-dialog";
@@ -167,6 +168,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   <Suspense fallback={null}>
                     <SiteAgentButton locale={locale} />
                   </Suspense>
+                  {/* Owner request 16 Dec 2026: a notifications bell on every page, across all the person's projects. */}
+                  <NotificationsBell locale={locale} />
                   <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
                     <Link
                       aria-label={dashboardMessages[locale].nav.accountSettings}
