@@ -27,13 +27,13 @@ export default async function Page({ params }: Props) {
   if (!UUID.test(projectId)) notFound();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  // Owner decision 10 Dec 2026: the viewer's own English/Arabic choice wins over the project's language.
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
 
   // People who reach the project only through a contract (site managers, resident engineers) may not read the
   // project record; the page still works for them, without the project's name.
   const project = await permittedProjectDetails(handle, projectId);
   if (project.status === "unauthenticated") redirect("/auth/v2/login");
-  if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
   const label = project.status === "ready" ? project.project.label : "";
 
   return <AiAssistant locale={locale} projectId={projectId} projectLabel={label} />;
