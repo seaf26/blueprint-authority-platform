@@ -63,7 +63,7 @@ function siteUrl(path: string, projectId: string, contractId?: string) {
 
 export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
   const copy = dashboardMessages[locale].nav;
-  const { projectId, contractId, companyTypes, hideTeamChat, showStaffTasks } = input;
+  const { projectId, contractId, companyTypes, showStaffTasks } = input;
   const refused = new Set(input.refusedContractPages ?? []);
   const reach = input.reach ?? { kind: "project" };
   const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
@@ -154,9 +154,6 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
     url: isBusiness ? `${project}/activity` : `${project}/search`,
     pages: [
       ...(isBusiness ? [{ id: "activity-log", title: copy.activityLog, url: `${project}/activity` }] : []),
-      ...(isBusiness && contract && !hideTeamChat
-        ? [{ id: "team-chat", title: copy.teamChat, url: `${contract}/chat` }]
-        : []),
       { id: "project-documents", title: copy.projectDocuments, url: `${project}/documents` },
       { id: "project-search", title: copy.projectSearchLink, url: `${project}/search` },
     ],
@@ -181,6 +178,17 @@ export function isRoutePageActive(page: ProjectRoutePage, pathname: string): boo
   return Boolean(page.match?.test(pathname));
 }
 
+/**
+ * Team chat has its own line in the project menu, apart from the stages (owner request 16 Dec 2026), so nobody has to
+ * unfold Records to find it. Shown once a contract is open, to business companies, unless its chat is closed to them.
+ */
+export function teamChatPageFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRoutePage | null {
+  const { projectId, contractId, companyTypes, hideTeamChat } = input;
+  if (!contractId || hideTeamChat || !companyTypes.some((type) => BUSINESS.includes(type))) return null;
+  const url = `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}/chat`;
+  return { id: "team-chat", title: dashboardMessages[locale].nav.teamChat, url };
+}
+
 /** The stage and page the address belongs to, used to mark the stage line and name the page in the place bar. */
 export function activeRouteOf(
   stages: readonly ProjectRouteStage[],
@@ -193,6 +201,8 @@ export function activeRouteOf(
   // Longest stage address that the page sits under (a contract page under the contract, a design record under Design).
   // The AI assistant page belongs to no stage (owner request 16 Dec 2026); it has its own menu line.
   if (/^\/dashboard\/projects\/[^/]+\/assistant(\/|$)/.test(pathname)) return {};
+  // So does Team chat (owner request 16 Dec 2026).
+  if (/\/contracts\/[^/]+\/chat(\/|$)/.test(pathname)) return {};
   let best: ProjectRouteStage | undefined;
   for (const stage of stages) {
     const base = pathOf(stage.url);
@@ -206,6 +216,5 @@ export function activeRouteOf(
   // The contract's payments page sits under the contract address; Payments is the closer stage.
   if (/\/contracts\/[^/]+\/payments(\/|$)/.test(pathname))
     best = stages.find((stage) => stage.id === "payments") ?? best;
-  if (/\/contracts\/[^/]+\/chat(\/|$)/.test(pathname)) best = stages.find((stage) => stage.id === "records") ?? best;
   return { stage: best };
 }

@@ -196,12 +196,30 @@ test("the API keeps chat readable only to people who can open the contract and o
   assert.doesNotMatch(service, /->update\(|->delete\(/, "messages are never edited or removed");
 });
 
-test("Team chat sits in the project's Records stage and appears only once a contract is open", async () => {
-  // Owner pick 9 Dec 2026: inside a project the sidebar is the project's stages; Team chat belongs to one contract.
+test("Team chat has its own project menu line and appears only once a contract is open", async () => {
+  // Owner pick 9 Dec 2026: Team chat belongs to one contract. Owner request 16 Dec 2026: its own line, not in Records.
   const route = await readFile(new URL("../src/navigation/sidebar/project-route.ts", import.meta.url), "utf8");
   assert.match(
     route,
-    /isBusiness && contract && !hideTeamChat\s*\?\s*\[\{ id: "team-chat", title: copy\.teamChat, url: `\$\{contract\}\/chat` \}\]\s*:\s*\[\]/,
+    /if \(!contractId \|\| hideTeamChat \|\| !companyTypes\.some\(\(type\) => BUSINESS\.includes\(type\)\)\) return null;/,
+  );
+  assert.match(route, /return \{ id: "team-chat", title: dashboardMessages\[locale\]\.nav\.teamChat, url \};/);
+  assert.doesNotMatch(route, /\[\{ id: "team-chat"/, "no longer one of the Records pages");
+  assert.match(
+    route,
+    /\/contracts\\\/\[\^\/\]\+\\\/chat\(\\\/\|\$\)\/\.test\(pathname\)\) return \{\};/,
+    "the chat page marks no stage",
+  );
+  const menu = await readFile(
+    new URL("../src/app/(main)/dashboard/_components/sidebar/project-route-nav.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(menu, /teamChatPageFor\(locale, \{[\s\S]*hideTeamChat: canReadTeamChat === false,/);
+  assert.match(menu, /data-testid="nav-team-chat"/);
+  assert.match(
+    menu,
+    /stage\.id === "records" \? \{ \.\.\.stage, pages: \[\.\.\.stage\.pages, teamChat\] \}/,
+    "still found by search",
   );
   const nav = await readFile(new URL("../src/navigation/sidebar/sidebar-items.ts", import.meta.url), "utf8");
   assert.doesNotMatch(nav, /id: "team-chat"/, "never listed outside a project");

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ChevronRight, SparklesIcon } from "lucide-react";
+import { ChevronRight, MessagesSquareIcon, SparklesIcon } from "lucide-react";
 
 import {
   SidebarGroup,
@@ -29,6 +29,7 @@ import {
   CONTRACT_PAGE_ACCESS_ROUTES,
   isRoutePageActive,
   projectRouteFor,
+  teamChatPageFor,
 } from "@/navigation/sidebar/project-route";
 import { PROJECT_STAGE_ICONS } from "@/navigation/sidebar/project-stage-icons";
 import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
@@ -116,8 +117,27 @@ export function ProjectRouteNav({
     ],
   );
   const active = activeRouteOf(stages, pathname);
-  // The header search lists the same pages as this menu.
-  useEffect(() => publishProjectRoute(stages), [stages]);
+  // Owner request 16 Dec 2026: Team chat has its own line under the stages, not inside Records.
+  const teamChat = useMemo(
+    () =>
+      teamChatPageFor(locale, {
+        projectId: project.id,
+        contractId: context.contractId,
+        companyTypes,
+        hideTeamChat: canReadTeamChat === false,
+      }),
+    [locale, project.id, context.contractId, companyTypes, canReadTeamChat],
+  );
+  const teamChatActive = teamChat ? isRoutePageActive(teamChat, pathname) : false;
+  // The header search lists the same pages as this menu (Team chat with the Records pages).
+  const searchable = useMemo(
+    () =>
+      teamChat
+        ? stages.map((stage) => (stage.id === "records" ? { ...stage, pages: [...stage.pages, teamChat] } : stage))
+        : stages,
+    [stages, teamChat],
+  );
+  useEffect(() => publishProjectRoute(searchable), [searchable]);
   useEffect(() => () => publishProjectRoute([]), []);
   // Any stage's pages can be opened from the menu, not only the stage you are in (UX plan step 3).
   const [openStages, setOpenStages] = useState<readonly string[]>([]);
@@ -246,23 +266,41 @@ export function ProjectRouteNav({
               })}
             </SidebarMenu>
           </nav>
-          {/* Owner request 16 Dec 2026: the AI assistant page, apart from the stage line; only for people who may use it. */}
-          {aiAvailable ? (
+          {teamChat || aiAvailable ? (
             <SidebarMenu className="mt-1">
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={aiActive} tooltip={copy.aiAssistant} className="h-9">
-                  <Link
-                    aria-current={aiActive ? "page" : undefined}
-                    data-testid="nav-ai-assistant"
-                    href={aiAssistantHref(project.id, undefined, context.contractId)}
-                    onClick={() => setOpenMobile(false)}
-                    prefetch={false}
-                  >
-                    <SparklesIcon aria-hidden="true" />
-                    <span className={aiActive ? "font-semibold" : ""}>{copy.aiAssistant}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {teamChat ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={teamChatActive} tooltip={teamChat.title} className="h-9">
+                    <Link
+                      aria-current={teamChatActive ? "page" : undefined}
+                      data-testid="nav-team-chat"
+                      href={teamChat.url}
+                      onClick={() => setOpenMobile(false)}
+                      prefetch={false}
+                    >
+                      <MessagesSquareIcon aria-hidden="true" />
+                      <span className={teamChatActive ? "font-semibold" : ""}>{teamChat.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
+              {/* Owner request 16 Dec 2026: the AI assistant page, apart from the stage line; only for people who may use it. */}
+              {aiAvailable ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={aiActive} tooltip={copy.aiAssistant} className="h-9">
+                    <Link
+                      aria-current={aiActive ? "page" : undefined}
+                      data-testid="nav-ai-assistant"
+                      href={aiAssistantHref(project.id, undefined, context.contractId)}
+                      onClick={() => setOpenMobile(false)}
+                      prefetch={false}
+                    >
+                      <SparklesIcon aria-hidden="true" />
+                      <span className={aiActive ? "font-semibold" : ""}>{copy.aiAssistant}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
             </SidebarMenu>
           ) : null}
         </SidebarGroupContent>

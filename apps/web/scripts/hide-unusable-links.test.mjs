@@ -59,7 +59,7 @@ test("Team chat leaves the sidebar once the chosen contract's chat refuses this 
   const sidebar = await source("app/(main)/dashboard/_components/sidebar/project-route-nav.tsx");
   assert.match(sidebar, /hideTeamChat: canReadTeamChat === false/);
   const route = await source("navigation/sidebar/project-route.ts");
-  assert.match(route, /contract && !hideTeamChat/);
+  assert.match(route, /if \(!contractId \|\| hideTeamChat \|\|/);
 });
 
 test("Activity log rows link to a transmittal only for people who can open transmittals", async () => {
