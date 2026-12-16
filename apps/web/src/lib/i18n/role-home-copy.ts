@@ -173,6 +173,14 @@ const en = {
       item: "{number} · {title}",
       context: "{project} · revision {revision}",
     },
+    comments: {
+      title: "Drawing comments waiting for you",
+      item: "{number} · {text}",
+      context: "{project} · {step}",
+      stepClose: "Resolved, check the correction and close it",
+      stepResolve: "Reply sent, mark it resolved",
+      stepRespond: "Upload the corrected revision and reply",
+    },
   },
 };
 
@@ -342,6 +350,14 @@ const ar: DashboardLocaleCopy<typeof en> = {
     },
     receipts: { title: "إرساليات تنتظر الاستلام", item: "الإصدار {number}", context: "{project} · أُرسلت {date}" },
     ceo: { title: "رسومات تنتظر قرارك", item: "{number} · {title}", context: "{project} · المراجعة {revision}" },
+    comments: {
+      title: "ملاحظات على الرسومات تنتظرك",
+      item: "{number} · {text}",
+      context: "{project} · {step}",
+      stepClose: "تم حلها، راجع التصحيح وأغلقها",
+      stepResolve: "تم إرسال الرد، علّمها كمحلولة",
+      stepRespond: "ارفع المراجعة المصححة ورُدّ",
+    },
   },
 };
 
