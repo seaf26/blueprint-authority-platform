@@ -272,6 +272,11 @@ export function DrawingWorkspace({
                     locale={locale}
                     copy={copy.decisionControls}
                     waitingForSignoff={text.waitingForSignoff}
+                    notSentToOwner={{
+                      text: text.notSentToOwner.replace("{code}", revision.revisionCode),
+                      linkLabel: text.openTransmittals,
+                      href: `/dashboard/projects/${encodeURIComponent(projectId)}/design/transmittals`,
+                    }}
                   />
                 )}
               </CardContent>

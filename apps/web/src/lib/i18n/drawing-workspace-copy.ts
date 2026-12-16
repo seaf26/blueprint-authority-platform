@@ -12,6 +12,9 @@ const en = {
   stepWaiting: "Waiting",
   stepNotYet: "Not yet",
   waitingForSignoff: "Sent for review. Waiting for the Owner Technical Reviewer's sign-off.",
+  notSentToOwner:
+    "Next: send {code} to the owner in a transmittal. The owner's document controller receives it and assigns the technical reviewer, who can then sign it off.",
+  openTransmittals: "Go to transmittals",
   peopleBy: "by {names}",
   peopleNobody: "nobody named yet",
   peopleRoute: "Sent to the owner by {send} · received by {receive}",
@@ -125,6 +128,9 @@ const ar: DrawingWorkspaceCopy = {
   stepWaiting: "بالانتظار",
   stepNotYet: "لم يبدأ",
   waitingForSignoff: "أُرسل للمراجعة. بانتظار اعتماد المراجع الفني للمالك.",
+  notSentToOwner:
+    "التالي: أرسل {code} إلى المالك في إحالة. يستلمها مراقب مستندات المالك ويعيّن المراجع الفني، ثم يستطيع اعتمادها.",
+  openTransmittals: "الذهاب إلى الإحالات",
   peopleBy: "بواسطة {names}",
   peopleNobody: "لم يُحدَّد أحد بعد",
   peopleRoute: "يرسله إلى المالك {send} · يستلمه {receive}",

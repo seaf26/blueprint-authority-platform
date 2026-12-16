@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ type Revision = {
   revisionId: string;
   status: string;
   fileVersionId: string | null;
+  assignedReviewers?: string[];
   recordVersion: number;
   businessVersion: number;
   canSignoff?: boolean;
@@ -82,6 +84,7 @@ export function DecisionControls({
   copy,
   locale,
   waitingForSignoff,
+  notSentToOwner,
 }: {
   projectId: string;
   drawingId: string;
@@ -92,6 +95,8 @@ export function DecisionControls({
   locale: DashboardLocale;
   /** Shown instead of the sign-off button to everyone who is not the assigned reviewer. */
   waitingForSignoff: string;
+  /** Owner request 17 Dec 2026: a submitted revision that no received transmittal carries yet says so, with the way there. */
+  notSentToOwner?: { text: string; linkLabel: string; href: string };
 }) {
   const router = useRouter();
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
@@ -216,6 +221,22 @@ export function DecisionControls({
     </Dialog>
   );
 
+  if (
+    revision.status === "submitted" &&
+    revision.fileVersionId &&
+    revision.canSignoff !== true &&
+    notSentToOwner &&
+    (revision.assignedReviewers?.length ?? 0) === 0
+  ) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+        <p className="text-sm">{notSentToOwner.text}</p>
+        <Button asChild size="sm">
+          <Link href={notSentToOwner.href}>{notSentToOwner.linkLabel}</Link>
+        </Button>
+      </div>
+    );
+  }
   if (revision.status === "submitted" && revision.fileVersionId && revision.canSignoff !== true) {
     return <p className="text-muted-foreground text-sm">{waitingForSignoff}</p>;
   }
