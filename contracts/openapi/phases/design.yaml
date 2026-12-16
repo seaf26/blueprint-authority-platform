@@ -3112,6 +3112,13 @@ components:
           type: object
           required: [comment]
           properties:
+            context:
+              type: object
+              description: Read only, on showDesignComment. Display labels for the accounts and revisions the comment names, and its drawing title (owner request 16 Dec 2026).
+              properties:
+                people: { type: object, additionalProperties: { type: string } }
+                revisionCodes: { type: object, additionalProperties: { type: string } }
+                drawingTitle: { type: [string, 'null'] }
             comment:
               type: object
               required: [id, projectId, drawingId, drawingNumber, revisionId, discipline, classification, text, state, authorCustomerAccountId, assignedReviewerCustomerAccountId, assignedEngineerCustomerAccountId, recordVersion, businessVersion, recordedAt, responses, history, viewerActions, eligibleCorrectionRevisions, latestCorrectingFileVersionId]

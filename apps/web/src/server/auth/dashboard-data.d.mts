@@ -2353,6 +2353,8 @@ export type DesignComment = {
   /** The spot on the drawing the comment is pinned to (the drawing viewer's own point); null when not pinned. */
   anchor?: DesignCommentAnchor | null;
 };
+/** Display labels for one comment: account id → name, revision id → code, and the drawing title. */
+export type DesignCommentContext = { people: Record<string, string>; revisionCodes: Record<string, string>; drawingTitle: string | null };
 export type DesignCommentsResult =
   | { status: "ready"; comments: DesignComment[]; nextCursor: string | null }
   | { status: "unauthenticated" }
@@ -2368,6 +2370,7 @@ export type DesignCommentResult =
         responses: DesignCommentResponse[];
         history: DesignCommentHistoryEvent[];
       };
+      context: DesignCommentContext;
     }
   | { status: "unauthenticated" }
   | { status: "inaccessible" }

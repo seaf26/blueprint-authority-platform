@@ -11,7 +11,7 @@ export function ShowOnDrawingButton({ commentId, label }: { commentId: string; l
       type="button"
       size="sm"
       variant="ghost"
-      className="h-auto px-1 py-0 text-xs"
+      className="h-7 px-2.5 text-xs"
       onClick={() => window.dispatchEvent(new CustomEvent(COMMENT_PIN_EVENT, { detail: { commentId } }))}
     >
       {label}

@@ -78,25 +78,24 @@ test("recorded Design comment times use explicit locale formatting", () => {
 });
 
 test("comment audit history displays the recorded account for each author and transition", () => {
-  assert.match(detailSource, /\{copy\.raisedBy\} <bdi dir="ltr">\{comment\.authorCustomerAccountId\}<\/bdi>/);
-  assert.match(detailSource, /\{copy\.responseBy\} <bdi dir="ltr">\{response\.authorCustomerAccountId\}<\/bdi>/);
-  assert.match(detailSource, /\{copy\.historyActor\} <bdi dir="ltr">\{event\.actorCustomerAccountId\}<\/bdi>/);
+  // Owner request 16 Dec 2026: names from the comment's context, not account IDs.
+  assert.match(detailSource, /nameOf\(comment\.authorCustomerAccountId\)/);
+  assert.match(detailSource, /nameOf\(response\.authorCustomerAccountId\)/);
+  assert.match(detailSource, /nameOf\(event\.actorCustomerAccountId\)/);
   assert.match(localeSource, /raisedBy: "Raised by account"[\s\S]*?responseBy: "Response recorded by account"[\s\S]*?historyActor: "Change recorded by account"/);
   assert.match(localeSource, /raisedBy: "الحساب الذي سجل الملاحظة"[\s\S]*?responseBy: "حساب مسجل الرد"[\s\S]*?historyActor: "الحساب الذي سجل التغيير"/);
 });
 
 test("comment responses link to the exact correcting revision preview", () => {
-  assert.match(detailSource, /copy\.openCorrectingRevisionPreview/);
-  assert.match(detailSource, /href=\{`\/dashboard\/projects\/\$\{encodeURIComponent\(projectId\)\}\/design\/drawings\/\$\{encodeURIComponent\(comment\.drawingId\)\}\/revisions#revision-\$\{encodeURIComponent\(response\.correctingRevisionId\)\}`\}/);
-  assert.match(detailSource, /target="_blank"/);
-  assert.match(detailSource, /rel="noreferrer"/);
+  assert.match(detailSource, /words\.openRevision/);
+  assert.match(detailSource, /href=\{`\$\{drawingHref\}#revision-\$\{encodeURIComponent\(response\.correctingRevisionId\)\}`\}/);
   assert.match(localeSource, /openCorrectingRevisionPreview: "Go to exact revision preview"/);
   assert.match(localeSource, /openCorrectingRevisionPreview: "الانتقال إلى معاينة المراجعة المحددة"/);
 });
 
 test("action localization leaves the scoped request contract and permission gate in place", () => {
   assert.match(detailSource, /copy=\{copy\}/);
-  assert.match(actionSource, /props\.copy\.actionLabels\[action\]/);
+  assert.match(actionSource, /words\.sendReply/);
   assert.match(actionSource, /props\.copy\.denied/);
   assert.match(actionSource, /credentials:\s*"same-origin"/);
   assert.match(actionSource, /"X-CSRF-Token":\s*csrf/);
@@ -113,7 +112,7 @@ test("action localization leaves the scoped request contract and permission gate
   assert.match(actionSource, /useUnsavedDashboardNavigation\(props\.copy\.leaveUnsavedConfirm\)/);
   assert.match(actionSource, /markDirty\(`design-comment-\$\{props\.commentId\}-\$\{action\}`\)/);
   assert.match(actionSource, /clearDirty\(`design-comment-\$\{props\.commentId\}-\$\{action\}`\)/);
-  assert.match(actionSource, /props\.copy\.unsavedChanges/);
+  assert.match(actionSource, /words\.notSent/);
   assert.match(localeSource, /unsavedChanges: "This comment response or dispute has unsaved changes\."/);
   assert.match(localeSource, /unsavedChanges: "توجد تغييرات غير محفوظة في رد الملاحظة أو الاعتراض عليها\."/);
   assert.match(actionSource, /revision\.revisionCode\} \u00b7 v\{new Intl\.NumberFormat\(props\.locale === "ar" \? "ar-EG" : "en-GB"\)\.format\(revision\.businessVersion\)\}/);

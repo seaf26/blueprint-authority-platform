@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { Check, Circle, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { DrawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
@@ -273,7 +274,7 @@ export function ReviewThread({
                       {pinLabels.get(comment.id)}
                     </Badge>
                   ) : null}
-                  <span className="text-muted-foreground">{copy.states[comment.state] ?? comment.state}</span>
+                  <Badge variant="outline">{copy.states[comment.state] ?? comment.state}</Badge>
                   <span className="text-muted-foreground">
                     · {copy.reviewOnRevision.replace("{code}", revisionCodes.get(comment.revisionId) ?? "—")} ·{" "}
                     {relative(comment.recordedAt)}
@@ -282,15 +283,15 @@ export function ReviewThread({
                 <p className="text-sm leading-relaxed whitespace-pre-wrap" dir="auto">
                   {comment.text}
                 </p>
-                <Link
-                  className="text-primary mt-1 inline-block text-xs underline-offset-4 hover:underline"
-                  href={`${commentsHref}/${encodeURIComponent(comment.id)}`}
-                >
-                  {copy.reviewOpen}
-                </Link>
-                {pinLabels.has(comment.id) ? (
-                  <ShowOnDrawingButton commentId={comment.id} label={copy.pins.showOnDrawing} />
-                ) : null}
+                {/* Owner request 16 Dec 2026: two clear buttons instead of a bare "Open" next to the "Open" state. */}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
+                    <Link href={`${commentsHref}/${encodeURIComponent(comment.id)}`}>{copy.reviewOpen}</Link>
+                  </Button>
+                  {pinLabels.has(comment.id) ? (
+                    <ShowOnDrawingButton commentId={comment.id} label={copy.pins.showOnDrawing} />
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>

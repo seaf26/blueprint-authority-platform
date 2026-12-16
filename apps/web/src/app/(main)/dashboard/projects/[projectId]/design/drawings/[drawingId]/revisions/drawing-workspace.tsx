@@ -330,7 +330,7 @@ export function DrawingWorkspace({
           />
         </section>
       ) : (
-        <Fold title={copy.revisionReservation.title}>
+        <Fold id="new-revision" title={copy.revisionReservation.title}>
           <RevisionReservationForm
             projectId={projectId}
             drawingId={drawingId}

@@ -4377,6 +4377,21 @@ export async function loadProjectDesignComments(sessionHandle, dependencies, pro
   return result.status === "response" ? decodeDesignComments(result.response, projectId) : result;
 }
 
+/** Display labels sent with one comment (owner request 16 Dec 2026); anything unexpected is dropped. */
+function commentContext(value) {
+  const labels = (map) =>
+    Object.fromEntries(
+      Object.entries(map && typeof map === "object" && !Array.isArray(map) ? map : {}).filter(
+        ([key, label]) => UUID_PATTERN.test(key) && typeof label === "string" && label.length > 0 && label.length <= 255,
+      ),
+    );
+  return {
+    people: labels(value?.people),
+    revisionCodes: labels(value?.revisionCodes),
+    drawingTitle: typeof value?.drawingTitle === "string" && value.drawingTitle.length > 0 ? value.drawingTitle : null,
+  };
+}
+
 export async function loadProjectDesignComment(sessionHandle, dependencies, projectId, commentId) {
   if (
     typeof projectId !== "string" ||
@@ -4398,7 +4413,7 @@ export async function loadProjectDesignComment(sessionHandle, dependencies, proj
     const comment = body?.data?.comment;
     if (!comment || comment.id !== commentId) return { status: "unavailable" };
     const parsed = parseCommentRecord({ ...comment, viewerSide: null }, projectId, { detail: true });
-    return parsed === null ? { status: "unavailable" } : { status: "ready", comment: parsed };
+    return parsed === null ? { status: "unavailable" } : { status: "ready", comment: parsed, context: commentContext(body?.data?.context) };
   } catch {
     return { status: "unavailable" };
   }
