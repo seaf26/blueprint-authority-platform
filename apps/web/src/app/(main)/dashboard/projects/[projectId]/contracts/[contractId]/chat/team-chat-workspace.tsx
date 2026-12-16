@@ -4,6 +4,7 @@ import { type FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useS
 
 import Link from "next/link";
 
+import { ChatSoundToggle } from "@/app/(main)/dashboard/_components/header/chat-sound-toggle";
 import { ShortRef } from "@/components/short-ref";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
   dashboardMessages,
   interpolate,
 } from "@/lib/i18n/dashboard-locale";
+import { chimeForMessage } from "@/lib/notifications/chat-chime";
 
 import {
   mergeTeamChatMessages,
@@ -126,6 +128,13 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
     setLoadFailed(false);
     setChat(latest);
     const current = messagesRef.current;
+    // A short chime for the newest new message from someone else (owner request 16 Dec 2026).
+    const known = new Set(current.map((message) => message.id));
+    const fromOthers = latest.messages.filter(
+      (message) => !known.has(message.id) && message.author.accountId !== latest.viewer.accountId,
+    );
+    const newestFromOthers = fromOthers.at(-1);
+    if (newestFromOthers) chimeForMessage(newestFromOthers.id);
     const newest = current.at(-1);
     if (newest && latest.hasMore && !latest.messages.some((message) => message.id === newest.id)) {
       // More than a page arrived since the last check: show the newest page rather than leave a hidden gap.
@@ -248,6 +257,7 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
           </div>
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground hidden text-xs sm:inline">{copy.refreshNote}</span>
+            <ChatSoundToggle locale={locale} showLabel />
             <Button type="button" size="sm" variant="outline" onClick={() => void refresh()} disabled={refreshing}>
               {refreshing ? copy.refreshing : copy.refresh}
             </Button>

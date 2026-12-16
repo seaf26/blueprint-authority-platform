@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import Link from "next/link";
 
@@ -26,11 +26,19 @@ import {
   bellTitle,
   parseBellFeed,
 } from "@/lib/notifications/bell-copy";
+import { chimeForMessage, newChatArrivals, primeChatChime } from "@/lib/notifications/chat-chime";
 import { csrfToken } from "@/lib/onboarding-client";
 
-const REFRESH_MS = 60_000;
+import { ChatSoundToggle } from "./chat-sound-toggle";
 
-/** Loads the person's feed now, again every minute while the tab is showing, and whenever the page is shown again. */
+const REFRESH_MS = 60_000;
+/** A tab in the background checks every other minute, so a new chat message can still chime (owner request 16 Dec 2026). */
+const HIDDEN_EVERY_TICKS = 2;
+
+/**
+ * Loads the person's feed now, again every minute while the tab is showing (every 2 minutes in the background),
+ * and whenever the page is shown again.
+ */
 export function useBellFeed() {
   const [feed, setFeed] = useState<{ unreadCount: number; items: BellItem[] } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -52,8 +60,10 @@ export function useBellFeed() {
 
   useEffect(() => {
     void refresh();
+    let ticks = 0;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
+      ticks += 1;
+      if (document.visibilityState === "visible" || ticks % HIDDEN_EVERY_TICKS === 0) void refresh();
     }, REFRESH_MS);
     const onShow = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -162,6 +172,19 @@ export function NotificationsBell({ locale }: { locale: DashboardLocale }) {
   const { feed, failed, refresh, markRead, markAllRead } = useBellFeed();
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
   const unread = feed?.unreadCount ?? 0;
+  const chatSeen = useRef<Map<string, string> | null>(null);
+
+  useEffect(() => {
+    primeChatChime();
+  }, []);
+
+  // A short chime when a chat gets a new unread message from someone else; never for what was there on page load.
+  useEffect(() => {
+    if (!feed) return;
+    const { latest, arrived } = newChatArrivals(chatSeen.current, feed.items);
+    chatSeen.current = latest;
+    for (const arrival of arrived) chimeForMessage(arrival.messageId);
+  }, [feed]);
 
   return (
     <Popover
@@ -200,12 +223,15 @@ export function NotificationsBell({ locale }: { locale: DashboardLocale }) {
       >
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
           <p className="text-sm font-medium">{copy.title}</p>
-          {unread > 0 ? (
-            <Button onClick={() => void markAllRead()} size="xs" type="button" variant="ghost">
-              <CheckCheckIcon aria-hidden />
-              {copy.markAll}
-            </Button>
-          ) : null}
+          <div className="flex items-center gap-1">
+            <ChatSoundToggle locale={locale} />
+            {unread > 0 ? (
+              <Button onClick={() => void markAllRead()} size="xs" type="button" variant="ghost">
+                <CheckCheckIcon aria-hidden />
+                {copy.markAll}
+              </Button>
+            ) : null}
+          </div>
         </div>
         <div className="max-h-96 overflow-y-auto p-1" data-testid="notifications-list">
           {failed && !feed ? (

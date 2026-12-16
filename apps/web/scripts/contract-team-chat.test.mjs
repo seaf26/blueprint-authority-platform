@@ -312,3 +312,46 @@ test("the bell names how many chat messages are new and keeps only a whole, non-
     [4, undefined, undefined],
   );
 });
+
+test("a new chat message from someone else chimes once; page load, own messages and repeats stay quiet", async () => {
+  // Owner request 16 Dec 2026: play a sound when a new chat message arrives.
+  const { chimeForMessage, newChatArrivals } = await import("../src/lib/notifications/chat-chime.ts");
+  const chat = "/dashboard/projects/p/contracts/c/chat";
+  const item = (id, extra = {}) => ({
+    kind: "team-chat-message",
+    id,
+    targetPath: chat,
+    readAt: null,
+    unreadMessages: 1,
+    ...extra,
+  });
+
+  const first = newChatArrivals(null, [item("m1")]);
+  assert.deepEqual(first.arrived, [], "what is already there when the page opens never chimes");
+  assert.deepEqual(newChatArrivals(first.latest, [item("m1")]).arrived, [], "the same message twice is not new");
+  assert.deepEqual(newChatArrivals(first.latest, [item("m2")]).arrived, [{ path: chat, messageId: "m2" }]);
+  assert.deepEqual(
+    newChatArrivals(first.latest, [item("m2", { readAt: "2026-12-16T18:00:00Z", unreadMessages: 0 })]).arrived,
+    [],
+    "a message already seen (for example in the open chat) does not chime",
+  );
+  assert.deepEqual(newChatArrivals(first.latest, [{ ...item("n1"), kind: "notice" }]).arrived, [], "only chats chime");
+
+  assert.equal(chimeForMessage("chime-test-1"), true);
+  assert.equal(chimeForMessage("chime-test-1"), false, "the bell and an open chat never chime twice for one message");
+
+  const workspace = await read("team-chat-workspace.tsx");
+  assert.match(workspace, /message\.author\.accountId !== latest\.viewer\.accountId/, "your own messages never chime");
+  assert.match(workspace, /chimeForMessage\(newestFromOthers\.id\)/);
+  assert.match(workspace, /<ChatSoundToggle locale=\{locale\} showLabel \/>/, "the chat page has the sound switch");
+
+  const header = new URL("../src/app/(main)/dashboard/_components/header/", import.meta.url);
+  const bell = await read("notifications-bell.tsx", header);
+  assert.match(bell, /newChatArrivals\(chatSeen\.current, feed\.items\)/);
+  assert.match(bell, /<ChatSoundToggle locale=\{locale\} \/>/, "the bell has the sound switch");
+  const toggle = await read("chat-sound-toggle.tsx", header);
+  assert.match(toggle, /aria-pressed=\{enabled\}/);
+  assert.match(toggle, /ar: \{/, "the switch speaks Arabic too");
+  const chime = await readFile(new URL("../src/lib/notifications/chat-chime.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(chime, /\bbody\b|new Audio\(["'`]/, "no message text and no sound file");
+});
