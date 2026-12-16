@@ -2673,7 +2673,8 @@ export type DesignTransmittalCoverLetterResult =
 
 export type DesignTransmittalIssueResult =
   | { status: "issued"; issueNumber: string; businessVersion: number; concurrencyVersion: number }
-  | { status: "unauthenticated" | "inaccessible" | "conflict" | "invalid" | "unavailable" };
+  | { status: "conflict"; reason?: "concept-gate-unconfigured" | "concept-approval-required" }
+  | { status: "unauthenticated" | "inaccessible" | "invalid" | "unavailable" };
 
 export function submitDesignTransmittalDraft(
   sessionHandle: string | null | undefined,

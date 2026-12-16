@@ -6909,7 +6909,16 @@ export async function uploadDesignTransmittalCoverLetter(sessionHandle, dependen
 async function decodeDesignTransmittalIssue(response, transmittalId) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
-  if (response.status === 409) return { status: "conflict" };
+  if (response.status === 409) {
+    // Owner report 16 Dec 2026: say why the issue was refused, not only that it conflicted.
+    let code = null;
+    try {
+      code = (await response.json())?.error?.code ?? null;
+    } catch {}
+    if (code === "CONCEPT_GATE_UNCONFIGURED") return { status: "conflict", reason: "concept-gate-unconfigured" };
+    if (code === "CONCEPT_APPROVAL_REQUIRED") return { status: "conflict", reason: "concept-approval-required" };
+    return { status: "conflict" };
+  }
   if (response.status === 422) return { status: "invalid" };
   if (!response.ok) return { status: "unavailable" };
   try {

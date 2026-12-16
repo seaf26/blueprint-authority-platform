@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+
+import { CheckCircle2, FileText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
-import { dashboardMessages, interpolate, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { type DashboardLocale, type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { transmittalComposeCopy } from "@/lib/i18n/transmittal-compose-copy";
+
 import { DesignRevisionEvidencePreview } from "./drawings/[drawingId]/revisions/evidence-preview";
 
 type RevisionChoice = {
@@ -108,7 +112,10 @@ type IssueResult = {
 
 function csrfToken(): string | null {
   if (typeof document === "undefined") return null;
-  const cookie = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("blueprint-csrf="));
+  const cookie = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("blueprint-csrf="));
   if (!cookie) return null;
   try {
     return decodeURIComponent(cookie.slice("blueprint-csrf=".length));
@@ -120,7 +127,7 @@ function csrfToken(): string | null {
 async function readJson(response: Response): Promise<Record<string, unknown> | null> {
   try {
     const value: unknown = await response.json();
-    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
     return null;
   }
@@ -163,6 +170,7 @@ export function TransmittalComposer({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [draftCommandId, setDraftCommandId] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const steps = transmittalComposeCopy[locale];
   const [uploadCommandId, setUploadCommandId] = useState<string | null>(null);
   const [uploadPending, setUploadPending] = useState(false);
   const [uploadRetryRequired, setUploadRetryRequired] = useState(false);
@@ -174,7 +182,10 @@ export function TransmittalComposer({
   const [confirmationAction, setConfirmationAction] = useState<"create" | "issue" | null>(null);
   const previewFrame = useRef<HTMLIFrameElement>(null);
 
-  const revisionById = useMemo(() => new Map(revisions.map((revision) => [revision.revisionId, revision])), [revisions]);
+  const revisionById = useMemo(
+    () => new Map(revisions.map((revision) => [revision.revisionId, revision])),
+    [revisions],
+  );
   const selectedRevisions = (draft?.revisionIds ?? selectedRevisionIds)
     .map((revisionId) => revisionById.get(revisionId))
     .filter((revision): revision is RevisionChoice => revision !== undefined);
@@ -194,7 +205,9 @@ export function TransmittalComposer({
   function toggleRevision(revisionId: string, checked: boolean) {
     if (draft || busy) return;
     const next = checked
-      ? selectedRevisionIds.includes(revisionId) ? selectedRevisionIds : [...selectedRevisionIds, revisionId]
+      ? selectedRevisionIds.includes(revisionId)
+        ? selectedRevisionIds
+        : [...selectedRevisionIds, revisionId]
       : selectedRevisionIds.filter((id) => id !== revisionId);
     setSelectedRevisionIds(next);
     if (next.length > 0) markDirty(guardKey);
@@ -232,14 +245,17 @@ export function TransmittalComposer({
         body: JSON.stringify({ command_id: commandId, included_revision_ids: selectedRevisionIds }),
       });
       const body = await readJson(response);
-      const result = body?.data && typeof body.data === "object" ? body.data as Record<string, unknown> : body;
-      if (response.ok && (result?.status === "created" || result?.status === "replayed")
-        && typeof result.transmittalId === "string"
-        && Array.isArray(result.revisionIds)
-        && result.revisionIds.length === selectedRevisionIds.length
-        && result.revisionIds.every((id, index) => id === selectedRevisionIds[index])
-        && Number.isSafeInteger(result.recordVersion)
-        && (result.coverLetterFileVersionId === null || typeof result.coverLetterFileVersionId === "string")) {
+      const result = body?.data && typeof body.data === "object" ? (body.data as Record<string, unknown>) : body;
+      if (
+        response.ok &&
+        (result?.status === "created" || result?.status === "replayed") &&
+        typeof result.transmittalId === "string" &&
+        Array.isArray(result.revisionIds) &&
+        result.revisionIds.length === selectedRevisionIds.length &&
+        result.revisionIds.every((id, index) => id === selectedRevisionIds[index]) &&
+        Number.isSafeInteger(result.recordVersion) &&
+        (result.coverLetterFileVersionId === null || typeof result.coverLetterFileVersionId === "string")
+      ) {
         setDraft({
           transmittalId: result.transmittalId,
           revisionIds: result.revisionIds as string[],
@@ -285,26 +301,33 @@ export function TransmittalComposer({
     setBusy("upload");
     setMessage(null);
     try {
-      const response = await fetch(`/api/design/projects/${encodeURIComponent(projectId)}/transmittals/${encodeURIComponent(draft.transmittalId)}/cover-letter`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "X-CSRF-Token": csrf },
-        body: form,
-      });
+      const response = await fetch(
+        `/api/design/projects/${encodeURIComponent(projectId)}/transmittals/${encodeURIComponent(draft.transmittalId)}/cover-letter`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRF-Token": csrf },
+          body: form,
+        },
+      );
       const body = await readJson(response);
       if (response.status === 202 && typeof body?.fileVersionId === "string") {
-        setDraft((current) => current ? { ...current, coverLetterFileVersionId: null } : current);
+        setDraft((current) => (current ? { ...current, coverLetterFileVersionId: null } : current));
         setUploadPending(true);
         setUploadRetryRequired(true);
         setMessage({ text: copy.coverLetterPending, error: false });
         return;
       }
       if (response.ok && body?.status === "attached" && typeof body.fileVersionId === "string") {
-        setDraft((current) => current ? {
-          ...current,
-          coverLetterFileVersionId: body.fileVersionId as string,
-          recordVersion: current.recordVersion + 1,
-        } : current);
+        setDraft((current) =>
+          current
+            ? {
+                ...current,
+                coverLetterFileVersionId: body.fileVersionId as string,
+                recordVersion: current.recordVersion + 1,
+              }
+            : current,
+        );
         setUploadPending(false);
         setUploadRetryRequired(false);
         setUploadCommandId(null);
@@ -353,21 +376,27 @@ export function TransmittalComposer({
     setBusy("issue");
     setMessage(null);
     try {
-      const response = await fetch(`/api/design/projects/${encodeURIComponent(projectId)}/transmittals/${encodeURIComponent(draft.transmittalId)}/issue`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({
-          command_id: commandId,
-          expected_concurrency_version: draft.recordVersion,
-          file_version_ids: exactRevisions.map((revision) => revision?.fileVersionId as string),
-        }),
-      });
+      const response = await fetch(
+        `/api/design/projects/${encodeURIComponent(projectId)}/transmittals/${encodeURIComponent(draft.transmittalId)}/issue`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({
+            command_id: commandId,
+            expected_concurrency_version: draft.recordVersion,
+            file_version_ids: exactRevisions.map((revision) => revision?.fileVersionId as string),
+          }),
+        },
+      );
       const body = await readJson(response);
-      if (response.ok && body?.status === "issued"
-        && typeof body.issueNumber === "string"
-        && Number.isSafeInteger(body.businessVersion)
-        && Number.isSafeInteger(body.concurrencyVersion)) {
+      if (
+        response.ok &&
+        body?.status === "issued" &&
+        typeof body.issueNumber === "string" &&
+        Number.isSafeInteger(body.businessVersion) &&
+        Number.isSafeInteger(body.concurrencyVersion)
+      ) {
         setIssued({
           issueNumber: body.issueNumber,
           businessVersion: body.businessVersion as number,
@@ -383,8 +412,23 @@ export function TransmittalComposer({
         return;
       }
       const status = statusForError(response.status);
-      setMessage({ text: status === "invalid" ? copy.issueIncomplete : messageForStatus(status, copy), error: true });
-      if (status === "conflict") setIssueBlocked(true);
+      const reason = status === "conflict" && typeof body?.reason === "string" ? body.reason : null;
+      const steps = transmittalComposeCopy[locale];
+      setMessage({
+        text:
+          reason === "concept-gate-unconfigured"
+            ? steps.gateUnconfigured
+            : reason === "concept-approval-required"
+              ? steps.conceptRequired
+              : status === "conflict"
+                ? steps.issueDraftChanged
+                : status === "invalid"
+                  ? copy.issueIncomplete
+                  : messageForStatus(status, copy),
+        error: true,
+      });
+      // A project rule that someone else must set does not spoil the draft: Issue stays available to retry.
+      if (status === "conflict" && reason === null) setIssueBlocked(true);
       if (status !== "unavailable") setIssueCommandId(null);
       if (status === "unauthenticated") window.location.assign("/auth/v2/login");
     } catch {
@@ -401,10 +445,26 @@ export function TransmittalComposer({
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {hasUnsavedChanges ? <p className="text-sm text-muted-foreground" role="status">{copy.unsavedChanges}</p> : null}
-        {loadStatus === "loading" ? <p className="text-muted-foreground text-sm" role="status">{copy.loading}</p> : null}
-        {loadStatus === "inaccessible" ? <p className="text-muted-foreground text-sm" role="status">{copy.inaccessible}</p> : null}
-        {loadStatus === "unavailable" ? <p className="text-muted-foreground text-sm" role="status">{copy.unavailable}</p> : null}
+        {hasUnsavedChanges ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {copy.unsavedChanges}
+          </p>
+        ) : null}
+        {loadStatus === "loading" ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {copy.loading}
+          </p>
+        ) : null}
+        {loadStatus === "inaccessible" ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {copy.inaccessible}
+          </p>
+        ) : null}
+        {loadStatus === "unavailable" ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {copy.unavailable}
+          </p>
+        ) : null}
         {loadStatus === "ready" && revisions.length === 0 && !draft ? (
           <div className="rounded-lg border border-dashed p-6">
             <p className="font-medium">{copy.emptyTitle}</p>
@@ -416,164 +476,196 @@ export function TransmittalComposer({
           <fieldset className="space-y-3" disabled={busy !== null}>
             <legend className="font-medium">{copy.selectRevisions}</legend>
             <p className="text-muted-foreground text-sm">{copy.selectHelp}</p>
-            <div className="grid gap-3">
+            <ul className="divide-y rounded-lg border">
               {revisions.map((revision) => (
-                <div className="flex flex-wrap items-start gap-3 rounded-lg border p-4" key={revision.revisionId}>
+                <li className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm" key={revision.revisionId}>
                   <input
                     aria-label={`${revision.drawingNumber} · ${revision.revisionCode}`}
                     checked={selectedRevisionIds.includes(revision.revisionId)}
-                    className="mt-1 size-4 accent-primary"
+                    className="size-4 shrink-0 accent-primary"
                     id={`transmittal-revision-${revision.revisionId}`}
                     onChange={(event) => toggleRevision(revision.revisionId, event.currentTarget.checked)}
                     type="checkbox"
                   />
-                  <label className="min-w-0 flex-1 cursor-pointer" htmlFor={`transmittal-revision-${revision.revisionId}`}>
-                    <span className="flex flex-wrap items-center gap-2 font-medium">
-                      <span dir="auto">{revision.drawingNumber}</span>
-                      <span dir="auto">{revision.drawingTitle}</span>
-                      <Badge variant="secondary">
-                        {copy.revisionStatuses[revision.status as keyof typeof copy.revisionStatuses] ?? revision.status}
-                      </Badge>
+                  <label
+                    className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1"
+                    htmlFor={`transmittal-revision-${revision.revisionId}`}
+                  >
+                    <span className="font-medium" dir="auto">
+                      {revision.drawingNumber}
                     </span>
-                    <span className="text-muted-foreground mt-1 block text-sm">
-                      {copy.disciplines[revision.discipline as keyof typeof copy.disciplines] ?? revision.discipline} · <bdi dir="ltr">{revision.revisionCode}</bdi> · {interpolate(copy.businessVersion, { version: revision.businessVersion })}
+                    <span className="min-w-0 text-muted-foreground" dir="auto">
+                      {revision.drawingTitle}
                     </span>
-                    <details className="text-muted-foreground mt-2 text-xs">
-                      <summary className="cursor-pointer">{copy.fileReference}</summary>
-                      <code className="mt-1 block break-all" dir="ltr">{revision.fileVersionId}</code>
-                    </details>
+                    <Badge variant="outline">
+                      <bdi dir="ltr">{revision.revisionCode}</bdi>
+                    </Badge>
+                    <span className="text-muted-foreground text-xs">
+                      {copy.disciplines[revision.discipline as keyof typeof copy.disciplines] ?? revision.discipline} ·{" "}
+                      {copy.revisionStatuses[revision.status as keyof typeof copy.revisionStatuses] ?? revision.status}
+                    </span>
                   </label>
                   <DesignRevisionEvidencePreview
                     projectId={projectId}
                     drawingId={revision.drawingId}
                     revisionId={revision.revisionId}
                     revisionCode={revision.revisionCode}
-                    revisionStatusLabel={copy.revisionStatuses[revision.status as keyof typeof copy.revisionStatuses] ?? revision.status}
-                    locale={locale}
-                    copy={previewCopy}
-                  />
-                </div>
-              ))}
-            </div>
-            <Button disabled={busy !== null || selectedRevisionIds.length === 0} onClick={() => void createDraft(true)} type="button">
-              {busy === "draft" ? copy.creatingDraft : copy.createDraft}
-            </Button>
-          </fieldset>
-        ) : null}
-
-        {draft ? (
-          <div className="space-y-5 rounded-lg border p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-medium">{copy.draftCreated}</p>
-              <Badge variant="secondary">{interpolate(copy.recordVersion, { version: draft.recordVersion })}</Badge>
-            </div>
-            <ul className="space-y-2 text-sm">
-              {selectedRevisions.map((revision) => (
-                <li className="flex flex-wrap items-start justify-between gap-3 rounded-md bg-muted/50 p-3" key={revision.revisionId}>
-                  <span className="min-w-0">
-                    <span className="font-medium" dir="auto">{revision.drawingNumber} · {revision.revisionCode}</span>
-                    <span className="text-muted-foreground ms-2">{interpolate(copy.businessVersion, { version: revision.businessVersion })}</span>
-                    <details className="text-muted-foreground mt-2 text-xs">
-                      <summary className="cursor-pointer">{copy.fileReference}</summary>
-                      <code className="mt-1 block break-all" dir="ltr">{revision.fileVersionId}</code>
-                    </details>
-                  </span>
-                  <DesignRevisionEvidencePreview
-                    projectId={projectId}
-                    drawingId={revision.drawingId}
-                    revisionId={revision.revisionId}
-                    revisionCode={revision.revisionCode}
-                    revisionStatusLabel={copy.revisionStatuses[revision.status as keyof typeof copy.revisionStatuses] ?? revision.status}
+                    revisionStatusLabel={
+                      copy.revisionStatuses[revision.status as keyof typeof copy.revisionStatuses] ?? revision.status
+                    }
                     locale={locale}
                     copy={previewCopy}
                   />
                 </li>
               ))}
             </ul>
+            <Button
+              disabled={busy !== null || selectedRevisionIds.length === 0}
+              onClick={() => void createDraft(true)}
+              type="button"
+            >
+              {busy === "draft" ? copy.creatingDraft : copy.createDraft}
+            </Button>
+          </fieldset>
+        ) : null}
 
-            {!issued ? (
-              <section aria-labelledby="transmittal-cover-letter-title" className="space-y-3 border-t pt-4">
-                <h3 className="font-medium" id="transmittal-cover-letter-title">{copy.coverLetterTitle}</h3>
-                <label className="block space-y-2 text-sm">
-                  <span>{copy.chooseFile}</span>
-                  <input
-                    className="block w-full rounded-md border bg-background px-3 py-2 text-sm file:me-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    disabled={busy !== null || uploadRetryRequired || draft.coverLetterFileVersionId !== null}
-                    onChange={(event) => {
-                      const selected = event.currentTarget.files?.[0] ?? null;
-                      setFile(selected);
-                      if (selected) markDirty(guardKey);
-                      else clearDirty(guardKey);
-                      setUploadCommandId(null);
-                      setUploadPending(false);
-                      setUploadRetryRequired(false);
-                    }}
-                    type="file"
-                  />
-                </label>
-                {file?.type === "application/pdf" ? (
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-medium">{copy.coverLetterPreview}</h4>
-                    <iframe className="h-[32rem] w-full rounded-md border bg-muted" ref={previewFrame} title={`${copy.coverLetterPreview}: ${file.name}`} />
-                  </div>
-                ) : null}
-                {draft.coverLetterFileVersionId ? (
-                  <div className="text-sm" role="status">
-                    <p>{copy.coverLetterAttached}</p>
-                    <details className="text-muted-foreground text-xs">
-                      <summary className="cursor-pointer">{copy.fileReference}</summary>
-                      <code className="mt-1 block break-all" dir="ltr">{draft.coverLetterFileVersionId}</code>
-                    </details>
-                  </div>
-                ) : null}
-                {uploadPending ? <p className="text-sm" role="status">{copy.coverLetterPending}</p> : null}
-                <Button
-                  disabled={busy !== null || !file || draft.coverLetterFileVersionId !== null}
-                  onClick={() => void uploadCoverLetter()}
-                  type="button"
-                  variant="outline"
-                >
-                  {busy === "upload" ? copy.uploading : uploadRetryRequired ? copy.retryUpload : copy.uploadCoverLetter}
-                </Button>
-              </section>
-            ) : (
-              <section aria-labelledby="transmittal-issued-title" className="space-y-2 border-t pt-4" role="status">
-                <h3 className="font-semibold" id="transmittal-issued-title">{copy.sentStatus}</h3>
-                <p>{issued.issueNumber}</p>
-                <p className="text-muted-foreground text-sm">{interpolate(copy.businessVersionResult, { version: issued.businessVersion })}</p>
-                {draft.coverLetterFileVersionId ? (
-                  <details className="text-muted-foreground text-xs">
-                    <summary className="cursor-pointer">{copy.fileReference}</summary>
-                    <code className="mt-1 block break-all" dir="ltr">{copy.fileVersion}: {draft.coverLetterFileVersionId}</code>
-                  </details>
-                ) : null}
-              </section>
-            )}
+        {draft ? (
+          <ol className="space-y-4">
+            <ComposeStep number={1} title={steps.stepDrawings} done>
+              <ul className="divide-y rounded-lg border">
+                {selectedRevisions.map((revision) => (
+                  <li
+                    className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm"
+                    key={revision.revisionId}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="font-medium" dir="auto">
+                        {revision.drawingNumber}
+                      </span>
+                      <span className="truncate text-muted-foreground" dir="auto">
+                        {revision.drawingTitle}
+                      </span>
+                      <Badge variant="secondary">
+                        <bdi dir="ltr">{revision.revisionCode}</bdi>
+                      </Badge>
+                    </span>
+                    <DesignRevisionEvidencePreview
+                      projectId={projectId}
+                      drawingId={revision.drawingId}
+                      revisionId={revision.revisionId}
+                      revisionCode={revision.revisionCode}
+                      revisionStatusLabel={
+                        copy.revisionStatuses[revision.status as keyof typeof copy.revisionStatuses] ?? revision.status
+                      }
+                      locale={locale}
+                      copy={previewCopy}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </ComposeStep>
 
-            {!issued ? (
-              <section aria-labelledby="transmittal-issue-title" className="space-y-3 border-t pt-4">
-                <h3 className="font-medium" id="transmittal-issue-title">{copy.issueTitle}</h3>
-                <p className="text-muted-foreground text-sm">{copy.issueDescription}</p>
-                {draft.coverLetterFileVersionId ? (
-                  <details className="text-muted-foreground text-xs">
-                    <summary className="cursor-pointer">{copy.fileReference}</summary>
-                    <code className="mt-1 block break-all" dir="ltr">{copy.fileVersion}: {draft.coverLetterFileVersionId}</code>
-                  </details>
-                ) : null}
-                <Button
-                  disabled={busy !== null || issueBlocked || !draft.coverLetterFileVersionId || selectedRevisions.length !== draft.revisionIds.length}
-                  onClick={() => void issueTransmittal()}
-                  type="button"
+            <ComposeStep number={2} title={steps.stepCoverLetter} done={draft.coverLetterFileVersionId !== null}>
+              {draft.coverLetterFileVersionId ? (
+                <p
+                  className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                  role="status"
                 >
-                  {busy === "issue" ? copy.issuing : copy.issuePackage}
-                </Button>
-              </section>
-            ) : null}
-          </div>
+                  <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+                  <span className="font-medium">{steps.coverLetterDone}</span>
+                  {file ? (
+                    <span className="truncate opacity-80" dir="auto">
+                      · {file.name}
+                    </span>
+                  ) : null}
+                </p>
+              ) : issued ? null : (
+                <div className="space-y-3">
+                  <p className="text-muted-foreground text-sm">{steps.coverLetterHint}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      aria-label={copy.chooseFile}
+                      className="block min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm file:me-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      disabled={busy !== null || uploadRetryRequired}
+                      onChange={(event) => {
+                        const selected = event.currentTarget.files?.[0] ?? null;
+                        setFile(selected);
+                        if (selected) markDirty(guardKey);
+                        else clearDirty(guardKey);
+                        setUploadCommandId(null);
+                        setUploadPending(false);
+                        setUploadRetryRequired(false);
+                      }}
+                      type="file"
+                    />
+                    <Button disabled={busy !== null || !file} onClick={() => void uploadCoverLetter()} type="button">
+                      {busy === "upload"
+                        ? copy.uploading
+                        : uploadRetryRequired
+                          ? copy.retryUpload
+                          : copy.uploadCoverLetter}
+                    </Button>
+                  </div>
+                  {file?.type === "application/pdf" ? (
+                    <iframe
+                      className="h-72 w-full rounded-md border bg-muted"
+                      ref={previewFrame}
+                      title={`${copy.coverLetterPreview}: ${file.name}`}
+                    />
+                  ) : null}
+                  {uploadPending ? (
+                    <p className="text-sm" role="status">
+                      {copy.coverLetterPending}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+            </ComposeStep>
+
+            <ComposeStep number={3} title={steps.stepIssue} done={issued !== null}>
+              {issued ? (
+                <div className="space-y-1" role="status">
+                  <p className="font-semibold">
+                    {copy.sentStatus} · <bdi dir="ltr">{issued.issueNumber}</bdi>
+                  </p>
+                  <p className="text-muted-foreground text-sm">
+                    {interpolate(copy.businessVersionResult, { version: issued.businessVersion })}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-muted-foreground text-sm">
+                    {draft.coverLetterFileVersionId ? steps.issueReady : steps.issueWaiting}
+                  </p>
+                  <Button
+                    disabled={
+                      busy !== null ||
+                      issueBlocked ||
+                      !draft.coverLetterFileVersionId ||
+                      selectedRevisions.length !== draft.revisionIds.length
+                    }
+                    onClick={() => void issueTransmittal()}
+                    type="button"
+                  >
+                    {busy === "issue" ? copy.issuing : copy.issuePackage}
+                  </Button>
+                </div>
+              )}
+            </ComposeStep>
+          </ol>
         ) : null}
 
         {message ? (
-          <p aria-live="polite" className={message.error ? "text-destructive text-sm" : "text-sm"} role={message.error ? "alert" : "status"}>
+          <p
+            aria-live="polite"
+            className={
+              message.error
+                ? "rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm"
+                : "text-sm"
+            }
+            role={message.error ? "alert" : "status"}
+          >
             {message.text}
           </p>
         ) : null}
@@ -590,7 +682,12 @@ export function TransmittalComposer({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setConfirmationAction(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => setConfirmationAction(null)}
+            >
               {copy.cancel}
             </Button>
             <Button
@@ -609,5 +706,33 @@ export function TransmittalComposer({
         </DialogContent>
       </Dialog>
     </Card>
+  );
+}
+
+/** One numbered step of the compose card (owner request 16 Dec 2026: a plainer three-step layout). */
+function ComposeStep({
+  number,
+  title,
+  done,
+  children,
+}: {
+  number: number;
+  title: string;
+  done: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex gap-3">
+      <span
+        aria-hidden
+        className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${done ? "bg-emerald-600 text-white" : "bg-muted text-foreground"}`}
+      >
+        {done ? <CheckCircle2 className="size-4" /> : number}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <h3 className="font-medium">{title}</h3>
+        {children}
+      </div>
+    </li>
   );
 }
