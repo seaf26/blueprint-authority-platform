@@ -5885,6 +5885,7 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       submissionId: item.submission_id,
       submittedAt: item.submitted_at,
       canRaiseComment: item.can_raise_comment,
+      canSignoff: item.can_signoff === true,
       canApproveCeo: item.can_approve_ceo === true,
       canRejectCeo: item.can_reject_ceo === true,
       recordVersion: item.record_version,

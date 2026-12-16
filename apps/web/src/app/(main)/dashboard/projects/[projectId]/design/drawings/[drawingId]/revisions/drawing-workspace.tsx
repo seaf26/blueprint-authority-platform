@@ -264,6 +264,7 @@ export function DrawingWorkspace({
                     canRejectCeo={revision.canRejectCeo}
                     locale={locale}
                     copy={copy.decisionControls}
+                    waitingForSignoff={text.waitingForSignoff}
                   />
                 )}
               </CardContent>

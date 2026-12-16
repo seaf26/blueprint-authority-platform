@@ -22,6 +22,7 @@ type Revision = {
   fileVersionId: string | null;
   recordVersion: number;
   businessVersion: number;
+  canSignoff?: boolean;
   canApproveCeo: boolean;
   canRejectCeo: boolean;
 };
@@ -80,6 +81,7 @@ export function DecisionControls({
   canRejectCeo,
   copy,
   locale,
+  waitingForSignoff,
 }: {
   projectId: string;
   drawingId: string;
@@ -88,6 +90,8 @@ export function DecisionControls({
   canRejectCeo: boolean;
   copy: DecisionCopy;
   locale: DashboardLocale;
+  /** Shown instead of the sign-off button to everyone who is not the assigned reviewer. */
+  waitingForSignoff: string;
 }) {
   const router = useRouter();
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
@@ -212,6 +216,9 @@ export function DecisionControls({
     </Dialog>
   );
 
+  if (revision.status === "submitted" && revision.fileVersionId && revision.canSignoff !== true) {
+    return <p className="text-muted-foreground text-sm">{waitingForSignoff}</p>;
+  }
   if (revision.status === "submitted" && revision.fileVersionId) {
     return (
       <div className="flex flex-col items-start gap-2">

@@ -2291,6 +2291,8 @@ export type ProjectDesignDrawingRevision = {
   submissionId: string | null;
   submittedAt: string | null;
   canRaiseComment: boolean;
+  /** Only the assigned owner technical reviewer may record the technical sign-off. */
+  canSignoff?: boolean;
   canApproveCeo: boolean;
   canRejectCeo: boolean;
   recordVersion: number;
