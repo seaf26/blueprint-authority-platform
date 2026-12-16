@@ -35,7 +35,10 @@ ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
     NEXT_OUTPUT_STANDALONE=1 \
     NODE_ENV=production
 
-RUN set -eux; \
+# Owner request 16 Dec 2026 (faster deploys): keep Next.js's build cache between
+# releases, so a small change does not recompile every page from scratch.
+RUN --mount=type=cache,id=blueprint-next-cache,target=/app/.next/cache \
+    set -eux; \
     test -n "${NEXT_PUBLIC_SITE_URL}" || { echo "Set --build-arg NEXT_PUBLIC_SITE_URL" >&2; exit 1; }; \
     npm run build; \
     test -f .next/standalone/server.js; \
