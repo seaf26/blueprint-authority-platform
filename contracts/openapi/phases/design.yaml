@@ -3009,6 +3009,11 @@ components:
                     anyOf:
                     - *id001
                     - type: 'null'
+                  lead_label:
+                    description: The lead's display name, shown to everyone who can read the register.
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   state:
                     anyOf:
                     - enum: [draft, frozen]

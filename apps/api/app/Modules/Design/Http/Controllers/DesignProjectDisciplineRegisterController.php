@@ -9,6 +9,7 @@ use App\Modules\Design\Services\DesignDisciplineCatalog;
 use App\Modules\Design\Services\DesignWorkspaceAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class DesignProjectDisciplineRegisterController extends Controller
@@ -30,13 +31,17 @@ final class DesignProjectDisciplineRegisterController extends Controller
         }
 
         $configured = $disciplines->listForProject($projectId)->keyBy('discipline');
-        $items = array_map(function (array $item) use ($configured): array {
+        // The lead's display name, so everyone who sees the register sees who leads, not only the director.
+        $leadIds = $configured->pluck('lead_customer_account_id')->filter()->unique()->values()->all();
+        $leadLabels = $leadIds === [] ? [] : DB::table('customer_accounts')->whereIn('id', $leadIds)->pluck('label', 'id')->all();
+        $items = array_map(function (array $item) use ($configured, $leadLabels): array {
             $row = $configured->get($item['code']);
 
             return [
                 'discipline' => $item['code'],
                 'configuration_state' => $row === null || $row->lead_customer_account_id === null ? 'not_configured' : 'configured',
                 'lead_customer_account_id' => $row?->lead_customer_account_id,
+                'lead_label' => $row?->lead_customer_account_id === null ? null : ($leadLabels[$row->lead_customer_account_id] ?? null),
                 'state' => $row?->state,
                 'record_version' => $row === null ? null : (int) $row->record_version,
                 'mep_children' => $item['children'] ?? [],

@@ -45,7 +45,7 @@ import { ConceptGateSettings } from "./concept-gate-settings";
 import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
 import { DisciplineReadiness } from "./discipline-readiness";
-import { DesignTeamPanel, type LeadCandidates, type RegisterRow } from "./design-team-panel";
+import { DesignTeamPanel, LeadName, type LeadCandidates, type RegisterRow } from "./design-team-panel";
 import { TransmittalComposer } from "./transmittal-composer";
 import { DesignDependencyCloseForm } from "./dependency-close-form";
 import { DesignDependencyRecordForm } from "./dependency-record-form";
@@ -146,6 +146,8 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <TenderGateBanner locale={locale} readiness={readinessRecord} />
       <DisciplineStrip locale={locale} readiness={readinessRecord} drawings={drawings} leads={teamRows} />
+      {/* Owner request 16 Dec 2026: who leads each discipline shows near the top, with names. */}
+      {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
 
       <Card id="register" className="scroll-mt-16">
         <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -227,8 +229,6 @@ export default async function Page({ params, searchParams }: PageProps) {
         <ConceptGateSettings projectId={projectId} locale={locale} result={conceptGate} copy={copy.conceptGate} />
         <DrawingPrefixSettings projectId={projectId} locale={locale} result={drawingPrefix} copy={copy.drawingPrefixSettings} />
       </Fold>
-
-      {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
     </PageFrame>
   );
 }
@@ -645,8 +645,13 @@ function DisciplineStrip({
                     {blockerCount > 0 ? interpolate(copy.openBlockers, { count: format.format(blockerCount) }) : copy.noBlockers}
                   </li>
                 ) : null}
-                {lead ? <li>{lead.lead_customer_account_id ? copy.leadNamed : copy.leadNone}</li> : null}
+                {lead && !lead.lead_label ? <li>{lead.lead_customer_account_id ? copy.leadNamed : copy.leadNone}</li> : null}
               </ul>
+              {lead?.lead_label ? (
+                <div className="border-t pt-3">
+                  <LeadName label={lead.lead_label} size="sm" />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         );
