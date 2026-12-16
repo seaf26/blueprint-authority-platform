@@ -189,7 +189,7 @@ test("the API keeps chat readable only to people who can open the contract and o
   const chatRoutes = routes
     .split(/(?=Route::(?:get|post|put|patch|delete)\()/)
     .filter((statement) => statement.startsWith("Route::") && statement.includes("ContractTeamChatController"));
-  assert.equal(chatRoutes.length, 2);
+  assert.equal(chatRoutes.length, 4, "read, post, and the typing indicator (read and set; 16 Dec 2026)");
   // Owner decision 2026-12-06: chat stays open when a subscription lapses, and the Subscription page says so.
   for (const statement of chatRoutes) assert.doesNotMatch(statement, /RequireCompanyMutationEntitlement/);
   const copy = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
@@ -354,4 +354,37 @@ test("a new chat message from someone else chimes once; page load, own messages 
   assert.match(toggle, /ar: \{/, "the switch speaks Arabic too");
   const chime = await readFile(new URL("../src/lib/notifications/chat-chime.ts", import.meta.url), "utf8");
   assert.doesNotMatch(chime, /\bbody\b|new Audio\(["'`]/, "no message text and no sound file");
+});
+
+test("the chat shows who is typing by name, and only typing true or false ever leaves the page", async () => {
+  // Owner request 16 Dec 2026: a typing indicator in the team chat.
+  const { parseTeamChatTyping, teamChatTypingLine } = await import(
+    "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/chat/team-chat-records.mjs"
+  );
+  const person = (n, label) => ({
+    account_id: `3${n}000000-0000-4000-8000-000000000000`,
+    label,
+    company_label: "Sanabel",
+    side: "owner",
+  });
+  const people = parseTeamChatTyping({
+    typing: [person(1, "Nour Hegazy"), person(2, "Ahmed Lotfy"), { account_id: "x", label: 3 }],
+  });
+  assert.equal(people.length, 2, "a malformed person is dropped");
+  assert.equal(parseTeamChatTyping({}), null);
+  assert.equal(teamChatTypingLine([], "en"), "");
+  assert.equal(teamChatTypingLine(people.slice(0, 1), "en"), "Nour Hegazy is typing…");
+  assert.equal(teamChatTypingLine(people, "en"), "Nour Hegazy and Ahmed Lotfy are typing…");
+  assert.equal(teamChatTypingLine(people, "ar"), "Nour Hegazy وAhmed Lotfy يكتبان الآن…");
+  assert.equal(teamChatTypingLine([...people, people[0]], "en"), "3 people are typing…");
+
+  const workspace = await read("team-chat-workspace.tsx");
+  assert.match(workspace, /body: JSON\.stringify\(\{ typing \}\)/, "only true or false is sent, never the draft");
+  assert.match(workspace, /onBlur=\{stopTyping\}/);
+  assert.match(workspace, /aria-live="polite"[\s\S]{0,200}data-testid="team-chat-typing"/);
+  const route = await readFile(
+    new URL("../src/app/api/contracts/[contractId]/team-chat/typing/route.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(route, /typing: \{ check: \(value\) => typeof value === "boolean" \}/);
 });

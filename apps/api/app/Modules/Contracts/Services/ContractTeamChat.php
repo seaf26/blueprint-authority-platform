@@ -40,6 +40,7 @@ final readonly class ContractTeamChat
         private ScopedAccessPolicy $access,
         private CustomerAccountRepository $accounts,
         private ContractTeamChatReadMarks $readMarks,
+        private ContractTeamChatTyping $typingMarks,
     ) {}
 
     /**
@@ -115,6 +116,38 @@ final readonly class ContractTeamChat
     }
 
     /**
+     * Who else is typing in this chat right now (owner request 16 Dec 2026). Names only; marks last a few seconds.
+     *
+     * @return array{status:'ready',data:array{typing:list<array<string,string>>}}|array{status:'inaccessible'}
+     */
+    public function typing(User $user, string $contractId): array
+    {
+        $context = $this->context($user, $contractId);
+        if ($context === null) {
+            return ['status' => 'inaccessible'];
+        }
+
+        return ['status' => 'ready', 'data' => ['typing' => $this->typingMarks->others($contractId, (string) $context['actor']->id)]];
+    }
+
+    /** @return array{status:'ready'|'inaccessible'} */
+    public function setTyping(User $user, string $contractId, bool $typing): array
+    {
+        $context = $this->context($user, $contractId);
+        if ($context === null) {
+            return ['status' => 'inaccessible'];
+        }
+        ['actor' => $actor, 'contract' => $contract] = $context;
+        if ($typing) {
+            $this->typingMarks->mark($contractId, $this->person($actor, $contract));
+        } else {
+            $this->typingMarks->clear($contractId, (string) $actor->id);
+        }
+
+        return ['status' => 'ready'];
+    }
+
+    /**
      * @param  array{body:string,linked_record?:array{kind:string,id:string}|null}  $input
      * @return array{status:string,data?:array<string,mixed>}
      */
@@ -179,6 +212,10 @@ final readonly class ContractTeamChat
 
             // A concurrent request with the same Idempotency-Key won the insert; answer as a replay of it.
             return $this->post($user, $contractId, $commandId, $input, false);
+        }
+        if ($result['status'] === 'accepted') {
+            // The message is out, so the person is no longer typing it.
+            $this->typingMarks->clear($contractId, (string) ($result['data']['author']['account_id'] ?? ''));
         }
 
         return $result;

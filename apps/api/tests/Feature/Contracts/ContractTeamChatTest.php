@@ -287,6 +287,44 @@ final class ContractTeamChatTest extends TestCase
         self::assertSame(4, $chatItem()['unreadMessages'], 'another person keeps their own count');
     }
 
+    public function test_others_see_who_is_typing_for_a_few_seconds_and_never_what(): void
+    {
+        // Owner request 16 Dec 2026: a typing indicator in the team chat.
+        $typing = fn (): array => array_column($this->getJson($this->url('/typing'))->assertOk()->json('data.typing'), 'account_id');
+        $sm = $this->accountId('sm');
+
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertOk();
+        self::assertSame([], $typing(), 'you never see yourself typing');
+        $this->postJson($this->url('/typing'), ['typing' => true, 'body' => 'draft'])->assertStatus(422);
+        $this->postJson($this->url('/typing'), ['typing' => 'yes'])->assertStatus(422);
+
+        Passport::actingAs($this->users['pm']);
+        self::assertSame([$sm], $typing());
+        $person = $this->getJson($this->url('/typing'))->json('data.typing.0');
+        self::assertSame(['account_id', 'label', 'company_label', 'side'], array_keys($person), 'a name and company only');
+
+        $this->travel(7)->seconds();
+        self::assertSame([], $typing(), 'a mark ends by itself after a few seconds');
+
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertOk();
+        $this->postJson($this->url('/typing'), ['typing' => false])->assertOk();
+        Passport::actingAs($this->users['pm']);
+        self::assertSame([], $typing(), 'stopping clears it at once');
+
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertOk();
+        $this->postJson($this->url('/messages'), ['body' => 'Sent.'], ['Idempotency-Key' => 'typing-sent'])->assertCreated();
+        Passport::actingAs($this->users['pm']);
+        self::assertSame([], $typing(), 'sending the message clears it');
+
+        Passport::actingAs($this->users['rival']);
+        $this->getJson($this->url('/typing'))->assertNotFound();
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertNotFound();
+        self::assertSame(0, DB::table('contract_team_chat_messages')->where('body', 'like', '%draft%')->count());
+    }
+
     public function test_the_bell_reports_access_that_ended_to_the_person_their_company_and_the_owner_only(): void
     {
         $grant = DB::table('scoped_access_grants')

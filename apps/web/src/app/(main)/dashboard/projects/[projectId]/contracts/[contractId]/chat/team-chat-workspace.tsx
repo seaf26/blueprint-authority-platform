@@ -24,16 +24,23 @@ import {
   parseRecordReference,
   parseTeamChat,
   parseTeamChatMessage,
+  parseTeamChatTyping,
   TEAM_CHAT_LINK_KINDS,
   type TeamChat,
   type TeamChatLinkKind,
   type TeamChatMessage,
+  type TeamChatPerson,
   teamChatDayKey,
   teamChatRecordHref,
+  teamChatTypingLine,
 } from "./team-chat-records.mjs";
 
 const BODY_MAX = 4000;
 const POLL_MS = 30_000;
+/** Typing indicator (owner request 16 Dec 2026): who is typing is checked this often while the page shows... */
+const TYPING_POLL_MS = 3_000;
+/** ...and a typing mark is renewed at most this often while the person keeps typing (a mark lasts 6 s). */
+const TYPING_RENEW_MS = 3_000;
 
 type Props = {
   readonly locale: DashboardLocale;
@@ -88,6 +95,10 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
   const logRef = useRef<HTMLOListElement>(null);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+  const [typingPeople, setTypingPeople] = useState<TeamChatPerson[]>([]);
+  const typingCount = useRef(0);
+  /** When this person last said they are typing; 0 when they are not. */
+  const saidTyping = useRef<number>(0);
 
   const number = useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
   const timeFormat = useMemo(
@@ -158,6 +169,75 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
     return () => window.clearInterval(timer);
   }, [refresh]);
 
+  // Only "typing" or "stopped" is sent, never what is being written.
+  const sendTyping = useCallback(
+    (typing: boolean) => {
+      const token = csrfToken();
+      if (!token) return;
+      void fetch(`/api/contracts/${encodeURIComponent(contractId)}/team-chat/typing`, {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+        body: JSON.stringify({ typing }),
+      }).catch(() => undefined);
+    },
+    [contractId],
+  );
+
+  const noteTyping = useCallback(
+    (text: string) => {
+      const now = Date.now();
+      if (text.trim() === "") {
+        if (saidTyping.current !== 0) {
+          saidTyping.current = 0;
+          sendTyping(false);
+        }
+      } else if (now - saidTyping.current > TYPING_RENEW_MS) {
+        saidTyping.current = now;
+        sendTyping(true);
+      }
+    },
+    [sendTyping],
+  );
+
+  const stopTyping = useCallback(() => {
+    if (saidTyping.current === 0) return;
+    saidTyping.current = 0;
+    sendTyping(false);
+  }, [sendTyping]);
+
+  useEffect(() => stopTyping, [stopTyping]);
+
+  useEffect(() => {
+    let stopped = false;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/team-chat/typing`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!response.ok || stopped) return;
+        const result = (await response.json().catch(() => null)) as { data?: unknown } | null;
+        const people = parseTeamChatTyping(result?.data);
+        if (!people || stopped) return;
+        // Someone stopped typing, most likely because they sent it: show their message now, not in 30 seconds.
+        if (people.length < typingCount.current) void refresh();
+        typingCount.current = people.length;
+        setTypingPeople(people);
+      } catch {
+        // The next check shows the true state.
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), TYPING_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [contractId, refresh]);
+
   async function loadOlder() {
     const oldest = messages[0];
     if (!oldest) return;
@@ -207,6 +287,7 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
       const message = response.ok ? parseTeamChatMessage(result.data) : null;
       if (message) {
         setMessages((current) => mergeTeamChatMessages(current, [message]));
+        saidTyping.current = 0; // Sending clears the typing mark on the server.
         setBody("");
         setLinkText("");
         setLinkKind("");
@@ -313,6 +394,27 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
           })}
         </ol>
 
+        <p
+          aria-live="polite"
+          className="text-muted-foreground flex min-h-6 items-center gap-2 px-4 text-xs"
+          data-testid="team-chat-typing"
+        >
+          {typingPeople.length > 0 ? (
+            <>
+              <span aria-hidden className="flex items-center gap-0.5">
+                {[0, 150, 300].map((delay) => (
+                  <span
+                    className="bg-muted-foreground size-1 rounded-full motion-safe:animate-bounce"
+                    key={delay}
+                    style={{ animationDelay: `${delay}ms` }}
+                  />
+                ))}
+              </span>
+              <span dir="auto">{teamChatTypingLine(typingPeople, locale)}</span>
+            </>
+          ) : null}
+        </p>
+
         {chat.viewer.canPost ? (
           <form onSubmit={(event) => void send(event)} className="space-y-3 border-t px-4 py-4" noValidate>
             <div className="space-y-1.5">
@@ -320,7 +422,11 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
               <Textarea
                 id="team-chat-body"
                 value={body}
-                onChange={(event) => setBody(event.target.value)}
+                onChange={(event) => {
+                  setBody(event.target.value);
+                  noteTyping(event.target.value);
+                }}
+                onBlur={stopTyping}
                 placeholder={copy.composerPlaceholder}
                 rows={3}
                 dir="auto"

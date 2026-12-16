@@ -396,6 +396,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('contracts.team-chat.read');
         Route::post('contracts/{contractId}/team-chat/messages', [ContractTeamChatController::class, 'post'])
             ->whereUuid('contractId')->name('contracts.team-chat.messages.post');
+        Route::get('contracts/{contractId}/team-chat/typing', [ContractTeamChatController::class, 'typing'])
+            ->whereUuid('contractId')->middleware('throttle:120,1')->name('contracts.team-chat.typing.read');
+        Route::post('contracts/{contractId}/team-chat/typing', [ContractTeamChatController::class, 'setTyping'])
+            ->whereUuid('contractId')->middleware('throttle:60,1')->name('contracts.team-chat.typing.set');
         Route::get('contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview', ReadIpcMoneyPreviewController::class)
             ->whereUuid('contractId')->whereUuid('claimId')->name('payments.ipc-money-preview');
         Route::get('consultant-companies', ConsultantCompaniesController::class)->name('identity-access.consultant-companies.index');

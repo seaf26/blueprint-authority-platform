@@ -63,6 +63,70 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/team-chat/typing:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: readContractTeamChatTyping
+      summary: Who else is typing in the contract's team chat right now.
+      description: >-
+        Owner request 2026-12-16. Names only, never text. A mark lasts 6 seconds unless renewed, and is cleared when the
+        person stops or sends. Kept in the cache only, never stored. The caller never sees themselves. Same access as
+        reading the chat.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The people typing, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [typing]
+                    properties:
+                      typing: { type: array, items: { $ref: '#/components/schemas/Person' } }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: setContractTeamChatTyping
+      summary: Say the caller started or stopped typing.
+      description: Sends no text. The page renews it every few seconds while the person keeps typing.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [typing]
+              properties:
+                typing: { type: boolean }
+      responses:
+        '200':
+          description: Noted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [typing]
+                    properties:
+                      typing: { type: boolean }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:

@@ -165,3 +165,23 @@ export function teamChatDayKey(postedAt, timeZone) {
     new Date(postedAt),
   );
 }
+
+/** Who else is typing, from /team-chat/typing; anything malformed is dropped (owner request 16 Dec 2026). */
+export function parseTeamChatTyping(value) {
+  if (!value || typeof value !== "object" || !Array.isArray(value.typing)) return null;
+  return value.typing.slice(0, 50).map(person).filter(Boolean);
+}
+
+const TYPING_COPY = {
+  en: { one: "{a} is typing…", two: "{a} and {b} are typing…", many: "{count} people are typing…" },
+  ar: { one: "{a} يكتب الآن…", two: "{a} و{b} يكتبان الآن…", many: "{count} أشخاص يكتبون الآن…" },
+};
+
+/** The line under the messages: one or two names, or how many people. Empty when nobody is typing. */
+export function teamChatTypingLine(people, locale) {
+  const copy = TYPING_COPY[locale === "ar" ? "ar" : "en"];
+  if (people.length === 0) return "";
+  if (people.length === 1) return copy.one.replace("{a}", people[0].label);
+  if (people.length === 2) return copy.two.replace("{a}", people[0].label).replace("{b}", people[1].label);
+  return copy.many.replace("{count}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(people.length));
+}

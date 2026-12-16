@@ -34,3 +34,5 @@ export function parseTeamChatMessage(value: unknown): TeamChatMessage | null;
 export function parseTeamChat(value: unknown): TeamChat | null;
 export function mergeTeamChatMessages(current: TeamChatMessage[], incoming: TeamChatMessage[]): TeamChatMessage[];
 export function teamChatDayKey(postedAt: string, timeZone: string): string;
+export function parseTeamChatTyping(value: unknown): TeamChatPerson[] | null;
+export function teamChatTypingLine(people: TeamChatPerson[], locale: "en" | "ar"): string;

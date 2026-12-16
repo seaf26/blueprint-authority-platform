@@ -78,6 +78,41 @@ final class ContractTeamChatController extends Controller
         };
     }
 
+    /** Who else is typing in this chat right now (owner request 16 Dec 2026). */
+    public function typing(Request $request, string $contractId, ContractTeamChat $chat): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 'Authentication is required.', 401);
+        }
+        if ($request->query() !== []) {
+            return $this->error('INVALID_REQUEST', 'No query is accepted.', 422);
+        }
+        $result = $chat->typing($user, $contractId);
+
+        return $result['status'] === 'ready'
+            ? response()->json(['data' => $result['data'], 'meta' => $this->meta()])
+            : $this->error('CONTRACT_NOT_FOUND', 'Contract not found.', 404);
+    }
+
+    /** Says the caller started or stopped typing; nothing of what they type is sent. */
+    public function setTyping(Request $request, string $contractId, ContractTeamChat $chat): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 'Authentication is required.', 401);
+        }
+        $payload = $request->json()->all();
+        if (array_keys($payload) !== ['typing'] || ! is_bool($payload['typing'])) {
+            return $this->error('INVALID_REQUEST', 'Send only typing: true or false.', 422);
+        }
+        $result = $chat->setTyping($user, $contractId, $payload['typing']);
+
+        return $result['status'] === 'ready'
+            ? response()->json(['data' => ['typing' => $payload['typing']], 'meta' => $this->meta()])
+            : $this->error('CONTRACT_NOT_FOUND', 'Contract not found.', 404);
+    }
+
     /** @return array{correlation_id:string,data_as_of:string} */
     private function meta(): array
     {
