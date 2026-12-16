@@ -22,6 +22,7 @@ import {
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { ReceiptForm } from "./receipt-form";
+import { ReceiptSuccessBanner } from "./receipt-success-banner";
 import { ProjectNotificationsPanel } from "../../project-notifications-panel";
 import { TransmittalFilePreview } from "./transmittal-file-preview";
 
@@ -80,6 +81,8 @@ export default async function Page({ params }: PageProps) {
       {!showInbox && !showQueue ? (
         <p className="text-muted-foreground rounded-md border border-dashed px-4 py-6 text-sm" role="status">{copy.nothingForRole}</p>
       ) : null}
+
+      {showInbox ? <ReceiptSuccessBanner projectId={projectId} locale={locale} /> : null}
 
       {showInbox ? (
       <Card>

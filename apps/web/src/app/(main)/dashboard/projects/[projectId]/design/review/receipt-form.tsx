@@ -12,6 +12,7 @@ import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashb
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DesignReceiptInboxItem, EligibleDesignReviewersResult } from "@/server/auth/dashboard-data.mjs";
 
+import { RECEIPT_DONE_EVENT, type ReceiptDone, receiptDoneKey } from "./receipt-success-banner";
 import { TransmittalFilePreview } from "./transmittal-file-preview";
 
 type Props = {
@@ -99,6 +100,20 @@ export function ReceiptForm({ projectId, inboxItems, reviewers, locale, timeZone
         commandIds.current[item.transmittalId] = "";
         clearDirty(`design-transmittal-receipt:${item.transmittalId}`);
         setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: copy.receiptRecorded }));
+        // The package leaves this list on refresh; leave a note for the green banner at the top of the page.
+        const done: ReceiptDone = {
+          issueNumber: item.issueNumber,
+          reviewers: reviewers.status === "ready"
+            ? reviewers.reviewers
+                .filter((reviewer) => reviewersForReceipt.includes(reviewer.customerAccountId))
+                .map((reviewer) => reviewer.label.replace(/\s*\(.*\)\s*$/, ""))
+            : [],
+          at: Date.now(),
+        };
+        try {
+          sessionStorage.setItem(receiptDoneKey(projectId), JSON.stringify(done));
+        } catch {}
+        window.dispatchEvent(new Event(RECEIPT_DONE_EVENT));
         router.refresh();
       } else {
         const message = result?.status === "conflict"
