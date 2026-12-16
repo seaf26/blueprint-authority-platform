@@ -600,8 +600,8 @@ async function ProjectOverviewContent({
             <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
               {copy.showSettings}
             </summary>
-            <div className="grid gap-4 pt-4 sm:grid-cols-2">
-              <div className="space-y-1">
+            <div className="grid items-start gap-x-8 gap-y-6 pt-4 sm:grid-cols-2">
+              <div className="space-y-2">
                 <p className="text-muted-foreground text-xs">{copy.presentationLanguage}</p>
                 <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>
                 {result.project.settings.canManage ? <ProjectLocaleControl
@@ -640,11 +640,11 @@ async function ProjectOverviewContent({
                   </p>
                 </div>
               </>}
-              <div className="space-y-1">
+              <div className="space-y-1 border-t pt-4">
                 <p className="text-muted-foreground text-xs">{copy.settingsVersion}</p>
                 <Badge variant="secondary">v{result.project.settings.settingsVersion}</Badge>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1 border-t pt-4">
                 <p className="text-muted-foreground text-xs">{copy.projectId}</p>
                 <p className="text-sm">
                   <ShortRef id={result.project.id} /> · {copy.recordVersion}{" "}

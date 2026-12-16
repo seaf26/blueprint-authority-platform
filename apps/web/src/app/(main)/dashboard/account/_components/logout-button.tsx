@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { clearKeptAskChats } from "@/lib/ai/ask-history";
 import { clearAllDrafts } from "@/lib/form-drafts/form-drafts.client";
 import { wipeOfflineData } from "@/lib/offline/idb-store.mjs";
@@ -12,6 +13,8 @@ import { wipeOfflineData } from "@/lib/offline/idb-store.mjs";
 type LogoutButtonProps = {
   /** A small button for the top bar of every page; errors show beside it. */
   compact?: boolean;
+  /** A menu row for the bottom of the side menu, under Account settings. */
+  sidebar?: boolean;
   label: string;
   pendingLabel: string;
   errorLabel: string;
@@ -33,6 +36,7 @@ function csrfCookieValue() {
 
 export function LogoutButton({
   compact = false,
+  sidebar = false,
   label,
   pendingLabel,
   errorLabel,
@@ -73,6 +77,24 @@ export function LogoutButton({
       setError(errorLabel);
       setPending(false);
     }
+  }
+
+  if (sidebar) {
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton aria-label={pending ? pendingLabel : label} disabled={pending} onClick={signOut} tooltip={label}>
+            <LogOut aria-hidden="true" />
+            <span>{pending ? pendingLabel : label}</span>
+          </SidebarMenuButton>
+          {error ? (
+            <p className="text-destructive px-2 pt-1 text-xs" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
   }
 
   if (compact) {

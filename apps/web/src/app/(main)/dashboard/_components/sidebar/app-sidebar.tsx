@@ -20,6 +20,7 @@ import type { ProjectReach } from "@/navigation/sidebar/project-reach.mjs";
 import { type NavAccessGrant, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
+import { LogoutButton } from "../../account/_components/logout-button";
 import { useWorkContext } from "../work-context";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
@@ -83,6 +84,14 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={{ ...user, accountSettingsLabel: dashboardMessages[locale].nav.accountSettings }} />
+        {/* Owner request 16 Dec 2026: Sign out sits in the side menu, under Account settings, not in the top bar. */}
+        <LogoutButton
+          sidebar
+          label={dashboardMessages[locale].accountSettings.signOut}
+          pendingLabel={dashboardMessages[locale].accountSettings.signingOut}
+          errorLabel={dashboardMessages[locale].accountSettings.signOutError}
+          missingCsrfLabel={dashboardMessages[locale].accountSettings.signOutMissingCsrf}
+        />
       </SidebarFooter>
     </Sidebar>
   );

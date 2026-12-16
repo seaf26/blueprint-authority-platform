@@ -80,12 +80,12 @@ export function ProjectLocaleControl({
   }
 
   return (
-    <div className="flex flex-col gap-2 sm:max-w-sm">
+    <div className="flex flex-col gap-2">
       <label className="text-sm font-medium" htmlFor="project-ui-locale">{copy.projectLocale}</label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col items-start gap-3">
         <select
           id="project-ui-locale"
-          className="border-input bg-background h-9 min-w-48 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 w-full min-w-0 rounded-md border px-3 text-sm"
           value={value}
           onChange={(event) => updateValue(event.target.value)}
           disabled={saving}

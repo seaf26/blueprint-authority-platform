@@ -122,12 +122,12 @@ export function ProjectRegionalSettingsControl({
   }
 
   return (
-    <div className="flex flex-col gap-3 sm:max-w-sm">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label className="text-sm font-medium" htmlFor="project-country">{copy.country}</label>
         <input
           id="project-country"
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-start text-sm"
           dir="ltr"
           maxLength={2}
           value={countryValue}
@@ -143,7 +143,7 @@ export function ProjectRegionalSettingsControl({
         <label className="text-sm font-medium" htmlFor="project-timezone">{copy.timezone}</label>
         <input
           id="project-timezone"
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-start text-sm"
           dir="ltr"
           value={timezoneValue}
           onChange={(event) => {
@@ -160,7 +160,7 @@ export function ProjectRegionalSettingsControl({
         <label className="text-sm font-medium" htmlFor="project-currency">{copy.currency}</label>
         <input
           id="project-currency"
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-start text-sm"
           dir="ltr"
           maxLength={3}
           value={currencyValue}
