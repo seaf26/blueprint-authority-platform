@@ -197,6 +197,53 @@ final class ContractTeamChatTest extends TestCase
         return '/api/v1/contracts/'.self::CONTRACT.'/team-chat'.$suffix;
     }
 
+    public function test_the_bell_tells_other_members_about_a_new_message_without_its_text(): void
+    {
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/messages'), ['body' => 'Secret concrete price is 9000.'], ['Idempotency-Key' => 'bell-1'])->assertCreated();
+        $messageId = DB::table('contract_team_chat_messages')->value('id');
+
+        $own = $this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items');
+        self::assertSame([], array_values(array_filter($own, fn (array $item): bool => $item['kind'] === 'team-chat-message')), 'the author is not told about their own message');
+
+        Passport::actingAs($this->users['pm']);
+        $response = $this->getJson('/api/v1/me/notifications')->assertOk();
+        $items = array_values(array_filter($response->json('data.items'), fn (array $item): bool => $item['kind'] === 'team-chat-message'));
+        self::assertCount(1, $items);
+        self::assertSame($messageId, $items[0]['id']);
+        self::assertSame('/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/chat', $items[0]['targetPath']);
+        self::assertStringNotContainsString('Secret', $response->getContent());
+        $this->postJson('/api/v1/me/notifications/'.$messageId.'/commands:read', [])->assertOk();
+        $read = collect($this->getJson('/api/v1/me/notifications')->json('data.items'))->firstWhere('kind', 'team-chat-message');
+        self::assertNotNull($read['readAt']);
+
+        Passport::actingAs($this->users['rival']);
+        self::assertSame([], $this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'));
+    }
+
+    public function test_the_bell_reports_access_that_ended_to_the_person_their_company_and_the_owner_only(): void
+    {
+        $grant = DB::table('scoped_access_grants')
+            ->where('customer_account_id', CustomerAccount::query()->where('label', 'Site Manager')->value('id'))->value('id');
+        DB::table('scoped_access_grants')->where('id', $grant)->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+        Passport::actingAs($this->users['sm']);
+        $own = collect($this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'))->firstWhere('kind', 'access-ended');
+        self::assertSame($grant, $own['id']);
+        self::assertSame('Chat project', $own['projectLabel']);
+        self::assertSame('/dashboard/projects', $own['targetPath']);
+
+        Passport::actingAs($this->users['pm']);
+        $left = collect($this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'))->firstWhere('kind', 'team-member-left');
+        self::assertSame('Site Manager', $left['personLabel']);
+        self::assertSame('Contractor Site Manager', $left['roleLabel']);
+
+        Passport::actingAs($this->users['re']);
+        $kinds = array_column($this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'), 'kind');
+        self::assertNotContains('team-member-left', $kinds, 'another company that does not own the project is told nothing');
+        self::assertNotContains('access-ended', $kinds);
+    }
+
     private function account(string $key, string $companyId, string $label, string $role): void
     {
         $user = User::factory()->create();

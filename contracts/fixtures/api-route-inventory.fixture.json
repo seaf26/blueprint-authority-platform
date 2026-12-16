@@ -558,6 +558,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/me/notifications",
+      "name": "me.notifications.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/me/signature",
       "name": "identity-access.me.signature.show"
     },
@@ -1445,6 +1450,16 @@
       "method": "POST",
       "uri": "api/v1/ipc-versions/{ipcVersionId}/commands/owner-approve",
       "name": "payments.ipc.owner-approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/me/notifications/commands:read-all",
+      "name": "me.notifications.read-all"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/me/notifications/{notificationId}/commands:read",
+      "name": "me.notifications.read"
     },
     {
       "method": "POST",

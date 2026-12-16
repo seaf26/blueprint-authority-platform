@@ -41,6 +41,28 @@ final readonly class ContractTeamChat
         private CustomerAccountRepository $accounts,
     ) {}
 
+    /**
+     * The newest message from someone else since a moment, for the navbar bell. Only a person who can open the contract
+     * right now gets an answer; no text is returned.
+     *
+     * @return array{id:string,postedAt:mixed}|null
+     */
+    public function latestFromOthers(User $user, string $contractId, \Carbon\CarbonInterface $since): ?array
+    {
+        $context = $this->context($user, $contractId);
+        if ($context === null) {
+            return null;
+        }
+        $row = DB::table('contract_team_chat_messages')
+            ->where('contract_id', $contractId)
+            ->where('author_customer_account_id', '!=', $context['actor']->id)
+            ->where('posted_at', '>=', $since)
+            ->orderByDesc('posted_at')->orderByDesc('id')
+            ->first(['id', 'posted_at']);
+
+        return $row === null ? null : ['id' => (string) $row->id, 'postedAt' => $row->posted_at];
+    }
+
     /** @return array{status:string,data?:array<string,mixed>} */
     public function read(User $user, string $contractId, ?string $beforeMessageId): array
     {
