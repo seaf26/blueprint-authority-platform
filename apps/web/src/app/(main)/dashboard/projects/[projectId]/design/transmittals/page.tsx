@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
@@ -14,6 +15,7 @@ import {
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
+import { transmittalComposeCopy } from "@/lib/i18n/transmittal-compose-copy";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
@@ -83,10 +85,19 @@ export default async function Page({ params, searchParams }: Props) {
         description={copy.description}
         action={
           <>
+            {/* Owner request 16 Dec 2026: the consultant's document controller starts a package from here. */}
+            {register?.canCompose ? (
+              <Button asChild>
+                <Link href={`${design}#compose-transmittal`}>
+                  <Plus aria-hidden />
+                  {transmittalComposeCopy[locale].newTransmittal}
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link href={design}>{copy.backToDrawings}</Link>
             </Button>
-            <Button asChild>
+            <Button asChild variant={register?.canCompose ? "outline" : "default"}>
               <Link href={`${design}/review`}>{copy.openReview}</Link>
             </Button>
           </>

@@ -26,6 +26,7 @@ final class DesignTransmittalRegisterController extends Controller
         return $this->ok([
             'projectId' => $projectId,
             'viewerSide' => $result['viewerSide'],
+            'canCompose' => $result['canCompose'],
             'items' => $result['items'],
             'truncated' => $result['truncated'],
         ]);

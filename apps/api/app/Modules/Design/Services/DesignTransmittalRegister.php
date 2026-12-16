@@ -35,7 +35,7 @@ final readonly class DesignTransmittalRegister
         private DesignWorkspaceAccess $access,
     ) {}
 
-    /** @return array{status:'available',viewerSide:string,items:list<array<string,mixed>>,truncated:bool}|array{status:'not-found'} */
+    /** @return array{status:'available',viewerSide:string,canCompose:bool,items:list<array<string,mixed>>,truncated:bool}|array{status:'not-found'} */
     public function list(User $user, string $projectId): array
     {
         $viewer = $this->viewer($user, $projectId);
@@ -59,7 +59,41 @@ final readonly class DesignTransmittalRegister
             }
         }
 
-        return ['status' => 'available', 'viewerSide' => $viewer['side'], 'items' => $items, 'truncated' => $truncated];
+        return [
+            'status' => 'available',
+            'viewerSide' => $viewer['side'],
+            'canCompose' => $this->canCompose($user, $projectId, $viewer),
+            'items' => $items,
+            'truncated' => $truncated,
+        ];
+    }
+
+    /**
+     * Owner request 16 Dec 2026: the register offers "New transmittal" only to someone who could issue one, the
+     * consultant's document controller in at least one of the disciplines they can see.
+     *
+     * @param  array{side:string,companyId:string,disciplines:list<string>}  $viewer
+     */
+    private function canCompose(User $user, string $projectId, array $viewer): bool
+    {
+        if ($viewer['side'] !== 'consultant') {
+            return false;
+        }
+        foreach ($viewer['disciplines'] as $discipline) {
+            if ($this->authority->canPerformProjectAction(
+                $user,
+                'design.transmittal.issue',
+                $projectId,
+                AppointmentRequirement::Design,
+                ['consultant-document-controller'],
+                phase: 'Design',
+                designDisciplines: [$discipline],
+            )) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array{status:'available',viewerSide:string,transmittal:array<string,mixed>}|array{status:'not-found'} */

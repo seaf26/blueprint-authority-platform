@@ -184,6 +184,11 @@ export default async function Page({ params, searchParams }: PageProps) {
         </CardContent>
       </Card>
 
+      {/* Owner request 16 Dec 2026: composing a transmittal sits right under the register it draws from. */}
+      <Suspense fallback={<TransmittalComposer projectId={projectId} locale={locale} revisions={[]} loadStatus="loading" copy={copy.transmittalComposer} previewCopy={copy.revisionHistory} />}>
+        <TransmittalRevisionSection handle={handle} locale={locale} projectId={projectId} result={result} />
+      </Suspense>
+
       <div id="readiness" className="scroll-mt-16">
         <DisciplineReadiness projectId={projectId} result={readiness} locale={locale} copy={copy.disciplineReadiness} />
       </div>
@@ -205,10 +210,6 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <Suspense fallback={<DesignDependencyPanel projectId={projectId} locale={locale} timeZone={timeZone} result={null} />}>
         <DesignDependencySection handle={handle} locale={locale} timeZone={timeZone} projectId={projectId} />
-      </Suspense>
-
-      <Suspense fallback={<TransmittalComposer projectId={projectId} locale={locale} revisions={[]} loadStatus="loading" copy={copy.transmittalComposer} previewCopy={copy.revisionHistory} />}>
-        <TransmittalRevisionSection handle={handle} locale={locale} projectId={projectId} result={result} />
       </Suspense>
 
       <div className="flex flex-wrap gap-2">

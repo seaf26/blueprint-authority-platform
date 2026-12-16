@@ -45,7 +45,13 @@ export const TRANSMITTAL_DISCIPLINES: readonly TransmittalDiscipline[];
 export function parseTransmittalSummary(value: unknown): TransmittalSummary | null;
 export function parseTransmittalRegister(
   value: unknown,
-): { projectId: string; viewerSide: TransmittalViewerSide; items: TransmittalSummary[]; truncated: boolean } | null;
+): {
+  projectId: string;
+  viewerSide: TransmittalViewerSide;
+  canCompose: boolean;
+  items: TransmittalSummary[];
+  truncated: boolean;
+} | null;
 export function parseTransmittalRecord(
   value: unknown,
 ): { projectId: string; viewerSide: TransmittalViewerSide; transmittal: TransmittalRecord } | null;

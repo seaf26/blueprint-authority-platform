@@ -59,7 +59,13 @@ export function parseTransmittalRegister(value) {
   if (typeof value.projectId !== "string" || typeof value.truncated !== "boolean") return null;
   const items = value.items.map(parseTransmittalSummary);
   if (items.includes(null)) return null;
-  return { projectId: value.projectId, viewerSide: value.viewerSide, items, truncated: value.truncated };
+  return {
+    projectId: value.projectId,
+    viewerSide: value.viewerSide,
+    canCompose: value.canCompose === true,
+    items,
+    truncated: value.truncated,
+  };
 }
 
 function parseDocument(value) {

@@ -395,7 +395,7 @@ export function TransmittalComposer({
   }
 
   return (
-    <Card>
+    <Card id="compose-transmittal" className="scroll-mt-16">
       <CardHeader>
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>
