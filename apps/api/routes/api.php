@@ -80,6 +80,7 @@ use App\Modules\Design\Http\Controllers\RecordDesignDependencyController;
 use App\Modules\Design\Http\Controllers\RecordDesignExportController;
 use App\Modules\Design\Http\Controllers\RecordDesignTechnicalSignoffController;
 use App\Modules\Design\Http\Controllers\RegisterDesignDrawingController;
+use App\Modules\Design\Http\Controllers\DesignDrawingManagementController;
 use App\Modules\Design\Http\Controllers\UpdateDesignDrawingSheetDetailsController;
 use App\Modules\Design\Http\Controllers\ReserveDesignDrawingRevisionController;
 use App\Modules\Design\Http\Controllers\ResolveDesignCommentController;
@@ -1306,6 +1307,26 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')
             ->whereUuid('drawingId')
             ->name('design.drawings.sheet-details.update');
+        // Owner decision 16 Dec 2026: edit a drawing; delete it with the consultant project director's approval.
+        Route::get('projects/{projectId}/design/drawing-removals', [DesignDrawingManagementController::class, 'pending'])
+            ->whereUuid('projectId')
+            ->name('design.drawings.removals.pending');
+        Route::get('projects/{projectId}/design/drawings/{drawingId}/manage', [DesignDrawingManagementController::class, 'show'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawings.manage.show');
+        Route::put('projects/{projectId}/design/drawings/{drawingId}', [DesignDrawingManagementController::class, 'update'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawings.update');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/commands/request-removal', [DesignDrawingManagementController::class, 'requestRemoval'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawings.removal.request');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/commands/decide-removal', [DesignDrawingManagementController::class, 'decideRemoval'])
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawings.removal.decide');
         Route::get('projects/{projectId}/design/drawings', ListProjectDesignDrawingsController::class)
             ->whereUuid('projectId')
             ->name('design.drawings.index');

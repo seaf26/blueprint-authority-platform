@@ -176,6 +176,7 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
             ->groupBy('comment_id');
         $query = DB::table('design_comments as comments')
             ->join('design_drawings as drawings', 'drawings.id', '=', 'comments.drawing_id')
+            ->whereNull('drawings.removed_at')
             ->leftJoinSub($latestResponses, 'latest_response', 'latest_response.comment_id', '=', 'comments.id')
             ->leftJoin('design_comment_responses as responses', function ($join): void {
                 $join->on('responses.comment_id', '=', 'latest_response.comment_id')

@@ -22,6 +22,8 @@ final class DesignDrawing extends Model
     {
         return [
             'registered_at' => 'immutable_datetime',
+            'removal_requested_at' => 'immutable_datetime',
+            'removed_at' => 'immutable_datetime',
             'record_version' => 'integer',
             'business_revision' => 'integer',
         ];

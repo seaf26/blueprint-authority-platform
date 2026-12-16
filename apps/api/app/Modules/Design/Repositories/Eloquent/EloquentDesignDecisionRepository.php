@@ -13,7 +13,8 @@ final readonly class EloquentDesignDecisionRepository implements DesignDecisionR
         return DB::table('design_drawing_revisions as revisions')
             ->join('design_drawings as drawings', function ($join) use ($projectId): void {
                 $join->on('drawings.id', '=', 'revisions.drawing_id')
-                    ->where('drawings.project_id', '=', $projectId);
+                    ->where('drawings.project_id', '=', $projectId)
+                    ->whereNull('drawings.removed_at');
             })
             ->join('design_revision_signoffs as signoffs', function ($join) use ($projectId): void {
                 $join->on('signoffs.revision_id', '=', 'revisions.id')

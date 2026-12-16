@@ -13,6 +13,8 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { permittedProjectDetails, projectDesignComments, projectDesignDrawingRevisions, projectDesignDrawings, SESSION_COOKIE } from "@/server/auth/bff";
 import type { DesignComment } from "@/server/auth/dashboard-data.mjs";
 
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { DrawingManageActions, parseDrawingManageView } from "./drawing-manage-actions";
 import { DrawingWorkspace, type WorkspaceComments } from "./drawing-workspace";
 import { RevisionReservationForm } from "./revision-reservation-form";
 
@@ -64,11 +66,14 @@ export default async function Page({ params, searchParams }: PageProps) {
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   copy = dashboardMessages[locale].workspace.design.revisionHistory;
 
-  const [result, register, comments] = await Promise.all([
+  const [result, register, comments, manage] = await Promise.all([
     projectDesignDrawingRevisions(handle, projectId, drawingId),
     projectDesignDrawings(handle, projectId),
     loadWorkspaceComments(handle, projectId),
+    // Owner decision 16 Dec 2026: what this viewer may do with the drawing (edit, ask to delete, approve a delete).
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/drawings/${drawingId}/manage`),
   ]);
+  const manageView = manage.status === "ok" ? parseDrawingManageView(manage.data) : null;
   const selectedRevisionId = typeof query.revision === "string" ? query.revision : null;
   const basePath = `/dashboard/projects/${encodeURIComponent(projectId)}/design/drawings/${encodeURIComponent(drawingId)}/revisions${scopeQuery}`;
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
@@ -90,11 +95,22 @@ export default async function Page({ params, searchParams }: PageProps) {
           )
         }
         actions={
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design${scopeQuery}`}>
-              {copy.backToRegister}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-start gap-2">
+            {manageView ? (
+              <DrawingManageActions
+                projectId={projectId}
+                drawingId={drawingId}
+                locale={locale}
+                view={manageView}
+                registerHref={`/dashboard/projects/${encodeURIComponent(projectId)}/design${scopeQuery}`}
+              />
+            ) : null}
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design${scopeQuery}`}>
+                {copy.backToRegister}
+              </Link>
+            </Button>
+          </div>
         }
       />
 

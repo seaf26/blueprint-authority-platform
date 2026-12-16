@@ -54,14 +54,15 @@ function messageForStatus(status: string, copy: Copy): string {
   return copy.unavailable;
 }
 
-/** Reads "ZH-A-101_P01_Ground-Floor-Plan.dxf" as number ZH-A-101, revision P01, title "Ground Floor Plan". */
+/** Reads "ZH-A-101_P01_Ground-Floor-Plan.dxf" as number ZH-A-101 and revision P01; the title is the whole file name
+ * without its extension (owner choice 16 Dec 2026). */
 function readFileName(name: string): { number: string; revision: string; title: string; discipline: Discipline | "" } {
   const base = name.replace(/\.[^.]+$/, "").trim();
   const parts = base.split(/[_\s]+/).filter(Boolean);
   const number = parts.shift() ?? "";
   const revisionIndex = parts.findIndex((part) => /^[PCRT]?\d{1,3}$/i.test(part));
   const revision = revisionIndex >= 0 ? parts.splice(revisionIndex, 1)[0].toUpperCase() : "";
-  const title = parts.join(" ").replace(/-/g, " ").trim();
+  const title = base;
   const letter = number.split("-")[1]?.charAt(0).toUpperCase() ?? "";
   const byLetter: Record<string, Discipline> = {
     A: "architectural",

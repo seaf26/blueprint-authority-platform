@@ -63,6 +63,7 @@ final readonly class EloquentDesignDisciplineFreezeRepository implements DesignD
         $snapshot = [];
         $drawings = DB::table('design_drawings')
             ->where('project_id', $projectId)
+            ->whereNull('removed_at')
             ->where('discipline', $discipline)
             ->orderBy('drawing_number_normalized')
             ->orderBy('id')

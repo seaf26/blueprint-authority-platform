@@ -40,6 +40,7 @@ final readonly class DesignProgressMetrics
 
         $drawings = DB::table('design_drawings')
             ->where('project_id', $projectId)
+            ->whereNull('removed_at')
             ->whereIn('discipline', $visible)
             ->pluck('discipline', 'id');
 
@@ -62,6 +63,7 @@ final readonly class DesignProgressMetrics
 
         $lastSubmission = DB::table('design_drawing_submissions as submissions')
             ->join('design_drawings as drawings', 'drawings.id', '=', 'submissions.drawing_id')
+            ->whereNull('drawings.removed_at')
             ->where('submissions.project_id', $projectId)
             ->whereIn('drawings.discipline', $visible)
             ->groupBy('drawings.discipline')

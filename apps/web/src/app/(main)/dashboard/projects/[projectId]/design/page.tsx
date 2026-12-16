@@ -41,6 +41,7 @@ import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { DESIGN_DISCIPLINES, type DesignDiscipline, disciplineFreezeState } from "../../portfolio-overview.mjs";
 import { ProjectNotificationsPanel } from "../project-notifications-panel";
 import { DrawingRegistrationForm, UploadDrawingButton } from "./drawing-registration-form";
+import { parseRemovalRequests, RemovalRequestsPanel } from "./removal-requests-panel";
 import { ConceptGateSettings } from "./concept-gate-settings";
 import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
@@ -97,7 +98,7 @@ export default async function Page({ params, searchParams }: PageProps) {
       ? `?phase=Design&design_discipline=${encodeURIComponent(query.design_discipline)}`
       : "";
   const disciplineFilter = DESIGN_DISCIPLINES.find((discipline) => discipline === query.discipline) ?? null;
-  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates, comments, metricsResult] = await Promise.all([
+  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications, ceoDecisionQueue, teamRegister, teamCandidates, comments, metricsResult, removalRequests] = await Promise.all([
     projectDesignDrawings(handle, projectId),
     projectDesignTenderReadiness(handle, projectId),
     projectDesignConceptGate(handle, projectId),
@@ -109,6 +110,8 @@ export default async function Page({ params, searchParams }: PageProps) {
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/disciplines/lead-candidates`),
     projectDesignComments(handle, projectId, null, 100),
     onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/metrics`),
+    // Owner decision 16 Dec 2026: delete requests waiting for the consultant project director.
+    onboardingSessionRequest(handle, "GET", `/api/v1/projects/${projectId}/design/drawing-removals`),
   ]);
   const canOpenComments = comments.status === "ready";
   // Stitch diagram M6/M7 numbers; a reader who cannot see any discipline simply gets no panel.
@@ -149,6 +152,7 @@ export default async function Page({ params, searchParams }: PageProps) {
       <DisciplineStrip locale={locale} readiness={readinessRecord} drawings={drawings} leads={teamRows} />
       {/* Owner request 16 Dec 2026: who leads each discipline shows near the top, with names. */}
       {teamRows ? <DesignTeamPanel projectId={projectId} locale={locale} register={teamRows} candidates={teamCandidatesData} /> : null}
+      <RemovalRequestsPanel projectId={projectId} locale={locale} requests={removalRequests.status === "ok" ? parseRemovalRequests(removalRequests.data) : []} />
       {/* Owner request 16 Dec 2026: uploading a drawing is a card near the top, with a real file box. */}
       <DrawingRegistrationForm projectId={projectId} locale={locale} copy={copy.drawingRegistration} prefix={drawingPrefix.status === "ready" ? drawingPrefix.prefix : null} />
 

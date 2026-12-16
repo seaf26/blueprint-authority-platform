@@ -530,6 +530,166 @@ paths:
           $ref: '#/components/responses/InvalidRequest'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}:
+    put:
+      operationId: editDesignDrawing
+      summary: Edit a drawing's number, title, type, scale and sheet details (owner decision 16 Dec 2026).
+      description: The discipline's assigned designer or the consultant project director may edit, only while the drawing
+        has no approved revision and its discipline is not frozen. The discipline never changes. expected_record_version
+        must match; every change writes a design audit row (design.drawing.edit) with the values before and after.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditDesignDrawingWire'
+      responses:
+        '200':
+          description: The drawing after the edit (outcome updated or unchanged).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingManagementEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/manage:
+    get:
+      operationId: showDesignDrawingManagement
+      summary: What the viewer may do with one drawing (edit, ask to delete, decide a delete) and why it is locked.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      responses:
+        '200':
+          description: The drawing with can_edit, can_request_removal, can_decide_removal and lock_reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingManagementEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/request-removal:
+    post:
+      operationId: requestDesignDrawingRemoval
+      summary: Ask to delete a drawing; the consultant project director's own request deletes it at once.
+      description: Only a drawing with no approved revision, never sent in a transmittal, in a discipline that is not frozen.
+        A deleted drawing is hidden from every list and kept in the history (status removed); its number can be used again.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_record_version, reason]
+              properties:
+                expected_record_version: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: The drawing with outcome requested or removed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingManagementEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/decide-removal:
+    post:
+      operationId: decideDesignDrawingRemoval
+      summary: The consultant project director approves or rejects a delete request.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_record_version, decision]
+              properties:
+                expected_record_version: {type: integer, minimum: 1}
+                decision: {type: string, enum: [approve, reject]}
+      responses:
+        '200':
+          description: The drawing with outcome removed or rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingManagementEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/drawing-removals:
+    get:
+      operationId: listDesignDrawingRemovalRequests
+      summary: Delete requests waiting on this project; the director sees those in their disciplines, a designer their own.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Waiting delete requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [requests]
+                    properties:
+                      requests:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DesignDrawingManagement'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
   /api/v1/projects/{projectId}/design/revision-decision-queue:
     get:
       operationId: listDesignCeoRevisionDecisionQueue
@@ -2667,6 +2827,54 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
+    EditDesignDrawingWire:
+      type: object
+      additionalProperties: false
+      required: [expected_record_version, drawing_number, title, drawing_type]
+      properties:
+        expected_record_version: {type: integer, minimum: 1}
+        drawing_number: {type: string, minLength: 1, maxLength: 128}
+        title: {type: string, minLength: 1, maxLength: 255}
+        drawing_type: {type: string, minLength: 1, maxLength: 128}
+        scale: {type: [string, 'null'], maxLength: 64}
+        sheet_size: {type: [string, 'null'], maxLength: 32}
+        projection: {type: [string, 'null'], enum: [first-angle, third-angle, null]}
+        cad_reference: {type: [string, 'null'], maxLength: 128}
+    DesignDrawingManagement:
+      type: object
+      required: [id, project_id, discipline, drawing_number, title, drawing_type, status, record_version, removal_request]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        discipline: {type: string}
+        drawing_number: {type: string}
+        title: {type: string}
+        drawing_type: {type: string}
+        scale: {type: [string, 'null']}
+        sheet_size: {type: [string, 'null']}
+        projection: {type: [string, 'null']}
+        cad_reference: {type: [string, 'null']}
+        status: {type: string}
+        record_version: {type: integer}
+        outcome: {type: string, enum: [updated, unchanged, requested, rejected, removed]}
+        can_edit: {type: boolean}
+        can_request_removal: {type: boolean}
+        can_decide_removal: {type: boolean}
+        lock_reason: {type: [string, 'null'], enum: [approved, frozen, transmitted, removed, null]}
+        removal_request:
+          type: [object, 'null']
+          properties:
+            requested_by_label: {type: [string, 'null']}
+            reason: {type: [string, 'null']}
+            requested_at: {type: string, format: date-time}
+    DesignDrawingManagementEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/DesignDrawingManagement'
+        meta:
+          type: object
     SubmitDesignConceptWire:
       type: object
       required: [command_id, file]

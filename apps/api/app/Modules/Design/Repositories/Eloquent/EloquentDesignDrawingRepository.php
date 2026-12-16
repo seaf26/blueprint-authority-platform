@@ -10,9 +10,11 @@ final readonly class EloquentDesignDrawingRepository implements DesignDrawingRep
 {
     public function findForProject(string $projectId, string $drawingId): ?DesignDrawing
     {
+        // Owner decision 16 Dec 2026: a deleted drawing is kept in the history but no longer opens.
         return DesignDrawing::query()
             ->where('project_id', $projectId)
             ->whereKey($drawingId)
+            ->whereNull('removed_at')
             ->first();
     }
 
@@ -21,6 +23,7 @@ final readonly class EloquentDesignDrawingRepository implements DesignDrawingRep
         return DesignDrawing::query()
             ->where('project_id', $projectId)
             ->whereKey($drawingId)
+            ->whereNull('removed_at')
             ->lockForUpdate()
             ->first();
     }
@@ -42,6 +45,7 @@ final readonly class EloquentDesignDrawingRepository implements DesignDrawingRep
     {
         return DesignDrawing::query()
             ->where('project_id', $projectId)
+            ->whereNull('removed_at')
             ->orderBy('drawing_number_normalized')
             ->orderBy('id')
             ->get();
@@ -56,6 +60,7 @@ final readonly class EloquentDesignDrawingRepository implements DesignDrawingRep
         return DesignDrawing::query()
             ->where('project_id', $projectId)
             ->whereIn('discipline', $disciplines)
+            ->whereNull('removed_at')
             ->orderBy('drawing_number_normalized')
             ->orderBy('id')
             ->get();
