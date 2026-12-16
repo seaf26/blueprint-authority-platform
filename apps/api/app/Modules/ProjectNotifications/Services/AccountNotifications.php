@@ -4,8 +4,10 @@ namespace App\Modules\ProjectNotifications\Services;
 
 use App\Models\User;
 use App\Modules\Contracts\Services\ContractTeamChat;
+use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
 use App\Modules\Design\Services\DesignRecentActivity;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -33,6 +35,7 @@ final readonly class AccountNotifications
         private ProjectNotifications $notifications,
         private DesignRecentActivity $design,
         private ContractTeamChat $chat,
+        private ContractTeamChatReadMarks $chatReadMarks,
     ) {}
 
     /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
@@ -67,12 +70,16 @@ final readonly class AccountNotifications
         }
 
         foreach ($this->derivedItems($user, $accountId, $projects) as $item) {
-            unset($item['key']);
+            unset($item['key'], $item['contractId'], $item['chatPostedAt']);
             $items[] = $item;
         }
 
         usort($items, static fn (array $a, array $b): int => strcmp((string) $b['occurredAt'], (string) $a['occurredAt']));
-        $unread = count(array_filter($items, static fn (array $item): bool => $item['readAt'] === null));
+        // A team chat counts each message the person has not seen (owner request 16 Dec 2026); anything else counts once.
+        $unread = array_sum(array_map(
+            static fn (array $item): int => $item['readAt'] !== null ? 0 : (int) ($item['unreadMessages'] ?? 1),
+            $items,
+        ));
 
         return ['status' => 'ready', 'unreadCount' => $unread, 'items' => array_slice($items, 0, self::FEED_LIMIT)];
     }
@@ -94,7 +101,7 @@ final readonly class AccountNotifications
             }
         }
         foreach ($this->derivedItems($user, $accountId, $this->projectLabels($accountId)) as $item) {
-            if ($item['readAt'] === null && $this->markKeyRead($accountId, $item['key'])) {
+            if ($item['readAt'] === null && $this->markItemRead($accountId, $item)) {
                 $changed++;
             }
         }
@@ -121,7 +128,7 @@ final readonly class AccountNotifications
 
         foreach ($this->derivedItems($user, $accountId, $this->projectLabels($accountId)) as $item) {
             if ($item['id'] === $itemId) {
-                $this->markKeyRead($accountId, $item['key']);
+                $this->markItemRead($accountId, $item);
 
                 return ['status' => 'ready'];
             }
@@ -165,7 +172,8 @@ final readonly class AccountNotifications
             ->whereIn('item_key', array_column($items, 'key'))
             ->pluck('read_at', 'item_key');
         foreach ($items as $index => $item) {
-            if ($item['readAt'] === null && isset($read[$item['key']])) {
+            // A team chat item is read exactly when its chat is (its own read mark); the bell keeps no second mark.
+            if ($item['kind'] !== 'team-chat-message' && $item['readAt'] === null && isset($read[$item['key']])) {
                 $items[$index]['readAt'] = $read[$item['key']];
             }
         }
@@ -174,7 +182,9 @@ final readonly class AccountNotifications
     }
 
     /**
-     * One item per contract chat the person can open right now: the newest message from someone else in the last 7 days.
+     * One item per contract chat the person can open right now, about the newest message from someone else. Shown while
+     * any message is unseen (with how many, owner request 16 Dec 2026), and for 7 days after the newest one once all are
+     * seen. Its read state is the chat's own read mark, so the bell, the menu count and the chat page always agree.
      * The message text never leaves the chat.
      *
      * @param  array<string,string>  $projects
@@ -185,25 +195,33 @@ final readonly class AccountNotifications
         if ($projects === []) {
             return [];
         }
-        $since = now()->subDays(self::CHAT_WINDOW_DAYS);
+        $since = CarbonImmutable::now()->subDays(self::CHAT_WINDOW_DAYS);
         $items = [];
         $contracts = DB::table('contracts')->whereIn('project_id', array_keys($projects))->limit(40)->get(['id', 'project_id']);
         foreach ($contracts as $contract) {
-            $latest = $this->chat->latestFromOthers($user, (string) $contract->id, $since);
-            if ($latest === null) {
+            $summary = $this->chat->bellSummary($user, (string) $contract->id);
+            $latest = $summary['latest'] ?? null;
+            if ($summary === null || $latest === null) {
+                continue;
+            }
+            $unread = $summary['unread'];
+            if ($unread === 0 && CarbonImmutable::parse($latest['postedAt'])->lessThan($since)) {
                 continue;
             }
             $projectId = (string) $contract->project_id;
             $items[] = [
                 'id' => $latest['id'],
-                'key' => 'chat:'.$latest['id'],
+                'key' => 'chat:'.$contract->id,
                 'kind' => 'team-chat-message',
                 'code' => 'team-chat-new',
                 'projectId' => $projectId,
                 'projectLabel' => $projects[$projectId],
                 'targetPath' => '/dashboard/projects/'.rawurlencode($projectId).'/contracts/'.rawurlencode((string) $contract->id).'/chat',
-                'readAt' => null,
+                'unreadMessages' => $unread,
+                'readAt' => $unread > 0 ? null : $latest['postedAt'],
                 'occurredAt' => $latest['postedAt'],
+                'contractId' => (string) $contract->id,
+                'chatPostedAt' => $latest['postedAt'],
             ];
         }
 
@@ -261,6 +279,23 @@ final readonly class AccountNotifications
         }
 
         return $items;
+    }
+
+    /**
+     * Marks one bell item read. A team chat item moves the chat's own read mark up to its newest message, the same as
+     * opening the chat, so the menu count clears too.
+     *
+     * @param  array<string,mixed>  $item
+     */
+    private function markItemRead(string $accountId, array $item): bool
+    {
+        if ($item['kind'] === 'team-chat-message') {
+            $this->chatReadMarks->markSeenUpTo((string) $item['contractId'], $accountId, $item['chatPostedAt']);
+
+            return true;
+        }
+
+        return $this->markKeyRead($accountId, (string) $item['key']);
     }
 
     private function markKeyRead(string $accountId, string $key): bool

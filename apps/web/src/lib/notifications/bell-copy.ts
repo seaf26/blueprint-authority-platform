@@ -23,6 +23,8 @@ export type BellItem = {
   drawingNumber?: string;
   revisionCode?: string | null;
   personLabel?: string | null;
+  /** Team chat items: messages from others not seen yet (owner request 16 Dec 2026). */
+  unreadMessages?: number;
   targetPath: string;
   readAt: string | null;
   occurredAt: string;
@@ -135,6 +137,7 @@ export const bellCopy = {
     commentTitle: "New comment on drawing {drawing}.",
     revisionTitle: "Drawing {drawing} has a new revision {revision}.",
     chatTitle: "New message in the team chat.",
+    chatTitleMany: "{count} new messages in the team chat.",
     leftTitle: "{person} no longer has access as {role}.",
     endedTitle: "Your access to {project} as {role} ended.",
     fallbackTitle: "Something new happened on your project.",
@@ -154,6 +157,7 @@ export const bellCopy = {
     commentTitle: "تعليق جديد على الرسم {drawing}.",
     revisionTitle: "الرسم {drawing} له مراجعة جديدة {revision}.",
     chatTitle: "رسالة جديدة في دردشة الفريق.",
+    chatTitleMany: "{count} رسائل جديدة في دردشة الفريق.",
     leftTitle: "لم يعد {person} يملك الوصول بدور {role}.",
     endedTitle: "انتهى وصولك إلى مشروع {project} بدور {role}.",
     fallbackTitle: "حدث جديد في مشروعك.",
@@ -167,7 +171,10 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
-  if (item.kind === "team-chat-message") return copy.chatTitle;
+  if (item.kind === "team-chat-message") {
+    const count = item.unreadMessages ?? 0;
+    return count > 1 ? copy.chatTitleMany.replace("{count}", count > 99 ? "99+" : String(count)) : copy.chatTitle;
+  }
   if (item.kind === "team-member-left") {
     return copy.leftTitle.replace("{person}", item.personLabel ?? "").replace("{role}", item.roleLabel ?? "");
   }
@@ -240,7 +247,12 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
       (item.readAt !== null && typeof item.readAt !== "string")
     )
       continue;
-    items.push(item as BellItem);
+    const { unreadMessages, ...rest } = item as BellItem;
+    items.push(
+      Number.isSafeInteger(unreadMessages) && (unreadMessages as number) >= 0
+        ? { ...rest, unreadMessages: unreadMessages as number }
+        : rest,
+    );
   }
   const unread = Number.isSafeInteger(record.unreadCount)
     ? (record.unreadCount as number)

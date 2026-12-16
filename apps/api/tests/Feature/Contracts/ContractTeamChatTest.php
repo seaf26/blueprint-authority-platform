@@ -252,6 +252,41 @@ final class ContractTeamChatTest extends TestCase
         self::assertSame([], $this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'));
     }
 
+    public function test_the_bell_counts_unseen_chat_messages_and_shares_one_read_mark_with_the_chat(): void
+    {
+        // Owner request 16 Dec 2026: the unread chat count on the bell too, the same number as in the menu.
+        Passport::actingAs($this->users['sm']);
+        foreach (['One', 'Two', 'Three'] as $i => $body) {
+            $this->postJson($this->url('/messages'), ['body' => $body], ['Idempotency-Key' => "bell-count-{$i}"])->assertCreated();
+        }
+        $chatItem = fn (): ?array => collect($this->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'))->firstWhere('kind', 'team-chat-message');
+
+        Passport::actingAs($this->users['pm']);
+        $feed = $this->getJson('/api/v1/me/notifications')->assertOk();
+        self::assertSame(3, $chatItem()['unreadMessages']);
+        self::assertNull($chatItem()['readAt']);
+        self::assertSame(3, $feed->json('data.unreadCount'), 'each unseen message counts on the bell');
+
+        $this->getJson($this->url().'?seen=1')->assertOk();
+        self::assertSame(0, $chatItem()['unreadMessages'], 'opening the chat clears the bell too');
+        self::assertNotNull($chatItem()['readAt']);
+        self::assertSame(0, $this->getJson('/api/v1/me/notifications')->json('data.unreadCount'));
+
+        $this->travel(1)->seconds();
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/messages'), ['body' => 'Four'], ['Idempotency-Key' => 'bell-count-4'])->assertCreated();
+        Passport::actingAs($this->users['pm']);
+        self::assertSame(1, $chatItem()['unreadMessages'], 'a newer message makes it unread again');
+        self::assertSame(1, $this->getJson($this->url())->json('data.viewer.unread_count'));
+
+        $this->postJson('/api/v1/me/notifications/commands:read-all', [])->assertOk();
+        self::assertSame(0, $this->getJson($this->url())->json('data.viewer.unread_count'), 'marking the bell read clears the menu count');
+        self::assertSame(0, $chatItem()['unreadMessages']);
+
+        Passport::actingAs($this->users['re']);
+        self::assertSame(4, $chatItem()['unreadMessages'], 'another person keeps their own count');
+    }
+
     public function test_the_bell_reports_access_that_ended_to_the_person_their_company_and_the_owner_only(): void
     {
         $grant = DB::table('scoped_access_grants')

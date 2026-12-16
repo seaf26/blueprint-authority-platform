@@ -43,25 +43,28 @@ final readonly class ContractTeamChat
     ) {}
 
     /**
-     * The newest message from someone else since a moment, for the navbar bell. Only a person who can open the contract
-     * right now gets an answer; no text is returned.
+     * For the bell (owner request 16 Dec 2026): the newest message from someone else, at any time, and how many messages
+     * from others this person has not seen. Only a person who can open the contract right now gets an answer; no text.
      *
-     * @return array{id:string,postedAt:mixed}|null
+     * @return array{latest:array{id:string,postedAt:mixed}|null,unread:int}|null
      */
-    public function latestFromOthers(User $user, string $contractId, \Carbon\CarbonInterface $since): ?array
+    public function bellSummary(User $user, string $contractId): ?array
     {
         $context = $this->context($user, $contractId);
         if ($context === null) {
             return null;
         }
+        $accountId = (string) $context['actor']->id;
         $row = DB::table('contract_team_chat_messages')
             ->where('contract_id', $contractId)
-            ->where('author_customer_account_id', '!=', $context['actor']->id)
-            ->where('posted_at', '>=', $since)
+            ->where('author_customer_account_id', '!=', $accountId)
             ->orderByDesc('posted_at')->orderByDesc('id')
             ->first(['id', 'posted_at']);
 
-        return $row === null ? null : ['id' => (string) $row->id, 'postedAt' => $row->posted_at];
+        return [
+            'latest' => $row === null ? null : ['id' => (string) $row->id, 'postedAt' => $row->posted_at],
+            'unread' => $row === null ? 0 : $this->readMarks->unreadCount($contractId, $accountId),
+        ];
     }
 
     /**

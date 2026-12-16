@@ -155,7 +155,11 @@ paths:
                     type: object
                     required: [unreadCount, items]
                     properties:
-                      unreadCount: { type: integer, minimum: 0 }
+                      unreadCount:
+                        description: >-
+                          Unread items; a team chat item counts each of its unseen messages (owner request 2026-12-16).
+                        type: integer
+                        minimum: 0
                       items:
                         type: array
                         maxItems: 50
@@ -168,6 +172,12 @@ paths:
                             drawingNumber: { type: string }
                             revisionCode: { type: [string, 'null'] }
                             personLabel: { type: [string, 'null'] }
+                            unreadMessages:
+                              description: >-
+                                Team chat items only. Messages from others the person has not seen; the item is unread
+                                exactly while this is above 0, and marking it read marks the chat read.
+                              type: integer
+                              minimum: 0
                             code: { type: string }
                             projectId: { type: string, format: uuid }
                             projectLabel: { type: string }

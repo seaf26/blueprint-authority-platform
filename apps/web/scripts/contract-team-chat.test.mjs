@@ -138,7 +138,10 @@ test("new and older pages merge without duplicates, in posting order to the micr
 
 test("the page follows Stitch W-09 with real records only and no invented features", async () => {
   const [page, workspace] = await Promise.all([read("page.tsx"), read("team-chat-workspace.tsx")]);
-  assert.match(page, /onboardingSessionRequest\(handle, "GET", `\/api\/v1\/contracts\/\$\{contractId\}\/team-chat\?seen=1`\)/);
+  assert.match(
+    page,
+    /onboardingSessionRequest\(handle, "GET", `\/api\/v1\/contracts\/\$\{contractId\}\/team-chat\?seen=1`\)/,
+  );
   assert.match(page, /copy\.noticeTitle[\s\S]*copy\.noticeBody/);
   assert.match(page, /chat\.contractId !== contractId \|\| chat\.projectId !== projectId/);
   for (const marker of [
@@ -272,4 +275,40 @@ test("the menu shows the person's unread Team chat count, and only the open chat
   );
   assert.match(route, /\(seen !== null && seen !== "1"\)/);
   assert.match(route, /else if \(seen\) query = "\?seen=1";/);
+});
+
+test("the bell names how many chat messages are new and keeps only a whole, non-negative count", async () => {
+  // Owner request 16 Dec 2026: the unread chat count on the bell too.
+  const { bellTitle, parseBellFeed } = await import("../src/lib/notifications/bell-copy.ts");
+  const base = {
+    id: "0a000000-0000-4000-8000-000000000001",
+    kind: "team-chat-message",
+    code: "team-chat-new",
+    projectId: "1c9ada8a-f4f2-41ac-8493-3906c6f88e1c",
+    projectLabel: "Nile Tower",
+    targetPath:
+      "/dashboard/projects/1c9ada8a-f4f2-41ac-8493-3906c6f88e1c/contracts/4d26dc2b-5b2f-45b7-b41f-f6f7f385ed89/chat",
+    readAt: null,
+    occurredAt: "2026-12-16T18:00:00Z",
+  };
+  assert.equal(bellTitle({ ...base, unreadMessages: 1 }, "en"), "New message in the team chat.");
+  assert.equal(bellTitle({ ...base, unreadMessages: 3 }, "en"), "3 new messages in the team chat.");
+  assert.equal(bellTitle({ ...base, unreadMessages: 3 }, "ar"), "3 رسائل جديدة في دردشة الفريق.");
+  assert.equal(bellTitle({ ...base, unreadMessages: 250 }, "en"), "99+ new messages in the team chat.");
+  assert.equal(bellTitle(base, "en"), "New message in the team chat.", "older answers without a count still read well");
+
+  const feed = parseBellFeed({
+    status: "ready",
+    unreadCount: 4,
+    items: [
+      { ...base, unreadMessages: 4 },
+      { ...base, id: "0a000000-0000-4000-8000-000000000002", unreadMessages: -2 },
+      { ...base, id: "0a000000-0000-4000-8000-000000000003", unreadMessages: "4" },
+    ],
+  });
+  assert.equal(feed?.unreadCount, 4);
+  assert.deepEqual(
+    feed?.items.map((item) => item.unreadMessages),
+    [4, undefined, undefined],
+  );
 });
