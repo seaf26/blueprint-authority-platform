@@ -32,6 +32,7 @@ function loadTypescript(path, mocks = {}) {
 const locale = loadTypescript(localePath);
 const component = loadTypescript(componentPath, {
   "@/components/ui/button": { Button: () => null },
+  "@/components/file-drop-input": { FileDropInput: () => null },
   "@/components/ui/card": {
     Card: () => null,
     CardContent: () => null,

@@ -12,6 +12,7 @@ import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 import { type StaffTask, type StaffTaskList, type StaffTasksCopy, staffTasksCopy } from "@/lib/site/staff-tasks";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Filter = "open" | "done" | "cancelled" | "all";
 type LinkOption = { key: string; label: string; href: string };
 
@@ -398,7 +399,7 @@ function GiveForm({
           ) : null}
           <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
             {copy.file}
-            <input className="text-sm" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <FileDropInput type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy || person === "" || title.trim() === ""}>

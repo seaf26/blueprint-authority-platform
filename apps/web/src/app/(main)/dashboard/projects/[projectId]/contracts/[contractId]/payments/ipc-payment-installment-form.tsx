@@ -13,6 +13,7 @@ import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-p
 
 import { clearPaymentCommandId, clearPaymentEvidenceVersion, fileContentFingerprint, paymentCsrfToken, readPaymentEvidenceVersion, stablePaymentCommandId, storePaymentEvidenceVersion } from "./ipc-payment-command";
 
+import { FileDropInput } from "@/components/file-drop-input";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TRANSFER_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -152,7 +153,7 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
         <div className="space-y-2"><Label htmlFor={`installment-currency-${ipcVersionId}`}>{copy.transferCurrency}</Label><Input id={`installment-currency-${ipcVersionId}`} dir="ltr" maxLength={3} value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} /></div>
         <div className="space-y-2"><Label htmlFor={`installment-reference-${ipcVersionId}`}>{copy.transferReferenceInput}</Label><Input id={`installment-reference-${ipcVersionId}`} dir="ltr" maxLength={128} value={transferReference} onChange={(event) => setTransferReference(event.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor={`installment-date-${ipcVersionId}`}>{copy.transferredAtInput}</Label><Input id={`installment-date-${ipcVersionId}`} dir="ltr" placeholder="2026-11-11T10:30:00+02:00" value={transferredAt} onChange={(event) => setTransferredAt(event.target.value)} /><p className="text-xs text-muted-foreground">{copy.transferredAtHelper}</p></div>
-        <div className="space-y-2 sm:col-span-2"><Label htmlFor={`installment-evidence-${ipcVersionId}`}>{copy.transferEvidenceInput}</Label><Input key={fileInputVersion} id={`installment-evidence-${ipcVersionId}`} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => {
+        <div className="space-y-2 sm:col-span-2"><Label htmlFor={`installment-evidence-${ipcVersionId}`}>{copy.transferEvidenceInput}</Label><FileDropInput key={fileInputVersion} id={`installment-evidence-${ipcVersionId}`} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => {
           const selected = Array.from(event.target.files ?? []);
           setFiles(selected); setFileVersionIds({});
           void Promise.all(selected.map(async (file, index) => {

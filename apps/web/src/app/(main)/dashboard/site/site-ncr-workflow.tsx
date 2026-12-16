@@ -31,6 +31,7 @@ import { ncrRaiseOutboxItem, ncrResponseOutboxItem } from "./site-offline-items.
 import { siteOutboxCopy } from "./site-outbox-copy";
 import { SavedOnSiteLine, useSavedOnSite } from "./site-saved-on-site";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Ncr = {
   ref: { recordId: string; businessVersion: number };
   contractId: string;
@@ -752,7 +753,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                     </Label>
                     <Label>
                       {copy.response.evidence}
-                      <Input name="evidence" type="file" required disabled={busy} />
+                      <FileDropInput name="evidence" type="file" required disabled={busy} />
                     </Label>
                     <Button type="submit" disabled={busy}>
                       {copy.response.submit}
@@ -782,7 +783,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                       </Label>
                       <Label>
                         {copy.review.closureEvidence}
-                        <Input name="evidence" type="file" disabled={busy} />
+                        <FileDropInput name="evidence" type="file" disabled={busy} />
                       </Label>
                       <Button type="submit" disabled={busy}>
                         {copy.review.record}
@@ -962,7 +963,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           </Label>
           <Label>
             {copy.raise.observationEvidence}
-            <Input
+            <FileDropInput
               type="file"
               required={!observationFile}
               disabled={busy}

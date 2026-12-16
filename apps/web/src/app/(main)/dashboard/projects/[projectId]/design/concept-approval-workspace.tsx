@@ -25,6 +25,7 @@ import { conceptReviewCopy } from "@/lib/i18n/concept-review-copy";
 import type { DashboardLocale, DashboardLocaleCopy, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type { ProjectDesignConceptHistoryResult } from "@/server/auth/dashboard-data.mjs";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type ConceptItem = Extract<ProjectDesignConceptHistoryResult, { status: "ready" }>["items"][number];
 type Decision = "approved" | "revise";
 
@@ -390,9 +391,8 @@ export function ConceptApprovalWorkspace({
           <div className="flex flex-col gap-3 rounded-lg border border-dashed p-4 sm:flex-row sm:items-end">
             <label className="grid min-w-0 flex-1 gap-2 text-sm">
               <span className="font-medium">{latest ? text.newSubmission : copy.uploadLabel}</span>
-              <input
+              <FileDropInput
                 ref={fileRef}
-                className="file:bg-muted file:text-foreground block w-full text-sm file:me-3 file:rounded-md file:border-0 file:px-3 file:py-2"
                 type="file"
                 disabled={pending !== null}
                 onChange={(event) => {

@@ -13,6 +13,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Discipline = "Architectural" | "Structural" | "Mechanical" | "Electrical" | "Plumbing";
 type Source = {
   discipline: Discipline;
@@ -347,7 +348,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
           </Label>
           <Label>
             {copy.proposedPdf}
-            <Input
+            <FileDropInput
               disabled={busy || submitted || Boolean(fileVersionId)}
               type="file"
               accept="application/pdf"

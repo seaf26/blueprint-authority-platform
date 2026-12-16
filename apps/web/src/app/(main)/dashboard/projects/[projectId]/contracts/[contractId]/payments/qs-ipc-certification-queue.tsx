@@ -18,6 +18,7 @@ import { PaymentMutationStatus } from "./payment-mutation-status";
 import { SiteEvidencePreview } from "@/app/(main)/dashboard/site/site-evidence-preview";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type QueueResponse = { status: string; items?: PendingQsIpcClaim[] };
 type Command = { fingerprint: string; id: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -349,7 +350,7 @@ export function QsIpcCertificationQueue({ contractId, locale, timeZone }: { cont
                         <Label htmlFor={`qs-reason-${line.claimLineId}`}>{copy.reductionReason}</Label>
                         <Textarea id={`qs-reason-${line.claimLineId}`} dir="auto" value={reasons[item.claimId]?.[line.claimLineId] ?? ""} maxLength={4000} disabled={busy === item.claimId} onChange={(event) => changeReason(item.claimId, line.claimLineId, event.target.value)} placeholder={copy.reductionReasonHint} />
                         <Label htmlFor={`qs-evidence-${line.claimLineId}`}>{copy.decisionEvidence}</Label>
-                        <Input
+                        <FileDropInput
                           id={`qs-evidence-${line.claimLineId}`}
                           type="file"
                           accept="application/pdf,image/*"

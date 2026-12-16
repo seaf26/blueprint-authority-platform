@@ -21,6 +21,7 @@ import { PinPicturePreview } from "./drawing-markup/pin-picture-preview";
 import { issueAssistantCopy } from "./site-assistant-copy";
 import { type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
 
+import { FileDropInput } from "@/components/file-drop-input";
 /** Spec 351: what the RFI assistant fills in. The drawing is always one of this form's own options. */
 type RfiDraft = { drawingId: string | null; subject: string | null; question: string | null };
 
@@ -367,7 +368,7 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="site-rfi-attachment">{copy.supportingFile}</Label>
-                <Input
+                <FileDropInput
                   ref={fileInputRef}
                   id="site-rfi-attachment"
                   type="file"

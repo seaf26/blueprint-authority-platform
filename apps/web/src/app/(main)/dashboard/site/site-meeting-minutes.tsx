@@ -16,6 +16,7 @@ import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-dat
 
 import { SiteEvidencePreview } from "./site-evidence-preview";
 
+import { FileDropInput } from "@/components/file-drop-input";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const list = (value: string) =>
   value
@@ -523,7 +524,7 @@ export function SiteMeetingMinutes({ locale, timeZone }: { locale: DashboardLoca
                     </div>
                   ) : (
                     <div className="mt-3 flex flex-col gap-2">
-                      <Input
+                      <FileDropInput
                         key={`${action.ref.recordId}:${evidence[action.ref.recordId]?.length ?? 0}`}
                         type="file"
                         disabled={busy}

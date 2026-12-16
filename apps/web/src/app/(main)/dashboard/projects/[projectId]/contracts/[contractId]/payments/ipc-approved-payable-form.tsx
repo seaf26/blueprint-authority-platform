@@ -17,6 +17,7 @@ import {
   stablePaymentCommandId,
 } from "./ipc-payment-command";
 
+import { FileDropInput } from "@/components/file-drop-input";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const COPY = {
@@ -230,7 +231,7 @@ export function IpcApprovedPayableForm({
       </div>
       <div className="space-y-1">
         <Label htmlFor={`approved-payable-file-${ipcVersionId}`}>{copy.evidence}</Label>
-        <Input
+        <FileDropInput
           id={`approved-payable-file-${ipcVersionId}`}
           type="file"
           accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"

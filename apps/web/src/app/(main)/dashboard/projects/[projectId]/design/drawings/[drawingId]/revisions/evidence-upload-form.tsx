@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { drawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
 
+import { FileDropInput } from "@/components/file-drop-input";
 /** CAD files open in the drawing viewer with layers; a PDF is a flat print. */
 function drawingFileKind(name: string): "cad" | "pdf" | null {
   if (/\.(dwg|dxf)$/i.test(name)) return "cad";
@@ -157,7 +157,7 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId, locale, c
       <form className="flex flex-wrap items-end gap-2" onSubmit={submitUpload} ref={formRef}>
         <label className="flex min-w-52 flex-col gap-1 text-xs font-medium" htmlFor={`evidence-file-${revisionId}`}>
           {uploadCopy.fileLabel}
-          <Input
+          <FileDropInput
             id={`evidence-file-${revisionId}`}
             name="file"
             type="file"

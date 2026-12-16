@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Props = {
   contractId: string;
   copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
@@ -244,7 +245,7 @@ export function SiteInspectionGradeForm({
       ) : null}
       <div className="grid gap-2">
         <Label htmlFor="site-inspection-photos">{copy.gradeForm.photos}</Label>
-        <Input
+        <FileDropInput
           id="site-inspection-photos"
           ref={photoInput}
           accept="image/jpeg,image/png,image/webp"

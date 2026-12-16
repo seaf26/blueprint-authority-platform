@@ -12,6 +12,7 @@ import {
   signatureCopy,
 } from "@/lib/signature/signature-image";
 
+import { FileDropInput } from "@/components/file-drop-input";
 export type SavedSignature = { image: string | null; record_version: number };
 
 type Mode = "draw" | "upload";
@@ -253,15 +254,14 @@ export function SignaturePad({ locale, initial }: { locale: DashboardLocale; ini
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-muted-foreground text-sm">{copy.uploadHint}</p>
-          <label className="w-fit">
-            <span className="sr-only">{copy.chooseFile}</span>
-            <input
+          <div>
+            <FileDropInput
+              aria-label={copy.chooseFile}
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={chooseFile}
-              className="text-sm file:me-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5"
             />
-          </label>
+          </div>
           <label className="flex max-w-md flex-col gap-1 text-sm" htmlFor="signature-strength">
             {copy.strength}: {strength}
             <input

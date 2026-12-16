@@ -16,6 +16,7 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 
 import { apiDateTime } from "../../api-date-time.mjs";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type GradeDNcrResponseCopy = (typeof dashboardMessages)[DashboardLocale]["siteInspection"]["gradeDNcrResponse"];
 
 const csrf = () =>
@@ -189,7 +190,7 @@ export function SiteGradeDNcrResponseForm({
         disabled={busy || started}
       />
       <Label htmlFor="grade-d-evidence">{copy.correctionPhoto}</Label>
-      <Input
+      <FileDropInput
         id="grade-d-evidence"
         type="file"
         accept="image/*"

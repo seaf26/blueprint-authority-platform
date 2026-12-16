@@ -14,6 +14,7 @@ import type { TenderAlternative, TenderAlternativeList } from "@/server/auth/das
 
 import { TenderPrivateFilePreview } from "./private-file-preview";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Copy = (typeof dashboardMessages)[DashboardLocale]["tenderAlternatives"];
 type Props = {
   tenderId: string; bidId: string; bidVersion: number; locale: DashboardLocale; timeZone: string;
@@ -139,7 +140,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
           </div>)}
         </div>
         {mode === "contractor" && item.status === "draft" ? <div className="flex flex-wrap items-end gap-3">
-          <Label className="grid gap-1 text-sm">{copy.addEvidence}<Input key={`${item.alternativeId}-${fileNonce}`} type="file" accept="application/pdf,image/*" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void mutate(`/${encodeURIComponent(item.alternativeId)}/evidence`, undefined, file).then((saved) => { if (saved) setFileNonce((n) => n + 1); }); }} /></Label>
+          <Label className="grid gap-1 text-sm">{copy.addEvidence}<FileDropInput key={`${item.alternativeId}-${fileNonce}`} type="file" accept="application/pdf,image/*" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void mutate(`/${encodeURIComponent(item.alternativeId)}/evidence`, undefined, file).then((saved) => { if (saved) setFileNonce((n) => n + 1); }); }} /></Label>
           <Button disabled={busy || item.evidence.length === 0} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:submit`, versionedPayload)}>{copy.submit}</Button>
         </div> : null}
         {item.referral ? <p className="text-sm">{copy.referred} · {copy.configurationVersion} <bdi dir="ltr">{item.referral.configurationVersion}</bdi> · {formatProjectDateTime(item.referral.requestedAt, locale, timeZone)}</p> : null}

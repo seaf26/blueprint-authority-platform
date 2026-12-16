@@ -41,6 +41,7 @@ import {
   siteVoiceNoteCopy,
 } from "./site-voice-notes";
 
+import { FileDropInput } from "@/components/file-drop-input";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const values = (value: string) =>
   value
@@ -899,7 +900,7 @@ export function DailyProgressReportForm({
           />
           <Label>
             {copy.photograph}
-            <Input
+            <FileDropInput
               type="file"
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
@@ -962,7 +963,7 @@ export function DailyProgressReportForm({
             </Label>
             <Label>
               {copy.correctionPhotograph}
-              <Input
+              <FileDropInput
                 key={correctionReportId || "new-correction"}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"

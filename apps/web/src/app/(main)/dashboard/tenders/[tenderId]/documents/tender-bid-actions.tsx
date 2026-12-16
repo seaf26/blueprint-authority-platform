@@ -13,6 +13,7 @@ import { TenderAlternatives } from "./tender-alternatives";
 
 import { TenderPrivateFilePreview } from "./private-file-preview";
 
+import { FileDropInput } from "@/components/file-drop-input";
 function csrfToken(): string | null {
   if (typeof document === "undefined") return null;
   const cookie = document.cookie
@@ -449,7 +450,7 @@ export function TenderBidActions({
                   <p className="text-muted-foreground text-xs break-all">{interpolate(copy.revisionTechnicalVersion, { id: revisionFileId })}</p>
                 ) : (
                   <form onSubmit={uploadRevisionTechnical} className="flex flex-wrap items-end gap-3">
-                    <label className="grid gap-1 text-sm">{copy.chooseFile}<input name="revision-technical-file" type="file" required disabled={revisionPending} onChange={() => markDirty(revisionDirtyKey)} className="block max-w-full text-sm" /></label>
+                    <label className="grid gap-1 text-sm">{copy.chooseFile}<FileDropInput name="revision-technical-file" type="file" required disabled={revisionPending} onChange={() => markDirty(revisionDirtyKey)} /></label>
                     <Button type="submit" variant="outline" disabled={revisionPending}>{revisionPending ? copy.uploading : copy.uploadRevisionTechnical}</Button>
                   </form>
                 )}
@@ -457,7 +458,7 @@ export function TenderBidActions({
                   <p className="text-muted-foreground text-xs">{copy.revisionFinancialUploaded}</p>
                 ) : (
                   <form onSubmit={uploadRevisionFinancial} className="flex flex-wrap items-end gap-3">
-                    <label className="grid gap-1 text-sm">{initialBid.financialEnvelopeId ? copy.revisionFinancialOptional : copy.revisionFinancialRequired}<input name="revision-financial-file" type="file" required disabled={revisionPending} onChange={() => markDirty(revisionDirtyKey)} className="block max-w-full text-sm" /></label>
+                    <label className="grid gap-1 text-sm">{initialBid.financialEnvelopeId ? copy.revisionFinancialOptional : copy.revisionFinancialRequired}<FileDropInput name="revision-financial-file" type="file" required disabled={revisionPending} onChange={() => markDirty(revisionDirtyKey)} /></label>
                     <Button type="submit" variant="outline" disabled={revisionPending}>{revisionPending ? copy.uploading : copy.uploadRevisionFinancial}</Button>
                   </form>
                 )}
@@ -500,14 +501,13 @@ export function TenderBidActions({
                         <label htmlFor={`bid-${envelope}-file`} className="text-sm">
                           {copy.chooseFile}
                         </label>
-                        <input
+                        <FileDropInput
                           id={`bid-${envelope}-file`}
                           name="file"
                           type="file"
                           required
                           disabled={uncertainEnvelope === envelope || pendingEnvelope !== null || pendingSubmit}
                           onChange={() => markDirty(draftDirtyKey)}
-                          className="block w-full text-sm"
                         />
                       </>
                     )}
@@ -586,14 +586,13 @@ export function TenderBidActions({
                     </p>
                   ) : (
                     <div className="space-y-2 sm:col-span-2">
-                      <input
+                      <FileDropInput
                         aria-label={interpolate(copy.cvFor, { name: member.name || copy.namedTeam })}
                         name="team-cv"
                         type="file"
                         required
                         disabled={teamUpload !== null || pendingSubmit}
                         onChange={() => markDirty(draftDirtyKey)}
-                        className="block w-full text-sm"
                       />
                       <Button type="submit" size="sm" variant="outline" disabled={teamUpload !== null || pendingSubmit}>
                         {teamUpload === member.memberId ? copy.uploadCv : copy.saveCv}

@@ -10,6 +10,7 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 
+import { FileDropInput } from "@/components/file-drop-input";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
@@ -233,7 +234,7 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
             <label htmlFor="site-outage-evidence-file" className="text-sm font-medium">
               {copy.evidenceFile}
             </label>
-            <Input
+            <FileDropInput
               key={fileInputVersion}
               id="site-outage-evidence-file"
               type="file"

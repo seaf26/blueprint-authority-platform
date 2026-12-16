@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { dashboardMessages, interpolate, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type DocumentRecord = {
   id: string;
   kind: "boq" | "conditions" | "specifications" | "penaltyRules";
@@ -237,7 +238,7 @@ export function ProjectDocumentRegister({
             </label>
             <label className="grid gap-2 text-sm md:col-span-2" htmlFor="document-file">
               {copy.file}
-              <Input id="document-file" name="file" type="file" required onChange={() => { uploadAttempt.current = null; }} />
+              <FileDropInput id="document-file" name="file" type="file" required onChange={() => { uploadAttempt.current = null; }} />
             </label>
             <div className="flex flex-wrap items-center gap-3 md:col-span-2">
               <Button type="submit" disabled={busy || uncertainUpload}>

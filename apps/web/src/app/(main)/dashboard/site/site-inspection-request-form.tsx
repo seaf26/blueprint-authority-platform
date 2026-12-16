@@ -30,6 +30,7 @@ import {
   siteVoiceNoteCopy,
 } from "./site-voice-notes";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type WorkItem = {
   id: string;
@@ -708,7 +709,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
           </Label>
           <Label>
             {copy.completedWorkPhoto}
-            <Input
+            <FileDropInput
               disabled={staged || Boolean(fileVersionId)}
               type="file"
               accept="image/jpeg,image/png,image/webp"

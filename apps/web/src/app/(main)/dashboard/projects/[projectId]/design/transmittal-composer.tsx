@@ -14,6 +14,7 @@ import { transmittalComposeCopy } from "@/lib/i18n/transmittal-compose-copy";
 
 import { DesignRevisionEvidencePreview } from "./drawings/[drawingId]/revisions/evidence-preview";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type RevisionChoice = {
   drawingNumber: string;
   drawingTitle: string;
@@ -594,9 +595,8 @@ export function TransmittalComposer({
                 <div className="space-y-3">
                   <p className="text-muted-foreground text-sm">{steps.coverLetterHint}</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      aria-label={copy.chooseFile}
-                      className="block min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm file:me-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <FileDropInput
+                      aria-label={copy.chooseFile} className="min-w-0 flex-1"
                       disabled={busy !== null || uploadRetryRequired}
                       onChange={(event) => {
                         const selected = event.currentTarget.files?.[0] ?? null;

@@ -22,6 +22,7 @@ import type { PendingOwnerIpcClaim } from "@/server/auth/dashboard-data.mjs";
 import { PaymentMutationStatus } from "./payment-mutation-status";
 import { clearPaymentCommandId, clearPaymentEvidenceVersion, fileContentFingerprint, paymentCsrfToken, readPaymentEvidenceVersion, stablePaymentCommandId, storePaymentEvidenceVersion } from "./ipc-payment-command";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type QueueResponse = { status: string; items?: PendingOwnerIpcClaim[] };
 type Command = { fingerprint: string; id: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -312,7 +313,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor={`owner-payable-evidence-${item.claimId}`}>{copy.payableEvidence}</Label>
-                <Input id={`owner-payable-evidence-${item.claimId}`} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled={busy !== null} onChange={async (event) => {
+                <FileDropInput id={`owner-payable-evidence-${item.claimId}`} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled={busy !== null} onChange={async (event) => {
                   const file = event.target.files?.[0] ?? null;
                   markDirty(`${item.claimId}:payable`);
                   setPayableEvidence((current) => { const next = { ...current }; delete next[item.claimId]; return next; });

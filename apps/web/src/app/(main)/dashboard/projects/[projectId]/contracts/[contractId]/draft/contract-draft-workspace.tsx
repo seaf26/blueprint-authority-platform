@@ -12,6 +12,7 @@ import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
 import { formatDate, postJson } from "@/lib/onboarding-client";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Line = {
   item_code: string;
   description: string;
@@ -284,7 +285,7 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
                 <h3 className="font-medium text-sm">{text.boq.importTitle}</h3>
                 <div className="mt-3 grid gap-3">
                   <p className="text-muted-foreground text-xs">{text.boq.importHelp}</p>
-                  <input type="file" accept=".csv,text/csv" onChange={readCsvFile} aria-label={text.boq.importFile} className="text-sm" />
+                  <FileDropInput type="file" accept=".csv,text/csv" onChange={readCsvFile} aria-label={text.boq.importFile} />
                   <textarea value={csv} onChange={(event) => setCsv(event.target.value)} dir="ltr" className="min-h-28 w-full rounded-md border bg-background px-3 py-2 font-mono text-xs" />
                   <div>
                     <Button type="button" variant="outline" onClick={importCsv}>

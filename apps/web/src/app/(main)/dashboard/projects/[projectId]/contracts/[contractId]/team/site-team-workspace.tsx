@@ -24,6 +24,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type SiteTeamChange = {
   id: string;
   member_id: string;
@@ -490,7 +491,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="team-member-cv">{copy.cv}</Label>
-                <Input
+                <FileDropInput
                   id="team-member-cv"
                   type="file"
                   disabled={proposalPending}

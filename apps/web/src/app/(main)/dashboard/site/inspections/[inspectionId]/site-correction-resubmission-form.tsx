@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Props = {
   businessVersion: number;
   contractId: string;
@@ -105,8 +106,7 @@ export function SiteCorrectionResubmissionForm({ contractId, inspectionId, busin
     <form className="grid gap-3" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} onSubmit={submit}>
       <label className="grid gap-2 text-sm">
         {copy.resubmissionEvidenceLabel}
-        <input
-          className="rounded-md border px-3 py-2"
+        <FileDropInput
           disabled={pending}
           multiple
           type="file"

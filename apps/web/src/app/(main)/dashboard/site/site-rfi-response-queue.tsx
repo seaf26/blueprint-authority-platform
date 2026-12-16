@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type ResponseItem = {
   id: string;
   state: "routed";
@@ -224,7 +225,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
                 <label htmlFor={`site-rfi-answer-attachment-${item.id}`} className="text-sm font-medium">
                   {responseCopy.supportingFile}
                 </label>
-                <Input
+                <FileDropInput
                   id={`site-rfi-answer-attachment-${item.id}`}
                   type="file"
                   disabled={busy === item.id || Boolean(pending[item.id])}

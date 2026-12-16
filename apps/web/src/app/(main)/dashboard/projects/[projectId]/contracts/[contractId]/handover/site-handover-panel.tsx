@@ -16,6 +16,7 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 import type { DashboardLocaleCopy, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type { ContractSiteHandoverResult } from "@/server/auth/dashboard-data.mjs";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Ready = Extract<ContractSiteHandoverResult, { status: "ready" }>;
 type EligibleSigners = {
   ownerProjectManagers: Array<{ accountId: string; label: string }>;
@@ -433,10 +434,9 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                   <label className="text-sm font-medium" htmlFor="handover-attachment">
                     {copy.addPrivateEvidence}
                   </label>
-                  <input
+                  <FileDropInput
                     id="handover-attachment"
                     ref={attachmentFileInputRef}
-                    className="block w-full text-sm"
                     type="file"
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0] ?? null;

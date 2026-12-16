@@ -11,6 +11,7 @@ import { formatProjectDate, formatProjectDateTime, projectDateInputValue } from 
 import type { TenderPrequalificationWorkspace as Workspace } from "@/server/auth/dashboard-data.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type Props = { workspace: Workspace; locale: DashboardLocale; timeZone: string };
 type EvidenceVersion = Workspace["evidenceVersions"][number];
 
@@ -328,10 +329,10 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                   ))}
                 </select>
               </label>
-              <label className="grid gap-2 text-sm">
-                {copy.file}
-                <input
-                  className="rounded-md border px-3 py-2"
+              <div className="grid gap-2 text-sm">
+                <span>{copy.file}</span>
+                <FileDropInput
+                  aria-label={copy.file}
                   type="file"
                   name="file"
                   disabled={isPending}
@@ -340,7 +341,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                     ?.acceptedMediaTypes.join(",")}
                   required
                 />
-              </label>
+              </div>
               <label className="grid gap-2 text-sm">
                 {uploadRequiresExpiry ? copy.expiryDateRequired : copy.expiryDate}
                 <input

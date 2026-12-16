@@ -69,6 +69,7 @@ const mocks = {
     CardTitle: element("h2"),
   },
   "@/components/ui/input": { Input: element("input") },
+  "@/components/file-drop-input": { FileDropInput: element("input") },
   "@/components/ui/label": { Label: element("label") },
   "@/components/ui/native-select": { NativeSelect: element("select") },
   "@/components/ui/textarea": { Textarea: element("textarea") },
@@ -458,7 +459,7 @@ test("RFI composer guards drafts and clears only after explicit reset or a confi
     rfiComposeSource,
     /function reset\(\) \{[\s\S]*?fileInputRef\.current\.value = "";[\s\S]*?setFile\(null\);/,
   );
-  assert.match(rfiComposeSource, /<Input\s+ref=\{fileInputRef\}\s+id="site-rfi-attachment"\s+type="file"/);
+  assert.match(rfiComposeSource, /<FileDropInput\s+ref=\{fileInputRef\}\s+id="site-rfi-attachment"\s+type="file"/);
   assert.match(
     rfiComposeSource,
     /if \(!evidenceId && file\) \{\s*const body = new FormData\(\);\s*body\.append\("file", file, file\.name\);/,

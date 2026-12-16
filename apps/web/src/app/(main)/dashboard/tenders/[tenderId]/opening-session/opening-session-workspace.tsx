@@ -10,6 +10,7 @@ import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
 import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
 
+import { FileDropInput } from "@/components/file-drop-input";
 type MinutesEntry = { bid_id: string; total_minor: number; currency: string; remarks: string | null };
 export type OpeningSessionData = {
   tender_id: string;
@@ -329,7 +330,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                   <form onSubmit={createContract} className="grid gap-4 sm:grid-cols-2">
                     <label className="grid gap-1.5 text-sm sm:col-span-2">
                       {text.contract.file}
-                      <input name="terms_file" type="file" required className="text-sm" />
+                      <FileDropInput name="terms_file" type="file" required />
                     </label>
                     <label className="grid gap-1.5 text-sm">
                       {text.contract.retention}
