@@ -2,7 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ import {
 } from "@/lib/design-unfreeze-retry.mjs";
 import type { ProjectDesignTenderReadinessResult } from "@/server/auth/dashboard-data.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { freezeBlockerCopy } from "@/lib/i18n/freeze-blocker-copy";
 
 function csrfToken(): string | null {
   const cookie = document.cookie
@@ -96,6 +99,8 @@ export function DisciplineReadiness({
   const [blockers, setBlockers] = useState<
     Array<{ type: string; drawingId: string; drawingNumber: string; commentId?: string; status: string }>
   >([]);
+  const [blockedDiscipline, setBlockedDiscipline] = useState<string | null>(null);
+  const why = freezeBlockerCopy[locale];
 
   function closeUnfreeze() {
     clearDirty(dirtyKey);
@@ -118,6 +123,50 @@ export function DisciplineReadiness({
 
   function blockerStatusLabel(status: string): string {
     return copy.blockerStates[status as keyof typeof copy.blockerStates] ?? status;
+  }
+
+  /** Plain reason, who acts, and where to go for one freeze blocker. */
+  function blockerHelp(blocker: { type: string; drawingId: string; commentId?: string | null; status: string; revisionId?: string | null }) {
+    const base = `/dashboard/projects/${encodeURIComponent(projectId)}/design`;
+    if (blocker.type === "major-comment-not-closed") {
+      return {
+        reason: interpolate(why.majorComment, { status: blockerStatusLabel(blocker.status).toLowerCase() }),
+        href: blocker.commentId ? `${base}/comments/${encodeURIComponent(blocker.commentId)}` : `${base}/drawings/${encodeURIComponent(blocker.drawingId)}/revisions`,
+        label: blocker.commentId ? why.openComment : why.openDrawing,
+      };
+    }
+    const reason =
+      blocker.status === "pending-ceo-approval"
+        ? why.waitingCeo
+        : blocker.status === "rejected"
+          ? why.rejected
+          : ["missing", "draft", "awaiting_evidence"].includes(blocker.status)
+            ? why.notSubmitted
+            : why.inReview;
+    return {
+      reason,
+      href: `${base}/drawings/${encodeURIComponent(blocker.drawingId)}/revisions${blocker.revisionId ? `#revision-${encodeURIComponent(blocker.revisionId)}` : ""}`,
+      label: why.openDrawing,
+    };
+  }
+
+  function blockerRow(blocker: { type: string; drawingId: string; drawingNumber: string; commentId?: string | null; status: string; revisionId?: string | null }) {
+    const help = blockerHelp(blocker);
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1">
+          <span className="font-medium" dir="ltr">{blocker.drawingNumber}</span>
+          {" · "}
+          <span dir="auto">{help.reason}</span>
+        </p>
+        <Button asChild size="sm" variant="outline">
+          <Link href={help.href}>
+            {help.label}
+            <ArrowRight aria-hidden className="rtl:rotate-180" />
+          </Link>
+        </Button>
+      </div>
+    );
   }
 
   function readinessReasonLabel(type: string): string {
@@ -165,7 +214,7 @@ export function DisciplineReadiness({
         confirmState(discipline, "frozen");
         refreshPage();
       } else if (body?.status === "blocked") {
-        setMessage(interpolate(copy.blocked, { discipline: disciplineLabel(discipline) }));
+        setBlockedDiscipline(discipline);
         const items = Array.isArray(body.blockers) ? body.blockers : [];
         setBlockers(
           items.filter(
@@ -381,14 +430,11 @@ export function DisciplineReadiness({
                             <ul className="space-y-2 ps-4 text-muted-foreground">
                               {reason.blockers.map((blocker) => (
                                 <li key={`${blocker.drawingId}-${blocker.type}-${blocker.type === "major-comment-not-closed" ? blocker.commentId : "revision"}`}>
-                                  <span dir="ltr">{blocker.drawingNumber}</span>: {" "}
-                                  {blocker.type === "drawing-not-approved"
-                                    ? interpolate(copy.drawingBlocker, {
-                                        status: blockerStatusLabel(blocker.currentRevisionStatus),
-                                      })
-                                    : interpolate(copy.commentBlocker, {
-                                        status: blockerStatusLabel(blocker.commentState),
-                                      })}
+                                  {blockerRow(
+                                      blocker.type === "drawing-not-approved"
+                                        ? { type: blocker.type, drawingId: blocker.drawingId, drawingNumber: blocker.drawingNumber, status: blocker.currentRevisionStatus, revisionId: blocker.currentRevisionId }
+                                        : { type: blocker.type, drawingId: blocker.drawingId, drawingNumber: blocker.drawingNumber, status: blocker.commentState, commentId: blocker.commentId },
+                                  )}
                                   <details className="ms-2 inline-block text-xs text-muted-foreground">
                                     <summary className="cursor-pointer">{copy.fileReference}</summary>
                                     <span className="mt-1 block break-all" dir="ltr">
@@ -459,18 +505,23 @@ export function DisciplineReadiness({
           </p>
         ) : null}
         {blockers.length > 0 ? (
-          <ul className="list-disc space-y-1 ps-5 text-sm" aria-label={copy.blockersLabel}>
-            {blockers.map((blocker) => (
-              <li key={`${blocker.drawingId}-${blocker.commentId ?? blocker.type}`}>
-                <span dir="ltr">{blocker.drawingNumber}</span>: {" "}
-                <span dir="auto">
-                  {blocker.type === "drawing-not-approved"
-                    ? interpolate(copy.drawingBlocker, { status: blockerStatusLabel(blocker.status) })
-                    : interpolate(copy.commentBlocker, { status: blockerStatusLabel(blocker.status) })}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div
+            className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+            role="alert"
+          >
+            <p className="flex items-center gap-2 font-semibold">
+              <TriangleAlert aria-hidden className="size-4 shrink-0" />
+              {interpolate(why.title, { discipline: blockedDiscipline ? disciplineLabel(blockedDiscipline) : "" })}
+            </p>
+            <p>{why.intro}</p>
+            <ul className="space-y-2" aria-label={copy.blockersLabel}>
+              {blockers.map((blocker) => (
+                <li className="rounded-md border border-amber-200 bg-background/70 p-2.5 text-foreground dark:border-amber-900" key={`${blocker.drawingId}-${blocker.commentId ?? blocker.type}`}>
+                  {blockerRow(blocker)}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </CardContent>
       <Dialog
