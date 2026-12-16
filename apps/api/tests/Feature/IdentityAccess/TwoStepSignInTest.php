@@ -168,6 +168,21 @@ class TwoStepSignInTest extends TestCase
             ->assertOk()->assertJsonPath('data.twoStep', false);
     }
 
+    /** Owner decision 16 Dec 2026: with the main switch off, every account signs in with its password and no email is sent. */
+    public function test_with_two_step_switched_off_everyone_signs_in_with_the_password_alone(): void
+    {
+        Mail::fake();
+        config(['identity_access.two_step.enabled' => false, 'identity_access.two_step.platform_admins_required' => true]);
+        $this->person(['two_step_enabled' => true], ['two_step_required' => true, 'company_types' => ['Platform']]);
+
+        $this->postJson('/api/v1/auth/sign-in/start', ['email' => 'p@example.test', 'password' => 'correct-password-1'])
+            ->assertOk()->assertJsonPath('data.twoStep', false);
+        $this->grant('p@example.test', 'correct-password-1')->assertOk();
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+        self::assertSame(0, DB::table('two_step_challenges')->count());
+    }
+
     public function test_sign_in_limits_follow_the_visitor_address_only_when_the_web_app_proves_itself(): void
     {
         config(['identity_access.bff.shared_secret' => 'bff-secret-for-test']);

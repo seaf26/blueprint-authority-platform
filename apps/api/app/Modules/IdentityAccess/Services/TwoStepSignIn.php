@@ -48,6 +48,9 @@ final class TwoStepSignIn
 
     public function requiredFor(User $user): bool
     {
+        if (! config('identity_access.two_step.enabled', false)) {
+            return false;
+        }
         if ((bool) $user->two_step_enabled) {
             return true;
         }

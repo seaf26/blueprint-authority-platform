@@ -11,6 +11,12 @@ return [
     ],
     'two_step' => [
         /*
+         * Owner decision 16 Dec 2026: no mail provider yet, so nobody is asked for an emailed code and every account
+         * signs in with its password alone. Set TWO_STEP_ENABLED=true once real email is set up; the rules below
+         * (own choice, company requirement, platform administrators) then apply again.
+         */
+        'enabled' => (bool) env('TWO_STEP_ENABLED', false),
+        /*
          * Spec 349: members of the Platform company always need the emailed second step. Only a local or test
          * environment may switch this off (TWO_STEP_PLATFORM_REQUIRED=false); production leaves it on.
          */
