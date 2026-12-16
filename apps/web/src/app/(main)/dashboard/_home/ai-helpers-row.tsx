@@ -140,11 +140,12 @@ export function AiHelpersRow({ locale }: { locale: DashboardLocale }) {
 
   return (
     <section aria-labelledby="home-ai-helpers" className="flex min-w-0 flex-col gap-3" data-testid="home-ai-helpers">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      {/* Owner 16 Dec 2026 ("the ai card position here not great"): a short list at the top of Home's side column. */}
+      <div className="flex flex-col gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <AiMark />
           <div className="min-w-0">
-            <h2 className="text-lg leading-tight font-semibold" id="home-ai-helpers">
+            <h2 className="text-base leading-tight font-semibold" id="home-ai-helpers">
               {copy.title}
             </h2>
             <p className="text-muted-foreground text-sm">{copy.intro}</p>
@@ -156,57 +157,57 @@ export function AiHelpersRow({ locale }: { locale: DashboardLocale }) {
             : copy.usedUp}
         </AiAllowance>
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+      <ul className="flex flex-col divide-y">
         {cards.map((card) => {
           const Icon = ICONS[card.key];
           const words = copy.helpers[card.key];
           const [first, ...others] = card.links;
           return (
             <li
-              className="group bg-card hover:border-primary/40 relative flex flex-col gap-2 rounded-xl border p-4 shadow-xs transition-colors"
+              className="group hover:bg-muted/40 relative -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors"
               data-helper={card.key}
               key={card.key}
             >
-              <div className="flex items-start justify-between gap-3">
-                <span
-                  aria-hidden
-                  className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg"
-                >
-                  <Icon className="size-4.5" />
-                </span>
-                <ArrowUpRightIcon
-                  aria-hidden
-                  className="text-muted-foreground group-hover:text-foreground size-4 transition-colors rtl:-scale-x-100"
-                />
-              </div>
-              <Link
-                className="leading-snug font-medium after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
-                href={first.href}
-                prefetch={false}
+              <span
+                aria-hidden
+                className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg"
               >
-                {words.name}
-              </Link>
-              <p className="text-muted-foreground text-sm leading-snug">{words.hint}</p>
-              {several && first.place.projectLabel ? (
-                <p className="text-muted-foreground relative z-10 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <bdi className="text-foreground">{first.place.projectLabel}</bdi>
-                  {others.length > 0 ? (
-                    <>
-                      <span>· {copy.also}</span>
-                      {others.map((link) => (
-                        <Link
-                          className="underline underline-offset-2"
-                          href={link.href}
-                          key={link.href}
-                          prefetch={false}
-                        >
-                          <bdi>{link.place.projectLabel}</bdi>
-                        </Link>
-                      ))}
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
+                <Icon className="size-4.5" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <Link
+                  className="leading-snug font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none"
+                  href={first.href}
+                  prefetch={false}
+                >
+                  {words.name}
+                </Link>
+                <p className="text-muted-foreground text-sm leading-snug">{words.hint}</p>
+                {several && first.place.projectLabel ? (
+                  <p className="text-muted-foreground relative z-10 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <bdi className="text-foreground">{first.place.projectLabel}</bdi>
+                    {others.length > 0 ? (
+                      <>
+                        <span>· {copy.also}</span>
+                        {others.map((link) => (
+                          <Link
+                            className="underline underline-offset-2"
+                            href={link.href}
+                            key={link.href}
+                            prefetch={false}
+                          >
+                            <bdi>{link.place.projectLabel}</bdi>
+                          </Link>
+                        ))}
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
+              </div>
+              <ArrowUpRightIcon
+                aria-hidden
+                className="text-muted-foreground group-hover:text-foreground mt-1 size-4 shrink-0 transition-colors rtl:-scale-x-100"
+              />
             </li>
           );
         })}

@@ -9,11 +9,14 @@ const ask = read("../src/app/(main)/dashboard/projects/[projectId]/project-ask-b
 const prequal = read("../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/prequal-answers-review.tsx");
 const site = read("../src/lib/i18n/site-create-copy.ts");
 
-test("Home shows the AI row after what waits on the person and before the projects", () => {
+test("Home shows the AI helpers at the top of the side column, after the tasks and projects", () => {
+  // Owner 16 Dec 2026: one card in the wide main column left a gap, so the helpers moved to the side column.
   const waiting = home.indexOf('aria-labelledby="home-waiting"');
-  const helpers = home.indexOf("<AiHelpersRow locale={locale} />");
   const projects = home.indexOf('aria-labelledby="home-projects"');
-  assert.ok(waiting > 0 && helpers > waiting && projects > helpers);
+  const aside = home.indexOf("<aside");
+  const helpers = home.indexOf("<AiHelpersRow locale={locale} />");
+  const figures = home.indexOf("<Figures");
+  assert.ok(waiting > 0 && projects > waiting && aside > projects && helpers > aside && figures > helpers);
 });
 
 test("no empty box: the row is not drawn while the AI is off or the person has no helper", () => {

@@ -179,9 +179,6 @@ export function RoleHome({
             </section>
           ) : null}
 
-          {/* Spec 356, owner 12 Dec 2026: the AI helpers this person can use. Not drawn while the AI is off. */}
-          <AiHelpersRow locale={locale} />
-
           <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-lg font-semibold" id="home-projects">
@@ -221,6 +218,9 @@ export function RoleHome({
 
         {/* Side column: figures, unfinished forms and the person's last actions, each a card only when it has something. */}
         <aside className="*:bg-card flex min-w-0 flex-col gap-4 *:rounded-xl *:border *:p-4">
+          {/* Spec 356, owner 12 Dec 2026: the AI helpers this person can use. Not drawn while the AI is off.
+              Owner 16 Dec 2026: moved from the main column to the top of the side column. */}
+          <AiHelpersRow locale={locale} />
           <Figures
             actions={actions}
             copy={copy}
