@@ -14,7 +14,8 @@ import { permittedProjectDetails, projectDesignComments, projectDesignDrawingRev
 import type { DesignComment } from "@/server/auth/dashboard-data.mjs";
 
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
-import { DrawingManageActions, parseDrawingManageView } from "./drawing-manage-actions";
+import { parseDrawingManageView } from "../../../drawing-manage-data";
+import { DrawingManageActions } from "./drawing-manage-actions";
 import { DrawingWorkspace, type WorkspaceComments } from "./drawing-workspace";
 import { RevisionReservationForm } from "./revision-reservation-form";
 

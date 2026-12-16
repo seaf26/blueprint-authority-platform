@@ -11,45 +11,10 @@ import { Button } from "@/components/ui/button";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { drawingManageCopy, drawingManageError } from "@/lib/i18n/drawing-manage-copy";
 
+import type { RemovalRequest } from "./drawing-manage-data";
+
 // Owner decision 16 Dec 2026: delete requests wait for the consultant project director. The director approves or
 // rejects them here; the designer who asked sees their own requests waiting.
-
-export type RemovalRequest = {
-  id: string;
-  drawingNumber: string;
-  title: string;
-  recordVersion: number;
-  requestedBy: string;
-  reason: string;
-  canDecide: boolean;
-};
-
-export function parseRemovalRequests(data: unknown): RemovalRequest[] {
-  const list = (data as { requests?: unknown } | null)?.requests;
-  if (!Array.isArray(list)) return [];
-  const items: RemovalRequest[] = [];
-  for (const raw of list) {
-    const d = raw as Record<string, unknown>;
-    const request = d.removal_request as { requested_by_label?: unknown; reason?: unknown } | null;
-    if (
-      typeof d.id !== "string" ||
-      typeof d.drawing_number !== "string" ||
-      !Number.isSafeInteger(d.record_version) ||
-      !request
-    )
-      continue;
-    items.push({
-      id: d.id,
-      drawingNumber: d.drawing_number,
-      title: typeof d.title === "string" ? d.title : "",
-      recordVersion: d.record_version as number,
-      requestedBy: typeof request.requested_by_label === "string" ? request.requested_by_label : "—",
-      reason: typeof request.reason === "string" ? request.reason : "",
-      canDecide: d.can_decide_removal === true,
-    });
-  }
-  return items;
-}
 
 function csrfToken(): string | null {
   const cookie = document.cookie

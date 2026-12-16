@@ -21,56 +21,10 @@ import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { drawingManageCopy, drawingManageError } from "@/lib/i18n/drawing-manage-copy";
 import { DRAWING_TYPE_KEYS, drawingUploadCopy } from "@/lib/i18n/drawing-upload-copy";
 
+import type { DrawingManageView } from "../../../drawing-manage-data";
+
 // Owner decision 16 Dec 2026: the designer edits a drawing until it is approved; deleting it needs the consultant
 // project director's approval (the director's own delete happens at once). The server checks every rule again.
-
-export type DrawingManageView = {
-  drawingNumber: string;
-  title: string;
-  drawingType: string;
-  scale: string | null;
-  sheetSize: string | null;
-  recordVersion: number;
-  canEdit: boolean;
-  canRequestRemoval: boolean;
-  canDecideRemoval: boolean;
-  lockReason: "approved" | "frozen" | "transmitted" | "removed" | null;
-  removalRequestedBy: string | null;
-};
-
-/** Reads the API's manage answer; anything unexpected shows no buttons. */
-export function parseDrawingManageView(data: unknown): DrawingManageView | null {
-  if (!data || typeof data !== "object") return null;
-  const d = data as Record<string, unknown>;
-  if (
-    typeof d.drawing_number !== "string" ||
-    typeof d.title !== "string" ||
-    typeof d.drawing_type !== "string" ||
-    !Number.isSafeInteger(d.record_version)
-  ) {
-    return null;
-  }
-  const lock = d.lock_reason;
-  const request = d.removal_request as { requested_by_label?: unknown } | null | undefined;
-  return {
-    drawingNumber: d.drawing_number,
-    title: d.title,
-    drawingType: d.drawing_type,
-    scale: typeof d.scale === "string" ? d.scale : null,
-    sheetSize: typeof d.sheet_size === "string" ? d.sheet_size : null,
-    recordVersion: d.record_version as number,
-    canEdit: d.can_edit === true,
-    canRequestRemoval: d.can_request_removal === true,
-    canDecideRemoval: d.can_decide_removal === true,
-    lockReason: lock === "approved" || lock === "frozen" || lock === "transmitted" || lock === "removed" ? lock : null,
-    removalRequestedBy: requestedBy(request),
-  };
-}
-
-function requestedBy(request: { requested_by_label?: unknown } | null | undefined): string | null {
-  if (!request) return null;
-  return typeof request.requested_by_label === "string" ? request.requested_by_label : "—";
-}
 
 function csrfToken(): string | null {
   const cookie = document.cookie
