@@ -100,7 +100,7 @@ export function ConceptGateSettings({
     : result.state === "unset" ? copy.unset : result.enabled ? copy.enabled : copy.disabled;
 
   return (
-    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <Card id="concept-gate" className="scroll-mt-16" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>

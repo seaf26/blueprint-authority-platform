@@ -177,7 +177,11 @@ export function TransmittalComposer({
   const [issueCommandId, setIssueCommandId] = useState<string | null>(null);
   const [issueBlocked, setIssueBlocked] = useState(false);
   const [busy, setBusy] = useState<"draft" | "upload" | "issue" | null>(null);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [message, setMessage] = useState<{
+    text: string;
+    error: boolean;
+    fixAt?: "concept-gate" | "design-concept-approvals";
+  } | null>(null);
   const [issued, setIssued] = useState<IssueResult | null>(null);
   const [confirmationAction, setConfirmationAction] = useState<"create" | "issue" | null>(null);
   const previewFrame = useRef<HTMLIFrameElement>(null);
@@ -426,6 +430,12 @@ export function TransmittalComposer({
                   ? copy.issueIncomplete
                   : messageForStatus(status, copy),
         error: true,
+        fixAt:
+          reason === "concept-gate-unconfigured"
+            ? "concept-gate"
+            : reason === "concept-approval-required"
+              ? "design-concept-approvals"
+              : undefined,
       });
       // A project rule that someone else must set does not spoil the draft: Issue stays available to retry.
       if (status === "conflict" && reason === null) setIssueBlocked(true);
@@ -657,17 +667,22 @@ export function TransmittalComposer({
         ) : null}
 
         {message ? (
-          <p
+          <div
             aria-live="polite"
             className={
               message.error
-                ? "rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm"
+                ? "space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-destructive text-sm"
                 : "text-sm"
             }
             role={message.error ? "alert" : "status"}
           >
-            {message.text}
-          </p>
+            <p>{message.text}</p>
+            {message.fixAt ? (
+              <Button size="sm" variant="outline" type="button" onClick={() => openFixPlace(message.fixAt as string)}>
+                {message.fixAt === "concept-gate" ? steps.openConceptGate : steps.openConceptApproval}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </CardContent>
       <Dialog
@@ -735,4 +750,13 @@ function ComposeStep({
       </div>
     </li>
   );
+}
+
+/** Jump to the card on this page where a refused issue is fixed, opening its folded section first. */
+function openFixPlace(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  const fold = target.closest("details");
+  if (fold) fold.open = true;
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
 }

@@ -15,6 +15,8 @@ export const transmittalComposeCopy: Record<
     gateUnconfigured: string;
     conceptRequired: string;
     issueDraftChanged: string;
+    openConceptGate: string;
+    openConceptApproval: string;
   }
 > = {
   en: {
@@ -32,6 +34,8 @@ export const transmittalComposeCopy: Record<
     conceptRequired:
       "Can't issue yet: the latest architectural concept must be approved first. The Consultant Project Director approves it in the Concept approval box on the Design page.",
     issueDraftChanged: "This draft changed in another window. Refresh the page, then issue again.",
+    openConceptGate: "Go to the concept gate setting",
+    openConceptApproval: "Go to the concept approval",
   },
   ar: {
     newTransmittal: "إرسال مستندي جديد",
@@ -47,5 +51,7 @@ export const transmittalComposeCopy: Record<
     conceptRequired:
       "لا يمكن الإصدار بعد: يجب اعتماد أحدث فكرة معمارية أولًا. يعتمدها مدير المشروع لدى الاستشاري من مربع اعتماد الفكرة في صفحة التصميم.",
     issueDraftChanged: "تغيّرت هذه المسودة في نافذة أخرى. حدّث الصفحة ثم أصدر مرة أخرى.",
+    openConceptGate: "الانتقال إلى إعداد بوابة الفكرة",
+    openConceptApproval: "الانتقال إلى اعتماد الفكرة",
   },
 };
