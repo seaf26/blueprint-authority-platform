@@ -7,8 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { drawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
-import type { DesignComment, ProjectDesignDrawingRevision } from "@/server/auth/dashboard-data.mjs";
+import type {
+  DesignComment,
+  DesignDrawingApprovers,
+  ProjectDesignDrawingRevision,
+} from "@/server/auth/dashboard-data.mjs";
 
+import { commentPinsFor } from "./comment-pins";
 import { DecisionControls } from "./decision-controls";
 import { DesignRevisionEvidencePreview } from "./evidence-preview";
 import { EvidenceUploadForm } from "./evidence-upload-form";
@@ -16,10 +21,9 @@ import { RaiseDesignCommentForm } from "./raise-comment-form";
 import { DesignRevisionComparison } from "./revision-comparison";
 import { RevisionHashLink } from "./revision-hash-link";
 import { RevisionReservationForm } from "./revision-reservation-form";
-import { DrawingSheetDetails, type DrawingSheetDetailsValue } from "./sheet-details";
 import { DesignRevisionSiteTools } from "./revision-site-tools";
+import { DrawingSheetDetails, type DrawingSheetDetailsValue } from "./sheet-details";
 import { SubmissionControls } from "./submission-controls";
-import { commentPinsFor } from "./comment-pins";
 import { ApprovalSteps, ReviewThread, RevisionStack } from "./workspace-parts";
 
 // The design drawing workspace (owner, 10 Dec 2026: "Yes, rebuild it", after the Stitch "S04 Structural Drawing
@@ -37,6 +41,7 @@ export function DrawingWorkspace({
   projectId,
   drawingId,
   canSubmit,
+  approvers,
   revisions,
   selectedRevisionId,
   basePath,
@@ -48,6 +53,8 @@ export function DrawingWorkspace({
   projectId: string;
   drawingId: string;
   canSubmit: boolean;
+  /** Who sends, receives, signs off and approves this drawing (owner request 16 Dec 2026). */
+  approvers?: DesignDrawingApprovers;
   revisions: ProjectDesignDrawingRevision[];
   selectedRevisionId: string | null;
   /** The page's own path with any scope query, used to build the revision links. */
@@ -130,7 +137,7 @@ export function DrawingWorkspace({
         revisionIds={revisions.map((candidate) => candidate.revisionId)}
       />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <ApprovalSteps revision={revision} copy={text} formatDate={formatDateTime} />
+        <ApprovalSteps revision={revision} copy={text} formatDate={formatDateTime} approvers={approvers} />
         {revisions.filter((candidate) => candidate.fileVersionId).length > 1 ? (
           <Button asChild variant="outline" size="sm">
             <a href="#compare">{text.compare}</a>

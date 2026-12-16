@@ -2293,6 +2293,8 @@ export type ProjectDesignDrawingRevision = {
   canRaiseComment: boolean;
   /** Only the assigned owner technical reviewer may record the technical sign-off. */
   canSignoff?: boolean;
+  /** Owner Technical Reviewers assigned to this revision through a received transmittal. */
+  assignedReviewers?: string[];
   canApproveCeo: boolean;
   canRejectCeo: boolean;
   recordVersion: number;
@@ -2472,8 +2474,11 @@ export function raiseDesignComment(
   input: DesignCommentRaiseInput,
 ): Promise<DesignCommentRaiseResult>;
 
+/** Names of the people who send, receive, sign off and approve a drawing (owner request 16 Dec 2026). */
+export type DesignDrawingApprovers = { send: string[]; receive: string[]; technical: string[]; ceo: string[] };
+
 export type ProjectDesignDrawingRevisionsResult =
-  | { status: "ready"; projectId: string; drawingId: string; canSubmit: boolean; revisions: ProjectDesignDrawingRevision[] }
+  | { status: "ready"; projectId: string; drawingId: string; canSubmit: boolean; approvers: DesignDrawingApprovers; revisions: ProjectDesignDrawingRevision[] }
   | { status: "unauthenticated" }
   | { status: "inaccessible" }
   | { status: "unavailable" };

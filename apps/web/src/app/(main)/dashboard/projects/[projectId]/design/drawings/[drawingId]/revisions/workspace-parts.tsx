@@ -7,7 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import type { DrawingWorkspaceCopy } from "@/lib/i18n/drawing-workspace-copy";
-import type { DesignComment, ProjectDesignDrawingRevision } from "@/server/auth/dashboard-data.mjs";
+import type {
+  DesignComment,
+  DesignDrawingApprovers,
+  ProjectDesignDrawingRevision,
+} from "@/server/auth/dashboard-data.mjs";
 
 import { ShowOnDrawingButton } from "./show-on-drawing-button";
 
@@ -24,15 +28,26 @@ function StepIcon({ state }: { state: StepState["state"] }) {
   return <Circle aria-hidden className="size-3.5" />;
 }
 
-/** Two approval steps for one revision: technical sign-off, then the CEO's decision. */
+/** "Mostafa Kandil (Lead Architect)" → "Mostafa Kandil": the step already says what the person does. */
+function plainNames(names: string[], copy: DrawingWorkspaceCopy): string {
+  if (names.length === 0) return copy.peopleNobody;
+  return names.map((name) => name.replace(/\s*\([^)]*\)\s*$/, "")).join(", ");
+}
+
+/**
+ * Two approval steps for one revision: technical sign-off, then the CEO's decision. Owner request 16 Dec 2026:
+ * each step names who does it, and a line below names who sends the drawing to the owner and who receives it.
+ */
 export function ApprovalSteps({
   revision,
   copy,
   formatDate,
+  approvers,
 }: {
   revision: ProjectDesignDrawingRevision;
   copy: DrawingWorkspaceCopy;
   formatDate: Fmt;
+  approvers?: DesignDrawingApprovers;
 }) {
   const { technicalSignoff, ceoDecision } = revision.decisionHistory;
   const done = (date: string) => ({ state: "done" as const, text: copy.stepDone.replace("{date}", formatDate(date)) });
@@ -46,9 +61,11 @@ export function ApprovalSteps({
   else if (ceoDecision)
     ceo = { state: "rejected", text: copy.stepRejected.replace("{date}", formatDate(ceoDecision.decidedAt)) };
   else if (revision.status === "pending-ceo-approval") ceo = waiting;
+  const assigned = revision.assignedReviewers ?? [];
+  const reviewers = assigned.length > 0 ? assigned : (approvers?.technical ?? []);
   const steps = [
-    { label: copy.stepTechnical, ...technical },
-    { label: copy.stepCeo, ...ceo },
+    { label: copy.stepTechnical, ...technical, people: approvers ? plainNames(reviewers, copy) : null },
+    { label: copy.stepCeo, ...ceo, people: approvers ? plainNames(approvers.ceo, copy) : null },
   ];
   return (
     <nav aria-label={copy.stepsLabel} className="min-w-0">
@@ -73,10 +90,22 @@ export function ApprovalSteps({
                 {index + 1}. {step.label}
               </span>
               <span className="text-muted-foreground text-xs">{step.text}</span>
+              {step.people ? (
+                <span className="text-foreground text-xs" dir="auto">
+                  · {copy.peopleBy.replace("{names}", step.people)}
+                </span>
+              ) : null}
             </span>
           </li>
         ))}
       </ol>
+      {approvers ? (
+        <p className="text-muted-foreground mt-2 text-xs" dir="auto">
+          {copy.peopleRoute
+            .replace("{send}", plainNames(approvers.send, copy))
+            .replace("{receive}", plainNames(approvers.receive, copy))}
+        </p>
+      ) : null}
     </nav>
   );
 }

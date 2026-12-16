@@ -5886,6 +5886,7 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       submittedAt: item.submitted_at,
       canRaiseComment: item.can_raise_comment,
       canSignoff: item.can_signoff === true,
+      assignedReviewers: stringList(item.assigned_reviewers),
       canApproveCeo: item.can_approve_ceo === true,
       canRejectCeo: item.can_reject_ceo === true,
       recordVersion: item.record_version,
@@ -5929,7 +5930,25 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
     }
   }
 
-  return { projectId, drawingId, canSubmit: body.data.can_submit, revisions };
+  const approvers = body.data.approvers;
+  return {
+    projectId,
+    drawingId,
+    canSubmit: body.data.can_submit,
+    // Owner request 16 Dec 2026: who sends, receives, signs off and approves the drawing, by name.
+    approvers: {
+      send: stringList(approvers?.send),
+      receive: stringList(approvers?.receive),
+      technical: stringList(approvers?.technical),
+      ceo: stringList(approvers?.ceo),
+    },
+    revisions,
+  };
+}
+
+/** A list of names from the API; anything else becomes an empty list. */
+function stringList(value) {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === "string" && entry.length > 0) : [];
 }
 
 async function decodeDesignDrawingRevisions(response, projectId, drawingId) {

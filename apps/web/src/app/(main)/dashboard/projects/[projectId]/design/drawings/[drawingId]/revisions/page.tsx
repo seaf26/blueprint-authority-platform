@@ -122,6 +122,7 @@ export default async function Page({ params, searchParams }: PageProps) {
           projectId={result.projectId}
           drawingId={result.drawingId}
           canSubmit={result.canSubmit}
+          approvers={result.approvers}
           revisions={result.revisions}
           selectedRevisionId={selectedRevisionId}
           basePath={basePath}
