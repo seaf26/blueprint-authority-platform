@@ -480,6 +480,12 @@ paths:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}'
   /api/v1/company/price-buildups/{buildupId}/commands:remove:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}~1commands:remove'
+  /api/v1/projects/{projectId}/boq-sheets:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1projects~1{projectId}~1boq-sheets'
+  /api/v1/projects/{projectId}/boq-sheets/{sheetId}:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1projects~1{projectId}~1boq-sheets~1{sheetId}'
+  /api/v1/projects/{projectId}/boq-sheets/{sheetId}/commands:issue:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1projects~1{projectId}~1boq-sheets~1{sheetId}~1commands:issue'
   /api/v1/tenders/{tenderId}/prequalification/questions:
     $ref: './tender-prequalification-questionnaire.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1questions'
   /api/v1/tenders/{tenderId}/prequalification/answers:

@@ -1,0 +1,588 @@
+/**
+ * BOQ sheet (مقايسة) helpers for the tender (spec 358 part 1): reading numbers typed or pasted the Egyptian way,
+ * guessing which Excel column is which, turning rows into sections and lines, gentle checks, and writing the sheet
+ * as an .xlsx file with empty rates. Pure functions; the Excel writer needs only TextEncoder.
+ */
+
+export const LINE_KINDS = ["item", "provisional", "rateOnly"];
+export const MAX_LINES = 3000;
+export const MAX_SECTIONS = 60;
+export const UNIT_SUGGESTIONS = [
+  "m³",
+  "m²",
+  "m.l",
+  "ton",
+  "kg",
+  "no.",
+  "LS",
+  "hour",
+  "day",
+  "م3",
+  "م2",
+  "م.ط",
+  "طن",
+  "كجم",
+  "عدد",
+  "مقطوعية",
+];
+
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+
+/** Turns Arabic-Indic digits, Arabic separators and spaces into a plain decimal string candidate. */
+function plainNumberText(value) {
+  let text = String(value).trim();
+  text = text.replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)));
+  text = text.replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)));
+  text = text.replace(/٫/g, ".").replace(/[٬,\s  ]/g, "");
+  return text;
+}
+
+/**
+ * Reads a quantity or amount. Empty → null. A non-negative number with at most `places` decimals → a tidy string
+ * ("1,250.500" → "1250.5"). Anything else → false.
+ */
+export function readDecimal(value, places) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number" && (!Number.isFinite(value) || value < 0)) return false;
+  const text = plainNumberText(typeof value === "number" ? value.toFixed(places) : value);
+  if (text === "") return null;
+  const match = new RegExp(`^(\\d{1,12})(?:\\.(\\d{1,${places}}))?$`).exec(text);
+  if (!match) {
+    // Excel often keeps tiny float noise (12.300000000001); round it when it is only noise.
+    const loose = /^\d{1,12}\.\d+$/.exec(text);
+    if (!loose) return false;
+    const rounded = Number(text).toFixed(places);
+    if (Math.abs(Number(rounded) - Number(text)) > 1e-9) return false;
+    return readDecimal(rounded, places);
+  }
+  const whole = match[1].replace(/^0+(?=\d)/, "");
+  const fraction = (match[2] ?? "").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
+export function newId() {
+  return globalThis.crypto.randomUUID();
+}
+
+export function newLine(partial = {}) {
+  return { id: newId(), ref: "", description: "", unit: "", quantity: null, kind: "item", amount: null, ...partial };
+}
+
+export function newSection(title, lines = []) {
+  return { id: newId(), title, lines };
+}
+
+export function newSheet(title, currency = "EGP") {
+  return { title, currency, sections: [] };
+}
+
+/** Item numbers like 2.05 for every line, in order. */
+export function autoRef(sectionIndex, lineIndex) {
+  return `${sectionIndex + 1}.${String(lineIndex + 1).padStart(2, "0")}`;
+}
+
+const HEADER_WORDS = {
+  ref: ["م", "رقم", "رقم البند", "البند", "no", "no.", "item", "item no", "item no.", "ref", "code", "s.n", "sn", "#"],
+  description: [
+    "البيان",
+    "بيان",
+    "وصف",
+    "الوصف",
+    "بيان الأعمال",
+    "بيان الاعمال",
+    "description",
+    "item description",
+    "works",
+    "description of work",
+  ],
+  unit: ["الوحدة", "وحدة", "الوحده", "unit", "uom", "u.m"],
+  quantity: ["الكمية", "الكميه", "كمية", "الكميات", "qty", "qty.", "quantity", "quantities"],
+};
+
+function normaliseHeader(value) {
+  return String(value ?? "")
+    .replace(/[ً-ٟـ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function headerField(value) {
+  const text = normaliseHeader(value);
+  if (!text) return null;
+  for (const [field, words] of Object.entries(HEADER_WORDS)) {
+    if (words.some((word) => text === word || (word.length > 2 && text.startsWith(word)))) return field;
+  }
+  return null;
+}
+
+/**
+ * Guesses the heading row and which column holds each field, from the first 25 rows.
+ * Returns { headerRow: index or -1, columns: { ref, description, unit, quantity } } with column indexes or -1.
+ */
+export function guessColumns(rows) {
+  let best = { headerRow: -1, score: 0, columns: { ref: -1, description: -1, unit: -1, quantity: -1 } };
+  rows.slice(0, 25).forEach((row, rowIndex) => {
+    const columns = { ref: -1, description: -1, unit: -1, quantity: -1 };
+    let score = 0;
+    (row ?? []).forEach((cell, columnIndex) => {
+      const field = headerField(cell);
+      if (field && columns[field] === -1) {
+        columns[field] = columnIndex;
+        score += 1;
+      }
+    });
+    if (score > best.score) best = { headerRow: rowIndex, score, columns };
+  });
+  if (best.score >= 2) return { headerRow: best.headerRow, columns: best.columns };
+  return { headerRow: -1, columns: guessByContent(rows) };
+}
+
+/** No headings: the widest text column is the description, a short text column the unit, the first number column after it the quantity. */
+function guessByContent(rows) {
+  const width = Math.max(0, ...rows.map((row) => (row ?? []).length));
+  const stats = Array.from({ length: width }, () => ({ text: 0, length: 0, numbers: 0 }));
+  for (const row of rows.slice(0, 200)) {
+    (row ?? []).forEach((cell, index) => {
+      if (cell === null || cell === undefined || String(cell).trim() === "") return;
+      if (readDecimal(cell, 6) !== false && readDecimal(cell, 6) !== null) stats[index].numbers += 1;
+      else {
+        stats[index].text += 1;
+        stats[index].length += String(cell).length;
+      }
+    });
+  }
+  const average = (stat) => (stat.text ? stat.length / stat.text : 0);
+  let description = -1;
+  stats.forEach((stat, index) => {
+    if (stat.text > 0 && (description === -1 || average(stat) > average(stats[description]))) description = index;
+  });
+  let unit = -1;
+  stats.forEach((stat, index) => {
+    if (index !== description && stat.text > 0 && average(stat) <= 12 && unit === -1 && index > description)
+      unit = index;
+  });
+  let quantity = -1;
+  stats.forEach((stat, index) => {
+    if (quantity === -1 && index > Math.max(description, unit) && stat.numbers > 0) quantity = index;
+  });
+  const ref = description > 0 ? 0 : -1;
+  return { ref, description, unit, quantity };
+}
+
+const TOTAL_WORDS = [
+  "الإجمالي",
+  "الاجمالي",
+  "اجمالي",
+  "إجمالي",
+  "المجموع",
+  "مجموع",
+  "جملة",
+  "total",
+  "sub total",
+  "subtotal",
+  "grand total",
+  "carried forward",
+  "brought forward",
+  "نقل",
+  "ما قبله",
+];
+
+const LEAD_IN_START = /^(بال|توريد|تركيب|عمل |اعمال توريد|أعمال توريد|per |supply|provide|furnish)/i;
+
+const NOTE_START = /^(\d{1,2}\s*[-–.)]\s|[§•▪●◦*]|-\s|ملاحظ|notes?\b|n\.?b\.?\b)/i;
+
+function isNote(description) {
+  return NOTE_START.test(description.trim());
+}
+
+const CLOSES_ITEM = /^\s*(\*|مما جميعه|وحدة القياس|والمحاسبة|the whole|all as)/i;
+
+function isLeadIn(description) {
+  return description.length > 60 || LEAD_IN_START.test(normaliseHeader(description));
+}
+
+function isTotalRow(description) {
+  const text = normaliseHeader(description);
+  return TOTAL_WORDS.some((word) => text === word || text.startsWith(`${word} `) || text.startsWith(word));
+}
+
+/**
+ * Turns spreadsheet rows into sections and lines. Rows after `startRow` with a description and a quantity or unit
+ * become lines; a row with a description but no unit and no quantity starts a new section; total rows are skipped.
+ * Returns { sections, lineCount, skipped: [{ row, reason }] }.
+ */
+export function rowsToSections(rows, columns, startRow, fallbackSectionTitle) {
+  const cell = (row, index) => (index >= 0 && row ? row[index] : null);
+  const text = (value) => (value === null || value === undefined ? "" : String(value).replace(/\s+/g, " ").trim());
+  const sections = [];
+  const skipped = [];
+  let current = null;
+  let lineCount = 0;
+  let leadIn = "";
+  rows.forEach((row, rowIndex) => {
+    if (rowIndex < startRow) return;
+    const description = text(cell(row, columns.description));
+    const unit = text(cell(row, columns.unit));
+    const rawQuantity = cell(row, columns.quantity);
+    const ref = text(cell(row, columns.ref));
+    if (!description && !unit && (rawQuantity === null || text(rawQuantity) === "")) return;
+    if (description && isTotalRow(description)) return;
+    const quantity = readDecimal(rawQuantity, 3);
+    if (description && !unit && (quantity === null || quantity === false)) {
+      // Egyptian BOQs often write the item text on one row and "مما جميعه بالمتر ..." with the quantity below it,
+      // or one lead-in ("بالمتر الطولي توريد مواسير") for several lines. Long or "بالمتر/توريد" rows are lead-ins.
+      // Numbered notes and "ملاحظات" under an item are specification remarks, not sections or item text.
+      if (isNote(description)) {
+        skipped.push({ row: rowIndex + 1, reason: "note" });
+        return;
+      }
+      if (isLeadIn(description)) {
+        leadIn = description;
+        return;
+      }
+      current = newSection(description.slice(0, 200));
+      sections.push(current);
+      leadIn = "";
+      return;
+    }
+    if (!description) {
+      skipped.push({ row: rowIndex + 1, reason: "no-description" });
+      return;
+    }
+    if (lineCount >= MAX_LINES) {
+      skipped.push({ row: rowIndex + 1, reason: "too-many" });
+      return;
+    }
+    if (!current) {
+      current = newSection(fallbackSectionTitle);
+      sections.push(current);
+    }
+    current.lines.push(
+      newLine({
+        ref: ref.slice(0, 20),
+        description: (leadIn ? `${leadIn} ${description}` : description).slice(0, 2000),
+        unit: unit.slice(0, 20),
+        quantity: quantity === false ? null : quantity,
+      }),
+    );
+    if (quantity === false) skipped.push({ row: rowIndex + 1, reason: "quantity-unreadable" });
+    lineCount += 1;
+    // "مما جميعه بالمتر المسطح" closes its item; a shared lead-in ("قطر 2 بوصة", "قطر 4 بوصة") stays for the next lines.
+    if (CLOSES_ITEM.test(description)) leadIn = "";
+  });
+  return {
+    sections: sections.filter((section) => section.lines.length > 0).slice(0, MAX_SECTIONS),
+    lineCount,
+    skipped,
+  };
+}
+
+/** Rows copied from Excel arrive as tab-separated text. */
+export function pastedRows(text) {
+  return String(text)
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n$/, "")
+    .split("\n")
+    .map((line) => line.split("\t"));
+}
+
+/** Gentle checks that never block: empty description, no quantity, repeated description in a section. */
+export function sheetWarnings(sheet) {
+  const warnings = [];
+  sheet.sections.forEach((section) => {
+    const seen = new Set();
+    section.lines.forEach((line) => {
+      if (!line.description.trim()) warnings.push({ lineId: line.id, kind: "no-description" });
+      else {
+        const key = line.description.trim().toLowerCase();
+        if (seen.has(key)) warnings.push({ lineId: line.id, kind: "repeated" });
+        seen.add(key);
+      }
+      if (line.kind === "item" && (line.quantity === null || Number(line.quantity) === 0))
+        warnings.push({ lineId: line.id, kind: "no-quantity" });
+      if (line.kind === "provisional" && (line.amount === null || Number(line.amount) === 0))
+        warnings.push({ lineId: line.id, kind: "no-amount" });
+    });
+  });
+  return warnings;
+}
+
+/** Counts for the summary bar. */
+export function sheetCounts(sheet) {
+  let lines = 0;
+  let provisionalMinor = 0n;
+  for (const section of sheet.sections) {
+    for (const line of section.lines) {
+      lines += 1;
+      if (line.kind === "provisional" && line.amount) {
+        const [whole, fraction = ""] = line.amount.split(".");
+        provisionalMinor += BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+      }
+    }
+  }
+  return { sections: sheet.sections.length, lines, provisionalMinor };
+}
+
+/** What the API accepts: drop anything the page keeps for itself. */
+export function sheetForApi(sheet) {
+  return {
+    title: sheet.title.trim().slice(0, 200) || "BOQ",
+    currency: sheet.currency,
+    sections: sheet.sections.map((section) => ({
+      id: section.id,
+      title: section.title.trim().slice(0, 200) || "—",
+      lines: section.lines.map((line) => ({
+        id: line.id,
+        ref: line.ref.trim().slice(0, 20),
+        description: line.description.trim().slice(0, 2000),
+        unit: line.unit.trim().slice(0, 20),
+        quantity: line.kind === "rateOnly" ? null : line.quantity,
+        kind: line.kind,
+        amount: line.kind === "provisional" ? line.amount : null,
+      })),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- .xlsx writer (stored zip, no compression)
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function zip(files) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.name);
+    const data = encoder.encode(file.text);
+    const crc = crc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);
+    local.setUint16(8, 0, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(local.buffer), name, data);
+    const entry = new DataView(new ArrayBuffer(46));
+    entry.setUint32(0, 0x02014b50, true);
+    entry.setUint16(4, 20, true);
+    entry.setUint16(6, 20, true);
+    entry.setUint16(8, 0x0800, true);
+    entry.setUint32(16, crc, true);
+    entry.setUint32(20, data.length, true);
+    entry.setUint32(24, data.length, true);
+    entry.setUint16(28, name.length, true);
+    entry.setUint32(42, offset, true);
+    central.push(new Uint8Array(entry.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((sum, part) => sum + part.length, 0));
+  let position = 0;
+  for (const part of all) {
+    out.set(part, position);
+    position += part.length;
+  }
+  return out;
+}
+
+const xml = (value) =>
+  String(value)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are not allowed in Excel's XML
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+function columnName(index) {
+  let name = "";
+  let n = index + 1;
+  while (n > 0) {
+    const rest = (n - 1) % 26;
+    name = String.fromCharCode(65 + rest) + name;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name;
+}
+
+/**
+ * The sheet as an .xlsx workbook with empty rates: No., Description, Unit, Quantity, Rate, Amount (= Quantity × Rate),
+ * section subtotals and a grand total. Column G holds each line's id (hidden) so a priced copy can be matched later.
+ * `labels` gives the heading words in the reader's language; `rtl` turns the sheet right-to-left.
+ */
+export function sheetToXlsx(sheet, labels, rtl) {
+  const rows = [];
+  const cellXml = (column, rowNumber, value, style = 0) => {
+    const ref = `${columnName(column)}${rowNumber}`;
+    const s = style ? ` s="${style}"` : "";
+    if (value === null || value === undefined || value === "") return style ? `<c r="${ref}"${s}/>` : "";
+    if (typeof value === "object" && value.formula) return `<c r="${ref}"${s}><f>${xml(value.formula)}</f></c>`;
+    if (typeof value === "object" && value.number !== undefined) return `<c r="${ref}"${s}><v>${value.number}</v></c>`;
+    return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+  };
+  const addRow = (cells, height) => {
+    const number = rows.length + 1;
+    const body = cells
+      .map((value, index) =>
+        Array.isArray(value) ? cellXml(index, number, value[0], value[1]) : cellXml(index, number, value),
+      )
+      .join("");
+    rows.push(`<row r="${number}"${height ? ` ht="${height}" customHeight="1"` : ""}>${body}</row>`);
+    return number;
+  };
+  // Styles: 1 bold title, 2 header, 3 section, 4 wrap text, 5 quantity, 6 money, 7 bold money, 8 rate input
+  addRow([[sheet.title, 1]], 24);
+  addRow([[`${labels.currency}: ${sheet.currency}`, 0]]);
+  addRow([
+    [labels.no, 2],
+    [labels.description, 2],
+    [labels.unit, 2],
+    [labels.quantity, 2],
+    [labels.rate, 2],
+    [labels.amount, 2],
+    [labels.lineId, 2],
+  ]);
+  const subtotalRows = [];
+  sheet.sections.forEach((section) => {
+    addRow([
+      ["", 3],
+      [section.title, 3],
+      ["", 3],
+      ["", 3],
+      ["", 3],
+      ["", 3],
+    ]);
+    const first = rows.length + 1;
+    section.lines.forEach((line) => {
+      const n = rows.length + 1;
+      const quantity = line.kind === "rateOnly" || line.quantity === null ? "" : { number: line.quantity };
+      const amount =
+        line.kind === "provisional"
+          ? line.amount === null
+            ? ""
+            : { number: line.amount }
+          : line.kind === "rateOnly"
+            ? ""
+            : { formula: `IF(E${n}="","",D${n}*E${n})` };
+      const description =
+        line.kind === "provisional"
+          ? `${line.description} (${labels.provisional})`
+          : line.kind === "rateOnly"
+            ? `${line.description} (${labels.rateOnly})`
+            : line.description;
+      addRow([
+        line.ref,
+        [description, 4],
+        line.unit,
+        [quantity, 5],
+        line.kind === "provisional" ? "" : ["", 8],
+        [amount, 6],
+        line.id,
+      ]);
+    });
+    const last = rows.length;
+    const total = addRow([
+      "",
+      [`${labels.subtotal} — ${section.title}`, 3],
+      "",
+      "",
+      "",
+      [{ formula: last >= first ? `SUM(F${first}:F${last})` : "0" }, 7],
+    ]);
+    subtotalRows.push(total);
+  });
+  addRow([
+    "",
+    [labels.grandTotal, 3],
+    "",
+    "",
+    "",
+    [{ formula: subtotalRows.length ? subtotalRows.map((row) => `F${row}`).join("+") : "0" }, 7],
+  ]);
+
+  const sheetXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<sheetViews><sheetView workbookViewId="0"${rtl ? ' rightToLeft="1"' : ""}><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="60" customWidth="1"/><col min="3" max="3" width="10" customWidth="1"/>` +
+    `<col min="4" max="4" width="13" customWidth="1"/><col min="5" max="5" width="14" customWidth="1"/><col min="6" max="6" width="18" customWidth="1"/>` +
+    `<col min="7" max="7" width="38" hidden="1" customWidth="1"/></cols>` +
+    `<sheetData>${rows.join("")}</sheetData></worksheet>`;
+  const styles =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.###"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>` +
+    `<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
+    `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>` +
+    `<fill><patternFill patternType="solid"><fgColor rgb="FFEFEFEA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFBE6"/></patternFill></fill></fills>` +
+    `<borders count="2"><border/><border><left style="thin"><color rgb="FFD0D0CC"/></left><right style="thin"><color rgb="FFD0D0CC"/></right><top style="thin"><color rgb="FFD0D0CC"/></top><bottom style="thin"><color rgb="FFD0D0CC"/></bottom></border></borders>` +
+    `<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9">` +
+    `<xf/>` +
+    `<xf fontId="2" applyFont="1"/>` +
+    `<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>` +
+    `<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+    `<xf borderId="1" applyBorder="1"><alignment wrapText="1" vertical="top"/></xf>` +
+    `<xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>` +
+    `</cellXfs></styleSheet>`;
+  const name = xml(
+    String(labels.sheetName)
+      .slice(0, 31)
+      .replace(/[\\/?*[\]:]/g, " "),
+  );
+  return zip([
+    {
+      name: "[Content_Types].xml",
+      text:
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+        `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
+        `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+        `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+        `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    },
+    {
+      name: "_rels/.rels",
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    },
+    {
+      name: "xl/workbook.xml",
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
+    },
+    {
+      name: "xl/_rels/workbook.xml.rels",
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    },
+    { name: "xl/worksheets/sheet1.xml", text: sheetXml },
+    { name: "xl/styles.xml", text: styles },
+  ]);
+}

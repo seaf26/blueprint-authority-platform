@@ -284,6 +284,7 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
+use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\AmendTenderEvaluationCriteriaController;
@@ -688,6 +689,17 @@ Route::prefix('v1')->group(function (): void {
         // Owner request 2026-12-10: the project's Tender page.
         Route::get('projects/{projectId}/tenders', ListProjectTendersController::class)
             ->whereUuid('projectId')->name('tender.project-tenders.index');
+        // Owner request 2026-12-17: the owner builds the BOQ sheet (مقايسة) in the app (spec 358 part 1).
+        Route::get('projects/{projectId}/boq-sheets', [TenderBoqSheetController::class, 'index'])
+            ->whereUuid('projectId')->name('tender.boq-sheets.index');
+        Route::post('projects/{projectId}/boq-sheets', [TenderBoqSheetController::class, 'store'])
+            ->whereUuid('projectId')->middleware('throttle:60,1')->name('tender.boq-sheets.store');
+        Route::get('projects/{projectId}/boq-sheets/{sheetId}', [TenderBoqSheetController::class, 'show'])
+            ->whereUuid(['projectId', 'sheetId'])->name('tender.boq-sheets.show');
+        Route::put('projects/{projectId}/boq-sheets/{sheetId}', [TenderBoqSheetController::class, 'update'])
+            ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:120,1')->name('tender.boq-sheets.update');
+        Route::post('projects/{projectId}/boq-sheets/{sheetId}/commands:issue', [TenderBoqSheetController::class, 'issue'])
+            ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:30,1')->name('tender.boq-sheets.issue');
         Route::get('tenders/{tenderId}/status', ReadTenderStatusController::class)
             ->whereUuid('tenderId')
             ->name('tender.status.show');

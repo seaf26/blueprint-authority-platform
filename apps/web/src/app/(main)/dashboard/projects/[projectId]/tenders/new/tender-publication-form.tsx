@@ -17,6 +17,8 @@ import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { tenderBlockerCopy } from "@/lib/i18n/tender-blocker-copy";
 
+import { BoqChoice } from "./boq-sheet-builder";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIME = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
 const BASE_EVIDENCE_KINDS = [
@@ -193,6 +195,43 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
   const [requiresBidBond, setRequiresBidBond] = useState(false);
   const [scopeKind, setScopeKind] = useState<"full_project" | "sections">("full_project");
   const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
+  // Spec 358: the BOQ is built here or picked from Project Documents; a sheet used in the tender adds a new file.
+  const [boqDocuments, setBoqDocuments] = useState(documents);
+  const [boqId, setBoqId] = useState("");
+
+  async function uploadBoq(kind: "boq", file: File): Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }> {
+    const csrf = csrfToken();
+    if (!csrf) return { ok: false, denied: false };
+    const title = file.name.replace(/\.[^.]+$/, "").slice(0, 255) || file.name.slice(0, 255);
+    const previous = boqDocuments.find((item) => item.kind === kind && item.title === title && item.isCurrent);
+    const documentId = previous?.id ?? crypto.randomUUID();
+    const body = new FormData();
+    body.set("commandId", crypto.randomUUID());
+    body.set("documentId", documentId);
+    body.set("kind", kind);
+    body.set("title", title);
+    body.set("expectedVersion", String(previous?.version ?? 0));
+    body.set("file", file, file.name);
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/documents`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRF-Token": csrf },
+        body,
+      });
+      const result = await response.json();
+      if (result?.status !== "uploaded") return { ok: false, denied: result?.status === "denied" };
+      const listed = await fetch(`/api/projects/${encodeURIComponent(projectId)}/documents`, { credentials: "same-origin", cache: "no-store" })
+        .then((reply) => reply.json())
+        .catch(() => null);
+      const list = Array.isArray(listed?.documents) ? (listed.documents as ProjectDocument[]) : null;
+      if (list) setBoqDocuments(list);
+      const created = list?.find((item) => item.id === documentId && item.isCurrent);
+      return created ? { ok: true, fileVersionId: created.fileVersionId } : { ok: false, denied: false };
+    } catch {
+      return { ok: false, denied: false };
+    }
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -397,23 +436,38 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
           <CardDescription>{copy.documentsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <Field id="boq-version" label={copy.boq}>
-            <select
-              id="boq-version"
-              name="boq-version"
-              required
-              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
-            >
-              <option value="">{copy.chooseBoq}</option>
-              {documents
-                .filter((item) => item.kind === "boq" && item.isCurrent)
-                .map((item) => (
-                  <option key={item.fileVersionId} value={item.fileVersionId}>
-                    {item.title} · v{item.version} · {item.filename}
-                  </option>
-                ))}
-            </select>
-          </Field>
+          <input type="hidden" name="boq-version" value={boqId} />
+          <BoqChoice
+            anchorId="boq-version"
+            label={copy.boq}
+            projectId={projectId}
+            locale={locale}
+            selectedFileVersionId={boqId}
+            upload={uploadBoq}
+            onUse={(fileVersionId) => {
+              setBoqId(fileVersionId);
+              markDirty(draftKey);
+            }}
+            uploadSlot={
+              <Field id="boq-version-select" label={copy.chooseBoq}>
+                <select
+                  id="boq-version-select"
+                  value={boqId}
+                  onChange={(event) => setBoqId(event.target.value)}
+                  className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
+                >
+                  <option value="">{copy.chooseBoq}</option>
+                  {boqDocuments
+                    .filter((item) => item.kind === "boq" && item.isCurrent)
+                    .map((item) => (
+                      <option key={item.fileVersionId} value={item.fileVersionId}>
+                        {item.title} · v{item.version} · {item.filename}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            }
+          />
           <Field id="penalty-rules-version" label={copy.penaltyRules}>
             <select
               id="penalty-rules-version"

@@ -1,0 +1,63 @@
+export type BoqLineKind = "item" | "provisional" | "rateOnly";
+
+export type BoqSheetLine = {
+  id: string;
+  ref: string;
+  description: string;
+  unit: string;
+  quantity: string | null;
+  kind: BoqLineKind;
+  amount: string | null;
+};
+
+export type BoqSheetSection = { id: string; title: string; lines: BoqSheetLine[] };
+
+export type BoqSheetContent = { title: string; currency: string; sections: BoqSheetSection[] };
+
+export type BoqColumns = { ref: number; description: number; unit: number; quantity: number };
+
+export type BoqSheetWarning = { lineId: string; kind: "no-description" | "repeated" | "no-quantity" | "no-amount" };
+
+export type BoqXlsxLabels = {
+  sheetName: string;
+  currency: string;
+  no: string;
+  description: string;
+  unit: string;
+  quantity: string;
+  rate: string;
+  amount: string;
+  lineId: string;
+  subtotal: string;
+  grandTotal: string;
+  provisional: string;
+  rateOnly: string;
+};
+
+export const LINE_KINDS: BoqLineKind[];
+export const MAX_LINES: number;
+export const MAX_SECTIONS: number;
+export const UNIT_SUGGESTIONS: string[];
+
+export function readDecimal(value: unknown, places: number): string | null | false;
+export function newId(): string;
+export function newLine(partial?: Partial<BoqSheetLine>): BoqSheetLine;
+export function newSection(title: string, lines?: BoqSheetLine[]): BoqSheetSection;
+export function newSheet(title: string, currency?: string): BoqSheetContent;
+export function autoRef(sectionIndex: number, lineIndex: number): string;
+export function guessColumns(rows: unknown[][]): { headerRow: number; columns: BoqColumns };
+export function rowsToSections(
+  rows: unknown[][],
+  columns: BoqColumns,
+  startRow: number,
+  fallbackSectionTitle: string,
+): {
+  sections: BoqSheetSection[];
+  lineCount: number;
+  skipped: { row: number; reason: "no-description" | "too-many" | "quantity-unreadable" | "note" }[];
+};
+export function pastedRows(text: string): string[][];
+export function sheetWarnings(sheet: BoqSheetContent): BoqSheetWarning[];
+export function sheetCounts(sheet: BoqSheetContent): { sections: number; lines: number; provisionalMinor: bigint };
+export function sheetForApi(sheet: BoqSheetContent): BoqSheetContent;
+export function sheetToXlsx(sheet: BoqSheetContent, labels: BoqXlsxLabels, rtl: boolean): Uint8Array;
