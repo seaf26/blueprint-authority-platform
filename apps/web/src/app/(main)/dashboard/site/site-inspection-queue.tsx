@@ -8,14 +8,22 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
+import { BlockerHelp } from "@/components/blocker-help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { siteInspectionQueueMessages } from "@/lib/dashboard-locale";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A 403 that is the role saying no, not a stale page (the session check answers `invalid`); only then is anyone told. */
+async function refusedForRole(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  const body = (await response.json().catch(() => null)) as { status?: string } | null;
+  return body?.status !== "invalid";
+}
 type Item = {
   id: string;
   state: "open" | "claimed";
@@ -54,6 +62,9 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
   const [sortMode, setSortMode] = useState<"submitted" | "deadline">("submitted");
   const [claiming, setClaiming] = useState<string | null>(null);
   const [claimMessage, setClaimMessage] = useState("");
+  // Owner rule 17 Dec 2026: an action refused because it is the Resident Engineer's step names them and tells them.
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const blockerCopy = executionBlockerCopy[locale];
   const [selectedAssignees, setSelectedAssignees] = useState<Record<string, string>>({});
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
@@ -106,6 +117,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
     if (!contractId) return;
     setClaiming(inspectionId);
     setClaimMessage("");
+    setRefusal(null);
     try {
       const response = await fetch(`/api/contracts/${contractId}/site-inspections/${inspectionId}/claim`, {
         method: "POST",
@@ -120,6 +132,8 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
           router.push(`/dashboard/site/inspections/${inspectionId}?contractId=${contractId}&projectId=${projectId}#grade`);
           return;
         }
+      } else if (await refusedForRole(response)) {
+        setRefusal(blockerCopy.inspectionClaimNeedsRe);
       } else if (response.status === 403) {
         setClaimMessage(copy.claimForbidden);
       } else if (response.status === 404 || response.status === 409) {
@@ -138,6 +152,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
     if (!contractId || !selectedAssignees[item.id]) return;
     setClaiming(item.id);
     setClaimMessage("");
+    setRefusal(null);
     try {
       const response = await fetch(`/api/contracts/${contractId}/site-inspections/${item.id}/reassign`, {
         method: "POST",
@@ -145,6 +160,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
         body: JSON.stringify({ commandId: crypto.randomUUID(), targetAccountId: selectedAssignees[item.id], recordVersion: item.record_version }),
       });
       if (response.ok) setClaimMessage(copy.reassignSucceeded);
+      else if (await refusedForRole(response)) setRefusal(blockerCopy.inspectionReassignNeedsRe);
       else if (response.status === 403) setClaimMessage(copy.reassignForbidden);
       else if (response.status === 404 || response.status === 409) setClaimMessage(copy.reassignUnavailable);
       else setClaimMessage(copy.reassignFailed);
@@ -159,6 +175,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
     if (!contractId || !selectedAssignees[item.id]) return;
     setClaiming(item.id);
     setClaimMessage("");
+    setRefusal(null);
     try {
       const response = await fetch(`/api/contracts/${contractId}/site-inspections/${item.id}/send`, {
         method: "POST",
@@ -166,6 +183,7 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
         body: JSON.stringify({ targetAccountId: selectedAssignees[item.id] }),
       });
       if (response.ok) setClaimMessage(copy.sendSucceeded);
+      else if (await refusedForRole(response)) setRefusal(blockerCopy.inspectionSendNeedsRe);
       else if (response.status === 403) setClaimMessage(copy.sendForbidden);
       else if (response.status === 404 || response.status === 409) setClaimMessage(copy.sendUnavailable);
       else setClaimMessage(copy.sendFailed);
@@ -198,6 +216,19 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
         {claimMessage ? (
           <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
             {claimMessage}
+          </p>
+        ) : null}
+        {refusal && projectId && UUID.test(projectId) ? (
+          <BlockerHelp
+            projectId={projectId}
+            blockers={[{ kind: "site.inspection-needs-re", subjectId: contractId, reason: refusal }]}
+            notify
+            title={blockerCopy.siteTitle}
+          />
+        ) : null}
+        {refusal && !(projectId && UUID.test(projectId)) ? (
+          <p className="text-sm" role="alert">
+            {refusal}
           </p>
         ) : null}
       </div>

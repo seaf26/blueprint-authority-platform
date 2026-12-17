@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\BlockerHelp\Services\BlockerHelp;
 use App\Modules\ProjectNotifications\Services\DailyDigests;
 use App\Modules\Site\Services\NotifySiteQualityReports;
 use App\Modules\Site\Services\ScanSiteItpOverdue;
@@ -17,6 +18,11 @@ Artisan::command('notifications:send-daily-digests', function (DailyDigests $dig
     $sent = $digests->sendDue();
     $this->info("Daily digests: {$sent['queued']} queued, {$sent['empty']} with nothing to send, {$sent['no_email']} without an e-mail address.");
 })->purpose('Send the opt-in daily digest e-mails that are due (08:00 project time, never when empty)');
+
+Artisan::command('blocker-help:deliver-chat', function (BlockerHelp $help): void {
+    $posted = $help->deliverDueChat();
+    $this->info("Blocker reminders: {$posted} team chat message(s) posted now that working hours began.");
+})->purpose('Post the blocker reminders that waited for working hours in the contract team chat (owner request 2026-12-17)');
 
 Artisan::command('site:notifications:scan-overdue', function (ScanSiteNotificationDeadlines $scan): void {
     $contracts = $scan->scanActiveContracts();

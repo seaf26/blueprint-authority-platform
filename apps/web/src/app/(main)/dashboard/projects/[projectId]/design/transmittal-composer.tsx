@@ -4,12 +4,14 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { CheckCircle2, ExternalLink, FileText } from "lucide-react";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { designBlockerCopy } from "@/lib/i18n/design-blocker-copy";
 import { transmittalComposeCopy } from "@/lib/i18n/transmittal-compose-copy";
 
 import { DesignRevisionEvidencePreview } from "./drawings/[drawingId]/revisions/evidence-preview";
@@ -181,7 +183,8 @@ export function TransmittalComposer({
   const [message, setMessage] = useState<{
     text: string;
     error: boolean;
-    fixAt?: "concept-gate" | "design-concept-approvals";
+    /** Owner rule 17 Dec 2026: a concept-gate refusal shows why, who can fix it, and tells them. */
+    blocker?: "design.concept-gate-unconfigured" | "design.concept-approval-required";
   } | null>(null);
   const [issued, setIssued] = useState<IssueResult | null>(null);
   const [confirmationAction, setConfirmationAction] = useState<"create" | "issue" | null>(null);
@@ -434,11 +437,11 @@ export function TransmittalComposer({
                   ? copy.issueIncomplete
                   : messageForStatus(status, copy),
         error: true,
-        fixAt:
+        blocker:
           reason === "concept-gate-unconfigured"
-            ? "concept-gate"
+            ? "design.concept-gate-unconfigured"
             : reason === "concept-approval-required"
-              ? "design-concept-approvals"
+              ? "design.concept-approval-required"
               : undefined,
       });
       // A project rule that someone else must set does not spoil the draft: Issue stays available to retry.
@@ -679,7 +682,23 @@ export function TransmittalComposer({
           </ol>
         ) : null}
 
-        {message ? (
+        {message?.blocker ? (
+          <BlockerHelp
+            projectId={projectId}
+            notify
+            title={designBlockerCopy[locale].issueTitle}
+            blockers={[
+              {
+                kind: message.blocker,
+                reason: message.text,
+                fixHref: `/dashboard/projects/${encodeURIComponent(projectId)}/design#${
+                  message.blocker === "design.concept-gate-unconfigured" ? "concept-gate" : "design-concept-approvals"
+                }`,
+              },
+            ]}
+          />
+        ) : null}
+        {message && !message.blocker ? (
           <div
             aria-live="polite"
             className={
@@ -690,11 +709,6 @@ export function TransmittalComposer({
             role={message.error ? "alert" : "status"}
           >
             <p>{message.text}</p>
-            {message.fixAt ? (
-              <Button size="sm" variant="outline" type="button" onClick={() => openFixPlace(message.fixAt as string)}>
-                {message.fixAt === "concept-gate" ? steps.openConceptGate : steps.openConceptApproval}
-              </Button>
-            ) : null}
           </div>
         ) : null}
       </CardContent>
@@ -763,13 +777,4 @@ function ComposeStep({
       </div>
     </li>
   );
-}
-
-/** Jump to the card on this page where a refused issue is fixed, opening its folded section first. */
-function openFixPlace(id: string) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  const fold = target.closest("details");
-  if (fold) fold.open = true;
-  target.scrollIntoView({ behavior: "smooth", block: "start" });
 }

@@ -165,7 +165,7 @@ final readonly class AccountNotifications
             }
         }
 
-        $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects)];
+        $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects)];
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')
             ->where('customer_account_id', $accountId)
@@ -340,6 +340,50 @@ final readonly class AccountNotifications
         }
 
         return $labels;
+    }
+
+    /**
+     * Owner decision 2026-12-17: someone is blocked and this person can clear it. Kept 7 days; the link is the fix
+     * page worked out by the server when the request was made, and the page there checks access again.
+     *
+     * @param  array<string,string>  $projects
+     * @return list<array<string,mixed>>
+     */
+    private function blockerHelp(string $accountId, array $projects): array
+    {
+        if ($projects === []) {
+            return [];
+        }
+        $rows = DB::table('blocker_help_requests as b')
+            ->leftJoin('customer_accounts as who', 'who.id', '=', 'b.requester_customer_account_id')
+            ->where('b.recipient_customer_account_id', $accountId)
+            ->whereIn('b.project_id', array_keys($projects))
+            // Waiting reminders appear only from their working-hours delivery time (owner request 2026-12-17).
+            ->where('b.deliver_at', '<=', now())
+            ->where('b.deliver_at', '>=', now()->subDays(self::CHAT_WINDOW_DAYS))
+            ->orderByDesc('b.deliver_at')
+            ->limit(self::LIMIT_PER_KIND)
+            ->get(['b.id', 'b.project_id', 'b.kind', 'b.subject_label', 'b.target_path', 'b.deliver_at', 'b.urgent', 'who.label as requester']);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (string) $row->id,
+                'key' => 'blocker:'.$row->id,
+                'kind' => 'blocker-help',
+                'code' => (string) $row->kind,
+                'projectId' => (string) $row->project_id,
+                'projectLabel' => $projects[(string) $row->project_id] ?? '',
+                'personLabel' => $row->requester === null ? null : (string) $row->requester,
+                'drawingNumber' => (string) $row->subject_label,
+                'targetPath' => (string) $row->target_path,
+                'urgent' => (bool) $row->urgent,
+                'readAt' => null,
+                'occurredAt' => $row->deliver_at,
+            ];
+        }
+
+        return $items;
     }
 
     /** @return list<array<string,mixed>> */

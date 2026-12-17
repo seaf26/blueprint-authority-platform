@@ -11,7 +11,8 @@ export type BellKind =
   | "design-revision"
   | "team-chat-message"
   | "team-member-left"
-  | "access-ended";
+  | "access-ended"
+  | "blocker-help";
 
 export type BellItem = {
   id: string;
@@ -25,6 +26,8 @@ export type BellItem = {
   personLabel?: string | null;
   /** Team chat items: messages from others not seen yet (owner request 16 Dec 2026). */
   unreadMessages?: number;
+  /** Blocker reminders marked urgent by the person who is blocked (owner request 17 Dec 2026). */
+  urgent?: boolean;
   targetPath: string;
   readAt: string | null;
   occurredAt: string;
@@ -140,6 +143,8 @@ export const bellCopy = {
     chatTitleMany: "{count} new messages in the team chat.",
     leftTitle: "{person} no longer has access as {role}.",
     endedTitle: "Your access to {project} as {role} ended.",
+    blockerTitle: "{person} is waiting on you: {subject} — {what}.",
+    urgentPrefix: "URGENT: ",
     fallbackTitle: "Something new happened on your project.",
     pageIntro: "Everything new across your projects, newest first.",
     newBadge: "New",
@@ -160,14 +165,50 @@ export const bellCopy = {
     chatTitleMany: "{count} رسائل جديدة في دردشة الفريق.",
     leftTitle: "لم يعد {person} يملك الوصول بدور {role}.",
     endedTitle: "انتهى وصولك إلى مشروع {project} بدور {role}.",
+    blockerTitle: "{person} ينتظرك: {subject} — {what}.",
+    urgentPrefix: "عاجل: ",
     fallbackTitle: "حدث جديد في مشروعك.",
     pageIntro: "كل جديد في مشاريعك، الأحدث أولًا.",
     newBadge: "جديد",
   },
 } as const;
 
+/** Owner decision 17 Dec 2026: what the blocked person needs from you, per blocker kind. */
+const BLOCKER_WHAT: Record<string, { en: string; ar: string }> = {
+  "design.revision-awaiting-ceo": { en: "your CEO decision on this drawing", ar: "قرارك كرئيس تنفيذي على هذه اللوحة" },
+  "design.revision-not-submitted": { en: "submit this revision for review", ar: "تقديم هذه المراجعة للمراجعة" },
+  "design.revision-rejected": { en: "upload a corrected revision", ar: "رفع مراجعة مصححة" },
+  "design.revision-in-review": { en: "finish your technical review", ar: "إنهاء مراجعتك الفنية" },
+  "design.revision-not-sent": { en: "send this revision to the owner in a transmittal", ar: "إرسال هذه المراجعة إلى المالك في إرسال مستندي" },
+  "design.transmittal-not-received": { en: "record receipt of the transmittal", ar: "تسجيل استلام الإرسال المستندي" },
+  "design.major-comment-open": { en: "close the Major comment on this drawing", ar: "إغلاق الملاحظة الرئيسية على هذه اللوحة" },
+  "design.concept-gate-unconfigured": { en: "set the concept approval gate", ar: "تحديد بوابة اعتماد الفكرة" },
+  "design.concept-approval-required": { en: "approve the latest architectural concept", ar: "اعتماد أحدث فكرة معمارية" },
+  "design.package-not-frozen": { en: "freeze the design packages", ar: "تجميد حزم التصميم" },
+  "tender.package-incomplete": { en: "complete the tender package", ar: "استكمال حزمة المناقصة" },
+  "tender.committee-missing": { en: "set up the opening committee", ar: "تشكيل لجنة الفتح" },
+  "tender.attendance-missing": { en: "join the bid opening session", ar: "حضور جلسة فتح العطاءات" },
+  "tender.award-not-approved": { en: "approve the award", ar: "اعتماد الترسية" },
+  "contract.draft-incomplete": { en: "complete the contract draft", ar: "استكمال مسودة العقد" },
+  "contract.inspection-sla-missing": { en: "set the inspection response time", ar: "تحديد مدة الرد على طلبات الفحص" },
+  "contract.handover-not-signed": { en: "sign the site handover", ar: "توقيع تسليم الموقع" },
+  "payments.ipc-waiting-re": { en: "review the payment claim", ar: "مراجعة المستخلص" },
+  "payments.ipc-waiting-qs": { en: "certify the payment claim", ar: "اعتماد المستخلص" },
+  "payments.ipc-waiting-owner": { en: "decide on the payment certificate", ar: "اتخاذ قرار بشأن شهادة الدفع" },
+  "site.inspection-needs-re": { en: "act on the inspection request", ar: "اتخاذ إجراء على طلب الفحص" },
+  "site.inspection-needs-contractor": { en: "act on the inspection request", ar: "اتخاذ إجراء على طلب الفحص" },
+  "site.ncr-needs-contractor": { en: "respond to the NCR", ar: "الرد على تقرير عدم المطابقة" },
+  "site.ncr-needs-re": { en: "review the NCR response", ar: "مراجعة الرد على تقرير عدم المطابقة" },
+};
+
 export function bellTitle(item: BellItem, locale: DashboardLocale): string {
   const copy = bellCopy[locale];
+  if (item.kind === "blocker-help") {
+    return (item.urgent === true ? copy.urgentPrefix : "") + copy.blockerTitle
+      .replace("{person}", item.personLabel ?? "")
+      .replace("{subject}", item.drawingNumber ?? item.projectLabel)
+      .replace("{what}", BLOCKER_WHAT[item.code]?.[locale] ?? copy.fallbackTitle);
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -208,6 +249,9 @@ export function bellHref(item: BellItem): string | null {
       return item.targetPath === project ? item.targetPath : null;
     case "access-ended":
       return item.targetPath === "/dashboard/projects" ? item.targetPath : null;
+    case "blocker-help":
+      // The server worked the link out; only same-site dashboard paths are followed.
+      return /^\/dashboard\/[A-Za-z0-9/_#-]+(\?(projectId|contractId)=[0-9a-f-]{36}(&contractId=[0-9a-f-]{36})?)?$/i.test(item.targetPath) ? item.targetPath : null;
     case "design-comment":
       return new RegExp(`^${project}/design/comments/${U}$`, "i").test(item.targetPath) ? item.targetPath : null;
     case "design-revision":
@@ -237,6 +281,7 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "team-chat-message",
         "team-member-left",
         "access-ended",
+        "blocker-help",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       typeof item.projectId !== "string" ||

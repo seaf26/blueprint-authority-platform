@@ -3,11 +3,13 @@ import Link from "next/link";
 import { cn } from "cn";
 import { Check } from "lucide-react";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { tenderOpeningBlocker } from "@/lib/i18n/tender-blocker-copy";
 import { prequalQuestionsCopy } from "@/lib/tender/prequal-questions";
 import type { TenderStatusWorkspace } from "@/server/auth/dashboard-data.mjs";
 
@@ -214,7 +216,14 @@ export function OwnerTenderHub({
 
       {opening ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          <CommitteeCard locale={locale} opening={opening} date={date} />
+          <CommitteeCard
+            locale={locale}
+            opening={opening}
+            date={date}
+            tenderId={tenderId}
+            projectId={projectId}
+            bidDeadline={status ? date(status.deadlines.bid) : null}
+          />
           <AwardCard locale={locale} opening={opening} letter={letter} date={date} projectId={projectId} />
         </div>
       ) : null}
@@ -394,7 +403,21 @@ function BidderTable({
   );
 }
 
-function CommitteeCard({ locale, opening, date }: { locale: DashboardLocale; opening: OpeningSessionData; date: (value: string) => string }) {
+function CommitteeCard({
+  locale,
+  opening,
+  date,
+  tenderId,
+  projectId,
+  bidDeadline,
+}: {
+  locale: DashboardLocale;
+  opening: OpeningSessionData;
+  date: (value: string) => string;
+  tenderId: string;
+  projectId: string;
+  bidDeadline: string | null;
+}) {
   const copy = dashboardMessages[locale].tenderStatus.hub;
   const session = onboardingMessages[locale].tenderAward;
   const format = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
@@ -410,7 +433,9 @@ function CommitteeCard({ locale, opening, date }: { locale: DashboardLocale; ope
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        {opening.session ? null : <OpeningBlockers locale={locale} blockers={blockers} />}
+        {opening.session ? null : (
+          <OpeningBlockers locale={locale} blockers={blockers} tenderId={tenderId} projectId={projectId} bidDeadline={bidDeadline} />
+        )}
         {opening.minutes ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -438,17 +463,32 @@ function CommitteeCard({ locale, opening, date }: { locale: DashboardLocale; ope
   );
 }
 
-function OpeningBlockers({ locale, blockers }: { locale: DashboardLocale; blockers: readonly string[] }) {
+/** Owner decision 17 Dec 2026: why the bids cannot be opened yet, with the fix or who can fix it. Passive list, so nobody is told. */
+function OpeningBlockers({
+  locale,
+  blockers,
+  tenderId,
+  projectId,
+  bidDeadline,
+}: {
+  locale: DashboardLocale;
+  blockers: readonly string[];
+  tenderId: string;
+  projectId: string;
+  bidDeadline: string | null;
+}) {
   const labels = onboardingMessages[locale].tenderAward.session.blockers;
   if (blockers.length === 0) {
     return <p className="text-muted-foreground">{dashboardMessages[locale].tenderStatus.hub.committeeNoBlockers}</p>;
   }
   return (
-    <ul className="list-disc space-y-1 ps-5">
-      {blockers.map((blocker) => (
-        <li key={blocker}>{labels[blocker as keyof typeof labels] ?? blocker}</li>
-      ))}
-    </ul>
+    <BlockerHelp
+      bare
+      projectId={projectId}
+      blockers={blockers.map((blocker) =>
+        tenderOpeningBlocker(blocker, { locale, tenderId, bidDeadline, fallback: labels[blocker as keyof typeof labels] }),
+      )}
+    />
   );
 }
 

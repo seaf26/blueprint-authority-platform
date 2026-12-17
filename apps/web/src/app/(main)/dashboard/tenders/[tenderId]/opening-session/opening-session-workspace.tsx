@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
 import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
+import { tenderBlockerCopy, tenderOpeningBlocker } from "@/lib/i18n/tender-blocker-copy";
 
 import { FileDropInput } from "@/components/file-drop-input";
 type MinutesEntry = { bid_id: string; total_minor: number; currency: string; remarks: string | null };
@@ -58,6 +60,9 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // True once the viewer pressed Open and the server refused: only then are the people who can clear it told.
+  const [openRefused, setOpenRefused] = useState(false);
+  const why = tenderBlockerCopy[locale].opening;
   const base = `/api/tenders/${tenderId}`;
   const viewer = data.viewer;
   const letterActive = data.letter_of_award !== null && data.letter_of_award.state !== "declined";
@@ -66,6 +71,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
     if (result === "csrf-missing") return copy.common.csrfMissing;
     if (result.httpStatus === 401) return copy.common.sessionExpired;
     switch (result.code) {
+      case "OPENING_BLOCKED":
+        return why.refused;
       case "MINUTES_NOT_FINAL":
         return text.award.needFinal;
       case "ALREADY_AWARDED":
@@ -97,7 +104,14 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
       setMessage({ ok: true, text: success });
       after?.();
       router.refresh();
-    } else setMessage({ ok: false, text: failure(result as never) });
+    } else {
+      setMessage({ ok: false, text: failure(result as never) });
+      if (typeof result !== "string" && result.code === "OPENING_BLOCKED") {
+        // Fresh blockers come with the refreshed page data.
+        setOpenRefused(true);
+        router.refresh();
+      }
+    }
   }
 
   function recordMinutes(event: React.FormEvent<HTMLFormElement>) {
@@ -165,17 +179,31 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
         <Card>
           <CardHeader>
             <CardTitle>{text.session.notOpened}</CardTitle>
-            <CardDescription>
-              {data.blockers.length === 0 ? "" : data.blockers.map((code) => text.session.blockers[code as keyof typeof text.session.blockers] ?? code).join(" ")}
-            </CardDescription>
           </CardHeader>
-          {viewer.can_open ? (
-            <CardContent>
-              <Button type="button" disabled={pending} onClick={() => run(`${base}/opening-session`, undefined, text.session.opened)}>
-                {pending ? text.session.opening : text.session.open}
-              </Button>
-            </CardContent>
-          ) : null}
+          <CardContent className="grid gap-4">
+            <BlockerHelp
+              projectId={data.project_id}
+              blockers={data.blockers
+                .filter((code) => code !== "already-opened")
+                .map((code) =>
+                  tenderOpeningBlocker(code, {
+                    locale,
+                    tenderId,
+                    fallback: text.session.blockers[code as keyof typeof text.session.blockers],
+                  }),
+                )}
+              notify={openRefused}
+              title={why.title}
+              intro={why.intro}
+            />
+            {viewer.can_open ? (
+              <div>
+                <Button type="button" disabled={pending} onClick={() => run(`${base}/opening-session`, undefined, text.session.opened)}>
+                  {pending ? text.session.opening : text.session.open}
+                </Button>
+              </div>
+            ) : null}
+          </CardContent>
         </Card>
       ) : (
         <>

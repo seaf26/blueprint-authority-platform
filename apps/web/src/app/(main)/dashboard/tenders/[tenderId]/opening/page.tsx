@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { BlockerHelp } from "@/components/blocker-help";
 import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
+import { tenderBlockerCopy, tenderOpeningBlocker } from "@/lib/i18n/tender-blocker-copy";
 import { permittedProjectDetails, SESSION_COOKIE, tenderOpeningWorkspace } from "@/server/auth/bff";
 
 import { TenderOpeningActions } from "./tender-opening-actions";
@@ -87,7 +89,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       <PageHeader locale={projectLocale} title={copy.title} description={copy.description} />
       {canConfigure ? <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/configure`}>{copy.evaluationSetupLink}</Link> : null}
       <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/opening-session`}>{onboardingMessages[projectLocale].tenderAward.session.link}</Link>
-      <Card>
+      <Card id="opening-check-in">
         <CardHeader>
           <CardTitle>{copy.readiness}</CardTitle>
           <CardDescription>
@@ -108,22 +110,33 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               })}
             </p>
           ) : null}
-          <div className="space-y-2">
-            {workspace.readiness.blockers
+          {/* Owner decision 17 Dec 2026: each blocker says why, links to the fix, or names who can fix it. Passive list: nobody is told from here. */}
+          <BlockerHelp
+            projectId={workspace.projectId}
+            title={tenderBlockerCopy[projectLocale].opening.title}
+            blockers={workspace.readiness.blockers
               // The financial-file protection key is checked where bids are really opened (the opening session), not here.
               .filter((blocker) => blocker !== "financial-envelope-protection-unvalidated")
-              .map((blocker) => (
-              <p key={blocker} className="rounded-md border px-3 py-2 text-sm">
-                {copy.blocker[blocker as keyof typeof copy.blocker] ?? (humanize(blocker) || copy.unknownBlocker)}
-              </p>
-            ))}
-          </div>
+              .map((blocker) =>
+                tenderOpeningBlocker(blocker, {
+                  locale: projectLocale,
+                  tenderId,
+                  openingAt: workspace.configuration
+                    ? formatProjectDateTime(workspace.configuration.openingAt, projectLocale, projectTimeZone)
+                    : null,
+                  present: workspace.configuration ? counts.present : null,
+                  required: workspace.configuration ? counts.required : null,
+                  canConfigure,
+                  fallback: copy.blocker[blocker as keyof typeof copy.blocker] ?? (humanize(blocker) || copy.unknownBlocker),
+                }),
+              )}
+          />
           {canCheckIn ? <TenderOpeningActions tenderId={tenderId} locale={projectLocale} copy={copy.actions} /> : null}
           {checkInNotOpen ? <p className="text-muted-foreground text-sm" role="status">{copy.checkInOpensAt}</p> : null}
         </CardContent>
       </Card>
       {canConfigure ? (
-        <Card>
+        <Card id="opening-configuration">
           <CardContent className="pt-6">
             <TenderOpeningConfiguration
               tenderId={tenderId}

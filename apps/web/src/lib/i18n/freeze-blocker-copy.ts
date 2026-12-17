@@ -18,7 +18,7 @@ export const freezeBlockerCopy: Record<
   en: {
     title: "Why {discipline} won't freeze",
     intro: "Every drawing in the package must be approved and every Major comment closed. Fix these, then press Freeze package again:",
-    waitingCeo: "Waiting for the CEO's decision. The owner's CEO approves it on the drawing page.",
+    waitingCeo: "Waiting for the owner CEO's decision on the drawing page.",
     notSubmitted: "Its latest revision is not submitted yet. The designer submits it for review.",
     rejected: "Its latest revision was rejected. The designer uploads a corrected revision.",
     inReview: "Its latest revision is still in the owner's technical review.",

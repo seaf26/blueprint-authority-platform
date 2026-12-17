@@ -3,9 +3,11 @@
 import { useRef, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
+import { designBlockerCopy } from "@/lib/i18n/design-blocker-copy";
+import { useDocumentLocale } from "@/lib/i18n/use-document-locale";
 
 type SubmissionCopy = {
   submit: string;
@@ -48,6 +50,7 @@ export function SubmissionControls({
   copy: SubmissionCopy;
 }) {
   const router = useRouter();
+  const locale = useDocumentLocale();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [conceptGateState, setConceptGateState] = useState<"unconfigured" | "approval-required" | null>(null);
@@ -121,12 +124,25 @@ export function SubmissionControls({
       <p className="text-muted-foreground text-xs">{copy.authority}</p>
       {message ? <p role="status" aria-live="polite" className="text-sm">{message}</p> : null}
       {conceptGateState ? (
-        <div role="status" className="space-y-1 text-sm">
-          <p>{conceptGateState === "unconfigured" ? copy.conceptGateUnconfigured : copy.conceptApprovalRequired}</p>
-          <Link className="underline underline-offset-4" href={`/dashboard/projects/${encodeURIComponent(projectId)}/design#design-concept-approvals`}>
-            {copy.conceptGateLink}
-          </Link>
-        </div>
+        // Owner rule 17 Dec 2026: say why submit was refused, give the fixer a button, or name and tell who can fix it.
+        <BlockerHelp
+          projectId={projectId}
+          notify
+          title={designBlockerCopy[locale].submitTitle}
+          blockers={[
+            conceptGateState === "unconfigured"
+              ? {
+                  kind: "design.concept-gate-unconfigured",
+                  reason: copy.conceptGateUnconfigured,
+                  fixHref: `/dashboard/projects/${encodeURIComponent(projectId)}/design#concept-gate`,
+                }
+              : {
+                  kind: "design.concept-approval-required",
+                  reason: copy.conceptApprovalRequired,
+                  fixHref: `/dashboard/projects/${encodeURIComponent(projectId)}/design#design-concept-approvals`,
+                },
+          ]}
+        />
       ) : null}
     </div>
   );

@@ -4,7 +4,10 @@ import { ShortRef } from "@/components/short-ref";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { useRef, useState } from "react";
 
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+
+import { type Blocker, BlockerHelp } from "@/components/blocker-help";
+import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -225,7 +228,12 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
   const signCommandId = useRef("");
   const [signPending, setSignPending] = useState(false);
   const [signMessage, setSignMessage] = useState("");
+  // Owner rule 17 Dec 2026: a refused signature says why and, when it waits on someone else, tells them.
+  const [signRefusal, setSignRefusal] = useState<Blocker | null>(null);
   const signCopy = onboardingMessages[locale].handoverSign;
+  const blockerCopy = executionBlockerCopy[locale];
+  const routeParams = useParams<{ projectId?: string }>();
+  const projectId = typeof routeParams.projectId === "string" ? routeParams.projectId : "";
 
   async function signHandover() {
     if (!handover || !signerRole || signPending) return;
@@ -237,6 +245,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     signCommandId.current ||= crypto.randomUUID();
     setSignPending(true);
     setSignMessage("");
+    setSignRefusal(null);
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-handovers/${encodeURIComponent(handover.id)}/sign`, {
         method: "POST",
@@ -248,7 +257,11 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       if (response.ok && body?.status === "signed") {
         setSignMessage(signCopy.success);
         router.refresh();
-      } else if (response.status === 403) setSignMessage(signCopy.denied);
+      } else if (response.status === 403 && body?.status === "denied")
+        setSignRefusal({ kind: "contract.handover-not-signed", subjectId: contractId, reason: blockerCopy.handoverNotSigner });
+      else if (response.status === 422 && body?.status === "attachment-required")
+        setSignRefusal({ kind: "contract.handover-not-signed", subjectId: contractId, reason: blockerCopy.handoverEvidenceMissing });
+      else if (response.status === 403) setSignMessage(signCopy.denied);
       else if (response.status === 409) setSignMessage(signCopy.conflict);
       else setSignMessage(signCopy.failed);
     } catch {
@@ -338,6 +351,10 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
             {signMessage}
           </p>
         ) : null}
+        {signRefusal && projectId ? (
+          <BlockerHelp projectId={projectId} blockers={[signRefusal]} notify title={blockerCopy.handoverTitle} />
+        ) : null}
+        {signRefusal && !projectId ? <p role="alert">{signRefusal.reason}</p> : null}
         <div>
           <Button type="button" disabled={signPending} onClick={signHandover}>
             {signPending ? signCopy.pending : signCopy.button}

@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
+  TriangleAlertIcon,
   UserMinusIcon,
 } from "lucide-react";
 
@@ -113,6 +114,7 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "team-chat-message": MessagesSquareIcon,
   "team-member-left": UserMinusIcon,
   "access-ended": UserMinusIcon,
+  "blocker-help": TriangleAlertIcon,
 };
 
 function RowIcon({ kind }: { kind: BellKind }) {

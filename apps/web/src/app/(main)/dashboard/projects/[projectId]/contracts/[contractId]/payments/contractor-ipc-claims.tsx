@@ -6,6 +6,7 @@ import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/vi
 
 import { ReceiptText } from "lucide-react";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { isQuantityWithinAvailable } from "@/lib/payments/quantity-decimal.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
@@ -58,6 +60,10 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
   const [message, setMessage] = useState("");
   const [revisionOf, setRevisionOf] = useState<{ claimId: string; businessVersion: number } | null>(null);
   const [subscriptionRequired, setSubscriptionRequired] = useState(false);
+  // Owner rule 17 Dec 2026: a refused claim says why in plain words. These reasons are the contractor's own to fix
+  // (quantities, items, grades, their subscription), so nobody else is told.
+  const [claimBlocker, setClaimBlocker] = useState<string | null>(null);
+  const blockerCopy = executionBlockerCopy[locale];
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -122,6 +128,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
       if (typeof candidate.claimId !== "string" || !UUID.test(candidate.claimId) || !Number.isSafeInteger(candidate.businessVersion) || Number(candidate.businessVersion) < 1) return;
       setRevisionOf({ claimId: candidate.claimId, businessVersion: Number(candidate.businessVersion) });
       setMessage("");
+      setClaimBlocker(null);
       document.getElementById("contractor-ipc-claims-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     };
     window.addEventListener("payment-ipc-claim-revision:select", selectRevision);
@@ -135,6 +142,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
     command.current = null;
     saveCommand.current = null;
     setMessage("");
+    setClaimBlocker(null);
   };
 
   const workItems = [...new Map(items.map((item) => [item.workItemRef, { id: item.workItemRef, code: item.workItemCode, unit: item.unit }])).values()];
@@ -176,6 +184,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
     if (!saveCommand.current || saveCommand.current.fingerprint !== fingerprint) saveCommand.current = { fingerprint, id: crypto.randomUUID() };
     setSaving(true);
     setMessage("");
+    setClaimBlocker(null);
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(selectedWorkItemRef)}`, {
         method: "PUT",
@@ -220,6 +229,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
       setDirtyWorkItems((current) => current.filter((workItemId) => workItemId !== selectedWorkItemRef));
       command.current = null;
       setMessage("");
+      setClaimBlocker(null);
       setDiscardOpen(false);
       return;
     }
@@ -291,6 +301,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
     setSubmitting(true);
     setMessage("");
     setSubscriptionRequired(false);
+    setClaimBlocker(null);
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claims`, {
         method: "POST",
@@ -306,7 +317,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
       const body = (await response.json().catch(() => null)) as { status?: string } | null;
       if (response.status === 403 && body?.status === "subscription-required") {
         setSubscriptionRequired(true);
-        setMessage(copy.subscriptionRequired);
+        setClaimBlocker(blockerCopy.claimSubscriptionRequired);
       } else if (response.status === 401 || response.status === 403 || response.status === 404) {
         setMessage(copy.contractUnavailable);
       } else if (response.status === 409) {
@@ -314,7 +325,10 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
         setMessage(copy.conflict);
       } else if (response.status === 422) {
         command.current = null;
-        setMessage(body?.status === "quantity-exceeded" ? copy.exceeds : body?.status === "work-item-mismatch" ? copy.oneClaimPerItem : body?.status === "grade-not-claimable" ? copy.gradeNotClaimable : copy.blocked);
+        if (body?.status === "quantity-exceeded") setClaimBlocker(blockerCopy.claimQuantityExceeded);
+        else if (body?.status === "work-item-mismatch") setClaimBlocker(blockerCopy.claimWorkItemMismatch);
+        else if (body?.status === "grade-not-claimable") setClaimBlocker(blockerCopy.claimGradeNotClaimable);
+        else setMessage(copy.blocked);
       } else if (!response.ok || !["submitted", "replayed"].includes(body?.status ?? "")) {
         setMessage(copy.unconfirmed);
       } else {
@@ -366,6 +380,7 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
             if (saved && !dirtyWorkItems.includes(value)) setQuantities((current) => ({ ...current, ...Object.fromEntries(saved.lines.map((line) => [line.acceptedQuantityId, line.claimedQuantity])) }));
             command.current = null;
             setMessage("");
+            setClaimBlocker(null);
           }}>
             <SelectTrigger id="claim-work-item" className="w-full"><SelectValue placeholder={copy.chooseWorkItem} /></SelectTrigger>
             <SelectContent>
@@ -429,7 +444,14 @@ export function ContractorIpcClaims({ contractId, locale, projectId }: { contrac
       })}
       {message ? (
         <p lang={locale} dir="auto" role="status" className="text-sm">
-          {message}{subscriptionRequired ? <> <Link href="/dashboard/billing" className="text-primary underline underline-offset-4">{copy.billingLink}</Link></> : null}
+          {message}
+        </p>
+      ) : null}
+      {claimBlocker ? <BlockerHelp projectId={projectId} blockers={[{ reason: claimBlocker }]} title={blockerCopy.claimTitle} /> : null}
+      {/* subscriptionRequired: the company admin renews on the Billing page; the link stays for them. */}
+      {subscriptionRequired ? (
+        <p className="text-sm">
+          <Link href="/dashboard/billing" className="text-primary underline underline-offset-4">{copy.billingLink}</Link>
         </p>
       ) : null}
       {draftLoadState === "loading" ? <p className="text-muted-foreground text-sm" role="status">{copy.draftLoading}</p> : null}

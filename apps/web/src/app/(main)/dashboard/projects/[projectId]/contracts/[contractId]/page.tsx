@@ -8,9 +8,11 @@ import { cn } from "cn";
 import { Check } from "lucide-react";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { contractSigningBlockers, executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 import { contractSiteHandover, permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
@@ -191,7 +193,7 @@ export default async function ContractOverviewPage({ params }: Props) {
         <CardContent className="space-y-4">
           <ol className="grid gap-3 lg:grid-cols-3">
             <GateCard copy={copy} gate="signedContract" state={gates.signedContract} number={format.format(1)}>
-              <SignedContractDetail copy={copy} locale={locale} timeZone={timeZone} draft={draft} />
+              <SignedContractDetail copy={copy} locale={locale} timeZone={timeZone} draft={draft} projectId={projectId} contractId={contractId} />
             </GateCard>
             <GateCard copy={copy} gate="siteHandover" state={gates.siteHandover} number={format.format(2)}>
               <HandoverDetail
@@ -286,11 +288,15 @@ function SignedContractDetail({
   locale,
   timeZone,
   draft,
+  projectId,
+  contractId,
 }: {
   copy: Copy;
   locale: DashboardLocale;
   timeZone: string;
   draft: DraftData | null;
+  projectId: string;
+  contractId: string;
 }) {
   if (!draft) return <p className="text-muted-foreground text-xs">{copy.notVisible}</p>;
   const signatures = contractSignatures(draft);
@@ -306,12 +312,13 @@ function SignedContractDetail({
           />
         ))}
       </ul>
+      {/* Owner rule 17 Dec 2026: each gap says why and who fixes it; this overview only shows, it tells nobody. */}
       {draft.state === "Draft" && draft.signing_blockers.length > 0 ? (
-        <ul className="text-muted-foreground list-disc space-y-0.5 ps-4 text-xs">
-          {draft.signing_blockers.map((blocker) => (
-            <li key={blocker}>{blockers[blocker] ?? blocker}</li>
-          ))}
-        </ul>
+        <BlockerHelp
+          projectId={projectId}
+          blockers={contractSigningBlockers(locale, draft.signing_blockers, projectId, contractId, blockers)}
+          title={executionBlockerCopy[locale].signTitle}
+        />
       ) : null}
       <p className="text-muted-foreground text-xs">
         {copy.fingerprint}{" "}

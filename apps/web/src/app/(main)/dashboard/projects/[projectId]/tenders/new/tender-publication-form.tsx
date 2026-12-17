@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { type Blocker, BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
+import { tenderBlockerCopy } from "@/lib/i18n/tender-blocker-copy";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIME = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
@@ -125,27 +127,61 @@ function parseEvidenceExpiryRequirements(data: FormData, bidBondRequired: boolea
   ) as Record<string, boolean>;
 }
 
-function blockerText(blocker: PublicationBlocker, copy: PublicationCopy): string {
-  if (blocker.type === "design-freeze-not-current")
-    return interpolate(copy.blockerDesignFreeze, { discipline: blocker.discipline ? `; ${blocker.discipline}` : "" });
-  if (blocker.type === "work-field-unavailable")
-    return copy.blockerWorkField;
-  if (blocker.type === "file-version-unavailable")
-    return interpolate(copy.blockerFileVersion, { id: blocker.fileVersionId ?? "" });
-  if (blocker.type === "boq-file-version-required") return copy.blockerBoq;
-  if (blocker.type === "conditions-file-versions-required")
-    return copy.blockerConditions;
-  if (blocker.type === "specification-file-versions-required")
-    return copy.blockerSpecifications;
-  if (blocker.type === "prequalification-evidence-formats-incomplete")
-    return copy.blockerEvidence;
-  if (blocker.type === "prequalification-evidence-expiry-requirements-incomplete")
-    return copy.blockerEvidenceExpiry;
-  if (blocker.type === "invalid-prequalification-window")
-    return copy.blockerWindow;
-  if (blocker.type === "bid-bond-requirement-incomplete")
-    return copy.blockerBond;
-  return copy.blockerUnknown;
+/** Where on this form each document kind is chosen. */
+const DOCUMENT_FIELD: Record<string, string> = {
+  boq: "#boq-version",
+  conditions: "#condition-versions",
+  specifications: "#specification-versions",
+  penaltyRules: "#penalty-rules-version",
+};
+
+/**
+ * Owner decision 17 Dec 2026: each publication blocker says why in plain words. An unfrozen design package is fixed
+ * by the consultant project director (BlockerHelp names and tells them); everything else is on this form, so the
+ * button jumps to the field.
+ */
+function toBlocker(blocker: PublicationBlocker, projectId: string, locale: DashboardLocale, documents: ProjectDocument[]): Blocker {
+  const why = tenderBlockerCopy[locale].publish;
+  const file = blocker.fileVersionId ? documents.find((item) => item.fileVersionId === blocker.fileVersionId) : undefined;
+  switch (blocker.type) {
+    case "design-freeze-not-current": {
+      const discipline = blocker.discipline && blocker.discipline !== "unknown" ? blocker.discipline : null;
+      return {
+        kind: "design.package-not-frozen",
+        label: discipline ? (why.disciplines[discipline] ?? discipline) : undefined,
+        reason: discipline ? why.designNotFrozen : why.designNotFrozenAny,
+        fixHref: `/dashboard/projects/${encodeURIComponent(projectId)}/design`,
+      };
+    }
+    case "work-field-unavailable":
+      return { reason: why.workField, fixHref: "#work-field-id" };
+    case "file-version-unavailable":
+      return {
+        label: file?.filename,
+        reason: why.fileUnavailable,
+        fixHref: DOCUMENT_FIELD[blocker.kind ?? file?.kind ?? ""] ?? "#tender-documents",
+      };
+    case "file-version-duplicated":
+      return { label: file?.filename, reason: why.duplicated, fixHref: "#tender-documents" };
+    case "boq-file-version-required":
+      return { reason: why.boq, fixHref: "#boq-version" };
+    case "conditions-file-versions-required":
+      return { reason: why.conditions, fixHref: "#condition-versions" };
+    case "specification-file-versions-required":
+      return { reason: why.specifications, fixHref: "#specification-versions" };
+    case "bid-bond-requirement-incomplete":
+      return { reason: why.bond, fixHref: "#bid-bond-required" };
+    case "prequalification-evidence-formats-incomplete":
+      return { reason: why.evidenceFormats, fixHref: "#evidence-formats" };
+    case "prequalification-evidence-expiry-requirements-incomplete":
+      return { reason: why.evidenceExpiry, fixHref: "#evidence-expiry-requirements" };
+    case "invalid-prequalification-window":
+      return { reason: why.dates, fixHref: "#initial-deadline" };
+    case "section-ref-invalid":
+      return { reason: why.sectionRef, fixHref: "#tender-scope-kind" };
+    default:
+      return { reason: why.unknown };
+  }
 }
 
 export function TenderPublicationForm({ projectId, workFields, documents, locale, timeZone, copy }: Props) {
@@ -355,7 +391,7 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="tender-documents">
         <CardHeader>
           <CardTitle>{copy.documentsTitle}</CardTitle>
           <CardDescription>{copy.documentsDescription}</CardDescription>
@@ -481,7 +517,7 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
           </Field>
           <p className="text-muted-foreground text-sm">{copy.evidenceFormatsHelp}</p>
           <Field id="evidence-expiry-requirements" label={copy.evidenceExpiryRequirements}>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div id="evidence-expiry-requirements" className="grid gap-2 sm:grid-cols-2">
               {(requiresBidBond ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS).map((kind) => (
                 <label className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm" key={kind}>
                   <input
@@ -555,18 +591,13 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
         </Card>
       ) : null}
       {status.kind === "blocked" ? (
-        <Card role="alert">
-          <CardHeader>
-            <CardTitle>{copy.blockersTitle}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-2 ps-5 text-sm">
-              {status.blockers.map((blocker, index) => (
-                <li key={`${blocker.type}-${blocker.fileVersionId ?? index}`}>{blockerText(blocker, copy)}</li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <BlockerHelp
+          projectId={projectId}
+          blockers={status.blockers.map((blocker) => toBlocker(blocker, projectId, locale, documents))}
+          notify
+          title={copy.blockersTitle}
+          intro={tenderBlockerCopy[locale].publish.intro}
+        />
       ) : null}
       {status.kind === "message" ? (
         <p role="alert" className="text-destructive text-sm">

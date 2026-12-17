@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
+import { type Blocker, BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import { useAgentFill } from "@/lib/agent-fill";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
@@ -78,6 +80,12 @@ type NcrDraft = {
 const csrf = () =>
   typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 const isoNow = () => apiDateTime(Date.now()) ?? "";
+/** A 403 that is the role saying no, not a stale page (the session check answers `invalid`); only then is anyone told. */
+async function refusedForRole(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  const body = (await response.clone().json().catch(() => null)) as { status?: string } | null;
+  return body?.status !== "invalid";
+}
 const failureMessage = (status: number, forbidden: string, conflict: string, fallback: string) => {
   if (status === 403) return forbidden;
   if (status === 409) return conflict;
@@ -114,6 +122,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
+  const projectId = search.get("projectId") ?? "";
+  // Owner rule 17 Dec 2026: an NCR step refused because it is someone else's names them and tells them.
+  const [refusal, setRefusal] = useState<Blocker | null>(null);
+  const blockerCopy = executionBlockerCopy[locale];
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<Ncr[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -324,6 +336,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     }
     setBusy(true);
     setMessage("");
+    setRefusal(null);
     const id = ncrId || crypto.randomUUID();
     const uploadKey = raiseUploadCommandId || crypto.randomUUID();
     const commandKey = raiseCommandId || crypto.randomUUID();
@@ -399,6 +412,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
         body: JSON.stringify({ ...command, evidenceFileVersionIds: [fileVersionId] }),
       });
+      if (await refusedForRole(response)) {
+        setRefusal({ kind: "site.ncr-needs-re", subjectId: contractId, reason: blockerCopy.ncrRaiseNeedsRe });
+        return;
+      }
       if (!response.ok) {
         setMessage(
           failureMessage(
@@ -429,6 +446,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     if (!actionTaken || !file || busy) return;
     setBusy(true);
     setMessage("");
+    setRefusal(null);
     const idsKey = `${ncr.ref.recordId}:${ncr.ref.businessVersion}`;
     const ids = responseIds.current.get(idsKey) ?? {
       responseId: crypto.randomUUID(),
@@ -485,6 +503,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           body: JSON.stringify({ ...command, commandId, responseId, evidenceFileVersionIds: [fileVersionId] }),
         },
       );
+      if (await refusedForRole(response)) {
+        setRefusal({ kind: "site.ncr-needs-contractor", subjectId: contractId, reason: blockerCopy.ncrRespondNeedsContractor });
+        return;
+      }
       if (!response.ok) {
         setMessage(
           failureMessage(
@@ -530,6 +552,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     }
     setBusy(true);
     setMessage("");
+    setRefusal(null);
     const decisionId = crypto.randomUUID();
     const commandId = crypto.randomUUID();
     try {
@@ -567,6 +590,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
           }),
         },
       );
+      if (await refusedForRole(response)) {
+        setRefusal({ kind: "site.ncr-needs-re", subjectId: contractId, reason: blockerCopy.ncrReviewNeedsRe });
+        return;
+      }
       if (!response.ok) {
         setMessage(
           failureMessage(
@@ -605,6 +632,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     }
     setBusy(true);
     setMessage("");
+    setRefusal(null);
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(ncr.ref.recordId)}/deadline`, {
         method: "POST",
@@ -994,6 +1022,14 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             </p>
           ) : null}
         </div>
+        {refusal && UUID.test(projectId) ? (
+          <BlockerHelp projectId={projectId} blockers={[refusal]} notify title={blockerCopy.siteTitle} />
+        ) : null}
+        {refusal && !UUID.test(projectId) ? (
+          <p role="alert" className="text-sm">
+            {refusal.reason}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

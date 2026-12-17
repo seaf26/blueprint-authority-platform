@@ -149,7 +149,8 @@ test("Contractor claim panel keeps localized render boundaries and the existing 
   assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /dir="auto" role="status"/);
   assert.match(source, /copy\.conditionResponsibleCompany[\s\S]*?condition\.responsibleCompanyId/);
-  assert.match(source, /body\?\.status === "quantity-exceeded" \? copy\.exceeds : body\?\.status === "work-item-mismatch" \? copy\.oneClaimPerItem : body\?\.status === "grade-not-claimable" \? copy\.gradeNotClaimable : copy\.blocked/);
+  // Owner rule 17 Dec 2026: the claimant's own refusals show as plain reasons in the blocker box (execution-blocker-copy).
+  assert.match(source, /body\?\.status === "quantity-exceeded"\) setClaimBlocker\(blockerCopy\.claimQuantityExceeded\)[\s\S]*?body\?\.status === "work-item-mismatch"\) setClaimBlocker\(blockerCopy\.claimWorkItemMismatch\)[\s\S]*?body\?\.status === "grade-not-claimable"\) setClaimBlocker\(blockerCopy\.claimGradeNotClaimable\)[\s\S]*?else setMessage\(copy\.blocked\)/);
 
   assert.match(source, /fetch\(`\/api\/contracts\/\$\{encodeURIComponent\(contractId\)\}\/payment-ipc-claim-options`, \{ cache: "no-store" \}\)/);
   assert.match(source, /fetch\(`\/api\/contracts\/\$\{encodeURIComponent\(contractId\)\}\/payment-ipc-claims`/);

@@ -165,6 +165,7 @@ use App\Modules\Penalties\Http\Controllers\ListNcrResponseDeadlineCandidatesCont
 use App\Modules\Penalties\Http\Controllers\ListShopDrawingRejectionCandidatesController;
 use App\Modules\ProjectNotifications\Http\Controllers\DailyDigestPreferenceController;
 use App\Modules\ProjectNotifications\Http\Controllers\AccountNotificationsController;
+use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
 use App\Modules\ProjectNotifications\Http\Controllers\ListProjectNotificationsController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkAllProjectNotificationsReadController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkProjectNotificationReadController;
@@ -1480,6 +1481,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')->whereUuid('notificationId')->name('projects.notifications.read');
         Route::post('projects/{projectId}/notifications/commands:read-all', MarkAllProjectNotificationsReadController::class)
             ->whereUuid('projectId')->name('projects.notifications.read-all');
+        // Owner decision 2026-12-17: why an action is blocked, a link if you can fix it, else tell who can (once a day).
+        Route::post('projects/{projectId}/blocker-help', BlockerHelpController::class)
+            ->whereUuid('projectId')->middleware('throttle:60,1')->name('projects.blocker-help');
         Route::get('projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content', DownloadAssignedDesignTransmittalFileController::class)
             ->whereUuid('projectId')
             ->whereUuid('transmittalId')

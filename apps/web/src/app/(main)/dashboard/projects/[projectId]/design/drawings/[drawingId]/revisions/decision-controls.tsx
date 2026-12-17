@@ -2,9 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { designBlockerCopy } from "@/lib/i18n/design-blocker-copy";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Revision = {
@@ -228,13 +229,21 @@ export function DecisionControls({
     notSentToOwner &&
     (revision.assignedReviewers?.length ?? 0) === 0
   ) {
+    // Owner rule 17 Dec 2026: a passive notice (no notify): the consultant document controller sees the button, everyone
+    // else sees who sends it. The sign-off refusal itself carries no reason from the API, so it keeps its plain message.
     return (
-      <div className="flex flex-col items-start gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-        <p className="text-sm">{notSentToOwner.text}</p>
-        <Button asChild size="sm">
-          <Link href={notSentToOwner.href}>{notSentToOwner.linkLabel}</Link>
-        </Button>
-      </div>
+      <BlockerHelp
+        projectId={projectId}
+        title={designBlockerCopy[locale].notSentTitle}
+        blockers={[
+          {
+            kind: "design.revision-not-sent",
+            subjectId: revision.revisionId,
+            reason: notSentToOwner.text,
+            fixHref: notSentToOwner.href,
+          },
+        ]}
+      />
     );
   }
   if (revision.status === "submitted" && revision.fileVersionId && revision.canSignoff !== true) {

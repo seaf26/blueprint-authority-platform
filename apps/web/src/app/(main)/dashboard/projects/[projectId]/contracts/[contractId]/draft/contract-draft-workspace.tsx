@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { type BoqLineInput, parseBoqCsv, toMinorUnits } from "@/lib/boq-csv.mjs";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
+import { contractSigningBlockers, executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
 import { formatDate, postJson } from "@/lib/onboarding-client";
 
@@ -71,6 +73,10 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [rows, setRows] = useState<Row[]>(() => (data.items.length > 0 ? data.items.map(toRow) : [emptyRow()]));
   const [csv, setCsv] = useState("");
+  // Owner rule 17 Dec 2026: pressing Sign while something is missing tells the people who can fix it.
+  const [signRefused, setSignRefused] = useState(false);
+  const blockerCopy = executionBlockerCopy[locale];
+  const signBlockerIntro = signRefused ? blockerCopy.signRefusedIntro : blockerCopy.signIntro;
   const signed = new Set(data.signatures.filter((signature) => signature.matches_current_content).map((signature) => signature.role));
   const youSigned = data.signatures.some((signature) => signature.account_id === data.viewer.account_id && signature.matches_current_content);
   const canSign = data.state === "Draft" && (data.viewer.role === "owner-ceo" || data.viewer.role === "contractor-director") && !youSigned;
@@ -96,6 +102,23 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
       setMessage({ ok: true, text: success });
       router.refresh();
     } else setMessage({ ok: false, text: failure(result as never, invalid) });
+  }
+
+  async function sign() {
+    if (pending) return;
+    setPending(true);
+    setMessage(null);
+    const result = await postJson(`${base}/signatures`, { content_digest: data.content_digest });
+    setPending(false);
+    if (typeof result !== "string" && result.ok) {
+      setSignRefused(false);
+      setMessage({ ok: true, text: text.signing.signed });
+      router.refresh();
+    } else if (typeof result !== "string" && result.code === "SIGNING_BLOCKED") {
+      // The refusal does not carry the list; the refreshed draft does, and the blocker box below shows it.
+      setSignRefused(true);
+      router.refresh();
+    } else setMessage({ ok: false, text: failure(result as never, text.signing.changed) });
   }
 
   function saveTerms(event: React.FormEvent<HTMLFormElement>) {
@@ -356,11 +379,13 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
             <code dir="ltr" className="text-xs">{data.content_digest.slice(0, 16)}…</code>
           </p>
           {data.signing_blockers.length > 0 && data.state === "Draft" ? (
-            <ul className="list-disc ps-5">
-              {data.signing_blockers.map((blocker) => (
-                <li key={blocker}>{text.signing.blockers[blocker as keyof typeof text.signing.blockers] ?? blocker}</li>
-              ))}
-            </ul>
+            <BlockerHelp
+              projectId={projectId}
+              blockers={contractSigningBlockers(locale, data.signing_blockers, projectId, data.contract_id, text.signing.blockers)}
+              notify={signRefused}
+              title={blockerCopy.signTitle}
+              intro={signBlockerIntro}
+            />
           ) : null}
           {data.signatures.length === 0 ? (
             <p className="text-muted-foreground">{text.signing.none}</p>
@@ -387,11 +412,8 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
           {youSigned ? <p role="status">{text.signing.youSigned}</p> : null}
           {canSign ? (
             <div>
-              <Button
-                type="button"
-                disabled={pending || data.signing_blockers.length > 0}
-                onClick={() => send("POST", `${base}/signatures`, { content_digest: data.content_digest }, text.signing.signed, text.signing.changed)}
-              >
+              {/* Left pressable while blocked: the server refuses and tells whoever can fix it (owner rule 17 Dec 2026). */}
+              <Button type="button" disabled={pending} onClick={() => void sign()}>
                 {pending ? text.signing.signing : text.signing.sign}
               </Button>
             </div>

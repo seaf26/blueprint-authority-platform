@@ -48,7 +48,11 @@ const sharedMocks = {
 };
 
 const messages = loadTypescript(localePath).dashboardMessages;
+const tenderBlockerCopyModule = loadTypescript(new URL("../src/lib/i18n/tender-blocker-copy.ts", import.meta.url));
 function MockProjectTimeZoneNote() {
+  return null;
+}
+function MockBlockerHelp() {
   return null;
 }
 
@@ -58,6 +62,8 @@ test("Tender publication form renders Arabic labels, blockers, and both resubmis
     "@/lib/i18n/dashboard-locale": { dashboardMessages: messages },
     "@/lib/i18n/project-date-time.mjs": { projectDateTimeInputToIso: () => null },
     "@/lib/i18n/project-time-zone-note": { ProjectTimeZoneNote: MockProjectTimeZoneNote },
+    "@/components/blocker-help": { BlockerHelp: MockBlockerHelp },
+    "@/lib/i18n/tender-blocker-copy": tenderBlockerCopyModule,
   }).TenderPublicationForm;
   const html = renderToStaticMarkup(
     React.createElement(form, {
@@ -91,7 +97,8 @@ test("Tender publication form renders Arabic labels, blockers, and both resubmis
   assert.match(html, /نشر حزمة المناقصة/);
   assert.equal(messages.ar.tenderPublication.unsavedStatus, "لم يتم نشر إعدادات حزمة المناقصة بعد.");
   const source = readFileSync(formPath, "utf8");
-  assert.match(source, /<ul className="list-disc space-y-2 ps-5 text-sm">/);
+  // Owner decision 17 Dec 2026: blockers show through the shared BlockerHelp list, and the fixers are told.
+  assert.match(source, /<BlockerHelp\s+projectId=\{projectId\}[\s\S]*?notify/);
   assert.doesNotMatch(source, /list-disc[^\"]*pl-5/);
   assert.match(html, /companyRegistration: type\/subtype/);
   assert.match(html, /financialStatements: type\/subtype/);
