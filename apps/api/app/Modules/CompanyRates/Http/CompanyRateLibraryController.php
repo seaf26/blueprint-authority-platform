@@ -26,6 +26,44 @@ final class CompanyRateLibraryController extends Controller
         return $this->respond($user instanceof User && $request->query() === [] ? $library->categories($user) : ['status' => 'inaccessible']);
     }
 
+    public function storeCategory(Request $request, CompanyRateLibrary $library): JsonResponse
+    {
+        return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveGroup($user, 'category', null, $value, $version), 'category');
+    }
+
+    public function updateCategory(Request $request, string $categoryId, CompanyRateLibrary $library): JsonResponse
+    {
+        return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveGroup($user, 'category', $categoryId, $value, $version), 'category');
+    }
+
+    public function storeSubcategory(Request $request, CompanyRateLibrary $library): JsonResponse
+    {
+        return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveGroup($user, 'subcategory', null, $value, $version), 'subcategory');
+    }
+
+    public function updateSubcategory(Request $request, string $subcategoryId, CompanyRateLibrary $library): JsonResponse
+    {
+        return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveGroup($user, 'subcategory', $subcategoryId, $value, $version), 'subcategory');
+    }
+
+    public function moveItems(Request $request, CompanyRateLibrary $library): JsonResponse
+    {
+        $user = $request->user();
+        $input = $request->json()->all();
+        $keys = array_keys($input);
+        sort($keys);
+        $uuid = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
+        $ids = $input['itemIds'] ?? null;
+        if (! $user instanceof User || $keys !== ['itemIds', 'subcategoryId'] || ! is_array($ids) || ! array_is_list($ids)
+            || $ids === [] || count($ids) > 500 || count(array_unique($ids, SORT_REGULAR)) !== count($ids)
+            || array_filter($ids, fn (mixed $id): bool => ! is_string($id) || preg_match($uuid, $id) !== 1) !== []
+            || ! is_string($input['subcategoryId']) || preg_match($uuid, $input['subcategoryId']) !== 1) {
+            return $this->error('VALIDATION_FAILED', 'Send itemIds (1 to 500) and subcategoryId.', 422);
+        }
+
+        return $this->respond($library->moveItems($user, $ids, $input['subcategoryId']));
+    }
+
     public function storeItem(Request $request, CompanyRateLibrary $library): JsonResponse
     {
         return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveItem($user, null, $value, $version), 'item');
@@ -117,6 +155,8 @@ final class CompanyRateLibraryController extends Controller
             'ready', 'saved' => response()->json(['data' => $result['result'] ?? []])->header('Cache-Control', 'private, no-store'),
             'conflict' => $this->error('VERSION_CONFLICT', 'Someone changed this first. Reload and try again.', 409),
             'duplicate' => $this->error('DUPLICATE_CODE', 'Your library already has an item with this code.', 409),
+            'duplicateName' => $this->error('DUPLICATE_NAME', 'This list already has one with that name.', 409),
+            'inUse' => $this->error('IN_USE', 'It still has items that are switched on. Move or switch them off first.', 409),
             'invalid' => $this->error('VALIDATION_FAILED', 'Some values are not allowed.', 422),
             'denied' => $this->error('FORBIDDEN', 'Only the company administrator, a director, a contracts manager, an estimator, a procurement manager, a project manager or a project director can change the library.', 403),
             default => $this->error('NOT_FOUND', 'Not found in your company.', 404),

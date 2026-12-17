@@ -31,7 +31,7 @@ export const dashboardMessages = {
       platformCompanies: "Customer companies",
       companyMembers: "Company members",
       companyProfile: "Company profile",
-      companyRates: "Rate library",
+      companyRates: "Work items & rates",
       companyPriceBuildups: "Price build-ups",
       // UX plan step 6 (owner request 11 Dec 2026): the job guides.
       help: "Help and guides",
@@ -6079,7 +6079,7 @@ export const dashboardMessages = {
       platformCompanies: "الشركات العميلة",
       companyMembers: "أعضاء الشركة",
       companyProfile: "ملف الشركة",
-      companyRates: "مكتبة الأسعار",
+      companyRates: "بنود الأعمال والأسعار",
       companyPriceBuildups: "تحليل الأسعار",
       help: "المساعدة والأدلة",
       siteForms: "النماذج الميدانية",

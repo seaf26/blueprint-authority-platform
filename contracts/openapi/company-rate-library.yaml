@@ -49,6 +49,97 @@ paths:
         '200': { description: The tree., content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoriesEnvelope' } } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCompanyWorkCategory
+      summary: Spec 359 part 2. Add a category of the company's own (at least one name; names unique in each language, case ignored → 409 DUPLICATE_NAME).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoryCommand' } } } }
+      responses:
+        '200': { description: The whole tree after the change., content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoriesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/work-categories/{categoryId}:
+    put:
+      operationId: changeCompanyWorkCategory
+      summary: Rename or switch a category on or off (version-checked). Switching off is refused with 409 IN_USE while any item under it is switched on.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoryChange' } } } }
+      responses:
+        '200': { description: The whole tree after the change., content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoriesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/work-subcategories:
+    post:
+      operationId: createCompanyWorkSubcategory
+      summary: Add a subcategory under one of the company's switched-on categories (names unique inside that category).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkSubcategoryCommand' } } } }
+      responses:
+        '200': { description: The whole tree after the change., content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoriesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/work-subcategories/{subcategoryId}:
+    put:
+      operationId: changeCompanyWorkSubcategory
+      summary: Rename or switch a subcategory on or off (version-checked); 409 IN_USE while it has switched-on items.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: subcategoryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkSubcategoryChange' } } } }
+      responses:
+        '200': { description: The whole tree after the change., content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoriesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/rate-items/commands:move:
+    post:
+      operationId: moveCompanyRateItems
+      summary: File 1 to 500 of the company's items under one switched-on subcategory. Each moved item's recordVersion goes up by one.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds, subcategoryId]
+              properties:
+                itemIds: { type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: { type: string, format: uuid } }
+                subcategoryId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: All items and the tree after the move.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - { $ref: '#/components/schemas/WorkCategoriesEnvelope/properties/data' }
+                      - type: object
+                        required: [items]
+                        properties: { items: { type: array, items: { $ref: '#/components/schemas/RateItem' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/company/rate-items/output-check:
     get:
       operationId: readCompanyOutputCheck
@@ -275,6 +366,52 @@ components:
         nameEn: { type: [string, 'null'], maxLength: 200 }
         notes: { type: [string, 'null'] }
         active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    WorkGroupInput:
+      type: object
+      additionalProperties: false
+      required: [csiCode, nameAr, nameEn, notes]
+      properties:
+        csiCode: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9A-Za-z][0-9A-Za-z .-]{0,19}$' }
+        nameAr: { type: [string, 'null'], maxLength: 200 }
+        nameEn: { type: [string, 'null'], maxLength: 200 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+    WorkCategoryCommand:
+      type: object
+      additionalProperties: false
+      required: [category, recordVersion]
+      properties:
+        category: { $ref: '#/components/schemas/WorkGroupInput' }
+        recordVersion: { const: 0 }
+    WorkCategoryChange:
+      type: object
+      additionalProperties: false
+      required: [category, recordVersion]
+      properties:
+        category:
+          allOf:
+            - { $ref: '#/components/schemas/WorkGroupInput' }
+            - { type: object, required: [active], properties: { active: { type: boolean } } }
+        recordVersion: { type: integer, minimum: 1 }
+    WorkSubcategoryCommand:
+      type: object
+      additionalProperties: false
+      required: [subcategory, recordVersion]
+      properties:
+        subcategory:
+          allOf:
+            - { $ref: '#/components/schemas/WorkGroupInput' }
+            - { type: object, required: [categoryId], properties: { categoryId: { type: string, format: uuid } } }
+        recordVersion: { const: 0 }
+    WorkSubcategoryChange:
+      type: object
+      additionalProperties: false
+      required: [subcategory, recordVersion]
+      properties:
+        subcategory:
+          allOf:
+            - { $ref: '#/components/schemas/WorkGroupInput' }
+            - { type: object, required: [active], properties: { active: { type: boolean } } }
         recordVersion: { type: integer, minimum: 1 }
     WorkCategoriesEnvelope:
       type: object

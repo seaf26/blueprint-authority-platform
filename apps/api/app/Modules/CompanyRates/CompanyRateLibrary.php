@@ -63,6 +63,55 @@ final readonly class CompanyRateLibrary
         ]];
     }
 
+    /**
+     * Spec 359 part 2: add or change a category (level 'category') or subcategory (level 'subcategory'). Switched off,
+     * never deleted; one that still has switched-on items cannot be switched off. Answers with the whole tree.
+     *
+     * @return array{status:string,result?:array<string,mixed>}
+     */
+    public function saveGroup(User $user, string $level, ?string $id, mixed $input, int $expectedVersion): array
+    {
+        $member = $this->member($user);
+        if ($member === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $member['canEdit']) {
+            return ['status' => 'denied'];
+        }
+        $this->taxonomy->ensureStarterSet($member['companyId']);
+        $status = $level === 'category'
+            ? $this->taxonomy->saveCategory($member['companyId'], $member['accountId'], $id, $input, $expectedVersion)
+            : $this->taxonomy->saveSubcategory($member['companyId'], $member['accountId'], $id, $input, $expectedVersion);
+
+        return $status === 'saved'
+            ? ['status' => 'saved', 'result' => $this->taxonomy->tree($member['companyId']) + ['canEdit' => true]]
+            : ['status' => $status === 'missing' ? 'inaccessible' : $status];
+    }
+
+    /**
+     * Spec 359 part 2: file up to 500 of the company's items under one switched-on subcategory.
+     *
+     * @param  list<string>  $itemIds
+     * @return array{status:string,result?:array<string,mixed>}
+     */
+    public function moveItems(User $user, array $itemIds, string $subcategoryId): array
+    {
+        $member = $this->member($user);
+        if ($member === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $member['canEdit']) {
+            return ['status' => 'denied'];
+        }
+        if ($this->taxonomy->moveItems($member['companyId'], $member['accountId'], $itemIds, $subcategoryId) !== 'saved') {
+            return ['status' => 'invalid'];
+        }
+
+        return ['status' => 'saved', 'result' => [
+            'items' => array_values($this->itemRows($member['companyId'])),
+        ] + $this->taxonomy->tree($member['companyId']) + ['canEdit' => true]];
+    }
+
     /** @return array{status:'saved',result:array<string,mixed>}|array{status:'denied'|'inaccessible'|'invalid'|'conflict'|'duplicate'} */
     public function saveItem(User $user, ?string $itemId, mixed $input, int $expectedVersion): array
     {

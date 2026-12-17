@@ -11,7 +11,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { ratesCopy } from "@/lib/company/rates";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE } from "@/server/auth/bff";
-import { rateLibrary } from "@/server/company-rates";
+import { rateLibrary, workCategories } from "@/server/company-rates";
 
 import { RatesWorkspace } from "./rates-workspace";
 
@@ -20,14 +20,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${ratesCopy[locale].libraryTitle} | Blueprint Authority` };
 }
 
-/** The company's private unit-rate library (spec 346). */
+/** The company's private work-items and unit-rate library (spec 346, grouped by spec 359). */
 export default async function Page() {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = ratesCopy[locale];
-  const library = await rateLibrary(handle);
+  const [library, tree] = await Promise.all([rateLibrary(handle), workCategories(handle)]);
   return (
     <PageFrame locale={locale}>
       <PageHeader
@@ -45,8 +45,8 @@ export default async function Page() {
           </div>
         }
       />
-      {library ? (
-        <RatesWorkspace locale={locale} initial={library} />
+      {library && tree ? (
+        <RatesWorkspace locale={locale} initial={library} initialTree={tree} />
       ) : (
         <Card>
           <CardHeader>

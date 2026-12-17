@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,13 +18,26 @@ import {
   partsCost,
   plain,
   type RateItem,
-  type RateItemInput,
   type RateLibrary,
   type RatePart,
   ratesCopy,
+  ratesError,
   sendRates,
 } from "@/lib/company/rates";
+import {
+  type GroupedItemInput,
+  inLanguage,
+  itemDescription,
+  matches,
+  otherLanguage,
+  sendWork,
+  type WorkCategory,
+  type WorkGroup,
+  type WorkSubcategory,
+  type WorkTree,
+} from "@/lib/company/work-items";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { workItemsCopy } from "@/lib/i18n/work-items-copy";
 
 const box = "h-9 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-70";
 
@@ -34,23 +47,38 @@ type PartDraft = Omit<RatePart, "quantity" | "wastePct" | "unitCost"> & {
   wastePct: string;
   unitCost: string;
 };
-type Draft = Omit<RateItemInput, "outputPerDay" | "parts"> & { outputPerDay: string; parts: PartDraft[] };
+type Draft = Omit<GroupedItemInput, "outputPerDay" | "defaultQuantity" | "parts"> & {
+  outputPerDay: string;
+  defaultQuantity: string;
+  parts: PartDraft[];
+};
 
-const blank: Draft = {
+const blank = (subcategoryId: string | null): Draft => ({
   code: "",
-  description: "",
+  subcategoryId,
+  nameAr: null,
+  nameEn: null,
+  descriptionAr: null,
+  descriptionEn: null,
   unit: "",
+  defaultQuantity: "",
   discipline: null,
   crew: null,
   outputPerDay: "",
   notes: null,
   parts: [],
-};
+});
 
 const toDraft = (item: RateItem): Draft => ({
   code: item.code,
-  description: item.description,
+  subcategoryId: item.subcategoryId,
+  nameAr: item.nameAr,
+  nameEn: item.nameEn,
+  // Items saved before spec 359 had their one description filed under its own language by the migration.
+  descriptionAr: item.descriptionAr,
+  descriptionEn: item.descriptionEn,
   unit: item.unit,
+  defaultQuantity: item.defaultQuantity === null ? "" : String(item.defaultQuantity),
   discipline: item.discipline,
   crew: item.crew,
   outputPerDay: item.outputPerDay === null ? "" : String(item.outputPerDay),
@@ -73,10 +101,15 @@ const toParts = (parts: PartDraft[]): RatePart[] =>
     unitCost: numberFrom(part.unitCost) ?? 0,
   }));
 
-const toInput = (draft: Draft): RateItemInput => ({
+const toInput = (draft: Draft): GroupedItemInput => ({
   code: draft.code.trim(),
-  description: draft.description.trim(),
+  subcategoryId: draft.subcategoryId,
+  nameAr: draft.nameAr?.trim() || null,
+  nameEn: draft.nameEn?.trim() || null,
+  descriptionAr: draft.descriptionAr?.trim() || null,
+  descriptionEn: draft.descriptionEn?.trim() || null,
   unit: draft.unit.trim(),
+  defaultQuantity: numberFrom(draft.defaultQuantity),
   discipline: draft.discipline,
   crew: draft.crew?.trim() || null,
   outputPerDay: numberFrom(draft.outputPerDay),
@@ -84,21 +117,49 @@ const toInput = (draft: Draft): RateItemInput => ({
   parts: toParts(draft.parts),
 });
 
+function SubcategoryOptions({
+  locale,
+  tree,
+  keep,
+}: {
+  locale: DashboardLocale;
+  tree: WorkCategory[];
+  keep: string | null;
+}) {
+  return tree.map((category) => {
+    const subs = category.subcategories.filter((sub) => (sub.active && category.active) || sub.id === keep);
+    return subs.length === 0 ? null : (
+      <optgroup key={category.id} label={inLanguage(locale, category.nameAr, category.nameEn)}>
+        {subs.map((sub) => (
+          <option key={sub.id} value={sub.id}>
+            {sub.csiCode ? `${sub.csiCode} · ` : ""}
+            {inLanguage(locale, sub.nameAr, sub.nameEn)}
+          </option>
+        ))}
+      </optgroup>
+    );
+  });
+}
+
 function ItemForm({
   locale,
+  tree,
   initial,
   busy,
   onSave,
   onCancel,
 }: {
   locale: DashboardLocale;
+  tree: WorkCategory[];
   initial: Draft;
   busy: boolean;
-  onSave: (input: RateItemInput) => void;
+  onSave: (input: GroupedItemInput) => void;
   onCancel: () => void;
 }) {
   const copy = ratesCopy[locale];
+  const words = workItemsCopy[locale];
   const [draft, setDraft] = useState(initial);
+  const [problem, setProblem] = useState("");
   const cost = partsCost(toParts(draft.parts));
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const setPart = (index: number, patch: Partial<PartDraft>) =>
@@ -112,9 +173,26 @@ function ItemForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(toInput(draft));
+        const input = toInput(draft);
+        if (!input.descriptionAr && !input.descriptionEn) {
+          setProblem(words.needDescription);
+          return;
+        }
+        setProblem("");
+        onSave(input);
       }}
     >
+      <label className="flex flex-col gap-1 text-sm">
+        {words.subcategory}
+        <select
+          className={box}
+          value={draft.subcategoryId ?? ""}
+          onChange={(e) => set({ subcategoryId: e.target.value || null })}
+        >
+          <option value="">{words.noSubcategory}</option>
+          <SubcategoryOptions locale={locale} tree={tree} keep={initial.subcategoryId} />
+        </select>
+      </label>
       <div className="grid gap-3 md:grid-cols-4">
         <label className="flex flex-col gap-1 text-sm">
           {copy.code}
@@ -128,14 +206,47 @@ function ItemForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-sm md:col-span-3">
-          {copy.description}
+          {words.descriptionAr}
           <input
             className={box}
-            dir="auto"
-            required
+            dir="rtl"
+            lang="ar"
             maxLength={300}
-            value={draft.description}
-            onChange={(e) => set({ description: e.target.value })}
+            value={draft.descriptionAr ?? ""}
+            onChange={(e) => set({ descriptionAr: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm md:col-span-4">
+          {words.descriptionEn}
+          <input
+            className={box}
+            dir="ltr"
+            lang="en"
+            maxLength={300}
+            value={draft.descriptionEn ?? ""}
+            onChange={(e) => set({ descriptionEn: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm md:col-span-2">
+          {words.shortNameAr}
+          <input
+            className={box}
+            dir="rtl"
+            lang="ar"
+            maxLength={200}
+            value={draft.nameAr ?? ""}
+            onChange={(e) => set({ nameAr: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm md:col-span-2">
+          {words.shortNameEn}
+          <input
+            className={box}
+            dir="ltr"
+            lang="en"
+            maxLength={200}
+            value={draft.nameEn ?? ""}
+            onChange={(e) => set({ nameEn: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -147,6 +258,16 @@ function ItemForm({
             maxLength={20}
             value={draft.unit}
             onChange={(e) => set({ unit: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {words.defaultQuantity}
+          <input
+            className={box}
+            dir="ltr"
+            inputMode="decimal"
+            value={draft.defaultQuantity}
+            onChange={(e) => set({ defaultQuantity: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -313,6 +434,11 @@ function ItemForm({
           onChange={(e) => set({ notes: e.target.value })}
         />
       </label>
+      {problem ? (
+        <p role="alert" className="text-destructive text-sm">
+          {problem}
+        </p>
+      ) : null}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
           {busy ? copy.saving : copy.save}
@@ -325,16 +451,196 @@ function ItemForm({
   );
 }
 
-export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; initial: RateLibrary }) {
+type GroupEdit =
+  | { kind: "newCategory" }
+  | { kind: "newSubcategory"; category: WorkCategory }
+  | { kind: "rename"; level: "category" | "subcategory"; group: WorkGroup };
+
+type GroupDraft = { csiCode: string; nameAr: string; nameEn: string; notes: string };
+
+/** Add or rename a category or subcategory: both names, the CSI code and notes. */
+function GroupForm({
+  locale,
+  edit,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  locale: DashboardLocale;
+  edit: GroupEdit;
+  busy: boolean;
+  onSave: (values: {
+    csiCode: string | null;
+    nameAr: string | null;
+    nameEn: string | null;
+    notes: string | null;
+  }) => void;
+  onCancel: () => void;
+}) {
+  const words = workItemsCopy[locale];
+  const start = edit.kind === "rename" ? edit.group : null;
+  const [draft, setDraft] = useState<GroupDraft>({
+    csiCode: start?.csiCode ?? "",
+    nameAr: start?.nameAr ?? "",
+    nameEn: start?.nameEn ?? "",
+    notes: start?.notes ?? "",
+  });
+  const [problem, setProblem] = useState("");
+  let title: string = words.newCategory;
+  if (edit.kind === "newSubcategory") {
+    title = fill(words.newSubcategory, { category: inLanguage(locale, edit.category.nameAr, edit.category.nameEn) });
+  } else if (edit.kind === "rename") {
+    title = fill(words.renameTitle, { name: inLanguage(locale, edit.group.nameAr, edit.group.nameEn) });
+  }
+  const set = (patch: Partial<GroupDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="grid gap-3 md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!draft.nameAr.trim() && !draft.nameEn.trim()) {
+              setProblem(words.needName);
+              return;
+            }
+            onSave({
+              csiCode: draft.csiCode.trim() || null,
+              nameAr: draft.nameAr.trim() || null,
+              nameEn: draft.nameEn.trim() || null,
+              notes: draft.notes.trim() || null,
+            });
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm">
+            {words.nameAr}
+            <input
+              className={box}
+              dir="rtl"
+              lang="ar"
+              maxLength={200}
+              value={draft.nameAr}
+              onChange={(e) => set({ nameAr: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {words.nameEn}
+            <input
+              className={box}
+              dir="ltr"
+              lang="en"
+              maxLength={200}
+              value={draft.nameEn}
+              onChange={(e) => set({ nameEn: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {words.csiCode}
+            <input
+              className={box}
+              dir="ltr"
+              maxLength={20}
+              pattern="[0-9A-Za-z][0-9A-Za-z .\-]{0,19}"
+              placeholder="03 30 00"
+              value={draft.csiCode}
+              onChange={(e) => set({ csiCode: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {words.notes}
+            <input
+              className={box}
+              dir="auto"
+              maxLength={2000}
+              value={draft.notes}
+              onChange={(e) => set({ notes: e.target.value })}
+            />
+          </label>
+          {problem ? (
+            <p role="alert" className="text-destructive text-sm md:col-span-2">
+              {problem}
+            </p>
+          ) : null}
+          <div className="flex gap-2 md:col-span-2">
+            <Button type="submit" disabled={busy}>
+              {words.save}
+            </Button>
+            <Button type="button" variant="outline" onClick={onCancel}>
+              {words.cancel}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+const sortByCode = (list: RateItem[]) => [...list].sort((a, b) => a.code.localeCompare(b.code));
+
+/** Spec 346 rate library, grouped by spec 359: category tree on one side, the chosen group's items on the other. */
+export function RatesWorkspace({
+  locale,
+  initial,
+  initialTree,
+}: {
+  locale: DashboardLocale;
+  initial: RateLibrary;
+  initialTree: WorkTree;
+}) {
   const copy = ratesCopy[locale];
+  const words = workItemsCopy[locale];
+  const canEdit = initial.canEdit;
   const [items, setItems] = useState(initial.items);
+  const [tree, setTree] = useState(initialTree.categories);
+  const [selected, setSelected] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [showOff, setShowOff] = useState(false);
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [groupEdit, setGroupEdit] = useState<GroupEdit | null>(null);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [moveTarget, setMoveTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const editingItem = items.find((item) => item.id === editing) ?? null;
+  const fallback = (code: string) => ratesError(code, copy);
 
-  async function save(input: RateItemInput) {
+  const subById = useMemo(() => {
+    const map = new Map<string, { sub: WorkSubcategory; category: WorkCategory }>();
+    for (const category of tree) for (const sub of category.subcategories) map.set(sub.id, { sub, category });
+    return map;
+  }, [tree]);
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) map.set(item.subcategoryId ?? "loose", (map.get(item.subcategoryId ?? "loose") ?? 0) + 1);
+    return map;
+  }, [items]);
+  const selectedCategory = selected.startsWith("cat:")
+    ? (tree.find((one) => `cat:${one.id}` === selected) ?? null)
+    : null;
+  const selectedSub = subById.get(selected) ?? null;
+
+  const itemMatches = (item: RateItem) =>
+    matches(query, item.code, item.description, item.descriptionAr, item.descriptionEn, item.nameAr, item.nameEn);
+  const visible = items.filter((item) => {
+    if (selected === "loose" && item.subcategoryId !== null) return false;
+    if (selectedSub && item.subcategoryId !== selectedSub.sub.id) return false;
+    if (selectedCategory && !selectedCategory.subcategories.some((sub) => sub.id === item.subcategoryId)) return false;
+    return itemMatches(item);
+  });
+
+  function pick(key: string) {
+    setSelected(key);
+    setChecked(new Set());
+    setGroupEdit(null);
+    setEditing(null);
+    setMessage(null);
+  }
+
+  async function save(input: GroupedItemInput) {
     setBusy(true);
     setMessage(null);
     const result = editingItem
@@ -350,9 +656,7 @@ export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; i
       setMessage({ tone: "error", text: result.error });
       return;
     }
-    setItems((list) =>
-      [...list.filter((item) => item.id !== result.data.id), result.data].sort((a, b) => a.code.localeCompare(b.code)),
-    );
+    setItems((list) => sortByCode([...list.filter((item) => item.id !== result.data.id), result.data]));
     setEditing(null);
     setMessage({ tone: "ok", text: copy.saved });
   }
@@ -375,6 +679,90 @@ export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; i
     setEditing(null);
   }
 
+  async function saveGroup(values: {
+    csiCode: string | null;
+    nameAr: string | null;
+    nameEn: string | null;
+    notes: string | null;
+  }) {
+    if (!groupEdit) return;
+    await sendGroup(groupEdit, values);
+  }
+
+  async function sendGroup(
+    edit: GroupEdit,
+    values: {
+      csiCode: string | null;
+      nameAr: string | null;
+      nameEn: string | null;
+      notes: string | null;
+      active?: boolean;
+    },
+  ) {
+    setBusy(true);
+    setMessage(null);
+    let request: { path: string; method: "POST" | "PUT"; body: unknown } = {
+      path: "/api/company/work-categories",
+      method: "POST",
+      body: { category: values, recordVersion: 0 },
+    };
+    if (edit.kind === "newSubcategory") {
+      request = {
+        path: "/api/company/work-subcategories",
+        method: "POST",
+        body: { subcategory: { ...values, categoryId: edit.category.id }, recordVersion: 0 },
+      };
+    } else if (edit.kind === "rename") {
+      request = {
+        path:
+          edit.level === "category"
+            ? `/api/company/work-categories/${edit.group.id}`
+            : `/api/company/work-subcategories/${edit.group.id}`,
+        method: "PUT",
+        body: { [edit.level]: { active: edit.group.active, ...values }, recordVersion: edit.group.recordVersion },
+      };
+    }
+    const result = await sendWork<WorkTree>(request.path, request.method, request.body, words, fallback);
+    setBusy(false);
+    if (!result.ok) {
+      setMessage({ tone: "error", text: result.error });
+      return;
+    }
+    setTree(result.data.categories);
+    setGroupEdit(null);
+    setMessage({ tone: "ok", text: words.saved });
+  }
+
+  function toggle(level: "category" | "subcategory", group: WorkGroup) {
+    void sendGroup(
+      { kind: "rename", level, group },
+      { csiCode: group.csiCode, nameAr: group.nameAr, nameEn: group.nameEn, notes: group.notes, active: !group.active },
+    );
+  }
+
+  async function move() {
+    if (!moveTarget || checked.size === 0) return;
+    setBusy(true);
+    setMessage(null);
+    const result = await sendWork<WorkTree & { items: RateItem[] }>(
+      "/api/company/rate-items/move",
+      "POST",
+      { itemIds: [...checked], subcategoryId: moveTarget },
+      words,
+      fallback,
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setMessage({ tone: "error", text: result.error });
+      return;
+    }
+    setItems(sortByCode(result.data.items));
+    setTree(result.data.categories);
+    setMessage({ tone: "ok", text: fill(words.moved, { count: checked.size }) });
+    setChecked(new Set());
+    setMoveTarget("");
+  }
+
   async function importCsv(file: File) {
     setMessage(null);
     const parsed = csvToItems(await file.text());
@@ -394,7 +782,7 @@ export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; i
       const result = await sendRates<RateItem>("/api/company/rate-items", "POST", { item, recordVersion: 0 }, copy);
       if (!result.ok) {
         setBusy(false);
-        setItems((list) => [...list, ...created].sort((a, b) => a.code.localeCompare(b.code)));
+        setItems((list) => sortByCode([...list, ...created]));
         setMessage({ tone: "error", text: `${item.code}: ${result.error}` });
         return;
       }
@@ -402,17 +790,89 @@ export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; i
       added += 1;
     }
     setBusy(false);
-    setItems((list) => [...list, ...created].sort((a, b) => a.code.localeCompare(b.code)));
+    setItems((list) => sortByCode([...list, ...created]));
     setMessage({ tone: "ok", text: fill(copy.importDone, { added, skipped }) });
   }
 
+  const treeButton = (key: string, label: React.ReactNode, count: number, extra = "") => (
+    <button
+      type="button"
+      key={key}
+      aria-current={selected === key ? "true" : undefined}
+      onClick={() => pick(key)}
+      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm ${
+        selected === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+      } ${extra}`}
+    >
+      <span className="min-w-0 flex-1">{label}</span>
+      <span className={`text-xs tabular-nums ${selected === key ? "" : "text-muted-foreground"}`}>{count}</span>
+    </button>
+  );
+
+  const groupHeader = (group: WorkGroup, level: "category" | "subcategory", parent: WorkCategory | null) => (
+    <div className="flex flex-wrap items-start gap-3">
+      <div className="min-w-0 flex-1">
+        {parent ? (
+          <p className="text-muted-foreground text-xs">{inLanguage(locale, parent.nameAr, parent.nameEn)}</p>
+        ) : null}
+        <h2 className="text-lg font-semibold">
+          {group.csiCode ? (
+            <span className="text-muted-foreground me-2 font-mono text-sm" dir="ltr">
+              {group.csiCode}
+            </span>
+          ) : null}
+          {inLanguage(locale, group.nameAr, group.nameEn)}
+        </h2>
+        {otherLanguage(locale, group.nameAr, group.nameEn) ? (
+          <p className="text-muted-foreground text-sm">{otherLanguage(locale, group.nameAr, group.nameEn)}</p>
+        ) : null}
+        <div className="mt-1 flex flex-wrap gap-1 text-xs">
+          <span className="rounded-full border px-2">{group.starter ? words.starter : words.own}</span>
+          {group.active ? null : <span className="rounded-full border px-2">{words.off}</span>}
+        </div>
+      </div>
+      {canEdit ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setGroupEdit({ kind: "rename", level, group })}
+          >
+            {words.editGroup}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => toggle(level, group)}>
+            {group.active ? words.switchOff : words.switchOn}
+          </Button>
+          {level === "category" && group.active ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setGroupEdit({ kind: "newSubcategory", category: group as WorkCategory })}
+            >
+              {words.addSubcategory}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      {initial.canEdit ? null : <p className="rounded-md border border-dashed p-3 text-sm">{copy.readOnly}</p>}
+      {canEdit ? null : <p className="rounded-md border border-dashed p-3 text-sm">{words.readOnly}</p>}
       <div className="flex flex-wrap gap-2">
-        {initial.canEdit ? (
+        {canEdit ? (
           <Button type="button" disabled={busy} onClick={() => setEditing("new")}>
             {copy.newItem}
+          </Button>
+        ) : null}
+        {canEdit ? (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setGroupEdit({ kind: "newCategory" })}>
+            {words.addCategory}
           </Button>
         ) : null}
         <Button
@@ -423,7 +883,7 @@ export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; i
         >
           {copy.exportCsv}
         </Button>
-        {initial.canEdit ? (
+        {canEdit ? (
           <>
             <Button type="button" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
               {copy.importCsv}
@@ -450,91 +910,213 @@ export function RatesWorkspace({ locale, initial }: { locale: DashboardLocale; i
           {message.text}
         </p>
       ) : null}
-      {editing ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {editingItem ? `${copy.edit}: ${editingItem.code}` : copy.newItem}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ItemForm
-              key={editing}
-              locale={locale}
-              initial={editingItem ? toDraft(editingItem) : blank}
-              busy={busy}
-              onSave={save}
-              onCancel={() => setEditing(null)}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+        <Card className="gap-3 py-4">
+          <CardContent className="flex flex-col gap-2 px-3">
+            <input
+              type="search"
+              className="bg-background h-10 w-full rounded-md border px-3 text-base sm:text-sm"
+              placeholder={words.search}
+              aria-label={words.search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
+            <label className="text-muted-foreground flex items-center gap-2 px-1 text-sm">
+              <input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} />
+              {words.showInactive}
+            </label>
+            <nav aria-label={words.treeLabel} className="flex max-h-[70vh] flex-col gap-0.5 overflow-y-auto">
+              {treeButton("all", words.allItems, items.length, "font-medium")}
+              {tree.map((category) => {
+                const subs = category.subcategories.filter(
+                  (sub) =>
+                    (showOff || (sub.active && category.active)) &&
+                    (matches(query, sub.csiCode, sub.nameAr, sub.nameEn, category.nameAr, category.nameEn) ||
+                      items.some((item) => item.subcategoryId === sub.id && itemMatches(item))),
+                );
+                if ((!showOff && !category.active) || (query.trim() && subs.length === 0)) return null;
+                return (
+                  <div key={category.id} className="mt-1">
+                    {treeButton(
+                      `cat:${category.id}`,
+                      <span className={category.active ? "" : "opacity-60"}>
+                        {inLanguage(locale, category.nameAr, category.nameEn)}
+                      </span>,
+                      category.subcategories.reduce((sum, sub) => sum + (counts.get(sub.id) ?? 0), 0),
+                      "font-semibold",
+                    )}
+                    <div className="ms-3 flex flex-col gap-0.5">
+                      {subs.map((sub) =>
+                        treeButton(
+                          sub.id,
+                          <span className={sub.active ? "" : "opacity-60"}>
+                            {sub.csiCode ? (
+                              <span className="me-1.5 font-mono text-xs opacity-70" dir="ltr">
+                                {sub.csiCode}
+                              </span>
+                            ) : null}
+                            {inLanguage(locale, sub.nameAr, sub.nameEn)}
+                          </span>,
+                          counts.get(sub.id) ?? 0,
+                        ),
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {(counts.get("loose") ?? 0) > 0 ? (
+                <div className="mt-1">
+                  {treeButton("loose", words.notGrouped, counts.get("loose") ?? 0, "font-semibold")}
+                </div>
+              ) : null}
+            </nav>
           </CardContent>
         </Card>
-      ) : null}
-      {items.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{copy.empty}</p>
-      ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50">
-              <tr>
-                <th className="px-2 py-2 text-start font-medium">{copy.code}</th>
-                <th className="px-2 py-2 text-start font-medium">{copy.description}</th>
-                <th className="px-2 py-2 text-start font-medium">{copy.unit}</th>
-                <th className="px-2 py-2 text-end font-medium">{copy.outputPerDay}</th>
-                <th className="px-2 py-2 text-end font-medium">{copy.material}</th>
-                <th className="px-2 py-2 text-end font-medium">{copy.labour}</th>
-                <th className="px-2 py-2 text-end font-medium">{copy.equipment}</th>
-                <th className="px-2 py-2 text-end font-medium">{copy.directCost}</th>
-                <th className="px-2 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id} className="border-t align-top">
-                  <td className="px-2 py-2 font-mono text-xs whitespace-nowrap" dir="ltr">
-                    {item.code}
-                  </td>
-                  <td className="px-2 py-2" dir="auto">
-                    {item.description}
-                    {item.crew ? <div className="text-muted-foreground text-xs">{item.crew}</div> : null}
-                  </td>
-                  <td className="px-2 py-2" dir="auto">
-                    {item.unit}
-                  </td>
-                  <td className="px-2 py-2 text-end">{plain(item.outputPerDay, locale)}</td>
-                  <td className="px-2 py-2 text-end">{money(item.cost.material, locale)}</td>
-                  <td className="px-2 py-2 text-end">{money(item.cost.labour, locale)}</td>
-                  <td className="px-2 py-2 text-end">{money(item.cost.equipment, locale)}</td>
-                  <td className="px-2 py-2 text-end font-semibold">{money(item.cost.total, locale)}</td>
-                  <td className="px-2 py-2">
-                    {initial.canEdit ? (
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => setEditing(item.id)}
-                        >
-                          {copy.edit}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void remove(item)}
-                        >
-                          {copy.remove}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex min-w-0 flex-col gap-4">
+          {selectedSub ? groupHeader(selectedSub.sub, "subcategory", selectedSub.category) : null}
+          {selectedCategory ? groupHeader(selectedCategory, "category", null) : null}
+          {selected === "loose" ? <p className="text-muted-foreground text-sm">{words.notGroupedHelp}</p> : null}
+          {groupEdit ? (
+            <GroupForm
+              key={groupEdit.kind === "rename" ? groupEdit.group.id : groupEdit.kind}
+              locale={locale}
+              edit={groupEdit}
+              busy={busy}
+              onSave={(values) => void saveGroup(values)}
+              onCancel={() => setGroupEdit(null)}
+            />
+          ) : null}
+          {editing ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  {editingItem ? `${copy.edit}: ${editingItem.code}` : copy.newItem}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ItemForm
+                  key={editing}
+                  locale={locale}
+                  tree={tree}
+                  initial={
+                    editingItem ? toDraft(editingItem) : blank(selectedSub?.sub.active ? selectedSub.sub.id : null)
+                  }
+                  busy={busy}
+                  onSave={(input) => void save(input)}
+                  onCancel={() => setEditing(null)}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
+          {canEdit && checked.size > 0 ? (
+            <div className="bg-muted/50 flex flex-wrap items-end gap-2 rounded-md border p-3">
+              <span className="self-center text-sm font-medium">{fill(words.selected, { count: checked.size })}</span>
+              <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+                {words.moveTo}
+                <select className={box} value={moveTarget} onChange={(e) => setMoveTarget(e.target.value)}>
+                  <option value="" />
+                  <SubcategoryOptions locale={locale} tree={tree} keep={null} />
+                </select>
+              </label>
+              <Button type="button" disabled={busy || !moveTarget} onClick={() => void move()}>
+                {words.move}
+              </Button>
+            </div>
+          ) : null}
+          {visible.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{items.length === 0 ? copy.empty : words.noItems}</p>
+          ) : (
+            <div className="overflow-x-auto rounded-md border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    {canEdit ? <th className="w-8 px-2 py-2" /> : null}
+                    <th className="px-2 py-2 text-start font-medium">{copy.code}</th>
+                    <th className="px-2 py-2 text-start font-medium">{copy.description}</th>
+                    <th className="px-2 py-2 text-start font-medium">{copy.unit}</th>
+                    <th className="px-2 py-2 text-end font-medium">{copy.outputPerDay}</th>
+                    <th className="px-2 py-2 text-end font-medium">{copy.directCost}</th>
+                    <th className="px-2 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((item) => {
+                    const place = item.subcategoryId ? subById.get(item.subcategoryId) : null;
+                    const other = otherLanguage(locale, item.descriptionAr, item.descriptionEn);
+                    return (
+                      <tr key={item.id} className="border-t align-top">
+                        {canEdit ? (
+                          <td className="px-2 py-2">
+                            <input
+                              type="checkbox"
+                              aria-label={fill(words.select, { code: item.code })}
+                              checked={checked.has(item.id)}
+                              onChange={(e) =>
+                                setChecked((current) => {
+                                  const next = new Set(current);
+                                  if (e.target.checked) next.add(item.id);
+                                  else next.delete(item.id);
+                                  return next;
+                                })
+                              }
+                            />
+                          </td>
+                        ) : null}
+                        <td className="px-2 py-2 font-mono text-xs whitespace-nowrap" dir="ltr">
+                          {item.code}
+                        </td>
+                        <td className="min-w-64 px-2 py-2">
+                          <div dir="auto">{itemDescription(locale, item)}</div>
+                          {other ? (
+                            <div className="text-muted-foreground text-xs" dir="auto">
+                              {other}
+                            </div>
+                          ) : null}
+                          {place && !selectedSub ? (
+                            <div className="text-muted-foreground text-xs">
+                              {place.sub.csiCode ? <span dir="ltr">{place.sub.csiCode} · </span> : null}
+                              {inLanguage(locale, place.sub.nameAr, place.sub.nameEn)}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-2 py-2" dir="auto">
+                          {item.unit}
+                        </td>
+                        <td className="px-2 py-2 text-end">{plain(item.outputPerDay, locale)}</td>
+                        <td className="px-2 py-2 text-end font-semibold">{money(item.cost.total, locale)}</td>
+                        <td className="px-2 py-2">
+                          {canEdit ? (
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => setEditing(item.id)}
+                              >
+                                {copy.edit}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => void remove(item)}
+                              >
+                                {copy.remove}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

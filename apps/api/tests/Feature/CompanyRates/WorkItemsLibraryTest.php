@@ -135,6 +135,85 @@ final class WorkItemsLibraryTest extends TestCase
         $this->assertSame(1, $this->getJson('/api/v1/company/work-categories')->json('data.notGroupedCount'));
     }
 
+    public function test_editors_add_rename_and_switch_off_groups_but_never_while_items_are_switched_on(): void
+    {
+        Passport::actingAs($this->procurement);
+        $tree = $this->postJson('/api/v1/company/work-categories', ['recordVersion' => 0, 'category' => [
+            'csiCode' => null, 'nameAr' => 'أعمال خاصة', 'nameEn' => 'Special works', 'notes' => null,
+        ]])->assertOk()->json('data');
+        $special = collect($tree['categories'])->firstWhere('nameEn', 'Special works');
+        $this->assertFalse($special['starter']);
+        $this->assertCount(18, $tree['categories']);
+
+        // Same name again (any case) is refused; so is a category with no name.
+        $this->postJson('/api/v1/company/work-categories', ['recordVersion' => 0, 'category' => [
+            'csiCode' => null, 'nameAr' => null, 'nameEn' => 'special WORKS', 'notes' => null,
+        ]])->assertStatus(409)->assertJsonPath('error.code', 'DUPLICATE_NAME');
+        $this->postJson('/api/v1/company/work-categories', ['recordVersion' => 0, 'category' => [
+            'csiCode' => null, 'nameAr' => ' ', 'nameEn' => null, 'notes' => null,
+        ]])->assertUnprocessable();
+
+        $tree = $this->postJson('/api/v1/company/work-subcategories', ['recordVersion' => 0, 'subcategory' => [
+            'categoryId' => $special['id'], 'csiCode' => '01 99 00', 'nameAr' => 'تشطيبات فندقية', 'nameEn' => 'Hotel fit-out', 'notes' => null,
+        ]])->assertOk()->json('data');
+        $hotel = collect($tree['categories'])->firstWhere('id', $special['id'])['subcategories'][0];
+        $this->assertSame('01 99 00', $hotel['csiCode']);
+
+        $item = $this->postJson('/api/v1/company/rate-items', ['recordVersion' => 0, 'item' => $this->grouped($hotel['id'])])->assertOk()->json('data');
+        $this->putJson('/api/v1/company/work-subcategories/'.$hotel['id'], ['recordVersion' => 1, 'subcategory' => [
+            'csiCode' => '01 99 00', 'nameAr' => 'تشطيبات فندقية', 'nameEn' => 'Hotel fit-out', 'notes' => null, 'active' => false,
+        ]])->assertStatus(409)->assertJsonPath('error.code', 'IN_USE');
+        $this->putJson('/api/v1/company/work-categories/'.$special['id'], ['recordVersion' => 1, 'category' => [
+            'csiCode' => null, 'nameAr' => 'أعمال خاصة', 'nameEn' => 'Special works', 'notes' => null, 'active' => false,
+        ]])->assertStatus(409)->assertJsonPath('error.code', 'IN_USE');
+
+        // Move the item away, then both can be switched off; renaming keeps the version check.
+        $concrete = $this->subcategory(self::OWNER_ID, '03 30 00');
+        $moved = $this->postJson('/api/v1/company/rate-items/commands:move', ['itemIds' => [$item['id']], 'subcategoryId' => $concrete])
+            ->assertOk()->json('data');
+        $this->assertSame($concrete, collect($moved['items'])->firstWhere('id', $item['id'])['subcategoryId']);
+        $this->assertSame(2, collect($moved['items'])->firstWhere('id', $item['id'])['recordVersion']);
+        $this->putJson('/api/v1/company/work-subcategories/'.$hotel['id'], ['recordVersion' => 1, 'subcategory' => [
+            'csiCode' => '01 99 00', 'nameAr' => 'تشطيبات فندقية', 'nameEn' => 'Hotel fit-out (old)', 'notes' => null, 'active' => false,
+        ]])->assertOk();
+        $this->putJson('/api/v1/company/work-subcategories/'.$hotel['id'], ['recordVersion' => 1, 'subcategory' => [
+            'csiCode' => null, 'nameAr' => 'x', 'nameEn' => null, 'notes' => null, 'active' => true,
+        ]])->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->putJson('/api/v1/company/work-categories/'.$special['id'], ['recordVersion' => 1, 'category' => [
+            'csiCode' => null, 'nameAr' => 'أعمال خاصة', 'nameEn' => 'Special works', 'notes' => null, 'active' => false,
+        ]])->assertOk();
+
+        // Nothing new goes under a switched-off category, and items cannot move into a switched-off subcategory.
+        $this->postJson('/api/v1/company/work-subcategories', ['recordVersion' => 0, 'subcategory' => [
+            'categoryId' => $special['id'], 'csiCode' => null, 'nameAr' => null, 'nameEn' => 'Lobby', 'notes' => null,
+        ]])->assertUnprocessable();
+        $this->postJson('/api/v1/company/rate-items/commands:move', ['itemIds' => [$item['id']], 'subcategoryId' => $hotel['id']])
+            ->assertUnprocessable();
+    }
+
+    public function test_groups_and_moves_stay_inside_the_company_and_need_an_editor(): void
+    {
+        Passport::actingAs($this->otherEstimator);
+        $foreignItem = $this->postJson('/api/v1/company/rate-items', ['recordVersion' => 0, 'item' => $this->grouped($this->subcategory(self::OTHER_ID, '03 30 00'))])
+            ->assertOk()->json('data.id');
+        $foreignCategory = (string) DB::table('company_work_categories')->where('company_id', self::OTHER_ID)->value('id');
+
+        Passport::actingAs($this->procurement);
+        $mine = $this->subcategory(self::OWNER_ID, '03 30 00');
+        $this->putJson('/api/v1/company/work-categories/'.$foreignCategory, ['recordVersion' => 1, 'category' => [
+            'csiCode' => null, 'nameAr' => null, 'nameEn' => 'Taken over', 'notes' => null, 'active' => true,
+        ]])->assertNotFound();
+        $this->postJson('/api/v1/company/work-subcategories', ['recordVersion' => 0, 'subcategory' => [
+            'categoryId' => $foreignCategory, 'csiCode' => null, 'nameAr' => null, 'nameEn' => 'Sneaky', 'notes' => null,
+        ]])->assertUnprocessable();
+        $this->postJson('/api/v1/company/rate-items/commands:move', ['itemIds' => [$foreignItem], 'subcategoryId' => $mine])->assertUnprocessable();
+
+        Passport::actingAs($this->siteEngineer);
+        $this->postJson('/api/v1/company/work-categories', ['recordVersion' => 0, 'category' => [
+            'csiCode' => null, 'nameAr' => null, 'nameEn' => 'Mine', 'notes' => null,
+        ]])->assertForbidden();
+    }
+
     /** @return array<string,mixed> */
     private function grouped(string $subcategoryId, string $code = 'RC-01'): array
     {

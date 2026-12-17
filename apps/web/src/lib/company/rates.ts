@@ -39,7 +39,20 @@ export type RateItemInput = {
   parts: RatePart[];
 };
 export type Cost = { material: number; labour: number; equipment: number; total: number };
-export type RateItem = RateItemInput & { id: string; cost: Cost; recordVersion: number; updatedAt: string };
+export type RateItem = RateItemInput & {
+  id: string;
+  cost: Cost;
+  recordVersion: number;
+  updatedAt: string;
+  // Spec 359: the work-items library fields. Older items have no subcategory ("Not grouped").
+  subcategoryId: string | null;
+  nameAr: string | null;
+  nameEn: string | null;
+  descriptionAr: string | null;
+  descriptionEn: string | null;
+  defaultQuantity: number | null;
+  active: boolean;
+};
 export type RateLibrary = { items: RateItem[]; canEdit: boolean };
 
 export type BuildupLineInput = {
@@ -280,9 +293,9 @@ export function boqCsvToLines(text: string): { ok: true; lines: BuildupLineInput
 
 export const ratesCopy = {
   en: {
-    libraryTitle: "Rate library",
+    libraryTitle: "Work items & rates",
     libraryIntro:
-      "Your company's own unit rates and crew outputs. Only people in your company can see them; the owner, the consultant and other contractors never do. The company administrator, directors, contracts managers and estimators can change them.",
+      "Your company's own work items, grouped by category and subcategory in Arabic and English, with unit rates and crew outputs where you keep them. Only people in your company can see them; other companies never do.",
     readOnly:
       "You can read the library. Changes are made by the company administrator, a director, a contracts manager or an estimator.",
     buildupsTitle: "Price build-ups",
@@ -395,9 +408,9 @@ export const ratesCopy = {
     libraryLink: "Rate library",
   },
   ar: {
-    libraryTitle: "مكتبة الأسعار",
+    libraryTitle: "بنود الأعمال والأسعار",
     libraryIntro:
-      "أسعار الوحدات ومعدلات إنتاج الأطقم الخاصة بشركتك. لا يراها إلا أفراد شركتك؛ ولا يراها المالك أو الاستشاري أو المقاولون الآخرون. يعدّلها مدير الشركة والمديرون ومديرو العقود ومهندسو التسعير.",
+      "بنود أعمال شركتك مرتبة في أبواب وبنود فرعية بالعربية والإنجليزية، مع أسعار الوحدات ومعدلات إنتاج الأطقم إن وُجدت. لا يراها إلا أفراد شركتك؛ ولا تراها الشركات الأخرى.",
     readOnly: "يمكنك الاطلاع على المكتبة. التعديل لمدير الشركة أو مدير أو مدير عقود أو مهندس تسعير.",
     buildupsTitle: "تحليل الأسعار",
     sheetTitle: "تحليل الأسعار",
@@ -529,6 +542,9 @@ const ERROR_KEYS: Record<string, keyof RatesCopy> = {
   VALIDATION_FAILED: "invalid",
   FORBIDDEN: "denied",
 };
+
+/** The library's wording for an API error code. */
+export const ratesError = (code: string, copy: RatesCopy): string => copy[ERROR_KEYS[code] ?? "failed"] as string;
 
 /** Sends one command through the same-origin routes; returns the data or the error text to show. */
 export async function sendRates<T>(

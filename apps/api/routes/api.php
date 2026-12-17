@@ -430,6 +430,16 @@ Route::prefix('v1')->group(function (): void {
         // Owner request 2026-12-09: each company's private rate library, price build-ups and output check (spec 346)
         Route::get('company/rate-items', [CompanyRateLibraryController::class, 'items'])->name('company-rates.items.index');
         Route::get('company/work-categories', [CompanyRateLibraryController::class, 'categories'])->name('company-rates.categories.index');
+        Route::post('company/work-categories', [CompanyRateLibraryController::class, 'storeCategory'])
+            ->middleware('throttle:60,1')->name('company-rates.categories.store');
+        Route::put('company/work-categories/{categoryId}', [CompanyRateLibraryController::class, 'updateCategory'])
+            ->whereUuid('categoryId')->middleware('throttle:60,1')->name('company-rates.categories.update');
+        Route::post('company/work-subcategories', [CompanyRateLibraryController::class, 'storeSubcategory'])
+            ->middleware('throttle:60,1')->name('company-rates.subcategories.store');
+        Route::put('company/work-subcategories/{subcategoryId}', [CompanyRateLibraryController::class, 'updateSubcategory'])
+            ->whereUuid('subcategoryId')->middleware('throttle:60,1')->name('company-rates.subcategories.update');
+        Route::post('company/rate-items/commands:move', [CompanyRateLibraryController::class, 'moveItems'])
+            ->middleware('throttle:30,1')->name('company-rates.items.move');
         Route::post('company/rate-items', [CompanyRateLibraryController::class, 'storeItem'])
             ->middleware('throttle:60,1')->name('company-rates.items.store');
         Route::get('company/rate-items/output-check', [CompanyRateLibraryController::class, 'outputCheck'])->name('company-rates.output-check');
