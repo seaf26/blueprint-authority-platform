@@ -2,7 +2,15 @@ export const PRIVATE_FILE_PREVIEW_MAX_BYTES = 20 * 1024 * 1024;
 
 const unsupported = { status: "unsupported" };
 
-export async function readBoundedPrivateFilePreview(response, maximumBytes = PRIVATE_FILE_PREVIEW_MAX_BYTES) {
+/**
+ * Reads a private file for preview. Pass { spreadsheets: true } where the page can show Excel workbooks
+ * (view only); without it, workbook bytes stay "unsupported" as before.
+ */
+export async function readBoundedPrivateFilePreview(
+  response,
+  maximumBytes = PRIVATE_FILE_PREVIEW_MAX_BYTES,
+  { spreadsheets = false } = {},
+) {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isSafeInteger(declaredLength) && declaredLength > maximumBytes) {
     await response.body?.cancel().catch(() => undefined);
@@ -38,10 +46,10 @@ export async function readBoundedPrivateFilePreview(response, maximumBytes = PRI
     offset += chunk.byteLength;
   }
 
-  return classifyBytes(bytes);
+  return classifyBytes(bytes, spreadsheets);
 }
 
-function classifyBytes(bytes) {
+function classifyBytes(bytes, spreadsheets = false) {
   if (bytes.byteLength >= 5 && new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-") {
     const pdfBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     return { status: "ready", format: "pdf", bytes: pdfBytes };
@@ -60,6 +68,14 @@ function classifyBytes(bytes) {
   if (mediaType) {
     const imageBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     return { status: "ready", format: "image", bytes: imageBytes, mediaType };
+  }
+
+  if (
+    spreadsheets &&
+    (startsWith(0x50, 0x4b, 0x03, 0x04) || startsWith(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1))
+  ) {
+    const workbookBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return { status: "ready", format: "spreadsheet", bytes: workbookBytes };
   }
 
   try {

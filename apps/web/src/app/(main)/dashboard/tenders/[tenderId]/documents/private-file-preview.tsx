@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
 import { Button } from "@/components/ui/button";
 import { useOpenOnView } from "@/hooks/use-open-on-view";
 import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
@@ -22,7 +23,8 @@ type PreviewState =
   | { status: "unsupported" }
   | { status: "ready-pdf"; url: string }
   | { status: "ready-image"; url: string; mediaType: "image/png" | "image/jpeg" | "image/webp" }
-  | { status: "ready-text"; text: string };
+  | { status: "ready-text"; text: string }
+  | { status: "ready-spreadsheet"; bytes: ArrayBuffer };
 
 export function TenderPrivateFilePreview({
   fileUrl,
@@ -116,7 +118,7 @@ export function TenderPrivateFilePreview({
         throw new Error("Tender document preview request failed");
       }
 
-      const result = await readBoundedPrivateFilePreview(response);
+      const result = await readBoundedPrivateFilePreview(response, undefined, { spreadsheets: true });
       if (currentRequest !== requestNumber.current) return;
       if (result.status === "unsupported") {
         setPreview({ status: "unsupported" });
@@ -128,6 +130,8 @@ export function TenderPrivateFilePreview({
         const url = URL.createObjectURL(new Blob([result.bytes], { type: result.mediaType }));
         objectUrl.current = url;
         setPreview({ status: "ready-image", url, mediaType: result.mediaType });
+      } else if (result.format === "spreadsheet") {
+        setPreview({ status: "ready-spreadsheet", bytes: result.bytes });
       } else {
         setPreview({ status: "ready-text", text: result.text });
       }
@@ -182,6 +186,9 @@ export function TenderPrivateFilePreview({
               src={preview.url}
               title={copy.previewTitle.replace("{name}", fileLabel)}
             />
+          ) : null}
+          {preview.status === "ready-spreadsheet" ? (
+            <SpreadsheetPreview bytes={preview.bytes} locale={locale} loadingText={copy.previewLoading} />
           ) : null}
           {preview.status === "ready-text" ? (
             <pre className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap" dir="auto">

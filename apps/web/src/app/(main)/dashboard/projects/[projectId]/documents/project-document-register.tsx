@@ -11,6 +11,8 @@ import { dashboardMessages, interpolate, type DashboardLocale } from "@/lib/i18n
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 import { FileDropInput } from "@/components/file-drop-input";
+import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
+import { detectSpreadsheetBytes } from "@/lib/files/spreadsheet-preview.mjs";
 type DocumentRecord = {
   id: string;
   kind: "boq" | "conditions" | "specifications" | "penaltyRules";
@@ -21,7 +23,13 @@ type DocumentRecord = {
   filename: string;
   mediaType: string;
 };
-type Preview = { document: DocumentRecord; url: string; mediaType: string };
+type Preview =
+  | { document: DocumentRecord; url: string; mediaType: string }
+  | { document: DocumentRecord; url: null; mediaType: "spreadsheet"; bytes: Uint8Array };
+const SPREADSHEET_MEDIA_TYPES = [
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel",
+];
 const PREVIEW_MAX_BYTES = 20 * 1024 * 1024;
 
 function csrf() {
@@ -39,6 +47,7 @@ function csrf() {
 
 function previewMediaType(document: DocumentRecord) {
   const mediaType = document.mediaType.split(";")[0]?.trim().toLowerCase();
+  if (SPREADSHEET_MEDIA_TYPES.includes(mediaType ?? "") || /\.xlsx?$/i.test(document.filename)) return "spreadsheet";
   return ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"].includes(mediaType ?? "")
     ? mediaType!
     : null;
@@ -114,8 +123,9 @@ export function ProjectDocumentRegister({
   const uploadAttempt = useRef<{ fingerprint: string; commandId: string; documentId: string } | null>(null);
 
   useEffect(() => {
-    if (!preview) return;
-    return () => URL.revokeObjectURL(preview.url);
+    if (!preview?.url) return;
+    const url = preview.url;
+    return () => URL.revokeObjectURL(url);
   }, [preview]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -196,6 +206,15 @@ export function ProjectDocumentRegister({
       const bytes = await readPreviewBytes(response);
       if (!bytes) {
         setFileMessage(copy.previewUnavailable);
+        return;
+      }
+      if (expectedMediaType === "spreadsheet") {
+        // Read in the browser by SpreadsheetPreview, which checks the bytes are really a workbook.
+        if (!detectSpreadsheetBytes(bytes)) {
+          setFileMessage(copy.unsupported);
+          return;
+        }
+        setPreview({ document, url: null, mediaType: "spreadsheet", bytes });
         return;
       }
       const actualMediaType = detectedPreviewMediaType(bytes);
@@ -331,7 +350,9 @@ export function ProjectDocumentRegister({
             </Button>
           </CardHeader>
           <CardContent>
-            {preview.mediaType === "application/pdf" ? (
+            {"bytes" in preview ? (
+              <SpreadsheetPreview bytes={preview.bytes} locale={locale} loadingText={copy.previewLoading} />
+            ) : preview.mediaType === "application/pdf" ? (
               <iframe
                 src={preview.url}
                 referrerPolicy="no-referrer"

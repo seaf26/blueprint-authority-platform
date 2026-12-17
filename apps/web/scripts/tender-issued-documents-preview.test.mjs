@@ -27,7 +27,7 @@ test("package and addendum files preview through the existing exact-file route",
 
   assert.match(page, /<TenderIssuedFilePreview[\s\S]*?fileVersionId=\{document\.fileVersionId\}/);
   assert.match(actions, /<TenderIssuedFilePreview[\s\S]*?fileVersionId=\{fileVersionId\}/);
-  assert.match(preview, /readBoundedPrivateFilePreview\(response\)/);
+  assert.match(preview, /readBoundedPrivateFilePreview\(response(, undefined, \{ spreadsheets: true \})?\)/);
   assert.match(preview, /\/documents\/\$\{encodeURIComponent\(fileVersionId\)\}\/download/);
   assert.match(preview, /credentials: "same-origin"/);
   assert.match(route, /downloadTenderDocument\(handle, tenderId, fileVersionId\)/);
