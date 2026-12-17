@@ -27,10 +27,13 @@ import {
   UNIT_SUGGESTIONS,
 } from "@/lib/boq-sheet.mjs";
 import { columnLetter, readSpreadsheetPreview } from "@/lib/files/spreadsheet-preview.mjs";
+import { boqLibraryCopy } from "@/lib/i18n/boq-library-copy";
 import { type BoqSheetCopy, boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
+
+import { activeCategories, categoryTitle, LibraryPicker, SaveToLibrary, useWorkLibrary } from "./boq-library";
 
 /**
  * Spec 358 part 1: the owner builds the BOQ sheet (مقايسة) right in the new-tender form. The sheet saves itself as
@@ -281,6 +284,13 @@ function SheetEditor({
   const [useStatus, setUseState] = useState<{ kind: "idle" | "busy" | "failed" | "denied" }>({ kind: "idle" });
   const [importing, setImporting] = useState<ImportState | null>(null);
   const [pendingFocus, setPendingFocus] = useState<{ lineId: string; column: string } | null>(null);
+  // Spec 359 part 4: the company's work-items library.
+  const [library, addToLibrary] = useWorkLibrary();
+  const libraryWords = boqLibraryCopy[locale];
+  const [picking, setPicking] = useState<string | null>(null);
+  const [savingLine, setSavingLine] = useState<BoqSheetLine | null>(null);
+  const [libraryNote, setLibraryNote] = useState("");
+  const categories = activeCategories(library);
   const sheetRef = useRef(sheet);
   const metaRef = useRef(meta);
   const dirtyRef = useRef(false);
@@ -414,6 +424,38 @@ function SheetEditor({
     const section = newSection(copy.newSectionTitle, [newLine({ ref: autoRef(sheet.sections.length, 0) })]);
     change((current) => ({ ...current, sections: [...current.sections, section] }));
     setPendingFocus({ lineId: `section-${section.id}`, column: "title" });
+  }
+
+  /** Library items become plain lines at the end of the section (numbered on), quantity left empty. */
+  function addFromLibrary(sectionId: string, picked: { description: string; unit: string }[]) {
+    change((current) => {
+      let room = MAX_LINES - sheetCounts(current).lines;
+      return {
+        ...current,
+        sections: current.sections.map((section, sectionIndex) => {
+          if (section.id !== sectionId) return section;
+          // A section that is still blank (like a new one) is filled; otherwise the picked lines go at the end.
+          const blank = section.lines.every((line) => !line.description.trim() && !line.quantity && !line.amount);
+          const kept = blank ? [] : section.lines;
+          room += section.lines.length - kept.length;
+          const added = picked
+            .slice(0, Math.max(0, room))
+            .map((item, index) => newLine({ ref: autoRef(sectionIndex, kept.length + index), ...item }));
+          return { ...section, lines: [...kept, ...added] };
+        }),
+      };
+    });
+    setPicking(null);
+  }
+
+  function addSectionFromCategory(categoryId: string) {
+    const category = categories.find((item) => item.id === categoryId);
+    if (!category || sheet.sections.length >= MAX_SECTIONS) return;
+    const section = newSection(categoryTitle(category) || copy.newSectionTitle, [
+      newLine({ ref: autoRef(sheet.sections.length, 0) }),
+    ]);
+    change((current) => ({ ...current, sections: [...current.sections, section] }));
+    if (library.status === "ready" && library.items.length > 0) setPicking(section.id);
   }
 
   function removeSection(section: BoqSheetSection) {
@@ -638,6 +680,22 @@ function SheetEditor({
         >
           + {copy.addSection}
         </Button>
+        {categories.length > 0 ? (
+          <select
+            aria-label={libraryWords.sectionFromCategory}
+            value=""
+            disabled={sheet.sections.length >= MAX_SECTIONS}
+            onChange={(event) => addSectionFromCategory(event.target.value)}
+            className="border-input bg-background h-8 max-w-56 rounded-md border px-2 text-sm"
+          >
+            <option value="">{libraryWords.sectionFromCategory}</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {categoryTitle(category)}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <Button type="button" variant="outline" size="sm" onClick={renumber} disabled={counts.lines === 0}>
           {copy.renumber}
         </Button>
@@ -717,6 +775,11 @@ function SheetEditor({
                     onRemove={() => removeLine(section.id, line.id)}
                     onKey={(event, column) => onCellKey(event, section.id, line.id, column)}
                     onPaste={(event) => onCellPaste(event, section.id, line.id)}
+                    saveToLibrary={
+                      library.status === "ready" && library.canEdit && line.description.trim() && line.unit.trim()
+                        ? { label: libraryWords.saveToLibrary, onClick: () => setSavingLine(line) }
+                        : undefined
+                    }
                   />
                 ))}
                 <tr>
@@ -730,6 +793,17 @@ function SheetEditor({
                     >
                       + {copy.addLine}
                     </Button>
+                    {library.status === "ready" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPicking(section.id)}
+                        disabled={counts.lines >= MAX_LINES}
+                      >
+                        + {libraryWords.fromLibrary}
+                      </Button>
+                    ) : null}
                     <span className="text-muted-foreground ms-2 text-xs">
                       {interpolate(copy.lineCount, { n: section.lines.length })}
                     </span>
@@ -739,7 +813,7 @@ function SheetEditor({
             ))}
           </table>
           <datalist id="boq-standard-sections">
-            {copy.standardSections.map((title) => (
+            {(categories.length > 0 ? categories.map(categoryTitle) : copy.standardSections).map((title) => (
               <option key={title} value={title} />
             ))}
           </datalist>
@@ -772,6 +846,33 @@ function SheetEditor({
         ) : null}
       </div>
 
+      {libraryNote ? (
+        <p role="status" className="text-sm">
+          ✓ {libraryNote}
+        </p>
+      ) : null}
+      {picking && library.status === "ready" ? (
+        <LibraryPicker
+          locale={locale}
+          library={library}
+          room={MAX_LINES - counts.lines + 1}
+          onAdd={(picked) => addFromLibrary(picking, picked)}
+          onClose={() => setPicking(null)}
+        />
+      ) : null}
+      {savingLine && library.status === "ready" ? (
+        <SaveToLibrary
+          locale={locale}
+          library={library}
+          line={savingLine}
+          onSaved={(item) => {
+            addToLibrary(item);
+            setSavingLine(null);
+            setLibraryNote(interpolate(libraryWords.savedLine, { code: item.code }));
+          }}
+          onClose={() => setSavingLine(null)}
+        />
+      ) : null}
       {importing ? (
         <ImportDialog
           state={importing}
@@ -795,6 +896,7 @@ function LineRow({
   onRemove,
   onKey,
   onPaste,
+  saveToLibrary,
 }: {
   line: BoqSheetLine;
   copy: BoqSheetCopy;
@@ -803,11 +905,12 @@ function LineRow({
   onRemove: () => void;
   onKey: (event: React.KeyboardEvent<HTMLElement>, column: string) => void;
   onPaste: (event: React.ClipboardEvent<HTMLElement>) => void;
+  saveToLibrary?: { label: string; onClick: () => void };
 }) {
   const cell =
     "w-full rounded bg-transparent px-1.5 py-1 outline-none focus:bg-background focus:ring-2 focus:ring-ring";
   return (
-    <tr className="border-t align-top">
+    <tr className="group border-t align-top">
       <td className="w-20 px-1 py-1">
         <input
           aria-label={copy.no}
@@ -837,6 +940,15 @@ function LineRow({
           className={`${cell} block resize-none [field-sizing:content]`}
         />
         {warnings ? <p className="px-1.5 text-xs text-amber-700 dark:text-amber-400">{warnings.join(" · ")}</p> : null}
+        {saveToLibrary ? (
+          <button
+            type="button"
+            onClick={saveToLibrary.onClick}
+            className="text-muted-foreground hover:text-foreground invisible px-1.5 text-xs underline-offset-2 group-focus-within:visible group-hover:visible hover:underline focus:visible"
+          >
+            {saveToLibrary.label}
+          </button>
+        ) : null}
       </td>
       <td className="w-24 px-1 py-1">
         <input

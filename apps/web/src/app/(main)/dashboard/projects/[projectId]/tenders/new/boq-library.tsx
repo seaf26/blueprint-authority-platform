@@ -1,0 +1,402 @@
+"use client";
+
+/**
+ * Spec 359 part 4: the company's work-items library inside the tender BOQ sheet. Lines copy an item's description and
+ * unit (they never link: changing the library later does not change a BOQ), a typed line can be saved as a new item,
+ * and a section can start from a category. Nothing here changes the sealed BOQ format.
+ */
+import { useEffect, useMemo, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { csrfToken, type RateItem } from "@/lib/company/rates";
+import { categoryTitle, inLanguage, itemDescription, matches, type WorkCategory } from "@/lib/company/work-items";
+import { type BoqLibraryCopy, boqLibraryCopy } from "@/lib/i18n/boq-library-copy";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { interpolate } from "@/lib/i18n/dashboard-locale";
+
+export type WorkLibrary =
+  | { status: "loading" }
+  | { status: "off" }
+  | { status: "ready"; items: RateItem[]; categories: WorkCategory[]; canEdit: boolean };
+
+/** Reads the company's library once. Any failure leaves the sheet as it was ("off"). */
+export function useWorkLibrary(): [WorkLibrary, (item: RateItem) => void] {
+  const [library, setLibrary] = useState<WorkLibrary>({ status: "loading" });
+  useEffect(() => {
+    let live = true;
+    const read = async (path: string) => {
+      const response = await fetch(path, { credentials: "same-origin", cache: "no-store" });
+      const payload = (await response.json().catch(() => null)) as { data?: Record<string, unknown> } | null;
+      return response.ok ? (payload?.data ?? null) : null;
+    };
+    void Promise.all([read("/api/company/rate-items"), read("/api/company/work-categories")])
+      .then(([items, tree]) => {
+        if (!live) return;
+        if (!items || !tree || !Array.isArray(items.items) || !Array.isArray(tree.categories)) {
+          setLibrary({ status: "off" });
+          return;
+        }
+        setLibrary({
+          status: "ready",
+          items: items.items as RateItem[],
+          categories: tree.categories as WorkCategory[],
+          canEdit: tree.canEdit === true,
+        });
+      })
+      .catch(() => live && setLibrary({ status: "off" }));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const add = (item: RateItem) =>
+    setLibrary((current) => (current.status === "ready" ? { ...current, items: [...current.items, item] } : current));
+  return [library, add];
+}
+
+export { categoryTitle };
+
+export function activeCategories(library: WorkLibrary): WorkCategory[] {
+  return library.status === "ready" ? library.categories.filter((category) => category.active) : [];
+}
+
+function Dialog({
+  title,
+  locale,
+  onClose,
+  children,
+}: {
+  title: string;
+  locale: DashboardLocale;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="presentation">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+        className="bg-background grid max-h-[90vh] w-full max-w-3xl gap-4 overflow-auto rounded-xl border p-5 shadow-xl"
+        dir={locale === "ar" ? "rtl" : "ltr"}
+      >
+        <h3 className="text-base font-semibold">{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Tick library items; they come back as plain lines (description in the reader's language, unit, no quantity). */
+export function LibraryPicker({
+  locale,
+  library,
+  onAdd,
+  onClose,
+  room,
+}: {
+  locale: DashboardLocale;
+  library: Extract<WorkLibrary, { status: "ready" }>;
+  onAdd: (lines: { description: string; unit: string }[]) => void;
+  onClose: () => void;
+  room: number;
+}) {
+  const words = boqLibraryCopy[locale];
+  const [query, setQuery] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [ticked, setTicked] = useState<string[]>([]);
+  const groups = useMemo(() => {
+    const out: { key: string; title: string; csi: string | null; items: RateItem[] }[] = [];
+    for (const category of library.categories) {
+      if (!category.active || (categoryId && category.id !== categoryId)) continue;
+      for (const sub of category.subcategories) {
+        if (!sub.active) continue;
+        const items = library.items.filter(
+          (item) =>
+            item.active &&
+            item.subcategoryId === sub.id &&
+            matches(
+              query,
+              item.code,
+              item.description,
+              item.descriptionAr,
+              item.descriptionEn,
+              sub.csiCode,
+              sub.nameAr,
+              sub.nameEn,
+              category.nameAr,
+              category.nameEn,
+            ),
+        );
+        if (items.length > 0) {
+          out.push({
+            key: sub.id,
+            title: `${inLanguage(locale, category.nameAr, category.nameEn)} › ${inLanguage(locale, sub.nameAr, sub.nameEn)}`,
+            csi: sub.csiCode,
+            items,
+          });
+        }
+      }
+    }
+    if (!categoryId) {
+      const loose = library.items.filter(
+        (item) =>
+          item.active &&
+          item.subcategoryId === null &&
+          matches(query, item.code, item.description, item.descriptionAr, item.descriptionEn),
+      );
+      if (loose.length > 0) out.push({ key: "loose", title: "—", csi: null, items: loose });
+    }
+    return out;
+  }, [library, query, categoryId, locale]);
+  const byId = new Map(library.items.map((item) => [item.id, item]));
+  const toggle = (id: string) =>
+    setTicked((current) => {
+      if (current.includes(id)) return current.filter((one) => one !== id);
+      return current.length < room ? [...current, id] : current;
+    });
+
+  return (
+    <Dialog title={words.pickTitle} locale={locale} onClose={onClose}>
+      <p className="text-muted-foreground text-sm">{words.pickHelp}</p>
+      {library.items.length === 0 ? (
+        <p className="rounded-md border border-dashed p-3 text-sm">{words.emptyLibrary}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="search"
+              aria-label={words.search}
+              placeholder={words.search}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="bg-background h-9 min-w-56 flex-1 rounded-md border px-3 text-sm"
+            />
+            <select
+              aria-label={words.allCategories}
+              value={categoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+              className="bg-background h-9 rounded-md border px-2 text-sm"
+            >
+              <option value="">{words.allCategories}</option>
+              {library.categories
+                .filter((category) => category.active)
+                .map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {inLanguage(locale, category.nameAr, category.nameEn)}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="grid max-h-[50vh] gap-3 overflow-auto rounded-md border p-2">
+            {groups.length === 0 ? <p className="text-muted-foreground p-2 text-sm">{words.noMatch}</p> : null}
+            {groups.map((group) => (
+              <fieldset key={group.key} className="grid gap-1">
+                <legend className="text-muted-foreground px-1 text-xs font-semibold">
+                  {group.csi ? (
+                    <span dir="ltr" className="me-1.5 font-mono">
+                      {group.csi}
+                    </span>
+                  ) : null}
+                  {group.title}
+                </legend>
+                {group.items.map((item) => (
+                  <label
+                    key={item.id}
+                    className="hover:bg-muted flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      className="accent-primary mt-1 size-4"
+                      checked={ticked.includes(item.id)}
+                      onChange={() => toggle(item.id)}
+                    />
+                    <span dir="ltr" className="text-muted-foreground w-24 shrink-0 font-mono text-xs leading-6">
+                      {item.code}
+                    </span>
+                    <span className="flex-1" dir="auto">
+                      {itemDescription(locale, item)}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs leading-6" dir="auto">
+                      {item.unit}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          disabled={ticked.length === 0}
+          onClick={() =>
+            onAdd(
+              ticked
+                .map((id) => byId.get(id))
+                .filter((item): item is RateItem => Boolean(item))
+                .map((item) => ({
+                  description: itemDescription(locale, item).slice(0, 2000),
+                  unit: item.unit.slice(0, 20),
+                })),
+            )
+          }
+        >
+          {interpolate(words.addLines, { n: ticked.length })}
+        </Button>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {words.cancel}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+const CODE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$/;
+
+/** A typed line becomes a library item under a chosen subcategory. The BOQ line itself does not change. */
+export function SaveToLibrary({
+  locale,
+  library,
+  line,
+  onSaved,
+  onClose,
+}: {
+  locale: DashboardLocale;
+  library: Extract<WorkLibrary, { status: "ready" }>;
+  line: { description: string; unit: string };
+  onSaved: (item: RateItem) => void;
+  onClose: () => void;
+}) {
+  const words = boqLibraryCopy[locale];
+  const [subcategoryId, setSubcategoryId] = useState("");
+  const [code, setCode] = useState("");
+  const [description, setDescription] = useState(line.description.trim().slice(0, 300));
+  const [unit, setUnit] = useState(line.unit.trim().slice(0, 20));
+  const [state, setState] = useState<{ kind: "idle" | "saving" } | { kind: "error"; text: string }>({ kind: "idle" });
+
+  async function save() {
+    if (!subcategoryId || !CODE.test(code.trim()) || !description.trim() || !unit.trim()) {
+      setState({ kind: "error", text: words.needAll });
+      return;
+    }
+    setState({ kind: "saving" });
+    const text = description.trim();
+    const arabic = /\p{Script=Arabic}/u.test(text);
+    try {
+      const response = await fetch("/api/company/rate-items", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
+        body: JSON.stringify({
+          recordVersion: 0,
+          item: {
+            code: code.trim(),
+            subcategoryId,
+            nameAr: null,
+            nameEn: null,
+            descriptionAr: arabic ? text : null,
+            descriptionEn: arabic ? null : text,
+            unit: unit.trim(),
+            defaultQuantity: null,
+            discipline: null,
+            crew: null,
+            outputPerDay: null,
+            notes: null,
+            parts: [],
+          },
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as { code?: string; data?: RateItem } | null;
+      if (response.ok && payload?.data) {
+        onSaved(payload.data);
+        return;
+      }
+      const reasons: Record<string, keyof BoqLibraryCopy> = { DUPLICATE_CODE: "duplicate", FORBIDDEN: "denied" };
+      const reason = reasons[payload?.code ?? ""] ?? "failed";
+      setState({ kind: "error", text: words[reason] as string });
+    } catch {
+      setState({ kind: "error", text: words.failed });
+    }
+  }
+
+  const box = "bg-background h-9 w-full rounded-md border px-2 text-sm";
+  return (
+    <Dialog title={words.saveTitle} locale={locale} onClose={onClose}>
+      <p className="text-muted-foreground text-sm">{words.saveHelp}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm sm:col-span-2">
+          {words.subcategory}
+          <select className={box} value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
+            <option value="">{words.chooseSubcategory}</option>
+            {library.categories
+              .filter((category) => category.active)
+              .map((category) => (
+                <optgroup key={category.id} label={inLanguage(locale, category.nameAr, category.nameEn)}>
+                  {category.subcategories
+                    .filter((sub) => sub.active)
+                    .map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.csiCode ? `${sub.csiCode} · ` : ""}
+                        {inLanguage(locale, sub.nameAr, sub.nameEn)}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          {words.code}
+          <input
+            className={box}
+            dir="ltr"
+            maxLength={40}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            aria-describedby="boq-library-code-help"
+          />
+          <span id="boq-library-code-help" className="text-muted-foreground text-xs">
+            {words.codeHelp}
+          </span>
+        </label>
+        <label className="grid gap-1 text-sm">
+          {words.unit}
+          <input
+            className={box}
+            dir="auto"
+            maxLength={20}
+            value={unit}
+            onChange={(event) => setUnit(event.target.value)}
+          />
+        </label>
+        <label className="grid gap-1 text-sm sm:col-span-2">
+          {words.description}
+          <textarea
+            className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
+            dir="auto"
+            rows={3}
+            maxLength={300}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </label>
+      </div>
+      {state.kind === "error" ? (
+        <p role="alert" className="text-destructive text-sm">
+          {state.text}
+        </p>
+      ) : null}
+      <div className="flex gap-2">
+        <Button type="button" disabled={state.kind === "saving"} onClick={() => void save()}>
+          {state.kind === "saving" ? words.saving : words.save}
+        </Button>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {words.cancel}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

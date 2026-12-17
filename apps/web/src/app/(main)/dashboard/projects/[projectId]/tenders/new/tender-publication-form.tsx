@@ -74,6 +74,8 @@ type PublicationCopy = { [Key in keyof typeof dashboardMessages.en.tenderPublica
 type Props = {
   projectId: string;
   workFields: TenderWorkField[];
+  /** Spec 359 part 4: the company's switched-on work categories; empty means the fixed list. */
+  workSections?: { id: string; title: string }[];
   documents: ProjectDocument[];
   locale: DashboardLocale;
   timeZone: string;
@@ -180,8 +182,13 @@ function typesFor(draft: Draft, kind: string): FileTypeKey[] {
   return draft.fileTypes[kind] ?? DEFAULT_TYPES;
 }
 
-function sectionRef(draft: Draft, copy: (typeof tenderFormCopy)["en"] | (typeof tenderFormCopy)["ar"]): string {
+function sectionRef(
+  draft: Draft,
+  copy: (typeof tenderFormCopy)["en"] | (typeof tenderFormCopy)["ar"],
+  workSections: { id: string; title: string }[] = [],
+): string {
   if (draft.section === "other") return draft.sectionOther.trim();
+  if (draft.section.startsWith("cat:")) return workSections.find((item) => `cat:${item.id}` === draft.section)?.title ?? "";
   return draft.section ? (copy.sections[draft.section as keyof typeof copy.sections] ?? "") : "";
 }
 
@@ -238,7 +245,15 @@ function toBlocker(
 
 const selectClass = "border-input bg-background h-10 w-full rounded-lg border px-3 text-sm";
 
-export function TenderPublicationForm({ projectId, workFields, documents: initialDocuments, locale, timeZone, copy }: Props) {
+export function TenderPublicationForm({
+  projectId,
+  workFields,
+  workSections = [],
+  documents: initialDocuments,
+  locale,
+  timeZone,
+  copy,
+}: Props) {
   const router = useRouter();
   const words = tenderFormCopy[locale];
   const draftKey = `tender:publication:${projectId}`;
@@ -320,7 +335,7 @@ export function TenderPublicationForm({ projectId, workFields, documents: initia
     const out: string[] = [];
     if (index === 0) {
       if (!UUID.test(draft.workFieldId)) out.push(words.needWorkField);
-      if (draft.scopeKind === "sections" && !sectionRef(draft, words)) out.push(words.needSection);
+      if (draft.scopeKind === "sections" && !sectionRef(draft, words, workSections)) out.push(words.needSection);
     }
     if (index === 1) {
       if (!UUID.test(draft.boq)) out.push(words.needBoq);
@@ -460,7 +475,7 @@ export function TenderPublicationForm({ projectId, workFields, documents: initia
           initialDeadline
           ? new Date(new Date(initialDeadline).getTime() + 60_000).toISOString().replace(/\.\d{3}Z$/, "+00:00")
           : null;
-    const section = sectionRef(draft, words);
+    const section = sectionRef(draft, words, workSections);
     const payload = {
       workFieldId: draft.workFieldId,
       scope: { kind: draft.scopeKind, sectionRefs: draft.scopeKind === "sections" ? [section] : [] },
@@ -609,7 +624,13 @@ export function TenderPublicationForm({ projectId, workFields, documents: initia
                       onChange={(event) => update({ section: event.target.value })}
                     >
                       <option value="">{words.chooseSection}</option>
-                      {SECTION_KEYS.map((key) => (
+                      {workSections.map((section) => (
+                        <option key={section.id} value={`cat:${section.id}`}>
+                          {section.title}
+                        </option>
+                      ))}
+                      {/* The fixed list when there is no library, and an older kept draft's choice. */}
+                      {SECTION_KEYS.filter((key) => workSections.length === 0 || draft.section === key).map((key) => (
                         <option key={key} value={key}>
                           {words.sections[key]}
                         </option>
@@ -888,7 +909,7 @@ export function TenderPublicationForm({ projectId, workFields, documents: initia
                 <ReviewRow label={copy.workField} value={workField?.label ?? "—"} />
                 <ReviewRow
                   label={copy.scope}
-                  value={draft.scopeKind === "sections" ? sectionRef(draft, words) : words.wholeProject}
+                  value={draft.scopeKind === "sections" ? sectionRef(draft, words, workSections) : words.wholeProject}
                 />
                 <ReviewRow label={copy.alternativesAllowed} value={draft.alternativesAllowed ? words.yes : words.no} />
               </ReviewGroup>

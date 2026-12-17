@@ -9,8 +9,10 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { categoryTitle } from "@/lib/company/work-items";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { activeTenderWorkFields, permittedProjectDetails, projectDocuments, SESSION_COOKIE } from "@/server/auth/bff";
+import { workCategories } from "@/server/company-rates";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { TenderPublicationForm } from "./tender-publication-form";
@@ -41,6 +43,12 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
   if (fields.status === "unauthenticated") redirect("/auth/v2/login");
   const documents = await projectDocuments(handle, projectId);
   if (documents.status === "unauthenticated") redirect("/auth/v2/login");
+  // Spec 359 part 4: "Which part of the works?" lists the company's switched-on categories (fixed list if unavailable).
+  const library = await workCategories(handle);
+  const workSections = (library?.categories ?? [])
+    .filter((category) => category.active)
+    .map((category) => ({ id: category.id, title: categoryTitle(category, 128) }))
+    .filter((section) => section.title !== "");
 
   let content: ReactNode;
   if (project.status !== "ready") {
@@ -66,6 +74,7 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
       <TenderPublicationForm
         projectId={projectId}
         workFields={fields.workFields}
+        workSections={workSections}
         documents={documents.documents}
         locale={locale}
         timeZone={project.project.settings.timezone ?? "UTC"}

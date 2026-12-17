@@ -240,3 +240,65 @@ test("every API problem word and file reason has text in both languages", () => 
     assert.deepEqual(Object.keys(words.fields).sort(), [...excelModule.IMPORT_FIELDS].sort());
   }
 });
+
+// Spec 359 part 4: the library inside the tender BOQ sheet.
+const boqLibraryCopyModule = loadTypescript(new URL("../src/lib/i18n/boq-library-copy.ts", import.meta.url));
+const boqLibrary = loadTypescript(
+  new URL("../src/app/(main)/dashboard/projects/[projectId]/tenders/new/boq-library.tsx", import.meta.url),
+  {
+    "@/components/ui/button": { Button: native("button") },
+    "@/lib/company/rates": ratesModule,
+    "@/lib/company/work-items": workModule,
+    "@/lib/i18n/boq-library-copy": boqLibraryCopyModule,
+    "@/lib/i18n/dashboard-locale": {
+      interpolate: (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? "")),
+    },
+  },
+);
+const readyLibrary = { status: "ready", items, categories: tree.categories, canEdit: true };
+
+test("the BOQ picker lists switched-on library items by category in the reader's language", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(boqLibrary.LibraryPicker, {
+      locale: "ar",
+      library: readyLibrary,
+      room: 10,
+      onAdd: () => undefined,
+      onClose: () => undefined,
+    }),
+  );
+  assert.match(html, /إضافة بنود من مكتبتك/);
+  assert.match(html, /أعمال الخرسانة › خرسانة مسلحة/);
+  assert.match(html, /03 30 00/);
+  assert.match(html, /RC-01/);
+  assert.match(html, /خرسانة مسلحة للأعمدة/);
+  assert.match(html, /OLD-07/, "not grouped items can be picked too");
+  assert.doesNotMatch(html, /سابقة الصب/, "switched-off subcategories are not offered");
+});
+
+test("saving a typed line offers only switched-on subcategories and both languages have the same words", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(boqLibrary.SaveToLibrary, {
+      locale: "en",
+      library: readyLibrary,
+      line: { description: "Waterproofing membrane 4 mm", unit: "m2" },
+      onSaved: () => undefined,
+      onClose: () => undefined,
+    }),
+  );
+  assert.match(html, /Save this line to your library/);
+  assert.match(html, /03 30 00 · Cast-in-place reinforced concrete/);
+  assert.doesNotMatch(html, /Precast/);
+  assert.match(html, /Waterproofing membrane 4 mm/);
+  const { en, ar } = boqLibraryCopyModule.boqLibraryCopy;
+  assert.deepEqual(Object.keys(ar).sort(), Object.keys(en).sort());
+});
+
+test("a section title carries both category names and fits the tender's 128-character limit", () => {
+  assert.equal(
+    workModule.categoryTitle({ nameAr: "أعمال الخرسانة", nameEn: "Concrete works" }),
+    "Concrete works / أعمال الخرسانة",
+  );
+  assert.equal(workModule.categoryTitle({ nameAr: "أعمال الخرسانة", nameEn: null }), "أعمال الخرسانة");
+  assert.equal(workModule.categoryTitle({ nameAr: "س".repeat(100), nameEn: "E".repeat(100) }, 128).length, 128);
+});

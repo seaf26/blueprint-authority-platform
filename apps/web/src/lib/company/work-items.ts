@@ -56,6 +56,12 @@ export function otherLanguage(
   return other && other !== main ? other : "";
 }
 
+/** "Concrete works / أعمال الخرسانة": tender section titles carry both names, like the old standard list. */
+export function categoryTitle(category: { nameAr: string | null; nameEn: string | null }, max = 200): string {
+  const names = [category.nameEn?.trim(), category.nameAr?.trim()].filter((name): name is string => Boolean(name));
+  return [...new Set(names)].join(" / ").slice(0, max);
+}
+
 export function itemDescription(locale: DashboardLocale, item: RateItem): string {
   return inLanguage(locale, item.descriptionAr, item.descriptionEn) || item.description;
 }
