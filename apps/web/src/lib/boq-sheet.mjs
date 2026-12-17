@@ -438,7 +438,7 @@ function columnName(index) {
  * section subtotals and a grand total. Column G holds each line's id (hidden) so a priced copy can be matched later.
  * `labels` gives the heading words in the reader's language; `rtl` turns the sheet right-to-left.
  */
-export function sheetToXlsx(sheet, labels, rtl) {
+export function sheetToXlsx(sheet, labels, rtl, rates = null) {
   const rows = [];
   const cellXml = (column, rowNumber, value, style = 0) => {
     const ref = `${columnName(column)}${rowNumber}`;
@@ -503,7 +503,7 @@ export function sheetToXlsx(sheet, labels, rtl) {
         [description, 4],
         line.unit,
         [quantity, 5],
-        line.kind === "provisional" ? "" : ["", 8],
+        line.kind === "provisional" ? "" : [rates?.[line.id] ? { number: rates[line.id] } : "", 8],
         [amount, 6],
         line.id,
       ]);
@@ -585,4 +585,145 @@ export function sheetToXlsx(sheet, labels, rtl) {
     { name: "xl/worksheets/sheet1.xml", text: sheetXml },
     { name: "xl/styles.xml", text: styles },
   ]);
+}
+
+// ---- Spec 358 part 2: a bidder's prices ----
+
+/** "1,234.5" style decimal text → BigInt scaled by 10^places (the text is already a clean decimal). */
+function scaled(decimal, places) {
+  const [whole, fraction = ""] = String(decimal).split(".");
+  return BigInt(whole) * 10n ** BigInt(places) + BigInt((fraction + "0".repeat(places)).slice(0, places) || "0");
+}
+
+function centsText(cents) {
+  const negative = cents < 0n;
+  const value = negative ? -cents : cents;
+  const text = `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+  return negative ? `-${text}` : text;
+}
+
+/** quantity × rate, rounded half up to 2 places — the same sum the server seals. */
+export function lineAmount(quantity, rate) {
+  const product = scaled(quantity, 3) * scaled(rate, 2); // scale 10^5
+  return centsText((product + 500n) / 1000n);
+}
+
+/**
+ * Every amount, section subtotal and the total for a bidder's rates. Provisional sums use the owner's amount;
+ * "rate only" lines (and items with no quantity) are not added. `missing` lists item lines that still need a rate.
+ */
+export function pricedTotals(sheet, rates) {
+  const amounts = {};
+  const sections = {};
+  const missing = [];
+  let total = 0n;
+  for (const section of sheet.sections) {
+    let subtotal = 0n;
+    for (const line of section.lines) {
+      let amount = null;
+      if (line.kind === "provisional") amount = centsText(scaled(line.amount ?? "0", 2));
+      else if (line.kind === "item" && line.quantity !== null) {
+        const rate = rates[line.id];
+        if (rate === undefined || rate === null || rate === "") missing.push(line.id);
+        else amount = lineAmount(line.quantity, rate);
+      }
+      if (amount !== null) {
+        amounts[line.id] = amount;
+        subtotal += scaled(amount, 2);
+      }
+    }
+    sections[section.id] = centsText(subtotal);
+    total += subtotal;
+  }
+  return { amounts, sections, total: centsText(total), missing };
+}
+
+const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RATE_HEADER = /^(rate|unit rate|unit price|price|الفئة|فئة|سعر الوحدة|السعر|الفئه)/i;
+const AMOUNT_HEADER = /^(amount|total|الإجمالي|الاجمالي|القيمة|القيمه|جملة|جمله)/i;
+const QUANTITY_HEADER = /^(qty|quantity|الكمية|الكميه|كمية)/i;
+
+function headerText(value) {
+  return String(value ?? "")
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Reads a priced copy of the app's own Excel back: rows are matched to lines by the hidden line id (column G).
+ * Nothing is applied here; the page shows the result and the bidder confirms. The rate always wins when the amount
+ * in the file is not quantity × rate (owner decision 17 Dec).
+ */
+export function readPricedRows(rows, sheet) {
+  const lines = new Map();
+  for (const section of sheet.sections) for (const line of section.lines) lines.set(line.id, line);
+  // The id column: whichever column holds the most known line ids.
+  const hits = new Map();
+  for (const row of rows)
+    row.forEach((cell, index) => {
+      if (typeof cell === "string" && lines.has(cell.trim())) hits.set(index, (hits.get(index) ?? 0) + 1);
+    });
+  if (hits.size === 0) return { ok: false, reason: "no-line-ids" };
+  const idColumn = [...hits.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  let rateColumn = 4;
+  let amountColumn = 5;
+  let quantityColumn = 3;
+  const header = rows.find((row) => row.some((cell) => headerText(cell).some((part) => RATE_HEADER.test(part))));
+  if (header) {
+    header.forEach((cell, index) => {
+      const parts = headerText(cell);
+      if (parts.some((part) => RATE_HEADER.test(part))) rateColumn = index;
+      else if (parts.some((part) => AMOUNT_HEADER.test(part))) amountColumn = index;
+      else if (parts.some((part) => QUANTITY_HEADER.test(part))) quantityColumn = index;
+    });
+  }
+  const rates = {};
+  const seen = new Set();
+  const report = [];
+  let unknownRows = 0;
+  rows.forEach((row, index) => {
+    const id = typeof row[idColumn] === "string" ? row[idColumn].trim() : "";
+    if (!UUID_TEXT.test(id)) return;
+    const line = lines.get(id);
+    const rowNumber = index + 1;
+    if (!line) {
+      unknownRows += 1;
+      return;
+    }
+    if (seen.has(id)) {
+      report.push({ lineId: id, row: rowNumber, kind: "repeated" });
+      return;
+    }
+    seen.add(id);
+    if (line.kind === "provisional") return;
+    if (line.kind === "item" && line.quantity !== null) {
+      const quantity = readDecimal(row[quantityColumn], 3);
+      if (quantity !== null && quantity !== false && scaled(quantity, 3) !== scaled(line.quantity, 3))
+        report.push({ lineId: id, row: rowNumber, kind: "quantity-changed", value: quantity });
+    }
+    let rate = readDecimal(row[rateColumn], 2);
+    if (rate === false) {
+      const fine = readDecimal(row[rateColumn], 8);
+      if (fine === false || fine === null) {
+        report.push({ lineId: id, row: rowNumber, kind: "unreadable", value: String(row[rateColumn] ?? "") });
+        return;
+      }
+      rate = readDecimal(centsText((scaled(fine, 8) + 500000n) / 1000000n), 2);
+      report.push({ lineId: id, row: rowNumber, kind: "rounded", value: fine });
+    }
+    if (rate === null) {
+      if (line.kind === "item" && line.quantity !== null) report.push({ lineId: id, row: rowNumber, kind: "no-rate" });
+      return;
+    }
+    rates[id] = rate;
+    if (line.kind === "item" && line.quantity !== null) {
+      const written = readDecimal(row[amountColumn], 2);
+      if (written && scaled(written, 2) !== scaled(lineAmount(line.quantity, rate), 2))
+        report.push({ lineId: id, row: rowNumber, kind: "amount-differs", value: written });
+    }
+  });
+  const missingLines = [...lines.keys()].filter((id) => !seen.has(id));
+  for (const id of missingLines) report.push({ lineId: id, row: null, kind: "line-missing" });
+  return { ok: true, rates, report, unknownRows, read: Object.keys(rates).length };
 }

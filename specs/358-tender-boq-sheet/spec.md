@@ -112,14 +112,27 @@ are not edited.
   library: the live server image lacks ext-gd). "Use this sheet in the tender" uploads the empty-rates Excel to Project
   Documents (kind BOQ) as today, then `commands:issue` records that file version and a copy of the sheet as it was.
   Today's publish call still takes that `boqFileVersionId`, so the pinned tender API is unchanged.
-- `GET/PUT /api/v1/tenders/{tenderId}/my-bid/boq-prices`: bidder's private rate draft. `POST …/boq-prices/import`.
-- `POST /api/v1/tenders/{tenderId}/my-bid/financial-envelope-from-boq`: seals the priced sheet and returns the
-  `financial_envelope_id` that today's submit call already takes.
+- Part 2 as built (17 Dec): `GET/PUT /api/v1/tenders/{tenderId}/my-bid/boq-prices` holds the bidder company's private
+  rates (encrypted at rest, version-checked). The sheet is found through the tender's BOQ file: the sheet whose issued
+  file version is the tender's pinned BOQ file. A tender whose BOQ was uploaded as a plain file answers 404
+  `BOQ_SHEET_NOT_USED` and the bid page keeps the file upload. Same access as uploading a financial envelope: registered,
+  qualified bidder with bid-submission authority; anyone else 404.
+  `POST …/my-bid/boq-prices/commands:seal` (in place of the planned `financial-envelope-from-boq`) works out every amount
+  with exact decimals (quantity × rate rounded half up to 2 places), writes the priced sheet as an .xlsx on the server
+  (RTL when Arabic; rates, amounts, section totals and grand total as numbers; hidden columns G and H keep line id and
+  line type for part 3), and seals it through the same path and encryption as an uploaded financial file. It returns
+  the `financial_envelope_id`; today's submit call is unchanged. Refused with `BOQ_RATES_MISSING` and the line ids while a
+  priced line has no rate. Sealing is final: rates are locked afterwards.
+  The priced-Excel download and the upload check screen run in the browser: rows are matched by the hidden line id;
+  the check screen lists rows with an amount that is not quantity × rate (rate used), a changed quantity (kept the
+  owner's), a rate rounded to 2 decimals, an unreadable or missing rate, repeated or missing lines. Nothing is used
+  until the bidder presses "These prices are right — use them".
+  Not changed in part 2: bid revisions after an addendum still take an uploaded financial file.
 - `GET /api/v1/tenders/{tenderId}/opening-session/boq-comparison` (+ `.xlsx`): committee only, after opening, logged.
 
 Tables: `tender_boq_sheets` (built in part 1: sections and lines kept as one JSON document with stable ids, plus the
-copy issued with the file); later parts add
-`tender_bid_boq_price_drafts` (bidder's draft, own company only). The submitted prices live only inside the encrypted
+copy issued with the file) and, in part 2,
+`tender_bid_boq_price_drafts` (bidder's draft, own company only, rates encrypted). The submitted prices live only inside the encrypted
 envelope.
 
 ## Owner decisions (17 Dec 2026)

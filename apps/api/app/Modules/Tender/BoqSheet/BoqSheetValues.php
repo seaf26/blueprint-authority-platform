@@ -128,7 +128,7 @@ final class BoqSheetValues
     }
 
     /** Null stays null; a non-negative decimal string (or number) with at most $places decimals; false when not allowed. */
-    private static function decimal(mixed $value, int $places): string|null|false
+    public static function decimal(mixed $value, int $places): string|null|false
     {
         if ($value === null || $value === '') {
             return null;

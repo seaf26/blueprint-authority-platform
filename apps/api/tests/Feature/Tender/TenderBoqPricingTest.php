@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Feature\Tender;
+
+use App\Models\User;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Laravel\Passport\Passport;
+use Tests\TestCase;
+use ZipArchive;
+
+/** Spec 358 part 2: a bidder prices the tender's BOQ sheet and seals it as the financial envelope. */
+final class TenderBoqPricingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const OWNER = 'a1000000-0000-4000-8000-000000000001';
+
+    private const CONTRACTOR = 'a1000000-0000-4000-8000-000000000002';
+
+    private const PROJECT = 'a1000000-0000-4000-8000-000000000003';
+
+    private const TENDER = 'a1000000-0000-4000-8000-000000000004';
+
+    private const OWNER_ACCOUNT = 'a1000000-0000-4000-8000-000000000005';
+
+    private const CONTRACTOR_ACCOUNT = 'a1000000-0000-4000-8000-000000000006';
+
+    private const REGISTRATION = 'a1000000-0000-4000-8000-000000000007';
+
+    private const ATTEMPT = 'a1000000-0000-4000-8000-000000000008';
+
+    private const ITEM = 'b1000000-0000-4000-8000-000000000001';
+
+    private const ITEM_TWO = 'b1000000-0000-4000-8000-000000000002';
+
+    private const PROVISIONAL = 'b1000000-0000-4000-8000-000000000003';
+
+    private const RATE_ONLY = 'b1000000-0000-4000-8000-000000000004';
+
+    private const PATH = '/api/v1/tenders/'.self::TENDER.'/my-bid/boq-prices';
+
+    private User $bidder;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['tender.financial_envelope_key' => base64_encode(str_repeat('T', 32))]);
+        Storage::fake('local');
+        Company::query()->create(['id' => self::OWNER, 'label' => 'Synthetic Owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
+        Company::query()->create(['id' => self::CONTRACTOR, 'label' => 'Synthetic Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        $owner = User::factory()->create();
+        $this->owner = $owner;
+        $this->bidder = User::factory()->create();
+        CustomerAccount::query()->create(['id' => self::OWNER_ACCOUNT, 'company_id' => self::OWNER, 'label' => 'Owner', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::OWNER_ACCOUNT, 'user_id' => $owner->id]);
+        CustomerAccount::query()->create(['id' => self::CONTRACTOR_ACCOUNT, 'company_id' => self::CONTRACTOR, 'label' => 'Bidder', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::CONTRACTOR_ACCOUNT, 'user_id' => $this->bidder->id]);
+        Project::query()->create(['id' => self::PROJECT, 'label' => 'Synthetic Tender Documents', 'owner_company_id' => self::OWNER, 'creator_customer_user_id' => $owner->id, 'status' => 'active', 'record_version' => 1, 'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP', 'settings_source_refs' => ['fixture:tender-doc-read:v1']]);
+        ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => self::CONTRACTOR_ACCOUNT, 'company_id' => self::CONTRACTOR, 'role_id' => 'contractor-estimator', 'permission_ids' => ['tender.documents.read', 'tender.bid.submit'], 'context' => [], 'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']], 'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+        $this->seedTender();
+        $this->seedSheet();
+        Passport::actingAs($this->bidder);
+    }
+
+    public function test_bidder_reads_the_published_sheet_and_others_get_not_found(): void
+    {
+        $this->getJson(self::PATH)->assertOk()
+            ->assertJsonPath('data.sheet.title', 'مقايسة الأعمال')
+            ->assertJsonPath('data.sheet.sections.0.lines.0.id', self::ITEM)
+            ->assertJsonPath('data.recordVersion', 0)
+            ->assertJsonPath('data.total', '50000.00')
+            ->assertJsonPath('data.missingLineIds', [self::ITEM, self::ITEM_TWO])
+            ->assertJsonPath('data.sealedFinancialEnvelopeId', null);
+
+        Passport::actingAs($this->owner);
+        $this->getJson(self::PATH)->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
+
+        Passport::actingAs($this->bidder);
+        DB::table('tender_boq_sheets')->delete();
+        $this->getJson(self::PATH)->assertNotFound()->assertJsonPath('error.code', 'BOQ_SHEET_NOT_USED');
+    }
+
+    public function test_rates_are_saved_encrypted_and_totals_follow_the_rate(): void
+    {
+        $saved = $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '1,0', self::RATE_ONLY => '30'], 'recordVersion' => 0]);
+        $saved->assertUnprocessable();
+
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.50', self::RATE_ONLY => '30'], 'recordVersion' => 0])->assertOk()
+            ->assertJsonPath('data.recordVersion', 1)
+            ->assertJsonPath('data.rates.'.self::ITEM, '125.5')
+            ->assertJsonPath('data.total', '51255.00')
+            ->assertJsonPath('data.missingLineIds', [self::ITEM_TWO]);
+        $stored = (string) DB::table('tender_bid_boq_price_drafts')->value('rates_encrypted');
+        self::assertStringNotContainsString('125.5', $stored);
+
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '1'], 'recordVersion' => 0])->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->putJson(self::PATH, ['rates' => [self::PROVISIONAL => '1'], 'recordVersion' => 1])->assertUnprocessable();
+        $this->putJson(self::PATH, ['rates' => [(string) Str::uuid() => '1'], 'recordVersion' => 1])->assertUnprocessable();
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '-1'], 'recordVersion' => 1])->assertUnprocessable();
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '1.234'], 'recordVersion' => 1])->assertUnprocessable();
+        // 2.5 × 0.33 = 0.825, rounded half up to 0.83.
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '0.33'], 'recordVersion' => 1])->assertOk()
+            ->assertJsonPath('data.total', '51255.83')->assertJsonPath('data.missingLineIds', []);
+    }
+
+    public function test_seal_names_missing_rates_then_seals_the_priced_excel_and_submits(): void
+    {
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5'], 'recordVersion' => 0])->assertOk();
+        $this->postJson(self::PATH.'/commands:seal', ['commandId' => 'boq-seal-001', 'recordVersion' => 1])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'BOQ_RATES_MISSING')
+            ->assertJsonPath('error.missingLineIds', [self::ITEM_TWO]);
+        $this->assertDatabaseCount('tender_bid_draft_financial_envelopes', 0);
+
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '40'], 'recordVersion' => 1])->assertOk();
+        $sealed = $this->postJson(self::PATH.'/commands:seal', ['commandId' => 'boq-seal-002', 'recordVersion' => 2])->assertOk();
+        $envelopeId = $sealed->json('data.sealedFinancialEnvelopeId');
+        self::assertIsString($envelopeId);
+        $sealed->assertJsonPath('data.total', '51355.00');
+
+        $this->postJson(self::PATH.'/commands:seal', ['commandId' => 'boq-seal-003', 'recordVersion' => 2])->assertOk()
+            ->assertJsonPath('data.sealedFinancialEnvelopeId', $envelopeId);
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '1'], 'recordVersion' => 2])->assertStatus(409)->assertJsonPath('error.code', 'BOQ_PRICES_SEALED');
+        $this->assertDatabaseCount('tender_bid_draft_financial_envelopes', 1);
+
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('id', $envelopeId)->first();
+        $bytes = app(TenderFinancialEnvelopeCipher::class)->open(
+            (string) $row->ciphertext, (string) $row->nonce, (string) $row->authentication_tag, self::TENDER, self::PROJECT,
+            self::CONTRACTOR, (string) $row->draft_id, self::REGISTRATION,
+        );
+        $path = (string) tempnam(sys_get_temp_dir(), 'boqtest');
+        file_put_contents($path, $bytes);
+        $zip = new ZipArchive;
+        self::assertTrue($zip->open($path) === true);
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($path);
+        self::assertNotFalse(simplexml_load_string($sheet), 'The priced sheet must be well-formed XML.');
+        self::assertStringContainsString('rightToLeft="1"', $sheet);
+        self::assertStringContainsString('<v>125.5</v>', $sheet);
+        self::assertStringContainsString('<v>1255.00</v>', $sheet);
+        self::assertStringContainsString('<v>51355.00</v>', $sheet);
+        self::assertStringContainsString(self::ITEM, $sheet);
+
+        $technical = $this->post('/api/v1/tenders/'.self::TENDER.'/bids/draft/evidence', [
+            'envelope' => 'technical',
+            'file' => UploadedFile::fake()->createWithContent('technical.pdf', 'private technical bid evidence'),
+        ], ['Idempotency-Key' => 'boq-technical-001'])->assertCreated()->json('data.file_version_id');
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', [
+            'expected_concurrency_version' => 1, 'business_version' => 1, 'package_version' => 1,
+            'technical_file_version_id' => $technical, 'financial_envelope_id' => $envelopeId,
+        ], ['Idempotency-Key' => 'boq-submit-001'])->assertAccepted();
+    }
+
+    private function seedSheet(): void
+    {
+        $sections = [
+            ['id' => 'c1000000-0000-4000-8000-000000000001', 'title' => 'أعمال الخرسانة', 'lines' => [
+                ['id' => self::ITEM, 'ref' => '1', 'description' => 'خرسانة عادية', 'unit' => 'م3', 'quantity' => '10', 'kind' => 'item', 'amount' => null],
+                ['id' => self::ITEM_TWO, 'ref' => '2', 'description' => 'عزل', 'unit' => 'م2', 'quantity' => '2.5', 'kind' => 'item', 'amount' => null],
+            ]],
+            ['id' => 'c1000000-0000-4000-8000-000000000002', 'title' => 'Other', 'lines' => [
+                ['id' => self::PROVISIONAL, 'ref' => '3', 'description' => 'Provisional sum', 'unit' => 'LS', 'quantity' => '1', 'kind' => 'provisional', 'amount' => '50000'],
+                ['id' => self::RATE_ONLY, 'ref' => '4', 'description' => 'Extra excavation', 'unit' => 'm3', 'quantity' => null, 'kind' => 'rateOnly', 'amount' => null],
+            ]],
+        ];
+        DB::table('tender_boq_sheets')->insert([
+            'id' => (string) Str::uuid(), 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER, 'title' => 'مقايسة الأعمال',
+            'currency' => 'EGP', 'sections' => json_encode($sections, JSON_THROW_ON_ERROR), 'record_version' => 1,
+            'issued_file_version_id' => 'a4000000-0000-4000-8000-000000000001', 'issued_sections' => json_encode($sections, JSON_THROW_ON_ERROR),
+            'issued_at' => now(), 'created_by_account_id' => self::OWNER_ACCOUNT, 'updated_by_account_id' => self::OWNER_ACCOUNT,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function seedTender(): void
+    {
+        DB::table('tender_work_fields')->insert(['id' => 'a1000000-0000-4000-8000-000000000009', 'code' => 'synthetic', 'label' => 'Synthetic', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('tender_packages')->insert(['id' => self::TENDER, 'project_id' => self::PROJECT, 'work_field_id' => 'a1000000-0000-4000-8000-000000000009', 'owner_company_id' => self::OWNER, 'package_number' => 'TND-SYN-001', 'scope_kind' => 'full_project', 'section_refs' => '[]', 'state' => 'published', 'business_version' => 1, 'record_version' => 1, 'published_by_customer_account_id' => self::OWNER_ACCOUNT, 'publisher_role_reference' => 'owner-procurement-manager', 'command_id' => 'seed-issued-docs', 'command_fingerprint' => hash('sha256', 'seed-issued-docs'), 'issued_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $kinds = ['companyRegistration', 'projectHistory', 'employeeCount', 'equipment', 'financialStatements', 'solvencyLetter'];
+        DB::table('tender_prequalification_configurations')->insert(['id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'initial_deadline' => now()->addDay(), 'resubmission_deadline' => now()->addDays(2), 'clarification_deadline' => now()->addHours(12), 'bid_deadline' => now()->addDays(3), 'opening_at' => now()->addDays(4), 'bid_bond_required' => false, 'bid_bond_requirement_text' => null, 'required_evidence_kinds' => json_encode($kinds, JSON_THROW_ON_ERROR), 'required_evidence_formats' => json_encode(array_fill_keys($kinds, ['application/pdf']), JSON_THROW_ON_ERROR), 'configured_by_customer_account_id' => self::OWNER_ACCOUNT, 'created_at' => now()]);
+        DB::table('tender_registrations')->insert(['id' => self::REGISTRATION, 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT, 'company_id' => self::CONTRACTOR, 'representative_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'state' => 'registered', 'business_version' => 1, 'record_version' => 1, 'command_id' => 'seed-registration', 'command_fingerprint' => hash('sha256', 'seed-registration'), 'created_at' => now(), 'updated_at' => now()]);
+        $pinEvidence = [];
+        $decisionEvidence = [];
+        foreach ($kinds as $index => $kind) {
+            $fileId = sprintf('a2000000-0000-4000-8000-%012d', $index + 1);
+            $this->fileVersion($fileId, self::CONTRACTOR, $kind, self::PROJECT, self::REGISTRATION, self::TENDER);
+            $ref = ['recordType' => 'controlled.file-version', 'recordId' => $fileId, 'businessVersion' => 1];
+            $pinEvidence[] = ['fileVersionId' => $fileId, 'evidenceKind' => $kind, 'evidenceRef' => $ref];
+            $decisionEvidence[] = ['fileVersionId' => $fileId, 'evidenceKind' => $kind, 'reference' => $ref];
+        }
+        DB::table('tender_prequalification_attempts')->insert(['id' => self::ATTEMPT, 'tender_package_id' => self::TENDER, 'registration_id' => self::REGISTRATION, 'company_id' => self::CONTRACTOR, 'attempt_number' => 1, 'status' => 'submitted', 'package_business_version' => 1, 'registration_business_version' => 1, 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'evidence_pins' => json_encode($pinEvidence, JSON_THROW_ON_ERROR), 'submitted_at' => now(), 'command_id' => 'seed-pass-attempt', 'command_fingerprint' => hash('sha256', 'seed-pass-attempt'), 'created_at' => now(), 'updated_at' => now()]);
+        foreach ($pinEvidence as $pin) {
+            DB::table('tender_prequalification_attempt_evidence')->insert(['id' => (string) Str::uuid(), 'attempt_id' => self::ATTEMPT, 'file_version_id' => $pin['fileVersionId'], 'evidence_kind' => $pin['evidenceKind'], 'evidence_ref' => json_encode($pin['evidenceRef'], JSON_THROW_ON_ERROR), 'created_at' => now()]);
+        }
+        DB::table('tender_prequalification_decisions')->insert(['id' => 'a3000000-0000-4000-8000-000000000001', 'attempt_id' => self::ATTEMPT, 'criteria_id' => 'a3000000-0000-4000-8000-000000000002', 'criteria_version' => 1, 'decision' => 'Pass', 'score' => 100, 'evidence_refs' => json_encode($decisionEvidence, JSON_THROW_ON_ERROR), 'reason' => 'Synthetic pass for access test.', 'evaluator_customer_account_id' => self::OWNER_ACCOUNT, 'evaluated_at' => now(), 'command_id' => 'seed-pass-decision', 'command_fingerprint' => hash('sha256', 'seed-pass-decision'), 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([['boq', 'a4000000-0000-4000-8000-000000000001'], ['conditions', 'a4000000-0000-4000-8000-000000000002'], ['specifications', 'a4000000-0000-4000-8000-000000000003']] as [$kind, $id]) {
+            $recordId = (string) Str::uuid();
+            $this->fileVersion($id, self::OWNER, null, self::PROJECT, $recordId, null);
+            $this->pin($kind, $id, ['recordType' => 'project-document', 'recordId' => $recordId, 'businessVersion' => 1]);
+        }
+        foreach (['architectural', 'structural', 'mep', 'low-current', 'civil'] as $index => $discipline) {
+            $drawingId = sprintf('a5000000-0000-4000-8000-%012d', $index + 1);
+            $revisionId = sprintf('a6000000-0000-4000-8000-%012d', $index + 1);
+            $fileId = sprintf('a7000000-0000-4000-8000-%012d', $index + 1);
+            DB::table('design_drawings')->insert(['id' => $drawingId, 'project_id' => self::PROJECT, 'discipline' => $discipline, 'drawing_number' => 'D-'.$index, 'drawing_number_normalized' => 'D-'.$index, 'title' => 'Synthetic drawing', 'drawing_type' => 'plan', 'scale' => '1:100', 'status' => 'approved', 'command_id' => (string) Str::uuid(), 'command_fingerprint' => hash('sha256', $drawingId), 'registered_by_customer_account_id' => self::OWNER_ACCOUNT, 'record_version' => 1, 'business_revision' => 1, 'registered_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('design_drawing_revisions')->insert(['id' => $revisionId, 'project_id' => self::PROJECT, 'drawing_id' => $drawingId, 'discipline' => $discipline, 'revision_code' => 'A', 'revision_code_normalized' => 'A', 'file_version_id' => $fileId, 'evidence_ref' => json_encode(['fileVersionId' => $fileId], JSON_THROW_ON_ERROR), 'recorded_by_customer_account_id' => self::OWNER_ACCOUNT, 'uploader_company_id' => self::OWNER, 'status' => 'approved', 'record_version' => 1, 'business_revision' => 1, 'command_id' => (string) Str::uuid(), 'command_fingerprint' => hash('sha256', $revisionId), 'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            $this->fileVersion($fileId, self::OWNER, null, self::PROJECT, $revisionId, null);
+            $this->pin('drawings', $fileId, ['recordType' => 'design-drawing-revision', 'recordId' => $revisionId, 'businessVersion' => 1]);
+            DB::table('tender_package_design_freezes')->insert(['id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'discipline' => $discipline, 'design_package_id' => sprintf('a8000000-0000-4000-8000-%012d', $index + 1), 'design_business_version' => 1, 'included_revisions' => json_encode([['drawingId' => $drawingId, 'revisionId' => $revisionId, 'businessVersion' => 1, 'fileVersionId' => $fileId]], JSON_THROW_ON_ERROR), 'created_at' => now()]);
+        }
+    }
+
+    /** @param array{recordType:string,recordId:string,businessVersion:int} $source */
+    private function pin(string $kind, string $fileId, array $source): void
+    {
+        DB::table('tender_package_file_versions')->insert(['id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'file_version_id' => $fileId, 'kind' => $kind, 'source_ref' => json_encode($source, JSON_THROW_ON_ERROR), 'created_at' => now()]);
+    }
+
+    private function fileVersion(string $id, string $company, ?string $kind, string $project, string $recordId, ?string $tender): void
+    {
+        DB::table('controlled_file_versions')->insert(['id' => 'file:'.$id, 'file_version_id' => $id, 'file_id' => (string) Str::uuid(), 'filename' => 'synthetic.pdf', 'media_type' => 'application/pdf', 'uploader_actor_id' => $company === self::OWNER ? self::OWNER_ACCOUNT : self::CONTRACTOR_ACCOUNT, 'uploader_company_id' => $company, 'server_recorded_at' => now(), 'object_version_id' => 'object:'.$id, 'checksum_sha256' => hash('sha256', $id), 'project_id' => $project, 'scope_company_id' => $tender === null && $company === self::OWNER ? null : $company, 'scope_contract_id' => null, 'scope_tender_id' => $tender, 'owning_record_type' => $kind === null ? 'design-drawing-revision' : 'tender.prequalification-evidence', 'owning_record_id' => $recordId, 'owning_business_version' => 1, 'lifecycle' => 'original', 'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null, 'evidence_kind' => $kind, 'expires_at' => now()->addYear()->toDateString(), 'created_at' => now()]);
+    }
+}

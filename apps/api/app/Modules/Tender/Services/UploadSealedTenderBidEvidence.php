@@ -360,6 +360,22 @@ final readonly class UploadSealedTenderBidEvidence
         if (! is_string($plaintext)) {
             return ['status' => 'source-unavailable'];
         }
+
+        return $this->sealFinancialPlaintext($user, $tenderId, $commandId, $plaintext, $revisionBidId);
+    }
+
+    /**
+     * Seals given bytes as this company's financial envelope, with the same checks as a file upload.
+     * Spec 358 part 2: the priced BOQ sheet is sealed this way, so submit and opening stay unchanged.
+     *
+     * @return array<string, mixed>
+     */
+    public function sealFinancialPlaintext(User $user, string $tenderId, string $commandId, string $plaintext, ?string $revisionBidId = null): array
+    {
+        $actor = $this->authority->customerAccountFor($user);
+        if ($actor === null || ! in_array('Contractor', $actor->company->company_types, true)) {
+            return ['status' => 'denied'];
+        }
         $contentSha256 = hash('sha256', $plaintext);
 
         try {

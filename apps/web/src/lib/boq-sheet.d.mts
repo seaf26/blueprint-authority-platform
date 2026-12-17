@@ -60,4 +60,32 @@ export function pastedRows(text: string): string[][];
 export function sheetWarnings(sheet: BoqSheetContent): BoqSheetWarning[];
 export function sheetCounts(sheet: BoqSheetContent): { sections: number; lines: number; provisionalMinor: bigint };
 export function sheetForApi(sheet: BoqSheetContent): BoqSheetContent;
-export function sheetToXlsx(sheet: BoqSheetContent, labels: BoqXlsxLabels, rtl: boolean): Uint8Array;
+export function sheetToXlsx(
+  sheet: BoqSheetContent,
+  labels: BoqXlsxLabels,
+  rtl: boolean,
+  rates?: Record<string, string> | null,
+): Uint8Array;
+
+export type BoqRates = Record<string, string>;
+export type BoqPriceReportKind =
+  | "repeated"
+  | "quantity-changed"
+  | "unreadable"
+  | "rounded"
+  | "no-rate"
+  | "amount-differs"
+  | "line-missing";
+export type BoqPriceReport = { lineId: string; row: number | null; kind: BoqPriceReportKind; value?: string };
+
+export function lineAmount(quantity: string, rate: string): string;
+export function pricedTotals(
+  sheet: BoqSheetContent,
+  rates: BoqRates,
+): { amounts: Record<string, string>; sections: Record<string, string>; total: string; missing: string[] };
+export function readPricedRows(
+  rows: unknown[][],
+  sheet: BoqSheetContent,
+):
+  | { ok: false; reason: "no-line-ids" }
+  | { ok: true; rates: BoqRates; report: BoqPriceReport[]; unknownRows: number; read: number };

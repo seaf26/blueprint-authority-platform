@@ -284,6 +284,7 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
+use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
 use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
@@ -700,6 +701,13 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:120,1')->name('tender.boq-sheets.update');
         Route::post('projects/{projectId}/boq-sheets/{sheetId}/commands:issue', [TenderBoqSheetController::class, 'issue'])
             ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:30,1')->name('tender.boq-sheets.issue');
+        // Spec 358 part 2: a bidder prices the tender's BOQ sheet privately, then seals it as the financial envelope.
+        Route::get('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'show'])
+            ->whereUuid('tenderId')->name('tender.boq-prices.show');
+        Route::put('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'update'])
+            ->whereUuid('tenderId')->middleware('throttle:120,1')->name('tender.boq-prices.update');
+        Route::post('tenders/{tenderId}/my-bid/boq-prices/commands:seal', [TenderBoqPricingController::class, 'seal'])
+            ->whereUuid('tenderId')->middleware('throttle:20,1')->name('tender.boq-prices.seal');
         Route::get('tenders/{tenderId}/status', ReadTenderStatusController::class)
             ->whereUuid('tenderId')
             ->name('tender.status.show');

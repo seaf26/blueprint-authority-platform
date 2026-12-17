@@ -948,6 +948,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/my-bid/boq-prices",
+      "name": "tender.boq-prices.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/opening",
       "name": "tender.opening.workspace"
     },
@@ -1943,6 +1948,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/my-bid/boq-prices/commands:seal",
+      "name": "tender.boq-prices.seal"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/opening-session",
       "name": "tender.opening-session.open"
     },
@@ -2100,6 +2110,11 @@
       "method": "PUT",
       "uri": "api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-active-version",
       "name": "tender.criteria-versions.activate"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/tenders/{tenderId}/my-bid/boq-prices",
+      "name": "tender.boq-prices.update"
     },
     {
       "method": "PUT",

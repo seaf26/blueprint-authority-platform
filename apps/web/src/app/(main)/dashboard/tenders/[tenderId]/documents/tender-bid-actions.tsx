@@ -9,6 +9,7 @@ import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { MySealedTenderBid } from "@/server/auth/dashboard-data.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { BoqPricing, type BoqPricingMode } from "./boq-pricing";
 import { TenderAlternatives } from "./tender-alternatives";
 
 import { TenderPrivateFilePreview } from "./private-file-preview";
@@ -89,6 +90,8 @@ export function TenderBidActions({
   const [pendingSubmit, setPendingSubmit] = useState(false);
   const [uncertainEnvelope, setUncertainEnvelope] = useState<"technical" | "financial" | null>(null);
   const [message, setMessage] = useState("");
+  const [boqMode, setBoqMode] = useState<BoqPricingMode>("loading");
+  const boqDirtyKey = `tender-bid-boq-${tenderId}`;
   const uploadCommands = useRef<{ technical: string | null; financial: string | null }>({
     technical: null,
     financial: null,
@@ -469,6 +472,19 @@ export function TenderBidActions({
         ) : (
           <>
             {(["technical", "financial"] as const).map((envelope) => {
+              if (envelope === "financial" && boqMode !== "file")
+                return (
+                  <BoqPricing
+                    key="financial-boq"
+                    tenderId={tenderId}
+                    locale={locale}
+                    disabled={pendingSubmit}
+                    existingFinancialId={initialBid.financialEnvelopeId}
+                    onMode={setBoqMode}
+                    onSealed={setFinancialId}
+                    onDirty={(dirty) => (dirty ? markDirty(boqDirtyKey) : clearDirty(boqDirtyKey))}
+                  />
+                );
               const fileVersionId = envelope === "technical" ? technicalId : financialId;
               let uploadLabel: string = envelope === "technical" ? copy.uploadTechnical : copy.uploadFinancial;
               if (pendingEnvelope === envelope) uploadLabel = copy.uploading;

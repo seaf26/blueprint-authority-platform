@@ -2,10 +2,13 @@ import readExcelFile from "read-excel-file/node";
 
 import {
   guessColumns,
+  lineAmount,
   newLine,
   newSection,
   pastedRows,
+  pricedTotals,
   readDecimal,
+  readPricedRows,
   rowsToSections,
   sheetCounts,
   sheetForApi,
@@ -202,4 +205,77 @@ test("the Excel file opens with the right rows, a formula per line and hidden li
       ["2.01", "1"],
     ],
   );
+});
+
+test("bidder amounts are exact and rounded half up; provisional sums count, rate-only lines do not", () => {
+  assert.equal(lineAmount("2.5", "0.33"), "0.83");
+  assert.equal(lineAmount("1250.5", "125.5"), "156937.75");
+  assert.equal(lineAmount("0.001", "0.01"), "0.00");
+  const item = newLine({ ref: "1", description: "a", unit: "m3", quantity: "10" });
+  const second = newLine({ ref: "2", description: "b", unit: "m2", quantity: "2.5" });
+  const provisional = newLine({ ref: "3", description: "c", kind: "provisional", quantity: "1", amount: "50000" });
+  const rateOnly = newLine({ ref: "4", description: "d", kind: "rateOnly" });
+  const sheet = {
+    title: "x",
+    currency: "EGP",
+    sections: [newSection("A", [item, second]), newSection("B", [provisional, rateOnly])],
+  };
+  const first = pricedTotals(sheet, { [item.id]: "125.5", [rateOnly.id]: "30" });
+  assert.equal(first.total, "51255.00");
+  assert.deepEqual(first.missing, [second.id]);
+  const done = pricedTotals(sheet, { [item.id]: "125.5", [second.id]: "0.33", [rateOnly.id]: "30" });
+  assert.equal(done.total, "51255.83");
+  assert.equal(done.sections[sheet.sections[0].id], "1255.83");
+  assert.deepEqual(done.missing, []);
+});
+
+test("a priced copy of the app's Excel is read back by line id, and every doubt is reported", async () => {
+  const item = newLine({ ref: "1", description: "a", unit: "m3", quantity: "10" });
+  const second = newLine({ ref: "2", description: "b", unit: "m2", quantity: "4" });
+  const third = newLine({ ref: "3", description: "c", unit: "m2", quantity: "1" });
+  const fourth = newLine({ ref: "4", description: "d", unit: "m2", quantity: "1" });
+  const provisional = newLine({ ref: "5", description: "e", kind: "provisional", quantity: "1", amount: "100" });
+  const sheet = {
+    title: "x",
+    currency: "EGP",
+    sections: [newSection("A", [item, second, third, fourth, provisional])],
+  };
+  const labels = {
+    sheetName: "BOQ",
+    currency: "Currency",
+    no: "No.",
+    description: "Description",
+    unit: "Unit",
+    quantity: "Quantity",
+    rate: "Rate",
+    amount: "Amount",
+    lineId: "Line id",
+    subtotal: "Subtotal",
+    grandTotal: "Total",
+    provisional: "provisional sum",
+    rateOnly: "rate only",
+  };
+  // The download carries the rates already saved.
+  const sheets = await readExcelFile(Buffer.from(sheetToXlsx(sheet, labels, false, { [item.id]: "12.5" })));
+  const rows = sheets[0].data.map((row) => [...row]);
+  const rowOf = (id) => rows.findIndex((row) => row[6] === id);
+  assert.equal(rows[rowOf(item.id)][4], 12.5);
+  // The bidder fills the rest in Excel: one amount typed by hand, one rate with too many decimals, one left empty,
+  // one quantity changed, and one line deleted.
+  rows[rowOf(second.id)][4] = 20;
+  rows[rowOf(second.id)][5] = 90;
+  rows[rowOf(third.id)][4] = "7.456";
+  rows[rowOf(third.id)][3] = 2;
+  rows.splice(rowOf(fourth.id), 1);
+  const read = readPricedRows(rows, sheet);
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.rates, { [item.id]: "12.5", [second.id]: "20", [third.id]: "7.46" });
+  const kinds = read.report.map((entry) => [entry.lineId, entry.kind]);
+  assert.deepEqual(kinds, [
+    [second.id, "amount-differs"],
+    [third.id, "quantity-changed"],
+    [third.id, "rounded"],
+    [fourth.id, "line-missing"],
+  ]);
+  assert.deepEqual(readPricedRows([["a", "b"]], sheet), { ok: false, reason: "no-line-ids" });
 });

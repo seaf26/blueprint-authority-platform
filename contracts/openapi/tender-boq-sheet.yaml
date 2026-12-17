@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Blueprint Authority tender BOQ sheet contract
-  version: 0.1.0-tender-boq-sheet
+  version: 0.2.0-tender-boq-sheet
   license: { name: Proprietary, identifier: LicenseRef-Proprietary }
   description: >-
     Spec 358 part 1 (owner request 2026-12-17). The owner builds a project's bill of quantities (مقايسة) as a sheet of
@@ -89,11 +89,79 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/my-bid/boq-prices:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readMyTenderBoqPrices
+      summary: >-
+        Part 2. The tender's BOQ sheet as published, with this bidder company's private rates. Only a registered bidder
+        with bid-submission authority reads it; a tender whose BOQ was not built in the app answers 404 BOQ_SHEET_NOT_USED.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The sheet and the company's draft rates.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PricingEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveMyTenderBoqPrices
+      summary: Replace the company's draft rates (recordVersion must match; 0 for the first save).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rates, recordVersion]
+              properties:
+                rates: { type: object, additionalProperties: { $ref: '#/components/schemas/Decimal2' }, description: "Rate per line id. Provisional-sum lines take no rate." }
+                recordVersion: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PricingEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/my-bid/boq-prices/commands:seal:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    post:
+      operationId: sealMyTenderBoqPrices
+      summary: >-
+        Work out every amount and the total, write the priced sheet as an Excel file and seal it as the company's
+        financial envelope (same checks and encryption as a file upload). Refused with BOQ_RATES_MISSING and the line ids
+        when a priced line has no rate. The returned sealedFinancialEnvelopeId goes into the unchanged submit command.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, recordVersion]
+              properties:
+                commandId: { type: string, pattern: '^[A-Za-z0-9._:-]{3,128}$' }
+                recordVersion: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Sealed (or already sealed).
+          content: { application/json: { schema: { $ref: '#/components/schemas/PricingEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   parameters:
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
     SheetId: { name: sheetId, in: path, required: true, schema: { type: string, format: uuid } }
+    TenderId: { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Error:
       description: Error envelope with a stable code.
@@ -187,3 +255,24 @@ components:
           required: [sheet]
           properties:
             sheet: { $ref: '#/components/schemas/Sheet' }
+    PricingEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [sheet, rates, total, missingLineIds, recordVersion, sealedFinancialEnvelopeId, sealedAt]
+          properties:
+            sheet:
+              type: object
+              required: [title, currency, sections]
+              properties:
+                title: { type: string }
+                currency: { type: string }
+                sections: { type: array, items: { $ref: '#/components/schemas/Section' } }
+            rates: { type: object, additionalProperties: { type: string } }
+            total: { type: string, description: "Sum of priced amounts and provisional sums; rate-only lines are not added." }
+            missingLineIds: { type: array, items: { type: string, format: uuid } }
+            recordVersion: { type: integer, minimum: 0 }
+            sealedFinancialEnvelopeId: { type: [string, 'null'], format: uuid }
+            sealedAt: { type: [string, 'null'] }

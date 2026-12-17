@@ -486,6 +486,10 @@ paths:
     $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1projects~1{projectId}~1boq-sheets~1{sheetId}'
   /api/v1/projects/{projectId}/boq-sheets/{sheetId}/commands:issue:
     $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1projects~1{projectId}~1boq-sheets~1{sheetId}~1commands:issue'
+  /api/v1/tenders/{tenderId}/my-bid/boq-prices:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1my-bid~1boq-prices'
+  /api/v1/tenders/{tenderId}/my-bid/boq-prices/commands:seal:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1my-bid~1boq-prices~1commands:seal'
   /api/v1/tenders/{tenderId}/prequalification/questions:
     $ref: './tender-prequalification-questionnaire.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1questions'
   /api/v1/tenders/{tenderId}/prequalification/answers:
