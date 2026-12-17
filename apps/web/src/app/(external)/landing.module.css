@@ -536,6 +536,40 @@
   transform-origin: right center;
 }
 
+/* The two sample projects; the hero takes turns between them and a visitor can pick one. */
+.projects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  pointer-events: auto;
+}
+
+.projectButton {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.projectButton:hover,
+.projectButton[aria-pressed="true"] {
+  color: var(--foreground);
+}
+
+.projectButton[aria-pressed="true"] {
+  border-color: var(--landing-line-strong);
+}
+
+.projectButton[aria-pressed="true"] .tabNumber {
+  color: var(--info);
+}
+
 .control {
   display: flex;
   align-items: center;

@@ -47,7 +47,11 @@ const en = {
     invitationNote: "Accounts are created by invitation from your company administrator.",
   },
   model: {
-    figure: "Fig. 01 / New Cairo Residential · Block B / Live record",
+    projects: [
+      { name: "Residential block", figure: "Fig. 01 / New Cairo Residential · Block B / Live record" },
+      { name: "University campus", figure: "Fig. 01 / University campus · New Borg El Arab / Live record" },
+    ],
+    projectsLabel: "Sample projects",
     figureSub: "Sample project / Site grid 1 : 200",
     stageFigure: "Fig. 03.{number} / {stage}",
     project: "New Cairo Residential / Block B",
@@ -68,7 +72,7 @@ const en = {
     next: "Next stage",
     pause: "Pause animation",
     play: "Play animation",
-    alt: "Animated point-cloud model of a six-storey residential block on a construction site. It moves through five stages: a drawing under review, three sealed bids, the first columns and a tower crane, floors rising with approved inspections flagged, and floors marked as paid or in review.",
+    alt: "Animated point-cloud model of two sample projects that take turns: a six-storey residential block on a construction site, and a university campus with a gate, a palm-lined axis, a glass-fronted hall, a tower and courtyard buildings. Each moves through five stages: a drawing under review, three sealed bids, the first columns and a tower crane, floors rising with approved inspections flagged, and floors marked as paid or in review. Between projects the dots fly from one model into the other.",
     flags: {
       approved: "✓ Approved",
       inReview: "◷ In review",
@@ -288,7 +292,13 @@ const ar: DashboardLocaleCopy<typeof en> = {
   comingSoon: "قريبًا",
   otherLanguage: { name: "English", action: "Switch to English" },
   nav: { label: "القائمة الرئيسية", platform: "المنصة", roles: "الأدوار", evidence: "الدليل", site: "في الموقع" },
-  pages: { home: "الرئيسية", features: "المزايا", useCases: "حالات الاستخدام", worksWith: "يعمل مع", security: "الأمان" },
+  pages: {
+    home: "الرئيسية",
+    features: "المزايا",
+    useCases: "حالات الاستخدام",
+    worksWith: "يعمل مع",
+    security: "الأمان",
+  },
   screen: {
     real: "شاشة حقيقية",
     figure: "شكل {number}",
@@ -315,7 +325,11 @@ const ar: DashboardLocaleCopy<typeof en> = {
     invitationNote: "تُنشأ الحسابات بدعوة من مسؤول شركتك.",
   },
   model: {
-    figure: "شكل ٠١ / سكني القاهرة الجديدة · مبنى B / السجل الحي",
+    projects: [
+      { name: "مبنى سكني", figure: "شكل ٠١ / سكني القاهرة الجديدة · مبنى B / السجل الحي" },
+      { name: "حرم جامعي", figure: "شكل ٠١ / حرم جامعي · برج العرب الجديدة / السجل الحي" },
+    ],
+    projectsLabel: "مشاريع تجريبية",
     figureSub: "مشروع تجريبي / شبكة الموقع ١ : ٢٠٠",
     stageFigure: "شكل ٠٣.{number} / {stage}",
     project: "سكني القاهرة الجديدة / مبنى B",
@@ -336,7 +350,7 @@ const ar: DashboardLocaleCopy<typeof en> = {
     next: "المرحلة التالية",
     pause: "إيقاف الحركة",
     play: "تشغيل الحركة",
-    alt: "نموذج متحرك بسحابة نقاط لمبنى سكني من ستة أدوار في موقع بناء. يمر بخمس مراحل: رسم قيد المراجعة، ثلاثة عطاءات مغلقة، أول الأعمدة مع ونش برجي، أدوار ترتفع مع علامات الاستلامات المعتمدة، ثم أدوار مدفوعة وأخرى قيد المراجعة.",
+    alt: "نموذج متحرك بسحابة نقاط لمشروعين تجريبيين يتناوبان: مبنى سكني من ستة أدوار في موقع بناء، وحرم جامعي ببوابة وممر يحفه النخيل وقاعة بواجهة زجاجية وبرج ومبانٍ ذات أفنية. يمر كل منهما بخمس مراحل: رسم قيد المراجعة، ثلاثة عطاءات مغلقة، أول الأعمدة مع ونش برجي، أدوار ترتفع مع علامات الاستلامات المعتمدة، ثم أدوار مدفوعة وأخرى قيد المراجعة. وبين المشروعين تطير النقاط من نموذج إلى الآخر.",
     flags: {
       approved: "✓ معتمد",
       inReview: "◷ قيد المراجعة",

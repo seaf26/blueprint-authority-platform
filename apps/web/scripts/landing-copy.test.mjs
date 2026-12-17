@@ -274,3 +274,30 @@ test("the security page claims only what is built and no certificates (spec 349)
   const source = await read("app/(external)/security/page.tsx");
   assert.match(source, /<SiteHeader [^>]*current="security"/);
 });
+
+test("the hero takes turns between two sample projects and the dots fly from one to the other", async () => {
+  const { landingCopy } = await import(new URL("lib/i18n/landing-copy.ts", root));
+  for (const locale of ["en", "ar"]) {
+    const { projects, projectsLabel } = landingCopy[locale].model;
+    assert.equal(projects.length, 2, `${locale} names both sample projects`);
+    assert.ok(projectsLabel, `${locale} labels the project switch`);
+    for (const project of projects)
+      assert.ok(project.name && project.figure, `${locale} gives each project a name and a figure line`);
+  }
+  // The campus is a sample: the page names its place, not the university.
+  assert.doesNotMatch(JSON.stringify(landingCopy), /E-?JUST|Egypt-Japan/i);
+
+  const model = await read("app/(external)/_components/project-model.tsx");
+  assert.match(
+    model,
+    /const STEP_COUNT = STAGE_COUNT \* PROJECT_COUNT/,
+    "the hero steps through every stage of each project",
+  );
+  assert.match(model, /onStageEnd: \(\) => setHeroStep\(\(current\) => \(current \+ 1\) % STEP_COUNT\)/);
+  assert.match(model, /aria-label=\{copy\.projectsLabel\}/, "visitors can pick a project, announced as a group");
+
+  const engine = await read("app/(external)/_components/project-model-engine.ts");
+  assert.match(engine, /function buildCampus\(/);
+  assert.match(engine, /morph = moving \? 0 : 1/, "with the animation stopped the project swaps without flying");
+  assert.match(engine, /for \(const flag of morphing \? \[\] : flags\)/, "flags wait until the dots have landed");
+});
