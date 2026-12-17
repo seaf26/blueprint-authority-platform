@@ -1,6 +1,8 @@
 import readExcelFile from "read-excel-file/node";
 
 import {
+  comparisonMarks,
+  comparisonToXlsx,
   guessColumns,
   lineAmount,
   newLine,
@@ -278,4 +280,58 @@ test("a priced copy of the app's Excel is read back by line id, and every doubt 
     [fourth.id, "line-missing"],
   ]);
   assert.deepEqual(readPricedRows([["a", "b"]], sheet), { ok: false, reason: "no-line-ids" });
+});
+
+test("comparison marks the lowest rate and rates far from the middle, and downloads as Excel", async () => {
+  const lines = [
+    { id: "l1", ref: "1", description: "Concrete", unit: "m3", quantity: "10", kind: "item", amount: null },
+    { id: "l2", ref: "2", description: "PS", unit: "LS", quantity: "1", kind: "provisional", amount: "500" },
+  ];
+  const bid = (bidId, rate, total) => ({
+    bidId,
+    companyLabel: `Co ${bidId}`,
+    status: "priced",
+    total,
+    lines: { l1: { rate, amount: lineAmount("10", rate) }, l2: { rate: null, amount: "500.00" } },
+    sections: { s1: total },
+  });
+  const data = {
+    currency: "EGP",
+    viewer: { lineByLine: true },
+    sheet: { title: "BOQ", sections: [{ id: "s1", title: "Works", lines }] },
+    // Middle rate 100: 60 is 40% below, 125 is 25% above (not flagged), 100 equals.
+    bids: [
+      bid("a", "100", "1500.00"),
+      bid("b", "60", "1100.00"),
+      bid("c", "125", "1750.00"),
+      { bidId: "d", companyLabel: "PDF", status: "not-from-sheet" },
+    ],
+  };
+  const marks = comparisonMarks(data);
+  assert.deepEqual(marks.l1, { lowest: ["b"], outliers: ["b"], median: "100.00" });
+  assert.equal(marks.l2, undefined);
+  const labels = {
+    sheetName: "Comparison",
+    currency: "Currency",
+    no: "No.",
+    description: "Description",
+    unit: "Unit",
+    quantity: "Qty",
+    rate: "Rate",
+    amount: "Amount",
+    lineId: "id",
+    subtotal: "Subtotal",
+    grandTotal: "Total",
+    provisional: "PS",
+    rateOnly: "Rate only",
+    lowestKey: "Lowest",
+    outlierKey: "Far",
+  };
+  const sheets = await readExcelFile(Buffer.from(comparisonToXlsx(data, labels, true)));
+  const rows = sheets[0].data;
+  assert.deepEqual(rows[2].slice(4), ["Co a", null, "Co b", null, "Co c", null]);
+  const line = rows.find((row) => row[0] === "1");
+  assert.deepEqual(line.slice(3), [10, 100, 1000, 60, 600, 125, 1250]);
+  const total = rows.find((row) => row[1] === "Total");
+  assert.deepEqual([total[5], total[7], total[9]], [1500, 1100, 1750]);
 });

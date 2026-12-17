@@ -555,8 +555,13 @@ export function sheetToXlsx(sheet, labels, rtl, rates = null) {
     `<xf numFmtId="165" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
     `<xf numFmtId="165" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>` +
     `</cellXfs></styleSheet>`;
+  return workbook(labels.sheetName, sheetXml, styles);
+}
+
+/** A one-sheet .xlsx file from the sheet's XML and its styles. */
+function workbook(sheetName, sheetXml, styles) {
   const name = xml(
-    String(labels.sheetName)
+    String(sheetName)
       .slice(0, 31)
       .replace(/[\\/?*[\]:]/g, " "),
   );
@@ -669,7 +674,11 @@ export function readPricedRows(rows, sheet) {
   let rateColumn = 4;
   let amountColumn = 5;
   let quantityColumn = 3;
-  const header = rows.find((row) => row.some((cell) => headerText(cell).some((part) => RATE_HEADER.test(part))));
+  // Headings are looked for only above the first priced line, so line text never counts as a heading.
+  const firstLine = rows.findIndex((row) => typeof row[idColumn] === "string" && lines.has(row[idColumn].trim()));
+  const header = rows
+    .slice(0, Math.max(firstLine, 0))
+    .find((row) => row.some((cell) => headerText(cell).some((part) => RATE_HEADER.test(part))));
   if (header) {
     header.forEach((cell, index) => {
       const parts = headerText(cell);
@@ -726,4 +735,195 @@ export function readPricedRows(rows, sheet) {
   const missingLines = [...lines.keys()].filter((id) => !seen.has(id));
   for (const id of missingLines) report.push({ lineId: id, row: null, kind: "line-missing" });
   return { ok: true, rates, report, unknownRows, read: Object.keys(rates).length };
+}
+
+// ---- Spec 358 part 3: comparing bids at opening ----
+
+/**
+ * For each line, which bids gave the lowest rate and which rates are more than 30% above or below the middle rate
+ * (the median of the bids that priced the line). Only bids read from the app's sheet count; a line needs two rates.
+ * Returns { [lineId]: { lowest: string[], outliers: string[], median: string } }.
+ */
+export function comparisonMarks(data) {
+  const priced = data.bids.filter((bid) => bid.status === "priced" && bid.lines);
+  const marks = {};
+  for (const section of data.sheet?.sections ?? []) {
+    for (const line of section.lines) {
+      if (line.kind === "provisional") continue;
+      const rates = [];
+      for (const bid of priced) {
+        const rate = bid.lines[line.id]?.rate;
+        if (rate !== null && rate !== undefined) rates.push({ bidId: bid.bidId, value: scaled(rate, 2) });
+      }
+      if (rates.length < 2) continue;
+      const sorted = rates.map((rate) => rate.value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      const middle = sorted.length >> 1;
+      // Twice the median keeps it a whole number of cents when there is an even count.
+      const twiceMedian = sorted.length % 2 ? sorted[middle] * 2n : sorted[middle - 1] + sorted[middle];
+      const lowest = sorted[0];
+      const outliers =
+        twiceMedian === 0n
+          ? []
+          : rates
+              .filter((rate) => {
+                const gap = rate.value * 2n - twiceMedian;
+                return (gap < 0n ? -gap : gap) * 100n > twiceMedian * 30n;
+              })
+              .map((rate) => rate.bidId);
+      marks[line.id] = {
+        lowest: rates.filter((rate) => rate.value === lowest).map((rate) => rate.bidId),
+        outliers,
+        median: centsText((twiceMedian + 1n) / 2n),
+      };
+    }
+  }
+  return marks;
+}
+
+/**
+ * The comparison as an .xlsx file: No., Description, Unit, Quantity, then a Rate and Amount column per bid, section
+ * subtotals and grand totals as the server worked them out. Lowest rates are green, rates far from the middle amber.
+ */
+export function comparisonToXlsx(data, labels, rtl) {
+  const marks = comparisonMarks(data);
+  const bids = data.bids.filter((bid) => bid.status === "priced" && bid.lines);
+  const rows = [];
+  const cell = (column, rowNumber, value, style) => {
+    const ref = `${columnName(column)}${rowNumber}`;
+    const s = style ? ` s="${style}"` : "";
+    if (value === null || value === undefined || value === "") return style ? `<c r="${ref}"${s}/>` : "";
+    if (typeof value === "object") return `<c r="${ref}"${s}><v>${value.number}</v></c>`;
+    return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+  };
+  const addRow = (cells, height) => {
+    const number = rows.length + 1;
+    const body = cells.map(([value, style], index) => cell(index, number, value, style)).join("");
+    rows.push(`<row r="${number}"${height ? ` ht="${height}" customHeight="1"` : ""}>${body}</row>`);
+  };
+  const money = (value) => (value === null || value === undefined ? "" : { number: value });
+  // Styles: 1 title, 2 header, 3 section, 4 wrap, 5 quantity, 6 money, 7 bold money, 8 lowest, 9 far from middle
+  addRow([[data.sheet?.title ?? "", 1]], 24);
+  addRow([[`${labels.currency}: ${data.currency}`, 0]]);
+  addRow([
+    ["", 0],
+    ["", 0],
+    ["", 0],
+    ["", 0],
+    ...bids.flatMap((bid) => [
+      [bid.companyLabel, 2],
+      ["", 2],
+    ]),
+  ]);
+  addRow([
+    [labels.no, 2],
+    [labels.description, 2],
+    [labels.unit, 2],
+    [labels.quantity, 2],
+    ...bids.flatMap(() => [
+      [labels.rate, 2],
+      [labels.amount, 2],
+    ]),
+  ]);
+  for (const section of data.sheet?.sections ?? []) {
+    addRow([
+      ["", 3],
+      [section.title, 3],
+      ["", 3],
+      ["", 3],
+      ...bids.flatMap(() => [
+        ["", 3],
+        ["", 3],
+      ]),
+    ]);
+    for (const line of section.lines) {
+      const mark = marks[line.id];
+      let description = line.description;
+      if (line.kind === "provisional") description = `${line.description} (${labels.provisional})`;
+      else if (line.kind === "rateOnly") description = `${line.description} (${labels.rateOnly})`;
+      addRow([
+        [line.ref, 0],
+        [description, 4],
+        [line.unit, 0],
+        [line.quantity === null || line.kind === "rateOnly" ? "" : { number: line.quantity }, 5],
+        ...bids.flatMap((bid) => {
+          const priced = bid.lines[line.id] ?? { rate: null, amount: null };
+          let style = 6;
+          if (mark?.lowest.includes(bid.bidId)) style = 8;
+          else if (mark?.outliers.includes(bid.bidId)) style = 9;
+          return [
+            [money(priced.rate), style],
+            [money(priced.amount), 6],
+          ];
+        }),
+      ]);
+    }
+    addRow([
+      ["", 0],
+      [`${labels.subtotal} — ${section.title}`, 3],
+      ["", 0],
+      ["", 0],
+      ...bids.flatMap((bid) => [
+        ["", 0],
+        [money(bid.sections?.[section.id]), 7],
+      ]),
+    ]);
+  }
+  addRow([
+    ["", 0],
+    [labels.grandTotal, 3],
+    ["", 0],
+    ["", 0],
+    ...bids.flatMap((bid) => [
+      ["", 0],
+      [money(bid.total), 7],
+    ]),
+  ]);
+  addRow([["", 0]]);
+  addRow([
+    ["", 0],
+    [labels.lowestKey, 8],
+  ]);
+  addRow([
+    ["", 0],
+    [labels.outlierKey, 9],
+  ]);
+  const bidColumns = bids
+    .map((_, index) => {
+      const first = 5 + index * 2;
+      return `<col min="${first}" max="${first}" width="14" customWidth="1"/><col min="${first + 1}" max="${first + 1}" width="18" customWidth="1"/>`;
+    })
+    .join("");
+  const merges = bids
+    .map((_, index) => `<mergeCell ref="${columnName(4 + index * 2)}3:${columnName(5 + index * 2)}3"/>`)
+    .join("");
+  const sheetXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<sheetViews><sheetView workbookViewId="0"${rtl ? ' rightToLeft="1"' : ""}><pane xSplit="4" ySplit="4" topLeftCell="E5" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>` +
+    `<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="50" customWidth="1"/><col min="3" max="3" width="10" customWidth="1"/>` +
+    `<col min="4" max="4" width="13" customWidth="1"/>${bidColumns}</cols>` +
+    `<sheetData>${rows.join("")}</sheetData>${merges ? `<mergeCells count="${bids.length}">${merges}</mergeCells>` : ""}</worksheet>`;
+  const styles =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.###"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>` +
+    `<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
+    `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>` +
+    `<fill><patternFill patternType="solid"><fgColor rgb="FFEFEFEA"/></patternFill></fill>` +
+    `<fill><patternFill patternType="solid"><fgColor rgb="FFDDF3E1"/></patternFill></fill>` +
+    `<fill><patternFill patternType="solid"><fgColor rgb="FFFCE7C3"/></patternFill></fill></fills>` +
+    `<borders count="2"><border/><border><left style="thin"><color rgb="FFD0D0CC"/></left><right style="thin"><color rgb="FFD0D0CC"/></right><top style="thin"><color rgb="FFD0D0CC"/></top><bottom style="thin"><color rgb="FFD0D0CC"/></bottom></border></borders>` +
+    `<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10">` +
+    `<xf/>` +
+    `<xf fontId="2" applyFont="1"/>` +
+    `<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>` +
+    `<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+    `<xf borderId="1" applyBorder="1"><alignment wrapText="1" vertical="top"/></xf>` +
+    `<xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>` +
+    `<xf numFmtId="165" fillId="4" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>` +
+    `</cellXfs></styleSheet>`;
+  return workbook(labels.sheetName, sheetXml, styles);
 }

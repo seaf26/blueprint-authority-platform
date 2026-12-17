@@ -128,7 +128,23 @@ are not edited.
   owner's), a rate rounded to 2 decimals, an unreadable or missing rate, repeated or missing lines. Nothing is used
   until the bidder presses "These prices are right — use them".
   Not changed in part 2: bid revisions after an addendum still take an uploaded financial file.
-- `GET /api/v1/tenders/{tenderId}/opening-session/boq-comparison` (+ `.xlsx`): committee only, after opening, logged.
+- Part 3 as built (17 Dec): `GET /api/v1/tenders/{tenderId}/opening-session/boq-comparison`, after opening only
+  (409 `NOT_OPENED` before; 404 `BOQ_SHEET_NOT_USED` for a plain BOQ file; anyone else 404). For each opened bid the
+  server decrypts the sealed financial envelope, checks it against the opening snapshot, logs one
+  `tender_price_access_audits` row per bid per view, and reads the .xlsx back by line id (the column holding the most
+  known ids; rate/amount/quantity columns found by their headings above the first line, else E/F/D). Totals are worked
+  out from the tender's own sheet with exact decimals: the tender quantity × the bidder's rate, provisional sums at the
+  owner's amount, rate-only lines not added. Flags: amount in the file differs (rate wins), quantity changed (tender
+  quantity used), rate missing or unreadable, line missing. A financial file that is not a priced copy of the sheet
+  (for example a PDF) gets status `not-from-sheet` and no total; the committee types it as before.
+  Committee members (opening committee + `tender.opening.attend`) get totals and flag counts only. The committee chair
+  and the owner procurement manager (`tender.opening.configure`) also get the sheet, every line's rate and amount per
+  bid, section subtotals and the flags. The CEO alone gets 404.
+  The opening page shows the totals card under the opened bids; the chair can press "Fill totals from the priced BOQs"
+  to put them in the minutes form (still checked and recorded by hand). The line-by-line table marks the lowest rate
+  in each row (green) and any rate more than 30% above or below the middle rate (amber; the median of the bids that
+  priced the line, two rates needed). "Download Excel" builds the same table in the browser from the data already
+  loaded, so no separate `.xlsx` route.
 
 Tables: `tender_boq_sheets` (built in part 1: sections and lines kept as one JSON document with stable ids, plus the
 copy issued with the file) and, in part 2,

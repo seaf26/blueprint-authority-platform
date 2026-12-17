@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Blueprint Authority tender BOQ sheet contract
-  version: 0.2.0-tender-boq-sheet
+  version: 0.3.0-tender-boq-sheet
   license: { name: Proprietary, identifier: LicenseRef-Proprietary }
   description: >-
     Spec 358 part 1 (owner request 2026-12-17). The owner builds a project's bill of quantities (مقايسة) as a sheet of
@@ -156,6 +156,24 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/opening-session/boq-comparison:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readTenderBoqComparison
+      summary: >-
+        Part 3. After opening, each bid's priced BOQ is read from its sealed financial envelope and its total is worked
+        out from the tender's sheet (the rate wins over any amount in the file). Opening committee members get the totals;
+        the committee chair and the owner procurement manager also get every line, section subtotals and flags. Each
+        envelope read is logged as a price access. 404 BOQ_SHEET_NOT_USED for a tender whose BOQ was a plain file;
+        409 NOT_OPENED before opening.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Totals, and lines for the chair and procurement manager.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ComparisonEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   parameters:
@@ -276,3 +294,43 @@ components:
             recordVersion: { type: integer, minimum: 0 }
             sealedFinancialEnvelopeId: { type: [string, 'null'], format: uuid }
             sealedAt: { type: [string, 'null'] }
+    ComparisonEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [currency, viewer, sheet, bids]
+          properties:
+            currency: { type: string }
+            viewer: { type: object, required: [lineByLine], properties: { lineByLine: { type: boolean } } }
+            sheet:
+              type: [object, 'null']
+              description: "Only for the chair and the procurement manager."
+              properties:
+                title: { type: string }
+                sections: { type: array, items: { $ref: '#/components/schemas/Section' } }
+            bids:
+              type: array
+              items:
+                type: object
+                required: [bidId, companyLabel, status]
+                properties:
+                  bidId: { type: string, format: uuid }
+                  companyLabel: { type: string }
+                  status: { type: string, enum: [priced, not-from-sheet, unreadable] }
+                  total: { type: string }
+                  totalMinor: { type: integer }
+                  flagCount: { type: integer }
+                  lines: { type: object, additionalProperties: { type: object, properties: { rate: { type: [string, 'null'] }, amount: { type: [string, 'null'] } } } }
+                  sections: { type: object, additionalProperties: { type: string } }
+                  flags:
+                    type: array
+                    items:
+                      type: object
+                      required: [lineId, kind]
+                      properties:
+                        lineId: { type: string, format: uuid }
+                        kind: { type: string, enum: [line-missing, rate-unreadable, quantity-changed, amount-differs, rate-missing] }
+                        value: { type: string }
+                  unknownRows: { type: integer }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { BlockerHelp } from "@/components/blocker-help";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
 import { tenderBlockerCopy, tenderOpeningBlocker } from "@/lib/i18n/tender-blocker-copy";
 
 import { FileDropInput } from "@/components/file-drop-input";
+
+import { BoqComparisonCard } from "./boq-comparison";
 type MinutesEntry = { bid_id: string; total_minor: number; currency: string; remarks: string | null };
 export type OpeningSessionData = {
   tender_id: string;
@@ -66,6 +68,20 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   const base = `/api/tenders/${tenderId}`;
   const viewer = data.viewer;
   const letterActive = data.letter_of_award !== null && data.letter_of_award.state !== "declined";
+  const minutesForm = useRef<HTMLFormElement>(null);
+
+  // Spec 358 part 3: totals worked out from the sealed priced BOQs go into the minutes form; the chair still records.
+  function fillTotals(totals: Record<string, number>, currency: string) {
+    const form = minutesForm.current;
+    if (!form) return;
+    const set = (name: string, value: string) => {
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLInputElement) field.value = value;
+    };
+    set("currency", currency);
+    for (const [bidId, minor] of Object.entries(totals)) set(`total-${bidId}`, (minor / 100).toFixed(2));
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function failure(result: Exclude<Awaited<ReturnType<typeof postJson>>, { ok: true }>): string {
     if (result === "csrf-missing") return copy.common.csrfMissing;
@@ -248,6 +264,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
             </CardContent>
           </Card>
 
+          <BoqComparisonCard tenderId={tenderId} locale={locale} canFill={viewer.can_record_minutes} onFill={fillTotals} />
+
           <Card>
             <CardHeader>
               <CardTitle>{text.minutes.title}</CardTitle>
@@ -282,7 +300,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
               ) : null}
 
               {viewer.can_record_minutes ? (
-                <form onSubmit={recordMinutes} className="grid gap-4 rounded-md border p-4">
+                <form ref={minutesForm} onSubmit={recordMinutes} className="grid gap-4 rounded-md border p-4">
                   <p className="font-medium text-sm">{text.minutes.recordTitle}</p>
                   <p className="text-muted-foreground text-xs">{text.minutes.recordHelp}</p>
                   <label className="grid max-w-40 gap-1.5 text-sm">

@@ -89,3 +89,30 @@ export function readPricedRows(
 ):
   | { ok: false; reason: "no-line-ids" }
   | { ok: true; rates: BoqRates; report: BoqPriceReport[]; unknownRows: number; read: number };
+
+export type BoqComparisonFlagKind = "line-missing" | "rate-unreadable" | "quantity-changed" | "amount-differs" | "rate-missing";
+export type BoqComparisonBid = {
+  bidId: string;
+  companyLabel: string;
+  status: "priced" | "not-from-sheet" | "unreadable";
+  total?: string;
+  totalMinor?: number;
+  flagCount?: number;
+  lines?: Record<string, { rate: string | null; amount: string | null }>;
+  sections?: Record<string, string>;
+  flags?: Array<{ lineId: string; kind: BoqComparisonFlagKind; value?: string }>;
+  unknownRows?: number;
+};
+export type BoqComparison = {
+  currency: string;
+  viewer: { lineByLine: boolean };
+  sheet: { title: string; sections: BoqSheetContent["sections"] } | null;
+  bids: BoqComparisonBid[];
+};
+export type BoqComparisonMark = { lowest: string[]; outliers: string[]; median: string };
+export function comparisonMarks(data: BoqComparison): Record<string, BoqComparisonMark>;
+export function comparisonToXlsx(
+  data: BoqComparison,
+  labels: BoqXlsxLabels & { lowestKey: string; outlierKey: string },
+  rtl: boolean,
+): Uint8Array;

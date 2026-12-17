@@ -137,10 +137,29 @@ final readonly class TenderBoqPricing
      */
     private function price(array $context, array $rates): array
     {
+        ['sections' => $sections, 'total' => $total, 'missing' => $missing] = self::priceSections($context['sections'], $rates);
+        $title = (string) $context['sheet']->title;
+
+        return [
+            'title' => $title, 'currency' => (string) $context['sheet']->currency,
+            'rtl' => preg_match('/\p{Arabic}/u', $title.json_encode(array_column($sections, 'title'), JSON_UNESCAPED_UNICODE)) === 1,
+            'sections' => $sections, 'total' => $total, 'missing' => $missing,
+        ];
+    }
+
+    /**
+     * The same sums for any list of issued sections: used when sealing (part 2) and at opening (part 3).
+     *
+     * @param  list<array<string,mixed>>  $issuedSections
+     * @param  array<string,string>  $rates
+     * @return array{sections:list<array<string,mixed>>,total:string,missing:list<string>}
+     */
+    public static function priceSections(array $issuedSections, array $rates): array
+    {
         $total = '0.00';
         $missing = [];
         $sections = [];
-        foreach ($context['sections'] as $section) {
+        foreach ($issuedSections as $section) {
             $subtotal = '0.00';
             $lines = [];
             foreach ($section['lines'] as $line) {
@@ -167,15 +186,10 @@ final readonly class TenderBoqPricing
                 ];
             }
             $total = bcadd($total, $subtotal, 2);
-            $sections[] = ['title' => (string) $section['title'], 'lines' => $lines, 'subtotal' => $subtotal];
+            $sections[] = ['id' => (string) ($section['id'] ?? ''), 'title' => (string) $section['title'], 'lines' => $lines, 'subtotal' => $subtotal];
         }
-        $title = (string) $context['sheet']->title;
 
-        return [
-            'title' => $title, 'currency' => (string) $context['sheet']->currency,
-            'rtl' => preg_match('/\p{Arabic}/u', $title.json_encode(array_column($sections, 'title'), JSON_UNESCAPED_UNICODE)) === 1,
-            'sections' => $sections, 'total' => $total, 'missing' => $missing,
-        ];
+        return ['sections' => $sections, 'total' => $total, 'missing' => $missing];
     }
 
     private static function round2(string $value): string

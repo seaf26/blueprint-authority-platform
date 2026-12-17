@@ -124,6 +124,189 @@ final class BoqPricedWorkbook
         }
     }
 
+    /**
+     * Part 3: reads a priced BOQ back at opening. Rows are matched to the sheet by line id (the column that holds the
+     * most known ids, normally the hidden column G). Rate, amount and quantity columns are found by their headings,
+     * else E, F and D. Returns null when the file is not a priced copy of this sheet (for example a PDF).
+     *
+     * @param  list<string>  $knownIds
+     * @return array{lines:array<string,array{rate:?string,amount:?string,quantity:?string,unreadable:bool}>,unknownRows:int}|null
+     */
+    public static function read(string $bytes, array $knownIds): ?array
+    {
+        if (! str_starts_with($bytes, 'PK')) {
+            return null;
+        }
+        $path = tempnam(sys_get_temp_dir(), 'boqr');
+        if ($path === false) {
+            return null;
+        }
+        try {
+            file_put_contents($path, $bytes);
+            $zip = new ZipArchive;
+            if ($zip->open($path) !== true) {
+                return null;
+            }
+            $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $shared = $zip->getFromName('xl/sharedStrings.xml');
+            $zip->close();
+        } finally {
+            @unlink($path);
+        }
+        if (! is_string($sheetXml)) {
+            return null;
+        }
+        $previous = libxml_use_internal_errors(true);
+        $sheet = simplexml_load_string($sheetXml, options: LIBXML_NONET);
+        $strings = [];
+        if (is_string($shared) && ($sharedXml = simplexml_load_string($shared, options: LIBXML_NONET)) !== false) {
+            foreach ($sharedXml->si as $item) {
+                $strings[] = self::cellText($item);
+            }
+        }
+        libxml_use_internal_errors($previous);
+        if ($sheet === false) {
+            return null;
+        }
+
+        /** @var list<array<int,string>> $rows */
+        $rows = [];
+        foreach ($sheet->sheetData->row as $row) {
+            $cells = [];
+            foreach ($row->c as $cell) {
+                $ref = (string) $cell['r'];
+                $column = self::columnIndex(preg_replace('/\d+$/', '', $ref) ?? '');
+                $type = (string) $cell['t'];
+                $value = match ($type) {
+                    'inlineStr' => self::cellText($cell->is),
+                    's' => $strings[(int) $cell->v] ?? '',
+                    default => (string) $cell->v,
+                };
+                $cells[$column] = trim($value);
+            }
+            $rows[] = $cells;
+        }
+
+        $known = array_flip($knownIds);
+        $hits = [];
+        foreach ($rows as $cells) {
+            foreach ($cells as $column => $value) {
+                if (isset($known[$value])) {
+                    $hits[$column] = ($hits[$column] ?? 0) + 1;
+                }
+            }
+        }
+        if ($hits === []) {
+            return null;
+        }
+        arsort($hits);
+        $idColumn = (int) array_key_first($hits);
+        [$quantityColumn, $rateColumn, $amountColumn] = [3, 4, 5];
+        // Headings are looked for only above the first priced line, so line text (or the "rateOnly" type) never counts.
+        $headingRows = [];
+        foreach ($rows as $cells) {
+            if (isset($known[$cells[$idColumn] ?? ''])) {
+                break;
+            }
+            $headingRows[] = $cells;
+        }
+        foreach ($headingRows as $cells) {
+            $found = false;
+            foreach ($cells as $column => $value) {
+                foreach (explode('/', $value) as $part) {
+                    $part = trim($part);
+                    if (preg_match('/^(rate|unit rate|unit price|price|الفئة|فئة|سعر الوحدة|السعر)/iu', $part) === 1) {
+                        $rateColumn = $column;
+                        $found = true;
+                    } elseif (preg_match('/^(amount|total|الإجمالي|الاجمالي|القيمة|جملة)/iu', $part) === 1) {
+                        $amountColumn = $column;
+                    } elseif (preg_match('/^(qty|quantity|الكمية|الكميه|كمية)/iu', $part) === 1) {
+                        $quantityColumn = $column;
+                    }
+                }
+            }
+            if ($found) {
+                break;
+            }
+        }
+
+        $lines = [];
+        $unknownRows = 0;
+        foreach ($rows as $cells) {
+            $id = $cells[$idColumn] ?? '';
+            if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id)) {
+                continue;
+            }
+            if (! isset($known[$id])) {
+                $unknownRows++;
+
+                continue;
+            }
+            if (isset($lines[$id])) {
+                continue;
+            }
+            $rate = self::money($cells[$rateColumn] ?? '');
+            $lines[$id] = [
+                'rate' => $rate === false ? null : $rate,
+                'amount' => ($amount = self::money($cells[$amountColumn] ?? '')) === false ? null : $amount,
+                'quantity' => ($quantity = self::quantity($cells[$quantityColumn] ?? '')) === false ? null : $quantity,
+                'unreadable' => $rate === false,
+            ];
+        }
+
+        return ['lines' => $lines, 'unknownRows' => $unknownRows];
+    }
+
+    /** A non-negative number rounded half up to 2 places; null when empty; false when not a number. */
+    private static function money(string $value): string|null|false
+    {
+        $value = str_replace([',', ' '], '', $value);
+        if ($value === '') {
+            return null;
+        }
+        if (preg_match('/^\d{1,15}(\.\d+)?([eE][-+]?\d+)?$/', $value) !== 1) {
+            return false;
+        }
+        if (stripos($value, 'e') !== false) {
+            $value = number_format((float) $value, 6, '.', '');
+        }
+
+        return BoqSheetValues::decimal(bcadd($value, '0.005', 2), 2);
+    }
+
+    private static function quantity(string $value): string|null|false
+    {
+        $value = str_replace([',', ' '], '', $value);
+        if ($value === '') {
+            return null;
+        }
+        if (preg_match('/^\d{1,15}(\.\d+)?$/', $value) !== 1) {
+            return false;
+        }
+
+        return BoqSheetValues::decimal(bcadd($value, '0.0005', 3), 3);
+    }
+
+    private static function cellText(\SimpleXMLElement $node): string
+    {
+        $text = (string) $node->t;
+        foreach ($node->r as $run) {
+            $text .= (string) $run->t;
+        }
+
+        return $text;
+    }
+
+    private static function columnIndex(string $letters): int
+    {
+        $index = 0;
+        foreach (str_split(strtoupper($letters)) as $letter) {
+            $index = $index * 26 + (ord($letter) - 64);
+        }
+
+        return $index - 1;
+    }
+
     /** @param list<array{0:string,1:string,2:int}> $cells */
     private static function row(int $r, array $cells): string
     {

@@ -284,6 +284,7 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
+use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
 use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
 use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
@@ -708,6 +709,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->middleware('throttle:120,1')->name('tender.boq-prices.update');
         Route::post('tenders/{tenderId}/my-bid/boq-prices/commands:seal', [TenderBoqPricingController::class, 'seal'])
             ->whereUuid('tenderId')->middleware('throttle:20,1')->name('tender.boq-prices.seal');
+        // Spec 358 part 3: totals for the committee, every line for the chair and the procurement manager.
+        Route::get('tenders/{tenderId}/opening-session/boq-comparison', TenderBoqComparisonController::class)
+            ->whereUuid('tenderId')->middleware('throttle:30,1')->name('tender.boq-comparison.show');
         Route::get('tenders/{tenderId}/status', ReadTenderStatusController::class)
             ->whereUuid('tenderId')
             ->name('tender.status.show');

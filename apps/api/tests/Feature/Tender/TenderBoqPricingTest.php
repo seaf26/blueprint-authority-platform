@@ -8,6 +8,8 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\BoqSheet\BoqPricedWorkbook;
+use App\Modules\Tender\BoqSheet\TenderBoqPricing;
 use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -161,6 +163,133 @@ final class TenderBoqPricingTest extends TestCase
             'expected_concurrency_version' => 1, 'business_version' => 1, 'package_version' => 1,
             'technical_file_version_id' => $technical, 'financial_envelope_id' => $envelopeId,
         ], ['Idempotency-Key' => 'boq-submit-001'])->assertAccepted();
+    }
+
+    public function test_after_opening_the_chair_and_procurement_manager_see_every_line_and_members_see_totals(): void
+    {
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '40', self::RATE_ONLY => '30'], 'recordVersion' => 0])->assertOk();
+        $envelope = $this->postJson(self::PATH.'/commands:seal', ['commandId' => 'boq-seal-open', 'recordVersion' => 1])->assertOk()->json('data.sealedFinancialEnvelopeId');
+        $bidId = $this->submitBid($envelope, 'open');
+        [$chair, $member, $procurement] = $this->seedCommittee();
+        $comparison = '/api/v1/tenders/'.self::TENDER.'/opening-session/boq-comparison';
+
+        Passport::actingAs($chair);
+        $this->getJson($comparison)->assertStatus(409)->assertJsonPath('error.code', 'NOT_OPENED');
+        $this->openSession($bidId, $envelope);
+
+        $this->getJson($comparison)->assertOk()
+            ->assertJsonPath('data.viewer.lineByLine', true)
+            ->assertJsonPath('data.currency', 'EGP')
+            ->assertJsonPath('data.sheet.sections.0.lines.0.id', self::ITEM)
+            ->assertJsonPath('data.bids.0.status', 'priced')
+            ->assertJsonPath('data.bids.0.total', '51355.00')
+            ->assertJsonPath('data.bids.0.totalMinor', 5135500)
+            ->assertJsonPath('data.bids.0.flagCount', 0)
+            ->assertJsonPath('data.bids.0.lines.'.self::ITEM.'.amount', '1255.00')
+            ->assertJsonPath('data.bids.0.lines.'.self::RATE_ONLY.'.rate', '30')
+            ->assertJsonPath('data.bids.0.sections.c1000000-0000-4000-8000-000000000001', '1355.00');
+        $this->assertDatabaseCount('tender_price_access_audits', 1);
+
+        Passport::actingAs($member);
+        $this->getJson($comparison)->assertOk()
+            ->assertJsonPath('data.viewer.lineByLine', false)
+            ->assertJsonPath('data.sheet', null)
+            ->assertJsonPath('data.bids.0.total', '51355.00')
+            ->assertJsonMissingPath('data.bids.0.lines')
+            ->assertJsonMissingPath('data.bids.0.flags');
+
+        Passport::actingAs($procurement);
+        $this->getJson($comparison)->assertOk()->assertJsonPath('data.viewer.lineByLine', true);
+        $this->assertDatabaseCount('tender_price_access_audits', 3);
+
+        Passport::actingAs($this->bidder);
+        $this->getJson($comparison)->assertNotFound();
+    }
+
+    public function test_an_uploaded_priced_excel_is_read_with_the_rate_winning_and_doubts_flagged(): void
+    {
+        $priced = TenderBoqPricing::priceSections(json_decode((string) DB::table('tender_boq_sheets')->value('issued_sections'), true), [self::ITEM => '125.5', self::ITEM_TWO => '40']);
+        // The bidder typed a wrong amount on the first line and changed the second line's quantity.
+        $priced['sections'][0]['lines'][0]['amount'] = '9999.00';
+        $priced['sections'][0]['lines'][1]['quantity'] = '3';
+        $bytes = BoqPricedWorkbook::bytes(['title' => 'x', 'currency' => 'EGP', 'rtl' => false] + $priced, array_fill_keys(
+            ['sheetName', 'currency', 'no', 'description', 'unit', 'quantity', 'rate', 'amount', 'lineId', 'kind', 'sectionTotal', 'grandTotal'], 'Label',
+        ));
+        self::assertNotNull(BoqPricedWorkbook::read($bytes, [self::ITEM]));
+        $envelope = $this->post('/api/v1/tenders/'.self::TENDER.'/bids/draft/evidence', [
+            'envelope' => 'financial', 'file' => UploadedFile::fake()->createWithContent('priced.xlsx', $bytes),
+        ], ['Idempotency-Key' => 'boq-financial-upload'])->assertCreated()->json('data.financial_envelope_id');
+        $bidId = $this->submitBid($envelope, 'upload');
+        [$chair] = $this->seedCommittee();
+        $this->openSession($bidId, $envelope);
+
+        Passport::actingAs($chair);
+        $response = $this->getJson('/api/v1/tenders/'.self::TENDER.'/opening-session/boq-comparison')->assertOk()
+            ->assertJsonPath('data.bids.0.total', '51355.00')
+            ->assertJsonPath('data.bids.0.lines.'.self::ITEM.'.amount', '1255.00')
+            ->assertJsonPath('data.bids.0.flagCount', 2);
+        self::assertEqualsCanonicalizing(
+            [[self::ITEM, 'amount-differs', '9999'], [self::ITEM_TWO, 'quantity-changed', '3']],
+            array_map(static fn (array $flag): array => [$flag['lineId'], $flag['kind'], $flag['value']], $response->json('data.bids.0.flags')),
+        );
+
+        // A financial offer that is not a priced copy of the sheet gets no total.
+        self::assertNull(BoqPricedWorkbook::read('%PDF-1.4 not a workbook', [self::ITEM]));
+    }
+
+    private function submitBid(string $envelope, string $key): string
+    {
+        $technical = $this->post('/api/v1/tenders/'.self::TENDER.'/bids/draft/evidence', [
+            'envelope' => 'technical',
+            'file' => UploadedFile::fake()->createWithContent('technical.pdf', 'private technical bid evidence '.$key),
+        ], ['Idempotency-Key' => 'boq-technical-'.$key])->assertCreated()->json('data.file_version_id');
+
+        return (string) $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', [
+            'expected_concurrency_version' => 1, 'business_version' => 1, 'package_version' => 1,
+            'technical_file_version_id' => $technical, 'financial_envelope_id' => $envelope,
+        ], ['Idempotency-Key' => 'boq-submit-'.$key])->assertAccepted()->json('data.record_id');
+    }
+
+    /** @return list<User> chair, member, procurement manager */
+    private function seedCommittee(): array
+    {
+        $users = [];
+        $configuration = (string) Str::uuid();
+        foreach ([['chair', 'owner-tender-committee-chair', 'tender.opening.attend'], ['member', 'owner-tender-committee-member', 'tender.opening.attend'], ['procurement', 'owner-procurement-manager', 'tender.opening.configure']] as [$key, $role, $permission]) {
+            $user = User::factory()->create();
+            $account = (string) Str::uuid();
+            CustomerAccount::query()->create(['id' => $account, 'company_id' => self::OWNER, 'label' => ucfirst($key), 'status' => 'active', 'record_version' => 1]);
+            CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $account, 'user_id' => $user->id]);
+            ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => $account, 'company_id' => self::OWNER, 'role_id' => $role, 'permission_ids' => [$permission], 'context' => [], 'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], 'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $account, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+            if ($key === 'chair') {
+                DB::table('tender_opening_configurations')->insert([
+                    'id' => $configuration, 'tender_package_id' => self::TENDER, 'business_version' => 1, 'command_id' => 'cfg-boq', 'command_fingerprint' => str_repeat('b', 64),
+                    'chair_customer_account_id' => $account, 'required_attendance' => 1, 'opening_at' => now(), 'configured_by_customer_account_id' => $account, 'created_at' => now(),
+                ]);
+            }
+            if ($key !== 'procurement') {
+                DB::table('tender_opening_committee_members')->insert([
+                    'id' => (string) Str::uuid(), 'opening_configuration_id' => $configuration, 'customer_account_id' => $account, 'role_reference' => $role, 'created_at' => now(),
+                ]);
+            }
+            $users[] = $user;
+        }
+
+        return $users;
+    }
+
+    private function openSession(string $bidId, string $envelope): void
+    {
+        $session = (string) Str::uuid();
+        DB::table('tender_opening_sessions')->insert([
+            'id' => $session, 'tender_package_id' => self::TENDER, 'opening_configuration_id' => DB::table('tender_opening_configurations')->value('id'),
+            'opened_by_customer_account_id' => DB::table('tender_opening_configurations')->value('chair_customer_account_id'), 'bid_count' => 1, 'opened_at' => now(), 'created_at' => now(),
+        ]);
+        DB::table('tender_opening_session_bids')->insert([
+            'id' => (string) Str::uuid(), 'session_id' => $session, 'sealed_bid_id' => $bidId, 'company_id' => self::CONTRACTOR,
+            'financial_envelope_id' => $envelope, 'content_sha256' => DB::table('tender_bid_draft_financial_envelopes')->where('id', $envelope)->value('content_sha256'),
+            'server_received_at' => DB::table('tender_sealed_bids')->where('id', $bidId)->value('server_received_at'), 'created_at' => now(),
+        ]);
     }
 
     private function seedSheet(): void

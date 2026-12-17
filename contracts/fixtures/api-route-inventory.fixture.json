@@ -968,6 +968,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/boq-comparison",
+      "name": "tender.boq-comparison.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/prequalification",
       "name": "tender.prequalification.show"
     },
