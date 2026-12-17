@@ -16,9 +16,8 @@ const manifest = new URL("../package.json", import.meta.url);
 
 test("Tender publication freezes one boolean expiry policy for every submitted evidence category", async () => {
   const source = await readFile(publication, "utf8");
-  assert.match(source, /function parseEvidenceExpiryRequirements/);
-  assert.match(source, /requiredEvidenceExpiry: expiryRequirements/);
-  assert.match(source, /expiry-required-\$\{kind\}/);
+  assert.match(source, /requiredEvidenceExpiry: Object\.fromEntries\(kinds\.map\(\(kind\) => \[kind, draft\.expiry\[kind\] === true\]\)\)/);
+  assert.match(source, /update\(\{ expiry: \{ \.\.\.draft\.expiry, \[kind\]: event\.target\.checked \} \}\)/);
 });
 
 test("Contractor prequalification blocks no-date versions only when that category requires expiry", async () => {

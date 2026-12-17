@@ -56,60 +56,66 @@ function MockBlockerHelp() {
   return null;
 }
 
-test("Tender publication form renders Arabic labels, blockers, and both resubmission choices", () => {
+const tenderFormCopyModule = loadTypescript(new URL("../src/lib/i18n/tender-form-copy.ts", import.meta.url));
+
+function renderForm(locale) {
   const form = loadTypescript(formPath, {
     ...sharedMocks,
-    "@/lib/i18n/dashboard-locale": { dashboardMessages: messages },
+    "@/lib/i18n/dashboard-locale": { dashboardMessages: messages, interpolate: (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? "")) },
     "@/lib/i18n/project-date-time.mjs": { projectDateTimeInputToIso: () => null },
     "@/lib/i18n/project-time-zone-note": { ProjectTimeZoneNote: MockProjectTimeZoneNote },
     "@/components/blocker-help": { BlockerHelp: MockBlockerHelp },
+    "@/components/file-drop-input": { FileDropInput: nativeElement("input") },
     "@/lib/i18n/tender-blocker-copy": tenderBlockerCopyModule,
+    "@/lib/i18n/tender-form-copy": tenderFormCopyModule,
+    "./boq-sheet-builder": { BoqChoice: ({ label }) => React.createElement("section", { id: "boq-version" }, label) },
   }).TenderPublicationForm;
-  const html = renderToStaticMarkup(
+  return renderToStaticMarkup(
     React.createElement(form, {
       projectId: "00000000-0000-0000-0000-000000000001",
       workFields: [{ id: "00000000-0000-0000-0000-000000000002", code: "civil", label: "Civil" }],
-      documents: [
-        {
-          id: "00000000-0000-4000-8000-000000000003",
-          kind: "penaltyRules",
-          title: "Synthetic penalty terms",
-          version: 2,
-          isCurrent: true,
-          fileVersionId: "00000000-0000-4000-8000-000000000004",
-          filename: "penalty-rules-v2.pdf",
-          mediaType: "application/pdf",
-        },
-      ],
-      locale: "ar",
-      copy: messages.ar.tenderPublication,
+      documents: [],
+      locale,
+      timeZone: "Africa/Cairo",
+      copy: messages[locale].tenderPublication,
     }),
   );
+}
 
+// Owner decision 17 Dec 2026: the new-tender form is a five-step form in plain words.
+test("Tender publication form opens on step 1 in Arabic with the five steps and no technical MIME text", () => {
+  const html = renderForm("ar");
   assert.match(html, /lang="ar"/);
   assert.match(html, /dir="rtl"/);
   assert.match(html, /نطاق الحزمة/);
-  assert.match(html, /مستند شروط الجزاءات الصادر/);
-  assert.match(html, /penalty-rules-v2\.pdf/);
-  assert.match(html, /لا تفسر المنصة الشروط أو تفعّلها/);
-  assert.match(html, /لا يسمح بإعادة التقديم/);
-  assert.match(html, /بعد الرسوب حتى الموعد المحدد/);
-  assert.match(html, /نشر حزمة المناقصة/);
-  assert.equal(messages.ar.tenderPublication.unsavedStatus, "لم يتم نشر إعدادات حزمة المناقصة بعد.");
+  for (const step of tenderFormCopyModule.tenderFormCopy.ar.steps) assert.ok(html.includes(step), step);
+  assert.match(html, /الخطوة 1 من 5/);
+  assert.match(html, /التالي/);
+  assert.doesNotMatch(html, /type\/subtype|MIME|Package scope|Publish Tender package/);
   const source = readFileSync(formPath, "utf8");
-  // Owner decision 17 Dec 2026: blockers show through the shared BlockerHelp list, and the fixers are told.
+  // Blockers show through the shared BlockerHelp list, and the fixers are told.
   assert.match(source, /<BlockerHelp\s+projectId=\{projectId\}[\s\S]*?notify/);
   assert.doesNotMatch(source, /list-disc[^\"]*pl-5/);
-  assert.match(html, /companyRegistration: type\/subtype/);
-  assert.match(html, /financialStatements: type\/subtype/);
-  assert.doesNotMatch(html, /Package scope|Publish Tender package|After Fail until the configured deadline/);
+});
+
+test("Tender form picks a standard section, uploads documents in place and defaults evidence to PDF and photos", () => {
+  const source = readFileSync(formPath, "utf8");
+  assert.match(source, /const SECTION_KEYS = \[/);
+  assert.match(source, /<option value="other">\{words\.sectionOther\}<\/option>/);
+  assert.match(source, /const DEFAULT_TYPES: FileTypeKey\[\] = \["pdf", "photo"\]/);
+  assert.match(source, /fetch\(`\/api\/projects\/\$\{encodeURIComponent\(projectId\)\}\/documents`, \{\s*method: "POST"/);
+  assert.match(source, /<FileDropInput/);
+  const copy = tenderFormCopyModule.tenderFormCopy;
+  assert.deepEqual(Object.keys(copy.en.sections), Object.keys(copy.ar.sections));
+  assert.equal(copy.en.steps.length, 5);
+  assert.equal(copy.ar.steps.length, 5);
 });
 
 test("Tender publication drafts stay protected until the exact package receipt is confirmed", () => {
   const source = readFileSync(formPath, "utf8");
   assert.match(source, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
-  assert.match(source, /onChange=\{\(\) => markDirty\(draftKey\)\}/);
-  assert.match(source, /clearDirty\(draftKey\);\s*setStatus\(\{ kind: "published"/);
-  assert.match(source, /<fieldset disabled=\{pending\} className="contents">/);
-  assert.match(source, /role="status">\{copy\.unsavedStatus\}/);
+  assert.match(source, /markDirty\(draftKey\)/);
+  assert.match(source, /clearDirty\(draftKey\);\s*window\.localStorage\.removeItem\(storageKey\);[\s\S]*?setStatus\(\{ kind: "published"/);
+  assert.match(source, /<fieldset disabled=\{pending \|\| status\.kind === "published"\} className="contents">/);
+  assert.match(source, /role="status">\{words\.draftSaved\}/);
 });

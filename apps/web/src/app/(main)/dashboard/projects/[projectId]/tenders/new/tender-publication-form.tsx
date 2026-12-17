@@ -1,26 +1,34 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
 import { type Blocker, BlockerHelp } from "@/components/blocker-help";
+import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
-import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
-import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import { tenderBlockerCopy } from "@/lib/i18n/tender-blocker-copy";
+import { tenderFormCopy } from "@/lib/i18n/tender-form-copy";
+import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
 
 import { BoqChoice } from "./boq-sheet-builder";
 
+/**
+ * New tender, step by step (owner decision 17 Dec 2026): Scope → Documents → Pre-qualification → Dates → Review.
+ * The section is picked from a standard list, tender files are uploaded right here (they land in Project Documents),
+ * and evidence file types default to PDF + photos instead of a MIME text box. The request sent to the API is the
+ * same as before.
+ */
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MIME = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
 const BASE_EVIDENCE_KINDS = [
   "companyRegistration",
   "projectHistory",
@@ -29,10 +37,32 @@ const BASE_EVIDENCE_KINDS = [
   "financialStatements",
   "solvencyLetter",
 ] as const;
+const SECTION_KEYS = [
+  "preliminaries",
+  "earthworks",
+  "concrete",
+  "masonry",
+  "finishes",
+  "mechanical",
+  "electrical",
+  "plumbing",
+  "external",
+] as const;
+const FILE_TYPES = {
+  pdf: ["application/pdf"],
+  photo: ["image/jpeg", "image/png"],
+  word: ["application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  excel: ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+} as const;
+type FileTypeKey = keyof typeof FILE_TYPES;
+const FILE_TYPE_KEYS = Object.keys(FILE_TYPES) as FileTypeKey[];
+const DEFAULT_TYPES: FileTypeKey[] = ["pdf", "photo"];
+const DOCUMENT_ACCEPT = ".pdf,.xlsx,.xls,.csv,.doc,.docx,.zip,image/*";
 
+type DocumentKind = "boq" | "conditions" | "specifications" | "penaltyRules";
 type ProjectDocument = {
   id: string;
-  kind: "boq" | "conditions" | "specifications" | "penaltyRules";
+  kind: DocumentKind;
   title: string;
   version: number;
   isCurrent: boolean;
@@ -56,6 +86,74 @@ type FormStatus =
   | { kind: "published"; packageNumber: string; tenderId: string }
   | { kind: "blocked"; blockers: PublicationBlocker[] };
 
+type Draft = {
+  workFieldId: string;
+  alternativesAllowed: boolean;
+  scopeKind: "full_project" | "sections";
+  section: string;
+  sectionOther: string;
+  boq: string;
+  penaltyRules: string;
+  specifications: string[];
+  conditions: string[];
+  proposedTerms: string;
+  bidBondRequired: boolean;
+  bondTerms: string;
+  fileTypes: Record<string, FileTypeKey[]>;
+  expiry: Record<string, boolean>;
+  initialDeadline: string;
+  resubmissionRule: "not_allowed" | "after_fail_until_deadline";
+  resubmissionDeadline: string;
+  clarificationDeadline: string;
+  bidDeadline: string;
+  openingAt: string;
+};
+
+const EMPTY: Draft = {
+  workFieldId: "",
+  alternativesAllowed: false,
+  scopeKind: "full_project",
+  section: "",
+  sectionOther: "",
+  boq: "",
+  penaltyRules: "",
+  specifications: [],
+  conditions: [],
+  proposedTerms: "",
+  bidBondRequired: false,
+  bondTerms: "",
+  fileTypes: {},
+  expiry: {},
+  initialDeadline: "",
+  resubmissionRule: "not_allowed",
+  resubmissionDeadline: "",
+  clarificationDeadline: "",
+  bidDeadline: "",
+  openingAt: "",
+};
+
+const STEP_COUNT = 5;
+/** Which step holds each place a blocker's "fix" link points at. */
+const ANCHOR_STEP: Record<string, number> = {
+  "work-field-id": 0,
+  "tender-scope-kind": 0,
+  "tender-documents": 1,
+  "boq-version": 1,
+  "penalty-rules-version": 1,
+  "specification-versions": 1,
+  "condition-versions": 1,
+  "bid-bond-required": 2,
+  "evidence-formats": 2,
+  "evidence-expiry-requirements": 2,
+  "initial-deadline": 3,
+};
+const DOCUMENT_FIELD: Record<string, string> = {
+  boq: "#boq-version",
+  conditions: "#condition-versions",
+  specifications: "#specification-versions",
+  penaltyRules: "#penalty-rules-version",
+};
+
 function csrfToken(): string | null {
   const cookie = document.cookie
     .split(";")
@@ -69,82 +167,34 @@ function csrfToken(): string | null {
   }
 }
 
-function versionIds(values: FormDataEntryValue[]): string[] | null {
-  const normalized = values
-    .filter((item): item is string => typeof item === "string")
-    .flatMap((item) => item.split(/[\n,]/))
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return normalized.length > 0 &&
-    normalized.length <= 20 &&
-    normalized.every((item) => UUID.test(item)) &&
-    new Set(normalized).size === normalized.length
-    ? normalized
-    : null;
-}
-
-function localDateToIso(value: FormDataEntryValue | null, timeZone: string): string | null {
-  if (typeof value !== "string" || value.length === 0) return null;
+function toIso(value: string, timeZone: string): string | null {
+  if (!value) return null;
   return projectDateTimeInputToIso(value, timeZone)?.replace(/\.\d{3}Z$/, "+00:00") ?? null;
 }
 
-function parseEvidenceFormats(
-  value: FormDataEntryValue | null,
-  bidBondRequired: boolean,
-): Record<string, string[]> | null {
-  if (typeof value !== "string") return null;
-  const requiredKinds = bidBondRequired ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS;
-  const allowedKinds = new Set<string>(requiredKinds);
-  const formats: Record<string, string[]> = {};
-  for (const line of value
-    .split("\n")
-    .map((item) => item.trim())
-    .filter(Boolean)) {
-    const [kind, rawFormats, ...extra] = line.split(":");
-    const parsed =
-      rawFormats
-        ?.split(",")
-        .map((item) => item.trim())
-        .filter(Boolean) ?? [];
-    if (
-      extra.length > 0 ||
-      !allowedKinds.has(kind ?? "") ||
-      parsed.length === 0 ||
-      parsed.some((item) => !MIME.test(item)) ||
-      new Set(parsed).size !== parsed.length ||
-      formats[kind]
-    )
-      return null;
-    formats[kind] = parsed;
-  }
-  return Object.keys(formats).length === requiredKinds.length && requiredKinds.every((kind) => formats[kind])
-    ? formats
-    : null;
+function evidenceKinds(bidBondRequired: boolean): string[] {
+  return bidBondRequired ? [...BASE_EVIDENCE_KINDS, "bidBond"] : [...BASE_EVIDENCE_KINDS];
 }
 
-function parseEvidenceExpiryRequirements(data: FormData, bidBondRequired: boolean): Record<string, boolean> {
-  const requiredKinds = bidBondRequired ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS;
-  return Object.fromEntries(
-    requiredKinds.map((kind) => [kind, data.has(`expiry-required-${kind}`)]),
-  ) as Record<string, boolean>;
+function typesFor(draft: Draft, kind: string): FileTypeKey[] {
+  return draft.fileTypes[kind] ?? DEFAULT_TYPES;
 }
 
-/** Where on this form each document kind is chosen. */
-const DOCUMENT_FIELD: Record<string, string> = {
-  boq: "#boq-version",
-  conditions: "#condition-versions",
-  specifications: "#specification-versions",
-  penaltyRules: "#penalty-rules-version",
-};
+function sectionRef(draft: Draft, copy: (typeof tenderFormCopy)["en"] | (typeof tenderFormCopy)["ar"]): string {
+  if (draft.section === "other") return draft.sectionOther.trim();
+  return draft.section ? (copy.sections[draft.section as keyof typeof copy.sections] ?? "") : "";
+}
 
-/**
- * Owner decision 17 Dec 2026: each publication blocker says why in plain words. An unfrozen design package is fixed
- * by the consultant project director (BlockerHelp names and tells them); everything else is on this form, so the
- * button jumps to the field.
- */
-function toBlocker(blocker: PublicationBlocker, projectId: string, locale: DashboardLocale, documents: ProjectDocument[]): Blocker {
+function toBlocker(
+  blocker: PublicationBlocker,
+  projectId: string,
+  locale: DashboardLocale,
+  documents: ProjectDocument[],
+): Blocker {
   const why = tenderBlockerCopy[locale].publish;
-  const file = blocker.fileVersionId ? documents.find((item) => item.fileVersionId === blocker.fileVersionId) : undefined;
+  const file = blocker.fileVersionId
+    ? documents.find((item) => item.fileVersionId === blocker.fileVersionId)
+    : undefined;
   switch (blocker.type) {
     case "design-freeze-not-current": {
       const discipline = blocker.discipline && blocker.discipline !== "unknown" ? blocker.discipline : null;
@@ -186,24 +236,177 @@ function toBlocker(blocker: PublicationBlocker, projectId: string, locale: Dashb
   }
 }
 
-export function TenderPublicationForm({ projectId, workFields, documents, locale, timeZone, copy }: Props) {
-  const router = useRouter();
-  const draftKey = `tender:publication:${projectId}`;
-  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
-  const commandRef = useRef<{ fingerprint: string; id: string } | null>(null);
-  const [pending, setPending] = useState(false);
-  const [requiresBidBond, setRequiresBidBond] = useState(false);
-  const [scopeKind, setScopeKind] = useState<"full_project" | "sections">("full_project");
-  const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
-  // Spec 358: the BOQ is built here or picked from Project Documents; a sheet used in the tender adds a new file.
-  const [boqDocuments, setBoqDocuments] = useState(documents);
-  const [boqId, setBoqId] = useState("");
+const selectClass = "border-input bg-background h-10 w-full rounded-lg border px-3 text-sm";
 
-  async function uploadBoq(kind: "boq", file: File): Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }> {
+export function TenderPublicationForm({ projectId, workFields, documents: initialDocuments, locale, timeZone, copy }: Props) {
+  const router = useRouter();
+  const words = tenderFormCopy[locale];
+  const draftKey = `tender:publication:${projectId}`;
+  const storageKey = `ba:tender-draft:${projectId}`;
+  const { markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const commandRef = useRef<{ fingerprint: string; id: string } | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draftKept, setDraftKept] = useState(false);
+  const [documents, setDocuments] = useState<ProjectDocument[]>(initialDocuments);
+  const [step, setStep] = useState(0);
+  const [stepError, setStepError] = useState<string[]>([]);
+  const [showTypes, setShowTypes] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
+  const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
+
+  // Bring back a draft kept on this device.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        setDraft({ ...EMPTY, ...(JSON.parse(raw) as Partial<Draft>) });
+        setDraftKept(true);
+      }
+    } catch {
+      /* a broken draft is ignored */
+    }
+  }, [storageKey]);
+
+  // The result (published, blocked or an error) shows under the long review: bring it into view.
+  useEffect(() => {
+    if (status.kind !== "idle") resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [status]);
+
+  // After a step change for a blocker's fix link, scroll to and focus the field.
+  useEffect(() => {
+    if (!pendingAnchor) return;
+    const target = document.getElementById(pendingAnchor);
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    setPendingAnchor(null);
+  }, [pendingAnchor]);
+
+  function update(patch: Partial<Draft>) {
+    setDraft((current) => {
+      const next = { ...current, ...patch };
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+        setDraftKept(true);
+      } catch {
+        /* storage full or blocked: the form still works */
+      }
+      return next;
+    });
+    setStepError([]);
+    markDirty(draftKey);
+  }
+
+  function clearDraft() {
+    window.localStorage.removeItem(storageKey);
+    setDraft(EMPTY);
+    setDraftKept(false);
+    setStep(0);
+    setStatus({ kind: "idle" });
+    clearDirty(draftKey);
+  }
+
+  function goTo(next: number) {
+    setStep(next);
+    setStepError([]);
+    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** What is still missing on a step, in plain words. */
+  function problems(index: number): string[] {
+    const out: string[] = [];
+    if (index === 0) {
+      if (!UUID.test(draft.workFieldId)) out.push(words.needWorkField);
+      if (draft.scopeKind === "sections" && !sectionRef(draft, words)) out.push(words.needSection);
+    }
+    if (index === 1) {
+      if (!UUID.test(draft.boq)) out.push(words.needBoq);
+      if (draft.specifications.length === 0) out.push(words.needSpecs);
+      if (draft.conditions.length === 0) out.push(words.needConditions);
+    }
+    if (index === 2) {
+      if (!draft.proposedTerms.trim()) out.push(words.needTerms);
+      if (draft.bidBondRequired && !draft.bondTerms.trim()) out.push(words.needBond);
+      if (evidenceKinds(draft.bidBondRequired).some((kind) => typesFor(draft, kind).length === 0))
+        out.push(words.needOneType);
+    }
+    if (index === 3) {
+      const initial = toIso(draft.initialDeadline, timeZone);
+      const bid = toIso(draft.bidDeadline, timeZone);
+      const opening = toIso(draft.openingAt, timeZone);
+      const resubmission =
+        draft.resubmissionRule === "after_fail_until_deadline" ? toIso(draft.resubmissionDeadline, timeZone) : initial;
+      const clarification = draft.clarificationDeadline ? toIso(draft.clarificationDeadline, timeZone) : null;
+      if (!initial || !bid || !opening || !resubmission || (draft.clarificationDeadline && !clarification)) {
+        out.push(words.needDates);
+      } else {
+        const t = (value: string) => new Date(value).getTime();
+        const now = Date.now();
+        const ordered =
+          t(initial) > now &&
+          (draft.resubmissionRule === "not_allowed" || t(resubmission) > t(initial)) &&
+          t(bid) > t(resubmission) &&
+          t(opening) > t(bid) &&
+          (clarification === null || (t(clarification) > now && t(bid) > t(clarification)));
+        if (!ordered) out.push(words.datesOrder);
+      }
+    }
+    return out;
+  }
+
+  function next() {
+    const missing = problems(step);
+    if (missing.length > 0) {
+      setStepError(missing);
+      return;
+    }
+    goTo(Math.min(step + 1, STEP_COUNT - 1));
+  }
+
+  // A blocker's "fix" link (#field) opens the step that holds the field. Enter on a link also fires "click".
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!link) return;
+      const id = link.getAttribute("href")?.slice(1) ?? "";
+      const target = ANCHOR_STEP[id];
+      if (target === undefined) return;
+      event.preventDefault();
+      setStep(target);
+      setPendingAnchor(id);
+    };
+    form.addEventListener("click", onClick);
+    return () => form.removeEventListener("click", onClick);
+  }, []);
+
+  async function refreshDocuments(): Promise<ProjectDocument[] | null> {
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/documents`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (result?.status === "ready" && Array.isArray(result.documents)) {
+        setDocuments(result.documents);
+        return result.documents as ProjectDocument[];
+      }
+    } catch {
+      /* the caller says the upload could not be confirmed */
+    }
+    return null;
+  }
+
+  /** Upload one file into Project Documents and return its new file-version id. */
+  async function uploadOne(kind: DocumentKind, file: File): Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }> {
     const csrf = csrfToken();
     if (!csrf) return { ok: false, denied: false };
     const title = file.name.replace(/\.[^.]+$/, "").slice(0, 255) || file.name.slice(0, 255);
-    const previous = boqDocuments.find((item) => item.kind === kind && item.title === title && item.isCurrent);
+    const previous = documents.find((item) => item.kind === kind && item.title === title && item.isCurrent);
     const documentId = previous?.id ?? crypto.randomUUID();
     const body = new FormData();
     body.set("commandId", crypto.randomUUID());
@@ -221,11 +424,7 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
       });
       const result = await response.json();
       if (result?.status !== "uploaded") return { ok: false, denied: result?.status === "denied" };
-      const listed = await fetch(`/api/projects/${encodeURIComponent(projectId)}/documents`, { credentials: "same-origin", cache: "no-store" })
-        .then((reply) => reply.json())
-        .catch(() => null);
-      const list = Array.isArray(listed?.documents) ? (listed.documents as ProjectDocument[]) : null;
-      if (list) setBoqDocuments(list);
+      const list = await refreshDocuments();
       const created = list?.find((item) => item.id === documentId && item.isCurrent);
       return created ? { ok: true, fileVersionId: created.fileVersionId } : { ok: false, denied: false };
     } catch {
@@ -235,85 +434,56 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step !== STEP_COUNT - 1) {
+      next();
+      return;
+    }
+    for (let index = 0; index < STEP_COUNT - 1; index += 1) {
+      const missing = problems(index);
+      if (missing.length > 0) {
+        setStep(index);
+        setStepError(missing);
+        return;
+      }
+    }
     const csrf = csrfToken();
     if (!csrf) {
       setStatus({ kind: "message", text: copy.sessionRestore });
       return;
     }
-    const data = new FormData(event.currentTarget);
-    const formats = parseEvidenceFormats(data.get("evidence-formats"), requiresBidBond);
-    const expiryRequirements = parseEvidenceExpiryRequirements(data, requiresBidBond);
-    const prequalificationInitialDeadline = localDateToIso(data.get("initial-deadline"), timeZone);
-    const prequalificationResubmissionDeadline = localDateToIso(data.get("resubmission-deadline"), timeZone);
-    const resubmissionRule = data.get("resubmission-rule");
-    const clarificationDeadlineInput = data.get("clarification-deadline");
-    const clarificationDeadline = localDateToIso(clarificationDeadlineInput, timeZone);
-    const bidDeadline = localDateToIso(data.get("bid-deadline"), timeZone);
-    const openingAt = localDateToIso(data.get("opening-at"), timeZone);
-    const specifications = versionIds(data.getAll("specification-versions"));
-    const conditions = versionIds(data.getAll("condition-versions"));
-    const rawSectionRefs = data.get("section-refs");
-    const sectionReference = typeof rawSectionRefs === "string" ? rawSectionRefs.trim() : "";
-    const sectionRefs = scopeKind === "sections" && sectionReference ? [sectionReference] : [];
-    const boq = data.get("boq-version");
-    const penaltyRules = data.get("penalty-rules-version");
-    const workFieldId = data.get("work-field-id");
-    const proposedPenaltyText = data.get("proposed-terms");
-    const bondText = data.get("bid-bond-terms");
-
-    if (clarificationDeadlineInput && !clarificationDeadline) {
-      setStatus({ kind: "message", text: dashboardMessages[locale].projectTimeInputInvalid });
-      return;
-    }
-
-    if (
-      typeof workFieldId !== "string" ||
-      !UUID.test(workFieldId) ||
-      sectionRefs.some((reference) => reference.length > 128) ||
-      (scopeKind === "sections" && sectionRefs.length !== 1) ||
-      typeof boq !== "string" ||
-      !UUID.test(boq) ||
-      (penaltyRules !== null && (typeof penaltyRules !== "string" || (penaltyRules !== "" && !UUID.test(penaltyRules)))) ||
-      specifications === null ||
-      conditions === null ||
-      typeof proposedPenaltyText !== "string" ||
-      !proposedPenaltyText.trim() ||
-      !prequalificationInitialDeadline ||
-      !prequalificationResubmissionDeadline ||
-      (resubmissionRule !== "not_allowed" && resubmissionRule !== "after_fail_until_deadline") ||
-      !bidDeadline ||
-      !openingAt ||
-      formats === null ||
-      (requiresBidBond && (typeof bondText !== "string" || !bondText.trim()))
-    ) {
-      setStatus({
-        kind: "message",
-        text: copy.formInvalid,
-      });
-      return;
-    }
-
+    const kinds = evidenceKinds(draft.bidBondRequired);
+    const initialDeadline = toIso(draft.initialDeadline, timeZone);
+    const resubmissionDeadline =
+      draft.resubmissionRule === "after_fail_until_deadline"
+        ? toIso(draft.resubmissionDeadline, timeZone)
+        : // Not allowed: the API still wants a later time; one minute after qualification closes is never used.
+          initialDeadline
+          ? new Date(new Date(initialDeadline).getTime() + 60_000).toISOString().replace(/\.\d{3}Z$/, "+00:00")
+          : null;
+    const section = sectionRef(draft, words);
     const payload = {
-      workFieldId,
-      scope: { kind: scopeKind, sectionRefs },
-      boqFileVersionId: boq,
-      penaltyRulesFileVersionId: typeof penaltyRules === "string" && penaltyRules !== "" ? penaltyRules : null,
-      specificationFileVersionIds: specifications,
-      conditionFileVersionIds: conditions,
-      proposedPenaltyText: proposedPenaltyText.trim(),
-      bidBondRequired: requiresBidBond,
-      alternativesAllowed: data.get("alternativesAllowed") === "on",
-      bidBondRequirementText: requiresBidBond && typeof bondText === "string" ? bondText.trim() : null,
-      requiredEvidenceFormats: formats,
-      requiredEvidenceExpiry: expiryRequirements,
+      workFieldId: draft.workFieldId,
+      scope: { kind: draft.scopeKind, sectionRefs: draft.scopeKind === "sections" ? [section] : [] },
+      boqFileVersionId: draft.boq,
+      penaltyRulesFileVersionId: UUID.test(draft.penaltyRules) ? draft.penaltyRules : null,
+      specificationFileVersionIds: draft.specifications,
+      conditionFileVersionIds: draft.conditions,
+      proposedPenaltyText: draft.proposedTerms.trim(),
+      bidBondRequired: draft.bidBondRequired,
+      alternativesAllowed: draft.alternativesAllowed,
+      bidBondRequirementText: draft.bidBondRequired ? draft.bondTerms.trim() : null,
+      requiredEvidenceFormats: Object.fromEntries(
+        kinds.map((kind) => [kind, typesFor(draft, kind).flatMap((type) => [...FILE_TYPES[type]])]),
+      ),
+      requiredEvidenceExpiry: Object.fromEntries(kinds.map((kind) => [kind, draft.expiry[kind] === true])),
       prequalification: {
-        initialDeadline: prequalificationInitialDeadline,
-        resubmissionDeadline: prequalificationResubmissionDeadline,
-        resubmissionRule,
-        clarificationDeadline,
+        initialDeadline,
+        resubmissionDeadline,
+        resubmissionRule: draft.resubmissionRule,
+        clarificationDeadline: draft.clarificationDeadline ? toIso(draft.clarificationDeadline, timeZone) : null,
       },
-      bidDeadline,
-      openingAt,
+      bidDeadline: toIso(draft.bidDeadline, timeZone),
+      openingAt: toIso(draft.openingAt, timeZone),
     };
     const fingerprint = JSON.stringify(payload);
     if (commandRef.current?.fingerprint !== fingerprint) commandRef.current = { fingerprint, id: crypto.randomUUID() };
@@ -333,23 +503,19 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
         typeof result.tenderId === "string"
       ) {
         clearDirty(draftKey);
+        window.localStorage.removeItem(storageKey);
+        setDraftKept(false);
         setStatus({ kind: "published", packageNumber: result.packageNumber, tenderId: result.tenderId });
         router.refresh();
       } else if (result?.status === "blocked" && Array.isArray(result.blockers)) {
         setStatus({ kind: "blocked", blockers: result.blockers });
       } else if (result?.status === "denied") {
-        setStatus({
-          kind: "message",
-          text: copy.denied,
-        });
+        setStatus({ kind: "message", text: copy.denied });
       } else if (result?.status === "unauthenticated") {
         setStatus({ kind: "message", text: copy.sessionExpired });
       } else if (result?.status === "conflict") {
         commandRef.current = null;
-        setStatus({
-          kind: "message",
-          text: copy.conflict,
-        });
+        setStatus({ kind: "message", text: copy.conflict });
       } else {
         setStatus({ kind: "message", text: copy.publishFailed });
       }
@@ -360,271 +526,422 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
     }
   }
 
+  const evidenceLabels = dashboardMessages[locale].opportunities.evidenceLabels as Record<string, string>;
+  const workField = workFields.find((field) => field.id === draft.workFieldId);
+  const docName = (id: string) => {
+    const item = documents.find((doc) => doc.fileVersionId === id);
+    return item ? `${item.title} · ${interpolate(words.version, { n: item.version })}` : id;
+  };
+  const typesText = (kind: string) =>
+    typesFor(draft, kind)
+      .map((type) => words.typeNames[type])
+      .join(locale === "ar" ? "، " : ", ");
+
   return (
     <form
       className="space-y-6"
       dir={locale === "ar" ? "rtl" : "ltr"}
       lang={locale}
-      onChange={() => markDirty(draftKey)}
+      data-no-draft
+      noValidate
+      ref={formRef}
       onSubmit={submit}
     >
-      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
-      <fieldset disabled={pending} className="contents">
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.scopeTitle}</CardTitle>
-          <CardDescription>{copy.scopeDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-sm sm:col-span-2" />
-          <label className="grid gap-2 text-sm font-medium" htmlFor="work-field-id">
-            {copy.workField}
-            <select
-              id="work-field-id"
-              name="work-field-id"
-              required
-              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
-            >
-              <option value="">{copy.chooseWorkField}</option>
-              {workFields.map((field) => (
-                <option key={field.id} value={field.id}>
-                  {field.label} ({field.code})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-start gap-3 rounded-lg border p-4 text-sm">
-            <input name="alternativesAllowed" type="checkbox" className="mt-1 accent-primary size-4" />
-            <span>{copy.alternativesAllowed}<span className="text-muted-foreground mt-1 block font-normal">{copy.alternativesAllowedHelp}</span></span>
-          </label>
-          <label className="grid gap-2 text-sm font-medium" htmlFor="tender-scope-kind">
-            {copy.scope}
-            <select
-              id="tender-scope-kind"
-              name="tender-scope-kind"
-              value={scopeKind}
-              onChange={(event) => setScopeKind(event.target.value as "full_project" | "sections")}
-              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
-            >
-              <option value="full_project">{copy.fullProject}</option>
-              <option value="sections">{copy.oneSection}</option>
-            </select>
-          </label>
-          {scopeKind === "sections" ? (
-            <label className="grid gap-2 text-sm font-medium" htmlFor="section-refs">
-              {copy.sectionReference}
-              <Input
-                id="section-refs"
-                name="section-refs"
-                required
-                maxLength={128}
-                autoComplete="off"
-                placeholder={copy.sectionPlaceholder}
-                aria-describedby="section-refs-help"
-              />
-              <span id="section-refs-help" className="text-muted-foreground font-normal">
-                {copy.sectionHelp}
-              </span>
-            </label>
-          ) : null}
-        </CardContent>
-      </Card>
+      <div ref={topRef} className="scroll-mt-24" />
+      <Stepper steps={words.steps} current={step} onPick={(index) => index < step && goTo(index)} />
+      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>{interpolate(words.stepOf, { n: step + 1, total: STEP_COUNT })}</span>
+        {draftKept && status.kind !== "published" ? (
+          <span className="flex items-center gap-2">
+            <span role="status">{words.draftSaved}</span>
+            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={clearDraft}>
+              {words.clearDraft}
+            </Button>
+          </span>
+        ) : null}
+      </div>
 
-      <Card id="tender-documents">
-        <CardHeader>
-          <CardTitle>{copy.documentsTitle}</CardTitle>
-          <CardDescription>{copy.documentsDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <input type="hidden" name="boq-version" value={boqId} />
-          <BoqChoice
-            anchorId="boq-version"
-            label={copy.boq}
-            projectId={projectId}
-            locale={locale}
-            selectedFileVersionId={boqId}
-            upload={uploadBoq}
-            onUse={(fileVersionId) => {
-              setBoqId(fileVersionId);
-              markDirty(draftKey);
-            }}
-            uploadSlot={
-              <Field id="boq-version-select" label={copy.chooseBoq}>
+      <fieldset disabled={pending || status.kind === "published"} className="contents">
+        {step === 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{copy.scopeTitle}</CardTitle>
+              <CardDescription>{words.scopeHelp}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5">
+              <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-sm" />
+              <Field id="work-field-id" label={copy.workField}>
                 <select
-                  id="boq-version-select"
-                  value={boqId}
-                  onChange={(event) => setBoqId(event.target.value)}
-                  className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
+                  id="work-field-id"
+                  className={selectClass}
+                  value={draft.workFieldId}
+                  onChange={(event) => update({ workFieldId: event.target.value })}
                 >
-                  <option value="">{copy.chooseBoq}</option>
-                  {boqDocuments
-                    .filter((item) => item.kind === "boq" && item.isCurrent)
-                    .map((item) => (
-                      <option key={item.fileVersionId} value={item.fileVersionId}>
-                        {item.title} · v{item.version} · {item.filename}
-                      </option>
-                    ))}
+                  <option value="">{copy.chooseWorkField}</option>
+                  {workFields.map((field) => (
+                    <option key={field.id} value={field.id}>
+                      {field.label}
+                    </option>
+                  ))}
                 </select>
               </Field>
-            }
-          />
-          <Field id="penalty-rules-version" label={copy.penaltyRules}>
-            <select
-              id="penalty-rules-version"
-              name="penalty-rules-version"
-              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
-            >
-              <option value="">{copy.penaltyRulesOptional}</option>
-              {documents
-                .filter((item) => item.kind === "penaltyRules" && item.isCurrent)
-                .map((item) => (
-                  <option key={item.fileVersionId} value={item.fileVersionId}>
-                    {item.title} · v{item.version} · {item.filename}
-                  </option>
-                ))}
-            </select>
-            <p className="text-muted-foreground text-sm">{copy.penaltyRulesHelp}</p>
-          </Field>
-          <Field id="specification-versions" label={copy.specifications}>
-            <select
-              id="specification-versions"
-              name="specification-versions"
-              required
-              multiple
-              size={Math.min(
-                6,
-                Math.max(2, documents.filter((item) => item.kind === "specifications" && item.isCurrent).length),
-              )}
-              className="border-input bg-background w-full rounded-lg border px-3 py-2 text-sm"
-            >
-              {documents
-                .filter((item) => item.kind === "specifications" && item.isCurrent)
-                .map((item) => (
-                  <option key={item.fileVersionId} value={item.fileVersionId}>
-                    {item.title} · v{item.version} · {item.filename}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          <Field id="condition-versions" label={copy.conditions}>
-            <select
-              id="condition-versions"
-              name="condition-versions"
-              required
-              multiple
-              size={Math.min(
-                6,
-                Math.max(2, documents.filter((item) => item.kind === "conditions" && item.isCurrent).length),
-              )}
-              className="border-input bg-background w-full rounded-lg border px-3 py-2 text-sm"
-            >
-              {documents
-                .filter((item) => item.kind === "conditions" && item.isCurrent)
-                .map((item) => (
-                  <option key={item.fileVersionId} value={item.fileVersionId}>
-                    {item.title} · v{item.version} · {item.filename}
-                  </option>
-                ))}
-            </select>
-          </Field>
-        </CardContent>
-      </Card>
+              <Field id="tender-scope-kind" label={copy.scope}>
+                <div id="tender-scope-kind" className="grid gap-2 sm:grid-cols-2" role="radiogroup" tabIndex={-1}>
+                  {(["full_project", "sections"] as const).map((kind) => (
+                    <ChoiceCard
+                      key={kind}
+                      type="radio"
+                      name="tender-scope-kind"
+                      checked={draft.scopeKind === kind}
+                      onChange={() => update({ scopeKind: kind })}
+                      title={kind === "full_project" ? copy.fullProject : copy.oneSection}
+                    />
+                  ))}
+                </div>
+              </Field>
+              {draft.scopeKind === "sections" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id="section-refs" label={words.section}>
+                    <select
+                      id="section-refs"
+                      className={selectClass}
+                      value={draft.section}
+                      onChange={(event) => update({ section: event.target.value })}
+                    >
+                      <option value="">{words.chooseSection}</option>
+                      {SECTION_KEYS.map((key) => (
+                        <option key={key} value={key}>
+                          {words.sections[key]}
+                        </option>
+                      ))}
+                      <option value="other">{words.sectionOther}</option>
+                    </select>
+                  </Field>
+                  {draft.section === "other" ? (
+                    <Field id="section-other" label={words.sectionOtherLabel}>
+                      <Input
+                        id="section-other"
+                        maxLength={128}
+                        autoComplete="off"
+                        placeholder={words.sectionOtherPlaceholder}
+                        value={draft.sectionOther}
+                        onChange={(event) => update({ sectionOther: event.target.value })}
+                      />
+                    </Field>
+                  ) : null}
+                  <p className="text-muted-foreground text-sm sm:col-span-2">{copy.sectionHelp}</p>
+                </div>
+              ) : null}
+              <ChoiceCard
+                type="checkbox"
+                checked={draft.alternativesAllowed}
+                onChange={(checked) => update({ alternativesAllowed: checked })}
+                title={copy.alternativesAllowed}
+                help={copy.alternativesAllowedHelp}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.termsTitle}</CardTitle>
-          <CardDescription>{copy.termsDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <Field id="proposed-terms" label={copy.proposedTerms}>
-            <Textarea
-              id="proposed-terms"
-              name="proposed-terms"
-              required
-              maxLength={10000}
-              placeholder={copy.proposedTermsPlaceholder}
-            />
-          </Field>
-          <label className="flex items-center gap-3 text-sm font-medium">
-            <input
-              id="bid-bond-required"
-              type="checkbox"
-              checked={requiresBidBond}
-              onChange={(event) => setRequiresBidBond(event.target.checked)}
-              className="accent-primary size-4"
-            />
-            {copy.requireBond}
-          </label>
-          {requiresBidBond ? (
-            <Field id="bid-bond-terms" label={copy.bondTerms}>
-              <Textarea id="bid-bond-terms" name="bid-bond-terms" required maxLength={10000} />
-            </Field>
-          ) : null}
-          <Field id="evidence-formats" label={copy.evidenceFormats}>
-            <Textarea
-              id="evidence-formats"
-              name="evidence-formats"
-              required
-              dir="ltr"
-              placeholder={copy.evidenceFormatsPlaceholder}
-            />
-          </Field>
-          <p className="text-muted-foreground text-sm">{copy.evidenceFormatsHelp}</p>
-          <Field id="evidence-expiry-requirements" label={copy.evidenceExpiryRequirements}>
-            <div id="evidence-expiry-requirements" className="grid gap-2 sm:grid-cols-2">
-              {(requiresBidBond ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS).map((kind) => (
-                <label className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm" key={kind}>
-                  <input
-                    type="checkbox"
-                    name={`expiry-required-${kind}`}
-                    className="accent-primary size-4"
+        {step === 1 ? (
+          <Card id="tender-documents">
+            <CardHeader>
+              <CardTitle>{copy.documentsTitle}</CardTitle>
+              <CardDescription>{words.documentsHelp}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6">
+              {/* Spec 358: build the BOQ sheet here, or upload a file as before. */}
+              <BoqChoice
+                anchorId="boq-version"
+                label={copy.boq}
+                projectId={projectId}
+                locale={locale}
+                selectedFileVersionId={draft.boq}
+                upload={uploadOne}
+                onUse={(fileVersionId) => update({ boq: fileVersionId })}
+                uploadSlot={
+                  <DocumentSlot
+                    id="boq-version-upload"
+                    kind="boq"
+                    label={copy.boq}
+                    help={words.boqHelp}
+                    multiple={false}
+                    documents={documents}
+                    selected={draft.boq ? [draft.boq] : []}
+                    onSelect={(ids) => update({ boq: ids[0] ?? "" })}
+                    upload={uploadOne}
+                    words={words}
                   />
-                  {dashboardMessages[locale].opportunities.evidenceLabels[
-                    kind as keyof typeof dashboardMessages.en.opportunities.evidenceLabels
-                  ] ?? kind}
-                </label>
-              ))}
-            </div>
-          </Field>
-          <p className="text-muted-foreground text-sm">{copy.evidenceExpiryRequirementsHelp}</p>
-        </CardContent>
-      </Card>
+                }
+              />
+              <DocumentSlot
+                id="specification-versions"
+                kind="specifications"
+                label={copy.specifications}
+                help={words.specificationsHelp}
+                multiple
+                documents={documents}
+                selected={draft.specifications}
+                onSelect={(ids) => update({ specifications: ids })}
+                upload={uploadOne}
+                words={words}
+              />
+              <DocumentSlot
+                id="condition-versions"
+                kind="conditions"
+                label={copy.conditions}
+                help={words.conditionsHelp}
+                multiple
+                documents={documents}
+                selected={draft.conditions}
+                onSelect={(ids) => update({ conditions: ids })}
+                upload={uploadOne}
+                words={words}
+              />
+              <DocumentSlot
+                id="penalty-rules-version"
+                kind="penaltyRules"
+                label={copy.penaltyRules}
+                help={words.penaltyHelp}
+                multiple={false}
+                optionalLabel={words.noPenalty}
+                documents={documents}
+                selected={draft.penaltyRules ? [draft.penaltyRules] : []}
+                onSelect={(ids) => update({ penaltyRules: ids[0] ?? "" })}
+                upload={uploadOne}
+                words={words}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.deadlinesTitle}</CardTitle>
-          <CardDescription>{copy.deadlinesDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field id="initial-deadline" label={copy.initialDeadline}>
-            <Input id="initial-deadline" name="initial-deadline" type="datetime-local" required />
-          </Field>
-          <Field id="resubmission-deadline" label={copy.resubmissionDeadline}>
-            <Input id="resubmission-deadline" name="resubmission-deadline" type="datetime-local" required />
-          </Field>
-          <Field id="resubmission-rule" label={copy.resubmissionRule}>
-            <select
-              id="resubmission-rule"
-              name="resubmission-rule"
-              required
-              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
-            >
-              <option value="not_allowed">{copy.resubmissionNotAllowed}</option>
-              <option value="after_fail_until_deadline">{copy.resubmissionAfterFail}</option>
-            </select>
-          </Field>
-          <Field id="clarification-deadline" label={copy.clarificationDeadline}>
-            <Input id="clarification-deadline" name="clarification-deadline" type="datetime-local" />
-          </Field>
-          <Field id="bid-deadline" label={copy.bidDeadline}>
-            <Input id="bid-deadline" name="bid-deadline" type="datetime-local" required />
-          </Field>
-          <Field id="opening-at" label={copy.openingAt}>
-            <Input id="opening-at" name="opening-at" type="datetime-local" required />
-          </Field>
-        </CardContent>
-      </Card>
+        {step === 2 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{words.steps[2]}</CardTitle>
+              <CardDescription>{words.prequalHelp}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5">
+              <Field id="proposed-terms" label={copy.proposedTerms}>
+                <Textarea
+                  id="proposed-terms"
+                  maxLength={10000}
+                  rows={4}
+                  placeholder={copy.proposedTermsPlaceholder}
+                  value={draft.proposedTerms}
+                  onChange={(event) => update({ proposedTerms: event.target.value })}
+                />
+              </Field>
+              <ChoiceCard
+                id="bid-bond-required"
+                type="checkbox"
+                checked={draft.bidBondRequired}
+                onChange={(checked) => update({ bidBondRequired: checked })}
+                title={copy.requireBond}
+              />
+              {draft.bidBondRequired ? (
+                <Field id="bid-bond-terms" label={copy.bondTerms}>
+                  <Textarea
+                    id="bid-bond-terms"
+                    maxLength={10000}
+                    rows={3}
+                    value={draft.bondTerms}
+                    onChange={(event) => update({ bondTerms: event.target.value })}
+                  />
+                </Field>
+              ) : null}
 
+              <div id="evidence-formats" tabIndex={-1} className="grid gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium">{words.evidenceTitle}</h3>
+                  <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setShowTypes((v) => !v)}>
+                    {showTypes ? words.hideTypes : words.changeTypes}
+                  </Button>
+                </div>
+                <ul id="evidence-expiry-requirements" tabIndex={-1} className="divide-y rounded-lg border">
+                  {evidenceKinds(draft.bidBondRequired).map((kind) => (
+                    <li key={kind} className="grid gap-2 p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium">{evidenceLabels[kind] ?? kind}</span>
+                        <label className="text-muted-foreground flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="accent-primary size-4"
+                            checked={draft.expiry[kind] === true}
+                            onChange={(event) => update({ expiry: { ...draft.expiry, [kind]: event.target.checked } })}
+                          />
+                          {words.expiryColumn}
+                        </label>
+                      </div>
+                      {showTypes ? (
+                        <div className="flex flex-wrap gap-2">
+                          {FILE_TYPE_KEYS.map((type) => {
+                            const on = typesFor(draft, kind).includes(type);
+                            return (
+                              <label key={type} className="flex items-center gap-2 rounded-md border px-2 py-1">
+                                <input
+                                  type="checkbox"
+                                  className="accent-primary size-4"
+                                  checked={on}
+                                  onChange={(event) => {
+                                    const current = typesFor(draft, kind);
+                                    const nextTypes = event.target.checked
+                                      ? FILE_TYPE_KEYS.filter((key) => key === type || current.includes(key))
+                                      : current.filter((key) => key !== type);
+                                    update({ fileTypes: { ...draft.fileTypes, [kind]: nextTypes } });
+                                  }}
+                                />
+                                {words.typeNames[type]}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">{interpolate(words.acceptedTypes, { types: typesText(kind) })}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground text-sm">{copy.evidenceExpiryRequirementsHelp}</p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {step === 3 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{copy.deadlinesTitle}</CardTitle>
+              <CardDescription>{words.datesHelp}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-sm sm:col-span-2" />
+              <Field id="initial-deadline" label={copy.initialDeadline}>
+                <Input
+                  id="initial-deadline"
+                  type="datetime-local"
+                  value={draft.initialDeadline}
+                  onChange={(event) => update({ initialDeadline: event.target.value })}
+                />
+              </Field>
+              <Field id="clarification-deadline" label={copy.clarificationDeadline}>
+                <Input
+                  id="clarification-deadline"
+                  type="datetime-local"
+                  value={draft.clarificationDeadline}
+                  onChange={(event) => update({ clarificationDeadline: event.target.value })}
+                />
+              </Field>
+              <Field id="resubmission-rule" label={copy.resubmissionRule}>
+                <select
+                  id="resubmission-rule"
+                  className={selectClass}
+                  value={draft.resubmissionRule}
+                  onChange={(event) =>
+                    update({ resubmissionRule: event.target.value as Draft["resubmissionRule"] })
+                  }
+                >
+                  <option value="not_allowed">{copy.resubmissionNotAllowed}</option>
+                  <option value="after_fail_until_deadline">{copy.resubmissionAfterFail}</option>
+                </select>
+              </Field>
+              {draft.resubmissionRule === "after_fail_until_deadline" ? (
+                <Field id="resubmission-deadline" label={copy.resubmissionDeadline}>
+                  <Input
+                    id="resubmission-deadline"
+                    type="datetime-local"
+                    value={draft.resubmissionDeadline}
+                    onChange={(event) => update({ resubmissionDeadline: event.target.value })}
+                  />
+                </Field>
+              ) : (
+                <p className="text-muted-foreground self-end pb-2 text-sm">{words.resubmissionHidden}</p>
+              )}
+              <Field id="bid-deadline" label={copy.bidDeadline}>
+                <Input
+                  id="bid-deadline"
+                  type="datetime-local"
+                  value={draft.bidDeadline}
+                  onChange={(event) => update({ bidDeadline: event.target.value })}
+                />
+              </Field>
+              <Field id="opening-at" label={copy.openingAt}>
+                <Input
+                  id="opening-at"
+                  type="datetime-local"
+                  value={draft.openingAt}
+                  onChange={(event) => update({ openingAt: event.target.value })}
+                />
+              </Field>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {step === 4 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{words.steps[4]}</CardTitle>
+              <CardDescription>{words.reviewHelp}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              <ReviewGroup title={words.steps[0]} onEdit={() => goTo(0)} editLabel={words.edit}>
+                <ReviewRow label={copy.workField} value={workField?.label ?? "—"} />
+                <ReviewRow
+                  label={copy.scope}
+                  value={draft.scopeKind === "sections" ? sectionRef(draft, words) : words.wholeProject}
+                />
+                <ReviewRow label={copy.alternativesAllowed} value={draft.alternativesAllowed ? words.yes : words.no} />
+              </ReviewGroup>
+              <ReviewGroup title={words.steps[1]} onEdit={() => goTo(1)} editLabel={words.edit}>
+                <ReviewRow label={copy.boq} value={draft.boq ? docName(draft.boq) : "—"} />
+                <ReviewRow label={copy.specifications} value={draft.specifications.map(docName).join(" · ") || "—"} />
+                <ReviewRow label={copy.conditions} value={draft.conditions.map(docName).join(" · ") || "—"} />
+                <ReviewRow label={copy.penaltyRules} value={draft.penaltyRules ? docName(draft.penaltyRules) : words.none} />
+              </ReviewGroup>
+              <ReviewGroup title={words.steps[2]} onEdit={() => goTo(2)} editLabel={words.edit}>
+                <ReviewRow label={copy.proposedTerms} value={draft.proposedTerms || "—"} />
+                <ReviewRow label={copy.requireBond} value={draft.bidBondRequired ? words.yes : words.no} />
+                {evidenceKinds(draft.bidBondRequired).map((kind) => (
+                  <ReviewRow
+                    key={kind}
+                    label={evidenceLabels[kind] ?? kind}
+                    value={`${typesText(kind)}${draft.expiry[kind] ? ` · ${words.expiryColumn}` : ""}`}
+                  />
+                ))}
+              </ReviewGroup>
+              <ReviewGroup title={words.steps[3]} onEdit={() => goTo(3)} editLabel={words.edit}>
+                <ReviewRow label={copy.initialDeadline} value={draft.initialDeadline.replace("T", " ") || "—"} />
+                {draft.clarificationDeadline ? (
+                  <ReviewRow label={copy.clarificationDeadline} value={draft.clarificationDeadline.replace("T", " ")} />
+                ) : null}
+                <ReviewRow
+                  label={copy.resubmissionRule}
+                  value={
+                    draft.resubmissionRule === "not_allowed"
+                      ? copy.resubmissionNotAllowed
+                      : `${copy.resubmissionAfterFail} · ${draft.resubmissionDeadline.replace("T", " ")}`
+                  }
+                />
+                <ReviewRow label={copy.bidDeadline} value={draft.bidDeadline.replace("T", " ") || "—"} />
+                <ReviewRow label={copy.openingAt} value={draft.openingAt.replace("T", " ") || "—"} />
+              </ReviewGroup>
+            </CardContent>
+          </Card>
+        ) : null}
+      </fieldset>
+
+      {stepError.length > 0 ? (
+        <div role="alert" className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border p-3 text-sm">
+          <p className="font-medium">{words.stepIncomplete}</p>
+          <ul className="mt-1 list-disc ps-5">
+            {stepError.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div ref={resultRef} />
       {status.kind === "published" ? (
         <Card role="status">
           <CardHeader>
@@ -659,16 +976,247 @@ export function TenderPublicationForm({ projectId, workFields, documents, locale
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending || status.kind === "published"}>
-          {pending ? copy.publishing : copy.publish}
-        </Button>
-        <p className="text-muted-foreground text-xs">
-          {copy.apiNotice}
-        </p>
-      </div>
-      </fieldset>
+      {status.kind !== "published" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button type="button" variant="outline" disabled={step === 0 || pending} onClick={() => goTo(step - 1)}>
+            {words.back}
+          </Button>
+          {step < STEP_COUNT - 1 ? (
+            <Button type="button" onClick={next}>
+              {words.next}
+            </Button>
+          ) : (
+            <Button type="submit" disabled={pending}>
+              {pending ? copy.publishing : copy.publish}
+            </Button>
+          )}
+        </div>
+      ) : null}
     </form>
+  );
+}
+
+function Stepper({ steps, current, onPick }: { steps: readonly string[]; current: number; onPick: (index: number) => void }) {
+  return (
+    <ol className="grid grid-cols-5 gap-2">
+      {steps.map((label, index) => {
+        const done = index < current;
+        const active = index === current;
+        return (
+          <li key={label}>
+            <button
+              type="button"
+              disabled={!done}
+              onClick={() => onPick(index)}
+              aria-current={active ? "step" : undefined}
+              className="group grid w-full gap-2 text-start disabled:cursor-default"
+            >
+              <span
+                className={`h-1.5 rounded-full ${active || done ? "bg-primary" : "bg-muted"}`}
+                aria-hidden
+              />
+              <span
+                className={`truncate text-xs sm:text-sm ${active ? "font-semibold" : done ? "text-foreground group-hover:underline" : "text-muted-foreground"}`}
+              >
+                {index + 1}. {label}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ChoiceCard({
+  id,
+  type,
+  name,
+  checked,
+  onChange,
+  title,
+  help,
+}: {
+  id?: string;
+  type: "radio" | "checkbox";
+  name?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  title: string;
+  help?: string;
+}) {
+  return (
+    <label
+      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${checked ? "border-primary bg-primary/5" : ""}`}
+    >
+      <input
+        id={id}
+        type={type}
+        name={name}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="accent-primary mt-0.5 size-4"
+      />
+      <span className="grid gap-1">
+        <span className="font-medium">{title}</span>
+        {help ? <span className="text-muted-foreground">{help}</span> : null}
+      </span>
+    </label>
+  );
+}
+
+function DocumentSlot({
+  id,
+  kind,
+  label,
+  help,
+  multiple,
+  optionalLabel,
+  documents,
+  selected,
+  onSelect,
+  upload,
+  words,
+}: {
+  id: string;
+  kind: DocumentKind;
+  label: string;
+  help: string;
+  multiple: boolean;
+  optionalLabel?: string;
+  documents: ProjectDocument[];
+  selected: string[];
+  onSelect: (ids: string[]) => void;
+  upload: (kind: DocumentKind, file: File) => Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }>;
+  words: (typeof tenderFormCopy)["en"] | (typeof tenderFormCopy)["ar"];
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [notes, setNotes] = useState<{ text: string; bad: boolean }[]>([]);
+  const current = documents.filter((item) => item.kind === kind && item.isCurrent);
+
+  function toggle(fileVersionId: string, on: boolean) {
+    if (multiple) onSelect(on ? [...selected.filter((item) => item !== fileVersionId), fileVersionId] : selected.filter((item) => item !== fileVersionId));
+    else onSelect(on ? [fileVersionId] : []);
+  }
+
+  async function onFiles(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+    setBusy(true);
+    const nextNotes: { text: string; bad: boolean }[] = [];
+    let chosen = multiple ? [...selected] : selected;
+    for (const file of multiple ? files : files.slice(0, 1)) {
+      setNotes([...nextNotes, { text: interpolate(words.uploading, { name: file.name }), bad: false }]);
+      const result = await upload(kind, file);
+      if (result.ok) {
+        chosen = multiple ? [...chosen.filter((item) => item !== result.fileVersionId), result.fileVersionId] : [result.fileVersionId];
+        nextNotes.push({ text: interpolate(words.uploaded, { name: file.name }), bad: false });
+      } else {
+        nextNotes.push({
+          text: result.denied ? words.uploadDenied : interpolate(words.uploadFailed, { name: file.name }),
+          bad: true,
+        });
+      }
+    }
+    onSelect(chosen);
+    setNotes(nextNotes);
+    setBusy(false);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  return (
+    <section id={id} tabIndex={-1} className="grid gap-3 rounded-lg border p-4">
+      <div>
+        <h3 className="text-sm font-semibold">{label}</h3>
+        <p className="text-muted-foreground text-sm">{help}</p>
+      </div>
+      {current.length > 0 || optionalLabel ? (
+        <div className="grid gap-2">
+          {current.length > 0 ? <p className="text-muted-foreground text-xs">{words.alreadyUploaded}</p> : null}
+          {optionalLabel ? (
+            <label className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${selected.length === 0 ? "border-primary bg-primary/5" : ""}`}>
+              <input type="radio" name={`${id}-choice`} className="accent-primary size-4" checked={selected.length === 0} onChange={() => onSelect([])} />
+              {optionalLabel}
+            </label>
+          ) : null}
+          {current.map((item) => {
+            const on = selected.includes(item.fileVersionId);
+            return (
+              <label
+                key={item.fileVersionId}
+                className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${on ? "border-primary bg-primary/5" : ""}`}
+              >
+                <input
+                  type={multiple ? "checkbox" : "radio"}
+                  name={`${id}-choice`}
+                  className="accent-primary size-4"
+                  checked={on}
+                  onChange={(event) => toggle(item.fileVersionId, event.target.checked)}
+                />
+                <span className="min-w-0 flex-1">
+                  <bdi className="block truncate font-medium">{item.title}</bdi>
+                  <span className="text-muted-foreground block truncate text-xs" dir="ltr">
+                    {item.filename} · {interpolate(words.version, { n: item.version })}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="grid gap-2">
+        <p className="text-muted-foreground text-xs">{words.uploadNew}</p>
+        <FileDropInput
+          ref={inputRef}
+          accept={DOCUMENT_ACCEPT}
+          multiple={multiple}
+          disabled={busy}
+          onChange={onFiles}
+          aria-label={`${words.uploadNew}: ${label}`}
+        />
+        {notes.map((note) => (
+          <p key={note.text} role="status" className={`text-sm ${note.bad ? "text-destructive" : "text-muted-foreground"}`}>
+            {note.text}
+          </p>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ReviewGroup({
+  title,
+  onEdit,
+  editLabel,
+  children,
+}: {
+  title: string;
+  onEdit: () => void;
+  editLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border">
+      <div className="flex items-center justify-between border-b px-4 py-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onEdit}>
+          {editLabel}
+        </Button>
+      </div>
+      <dl className="divide-y">{children}</dl>
+    </section>
+  );
+}
+
+function ReviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid gap-1 px-4 py-2 text-sm sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="whitespace-pre-wrap break-words">
+        <bdi>{value}</bdi>
+      </dd>
+    </div>
   );
 }
 
