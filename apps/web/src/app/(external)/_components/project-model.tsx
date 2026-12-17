@@ -13,6 +13,22 @@ import { type ProjectModelState, startProjectModel } from "./project-model-engin
 
 /** Sample figures for each sample project, one row per stage: records, approvals, waiting on you. */
 const SAMPLE_STATS = [
+  // AOU Egypt
+  [
+    [176, 47, 2],
+    [268, 64, 1],
+    [322, 78, 2],
+    [1563, 371, 6],
+    [1688, 402, 1],
+  ],
+  // E-JUST campus
+  [
+    [212, 63, 2],
+    [344, 81, 1],
+    [407, 96, 3],
+    [2176, 508, 9],
+    [2349, 561, 2],
+  ],
   // Residential block
   [
     [148, 41, 3],
@@ -21,19 +37,11 @@ const SAMPLE_STATS = [
     [1284, 312, 7],
     [1391, 340, 1],
   ],
-  // University campus
-  [
-    [212, 63, 2],
-    [344, 81, 1],
-    [407, 96, 3],
-    [2176, 508, 9],
-    [2349, 561, 2],
-  ],
 ] as const;
 const STATUS_TONE = ["--success", "--info", "--success", "--info", "--warning"] as const;
 const STAGE_COUNT = 5;
-/** The hero's sample projects take turns: all five stages of one, then the dots fly to the other. */
-const PROJECT_COUNT = 2;
+/** The hero's sample projects take turns: all five stages of one, then the dots fly to the next. */
+const PROJECT_COUNT = 3;
 const STEP_COUNT = STAGE_COUNT * PROJECT_COUNT;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 

@@ -25,7 +25,7 @@ export type ModelFlagLabels = {
 
 export type ProjectModelState = {
   scene: number;
-  /** Which sample project is shown: 0 the residential block, 1 the university campus (hero only). */
+  /** Which sample project is shown, in the hero's order: 0 AOU Egypt, 1 the E-JUST campus, 2 the residential block (hero only). */
   project: number;
   paused: boolean;
   /** Show one representative frame and never move (reduced motion, until the visitor presses play). */
@@ -53,7 +53,7 @@ export type ProjectModel = {
 /** How long the hero stays on one stage, in milliseconds. */
 export const STAGE_DURATION = 8000;
 const FIGURE_LOOP = 10000;
-/** How long the dots take to fly from one sample project to the other. */
+/** How long the dots take to fly from one sample project to the next. */
 const MORPH_DURATION = 3200;
 /** Each dot flies for this share of the morph; the rest is its start delay, so they leave in a wave. */
 const MORPH_TRAVEL = 0.55;
@@ -89,7 +89,7 @@ const CABINS: ReadonlyArray<readonly [number, number, number]> = [
 const CABIN_HALF = [0.38, 0.26, 0.42] as const;
 /** The site hoarding; the gate is in its left side (minX), facing the cabins. */
 const HOARDING = { minX: -4.0, maxX: 3.9, minZ: -2.7, maxZ: 3.7, gateFrom: -0.2, gateTo: 1.3 } as const;
-/** The road behind both sample projects; the delivery truck keeps driving while they change. */
+/** The road behind every sample project; the delivery truck keeps driving while they change. */
 const ROAD = { z: 7.4, half: 0.6, fromX: -9.4, toX: 9.4 } as const;
 const TRUCK_LOOP = 26000;
 
@@ -112,14 +112,60 @@ const COURTYARDS = {
   floors: 3,
 } as const;
 
-/** A building that goes through the stages: crisp floor lines and corners are drawn for it. */
-type Box = { x: number; z: number; hx: number; hz: number; floors: number };
+/**
+ * A curved building's plan: an elliptical band from angle `from` to `to` (0 towards +x, a quarter
+ * turn towards the viewer at -z), `depth` thick inwards from its outer face.
+ */
+type Arc = { rx: number; rz: number; depth: number; from: number; to: number };
+/** A building that goes through the stages: crisp floor lines and corners are drawn for it. A curved one has an arc. */
+type Box = { x: number; z: number; hx: number; hz: number; floors: number; arc?: Arc };
 const BLOCK_BOXES: ReadonlyArray<Box> = [{ x: 0, z: 0, hx: HALF_X, hz: HALF_Z, floors: FLOORS }];
 const CAMPUS_HALL: Box = { x: 0, z: 3.0, hx: 1.6, hz: 0.7, floors: 2 };
 const CAMPUS_WEST: Box = { x: -3.6, z: 1.1, hx: 1.5, hz: 1.1, floors: 3 };
 const CAMPUS_TOWER: Box = { x: 2.8, z: 1.1, hx: 0.6, hz: 0.6, floors: 6 };
 const CAMPUS_EAST: Box = { x: 4.45, z: 1.3, hx: 1.05, hz: 1.1, floors: 2 };
 const CAMPUS_BOXES: ReadonlyArray<Box> = [CAMPUS_HALL, CAMPUS_WEST, CAMPUS_TOWER, CAMPUS_EAST];
+
+/*
+ * The first sample project: a university branch in the spirit of a campus in El Shorouk City, east
+ * of Cairo. Its main building is a curved three-storey drum facing the viewer: the ground floor sits
+ * back behind a ring of columns, the floors above have long strip windows under a deep top band,
+ * and a tall entrance with four columns carries the university's initials. A newer faculty wing
+ * stands behind it, an older building beside that, and a paved forecourt with steps, palms and
+ * street lamps lies in front.
+ */
+const DRUM_ARC: Arc = { rx: 3.3, rz: 2.3, depth: 1.05, from: -0.35, to: Math.PI + 0.35 };
+const AOU_DRUM: Box = { x: 0, z: 1.6, hx: 3.3, hz: 2.3, floors: 3, arc: DRUM_ARC };
+const AOU_WING: Box = { x: 3.7, z: 4.6, hx: 1.05, hz: 0.85, floors: 3 };
+const AOU_BOXES: ReadonlyArray<Box> = [AOU_DRUM, AOU_WING];
+/** The entrance in the middle of the drum's front: half its width, its front and back, and its height. */
+const AOU_PORTAL = { half: 0.85, front: -1.15, back: -0.55, top: 3 * FLOOR_HEIGHT + 0.92 } as const;
+const AOU_OLD = { x: -3.7, z: 4.6, halfX: 1.25, halfZ: 0.9, floors: 4 } as const;
+const AOU_FENCE = { minX: -5.4, maxX: 5.4, minZ: -2.9, maxZ: 5.9, gate: 1.0 } as const;
+const AOU_PALMS: ReadonlyArray<readonly [number, number]> = [
+  [-2.2, -2.3],
+  [2.2, -2.3],
+  [3.9, -1.6],
+  [4.6, -0.2],
+  [-4.5, 0.9],
+];
+const AOU_LAMPS: ReadonlyArray<readonly [number, number]> = [
+  [-1.35, -2.1],
+  [1.35, -2.1],
+  [-3.1, -1.2],
+  [3.1, -1.2],
+];
+/** Steps a curved outline is drawn with. */
+const ARC_STEPS = 32;
+
+/** A point on the drum's outer face, at an angle as in Arc. */
+function drumFace(angle: number) {
+  return [AOU_DRUM.x + DRUM_ARC.rx * Math.cos(angle), AOU_DRUM.z - DRUM_ARC.rz * Math.sin(angle)] as const;
+}
+
+type ProjectKind = "campus" | "block" | "aou";
+/** The hero's sample projects in the order they take turns; the figures show the block only. */
+const HERO_PROJECTS: ReadonlyArray<ProjectKind> = ["aou", "campus", "block"];
 
 const CUBE_EDGES: ReadonlyArray<readonly [number, number]> = [
   [0, 1],
@@ -172,6 +218,8 @@ type Shape = {
   ncr: readonly [number, number, number];
   /** Payment stage: 0 paid, 1 claimed and in review, 2 not yet claimed. */
   pay: (x: number, y: number, z: number) => number;
+  /** How far the camera turns from its usual angle towards this project's front (radians). */
+  turn: number;
 };
 
 type Bucket = { alpha: number; color: string; size: number; buffer: Float32Array; count: number };
@@ -195,7 +243,7 @@ function ease(t: number) {
 const structureKey = (y: number) => Math.min(0.8, (y / TOP) * 0.8);
 const facadeKey = (y: number) => 0.2 + (y / TOP) * 0.8;
 
-/** Ground dots shared by both sample projects, which stay put: a wide scatter and the site grid. Stored as x, z, class. */
+/** Ground dots shared by every sample project, which stay put: a wide scatter and the site grid. Stored as x, z, class. */
 function buildGround(quality: number) {
   const random = seededRandom(11);
   const ground: number[] = [];
@@ -212,7 +260,7 @@ function buildGround(quality: number) {
 /**
  * Points are stored as x, y, z, key, class. "key" is how early the point gets built (0..1);
  * class is 0 ground scatter, 3 structure, 4 facade, 5 slab fill,
- * 6 the rest of the site (neighbour buildings, cabins), 7 trees.
+ * 6 the rest of the site (neighbour buildings, cabins), 7 trees, 8 sign lettering.
  */
 function buildBlock(quality: number, site: boolean, mirror: number) {
   const random = seededRandom(13);
@@ -620,24 +668,221 @@ function buildCampus(quality: number, mirror: number) {
   // Palms along the axis.
   const frondStep = 0.07 / Math.sqrt(quality);
   for (const side of [-1, 1]) {
-    const palmX = side * (AXIS.half + 0.5);
     for (let z = AXIS.from + 0.5; z <= AXIS.to - 0.5; z += 0.66) {
-      for (let y = 0; y < 1; y += 0.05) add(palmX + 0.04 * y * y, y, z, 0, 7);
-      for (let frond = 0; frond < 7; frond++) {
-        const angle = (frond / 7) * TAU + random() * 0.5;
-        for (let t = 0.08; t <= 1; t += frondStep) {
-          const reach = 0.42 * t;
-          const y = 1 + 0.16 * Math.sin(Math.PI * t * 0.9) - 0.22 * t * t;
-          add(palmX + 0.04 + Math.cos(angle) * reach, y, z + Math.sin(angle) * reach, 0, 7);
-        }
-      }
+      addPalm(add, random, side * (AXIS.half + 0.5), z, frondStep);
     }
   }
   return new Float32Array(points);
 }
 
-/** Floats stored per dot: first project x, y, z, key, class; second project the same; start delay; arc height. */
-const PAIR = 12;
+/** A palm: a slightly leaning trunk and seven drooping fronds. */
+function addPalm(add: AddPoint, random: () => number, x: number, z: number, frondStep: number) {
+  for (let y = 0; y < 1; y += 0.05) add(x + 0.04 * y * y, y, z, 0, 7);
+  for (let frond = 0; frond < 7; frond++) {
+    const angle = (frond / 7) * TAU + random() * 0.5;
+    for (let t = 0.08; t <= 1; t += frondStep) {
+      const reach = 0.42 * t;
+      const y = 1 + 0.16 * Math.sin(Math.PI * t * 0.9) - 0.22 * t * t;
+      add(x + 0.04 + Math.cos(angle) * reach, y, z + Math.sin(angle) * reach, 0, 7);
+    }
+  }
+}
+
+/** A street lamp: a post with a crossbar and a lantern at each end. */
+function addLamp(add: AddPoint, x: number, z: number) {
+  for (let y = 0; y < 1.12; y += 0.03) add(x, y, z, 0, 6);
+  for (let u = -0.16; u <= 0.161; u += 0.025) add(x + u, 1.12, z, 0, 6);
+  for (const side of [-1, 1]) addBoxEdges(add, x + side * 0.16, 1.2, z, 0.035, 0.06, 0.035, 0.02);
+}
+
+/** Dot letters, five wide and seven high (top row first), for the sign over the AOU entrance. */
+const SIGN_GLYPHS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+  O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+  U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+};
+
+/**
+ * A word in dot letters on a front (-z) face, centred on x, bottom at y. The letters read left to
+ * right in both languages: the offsets are multiplied by `mirror`, which undoes the mirroring `add`
+ * applies for Arabic.
+ */
+function addSign(add: AddPoint, word: string, x: number, y: number, z: number, pitch: number, mirror: number) {
+  const width = (word.length * 6 - 1) * pitch;
+  const nudge = pitch * 0.35;
+  const cluster: ReadonlyArray<readonly [number, number]> = [
+    [0, 0],
+    [nudge, 0],
+    [0, nudge],
+    [nudge, nudge],
+  ];
+  [...word].forEach((letter, index) => {
+    (SIGN_GLYPHS[letter] ?? []).forEach((row, rowIndex) => {
+      for (let column = 0; column < row.length; column++) {
+        if (row[column] !== "#") continue;
+        const u = -width / 2 + (index * 6 + column) * pitch;
+        const v = y + (6 - rowIndex) * pitch;
+        // Four dots per letter dot, so the letters stand out from the wall.
+        for (const [du, dv] of cluster) add(x + (u + du) * mirror, v + dv, z, facadeKey(v + dv), 8);
+      }
+    });
+  });
+}
+
+/** The university branch (hero only), in the same x, y, z, key, class layout as the block. */
+function buildAou(quality: number, mirror: number) {
+  const random = seededRandom(37);
+  const points: number[] = [];
+  const add: AddPoint = (x, y, z, key, cls) => {
+    points.push(x * mirror, y, z, key, cls);
+  };
+  const { rx, rz, depth, from, to } = DRUM_ARC;
+  const span = to - from;
+  const top = AOU_DRUM.floors * FLOOR_HEIGHT;
+  const bandTop = top + 0.38;
+  // A point on the drum's plan at an angle, `inset` in from its outer face.
+  const plan = (angle: number, inset: number) =>
+    [AOU_DRUM.x + (rx - inset) * Math.cos(angle), AOU_DRUM.z - (rz - inset) * Math.sin(angle)] as const;
+  // Roughly the distance round the outer face, and the radius round the middle of the band.
+  const outerLength = (span * (rx + rz)) / 2;
+  const middleRadius = (rx + rz - depth) / 2;
+  const step = 0.04 / quality;
+
+  // Forecourt paving in front, and verges round the drum and the new wing.
+  for (let i = 0; i < 3400 * quality; i++) {
+    const pick = random();
+    if (pick < 0.38) {
+      add((random() * 2 - 1) * 2.9, 0, -2.75 + random() * 1.75, 0, 0);
+    } else if (pick < 0.85) {
+      const [x, z] = plan(from + random() * span, -0.15 - random() ** 1.6 * 0.8);
+      add(x, 0, z, 0, 0);
+    } else {
+      const spill = (random() - 0.5) * 0.9;
+      const { x, z, hx, hz } = AOU_WING;
+      if (random() < 0.6) add(x + (random() * 2 - 1) * hx, 0, z + (random() < 0.5 ? -hz : hz) + spill, 0, 0);
+      else add(x + (random() < 0.5 ? -hx : hx) + spill, 0, z + (random() * 2 - 1) * hz, 0, 0);
+    }
+  }
+
+  // The drum's frame: columns round the outer face (and every other one round the inner face),
+  // slab edges on both faces and across both ends, and slab fill on every floor.
+  const columns = Math.round(outerLength / 0.75);
+  for (let i = 0; i <= columns; i++) {
+    const angle = from + (span * i) / columns;
+    for (const inset of i % 2 ? [0] : [0, depth]) {
+      const [x, z] = plan(angle, inset);
+      for (let y = 0; y <= top; y += 0.034 / quality) add(x, y, z, structureKey(y), 3);
+    }
+  }
+  const arcSteps = Math.round(outerLength / step);
+  for (let floor = 1; floor <= AOU_DRUM.floors; floor++) {
+    const y = floor * FLOOR_HEIGHT;
+    const key = structureKey(y);
+    for (let i = 0; i <= arcSteps; i++) {
+      const angle = from + (span * i) / arcSteps;
+      for (const inset of [0, depth]) {
+        const [x, z] = plan(angle, inset);
+        add(x, y, z, key, 3);
+      }
+    }
+    for (const angle of [from, to]) {
+      for (let inset = 0; inset <= depth + 0.001; inset += step) {
+        const [x, z] = plan(angle, inset);
+        add(x, y, z, key, 3);
+      }
+    }
+    for (let i = 0; i < 560 * quality; i++) {
+      const [x, z] = plan(from + random() * span, random() * depth);
+      add(x, y, z, key, 5);
+    }
+  }
+
+  // Outer face. The ground floor sits back behind the columns and is mostly glass; above it, strip
+  // windows run in long stretches between short solid piers, under a deep top band.
+  for (let i = 0; i < 14000 * quality; i++) {
+    const angle = from + random() * span;
+    const y = random() * bandTop;
+    if (y < FLOOR_HEIGHT) {
+      if (random() < 0.55) continue;
+      const [x, z] = plan(angle, 0.35);
+      add(x, y, z, facadeKey(y), 4);
+      continue;
+    }
+    const inFloor = (y % FLOOR_HEIGHT) / FLOOR_HEIGHT;
+    const along = (angle - from) * middleRadius;
+    if (y < top && inFloor > 0.3 && inFloor < 0.8 && along % 1.95 < 1.6) {
+      const mullion = along % 0.32 < 0.035;
+      if (!mullion && random() < 0.96) continue;
+    }
+    const [x, z] = plan(angle, 0);
+    add(x, y, z, facadeKey(y), 4);
+  }
+  // Inner face onto the courtyard, with punched windows, and the two solid ends.
+  for (let i = 0; i < 4600 * quality; i++) {
+    const angle = from + random() * span;
+    const y = random() * (top + 0.2);
+    const inFloor = (y % FLOOR_HEIGHT) / FLOOR_HEIGHT;
+    const bayAt = (((angle - from) * (middleRadius - depth / 2)) % 0.6) / 0.6;
+    if (inFloor > 0.28 && inFloor < 0.84 && bayAt > 0.2 && bayAt < 0.8 && random() < 0.93) continue;
+    const [x, z] = plan(angle, depth);
+    add(x, y, z, facadeKey(y), 4);
+  }
+  for (let i = 0; i < 1000 * quality; i++) {
+    const [x, z] = plan(random() < 0.5 ? from : to, random() * depth);
+    const y = random() * bandTop;
+    add(x, y, z, facadeKey(y), 4);
+  }
+
+  // The entrance: two piers, four tall columns in front of a glass wall, and the sign on top.
+  const { half, front, back } = AOU_PORTAL;
+  const portalTop = AOU_PORTAL.top;
+  // The sign sits above the drum's top band, so its letters read against open sky.
+  const signBottom = bandTop;
+  for (const side of [-1, 1]) {
+    const pier = { x: side * half, z: (front + back) / 2, hx: 0.09, hz: (back - front) / 2, top: portalTop };
+    addWalls(add, random, 900 * quality, pier, 4, facadeKey, 0);
+  }
+  for (const u of [-0.57, -0.19, 0.19, 0.57]) {
+    for (let y = 0; y <= signBottom; y += 0.03 / quality) {
+      for (let k = 0; k < 5; k++) {
+        const around = (k / 5) * TAU + y * 3;
+        add(u + Math.cos(around) * 0.06, y, front + 0.1 + Math.sin(around) * 0.06, structureKey(y), 3);
+      }
+    }
+  }
+  const glassWall: Box = { x: 0, z: front + 0.3, hx: half, hz: 0, floors: AOU_DRUM.floors };
+  const glass: Glass = { x0: -0.76, x1: 0.76, y0: 0.08, y1: signBottom - 0.06, mullion: 0.25, transom: 0.36 };
+  addGlass(add, glassWall, glass, 0.03 / quality);
+  for (let u = -half; u <= half + 0.001; u += step) {
+    for (const y of [signBottom, portalTop]) add(u, y, front, facadeKey(y), 4);
+  }
+  for (let i = 0; i < 70 * quality; i++) {
+    add((random() * 2 - 1) * half, portalTop, front + random() * (back - front), facadeKey(portalTop), 4);
+  }
+  addSign(add, "AOU", 0, signBottom + 0.07, front - 0.02, 0.06, mirror);
+
+  // The new faculty wing behind, which goes up with the drum.
+  addFrame(add, random, quality, AOU_WING, 360);
+  const wingWall = { x: AOU_WING.x, z: AOU_WING.z, hx: AOU_WING.hx, hz: AOU_WING.hz, top: top + 0.12 };
+  addWalls(add, random, 5800 * quality, wingWall, 4, facadeKey, 0.5);
+
+  // The older building beside it, already in use.
+  const oldTop = AOU_OLD.floors * FLOOR_HEIGHT;
+  const oldWall = { x: AOU_OLD.x, z: AOU_OLD.z, hx: AOU_OLD.halfX, hz: AOU_OLD.halfZ, top: oldTop };
+  addWalls(add, random, 3800 * quality, oldWall, 6, () => 0, 0.42);
+  for (let i = 0; i < 460 * quality; i++) {
+    add(AOU_OLD.x + (random() * 2 - 1) * AOU_OLD.halfX, oldTop, AOU_OLD.z + (random() * 2 - 1) * AOU_OLD.halfZ, 0, 6);
+  }
+
+  // Palms and street lamps round the forecourt.
+  const frondStep = 0.07 / Math.sqrt(quality);
+  for (const [x, z] of AOU_PALMS) addPalm(add, random, x, z, frondStep);
+  for (const [x, z] of AOU_LAMPS) addLamp(add, x, z);
+  return new Float32Array(points);
+}
+
+/** Room for this many dots per project in orderAcross. */
+const DOT_SLOTS = 1 << 20;
 
 /**
  * The given dots in order across the page (by x, from the reading-start side). Each entry packs
@@ -647,51 +892,51 @@ function orderAcross(points: Float32Array, count: number, dotAt: (i: number) => 
   const packed = new Float64Array(count);
   for (let i = 0; i < count; i++) {
     const dot = dotAt(i);
-    packed[i] = Math.round((points[dot * 5] * mirror + 50) * 1000) * 65536 + dot;
+    packed[i] = Math.round((points[dot * 5] * mirror + 50) * 1000) * DOT_SLOTS + dot;
   }
   packed.sort();
   const order = new Uint32Array(count);
-  for (let i = 0; i < count; i++) order[i] = packed[i] % 65536;
+  for (let i = 0; i < count; i++) order[i] = packed[i] % DOT_SLOTS;
   return order;
 }
 
 /**
- * Pairs every dot of the first project with one of the second. Both sides are taken in the same
- * order across the page, so the dots flow sideways instead of criss-crossing; the second project's
- * dots are repeated or thinned at random to match the count. Figures have no second project.
+ * One project's dots laid out in the order every project shares: across the page, from the
+ * reading-start side. Dot i of each project then sits at about the same place along the page, so
+ * the dots flow sideways from one project to the next instead of criss-crossing. A project with
+ * more or fewer dots than the shared count is thinned or repeated at random.
  */
-function pairShapes(first: Float32Array, second: Float32Array | null, mirror: number) {
-  const count = first.length / 5;
-  const pairs = new Float32Array(count * PAIR);
-  if (!second) {
-    for (let i = 0; i < count; i++) {
-      const dot = first.subarray(i * 5, i * 5 + 5);
-      pairs.set(dot, i * PAIR);
-      pairs.set(dot, i * PAIR + 5);
+function layOut(points: Float32Array, count: number, mirror: number, seed: number) {
+  const own = points.length / 5;
+  let dotAt = (i: number) => i;
+  if (own !== count) {
+    const random = seededRandom(seed);
+    const pool = new Uint32Array(own);
+    for (let i = 0; i < own; i++) pool[i] = i;
+    for (let i = own - 1; i > 0; i--) {
+      const swap = Math.floor(random() * (i + 1));
+      const held = pool[i];
+      pool[i] = pool[swap];
+      pool[swap] = held;
     }
-    return pairs;
+    dotAt = (i) => pool[i % own];
   }
+  const order = orderAcross(points, count, dotAt, mirror);
+  const dots = new Float32Array(count * 5);
+  for (let i = 0; i < count; i++) dots.set(points.subarray(order[i] * 5, order[i] * 5 + 5), i * 5);
+  return dots;
+}
+
+/** For each dot in the shared order: when it sets off (a wave from the reading-start side, with some scatter) and how high it arcs. */
+function planFlight(count: number) {
   const random = seededRandom(23);
-  const secondCount = second.length / 5;
-  const pool = new Uint32Array(secondCount);
-  for (let i = 0; i < secondCount; i++) pool[i] = i;
-  for (let i = secondCount - 1; i > 0; i--) {
-    const swap = Math.floor(random() * (i + 1));
-    const held = pool[i];
-    pool[i] = pool[swap];
-    pool[swap] = held;
-  }
-  const firstOrder = orderAcross(first, count, (i) => i, mirror);
-  const secondOrder = orderAcross(second, count, (i) => pool[i % secondCount], mirror);
+  const delay = new Float32Array(count);
+  const lift = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    const offset = i * PAIR;
-    pairs.set(first.subarray(firstOrder[i] * 5, firstOrder[i] * 5 + 5), offset);
-    pairs.set(second.subarray(secondOrder[i] * 5, secondOrder[i] * 5 + 5), offset + 5);
-    // Dots leave in a wave from the reading-start side, with some scatter.
-    pairs[offset + 10] = (i / count) * 0.28 + random() * 0.17;
-    pairs[offset + 11] = 0.3 + random() * 1.5;
+    delay[i] = (i / count) * 0.28 + random() * 0.17;
+    lift[i] = 0.3 + random() * 1.5;
   }
-  return pairs;
+  return { delay, lift };
 }
 
 export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectModelOptions): ProjectModel {
@@ -707,41 +952,58 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
   const compact = canvas.clientWidth > 0 && canvas.clientWidth < 700;
   const quality = hero && !compact ? 1 : 0.6;
   const ground = buildGround(quality);
-  const block = buildBlock(quality, hero, mirror);
-  // On the hero the residential block and the campus take turns; the figures show the block only.
-  // The campus is built a few seconds after the page settles (or at once if it is asked for first),
-  // so it adds nothing to the page's first load.
-  let pairs = pairShapes(block, null, mirror);
-  let campusReady = !hero;
-  const prepareCampus = () => {
-    if (campusReady || destroyed) return;
-    pairs = pairShapes(block, buildCampus(quality, mirror), mirror);
-    campusReady = true;
+  const initial = options.read();
+  // The hero's sample projects take turns; the figures show the residential block only.
+  const kinds: ReadonlyArray<ProjectKind> = hero ? HERO_PROJECTS : ["block"];
+  const buildKind = (kind: ProjectKind) => {
+    if (kind === "campus") return buildCampus(quality, mirror);
+    if (kind === "aou") return buildAou(quality, mirror);
+    return buildBlock(quality, hero, mirror);
   };
+  // Only the project on show is built at once; the others follow a few seconds after the page
+  // settles, one per idle moment (or at once if a visitor asks for one first), so they add nothing
+  // to the page's first load. Every project is laid out with the first one's number of dots.
+  let project = Math.min(kinds.length - 1, Math.max(0, hero ? initial.project : 0));
+  const firstDots = buildKind(kinds[project]);
+  const count = firstDots.length / 5;
+  const dots: Array<Float32Array | null> = kinds.map(() => null);
+  dots[project] = layOut(firstDots, count, mirror, 23);
+  const dotsFor = (which: number) => {
+    let laidOut = dots[which];
+    if (!laidOut) {
+      laidOut = layOut(buildKind(kinds[which]), count, mirror, 23 + which);
+      dots[which] = laidOut;
+    }
+    return laidOut;
+  };
+  const flight = planFlight(hero ? count : 0);
   const crane = buildCrane();
-  const pointCount = ground.length / 3 + pairs.length / PAIR;
+  const pointCount = ground.length / 3 + count;
 
-  const shapes: ReadonlyArray<Shape> = [
-    {
+  const [eastX, eastZ] = drumFace(0.62);
+  const shapeOf: Record<ProjectKind, Shape> = {
+    block: {
       boxes: BLOCK_BOXES,
       reviewHalf: HALF_X + 0.7,
       reviewFrom: -HALF_Z - 0.6,
       reviewTo: HALF_Z + 0.6,
       crane: { x: -0.6, z: 2.9, swing: -1.9 },
       ncr: [m(HALF_X), FLOOR_HEIGHT, 0.8],
+      turn: 0,
       pay: (_x, y) => {
         const floor = y / FLOOR_HEIGHT;
         if (floor < 3) return 0;
         return floor < 4 ? 1 : 2;
       },
     },
-    {
+    campus: {
       boxes: CAMPUS_BOXES,
       reviewHalf: 5.6,
       reviewFrom: -0.3,
       reviewTo: 4.2,
       crane: { x: 1.9, z: 2.45, swing: -2.2 },
       ncr: [m(1.6), FLOOR_HEIGHT, CAMPUS_HALL.z - CAMPUS_HALL.hz],
+      turn: 0,
       pay: (x, y) => {
         const along = x * mirror;
         const floor = y / FLOOR_HEIGHT;
@@ -753,7 +1015,28 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
         return floor < 4 ? 1 : 2;
       },
     },
-  ];
+    aou: {
+      boxes: AOU_BOXES,
+      reviewHalf: 4.8,
+      reviewFrom: -1.4,
+      reviewTo: 5.6,
+      crane: { x: 1.6, z: 3.0, swing: -2.3 },
+      ncr: [m(eastX), FLOOR_HEIGHT, eastZ],
+      // Face the entrance and its sign more squarely.
+      turn: 0.32,
+      pay: (x, y, z) => {
+        const along = x * mirror;
+        const floor = y / FLOOR_HEIGHT;
+        // The new wing behind is not yet claimed. The drum: the west side paid, the entrance paid
+        // up to the first floor and in review above, the east side paid downstairs and in review above.
+        if (z > AOU_WING.z - AOU_WING.hz - 0.2) return 2;
+        if (along < -0.9) return 0;
+        if (along < 0.9) return floor < 2 ? 0 : 1;
+        return floor < 1 ? 0 : 1;
+      },
+    },
+  };
+  const shapes = kinds.map((kind) => shapeOf[kind]);
   const PAY_BUCKETS = [8, 7, 9] as const;
   const FLIGHT = 13;
 
@@ -781,9 +1064,7 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     count: 0,
   }));
 
-  const initial = options.read();
   let { scene, paused, still } = initial;
-  let project = hero ? initial.project : 0;
   let morphFrom = project;
   let morphStart = 0;
   let morph = 1;
@@ -803,8 +1084,6 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
   let raf = 0;
   let destroyed = false;
   let stageEnded = false;
-
-  if (project !== 0) prepareCampus();
 
   const onPointerDown = (event: PointerEvent) => {
     dragging = true;
@@ -891,10 +1170,10 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       dirty = true;
       if (hero) options.onProgress?.(0);
     }
-    const wantedProject = hero ? wanted.project : 0;
+    const wantedProject = Math.min(kinds.length - 1, Math.max(0, hero ? wanted.project : 0));
     if (wantedProject !== project) {
-      // The dots fly to the other project; with the animation stopped it simply swaps.
-      prepareCampus();
+      // The dots fly to the next project; with the animation stopped it simply swaps.
+      dotsFor(wantedProject);
       morphFrom = project;
       project = wantedProject;
       morphStart = clock;
@@ -981,7 +1260,10 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       flagBottom = height - insetBottom - 18;
     }
     const sway = still ? 0 : 0.3 * Math.sin(clock * 0.00016);
-    const yaw = (rtl ? 0.62 : -0.62) + dragYaw + sway;
+    // The camera eases round to each project's own angle while the dots fly.
+    const turnFrom = shapes[morphFrom].turn;
+    const turn = morph < 1 ? turnFrom + (shapes[project].turn - turnFrom) * ease(morph) : shapes[project].turn;
+    const yaw = (rtl ? 0.62 - turn : -0.62 + turn) + dragYaw + sway;
     const yawCos = Math.cos(yaw);
     const yawSin = Math.sin(yaw);
     let screenX = 0;
@@ -1008,6 +1290,37 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
         [cx - hx, y, cz + hz],
       ]);
       ctx.closePath();
+    };
+    // A building's plan at a height, padded out by `pad`: a rectangle, or for a curved building the
+    // band between its outer and inner faces.
+    const footprint = (box: Box, y: number, pad = 0) => {
+      const boxX = m(box.x);
+      const corners: Array<[number, number, number]> = [];
+      if (!box.arc) {
+        const hx = box.hx + pad;
+        const hz = box.hz + pad;
+        corners.push([boxX - hx, y, box.z - hz], [boxX + hx, y, box.z - hz]);
+        corners.push([boxX + hx, y, box.z + hz], [boxX - hx, y, box.z + hz]);
+        return corners;
+      }
+      const { rx, rz, depth, from, to } = box.arc;
+      for (let s = 0; s <= 2 * ARC_STEPS + 1; s++) {
+        const outer = s <= ARC_STEPS;
+        const angle = from + ((to - from) * (outer ? s : 2 * ARC_STEPS + 1 - s)) / ARC_STEPS;
+        const inset = outer ? -pad : depth + pad;
+        corners.push([m(box.x + (rx - inset) * Math.cos(angle)), y, box.z - (rz - inset) * Math.sin(angle)]);
+      }
+      return corners;
+    };
+    const traceFootprint = (box: Box, y: number) => {
+      tracePath(footprint(box, y));
+      ctx.closePath();
+    };
+    // Where a building's corner lines stand: a rectangle's corners; a curved building's ends and
+    // points every quarter of the way round each face.
+    const cornerPosts = (box: Box) => {
+      const plan = footprint(box, 0);
+      return box.arc ? plan.filter((_, s) => s % (ARC_STEPS / 4) === 0 || s === ARC_STEPS + 1) : plan;
     };
 
     // While the dots fly, the old project's lines fade out first and the new one's fade in at the end.
@@ -1059,7 +1372,7 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       else if (scene === 2) alpha = 0.5;
       ctx.globalAlpha = alpha * fade;
       ctx.beginPath();
-      for (const box of target.boxes) traceRect(m(box.x), box.z, box.hx, box.hz, 0);
+      for (const box of target.boxes) traceFootprint(box, 0);
       ctx.stroke();
     };
     if (morphing) drawFootprints(oldShape, fadeOut);
@@ -1086,23 +1399,22 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     }
     const planeX = scene === 0 ? reviewX(shape) : 99;
     const [ncrX, ncrY, ncrZ] = shape.ncr;
-    const toBase = project * 5;
-    const fromBase = morphFrom * 5;
-    for (let i = 0; i < pairs.length; i += PAIR) {
-      const at = i + toBase;
-      let x = pairs[at];
-      let y = pairs[at + 1];
-      let z = pairs[at + 2];
+    const toDots = dotsFor(project);
+    const fromDots = dotsFor(morphFrom);
+    for (let i = 0; i < count; i++) {
+      const at = i * 5;
+      let x = toDots[at];
+      let y = toDots[at + 1];
+      let z = toDots[at + 2];
       let index = -1;
       if (morphing) {
-        const travel = (morph - pairs[i + 10]) / MORPH_TRAVEL;
+        const travel = (morph - flight.delay[i]) / MORPH_TRAVEL;
         if (travel < 1) {
           // Still on its way: from the old position, arcing up and over, to the new one.
           const t = ease(travel);
-          const from = i + fromBase;
-          x = pairs[from] + (x - pairs[from]) * t;
-          y = pairs[from + 1] + (y - pairs[from + 1]) * t + Math.sin(Math.PI * t) * pairs[i + 11];
-          z = pairs[from + 2] + (z - pairs[from + 2]) * t;
+          x = fromDots[at] + (x - fromDots[at]) * t;
+          y = fromDots[at + 1] + (y - fromDots[at + 1]) * t + Math.sin(Math.PI * t) * flight.lift[i];
+          z = fromDots[at + 2] + (z - fromDots[at + 2]) * t;
           index = FLIGHT;
         }
       }
@@ -1110,8 +1422,8 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       const turnedZ = x * yawSin + z * yawCos;
       const depth = turnedZ * PITCH_COS - y * PITCH_SIN;
       if (index < 0) {
-        const key = pairs[at + 3];
-        const cls = pairs[at + 4];
+        const key = toDots[at + 3];
+        const cls = toDots[at + 4];
         index = 4;
         if (depth < -1.2) index = 5;
         else if (depth >= 1.6) index = 3;
@@ -1122,7 +1434,8 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
           if (scene === 0 && Math.abs(x - planeX) < 0.075) index = 6;
           else if (ghost > 0.02) index = 2;
           else continue;
-        } else if (scene === 4) index = PAY_BUCKETS[shape.pay(x, y, z)];
+        } else if (cls === 8) index = 5;
+        else if (scene === 4) index = PAY_BUCKETS[shape.pay(x, y, z)];
         else if ((scene === 3 || scene === 2) && key > built - 0.03) index = 6;
         else if (scene === 3 && (x - ncrX) ** 2 + (y - ncrY) ** 2 + (z - ncrZ) ** 2 < 0.3) index = 6;
       }
@@ -1162,20 +1475,18 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
           else if (scene === 4 && target.pay(boxX, y - 0.01, box.z) === 2) alpha = 0.3;
           ctx.globalAlpha = alpha * fade;
           ctx.beginPath();
-          traceRect(boxX, box.z, box.hx, box.hz, y);
+          traceFootprint(box, y);
           ctx.stroke();
         }
         const cornerHeight = scene === 0 ? boxTop : Math.min(builtHeight, boxTop);
         if (cornerHeight <= 0.05) continue;
         ctx.globalAlpha = (scene === 0 ? 0.3 : 0.55) * fade;
         ctx.beginPath();
-        for (const sx of [-1, 1]) {
-          for (const sz of [-1, 1]) {
-            project3d(boxX + sx * box.hx, 0, box.z + sz * box.hz);
-            ctx.moveTo(screenX, screenY);
-            project3d(boxX + sx * box.hx, cornerHeight, box.z + sz * box.hz);
-            ctx.lineTo(screenX, screenY);
-          }
+        for (const [postX, , postZ] of cornerPosts(box)) {
+          project3d(postX, 0, postZ);
+          ctx.moveTo(screenX, screenY);
+          project3d(postX, cornerHeight, postZ);
+          ctx.lineTo(screenX, screenY);
         }
         ctx.stroke();
       }
@@ -1291,8 +1602,10 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     // The lines that belong to one project's site.
     function drawProjectSite(which: number, fade: number) {
       if (fade <= 0.01) return;
-      if (which === 0) drawBlockSite(fade);
-      else drawCampusSite(fade);
+      const kind = kinds[which];
+      if (kind === "block") drawBlockSite(fade);
+      else if (kind === "campus") drawCampusSite(fade);
+      else drawAouSite(fade);
     }
 
     // Block: the hoarding with its gate, and floor lines on the neighbour tower and the frame.
@@ -1397,6 +1710,77 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       ctx.stroke();
     }
 
+    // AOU: the fence with its gate, steps curving round the forecourt, the walk up to them, a car
+    // park, and floor lines on the older building.
+    function drawAouSite(fade: number) {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = palette.muted;
+      ctx.globalAlpha = 0.55 * fade;
+      ctx.setLineDash([3, 4]);
+      const { minX, maxX, minZ, maxZ, gate } = AOU_FENCE;
+      ctx.beginPath();
+      tracePath([
+        [m(-gate), 0, minZ],
+        [m(minX), 0, minZ],
+        [m(minX), 0, maxZ],
+        [m(maxX), 0, maxZ],
+        [m(maxX), 0, minZ],
+        [m(gate), 0, minZ],
+      ]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.8 * fade;
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        tracePath([
+          [m(side * gate), 0, minZ],
+          [m(side * gate), 0.55, minZ],
+        ]);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.lineStrong;
+      ctx.globalAlpha = fade;
+      ctx.beginPath();
+      const { rx, rz } = DRUM_ARC;
+      for (const out of [0.6, 0.85, 1.1]) {
+        const corners: Array<[number, number, number]> = [];
+        for (let s = 0; s <= 24; s++) {
+          const angle = 0.95 + (1.24 * s) / 24;
+          corners.push([m(AOU_DRUM.x + (rx + out) * Math.cos(angle)), 0, AOU_DRUM.z - (rz + out) * Math.sin(angle)]);
+        }
+        tracePath(corners);
+      }
+      for (const side of [-1, 1]) {
+        tracePath([
+          [m(side * 0.6), 0, minZ],
+          [m(side * 0.6), 0, AOU_DRUM.z - rz - 1.1],
+        ]);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 0.55 * fade;
+      ctx.beginPath();
+      tracePath([
+        [m(-5.0), 0, -2.55],
+        [m(-3.0), 0, -2.55],
+      ]);
+      for (let bay = 0; bay <= 5; bay++) {
+        tracePath([
+          [m(-5.0 + bay * 0.4), 0, -2.55],
+          [m(-5.0 + bay * 0.4), 0, -1.85],
+        ]);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.ink;
+      ctx.globalAlpha = 0.2 * fade;
+      ctx.beginPath();
+      for (let floor = 0; floor <= AOU_OLD.floors; floor++) {
+        traceRect(m(AOU_OLD.x), AOU_OLD.z, AOU_OLD.halfX, AOU_OLD.halfZ, floor * FLOOR_HEIGHT);
+      }
+      ctx.stroke();
+    }
+
     // Review plane (design) and work front (site).
     const fillPlane = (corners: ReadonlyArray<readonly [number, number, number]>, fillAlpha: number, fade: number) => {
       ctx.beginPath();
@@ -1428,19 +1812,7 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
         // The work front: a level sheet over each building that is still going up.
         for (const box of target.boxes) {
           if (box.floors * FLOOR_HEIGHT < builtHeight - 0.01) continue;
-          const boxX = m(box.x);
-          const hx = box.hx + 0.4;
-          const hz = box.hz + 0.4;
-          fillPlane(
-            [
-              [boxX - hx, builtHeight, box.z - hz],
-              [boxX + hx, builtHeight, box.z - hz],
-              [boxX + hx, builtHeight, box.z + hz],
-              [boxX - hx, builtHeight, box.z + hz],
-            ],
-            0.05,
-            fade,
-          );
+          fillPlane(footprint(box, builtHeight, 0.4), 0.05, fade);
         }
       }
     };
@@ -1466,7 +1838,8 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     ) => {
       flags.push({ x: m(x), y, z, id, text, tone, dx, dy, idIsWord });
     };
-    if (project === 0) {
+    const kind = kinds[project];
+    if (kind === "block") {
       if (scene === 0) {
         pin(0.6, 3.2, -HALF_Z, "A-201 REV C", labels.approved, palette.success, 96, -92);
         pin(HALF_X, 1.3, 0.4, "S-104 REV B", labels.inReview, palette.warning, 60, 64);
@@ -1484,7 +1857,7 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
         pin(HALF_X, 1.5 * FLOOR_HEIGHT, -0.6, "IPC-003", labels.paid, palette.success, 84, 70);
         pin(1, 3.5 * FLOOR_HEIGHT, -HALF_Z, "IPC-004", labels.waiting, palette.warning, 120, -150);
       }
-    } else {
+    } else if (kind === "campus") {
       const hallFront = CAMPUS_HALL.z - CAMPUS_HALL.hz;
       const westFront = CAMPUS_WEST.z - CAMPUS_WEST.hz;
       const towerFront = CAMPUS_TOWER.z - CAMPUS_TOWER.hz;
@@ -1513,6 +1886,28 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
       if (scene === 4) {
         pin(-3, 1.5 * FLOOR_HEIGHT, westFront, "IPC-005", labels.paid, palette.success, 84, 70);
         pin(0.6, 1.2, hallFront, "IPC-006", labels.waiting, palette.warning, 120, -150);
+      }
+    } else {
+      const portalFront = AOU_PORTAL.front;
+      const wingFront = AOU_WING.z - AOU_WING.hz;
+      const [westX, westZ] = drumFace(2.6);
+      const [endX, endZ] = drumFace(DRUM_ARC.from);
+      if (scene === 0) {
+        pin(0, AOU_PORTAL.top, portalFront, "A-305 REV B", labels.approved, palette.success, 96, -110);
+        pin(AOU_WING.x, 1.8, wingFront, "S-322 REV A", labels.inReview, palette.warning, 60, 64);
+      }
+      if (scene === 2) {
+        pin(endX, 0, endZ, "CON-019 V1", labels.signed, palette.success, 64, 48);
+        if (elapsed > 2600) pin(0, 0, AOU_FENCE.minZ, labels.site, labels.handedOver, palette.success, 96, -84, true);
+      }
+      if (scene === 3) {
+        if (built > 0.33) pin(westX, 2 * FLOOR_HEIGHT, westZ, "IR-311", labels.approved, palette.success, 110, 96);
+        if (built > 0.3) pin(eastX, FLOOR_HEIGHT, eastZ, "NCR-052", labels.closed, palette.success, 84, 40);
+        pin(0, builtHeight, portalFront, "IR-312", labels.requested, palette.warning, 70, -70);
+      }
+      if (scene === 4) {
+        pin(westX, 1.5 * FLOOR_HEIGHT, westZ, "IPC-008", labels.paid, palette.success, 84, 70);
+        pin(eastX, 1.2, eastZ, "IPC-009", labels.waiting, palette.warning, 120, -150);
       }
     }
 
@@ -1687,20 +2082,29 @@ export function startProjectModel(canvas: HTMLCanvasElement, options: ProjectMod
     draw(now);
   };
   raf = requestAnimationFrame(loop);
+  // Build the projects not on show yet, one per idle moment, starting a few seconds after load.
   const idle = typeof window.requestIdleCallback === "function";
   let idleHandle = 0;
-  const campusTimer = hero
-    ? window.setTimeout(() => {
-        idleHandle = idle ? window.requestIdleCallback(prepareCampus, { timeout: 4000 }) : 0;
-        if (!idle) prepareCampus();
-      }, 6000)
-    : 0;
+  let laterTimer = 0;
+  const prepareNext = () => {
+    idleHandle = 0;
+    if (destroyed) return;
+    const missing = dots.indexOf(null);
+    if (missing < 0) return;
+    dotsFor(missing);
+    if (dots.includes(null)) waitForIdle();
+  };
+  const waitForIdle = () => {
+    if (idle) idleHandle = window.requestIdleCallback(prepareNext, { timeout: 4000 });
+    else laterTimer = window.setTimeout(prepareNext, 250);
+  };
+  if (hero) laterTimer = window.setTimeout(waitForIdle, 6000);
 
   return {
     destroy() {
       destroyed = true;
       cancelAnimationFrame(raf);
-      window.clearTimeout(campusTimer);
+      window.clearTimeout(laterTimer);
       if (idleHandle) window.cancelIdleCallback(idleHandle);
       observer?.disconnect();
       sizeObserver?.disconnect();

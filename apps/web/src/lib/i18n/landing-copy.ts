@@ -48,8 +48,9 @@ const en = {
   },
   model: {
     projects: [
-      { name: "Residential block", figure: "Fig. 01 / New Cairo Residential · Block B / Live record" },
+      { name: "AOU Egypt", figure: "Fig. 01 / AOU Egypt branch · El Shorouk City / Live record" },
       { name: "E-JUST campus", figure: "Fig. 01 / E-JUST campus · New Borg El Arab / Live record" },
+      { name: "Residential block", figure: "Fig. 01 / New Cairo Residential · Block B / Live record" },
     ],
     projectsLabel: "Sample projects",
     figureSub: "Sample project / Site grid 1 : 200",
@@ -72,7 +73,7 @@ const en = {
     next: "Next stage",
     pause: "Pause animation",
     play: "Play animation",
-    alt: "Animated point-cloud model of two sample projects that take turns: a six-storey residential block on a construction site, and the E-JUST university campus in New Borg El Arab, with a gate, a palm-lined axis, a glass-fronted hall, a tower and courtyard buildings. Each moves through five stages: a drawing under review, three sealed bids, the first columns and a tower crane, floors rising with approved inspections flagged, and floors marked as paid or in review. Between projects the dots fly from one model into the other.",
+    alt: "Animated point-cloud model of three sample projects that take turns: the Arab Open University's Egypt branch in El Shorouk City, a curved three-storey building with a ring of columns, strip windows and a tall entrance under the AOU sign; the E-JUST university campus in New Borg El Arab, with a gate, a palm-lined axis, a glass-fronted hall, a tower and courtyard buildings; and a six-storey residential block on a construction site. Each moves through five stages: a drawing under review, three sealed bids, the first columns and a tower crane, floors rising with approved inspections flagged, and floors marked as paid or in review. Between projects the dots fly from one model into the next.",
     flags: {
       approved: "✓ Approved",
       inReview: "◷ In review",
@@ -326,8 +327,9 @@ const ar: DashboardLocaleCopy<typeof en> = {
   },
   model: {
     projects: [
-      { name: "مبنى سكني", figure: "شكل ٠١ / سكني القاهرة الجديدة · مبنى B / السجل الحي" },
+      { name: "AOU مصر", figure: "شكل ٠١ / الجامعة العربية المفتوحة، فرع مصر · الشروق / السجل الحي" },
       { name: "حرم E-JUST", figure: "شكل ٠١ / حرم E-JUST · برج العرب الجديدة / السجل الحي" },
+      { name: "مبنى سكني", figure: "شكل ٠١ / سكني القاهرة الجديدة · مبنى B / السجل الحي" },
     ],
     projectsLabel: "مشاريع تجريبية",
     figureSub: "مشروع تجريبي / شبكة الموقع ١ : ٢٠٠",
@@ -350,7 +352,7 @@ const ar: DashboardLocaleCopy<typeof en> = {
     next: "المرحلة التالية",
     pause: "إيقاف الحركة",
     play: "تشغيل الحركة",
-    alt: "نموذج متحرك بسحابة نقاط لمشروعين تجريبيين يتناوبان: مبنى سكني من ستة أدوار في موقع بناء، وحرم الجامعة المصرية اليابانية للعلوم والتكنولوجيا في برج العرب الجديدة ببوابة وممر يحفه النخيل وقاعة بواجهة زجاجية وبرج ومبانٍ ذات أفنية. يمر كل منهما بخمس مراحل: رسم قيد المراجعة، ثلاثة عطاءات مغلقة، أول الأعمدة مع ونش برجي، أدوار ترتفع مع علامات الاستلامات المعتمدة، ثم أدوار مدفوعة وأخرى قيد المراجعة. وبين المشروعين تطير النقاط من نموذج إلى الآخر.",
+    alt: "نموذج متحرك بسحابة نقاط لثلاثة مشاريع تجريبية تتناوب: فرع الجامعة العربية المفتوحة بمصر في مدينة الشروق، وهو مبنى منحنٍ من ثلاثة أدوار تحيط به الأعمدة، بنوافذ شريطية ومدخل عالٍ تعلوه لافتة AOU، وحرم الجامعة المصرية اليابانية للعلوم والتكنولوجيا في برج العرب الجديدة ببوابة وممر يحفه النخيل وقاعة بواجهة زجاجية وبرج ومبانٍ ذات أفنية، ومبنى سكني من ستة أدوار في موقع بناء. يمر كل منها بخمس مراحل: رسم قيد المراجعة، ثلاثة عطاءات مغلقة، أول الأعمدة مع ونش برجي، أدوار ترتفع مع علامات الاستلامات المعتمدة، ثم أدوار مدفوعة وأخرى قيد المراجعة. وبين المشاريع تطير النقاط من نموذج إلى التالي.",
     flags: {
       approved: "✓ معتمد",
       inReview: "◷ قيد المراجعة",

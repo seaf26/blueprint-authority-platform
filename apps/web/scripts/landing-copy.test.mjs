@@ -275,19 +275,21 @@ test("the security page claims only what is built and no certificates (spec 349)
   assert.match(source, /<SiteHeader [^>]*current="security"/);
 });
 
-test("the hero takes turns between two sample projects and the dots fly from one to the other", async () => {
+test("the hero takes turns between three sample projects and the dots fly from one to the next", async () => {
   const { landingCopy } = await import(new URL("lib/i18n/landing-copy.ts", root));
   for (const locale of ["en", "ar"]) {
     const { projects, projectsLabel } = landingCopy[locale].model;
-    assert.equal(projects.length, 2, `${locale} names both sample projects`);
+    assert.equal(projects.length, 3, `${locale} names all three sample projects`);
     assert.ok(projectsLabel, `${locale} labels the project switch`);
     for (const project of projects)
       assert.ok(project.name && project.figure, `${locale} gives each project a name and a figure line`);
   }
-  // The owner asked for the campus to carry the E-JUST name (17 Dec 2026), in both languages.
+  // The owner asked (17 Dec 2026) for AOU Egypt first, then the campus carrying the E-JUST name,
+  // then the residential block, in both languages.
   for (const locale of ["en", "ar"]) {
-    const campus = landingCopy[locale].model.projects[1];
-    assert.match(campus.name, /E-JUST/, `${locale} names the campus button E-JUST`);
+    const [branch, campus] = landingCopy[locale].model.projects;
+    assert.match(branch.name, /AOU/, `${locale} names the first project's button AOU`);
+    assert.match(campus.name, /E-JUST/, `${locale} names the second project's button E-JUST`);
     assert.match(campus.figure, /E-JUST/, `${locale} names E-JUST in the figure line`);
   }
 
@@ -302,6 +304,13 @@ test("the hero takes turns between two sample projects and the dots fly from one
 
   const engine = await read("app/(external)/_components/project-model-engine.ts");
   assert.match(engine, /function buildCampus\(/);
+  assert.match(engine, /function buildAou\(/);
+  assert.match(
+    engine,
+    /const HERO_PROJECTS: ReadonlyArray<ProjectKind> = \["aou", "campus", "block"\]/,
+    "the engine's order matches the buttons: AOU Egypt, E-JUST, the block",
+  );
+  assert.match(model, /const PROJECT_COUNT = 3;/);
   assert.match(engine, /morph = moving \? 0 : 1/, "with the animation stopped the project swaps without flying");
   assert.match(engine, /for \(const flag of morphing \? \[\] : flags\)/, "flags wait until the dots have landed");
 });
