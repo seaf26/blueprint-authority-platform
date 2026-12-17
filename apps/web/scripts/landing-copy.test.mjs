@@ -284,8 +284,12 @@ test("the hero takes turns between two sample projects and the dots fly from one
     for (const project of projects)
       assert.ok(project.name && project.figure, `${locale} gives each project a name and a figure line`);
   }
-  // The campus is a sample: the page names its place, not the university.
-  assert.doesNotMatch(JSON.stringify(landingCopy), /E-?JUST|Egypt-Japan/i);
+  // The owner asked for the campus to carry the E-JUST name (17 Dec 2026), in both languages.
+  for (const locale of ["en", "ar"]) {
+    const campus = landingCopy[locale].model.projects[1];
+    assert.match(campus.name, /E-JUST/, `${locale} names the campus button E-JUST`);
+    assert.match(campus.figure, /E-JUST/, `${locale} names E-JUST in the figure line`);
+  }
 
   const model = await read("app/(external)/_components/project-model.tsx");
   assert.match(
