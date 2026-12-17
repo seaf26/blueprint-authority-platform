@@ -3,6 +3,7 @@
 namespace App\Modules\CompanyRates;
 
 use App\Models\User;
+use App\Modules\CompanyRates\WorkItems\WorkItemTaxonomy;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\IdentityAccess\Services\OnboardingAdministration;
 use Illuminate\Support\Facades\DB;
@@ -13,16 +14,40 @@ use Illuminate\Support\Str;
  * owner answer 9 Dec: each company keeps its own, private). Everyone in the company reads them; the company
  * administrator and people holding a director, contracts manager or estimator role edit them. Nothing here is ever
  * read for, or shown to, another company.
+ *
+ * Spec 359 (owner answers 17 Dec): the same library is the company's work-items library, grouped Category → Subcategory
+ * → Item in Arabic and English, starting from the Egypt starter set. Owners and consultants build BOQs from it too, so
+ * their procurement manager, project manager and project director edit it as well.
  */
 final readonly class CompanyRateLibrary
 {
     /** @var list<string> */
-    public const EDITOR_ROLES = ['contractor-director', 'contractor-contracts-manager', 'contractor-estimator'];
+    public const EDITOR_ROLES = [
+        'contractor-director', 'contractor-contracts-manager', 'contractor-estimator',
+        'owner-procurement-manager', 'owner-project-manager', 'consultant-project-director',
+    ];
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private OnboardingAdministration $administration,
+        private WorkItemTaxonomy $taxonomy,
     ) {}
+
+    /**
+     * Spec 359: the company's Category → Subcategory tree with item counts. The starter set is copied in on first read.
+     *
+     * @return array{status:'ready',result:array<string,mixed>}|array{status:'inaccessible'}
+     */
+    public function categories(User $user): array
+    {
+        $member = $this->member($user);
+        if ($member === null) {
+            return ['status' => 'inaccessible'];
+        }
+        $this->taxonomy->ensureStarterSet($member['companyId']);
+
+        return ['status' => 'ready', 'result' => $this->taxonomy->tree($member['companyId']) + ['canEdit' => $member['canEdit']]];
+    }
 
     /** @return array{status:'ready',result:array<string,mixed>}|array{status:'inaccessible'} */
     public function items(User $user): array
@@ -62,10 +87,28 @@ final readonly class CompanyRateLibrary
                 'notes' => $item['notes'], 'parts' => json_encode($item['parts'], JSON_THROW_ON_ERROR),
                 'updated_by_account_id' => $member['accountId'], 'updated_at' => $now,
             ];
+            $grouped = $item['grouped'];
+            if ($grouped !== null) {
+                $values += [
+                    'subcategory_id' => $grouped['subcategoryId'], 'name_ar' => $grouped['nameAr'], 'name_en' => $grouped['nameEn'],
+                    'description_ar' => $grouped['descriptionAr'], 'description_en' => $grouped['descriptionEn'],
+                    'default_quantity' => $grouped['defaultQuantity'],
+                ];
+            } else {
+                // The older one-description form: file the text under the language it is written in.
+                $values[preg_match('/\p{Arabic}/u', $item['description']) === 1 ? 'description_ar' : 'description_en'] = $item['description'];
+            }
             $sameCode = DB::table('company_rate_items')->where('company_id', $companyId)->where('code', $item['code'])
                 ->when($itemId !== null, fn ($query) => $query->where('id', '!=', $itemId))->exists();
             if ($sameCode) {
                 return ['status' => 'duplicate'];
+            }
+            $current = $itemId === null ? null
+                : DB::table('company_rate_items')->where('id', $itemId)->where('company_id', $companyId)->lockForUpdate()->first();
+            // Only a newly chosen subcategory must be switched on; an item may keep one that was switched off later.
+            if ($grouped !== null && $grouped['subcategoryId'] !== null && $grouped['subcategoryId'] !== ($current->subcategory_id ?? null)
+                && ! $this->taxonomy->isActiveSubcategory($companyId, $grouped['subcategoryId'])) {
+                return ['status' => 'invalid'];
             }
             if ($itemId === null) {
                 if ($expectedVersion !== 0) {
@@ -77,7 +120,7 @@ final readonly class CompanyRateLibrary
                     'created_by_account_id' => $member['accountId'], 'created_at' => $now,
                 ]);
             } else {
-                $row = DB::table('company_rate_items')->where('id', $itemId)->where('company_id', $companyId)->lockForUpdate()->first();
+                $row = $current;
                 if ($row === null) {
                     return ['status' => 'inaccessible'];
                 }
@@ -298,6 +341,11 @@ final readonly class CompanyRateLibrary
                 'discipline' => $row->discipline, 'crew' => $row->crew,
                 'outputPerDay' => $row->output_per_day === null ? null : (float) $row->output_per_day,
                 'notes' => $row->notes, 'parts' => $parts, 'cost' => RateLibraryValues::cost($parts),
+                'subcategoryId' => $row->subcategory_id === null ? null : (string) $row->subcategory_id,
+                'nameAr' => $row->name_ar, 'nameEn' => $row->name_en,
+                'descriptionAr' => $row->description_ar, 'descriptionEn' => $row->description_en,
+                'defaultQuantity' => $row->default_quantity === null ? null : (float) $row->default_quantity,
+                'active' => (bool) $row->is_active,
                 'recordVersion' => (int) $row->record_version, 'updatedAt' => (string) $row->updated_at,
             ];
         }

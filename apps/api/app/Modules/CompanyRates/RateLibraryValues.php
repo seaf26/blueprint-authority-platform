@@ -20,6 +20,12 @@ final class RateLibraryValues
 
     private const ITEM_KEYS = ['code', 'crew', 'description', 'discipline', 'notes', 'outputPerDay', 'parts', 'unit'];
 
+    /** Spec 359: the same item with its subcategory and both languages in place of the one description. */
+    private const GROUPED_ITEM_KEYS = [
+        'code', 'crew', 'defaultQuantity', 'descriptionAr', 'descriptionEn', 'discipline', 'nameAr', 'nameEn', 'notes',
+        'outputPerDay', 'parts', 'subcategoryId', 'unit',
+    ];
+
     private const PART_KEYS = ['kind', 'name', 'quantity', 'unit', 'unitCost', 'wastePct'];
 
     private const BUILDUP_KEYS = ['currency', 'lines', 'overheadPct', 'profitPct', 'reference', 'title'];
@@ -29,7 +35,29 @@ final class RateLibraryValues
     /** @return array<string,mixed>|null the tidied item, or null when anything is not allowed */
     public static function normalizeItem(mixed $input): ?array
     {
-        if (! self::hasKeys($input, self::ITEM_KEYS)) {
+        $grouped = null;
+        if (self::hasKeys($input, self::GROUPED_ITEM_KEYS)) {
+            $descriptionAr = self::text($input['descriptionAr'], 300);
+            $descriptionEn = self::text($input['descriptionEn'], 300);
+            $nameAr = self::text($input['nameAr'], 200);
+            $nameEn = self::text($input['nameEn'], 200);
+            $subcategoryId = $input['subcategoryId'];
+            $quantity = $input['defaultQuantity'];
+            if (in_array(false, [$descriptionAr, $descriptionEn, $nameAr, $nameEn], true)
+                || ($descriptionAr === null && $descriptionEn === null)
+                || ($subcategoryId !== null && (! is_string($subcategoryId)
+                    || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $subcategoryId) !== 1))
+                || ($quantity !== null && (! self::isNumber($quantity) || $quantity < 0 || $quantity > 1_000_000_000))) {
+                return null;
+            }
+            $grouped = [
+                'subcategoryId' => $subcategoryId, 'nameAr' => $nameAr, 'nameEn' => $nameEn,
+                'descriptionAr' => $descriptionAr, 'descriptionEn' => $descriptionEn,
+                'defaultQuantity' => $quantity === null ? null : round((float) $quantity, 3),
+            ];
+            // The one-language description other features read (build-ups, output check, AI matching).
+            $input['description'] = $descriptionAr ?? $descriptionEn;
+        } elseif (! self::hasKeys($input, self::ITEM_KEYS)) {
             return null;
         }
         $code = is_string($input['code']) ? trim($input['code']) : '';
@@ -76,6 +104,7 @@ final class RateLibraryValues
         return [
             'code' => $code, 'description' => $description, 'unit' => $unit, 'discipline' => $discipline, 'crew' => $crew,
             'outputPerDay' => $output === null ? null : round((float) $output, 3), 'notes' => $notes, 'parts' => $clean,
+            'grouped' => $grouped,
         ];
     }
 

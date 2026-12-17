@@ -18,6 +18,14 @@ final class CompanyRateLibraryController extends Controller
         return $this->respond($user instanceof User && $request->query() === [] ? $library->items($user) : ['status' => 'inaccessible']);
     }
 
+    /** Spec 359: the company's Category → Subcategory tree with item counts. */
+    public function categories(Request $request, CompanyRateLibrary $library): JsonResponse
+    {
+        $user = $request->user();
+
+        return $this->respond($user instanceof User && $request->query() === [] ? $library->categories($user) : ['status' => 'inaccessible']);
+    }
+
     public function storeItem(Request $request, CompanyRateLibrary $library): JsonResponse
     {
         return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveItem($user, null, $value, $version), 'item');
@@ -110,7 +118,7 @@ final class CompanyRateLibraryController extends Controller
             'conflict' => $this->error('VERSION_CONFLICT', 'Someone changed this first. Reload and try again.', 409),
             'duplicate' => $this->error('DUPLICATE_CODE', 'Your library already has an item with this code.', 409),
             'invalid' => $this->error('VALIDATION_FAILED', 'Some values are not allowed.', 422),
-            'denied' => $this->error('FORBIDDEN', 'Only the company administrator, a director, a contracts manager or an estimator can change the rate library.', 403),
+            'denied' => $this->error('FORBIDDEN', 'Only the company administrator, a director, a contracts manager, an estimator, a procurement manager, a project manager or a project director can change the library.', 403),
             default => $this->error('NOT_FOUND', 'Not found in your company.', 404),
         };
     }

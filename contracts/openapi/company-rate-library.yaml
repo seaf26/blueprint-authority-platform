@@ -10,6 +10,9 @@ info:
     crew output. Everyone in the company reads; the company administrator and people holding a contractor director,
     contracts manager or estimator role edit. Nothing is ever readable by another company; ids of another company's
     records answer 404.
+    Spec 359 (owner answers 2026-12-17): the same library is the work-items library, grouped Category → Subcategory
+    (CSI code) → Item in Arabic and English, starting from the Egypt starter set copied into each company on first read.
+    Owner procurement managers, owner project managers and consultant project directors edit it too.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
   /api/v1/company/rate-items:
@@ -35,6 +38,17 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/work-categories:
+    get:
+      operationId: listCompanyWorkCategories
+      summary: >-
+        Spec 359: the company's Category → Subcategory tree with item counts, switched-off rows included and marked.
+        The Egypt starter set is copied in the first time anyone reads it; rows the company changed are never overwritten.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The tree., content: { application/json: { schema: { $ref: '#/components/schemas/WorkCategoriesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/company/rate-items/output-check:
     get:
       operationId: readCompanyOutputCheck
@@ -181,20 +195,51 @@ components:
         outputPerDay: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 10000000, description: "The crew's normal output per day, in the item's unit." }
         notes: { type: [string, 'null'], maxLength: 2000 }
         parts: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/RatePart' } }
+    GroupedRateItemInput:
+      description: >-
+        Spec 359: the item with its subcategory and both languages instead of one description. At least one of
+        descriptionAr and descriptionEn. A newly chosen subcategory must be switched on, under a switched-on category.
+      type: object
+      additionalProperties: false
+      required: [code, subcategoryId, nameAr, nameEn, descriptionAr, descriptionEn, unit, defaultQuantity, discipline, crew, outputPerDay, notes, parts]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$' }
+        subcategoryId: { type: [string, 'null'], format: uuid }
+        nameAr: { type: [string, 'null'], maxLength: 200 }
+        nameEn: { type: [string, 'null'], maxLength: 200 }
+        descriptionAr: { type: [string, 'null'], maxLength: 300 }
+        descriptionEn: { type: [string, 'null'], maxLength: 300 }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        defaultQuantity: { type: [number, 'null'], minimum: 0, maximum: 1000000000 }
+        discipline: { type: [string, 'null'], enum: [structural, architectural, mechanical, electrical, plumbing, civil, landscape, general, null] }
+        crew: { type: [string, 'null'], maxLength: 160 }
+        outputPerDay: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 10000000 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        parts: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/RatePart' } }
     RateItemCommand:
       type: object
       additionalProperties: false
       required: [item, recordVersion]
       properties:
-        item: { $ref: '#/components/schemas/RateItemInput' }
+        item:
+          oneOf:
+            - { $ref: '#/components/schemas/RateItemInput' }
+            - { $ref: '#/components/schemas/GroupedRateItemInput' }
         recordVersion: { type: integer, minimum: 0, description: '0 to create.' }
     RateItem:
       allOf:
         - { $ref: '#/components/schemas/RateItemInput' }
         - type: object
-          required: [id, cost, recordVersion, updatedAt]
+          required: [id, cost, recordVersion, updatedAt, subcategoryId, nameAr, nameEn, descriptionAr, descriptionEn, defaultQuantity, active]
           properties:
             id: { type: string, format: uuid }
+            subcategoryId: { type: [string, 'null'], format: uuid, description: 'Null for older items not filed yet ("Not grouped").' }
+            nameAr: { type: [string, 'null'] }
+            nameEn: { type: [string, 'null'] }
+            descriptionAr: { type: [string, 'null'] }
+            descriptionEn: { type: [string, 'null'] }
+            defaultQuantity: { type: [number, 'null'] }
+            active: { type: boolean }
             cost:
               type: object
               required: [material, labour, equipment, total]
@@ -218,6 +263,46 @@ components:
           required: [items, canEdit]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/RateItem' } }
+            canEdit: { type: boolean }
+    WorkGroup:
+      type: object
+      required: [id, starter, csiCode, nameAr, nameEn, notes, active, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        starter: { type: boolean, description: 'Copied from the Egypt starter set (true) or added by the company.' }
+        csiCode: { type: [string, 'null'], maxLength: 20, description: 'A label only, e.g. "03 30 00".' }
+        nameAr: { type: [string, 'null'], maxLength: 200 }
+        nameEn: { type: [string, 'null'], maxLength: 200 }
+        notes: { type: [string, 'null'] }
+        active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    WorkCategoriesEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [categories, notGroupedCount, canEdit]
+          properties:
+            categories:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/WorkGroup' }
+                  - type: object
+                    required: [subcategories]
+                    properties:
+                      subcategories:
+                        type: array
+                        items:
+                          allOf:
+                            - { $ref: '#/components/schemas/WorkGroup' }
+                            - type: object
+                              required: [categoryId, itemCount]
+                              properties:
+                                categoryId: { type: string, format: uuid }
+                                itemCount: { type: integer, minimum: 0 }
+            notGroupedCount: { type: integer, minimum: 0, description: 'Items with no subcategory yet.' }
             canEdit: { type: boolean }
     RemoveCommand:
       type: object

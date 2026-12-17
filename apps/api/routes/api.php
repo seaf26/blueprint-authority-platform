@@ -429,6 +429,7 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:10,1')->name('identity-access.company.profile.logo.remove');
         // Owner request 2026-12-09: each company's private rate library, price build-ups and output check (spec 346)
         Route::get('company/rate-items', [CompanyRateLibraryController::class, 'items'])->name('company-rates.items.index');
+        Route::get('company/work-categories', [CompanyRateLibraryController::class, 'categories'])->name('company-rates.categories.index');
         Route::post('company/rate-items', [CompanyRateLibraryController::class, 'storeItem'])
             ->middleware('throttle:60,1')->name('company-rates.items.store');
         Route::get('company/rate-items/output-check', [CompanyRateLibraryController::class, 'outputCheck'])->name('company-rates.output-check');
