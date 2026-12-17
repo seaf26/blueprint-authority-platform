@@ -4,13 +4,11 @@ import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { tableToXlsx } from "@/lib/boq-sheet.mjs";
 import {
-  csvToItems,
   DISCIPLINES,
   type Discipline,
-  downloadCsv,
   fill,
-  libraryToCsv,
   money,
   numberFrom,
   PART_KINDS,
@@ -36,6 +34,14 @@ import {
   type WorkSubcategory,
   type WorkTree,
 } from "@/lib/company/work-items";
+import {
+  EXCEL_HEADER,
+  IMPORT_FIELDS,
+  type ImportField,
+  type ImportRow,
+  libraryTable,
+  readLibraryWorkbook,
+} from "@/lib/company/work-items-excel";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { workItemsCopy } from "@/lib/i18n/work-items-copy";
 
@@ -578,7 +584,103 @@ function GroupForm({
   );
 }
 
+type ImportResult = {
+  rows: number;
+  added: number;
+  updated: number;
+  newCategories: number;
+  newSubcategories: number;
+  notGrouped: number;
+  problemCount: number;
+  problems: { line: number; problem: string }[];
+  saved: boolean;
+};
+
+type ImportCheck = { file: string; columns: ImportField[]; rows: ImportRow[]; result: ImportResult };
+
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 const sortByCode = (list: RateItem[]) => [...list].sort((a, b) => a.code.localeCompare(b.code));
+
+/** Spec 359 part 3: what an Excel upload would do, before anything is saved. */
+function ImportCheckCard({
+  locale,
+  check,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  locale: DashboardLocale;
+  check: ImportCheck;
+  busy: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const words = workItemsCopy[locale];
+  const { result } = check;
+  const counts = [
+    [words.countAdded, result.added],
+    [words.countUpdated, result.updated],
+    [words.countCategories, result.newCategories],
+    [words.countSubcategories, result.newSubcategories],
+    [words.countNotGrouped, result.notGrouped],
+  ].filter(([, count]) => (count as number) > 0) as [string, number][];
+  const problemText = (problem: string) => (words.problems as Record<string, string>)[problem] ?? problem;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{fill(words.importTitle, { file: check.file })}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <p className="text-muted-foreground">{words.importIntro}</p>
+        <p className="text-muted-foreground text-xs">
+          {fill(words.columnsRead, { list: check.columns.map((field) => words.fields[field]).join(" · ") })}
+        </p>
+        {result.problemCount > 0 ? (
+          <div role="alert" className="flex flex-col gap-2">
+            <p className="text-destructive font-medium">{fill(words.importBad, { count: result.problemCount })}</p>
+            <ul className="flex flex-col gap-1">
+              {result.problems.map((problem) => (
+                <li key={`${problem.line}-${problem.problem}`} className="flex gap-2">
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
+                    {fill(words.row, { line: problem.line })}
+                  </span>
+                  <span>{problemText(problem.problem)}</span>
+                </li>
+              ))}
+            </ul>
+            {result.problemCount > result.problems.length ? (
+              <p className="text-muted-foreground">
+                {fill(words.moreProblems, { count: result.problemCount - result.problems.length })}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <p className="font-medium">{fill(words.importOk, { rows: result.rows })}</p>
+            <ul className="flex flex-wrap gap-2">
+              {counts.map(([text, count]) => (
+                <li key={text} className="rounded-full border px-3 py-0.5">
+                  {fill(text, { count })}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="flex gap-2">
+          {result.problemCount === 0 ? (
+            <Button type="button" disabled={busy} onClick={onSave}>
+              {words.saveImport}
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {words.cancel}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 /** Spec 346 rate library, grouped by spec 359: category tree on one side, the chosen group's items on the other. */
 export function RatesWorkspace({
@@ -605,6 +707,7 @@ export function RatesWorkspace({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [importCheck, setImportCheck] = useState<ImportCheck | null>(null);
   const editingItem = items.find((item) => item.id === editing) ?? null;
   const fallback = (code: string) => ratesError(code, copy);
 
@@ -763,35 +866,75 @@ export function RatesWorkspace({
     setMoveTarget("");
   }
 
-  async function importCsv(file: File) {
-    setMessage(null);
-    const parsed = csvToItems(await file.text());
-    if (!parsed.ok) {
-      setMessage({ tone: "error", text: fill(copy.importFailed, { line: parsed.line }) });
+  /** The whole library in the one Excel layout (empty libraries give the layout only). */
+  function downloadExcel() {
+    const header = IMPORT_FIELDS.map((field) => EXCEL_HEADER[field]);
+    const bytes = tableToXlsx(words.sheetName, header, libraryTable(items, tree), {
+      rtl: locale === "ar",
+      widths: [14, 48, 48, 9, 12, 26, 26, 30, 30, 12, 30, 38],
+      hidden: [IMPORT_FIELDS.indexOf("key")],
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_TYPE }));
+    link.download = `${words.sheetName}.xlsx`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  /** Reads the file in the browser, then asks the API to check every row; nothing is saved yet. */
+  async function checkExcel(file: File) {
+    setMessage({ tone: "ok", text: words.reading });
+    setImportCheck(null);
+    setBusy(true);
+    const read = await readLibraryWorkbook(new Uint8Array(await file.arrayBuffer()));
+    if (!read.ok) {
+      setBusy(false);
+      setMessage({ tone: "error", text: words.readProblems[read.reason] });
       return;
     }
-    setBusy(true);
-    let added = 0;
-    let skipped = 0;
-    const created: RateItem[] = [];
-    for (const item of parsed.items) {
-      if (items.some((one) => one.code === item.code)) {
-        skipped += 1;
-        continue;
-      }
-      const result = await sendRates<RateItem>("/api/company/rate-items", "POST", { item, recordVersion: 0 }, copy);
-      if (!result.ok) {
-        setBusy(false);
-        setItems((list) => sortByCode([...list, ...created]));
-        setMessage({ tone: "error", text: `${item.code}: ${result.error}` });
-        return;
-      }
-      created.push(result.data);
-      added += 1;
-    }
+    const result = await sendWork<ImportResult>(
+      "/api/company/rate-items/import",
+      "POST",
+      { columns: read.columns, rows: read.rows, save: false },
+      words,
+      fallback,
+    );
     setBusy(false);
-    setItems((list) => sortByCode([...list, ...created]));
-    setMessage({ tone: "ok", text: fill(copy.importDone, { added, skipped }) });
+    if (!result.ok) {
+      setMessage({ tone: "error", text: result.error });
+      return;
+    }
+    setMessage(null);
+    setImportCheck({ file: file.name, columns: read.columns, rows: read.rows, result: result.data });
+  }
+
+  async function saveImport() {
+    if (!importCheck) return;
+    setBusy(true);
+    const result = await sendWork<ImportResult & WorkTree & { items?: RateItem[] }>(
+      "/api/company/rate-items/import",
+      "POST",
+      { columns: importCheck.columns, rows: importCheck.rows, save: true },
+      words,
+      fallback,
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setMessage({ tone: "error", text: result.error });
+      return;
+    }
+    if (!result.data.saved || !result.data.items) {
+      // Someone changed the library in between: show the new check.
+      setImportCheck({ ...importCheck, result: result.data });
+      return;
+    }
+    setItems(sortByCode(result.data.items));
+    setTree(result.data.categories);
+    setImportCheck(null);
+    setMessage({
+      tone: "ok",
+      text: fill(words.importSaved, { added: result.data.added, updated: result.data.updated }),
+    });
   }
 
   const treeButton = (key: string, label: React.ReactNode, count: number, extra = "") => (
@@ -875,33 +1018,37 @@ export function RatesWorkspace({
             {words.addCategory}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={items.length === 0}
-          onClick={() => downloadCsv("rate-library.csv", libraryToCsv(items))}
-        >
-          {copy.exportCsv}
+        <Button type="button" variant="outline" onClick={downloadExcel}>
+          {words.downloadExcel}
         </Button>
         {canEdit ? (
           <>
             <Button type="button" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
-              {copy.importCsv}
+              {words.uploadExcel}
             </Button>
             <input
               ref={fileInput}
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) void importCsv(file);
+                if (file) void checkExcel(file);
               }}
             />
           </>
         ) : null}
       </div>
+      {importCheck ? (
+        <ImportCheckCard
+          locale={locale}
+          check={importCheck}
+          busy={busy}
+          onSave={() => void saveImport()}
+          onCancel={() => setImportCheck(null)}
+        />
+      ) : null}
       {message ? (
         <p
           role={message.tone === "error" ? "alert" : "status"}

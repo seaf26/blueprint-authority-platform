@@ -440,6 +440,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('subcategoryId')->middleware('throttle:60,1')->name('company-rates.subcategories.update');
         Route::post('company/rate-items/commands:move', [CompanyRateLibraryController::class, 'moveItems'])
             ->middleware('throttle:30,1')->name('company-rates.items.move');
+        Route::post('company/rate-items/commands:import', [CompanyRateLibraryController::class, 'importItems'])
+            ->middleware('throttle:30,1')->name('company-rates.items.import');
         Route::post('company/rate-items', [CompanyRateLibraryController::class, 'storeItem'])
             ->middleware('throttle:60,1')->name('company-rates.items.store');
         Route::get('company/rate-items/output-check', [CompanyRateLibraryController::class, 'outputCheck'])->name('company-rates.output-check');

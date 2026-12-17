@@ -34,6 +34,8 @@ const ratesModule = loadTypescript(new URL("../src/lib/company/rates.ts", import
 const workModule = loadTypescript(new URL("../src/lib/company/work-items.ts", import.meta.url), {
   "./rates": ratesModule,
 });
+const boqSheet = await import("../src/lib/boq-sheet.mjs");
+const excelModule = loadTypescript(new URL("../src/lib/company/work-items-excel.ts", import.meta.url));
 const { RatesWorkspace } = loadTypescript(
   new URL("../src/app/(main)/dashboard/company/rates/rates-workspace.tsx", import.meta.url),
   {
@@ -46,6 +48,8 @@ const { RatesWorkspace } = loadTypescript(
     },
     "@/lib/company/rates": ratesModule,
     "@/lib/company/work-items": workModule,
+    "@/lib/company/work-items-excel": excelModule,
+    "@/lib/boq-sheet.mjs": boqSheet,
     "@/lib/i18n/work-items-copy": copyModule,
   },
 );
@@ -143,4 +147,96 @@ test("both languages have the same words, and a name falls back to the other lan
   assert.equal(workModule.inLanguage("en", "أبواب", "  "), "أبواب");
   assert.equal(workModule.otherLanguage("en", "أبواب", "Doors"), "أبواب");
   assert.equal(workModule.otherLanguage("en", null, "Doors"), "");
+});
+
+test("the Excel download reads back into the same rows, and the Key column is hidden", async () => {
+  const { IMPORT_FIELDS, EXCEL_HEADER, libraryTable, readSheetRows } = excelModule;
+  const header = IMPORT_FIELDS.map((field) => EXCEL_HEADER[field]);
+  const table = libraryTable(items, tree.categories);
+  assert.deepEqual(
+    table.map((row) => row[0]),
+    ["RC-01", "OLD-07"],
+    "grouped items first, not grouped last",
+  );
+  const bytes = boqSheet.tableToXlsx("Work items", header, table, { rtl: true, hidden: [11] });
+  const { default: readExcelFile } = await import("read-excel-file/node");
+  const sheets = await readExcelFile(Buffer.from(bytes));
+  const read = readSheetRows(sheets[0].data);
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.columns, [...IMPORT_FIELDS]);
+  assert.equal(read.rows[0].line, 2);
+  assert.equal(read.rows[0].code, "RC-01");
+  assert.equal(read.rows[0].categoryEn, "Concrete works");
+  assert.equal(read.rows[0].csiCode, "03 30 00");
+  assert.equal(read.rows[0].key, "i1");
+  assert.equal(read.rows[1].subcategoryAr, null);
+  assert.match(new TextDecoder().decode(bytes), /hidden="1"/);
+});
+
+test("a company's own sheet is matched loosely, and a single description column takes the language of its text", () => {
+  const { readSheetRows } = excelModule;
+  const own = readSheetRows([
+    ["Rates 2026"],
+    [],
+    ["Item No", "Description", "UOM", "Qty", "Sub-category", "CSI"],
+    ["A-1", "حفر في تربة عادية", "م3", "1,200", "الحفر", "31 23 16"],
+    [null, null, null, null, null, null],
+    [101, "ردم بناتج الحفر", "م3", 50, null, null],
+  ]);
+  assert.equal(own.ok, true);
+  assert.deepEqual(own.columns, ["code", "descriptionAr", "unit", "defaultQuantity", "subcategoryAr", "csiCode"]);
+  assert.deepEqual(
+    own.rows.map((row) => [row.line, row.code, row.defaultQuantity]),
+    [
+      [4, "A-1", "1,200"],
+      [6, "101", 50],
+    ],
+  );
+  assert.deepEqual(
+    readSheetRows([
+      ["Description", "Unit"],
+      ["x", "m"],
+    ]),
+    { ok: false, reason: "noCode" },
+  );
+  assert.deepEqual(
+    readSheetRows([
+      ["Code", "Unit"],
+      ["x", "m"],
+    ]),
+    { ok: false, reason: "noDescription" },
+  );
+  assert.deepEqual(readSheetRows([["الكود", "البيان"]]), { ok: false, reason: "empty" });
+});
+
+test("every API problem word and file reason has text in both languages", () => {
+  const problems = [
+    "notText",
+    "tooLong",
+    "codeBad",
+    "codeTwice",
+    "codeTaken",
+    "csiBad",
+    "quantityBad",
+    "keyUnknown",
+    "descriptionMissing",
+    "unitMissing",
+    "subcategoryMissing",
+    "subcategoryNameMissing",
+    "subcategoryUnclear",
+    "categoryMissing",
+    "groupOff",
+  ];
+  for (const locale of ["en", "ar"]) {
+    const words = copyModule.workItemsCopy[locale];
+    assert.deepEqual(Object.keys(words.problems).sort(), [...problems].sort());
+    assert.deepEqual(Object.keys(words.readProblems).sort(), [
+      "empty",
+      "noCode",
+      "noDescription",
+      "notExcel",
+      "tooMany",
+    ]);
+    assert.deepEqual(Object.keys(words.fields).sort(), [...excelModule.IMPORT_FIELDS].sort());
+  }
 });

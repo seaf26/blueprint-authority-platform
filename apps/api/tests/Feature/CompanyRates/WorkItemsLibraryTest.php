@@ -215,6 +215,118 @@ final class WorkItemsLibraryTest extends TestCase
     }
 
     /** @return array<string,mixed> */
+    public function test_an_excel_import_is_checked_first_and_saved_all_or_nothing(): void
+    {
+        Passport::actingAs($this->procurement);
+        $sub = $this->subcategory(self::OWNER_ID, '03 30 00');
+        $old = $this->postJson('/api/v1/company/rate-items', ['recordVersion' => 0, 'item' => $this->grouped($sub)])->assertOk()->json('data');
+        $columns = ['code', 'descriptionAr', 'descriptionEn', 'unit', 'defaultQuantity', 'categoryAr', 'categoryEn', 'subcategoryAr', 'subcategoryEn', 'csiCode', 'notes', 'key'];
+        $rows = [
+            // Updates the saved item by its key, moves it by CSI code inside its category name.
+            $this->row(2, ['key' => $old['id'], 'code' => 'RC-01', 'descriptionEn' => 'RC columns C30', 'unit' => 'm3', 'defaultQuantity' => '1,250.5',
+                'categoryEn' => 'concrete WORKS', 'csiCode' => '03 20 00']),
+            // A new item in an existing subcategory, found by its Arabic name only.
+            $this->row(3, ['code' => 'BLK-20', 'descriptionAr' => 'مباني بلوك 20 سم', 'unit' => 'م2', 'subcategoryAr' => 'مباني البلوك']),
+            // A new category and subcategory.
+            $this->row(4, ['code' => 'SOL-01', 'descriptionEn' => 'Solar panel 550 W', 'unit' => 'no', 'categoryEn' => 'Solar works',
+                'subcategoryEn' => 'PV panels', 'csiCode' => '48 14 00']),
+            // A second item into the planned subcategory: no second copy is planned.
+            $this->row(5, ['code' => 'SOL-02', 'descriptionEn' => 'Inverter 10 kW', 'unit' => 'no', 'categoryEn' => 'Solar works', 'subcategoryEn' => 'pv panels']),
+            // No group at all: not grouped.
+            $this->row(6, ['code' => 'MISC-1', 'descriptionEn' => 'Site sign board', 'unit' => 'no']),
+        ];
+
+        $check = $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => $columns, 'rows' => $rows, 'save' => false])
+            ->assertOk()->json('data');
+        $this->assertSame(['rows' => 5, 'added' => 4, 'updated' => 1, 'newCategories' => 1, 'newSubcategories' => 1, 'notGrouped' => 1,
+            'problemCount' => 0, 'problems' => [], 'saved' => false], $check);
+        $this->assertSame(1, DB::table('company_rate_items')->where('company_id', self::OWNER_ID)->count(), 'a check saves nothing');
+
+        // One bad row stops the whole file.
+        $bad = [...$rows,
+            $this->row(7, ['code' => 'BLK-20', 'descriptionEn' => 'Again', 'unit' => 'm2']),
+            $this->row(8, ['code' => 'Q-1', 'descriptionEn' => 'Fill', 'unit' => 'm3', 'defaultQuantity' => 'twenty']),
+            $this->row(9, ['code' => 'G-1', 'descriptionEn' => 'Glass', 'unit' => 'm2', 'categoryEn' => 'Concrete works']),
+            $this->row(10, ['code' => 'G-2', 'unit' => 'm2']),
+            $this->row(11, ['code' => 'G 3', 'descriptionEn' => 'Bad code', 'unit' => 'm2']),
+            $this->row(12, ['key' => '7b000000-0000-0000-0000-000000000009', 'code' => 'G-4', 'descriptionEn' => 'Unknown key', 'unit' => 'm2']),
+        ];
+        $refused = $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => $columns, 'rows' => $bad, 'save' => true])
+            ->assertOk()->json('data');
+        $this->assertFalse($refused['saved']);
+        $this->assertSame([
+            ['line' => 7, 'problem' => 'codeTwice'], ['line' => 8, 'problem' => 'quantityBad'], ['line' => 9, 'problem' => 'subcategoryMissing'],
+            ['line' => 10, 'problem' => 'descriptionMissing'], ['line' => 11, 'problem' => 'codeBad'], ['line' => 12, 'problem' => 'keyUnknown'],
+        ], $refused['problems']);
+        $this->assertSame(1, DB::table('company_rate_items')->where('company_id', self::OWNER_ID)->count());
+        $this->assertSame(0, DB::table('company_work_categories')->where('company_id', self::OWNER_ID)->where('name_en', 'Solar works')->count());
+
+        $saved = $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => $columns, 'rows' => $rows, 'save' => true])
+            ->assertOk()->json('data');
+        $this->assertTrue($saved['saved']);
+        $this->assertCount(5, $saved['items']);
+        $items = collect($saved['items'])->keyBy('code');
+        $this->assertSame($this->subcategory(self::OWNER_ID, '03 20 00'), $items['RC-01']['subcategoryId']);
+        $this->assertNull($items['RC-01']['descriptionAr'], 'a column the file has replaces the value, even when empty');
+        $this->assertSame('RC columns C30', $items['RC-01']['description']);
+        $this->assertEquals(1250.5, $items['RC-01']['defaultQuantity']);
+        $this->assertSame('RC columns', $items['RC-01']['nameEn'], 'fields outside the Excel layout are kept');
+        $this->assertSame(2, $items['RC-01']['recordVersion']);
+        $this->assertSame($items['SOL-01']['subcategoryId'], $items['SOL-02']['subcategoryId']);
+        $this->assertNull($items['MISC-1']['subcategoryId']);
+        $solar = collect($saved['categories'])->firstWhere('nameEn', 'Solar works');
+        $this->assertSame('48 14 00', $solar['subcategories'][0]['csiCode']);
+        $this->assertFalse($solar['starter']);
+
+        // A file without the group columns leaves an item's group as it is.
+        $this->postJson('/api/v1/company/rate-items/commands:import', [
+            'columns' => ['code', 'unit'], 'rows' => [$this->row(2, ['code' => 'rc-01', 'unit' => 'm³'])], 'save' => true,
+        ])->assertOk()->assertJsonPath('data.updated', 1);
+        $this->assertSame($items['RC-01']['subcategoryId'], DB::table('company_rate_items')->where('code', 'RC-01')->value('subcategory_id'));
+        $this->assertSame('RC columns C30', DB::table('company_rate_items')->where('code', 'RC-01')->value('description_en'));
+    }
+
+    public function test_an_import_refuses_switched_off_groups_other_companies_and_readers(): void
+    {
+        Passport::actingAs($this->procurement);
+        $this->subcategory(self::OWNER_ID, '03 30 00');
+        DB::table('company_work_subcategories')->where('company_id', self::OWNER_ID)->where('csi_code', '03 40 00')->update(['is_active' => false]);
+        $columns = ['code', 'descriptionEn', 'unit', 'categoryEn', 'subcategoryEn', 'csiCode'];
+        $check = $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => $columns, 'rows' => [
+            $this->row(2, ['code' => 'PC-1', 'descriptionEn' => 'Precast slab', 'unit' => 'm2', 'categoryEn' => 'Concrete works', 'csiCode' => '03 40 00']),
+        ], 'save' => false])->assertOk()->json('data');
+        $this->assertSame([['line' => 2, 'problem' => 'groupOff']], $check['problems']);
+
+        // Another company's item with the same code is not touched: this company gets its own.
+        Passport::actingAs($this->otherEstimator);
+        $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => ['code', 'descriptionEn', 'unit'], 'rows' => [
+            $this->row(2, ['code' => 'PC-1', 'descriptionEn' => 'Theirs', 'unit' => 'm2']),
+        ], 'save' => true])->assertOk()->assertJsonPath('data.added', 1);
+        $this->assertSame(0, DB::table('company_rate_items')->where('company_id', self::OWNER_ID)->count());
+
+        Passport::actingAs($this->siteEngineer);
+        $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => ['code', 'descriptionEn', 'unit'], 'rows' => [
+            $this->row(2, ['code' => 'X-1', 'descriptionEn' => 'Reader', 'unit' => 'm2']),
+        ], 'save' => false])->assertForbidden();
+
+        // Shape checks: a code column is needed and rows carry every field.
+        Passport::actingAs($this->procurement);
+        $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => ['descriptionEn'], 'rows' => [
+            $this->row(2, ['descriptionEn' => 'No code']),
+        ], 'save' => false])->assertStatus(422);
+        $this->postJson('/api/v1/company/rate-items/commands:import', ['columns' => ['code'], 'rows' => [['line' => 2, 'code' => 'A']], 'save' => false])
+            ->assertStatus(422);
+    }
+
+    /** @param  array<string,mixed>  $values */
+    private function row(int $line, array $values): array
+    {
+        return ['line' => $line] + $values + array_fill_keys([
+            'key', 'code', 'descriptionAr', 'descriptionEn', 'unit', 'defaultQuantity', 'categoryAr', 'categoryEn',
+            'subcategoryAr', 'subcategoryEn', 'csiCode', 'notes',
+        ], null);
+    }
+
     private function grouped(string $subcategoryId, string $code = 'RC-01'): array
     {
         return [

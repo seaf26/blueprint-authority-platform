@@ -3,6 +3,7 @@
 namespace App\Modules\CompanyRates;
 
 use App\Models\User;
+use App\Modules\CompanyRates\WorkItems\WorkItemImport;
 use App\Modules\CompanyRates\WorkItems\WorkItemTaxonomy;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\IdentityAccess\Services\OnboardingAdministration;
@@ -31,6 +32,7 @@ final readonly class CompanyRateLibrary
         private CurrentCustomerAuthority $authority,
         private OnboardingAdministration $administration,
         private WorkItemTaxonomy $taxonomy,
+        private WorkItemImport $import,
     ) {}
 
     /**
@@ -108,6 +110,35 @@ final readonly class CompanyRateLibrary
         }
 
         return ['status' => 'saved', 'result' => [
+            'items' => array_values($this->itemRows($member['companyId'])),
+        ] + $this->taxonomy->tree($member['companyId']) + ['canEdit' => true]];
+    }
+
+    /**
+     * Spec 359 part 3: check Excel rows (save false) or save them all at once (save true, only when every row is fine).
+     * A check answers with counts and the first ten problems; a save also answers with the items and the tree.
+     *
+     * @return array{status:string,result?:array<string,mixed>}
+     */
+    public function importItems(User $user, mixed $columns, mixed $rows, bool $save): array
+    {
+        $member = $this->member($user);
+        if ($member === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $member['canEdit']) {
+            return ['status' => 'denied'];
+        }
+        $this->taxonomy->ensureStarterSet($member['companyId']);
+        $outcome = $this->import->run($member['companyId'], $member['accountId'], $columns, $rows, $save);
+        if ($outcome['status'] === 'invalid') {
+            return $outcome;
+        }
+        if ($outcome['status'] === 'checked') {
+            return ['status' => 'ready', 'result' => $outcome['result']];
+        }
+
+        return ['status' => 'saved', 'result' => $outcome['result'] + [
             'items' => array_values($this->itemRows($member['companyId'])),
         ] + $this->taxonomy->tree($member['companyId']) + ['canEdit' => true]];
     }

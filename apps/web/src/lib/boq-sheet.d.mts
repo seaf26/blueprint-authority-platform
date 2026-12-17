@@ -67,6 +67,14 @@ export function sheetToXlsx(
   rates?: Record<string, string> | null,
 ): Uint8Array;
 
+/** Spec 359 part 3: a plain one-sheet table as .xlsx (bold frozen header row). */
+export function tableToXlsx(
+  sheetName: string,
+  header: string[],
+  rows: (string | number | null)[][],
+  options?: { rtl?: boolean; widths?: number[]; hidden?: number[] },
+): Uint8Array;
+
 export type BoqRates = Record<string, string>;
 export type BoqPriceReportKind =
   | "repeated"

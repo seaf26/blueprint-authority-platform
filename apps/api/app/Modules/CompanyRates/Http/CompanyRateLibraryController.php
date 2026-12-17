@@ -64,6 +64,20 @@ final class CompanyRateLibraryController extends Controller
         return $this->respond($library->moveItems($user, $ids, $input['subcategoryId']));
     }
 
+    /** Spec 359 part 3: Excel rows the browser read; save false only checks them. */
+    public function importItems(Request $request, CompanyRateLibrary $library): JsonResponse
+    {
+        $user = $request->user();
+        $input = $request->json()->all();
+        $keys = array_keys($input);
+        sort($keys);
+        if (! $user instanceof User || $keys !== ['columns', 'rows', 'save'] || ! is_bool($input['save'])) {
+            return $this->error('VALIDATION_FAILED', 'Send columns, rows (1 to 2000) and save.', 422);
+        }
+
+        return $this->respond($library->importItems($user, $input['columns'], $input['rows'], $input['save']));
+    }
+
     public function storeItem(Request $request, CompanyRateLibrary $library): JsonResponse
     {
         return $this->save($request, fn (User $user, mixed $value, int $version): array => $library->saveItem($user, null, $value, $version), 'item');

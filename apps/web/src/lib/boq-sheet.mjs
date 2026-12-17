@@ -558,6 +558,46 @@ export function sheetToXlsx(sheet, labels, rtl, rates = null) {
   return workbook(labels.sheetName, sheetXml, styles);
 }
 
+/**
+ * Spec 359 part 3: a plain one-sheet table as .xlsx: a bold header row (frozen), then text or number cells.
+ * `widths` are column widths in characters; `hidden` lists column indexes to hide (for ids).
+ */
+export function tableToXlsx(sheetName, header, rows, { rtl = false, widths = [], hidden = [] } = {}) {
+  const cell = (column, rowNumber, value, style) => {
+    const ref = `${columnName(column)}${rowNumber}`;
+    const s = style ? ` s="${style}"` : "";
+    if (value === null || value === undefined || value === "") return "";
+    if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"${s}><v>${value}</v></c>`;
+    return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+  };
+  const line = (values, rowNumber, style) =>
+    `<row r="${rowNumber}">${values.map((value, index) => cell(index, rowNumber, value, style)).join("")}</row>`;
+  const body = [line(header, 1, 1), ...rows.map((values, index) => line(values, index + 2, 2))].join("");
+  const cols = header
+    .map(
+      (_, index) =>
+        `<col min="${index + 1}" max="${index + 1}" width="${widths[index] ?? 16}" customWidth="1"${hidden.includes(index) ? ' hidden="1"' : ""}/>`,
+    )
+    .join("");
+  const sheetXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<sheetViews><sheetView workbookViewId="0"${rtl ? ' rightToLeft="1"' : ""}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
+  const styles =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>` +
+    `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>` +
+    `<fill><patternFill patternType="solid"><fgColor rgb="FFEFEFEA"/></patternFill></fill></fills>` +
+    `<borders count="2"><border/><border><left style="thin"><color rgb="FFD0D0CC"/></left><right style="thin"><color rgb="FFD0D0CC"/></right><top style="thin"><color rgb="FFD0D0CC"/></top><bottom style="thin"><color rgb="FFD0D0CC"/></bottom></border></borders>` +
+    `<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/>` +
+    `<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>` +
+    `<xf borderId="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>` +
+    `</cellXfs></styleSheet>`;
+  return workbook(sheetName, sheetXml, styles);
+}
+
 /** A one-sheet .xlsx file from the sheet's XML and its styles. */
 function workbook(sheetName, sheetXml, styles) {
   const name = xml(

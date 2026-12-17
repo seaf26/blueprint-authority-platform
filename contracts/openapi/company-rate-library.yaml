@@ -140,6 +140,47 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/rate-items/commands:import:
+    post:
+      operationId: importCompanyRateItems
+      summary: >-
+        Spec 359 part 3: rows the browser read from the library's Excel layout. With save false the rows are only checked.
+        With save true they are saved all or nothing: any bad row saves nothing and the first ten problems come back.
+        A row whose key (item id) or code matches an item updates it, only in the columns listed; other rows add items.
+        Missing categories and subcategories are created; a row with no group is not grouped (an updated item keeps its own).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [columns, rows, save]
+              properties:
+                columns:
+                  type: array
+                  description: The columns the file has. code is required.
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/ImportField' }
+                rows: { type: array, minItems: 1, maxItems: 2000, items: { $ref: '#/components/schemas/ImportRow' } }
+                save: { type: boolean }
+      responses:
+        '200':
+          description: >-
+            The check (saved false), or the save (saved true, with all items and the tree). A refused save is still 200
+            with saved false and the problems.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ImportResult' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/company/rate-items/output-check:
     get:
       operationId: readCompanyOutputCheck
@@ -403,6 +444,55 @@ components:
             - { $ref: '#/components/schemas/WorkGroupInput' }
             - { type: object, required: [categoryId], properties: { categoryId: { type: string, format: uuid } } }
         recordVersion: { const: 0 }
+    ImportField:
+      type: string
+      enum: [categoryAr, categoryEn, code, csiCode, defaultQuantity, descriptionAr, descriptionEn, key, notes, subcategoryAr, subcategoryEn, unit]
+    ImportRow:
+      type: object
+      additionalProperties: false
+      required: [line, key, code, descriptionAr, descriptionEn, unit, defaultQuantity, categoryAr, categoryEn, subcategoryAr, subcategoryEn, csiCode, notes]
+      properties:
+        line: { type: integer, minimum: 1, description: The row number in the sheet, used in problems. }
+        key: { type: [string, 'null'], maxLength: 36 }
+        code: { type: [string, 'null'], maxLength: 40 }
+        descriptionAr: { type: [string, 'null'], maxLength: 300 }
+        descriptionEn: { type: [string, 'null'], maxLength: 300 }
+        unit: { type: [string, 'null'], maxLength: 20 }
+        defaultQuantity: { type: [number, string, 'null'], description: A number, or text such as "1,250.5". }
+        categoryAr: { type: [string, 'null'], maxLength: 200 }
+        categoryEn: { type: [string, 'null'], maxLength: 200 }
+        subcategoryAr: { type: [string, 'null'], maxLength: 200 }
+        subcategoryEn: { type: [string, 'null'], maxLength: 200 }
+        csiCode: { type: [string, 'null'], maxLength: 20 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+    ImportResult:
+      type: object
+      required: [rows, added, updated, newCategories, newSubcategories, notGrouped, problemCount, problems, saved]
+      properties:
+        rows: { type: integer }
+        added: { type: integer }
+        updated: { type: integer }
+        newCategories: { type: integer }
+        newSubcategories: { type: integer }
+        notGrouped: { type: integer }
+        problemCount: { type: integer }
+        problems:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [line, problem]
+            properties:
+              line: { type: integer }
+              problem:
+                type: string
+                enum: [notText, tooLong, codeBad, codeTwice, codeTaken, csiBad, quantityBad, keyUnknown, descriptionMissing,
+                  unitMissing, subcategoryMissing, subcategoryNameMissing, subcategoryUnclear, categoryMissing, groupOff]
+        saved: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/RateItem' } }
+        categories: { $ref: '#/components/schemas/WorkCategoriesEnvelope/properties/data/properties/categories' }
+        notGroupedCount: { type: integer }
+        canEdit: { type: boolean }
     WorkSubcategoryChange:
       type: object
       additionalProperties: false
