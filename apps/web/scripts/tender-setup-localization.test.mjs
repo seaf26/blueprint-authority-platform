@@ -15,9 +15,6 @@ const requiredCopy = [
   "loadFailed",
   "workFields",
   "noWorkFields",
-  "projectQualificationRules",
-  "criteriaVersions",
-  "createCriteriaVersion",
   "errors",
 ];
 
@@ -46,9 +43,7 @@ test("Tender setup screen and status copy support English and Arabic", async () 
   assert.match(page, /<PageHeader locale={locale} title={copy.title}/);
   assert.match(workspace, /lang=\{locale\}/);
   assert.match(workspace, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
-  assert.match(workspace, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-US"\)/);
-  assert.match(workspace, /<pre dir="ltr"/);
-  assert.match(workspace, /<Textarea[\s\S]*?dir="ltr"/);
-  assert.match(workspace, /<Input\s+id="criteria-project-id"\s+dir="ltr"/);
+  // Project qualification rules were removed from this page: prequal terms come from the owner's tender form.
+  assert.doesNotMatch(workspace, /projectQualificationRules|criteria-versions|criteria-project-id/);
   assert.doesNotMatch(workspace, /setStatus\(\{ kind: "message", text: "(?:Your |The |Enter |Load |Saved\.)/);
 });

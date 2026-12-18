@@ -1088,9 +1088,9 @@ export const dashboardMessages = {
       activeLabel: "Active workspace",
       tenderSetup: {
         metadataTitle: "Tender setup | Blueprint Authority",
-        metadataDescription: "Manage the Tender work-field catalog and project-specific qualification criteria.",
+        metadataDescription: "Manage the Tender work-field catalog.",
         title: "Tender setup",
-        description: "Manage the work-field list and the qualification rules attached to a specific project.",
+        description: "Manage the work-field list used when setting up tenders. Prequalification terms are set by the owner in each tender.",
         accessRequired: "Protected Platform access required",
         loadFailed: "Tender setup could not be loaded",
         accessDescription:
@@ -7138,9 +7138,9 @@ export const dashboardMessages = {
       activeLabel: "مساحة العمل النشطة",
       tenderSetup: {
         metadataTitle: "إعداد المناقصات | Blueprint Authority",
-        metadataDescription: "إدارة مجالات العمل ومعايير التأهيل الخاصة بكل مشروع.",
+        metadataDescription: "إدارة قائمة مجالات العمل للمناقصات.",
         title: "إعداد المناقصات",
-        description: "إدارة قائمة مجالات العمل وقواعد التأهيل المرتبطة بمشروع محدد.",
+        description: "إدارة قائمة مجالات العمل المستخدمة عند إعداد المناقصات. شروط التأهيل يحددها المالك داخل كل مناقصة.",
         accessRequired: "يلزم توفر صلاحية المنصة المحمية",
         loadFailed: "تعذر تحميل إعداد المناقصات",
         accessDescription:
