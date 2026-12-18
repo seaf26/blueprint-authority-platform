@@ -2,6 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 
+import { ChevronDown, Pencil, Trash2 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tableToXlsx } from "@/lib/boq-sheet.mjs";
@@ -734,6 +736,9 @@ export function RatesWorkspace({
     if (selectedCategory && !selectedCategory.subcategories.some((sub) => sub.id === item.subcategoryId)) return false;
     return itemMatches(item);
   });
+  // Owner request 18 Dec 2026 (cleaner table): the crew-output and cost columns show only when an item shown has one.
+  const showOutput = visible.some((item) => item.outputPerDay !== null);
+  const showCost = visible.some((item) => item.cost.total > 0);
 
   function pick(key: string) {
     setSelected(key);
@@ -948,7 +953,13 @@ export function RatesWorkspace({
       } ${extra}`}
     >
       <span className="min-w-0 flex-1">{label}</span>
-      <span className={`text-xs tabular-nums ${selected === key ? "" : "text-muted-foreground"}`}>{count}</span>
+      <span
+        className={`rounded-full px-1.5 text-xs tabular-nums ${
+          selected === key ? "" : count === 0 ? "text-muted-foreground/50" : "bg-muted text-muted-foreground"
+        }`}
+      >
+        {count}
+      </span>
     </button>
   );
 
@@ -1018,7 +1029,7 @@ export function RatesWorkspace({
             {words.addCategory}
           </Button>
         ) : null}
-        <Button type="button" variant="outline" onClick={downloadExcel}>
+        <Button type="button" variant="outline" className="ms-auto" onClick={downloadExcel}>
           {words.downloadExcel}
         </Button>
         {canEdit ? (
@@ -1082,17 +1093,27 @@ export function RatesWorkspace({
                       items.some((item) => item.subcategoryId === sub.id && itemMatches(item))),
                 );
                 if ((!showOff && !category.active) || (query.trim() && subs.length === 0)) return null;
+                // Owner request 18 Dec 2026 (shorter list): a category shows its sections only when it is picked,
+                // one of its sections is picked, or a search is typed.
+                const open =
+                  query.trim() !== "" ||
+                  selected === `cat:${category.id}` ||
+                  category.subcategories.some((sub) => sub.id === selected);
                 return (
                   <div key={category.id} className="mt-1">
                     {treeButton(
                       `cat:${category.id}`,
-                      <span className={category.active ? "" : "opacity-60"}>
+                      <span className={`flex items-center gap-1 ${category.active ? "" : "opacity-60"}`}>
+                        <ChevronDown
+                          aria-hidden
+                          className={`size-3.5 shrink-0 transition-transform ${open ? "" : "-rotate-90 rtl:rotate-90"}`}
+                        />
                         {inLanguage(locale, category.nameAr, category.nameEn)}
                       </span>,
                       category.subcategories.reduce((sum, sub) => sum + (counts.get(sub.id) ?? 0), 0),
                       "font-semibold",
                     )}
-                    <div className="ms-3 flex flex-col gap-0.5">
+                    <div className={open ? "ms-3 flex flex-col gap-0.5 border-s ps-1" : "hidden"}>
                       {subs.map((sub) =>
                         treeButton(
                           sub.id,
@@ -1171,9 +1192,23 @@ export function RatesWorkspace({
             </div>
           ) : null}
           {visible.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{items.length === 0 ? copy.empty : words.noItems}</p>
+            <p className="text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm">
+              {items.length === 0 ? copy.empty : words.noItems}
+            </p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
+              <div className="bg-muted/30 text-muted-foreground flex items-center justify-between border-b px-3 py-2 text-xs">
+                <span>
+                  {selected === "all" && !query.trim()
+                    ? words.allItems
+                    : selectedSub
+                      ? inLanguage(locale, selectedSub.sub.nameAr, selectedSub.sub.nameEn)
+                      : selectedCategory
+                        ? inLanguage(locale, selectedCategory.nameAr, selectedCategory.nameEn)
+                        : words.allItems}
+                </span>
+                <span className="tabular-nums">{fill(words.itemCount, { count: visible.length })}</span>
+              </div>
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
                   <tr>
@@ -1181,9 +1216,9 @@ export function RatesWorkspace({
                     <th className="px-2 py-2 text-start font-medium">{copy.code}</th>
                     <th className="px-2 py-2 text-start font-medium">{copy.description}</th>
                     <th className="px-2 py-2 text-start font-medium">{copy.unit}</th>
-                    <th className="px-2 py-2 text-end font-medium">{copy.outputPerDay}</th>
-                    <th className="px-2 py-2 text-end font-medium">{copy.directCost}</th>
-                    <th className="px-2 py-2" />
+                    {showOutput ? <th className="px-2 py-2 text-end font-medium">{copy.outputPerDay}</th> : null}
+                    {showCost ? <th className="px-2 py-2 text-end font-medium">{copy.directCost}</th> : null}
+                    {canEdit ? <th className="w-20 px-2 py-2" /> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -1191,7 +1226,7 @@ export function RatesWorkspace({
                     const place = item.subcategoryId ? subById.get(item.subcategoryId) : null;
                     const other = otherLanguage(locale, item.descriptionAr, item.descriptionEn);
                     return (
-                      <tr key={item.id} className="border-t align-top">
+                      <tr key={item.id} className="group hover:bg-muted/40 border-t align-top">
                         {canEdit ? (
                           <td className="px-2 py-2">
                             <input
@@ -1209,52 +1244,70 @@ export function RatesWorkspace({
                             />
                           </td>
                         ) : null}
-                        <td className="px-2 py-2 font-mono text-xs whitespace-nowrap" dir="ltr">
+                        <td className="text-muted-foreground px-2 py-2.5 font-mono text-xs whitespace-nowrap" dir="ltr">
                           {item.code}
                         </td>
-                        <td className="min-w-64 px-2 py-2">
-                          <div dir="auto">{itemDescription(locale, item)}</div>
+                        <td className="min-w-64 px-2 py-2.5">
+                          <div className="leading-snug" dir="auto">
+                            {itemDescription(locale, item)}
+                          </div>
                           {other ? (
                             <div className="text-muted-foreground text-xs" dir="auto">
                               {other}
                             </div>
                           ) : null}
                           {place && !selectedSub ? (
-                            <div className="text-muted-foreground text-xs">
+                            <div className="text-muted-foreground/80 mt-0.5 text-xs">
                               {place.sub.csiCode ? <span dir="ltr">{place.sub.csiCode} · </span> : null}
                               {inLanguage(locale, place.sub.nameAr, place.sub.nameEn)}
                             </div>
                           ) : null}
                         </td>
-                        <td className="px-2 py-2" dir="auto">
-                          {item.unit}
+                        <td className="px-2 py-2.5">
+                          {item.unit ? (
+                            <span className="bg-muted rounded px-1.5 py-0.5 text-xs whitespace-nowrap" dir="auto">
+                              {item.unit}
+                            </span>
+                          ) : null}
                         </td>
-                        <td className="px-2 py-2 text-end">{plain(item.outputPerDay, locale)}</td>
-                        <td className="px-2 py-2 text-end font-semibold">{money(item.cost.total, locale)}</td>
-                        <td className="px-2 py-2">
-                          {canEdit ? (
-                            <div className="flex justify-end gap-1">
+                        {showOutput ? (
+                          <td className="px-2 py-2.5 text-end tabular-nums">{plain(item.outputPerDay, locale)}</td>
+                        ) : null}
+                        {showCost ? (
+                          <td className="px-2 py-2.5 text-end font-semibold tabular-nums">
+                            {money(item.cost.total, locale)}
+                          </td>
+                        ) : null}
+                        {canEdit ? (
+                          <td className="px-2 py-1.5">
+                            <div className="flex justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
+                                className="size-8"
+                                title={copy.edit}
+                                aria-label={`${copy.edit} ${item.code}`}
                                 disabled={busy}
                                 onClick={() => setEditing(item.id)}
                               >
-                                {copy.edit}
+                                <Pencil className="size-4" />
                               </Button>
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
+                                className="text-destructive hover:text-destructive size-8"
+                                title={copy.remove}
+                                aria-label={`${copy.remove} ${item.code}`}
                                 disabled={busy}
                                 onClick={() => void remove(item)}
                               >
-                                {copy.remove}
+                                <Trash2 className="size-4" />
                               </Button>
                             </div>
-                          ) : null}
-                        </td>
+                          </td>
+                        ) : null}
                       </tr>
                     );
                   })}

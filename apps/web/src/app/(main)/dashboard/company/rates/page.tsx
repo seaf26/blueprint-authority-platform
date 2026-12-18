@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ratesCopy } from "@/lib/company/rates";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE } from "@/server/auth/bff";
+import { currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
 import { rateLibrary, workCategories } from "@/server/company-rates";
 
 import { RatesWorkspace } from "./rates-workspace";
@@ -27,7 +27,14 @@ export default async function Page() {
   if (!handle) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = ratesCopy[locale];
-  const [library, tree] = await Promise.all([rateLibrary(handle), workCategories(handle)]);
+  const [library, tree, customer] = await Promise.all([
+    rateLibrary(handle),
+    workCategories(handle),
+    currentCustomer(handle),
+  ]);
+  // Owner request 18 Dec 2026 (cleaner page): price build-ups and the output check are contractor pages, so only
+  // contractors see their buttons.
+  const contractor = customer.status === "ready" && customer.customer.companyTypes.includes("Contractor");
   return (
     <PageFrame locale={locale}>
       <PageHeader
@@ -35,14 +42,16 @@ export default async function Page() {
         title={copy.libraryTitle}
         description={copy.libraryIntro}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link href="/dashboard/company/price-buildups">{copy.buildupsLink}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/dashboard/company/rates/output">{copy.outputLink}</Link>
-            </Button>
-          </div>
+          contractor ? (
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link href="/dashboard/company/price-buildups">{copy.buildupsLink}</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/dashboard/company/rates/output">{copy.outputLink}</Link>
+              </Button>
+            </div>
+          ) : undefined
         }
       />
       {library && tree ? (
