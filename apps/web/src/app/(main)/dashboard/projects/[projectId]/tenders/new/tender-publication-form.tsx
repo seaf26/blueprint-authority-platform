@@ -70,7 +70,9 @@ type ProjectDocument = {
   filename: string;
   mediaType: string;
 };
-type PublicationCopy = { [Key in keyof typeof dashboardMessages.en.tenderPublication]: string };
+type PublicationCopy = {
+  [Key in Exclude<keyof typeof dashboardMessages.en.tenderPublication, "alternativesAllowedPoints">]: string;
+} & { alternativesAllowedPoints: readonly string[] };
 type Props = {
   projectId: string;
   workFields: TenderWorkField[];
@@ -660,6 +662,11 @@ export function TenderPublicationForm({
                 title={copy.alternativesAllowed}
                 help={copy.alternativesAllowedHelp}
               />
+              <ul className="grid list-disc gap-1.5 ps-5 text-muted-foreground text-sm">
+                {copy.alternativesAllowedPoints.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         ) : null}

@@ -405,8 +405,20 @@ export function TenderBidActions({
     }
   }
 
+  const alternativesCopy = dashboardMessages[locale].tenderAlternatives;
   return (
     <div className="space-y-5">
+    {alternativesAllowed ? (
+      <section className="rounded-lg border border-sky-300 bg-sky-50 p-4 text-sm dark:border-sky-800 dark:bg-sky-950/40">
+        <h2 className="font-semibold text-base">{alternativesCopy.noticeTitle}</h2>
+        <p className="mt-1">{alternativesCopy.noticeIntro}</p>
+        <ol className="mt-2 grid list-decimal gap-1.5 ps-5">
+          {alternativesCopy.noticePoints.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ol>
+      </section>
+    ) : null}
     <Card>
       <CardHeader>
         <CardTitle>{copy.title}</CardTitle>

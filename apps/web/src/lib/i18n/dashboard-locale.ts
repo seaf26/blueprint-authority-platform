@@ -5096,6 +5096,16 @@ export const dashboardMessages = {
     },
     tenderAlternatives: {
       title: "Technical alternatives",
+      noticeTitle: "This tender accepts technical alternatives",
+      noticeIntro: "The owner allows you to propose a different technical solution as well as your main bid. Read these rules before you add one:",
+      noticePoints: [
+        "Your base bid comes first: price and submit the tender exactly as drawn and specified. Alternatives can be added only after it is submitted.",
+        "An alternative is extra: it never replaces your base bid, and bids are compared on the base-bid prices only.",
+        "Send it before the bid deadline: give a title, the technical reason (what changes, why it is as good or better, and any effect on time) and supporting files such as drawings, calculations or catalogues.",
+        "No prices: an alternative has no price fields. Do not write prices in its text or files; your only prices are in your sealed financial envelope.",
+        "If the owner issues an addendum, alternatives sent before it must be sent again.",
+        "The owner's evaluation committee reviews each alternative and records whether it is acceptable or not acceptable.",
+      ],
       unsavedChanges: "This alternative draft or committee assessment/decision has unsaved changes.",
       leaveUnsavedConfirm: "Leave this page and discard the unsaved alternative or committee assessment/decision?",
       statusDraft: "Draft",
@@ -5598,6 +5608,13 @@ export const dashboardMessages = {
       alternativesAllowed: "Allow Contractors to submit separate technical alternatives",
       alternativesAllowedHelp:
         "Disabled unless the Owner enables it. Alternatives stay separate from the base bid and contain no price fields.",
+      alternativesAllowedPoints: [
+        "What it means: a bidder may propose a different way to do part of the work, for example a lighter slab system instead of the specified solid slab.",
+        "Left off: every bidder prices exactly the drawings and specifications, and nothing else can be sent.",
+        "Turned on: bidders see a clear notice on their bid page. After submitting their full base bid, they may add alternatives before the bid deadline: a title, the technical reason and supporting files.",
+        "No prices: an alternative has no price fields. Bids are compared on the sealed base-bid prices only, so an alternative never changes the price comparison.",
+        "Review: the consultant's design project director sends each alternative to the evaluation committee; members assess it with a reason, and the person named in the evaluation set-up records the final decision: acceptable or not acceptable.",
+      ],
       bondTerms: "Owner-provided bid bond terms",
       evidenceFormats: "Required pre-qualification evidence and accepted MIME types",
       evidenceFormatsPlaceholder:
@@ -10992,6 +11009,16 @@ export const dashboardMessages = {
     },
     tenderAlternatives: {
       title: "البدائل الفنية",
+      noticeTitle: "هذه المناقصة تقبل بدائل فنية",
+      noticeIntro: "يسمح المالك بأن تقترح حلًا فنيًا آخر بجانب عرضك الأساسي. اقرأ هذه القواعد قبل إضافة أي بديل:",
+      noticePoints: [
+        "العرض الأساسي أولًا: سعّر وقدّم المناقصة كما هي في الرسومات والمواصفات بالضبط. لا يمكن إضافة بدائل إلا بعد تقديمه.",
+        "البديل إضافة فقط: لا يحل محل عرضك الأساسي، وتتم مقارنة العطاءات على أسعار العرض الأساسي فقط.",
+        "أرسله قبل موعد تقديم العطاءات: اكتب عنوانًا، والسبب الفني (ما الذي يتغير، ولماذا هو مساوٍ أو أفضل، وأثره على المدة إن وجد)، وأرفق ملفات مؤيدة مثل الرسومات أو الحسابات أو الكتالوجات.",
+        "بدون أسعار: البديل ليس به خانات للأسعار. لا تكتب أسعارًا في نصه أو ملفاته؛ أسعارك الوحيدة موجودة في مظروفك المالي المختوم.",
+        "إذا أصدر المالك ملحقًا، يجب إرسال البدائل المقدمة قبله مرة أخرى.",
+        "تراجع لجنة التقييم لدى المالك كل بديل وتسجل هل هو مقبول أم غير مقبول.",
+      ],
       unsavedChanges: "توجد تغييرات غير محفوظة في مسودة البديل أو تقييم اللجنة أو قرارها.",
       leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإلغاء مسودة البديل أو تقييم اللجنة أو قرارها غير المحفوظ؟",
       statusDraft: "مسودة",
@@ -11476,6 +11503,13 @@ export const dashboardMessages = {
       alternativesAllowed: "السماح للمقاولين بتقديم بدائل فنية منفصلة",
       alternativesAllowedHelp:
         "يظل معطلاً ما لم يفعّله المالك. تبقى البدائل منفصلة عن العرض الأساسي ولا تتضمن حقولًا للأسعار.",
+      alternativesAllowedPoints: [
+        "المقصود: يجوز للمتقدم أن يقترح طريقة أخرى لتنفيذ جزء من الأعمال، مثل نظام سقف أخف بدل السقف المصمت الموجود في المواصفات.",
+        "إذا تُرك معطلًا: يسعّر كل المتقدمين الرسومات والمواصفات كما هي فقط، ولا يمكن إرسال أي بديل.",
+        "إذا فُعّل: يرى المتقدمون تنبيهًا واضحًا في صفحة العطاء. بعد تقديم العرض الأساسي كاملًا يمكنهم إضافة بدائل قبل موعد تقديم العطاءات: عنوان، والسبب الفني، والملفات المؤيدة.",
+        "بدون أسعار: البديل ليس به خانات للأسعار. تتم المقارنة على أسعار العرض الأساسي المختومة فقط، فلا يغيّر البديل مقارنة الأسعار.",
+        "المراجعة: يحيل مدير مشروع التصميم لدى الاستشاري كل بديل إلى لجنة التقييم، ويقيّمه الأعضاء مع ذكر السبب، ثم يسجل الشخص المحدد في إعداد التقييم القرار النهائي: مقبول أو غير مقبول.",
+      ],
       bondTerms: "شروط الضمان الابتدائي التي يقدمها المالك",
       evidenceFormats: "أدلة التأهيل المطلوبة وأنواع MIME المقبولة",
       evidenceFormatsPlaceholder:
