@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, CircleHelp, RotateCcw, Trash2 } from "lucide-react";
 
 import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   autoRef,
   type BoqColumns,
@@ -902,7 +903,7 @@ function SheetEditor({
                       key={`${label}-${index}`}
                       className={`px-2 py-2 text-start text-xs font-semibold ${index === 3 || index === 5 ? "text-end" : ""}`}
                     >
-                      {label}
+                      {index === 4 ? <KindHeader copy={copy} /> : label}
                     </th>
                   ),
                 )}
@@ -1013,9 +1014,7 @@ function SheetEditor({
           </datalist>
         </div>
       )}
-      <p className="text-muted-foreground text-xs">
-        {copy.pasteHint} {copy.kindsHelp}
-      </p>
+      <p className="text-muted-foreground text-xs">{copy.pasteHint}</p>
 
       <div className="grid gap-2 rounded-md border p-3">
         {inTender && !changedSinceUse ? (
@@ -1653,5 +1652,39 @@ export function BoqChoice({
         uploadSlot
       )}
     </section>
+  );
+}
+
+/** The Type column title with a (?) that explains the three kinds with examples. */
+function KindHeader({ copy }: { copy: BoqSheetCopy }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {copy.kind}
+      <Popover>
+        <PopoverTrigger
+          type="button"
+          aria-label={copy.kindsHelpOpen}
+          className="text-muted-foreground hover:text-foreground rounded-full"
+        >
+          <CircleHelp className="size-4" />
+        </PopoverTrigger>
+        <PopoverContent
+          className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto text-sm font-normal"
+          align="center"
+          collisionPadding={16}
+        >
+          <p className="mb-2 font-semibold">{copy.kindsHelpTitle}</p>
+          <ul className="grid gap-3">
+            {copy.kindsGuide.map((kind) => (
+              <li key={kind.name}>
+                <p className="font-medium">{kind.name}</p>
+                <p className="text-muted-foreground">{kind.what}</p>
+                <p className="text-muted-foreground mt-0.5 text-xs">{kind.example}</p>
+              </li>
+            ))}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </span>
   );
 }

@@ -98,6 +98,25 @@ export const boqSheetCopy = {
     kinds: { item: "Normal item", provisional: "Provisional sum", rateOnly: "Rate only" },
     kindsHelp:
       "Provisional sum: you fix the amount and bidders cannot change it. Rate only: bidders give a rate, not counted in the total.",
+    kindsHelpTitle: "What does Type mean?",
+    kindsHelpOpen: "Explain the Type column",
+    kindsGuide: [
+      {
+        name: "Normal item",
+        what: "You give the quantity; each bidder gives a unit rate. Amount = quantity × rate, counted in the bid total. Most lines are this.",
+        example: "Example: clay brick walls 25 cm, 120 m³ — the bidder prices one m³.",
+      },
+      {
+        name: "Provisional sum",
+        what: "You fix the amount; bidders cannot change it. It is added to every bid at the same figure, so it does not change the comparison. Paid later on the work actually done.",
+        example: "Example: unforeseen works EGP 200,000, or light fittings chosen by the owner EGP 50,000.",
+      },
+      {
+        name: "Rate only",
+        what: "Bidders give a unit rate with no quantity. It is not counted in the bid total; it fixes the price in case the work is needed.",
+        example: "Example: excavator hire per hour, or extra piles per linear metre.",
+      },
+    ],
     sectionTitle: "Section name",
     addLine: "Add line",
     removeLine: "Remove line",
@@ -361,6 +380,25 @@ export const boqSheetCopy = {
     amount: "مبلغ ثابت",
     kinds: { item: "بند عادي", provisional: "مبلغ احتياطي", rateOnly: "فئة فقط" },
     kindsHelp: "المبلغ الاحتياطي: تحدده أنت ولا يغيّره المتقدمون. فئة فقط: يقدّم المتقدم فئة لا تدخل في الإجمالي.",
+    kindsHelpTitle: "يعني إيه «النوع»؟",
+    kindsHelpOpen: "شرح عمود النوع",
+    kindsGuide: [
+      {
+        name: "بند عادي",
+        what: "أنت تكتب الكمية، والمتقدم يكتب سعر الوحدة. المبلغ = الكمية × السعر، ويدخل في إجمالي العطاء. أغلب البنود من هذا النوع.",
+        example: "مثال: مباني طوب طفلي 25 سم، 120 م3، والمتقدم يسعّر المتر المكعب.",
+      },
+      {
+        name: "مبلغ احتياطي",
+        what: "أنت تحدد المبلغ، ولا يستطيع المتقدم تغييره. يُضاف لكل العطاءات بنفس الرقم فلا يغيّر المقارنة، ويُصرف لاحقاً حسب الشغل المنفذ فعلاً.",
+        example: "مثال: أعمال غير منظورة 200,000 جنيه، أو نجف يختاره المالك 50,000 جنيه.",
+      },
+      {
+        name: "فئة فقط",
+        what: "المتقدم يكتب سعر الوحدة بدون كمية، ولا يدخل في إجمالي العطاء. الهدف تثبيت السعر لو احتجنا الشغل ده.",
+        example: "مثال: سعر ساعة الحفار، أو المتر الطولي لخوازيق إضافية.",
+      },
+    ],
     sectionTitle: "اسم القسم",
     addLine: "إضافة بند",
     removeLine: "حذف البند",
