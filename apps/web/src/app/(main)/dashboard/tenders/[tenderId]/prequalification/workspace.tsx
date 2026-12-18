@@ -12,6 +12,7 @@ import type { TenderPrequalificationWorkspace as Workspace } from "@/server/auth
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 import { FileDropInput } from "@/components/file-drop-input";
+import { prequalDocumentsCopy } from "@/lib/i18n/prequal-documents-copy";
 type Props = { workspace: Workspace; locale: DashboardLocale; timeZone: string };
 type EvidenceVersion = Workspace["evidenceVersions"][number];
 
@@ -31,6 +32,15 @@ function csrfToken(): string | null {
 
 function notExpired(expiresAt: string | null, timeZone: string): boolean {
   return expiresAt === null || expiresAt >= projectDateInputValue(timeZone);
+}
+
+/** "application/pdf, image/jpeg" → "PDF, JPG". */
+function fileTypes(mediaTypes: string[]): string {
+  const names = mediaTypes.map((type) => {
+    const name = (type.split("/")[1] ?? type).toUpperCase();
+    return name === "JPEG" ? "JPG" : name;
+  });
+  return [...new Set(names)].join(", ");
 }
 
 function decisionLabel(decision: string | null, copy: { pass: string; fail: string; awaitingReview: string }): string {
@@ -65,6 +75,8 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
   const [uploadKind, setUploadKind] = useState(initialWorkspace.requiredEvidence[0]?.evidenceKind ?? "");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const docs = prequalDocumentsCopy[locale];
   const pendingUpload = useRef<{ fingerprint: string; commandId: string } | null>(null);
   const pendingSubmissionCommand = useRef<string | null>(null);
   const selectedCount = useMemo(
@@ -144,6 +156,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
         }));
         setSelected((current) => ({ ...current, [evidence.evidenceKind]: evidence.fileVersionId }));
         uploadFormRef.current?.reset();
+        setUploadOpen(false);
         setMessage(interpolate(copy.uploaded, { filename: evidence.filename }));
       } catch {
         setMessage(copy.uploadNetwork);
@@ -219,164 +232,190 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
 
   return (
     <>
-      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedChanges}</p> : null}
+      {hasUnsavedChanges ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          {copy.unsavedChanges}
+        </p>
+      ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>{copy.requirements}</CardTitle>
-          <CardDescription>{copy.requirementsIntro}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Badge variant="outline">
-              {interpolate(copy.initialDeadline, { date: formatProjectDateTime(workspace.deadlines.initial, locale, timeZone) })}
-            </Badge>
-            <Badge variant="outline">
-              {interpolate(copy.resubmissionDeadline, { date: formatProjectDateTime(workspace.deadlines.resubmission, locale, timeZone) })}
-            </Badge>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-start">
-                  <th className="py-2 pe-3">{copy.documentType}</th>
-                  <th className="py-2 pe-3">{copy.acceptedFormats}</th>
-                  <th className="py-2">{copy.exactVersion}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {workspace.requiredEvidence.map((requirement) => {
-                  const versions = workspace.evidenceVersions.filter(
-                    (item) => item.evidenceKind === requirement.evidenceKind,
-                  );
-                  return (
-                    <tr className="border-b last:border-0" key={requirement.evidenceKind}>
-                      <td className="py-3 pe-3 font-medium">
-                        {evidenceLabels[requirement.evidenceKind as keyof typeof evidenceLabels] ??
-                          requirement.evidenceKind}
-                        <span className="text-muted-foreground ms-2 text-xs">
-                          {requirement.expiryRequired ? copy.expiryRequired : copy.expiryOptional}
-                        </span>
-                      </td>
-                      <td className="py-3 pe-3">{requirement.acceptedMediaTypes.join(", ")}</td>
-                      <td className="py-3">
-                        <select
-                          className="bg-background w-full rounded-md border px-3 py-2"
-                          aria-label={interpolate(copy.versionFor, {
-                            kind:
-                              evidenceLabels[requirement.evidenceKind as keyof typeof evidenceLabels] ??
-                              requirement.evidenceKind,
-                          })}
-                          value={selected[requirement.evidenceKind] ?? ""}
-                          disabled={isPending}
-                          onChange={(event) => {
-                            markDirty(dirtyKey);
-                            setSelected((current) => ({ ...current, [requirement.evidenceKind]: event.target.value }));
-                          }}
-                        >
-                          <option value="">{copy.chooseVersion}</option>
-                          {versions.map((version) => (
-                            <option
-                              key={version.fileVersionId}
-                              value={version.fileVersionId}
-                              disabled={
-                                !notExpired(version.expiresAt, timeZone) ||
-                                (requirement.expiryRequired && version.expiresAt === null) ||
-                                !requirement.acceptedMediaTypes.includes(version.mediaType)
-                              }
-                            >
-                              {version.filename} · {version.mediaType}
-                              {version.expiresAt ? ` · ${interpolate(copy.expires, { date: formatProjectDate(version.expiresAt, locale, timeZone) })}` : ""}
-                              {requirement.expiryRequired && version.expiresAt === null
-                                ? ` · ${copy.expiryRequired}`
-                                : ""}
-                              {!notExpired(version.expiresAt, timeZone) ? ` · ${copy.expired}` : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
-                  );
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle>{docs.title}</CardTitle>
+              <CardDescription>{docs.intro}</CardDescription>
+              <p className="text-muted-foreground text-xs">
+                {interpolate(docs.deadlines, {
+                  initial: formatProjectDateTime(workspace.deadlines.initial, locale, timeZone),
+                  resubmission: formatProjectDateTime(workspace.deadlines.resubmission, locale, timeZone),
                 })}
-              </tbody>
-            </table>
+              </p>
+            </div>
+            <Badge variant={selectedCount === requiredCount ? "default" : "outline"}>
+              {interpolate(docs.progress, { ready: selectedCount, required: requiredCount })}
+            </Badge>
           </div>
-          <p className="text-muted-foreground text-xs">
-            {interpolate(copy.exactVersionCount, { count: requiredCount })}
-          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {workspace.requiredEvidence.map((requirement, index) => {
+            const label =
+              evidenceLabels[requirement.evidenceKind as keyof typeof evidenceLabels] ?? requirement.evidenceKind;
+            const versions = workspace.evidenceVersions.filter(
+              (item) => item.evidenceKind === requirement.evidenceKind,
+            );
+            const usable = versions.filter(
+              (version) =>
+                notExpired(version.expiresAt, timeZone) &&
+                !(requirement.expiryRequired && version.expiresAt === null) &&
+                requirement.acceptedMediaTypes.includes(version.mediaType),
+            );
+            const chosen = versions.find((version) => version.fileVersionId === selected[requirement.evidenceKind]);
+            const open = canMakeAttempt && uploadKind === requirement.evidenceKind && uploadOpen;
+            return (
+              <div className="rounded-lg border p-4" key={requirement.evidenceKind}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium ${chosen ? "bg-primary text-primary-foreground border-primary" : ""}`}
+                      aria-hidden="true"
+                    >
+                      {chosen ? "✓" : index + 1}
+                    </span>
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-medium">{label}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {fileTypes(requirement.acceptedMediaTypes)} ·{" "}
+                        {requirement.expiryRequired ? copy.expiryRequired : copy.expiryOptional}
+                      </p>
+                      {chosen ? (
+                        <p className="text-sm break-all">
+                          {chosen.filename}
+                          {chosen.expiresAt ? (
+                            <span className="text-muted-foreground">
+                              {" · "}
+                              {interpolate(docs.expires, {
+                                date: formatProjectDate(chosen.expiresAt, locale, timeZone),
+                              })}
+                            </span>
+                          ) : null}
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground text-sm">{docs.notUploaded}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {chosen ? <Badge variant="secondary">{docs.ready}</Badge> : null}
+                    {canMakeAttempt && !open ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={chosen ? "outline" : "default"}
+                        disabled={isPending}
+                        onClick={() => {
+                          setUploadKind(requirement.evidenceKind);
+                          setUploadOpen(true);
+                        }}
+                      >
+                        {chosen ? docs.replaceFile : docs.uploadFile}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                {canMakeAttempt && usable.length > 1 ? (
+                  <label className="text-muted-foreground mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    {docs.useEarlier}
+                    <select
+                      className="bg-background text-foreground rounded-md border px-2 py-1"
+                      aria-label={interpolate(copy.versionFor, { kind: label })}
+                      value={selected[requirement.evidenceKind] ?? ""}
+                      disabled={isPending}
+                      onChange={(event) => {
+                        markDirty(dirtyKey);
+                        setSelected((current) => ({ ...current, [requirement.evidenceKind]: event.target.value }));
+                      }}
+                    >
+                      {[...usable].reverse().map((version) => (
+                        <option key={version.fileVersionId} value={version.fileVersionId}>
+                          {version.filename} · {formatProjectDate(version.serverRecordedAt, locale, timeZone)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {open ? (
+                  <form
+                    className="bg-muted/40 mt-4 grid gap-4 rounded-lg p-4 md:grid-cols-[2fr_1fr]"
+                    onSubmit={onUpload}
+                    ref={uploadFormRef}
+                    onChange={() => markDirty(dirtyKey)}
+                  >
+                    <FileDropInput
+                      aria-label={interpolate(copy.versionFor, { kind: label })}
+                      type="file"
+                      name="file"
+                      disabled={isPending}
+                      accept={requirement.acceptedMediaTypes.join(",")}
+                      required
+                    />
+                    <div className="grid content-between gap-3">
+                      <label className="grid gap-2 text-sm">
+                        {uploadRequiresExpiry ? copy.expiryDateRequired : copy.expiryDate}
+                        <input
+                          className="bg-background rounded-md border px-3 py-2"
+                          type="date"
+                          name="expires_at"
+                          disabled={isPending}
+                          required={uploadRequiresExpiry}
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="submit" disabled={isPending}>
+                          {isPending ? copy.working : docs.uploadFile}
+                        </Button>
+                        <Button type="button" variant="ghost" disabled={isPending} onClick={() => setUploadOpen(false)}>
+                          {docs.cancel}
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
+                ) : null}
+              </div>
+            );
+          })}
+          {canMakeAttempt ? (
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Button disabled={isPending || selectedCount !== requiredCount} onClick={submit}>
+                {isPending
+                  ? copy.submitting
+                  : selectedCount === requiredCount
+                    ? interpolate(docs.send, { required: requiredCount })
+                    : interpolate(docs.sendProgress, { ready: selectedCount, required: requiredCount })}
+              </Button>
+            </div>
+          ) : null}
+          {message ? (
+            <p className="text-sm" role="status" aria-live="polite">
+              {message}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
-      {canMakeAttempt && (
+      {workspace.attempts.length === 0 ? null : (
         <Card>
           <CardHeader>
-            <CardTitle>{copy.uploadTitle}</CardTitle>
-            <CardDescription>{copy.uploadIntro}</CardDescription>
+            <CardTitle>{docs.history}</CardTitle>
+            <CardDescription>{copy.historyIntro}</CardDescription>
           </CardHeader>
-          <CardContent>
-            <form className="grid gap-4 md:grid-cols-4" onSubmit={onUpload} ref={uploadFormRef} onChange={() => markDirty(dirtyKey)}>
-              <label className="grid gap-2 text-sm">
-                {copy.documentType}
-                <select
-                  className="bg-background rounded-md border px-3 py-2"
-                  value={uploadKind}
-                  disabled={isPending}
-                  onChange={(event) => setUploadKind(event.target.value)}
-                >
-                  {workspace.requiredEvidence.map((item) => (
-                    <option key={item.evidenceKind} value={item.evidenceKind}>
-                      {evidenceLabels[item.evidenceKind as keyof typeof evidenceLabels] ?? item.evidenceKind}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="grid gap-2 text-sm">
-                <span>{copy.file}</span>
-                <FileDropInput
-                  aria-label={copy.file}
-                  type="file"
-                  name="file"
-                  disabled={isPending}
-                  accept={workspace.requiredEvidence
-                    .find((item) => item.evidenceKind === uploadKind)
-                    ?.acceptedMediaTypes.join(",")}
-                  required
-                />
-              </div>
-              <label className="grid gap-2 text-sm">
-                {uploadRequiresExpiry ? copy.expiryDateRequired : copy.expiryDate}
-                <input
-                  className="bg-background rounded-md border px-3 py-2"
-                  type="date"
-                  name="expires_at"
-                  disabled={isPending}
-                  required={uploadRequiresExpiry}
-                />
-              </label>
-              <div className="flex items-end">
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? copy.working : copy.upload}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.submissionHistory}</CardTitle>
-          <CardDescription>{copy.historyIntro}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {workspace.attempts.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{copy.noSubmission}</p>
-          ) : (
-            workspace.attempts.map((attempt) => (
+          <CardContent className="space-y-3">
+            {workspace.attempts.map((attempt) => (
               <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3" key={attempt.id}>
                 <div className="space-y-1">
                   <p className="font-medium">{interpolate(copy.attempt, { number: attempt.attemptNumber })}</p>
                   <p className="text-muted-foreground text-sm">
-                    {interpolate(copy.submittedAt, { date: formatProjectDateTime(attempt.submittedAt, locale, timeZone) })}
+                    {interpolate(copy.submittedAt, {
+                      date: formatProjectDateTime(attempt.submittedAt, locale, timeZone),
+                    })}
                   </p>
                   {attempt.reason ? (
                     <p className="text-sm">{interpolate(copy.reviewerNote, { note: attempt.reason })}</p>
@@ -384,23 +423,11 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                 </div>
                 <Badge variant="secondary">{decisionLabel(attempt.decision, copy)}</Badge>
               </div>
-            ))
-          )}
-          {canMakeAttempt && (
-            <Button disabled={isPending || selectedCount !== requiredCount} onClick={submit}>
-              {isPending
-                ? copy.submitting
-                : interpolate(copy.submit, { selected: selectedCount, required: requiredCount })}
-            </Button>
-          )}
-          {message && (
-            <p className="text-sm" role="status" aria-live="polite">
-              {message}
-            </p>
-          )}
-          <p className="text-muted-foreground text-xs">{copy.resubmissionRule}</p>
-        </CardContent>
-      </Card>
+            ))}
+            <p className="text-muted-foreground text-xs">{copy.resubmissionRule}</p>
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }

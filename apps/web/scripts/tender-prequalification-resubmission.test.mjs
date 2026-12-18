@@ -57,11 +57,13 @@ test("prequalification workspace deadline display is anchored to validated API s
   assert.match(openapi, /server_time: \{ type: string, format: date-time, description: Authoritative API response time/);
 });
 
-test("prequalification evidence table uses logical alignment and spacing in RTL", async () => {
+test("prequalification documents are one row each, with logical spacing in RTL", async () => {
   const source = await readFile(workspace, "utf8");
-  assert.match(source, /className="border-b text-start"/);
-  assert.match(source, /className="py-2 pe-3"/);
-  assert.match(source, /className="py-3 pe-3 font-medium"/);
+  // Owner request 18 Dec 2026: one row per document with its own upload; the version list shows only when there is a choice.
+  assert.match(source, /workspace\.requiredEvidence\.map\(\(requirement, index\) =>/);
+  assert.match(source, /canMakeAttempt && usable\.length > 1/);
+  assert.match(source, /setUploadKind\(requirement\.evidenceKind\)/);
+  assert.doesNotMatch(source, /<table/);
   assert.doesNotMatch(source, /\b(?:pl|pr)-\d|\btext-(?:left|right)\b/);
 });
 
