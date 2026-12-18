@@ -41,6 +41,7 @@ import { ContractMenu } from "../header/place-bar";
 import { useProjectContracts } from "../use-project-contracts";
 import { useChooseWorkContext, useWorkContext } from "../work-context";
 import { publishProjectRoute } from "./project-route-store";
+import { useBoqSheetsAccess } from "./use-boq-sheets-access";
 import { useContractAccess, useRefusedContractPages } from "./use-contract-access";
 import { useNavCounts } from "./use-nav-counts";
 import { useTeamChatAccess } from "./use-team-chat-access";
@@ -92,6 +93,10 @@ export function ProjectRouteNav({
   // that tender's pages, only those the server lets this person open.
   const tenderId = tenderIdFromPath(pathname) ?? (project.reach.kind === "tender" ? project.reach.tenderId : undefined);
   const tenderPages = useTenderMenu(tenderId);
+  const canOpenBoqSheets = useBoqSheetsAccess(
+    project.id,
+    project.reach.kind !== "tender" && companyTypes.some((type) => type === "Owner" || type === "Client"),
+  );
   const stages = useMemo(
     () =>
       projectRouteFor(locale, {
@@ -102,6 +107,7 @@ export function ProjectRouteNav({
         hideTeamChat: canReadTeamChat === false,
         showStaffTasks: canOpenStaffTasks === true,
         refusedContractPages,
+        showBoqSheets: canOpenBoqSheets === true,
       })
         .filter((stage) => !(stage.needsContract && contracts !== null && contracts.length === 0))
         .map((stage) =>
@@ -118,6 +124,7 @@ export function ProjectRouteNav({
       canReadTeamChat,
       canOpenStaffTasks,
       refusedContractPages,
+      canOpenBoqSheets,
       contracts,
       tenderId,
       tenderPages,

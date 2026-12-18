@@ -37,6 +37,8 @@ export interface ProjectRouteInput {
   hideTeamChat?: boolean;
   /** True once the server says this person is site staff on the chosen contract (owner decision 11 Dec 2026). */
   showStaffTasks?: boolean;
+  /** True once the server says this person may build the project's BOQ sheets (spec 358, owner request 18 Dec 2026). */
+  showBoqSheets?: boolean;
   /** Contract page ids the server has refused to this person; those links are left out (owner decision 9 and 16 Dec 2026). */
   refusedContractPages?: readonly string[];
 }
@@ -63,7 +65,7 @@ function siteUrl(path: string, projectId: string, contractId?: string) {
 
 export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
   const copy = dashboardMessages[locale].nav;
-  const { projectId, contractId, companyTypes, showStaffTasks } = input;
+  const { projectId, contractId, companyTypes, showStaffTasks, showBoqSheets } = input;
   const refused = new Set(input.refusedContractPages ?? []);
   const reach = input.reach ?? { kind: "project" };
   const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
@@ -93,7 +95,19 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
           id: "tender",
           title: copy.stageTender,
           url: ownsTenders ? `${project}/tenders` : `${project}#tender`,
-          pages: [],
+          // Owner request 18 Dec 2026: BOQ sheets has its own line under Tender, for those who may build them.
+          pages:
+            ownsTenders && showBoqSheets
+              ? [
+                  {
+                    id: "tender-list",
+                    title: copy.tenderList,
+                    url: `${project}/tenders`,
+                    match: /^\/dashboard\/projects\/[^/]+\/tenders\/new(\/|$)/,
+                  },
+                  { id: "tender-boq-sheets", title: copy.boqSheets, url: `${project}/tenders/boq-sheets` },
+                ]
+              : [],
         };
 
   const contractStage: ProjectRouteStage = contract
