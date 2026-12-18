@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Tender\Access\TenderAccess;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
 use Illuminate\Database\QueryException;
@@ -23,6 +24,7 @@ final readonly class RegisterTenderInterest
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private TenderRegistrationRepository $registrations,
+        private ScopedAccessGrantService $grants,
     ) {}
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int} $input
@@ -70,7 +72,12 @@ final readonly class RegisterTenderInterest
                     $tender['state'],
                 );
                 if ($role === null) {
-                    return ['status' => 'denied'];
+                    // Owner decision 2026-12-18: a director or company administrator registers without a role first.
+                    $granted = $this->grants->issueTenderRegistrationGrant($actor->id, $tender['project_id'], $tenderId, request()->ip() ?? '127.0.0.1');
+                    if ($granted === null) {
+                        return ['status' => 'denied'];
+                    }
+                    $role = $granted->role_id;
                 }
 
                 return ['status' => 'registered'] + $this->registrations->register([
@@ -98,7 +105,8 @@ final readonly class RegisterTenderInterest
             return false;
         }
 
-        return $this->authorizedRegistrationRole($accountId, $projectId, $tenderId, $state) !== null;
+        return $this->authorizedRegistrationRole($accountId, $projectId, $tenderId, $state) !== null
+            || $this->grants->tenderSelfRegistrationUntil($accountId) !== null;
     }
 
     private function authorizedRegistrationRole(string $accountId, string $projectId, string $tenderId, string $state): ?string

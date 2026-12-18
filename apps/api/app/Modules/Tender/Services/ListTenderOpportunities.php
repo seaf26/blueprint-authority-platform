@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
 use JsonException;
@@ -21,6 +22,7 @@ final readonly class ListTenderOpportunities
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private TenderRegistrationRepository $registrations,
+        private ScopedAccessGrantService $grants,
     ) {}
 
     /** @return array{status:string,items?:list<array<string,mixed>>} */
@@ -31,6 +33,7 @@ final readonly class ListTenderOpportunities
             return ['status' => 'denied'];
         }
 
+        $directorMayRegister = $this->grants->tenderSelfRegistrationUntil($actor->id) !== null;
         $items = [];
         foreach ($this->registrations->publishedOpportunitiesForCompany($actor->company_id) as $row) {
             $requiredEvidence = $this->decodeList($row['required_evidence_kinds']);
@@ -76,7 +79,7 @@ final readonly class ListTenderOpportunities
                 'business_version' => (int) $row['business_version'],
                 'record_version' => (int) $row['record_version'],
                 'registered' => $row['registration_id'] !== null,
-                'can_register' => $row['registration_id'] === null && $roles !== [],
+                'can_register' => $row['registration_id'] === null && ($roles !== [] || $directorMayRegister),
             ];
         }
 

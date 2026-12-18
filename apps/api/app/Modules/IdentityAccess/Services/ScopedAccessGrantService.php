@@ -20,6 +20,7 @@ use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepositor
 use DomainException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 final readonly class ScopedAccessGrantService
@@ -226,6 +227,86 @@ final readonly class ScopedAccessGrantService
             $roleId,
             $now,
             $source->effective_until,
+            $permissionIds,
+        ));
+        $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));
+
+        return $grant;
+    }
+
+    /**
+     * Owner decision 2026-12-18: a contractor company's director (anyone holding the contractor-director role) or its
+     * company administrator may register for any tender their company can see, with no tender role given first.
+     * Returns how long the contracts-manager role they get on registering lasts, or null when they may not.
+     */
+    public function tenderSelfRegistrationUntil(string $customerAccountId): ?Carbon
+    {
+        $account = $this->accounts->find($customerAccountId);
+        if ($account === null || $account->status !== 'active'
+            || ! in_array('Contractor', (array) ($account->company?->company_types ?? []), true)) {
+            return null;
+        }
+        $now = now();
+        $until = in_array('COMPANY_ADMINISTRATOR', (array) ($account->company_capabilities ?? []), true)
+            ? $now->copy()->addYear()
+            : null;
+        foreach ($this->grants->activeForCustomerAccountAt($account->id, $now) as $grant) {
+            if ($grant->role_id === 'contractor-director' && $grant->company_id === $account->company_id
+                && ($until === null || $grant->effective_until->greaterThan($until))) {
+                $until = Carbon::parse($grant->effective_until);
+            }
+        }
+
+        return $until;
+    }
+
+    /**
+     * Gives a director or company administrator (see tenderSelfRegistrationUntil) the contracts-manager role on one
+     * tender as they register for it, so they can also send the prequalification answers. Must run inside the
+     * transaction that records the registration. Returns null when they may not register this way.
+     */
+    public function issueTenderRegistrationGrant(string $customerAccountId, string $projectId, string $tenderId, string $actorIpAddress): ?ScopedAccessGrant
+    {
+        $roleId = 'contractor-contracts-manager';
+        $until = $this->tenderSelfRegistrationUntil($customerAccountId);
+        $permissionIds = $this->roles->defaultPermissions($roleId, 'tender');
+        $account = $this->accounts->find($customerAccountId);
+        if ($until === null || $permissionIds === [] || $account === null) {
+            return null;
+        }
+        $now = now();
+        if ($this->grants->activeForCustomerAccountAt($account->id, $now)->contains(fn (ScopedAccessGrant $grant): bool => $grant->scope_kind === 'tender'
+            && $grant->scope_tender_id === $tenderId && $grant->role_id === $roleId)) {
+            return null;
+        }
+
+        $grant = $this->grants->save(new ScopedAccessGrant([
+            'id' => (string) Str::uuid(),
+            'customer_account_id' => $account->id,
+            'company_id' => $account->company_id,
+            'role_id' => $roleId,
+            'permission_ids' => $permissionIds,
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'tender',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => $tenderId,
+            'scope_contract_id' => null,
+            'effective_from' => $now,
+            'effective_until' => $until,
+            'grantor_customer_account_id' => $account->id,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+        ]));
+        $this->recordChange('issued', $grant, $account->id, $actorIpAddress, 'Registered for the tender as director or company administrator.', null, new ScopedGrantMutationAuthorization(
+            'tender-registration:'.$tenderId,
+            1,
+            $account->company_id,
+            $roleId,
+            $now,
+            $until,
             $permissionIds,
         ));
         $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));

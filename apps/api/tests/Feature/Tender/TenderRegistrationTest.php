@@ -21,9 +21,9 @@ final class TenderRegistrationTest extends TestCase
 
     private const CONTRACTOR_COMPANY_ID = '55000000-0000-0000-0000-000000000002';
 
-    private const PROJECT_ID = '75000000-0000-0000-0000-000000000001';
+    private const PROJECT_ID = '75000000-0000-4000-8000-000000000001';
 
-    private const TENDER_ID = '87000000-0000-0000-0000-000000000001';
+    private const TENDER_ID = '87000000-0000-4000-8000-000000000001';
 
     private const CONTRACTOR_ACCOUNT_ID = '65000000-0000-0000-0000-000000000002';
 
@@ -255,6 +255,53 @@ final class TenderRegistrationTest extends TestCase
 
         $this->assertDatabaseCount('tender_registrations', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_contractor_director_registers_without_a_tender_role_and_gets_contracts_manager(): void
+    {
+        Passport::actingAs($this->contractor);
+        $this->seedOpportunityQualificationRequirements();
+        $until = now()->addMonths(6)->startOfSecond();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'role_id' => 'contractor-director',
+            'permission_ids' => ['contract.read'],
+            'scope_kind' => 'contract',
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => '88000000-0000-0000-0000-000000000001',
+            'effective_until' => $until,
+        ]);
+
+        $this->getJson('/api/v1/tenders/opportunities')->assertOk()->assertJsonPath('data.0.can_register', true);
+        $url = '/api/v1/tenders/'.self::TENDER_ID.'/commands:register';
+        $payload = ['expected_concurrency_version' => 1, 'business_version' => 1];
+        $this->postJson($url, $payload, ['Idempotency-Key' => 'register-director-001'])->assertAccepted();
+
+        $this->assertDatabaseCount('tender_registrations', 1);
+        $granted = ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT_ID)
+            ->where('role_id', 'contractor-contracts-manager')->where('scope_tender_id', self::TENDER_ID)->get();
+        $this->assertCount(1, $granted);
+        $this->assertContains('tender.prequalification.submit', $granted->first()->permission_ids);
+        $this->assertSame($until->getTimestamp(), $granted->first()->effective_until->getTimestamp());
+    }
+
+    public function test_company_administrator_registers_without_a_tender_role(): void
+    {
+        Passport::actingAs($this->contractor);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->delete();
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT_ID)->update(['company_capabilities' => json_encode(['COMPANY_ADMINISTRATOR'])]);
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/commands:register', [
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+        ], ['Idempotency-Key' => 'register-admin-001'])->assertAccepted();
+
+        $this->assertDatabaseCount('tender_registrations', 1);
+        $this->assertDatabaseHas('scoped_access_grants', [
+            'customer_account_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'role_id' => 'contractor-contracts-manager',
+            'scope_tender_id' => self::TENDER_ID,
+        ]);
     }
 
     public function test_contractor_can_discover_only_published_opportunities_without_bid_or_price_data(): void
