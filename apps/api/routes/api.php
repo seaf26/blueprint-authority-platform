@@ -102,6 +102,10 @@ use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
+use App\Modules\Tender\Access\TenderAccessController;
+use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
+use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
+use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
 use App\Modules\IdentityAccess\Http\Controllers\TwoStepSettingsController;
@@ -163,8 +167,8 @@ use App\Modules\Penalties\Http\Controllers\ListConsultantSlaPenaltyCandidatesCon
 use App\Modules\Penalties\Http\Controllers\ListMilestoneDateVarianceSourcesController;
 use App\Modules\Penalties\Http\Controllers\ListNcrResponseDeadlineCandidatesController;
 use App\Modules\Penalties\Http\Controllers\ListShopDrawingRejectionCandidatesController;
-use App\Modules\ProjectNotifications\Http\Controllers\DailyDigestPreferenceController;
 use App\Modules\ProjectNotifications\Http\Controllers\AccountNotificationsController;
+use App\Modules\ProjectNotifications\Http\Controllers\DailyDigestPreferenceController;
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
 use App\Modules\ProjectNotifications\Http\Controllers\ListProjectNotificationsController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkAllProjectNotificationsReadController;
@@ -284,9 +288,6 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
-use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
-use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
-use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\AmendTenderEvaluationCriteriaController;
@@ -613,13 +614,13 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-payment-receipt.confirm');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
-        // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
         // Navbar bell, owner request 2026-12-16: what is new for me across my projects.
         Route::get('me/notifications', [AccountNotificationsController::class, 'index'])->name('me.notifications.index');
         Route::post('me/notifications/commands:read-all', [AccountNotificationsController::class, 'readAll'])
             ->middleware('throttle:60,1')->name('me.notifications.read-all');
         Route::post('me/notifications/{notificationId}/commands:read', [AccountNotificationsController::class, 'read'])
             ->whereUuid('notificationId')->middleware('throttle:120,1')->name('me.notifications.read');
+        // Stitch daily digest; owner decision 2026-12-06: each person turns it on for themselves.
         Route::get('me/daily-digest', [DailyDigestPreferenceController::class, 'show'])->name('notifications.daily-digest.show');
         Route::put('me/daily-digest', [DailyDigestPreferenceController::class, 'update'])
             ->middleware('throttle:20,1')
@@ -647,6 +648,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('me/password', ChangeCurrentUserPasswordController::class)
             ->middleware('throttle:5,1')
             ->name('identity-access.me.password.update');
+        Route::get('me/password-status', \App\Modules\IdentityAccess\Http\Controllers\PasswordStatusController::class)
+            ->name('identity-access.me.password-status');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
         Route::get('tenders/opportunities', ListTenderOpportunitiesController::class)->name('tender.opportunities.index');
         Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)
@@ -705,6 +708,13 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/tenders', ListProjectTendersController::class)
             ->whereUuid('projectId')->name('tender.project-tenders.index');
         // Owner request 2026-12-17: the owner builds the BOQ sheet (مقايسة) in the app (spec 358 part 1).
+        Route::get('contractor-companies', [TenderAccessController::class, 'contractorCompanies'])->name('tender.contractor-companies.index');
+        Route::post('projects/{projectId}/tender-access-intents', [TenderAccessController::class, 'saveIntent'])
+            ->whereUuid('projectId')->middleware('throttle:60,1')->name('tender.access-intents.store');
+        Route::get('projects/{projectId}/tenders/{tenderId}/access', [TenderAccessController::class, 'show'])
+            ->whereUuid(['projectId', 'tenderId'])->name('tender.access.show');
+        Route::post('projects/{projectId}/tenders/{tenderId}/invitations', [TenderAccessController::class, 'invite'])
+            ->whereUuid(['projectId', 'tenderId'])->middleware('throttle:60,1')->name('tender.invitations.store');
         Route::get('projects/{projectId}/boq-sheets', [TenderBoqSheetController::class, 'index'])
             ->whereUuid('projectId')->name('tender.boq-sheets.index');
         Route::post('projects/{projectId}/boq-sheets', [TenderBoqSheetController::class, 'store'])

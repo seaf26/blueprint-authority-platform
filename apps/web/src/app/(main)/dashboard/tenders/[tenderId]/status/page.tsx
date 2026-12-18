@@ -19,6 +19,7 @@ import type { LetterData } from "../letter-of-award/letter-of-award-response";
 import type { OpeningSessionData } from "../opening-session/opening-session-workspace";
 import { DeadlineExtensionForm } from "./deadline-extension-form";
 import { OwnerTenderHub } from "./owner-tender-hub";
+import { TenderAccessCard } from "./tender-access-card";
 
 type Locale = "en" | "ar";
 const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended", "tender-prequalification-decision-recorded", "tender-alternative-decision-recorded"] as const;
@@ -169,6 +170,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               ] as const).map(([key, value]) => <div key={key}><p className="text-muted-foreground text-sm">{copy[key]}</p><p className="font-medium">{formatProjectDateTime(value, locale, timeZone)}</p></div>)}
             </CardContent>
           </Card>
+          <TenderAccessCard projectId={workspace.projectId} tenderId={tenderId} locale={locale} timeZone={timeZone} />
           {workspace.stage === "published" ? (
             <DeadlineExtensionForm
               tenderId={tenderId}

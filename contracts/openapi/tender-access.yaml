@@ -1,0 +1,221 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority tender access contract
+  version: 0.1.0-tender-access
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 360 part 1 (owner request 2026-12-18). A tender is public (every contractor company sees it and may register,
+    as before) or invite-only (only invited contractor companies see it and may register). The owner procurement manager
+    saves the choice as an access intent with the same Idempotency-Key the publish command will use; publishing applies
+    it in the same transaction, so an invite-only tender is never shown to everyone. More active contractor companies may
+    be invited until prequalification closes; invitations are never removed. Anyone else gets 404. The publish command
+    itself is unchanged.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contractor-companies:
+    get:
+      operationId: listInvitableContractorCompanies
+      summary: Active contractor companies an owner company can invite, by name (own company left out).
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The companies.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/tender-access-intents:
+    parameters: [ { $ref: '#/components/parameters/ProjectId' } ]
+    post:
+      operationId: saveTenderAccessIntent
+      summary: >-
+        Save public or invite-only for the publish command with this Idempotency-Key. Saving again with the same key
+        replaces it until the tender is published; after that the key is refused (409).
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9._:-]{3,128}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [visibility, companyIds]
+              properties:
+                visibility: { type: string, enum: [public, invited] }
+                companyIds:
+                  type: array
+                  maxItems: 100
+                  items: { type: string, format: uuid }
+                  description: For invited, at least one company or invitee; empty for public.
+                invitees:
+                  type: array
+                  maxItems: 100
+                  description: Contractors not on the platform. A new contractor company and account are created for each email not yet used; the account's temporary password is emailed with the message and must be changed at first sign-in. An email already used by a contractor company invites that company.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [email, companyName]
+                    properties:
+                      email: { type: string, format: email, maxLength: 255 }
+                      companyName: { type: string, minLength: 2, maxLength: 255 }
+                message: { type: [string, 'null'], maxLength: 2000, description: Shown in the invitation email. }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [visibility, companyCount]
+                    properties:
+                      visibility: { type: string, enum: [public, invited] }
+                      companyCount: { type: integer, minimum: 0 }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/tenders/{tenderId}/access:
+    parameters: [ { $ref: '#/components/parameters/ProjectId' }, { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readTenderAccess
+      summary: Who may see the tender, and whether more companies can still be invited.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The access.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccessEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/tenders/{tenderId}/invitations:
+    parameters: [ { $ref: '#/components/parameters/ProjectId' }, { $ref: '#/components/parameters/TenderId' } ]
+    post:
+      operationId: inviteTenderCompanies
+      summary: Invite more contractor companies to an invite-only tender before prequalification closes. Already invited ones are kept as they are.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [companyIds]
+              properties:
+                companyIds:
+                  type: array
+                  maxItems: 100
+                  items: { type: string, format: uuid }
+                invitees:
+                  type: array
+                  maxItems: 100
+                  description: Contractors not on the platform. A new contractor company and account are created for each email not yet used; the account's temporary password is emailed with the message and must be changed at first sign-in. An email already used by a contractor company invites that company.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [email, companyName]
+                    properties:
+                      email: { type: string, format: email, maxLength: 255 }
+                      companyName: { type: string, minLength: 2, maxLength: 255 }
+                message: { type: [string, 'null'], maxLength: 2000, description: Shown in the invitation email. }
+      responses:
+        '200':
+          description: Invited.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccessEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/me/password-status:
+    get:
+      operationId: readPasswordStatus
+      summary: Whether the signed-in person must choose a new password first
+      description: True for an account created by a tender invitation email until its emailed password is changed.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [mustChange]
+                    properties:
+                      mustChange: { type: boolean }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    TenderId: { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    CompanyListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [companyId, label]
+                properties:
+                  companyId: { type: string, format: uuid }
+                  label: { type: string }
+    AccessEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [visibility, canInvite, prequalificationClosesAt, invitations]
+          properties:
+            visibility: { type: string, enum: [public, invited] }
+            canInvite: { type: boolean, description: True while the tender is published and prequalification has not closed. }
+            prequalificationClosesAt: { type: [string, 'null'], format: date-time }
+            invitations:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [companyId, label, invitedAt, invitedBy, registered]
+                properties:
+                  companyId: { type: string, format: uuid }
+                  label: { type: string }
+                  invitedAt: { type: string, format: date-time }
+                  invitedBy: { type: [string, 'null'] }
+                  registered: { type: boolean }
+                  email: { type: [string, 'null'], description: 'The email the invitation was sent to, when invited by email.' }
+                  accountCreated: { type: boolean, description: True when the invitation created the account of the company. }

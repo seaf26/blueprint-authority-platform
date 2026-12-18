@@ -53,6 +53,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contractor-companies",
+      "name": "tender.contractor-companies.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts",
       "name": "contracts.mine"
     },
@@ -787,6 +792,11 @@
       "name": "site.quality-dashboard.index"
     },
     {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/tender-access-intents",
+      "name": "tender.access-intents.store"
+    },
+    {
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions",
       "name": "tender.criteria-versions.index"
@@ -795,6 +805,16 @@
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/tenders",
       "name": "tender.project-tenders.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/tenders/{tenderId}/access",
+      "name": "tender.access.show"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/tenders/{tenderId}/invitations",
+      "name": "tender.invitations.store"
     },
     {
       "method": "GET",
@@ -1485,6 +1505,11 @@
       "method": "POST",
       "uri": "api/v1/me/password",
       "name": "identity-access.me.password.update"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/me/password-status",
+      "name": "identity-access.me.password-status"
     },
     {
       "method": "POST",

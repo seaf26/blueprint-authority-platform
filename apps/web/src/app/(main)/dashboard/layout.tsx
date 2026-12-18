@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { firstPasswordCopy } from "@/lib/i18n/first-password-copy";
 import { parseAccountDisplayPreferences } from "@/lib/preferences/account-preferences.mjs";
 import {
   parseRememberedWorkContext,
@@ -38,6 +39,7 @@ import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
 import { ViewerAccessProvider } from "./_components/viewer-access";
 import { WorkContextProvider } from "./_components/work-context";
+import { PasswordChangeForm } from "./account/_components/password-change-form";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
@@ -51,6 +53,23 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   if (account.status === "unauthenticated") redirect("/auth/v2/login");
   if (account.status === "unsupported") redirect("/unauthorized");
   if (account.status === "unavailable") return <CurrentAccountUnavailable locale={locale} />;
+
+  // Spec 360 part 2: an account made by a tender invitation email changes its emailed password before anything else.
+  const passwordStatus = await onboardingSessionRequest(sessionHandle, "GET", "/api/v1/me/password-status");
+  if (passwordStatus.status === "ok" && (passwordStatus.data as { mustChange?: unknown } | null)?.mustChange === true) {
+    const words = firstPasswordCopy[locale];
+    return (
+      <main
+        className="mx-auto grid min-h-svh max-w-md content-center gap-4 p-6"
+        dir={locale === "ar" ? "rtl" : "ltr"}
+        lang={locale}
+      >
+        <h1 className="font-semibold text-2xl">{words.title}</h1>
+        <p className="text-muted-foreground text-sm">{words.body}</p>
+        <PasswordChangeForm locale={locale} />
+      </main>
+    );
+  }
 
   const [access, permittedProjectList, lookResult] = await Promise.all([
     currentAccessGrants(sessionHandle),

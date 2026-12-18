@@ -8,12 +8,14 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Access\TenderInvitationMail;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
@@ -30,7 +32,7 @@ final class TenderPackagePublicationTest extends TestCase
 
     private const PUBLISHER_ACCOUNT_ID = '65000000-0000-0000-0000-000000000001';
 
-    private const PROJECT_ID = '75000000-0000-0000-0000-000000000001';
+    private const PROJECT_ID = '75000000-0000-4000-8000-000000000001';
 
     private const WORK_FIELD_ID = '76000000-0000-0000-0000-000000000001';
 
@@ -641,6 +643,160 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseCount('tender_package_commands', 0);
         $this->assertDatabaseCount('tender_package_audits', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_invite_only_tender_is_seen_and_registered_only_by_invited_contractors(): void
+    {
+        [$invitedUser, $invitedCompany] = $this->contractor('Invited Builders', '56000000-0000-0000-0000-000000000001');
+        [$otherUser] = $this->contractor('Other Builders', '56000000-0000-0000-0000-000000000002');
+
+        $this->getJson('/api/v1/contractor-companies')->assertOk()
+            ->assertJsonCount(2, 'data.items')->assertJsonPath('data.items.0.label', 'Invited Builders');
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => [$invitedCompany]], ['Idempotency-Key' => 'tender-publish-invite'])
+            ->assertOk()->assertJsonPath('data.companyCount', 1);
+        $packageId = $this->publish('tender-publish-invite')->assertCreated()->json('data.record.recordId');
+
+        $this->assertDatabaseHas('tender_access_settings', ['tender_package_id' => $packageId, 'visibility' => 'invited']);
+        $this->assertDatabaseHas('tender_invitations', ['tender_package_id' => $packageId, 'company_id' => $invitedCompany, 'invited_by_account_id' => self::PUBLISHER_ACCOUNT_ID]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/access')->assertOk()
+            ->assertJsonPath('data.visibility', 'invited')->assertJsonPath('data.canInvite', true)
+            ->assertJsonPath('data.invitations.0.label', 'Invited Builders')
+            ->assertJsonPath('data.invitations.0.invitedBy', 'Synthetic Procurement Manager')
+            ->assertJsonPath('data.invitations.0.registered', false);
+        // The intent was used up: the same command id cannot change it now.
+        $this->postJson($this->accessUrl(), ['visibility' => 'public', 'companyIds' => []], ['Idempotency-Key' => 'tender-publish-invite'])->assertStatus(409);
+
+        Passport::actingAs($invitedUser);
+        $this->getJson('/api/v1/tenders/opportunities')->assertOk()->assertJsonPath('data.0.tender_id', $packageId);
+        Passport::actingAs($otherUser);
+        $this->getJson('/api/v1/tenders/opportunities')->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson('/api/v1/tenders/'.$packageId.'/commands:register', ['expected_concurrency_version' => 1, 'business_version' => 1], ['Idempotency-Key' => 'register-not-invited'])
+            ->assertNotFound();
+        $this->assertDatabaseCount('tender_registrations', 0);
+        // Nobody but the owner's procurement manager reads or changes the access list.
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/access')->assertNotFound();
+        $this->getJson('/api/v1/contractor-companies')->assertNotFound();
+    }
+
+    public function test_more_companies_can_be_invited_until_prequalification_closes(): void
+    {
+        [, $first] = $this->contractor('First Builders', '56000000-0000-0000-0000-000000000003');
+        [$laterUser, $later] = $this->contractor('Later Builders', '56000000-0000-0000-0000-000000000004');
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => [$first]], ['Idempotency-Key' => 'tender-publish-more'])->assertOk();
+        $packageId = $this->publish('tender-publish-more')->assertCreated()->json('data.record.recordId');
+        $invite = '/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/invitations';
+
+        // Only active contractor companies, never the owner's own company.
+        $this->postJson($invite, ['companyIds' => [self::CONSULTANT_COMPANY_ID]])->assertStatus(422);
+        $this->postJson($invite, ['companyIds' => [self::OWNER_COMPANY_ID]])->assertStatus(422);
+        $this->postJson($invite, ['companyIds' => [$later, $first]])->assertOk()->assertJsonCount(2, 'data.invitations');
+        $this->assertDatabaseCount('tender_invitations', 2);
+        Passport::actingAs($laterUser);
+        $this->getJson('/api/v1/tenders/opportunities')->assertOk()->assertJsonPath('data.0.tender_id', $packageId);
+
+        Passport::actingAs($this->publisher);
+        DB::table('scoped_access_grants')->update(['effective_until' => now()->addDays(5)]);
+        Carbon::setTestNow('2026-10-27 06:00:01');
+        [, $late] = $this->contractor('Late Builders', '56000000-0000-0000-0000-000000000005');
+        $this->postJson($invite, ['companyIds' => [$late]])->assertStatus(422)->assertJsonPath('error.code', 'INVITATIONS_CLOSED');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/access')->assertOk()->assertJsonPath('data.canInvite', false);
+    }
+
+    public function test_a_public_tender_stays_visible_to_every_contractor_and_takes_no_invitations(): void
+    {
+        [$user, $company] = $this->contractor('Any Builders', '56000000-0000-0000-0000-000000000006');
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => []], ['Idempotency-Key' => 'tender-publish-public'])->assertStatus(422);
+        $this->postJson($this->accessUrl(), ['visibility' => 'public', 'companyIds' => [$company]], ['Idempotency-Key' => 'tender-publish-public'])->assertStatus(422);
+        $this->postJson($this->accessUrl(), ['visibility' => 'public', 'companyIds' => []], ['Idempotency-Key' => 'tender-publish-public'])->assertOk();
+        $packageId = $this->publish('tender-publish-public')->assertCreated()->json('data.record.recordId');
+
+        $this->assertDatabaseCount('tender_access_settings', 0);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/invitations', ['companyIds' => [$company]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'INVITATIONS_CLOSED');
+        Passport::actingAs($user);
+        $this->getJson('/api/v1/tenders/opportunities')->assertOk()->assertJsonPath('data.0.tender_id', $packageId);
+    }
+
+    public function test_owner_invites_an_outside_contractor_by_email_and_it_gets_an_account_with_a_password_to_change(): void
+    {
+        Mail::fake();
+        [$existingUser, $existingCompany] = $this->contractor('Known Builders', '56000000-0000-0000-0000-000000000007');
+        $invitees = [
+            ['email' => ' New.Builder@Example.TEST ', 'companyName' => 'New Builders'],
+            ['email' => strtoupper($existingUser->email), 'companyName' => 'Typed name is ignored'],
+        ];
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => [], 'invitees' => $invitees, 'message' => 'Please price the whole works.'],
+            ['Idempotency-Key' => 'tender-publish-outside'])->assertOk()->assertJsonPath('data.companyCount', 2);
+        Mail::assertNothingQueued();
+        $packageId = $this->publish('tender-publish-outside')->assertCreated()->json('data.record.recordId');
+
+        $person = User::query()->where('email', 'new.builder@example.test')->firstOrFail();
+        $this->assertTrue((bool) $person->must_change_password);
+        $account = CustomerAccount::query()->whereHas('company', fn ($query) => $query->where('label', 'New Builders'))->firstOrFail();
+        $this->assertSame(['Contractor'], $account->company->company_types);
+        $this->assertSame(['COMPANY_ADMINISTRATOR', 'COMPANY_BILLING_ADMINISTRATOR'], $account->company_capabilities);
+        $this->assertDatabaseHas('customer_account_login_identities', ['customer_account_id' => $account->id, 'user_id' => $person->id]);
+        $this->assertSame(['contractor-contracts-manager', 'contractor-estimator'], DB::table('scoped_access_grants')
+            ->where('customer_account_id', $account->id)->where('scope_kind', 'tender')->where('scope_tender_id', $packageId)
+            ->where('scope_project_id', self::PROJECT_ID)->orderBy('role_id')->pluck('role_id')->all());
+        $this->assertDatabaseHas('tender_invitations', ['tender_package_id' => $packageId, 'company_id' => $account->company_id, 'invited_email' => 'new.builder@example.test', 'account_created' => true]);
+        $this->assertDatabaseHas('tender_invitations', ['tender_package_id' => $packageId, 'company_id' => $existingCompany, 'account_created' => false]);
+
+        Mail::assertQueued(TenderInvitationMail::class, 2);
+        Mail::assertQueued(TenderInvitationMail::class, function (TenderInvitationMail $mail) use ($person): bool {
+            return $mail->hasTo('new.builder@example.test') && $mail->password !== null && strlen($mail->password) === 16
+                && \Illuminate\Support\Facades\Hash::check($mail->password, $person->password)
+                && $mail->message === 'Please price the whole works.' && $mail->companyLabel === 'New Builders';
+        });
+        Mail::assertQueued(TenderInvitationMail::class, fn (TenderInvitationMail $mail): bool => $mail->hasTo(strtolower($existingUser->email)) && $mail->password === null && $mail->companyLabel === 'Known Builders');
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/access')->assertOk()
+            ->assertJsonCount(2, 'data.invitations')->assertJsonFragment(['email' => 'new.builder@example.test', 'accountCreated' => true]);
+
+        Passport::actingAs($person);
+        $this->getJson('/api/v1/me/password-status')->assertOk()->assertJsonPath('data.mustChange', true);
+        $this->getJson('/api/v1/tenders/opportunities')->assertOk()->assertJsonPath('data.0.tender_id', $packageId);
+        $emailed = Mail::queued(TenderInvitationMail::class, fn (TenderInvitationMail $mail): bool => $mail->hasTo('new.builder@example.test'))->first()->password;
+        $this->postJson('/api/v1/me/password', ['current_password' => $emailed, 'password' => 'A-new-strong-pass-2027', 'password_confirmation' => 'A-new-strong-pass-2027'])
+            ->assertSuccessful();
+        $this->assertFalse((bool) $person->fresh()->must_change_password);
+    }
+
+    public function test_an_email_of_someone_who_is_not_a_contractor_is_refused_and_invite_more_takes_emails(): void
+    {
+        Mail::fake();
+        [, $first] = $this->contractor('First Builders', '56000000-0000-0000-0000-000000000008');
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => [], 'invitees' => [['email' => $this->publisher->email, 'companyName' => 'Mine']]],
+            ['Idempotency-Key' => 'tender-publish-mixed'])->assertStatus(422)->assertJsonPath('error.code', 'EMAIL_IN_USE');
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => [], 'invitees' => [['email' => 'not-an-email', 'companyName' => 'X Co']]],
+            ['Idempotency-Key' => 'tender-publish-mixed'])->assertStatus(422);
+        $this->postJson($this->accessUrl(), ['visibility' => 'public', 'companyIds' => [], 'invitees' => [['email' => 'a@example.test', 'companyName' => 'A Co']]],
+            ['Idempotency-Key' => 'tender-publish-mixed'])->assertStatus(422);
+        $this->postJson($this->accessUrl(), ['visibility' => 'invited', 'companyIds' => [$first]], ['Idempotency-Key' => 'tender-publish-mixed'])->assertOk();
+        $packageId = $this->publish('tender-publish-mixed')->assertCreated()->json('data.record.recordId');
+        Mail::assertNothingQueued();
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/tenders/'.$packageId.'/invitations',
+            ['companyIds' => [], 'invitees' => [['email' => 'late@example.test', 'companyName' => 'Late Builders']], 'message' => null])
+            ->assertOk()->assertJsonCount(2, 'data.invitations');
+        Mail::assertQueued(TenderInvitationMail::class, fn (TenderInvitationMail $mail): bool => $mail->hasTo('late@example.test') && $mail->password !== null);
+        $this->assertTrue((bool) User::query()->where('email', 'late@example.test')->value('must_change_password'));
+    }
+
+    /** @return array{0:User,1:string} */
+    private function contractor(string $label, string $companyId): array
+    {
+        Company::query()->create(['id' => $companyId, 'label' => $label, 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        $user = User::factory()->create();
+        $account = CustomerAccount::query()->create(['id' => (string) Str::uuid(), 'company_id' => $companyId, 'label' => $label.' manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $account->id, 'user_id' => $user->id]);
+
+        return [$user, $companyId];
+    }
+
+    private function accessUrl(): string
+    {
+        return '/api/v1/projects/'.self::PROJECT_ID.'/tender-access-intents';
     }
 
     private function grantPublisher(): void

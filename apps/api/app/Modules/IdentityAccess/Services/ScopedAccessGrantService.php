@@ -169,6 +169,57 @@ final readonly class ScopedAccessGrantService
     }
 
     /**
+     * Spec 360 part 2: a contractor company created by an owner's email invitation to a private tender. Its first
+     * person gets the contractor tender roles on that tender only, so they can register, qualify and bid without first
+     * finding the Roles page. Must run inside the transaction that creates the account.
+     */
+    public function issueTenderInvitationGrants(string $customerAccountId, string $projectId, string $tenderId, string $invitingAccountId, string $actorIpAddress): void
+    {
+        $account = $this->accounts->find($customerAccountId);
+        if ($account === null || $account->status !== 'active') {
+            return;
+        }
+        $now = now();
+        $until = $now->copy()->addYear();
+        foreach (['contractor-contracts-manager', 'contractor-estimator'] as $roleId) {
+            $permissionIds = $this->roles->defaultPermissions($roleId, 'tender');
+            if ($permissionIds === []) {
+                continue;
+            }
+            $grant = $this->grants->save(new ScopedAccessGrant([
+                'id' => (string) Str::uuid(),
+                'customer_account_id' => $account->id,
+                'company_id' => $account->company_id,
+                'role_id' => $roleId,
+                'permission_ids' => $permissionIds,
+                'context' => [],
+                'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+                'scope_kind' => 'tender',
+                'scope_company_id' => null,
+                'scope_project_id' => $projectId,
+                'scope_tender_id' => $tenderId,
+                'scope_contract_id' => null,
+                'effective_from' => $now,
+                'effective_until' => $until,
+                'grantor_customer_account_id' => $account->id,
+                'grant_version' => 1,
+                'record_version' => 1,
+                'status' => 'active',
+            ]));
+            $this->recordChange('issued', $grant, $invitingAccountId, $actorIpAddress, 'Invited by email to a private tender.', null, new ScopedGrantMutationAuthorization(
+                'tender-invitation:'.$tenderId,
+                1,
+                $account->company_id,
+                $roleId,
+                $now,
+                $until,
+                $permissionIds,
+            ));
+        }
+        $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));
+    }
+
+    /**
      * @param  array<string,mixed>  $context
      * @param  array<string,mixed>  $restrictions
      */

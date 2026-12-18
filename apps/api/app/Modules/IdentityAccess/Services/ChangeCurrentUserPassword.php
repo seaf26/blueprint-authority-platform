@@ -27,6 +27,8 @@ final readonly class ChangeCurrentUserPassword
             }
 
             $user->password = $newPassword;
+            // Spec 360 part 2: a password emailed with a tender invitation stops being required to change.
+            $user->forceFill(['must_change_password' => false]);
             $user->save();
 
             Passport::token()->newQuery()

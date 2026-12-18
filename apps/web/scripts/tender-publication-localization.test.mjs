@@ -57,6 +57,7 @@ function MockBlockerHelp() {
 }
 
 const tenderFormCopyModule = loadTypescript(new URL("../src/lib/i18n/tender-form-copy.ts", import.meta.url));
+const tenderAccessCopyModule = loadTypescript(new URL("../src/lib/i18n/tender-access-copy.ts", import.meta.url));
 
 function renderForm(locale) {
   const form = loadTypescript(formPath, {
@@ -68,6 +69,12 @@ function renderForm(locale) {
     "@/components/file-drop-input": { FileDropInput: nativeElement("input") },
     "@/lib/i18n/tender-blocker-copy": tenderBlockerCopyModule,
     "@/lib/i18n/tender-form-copy": tenderFormCopyModule,
+    "@/lib/i18n/tender-access-copy": tenderAccessCopyModule,
+    "@/components/ui/required-mark": { RequiredMark: () => null },
+    "@/lib/i18n/boq-sheet-copy": loadTypescript(new URL("../src/lib/i18n/boq-sheet-copy.ts", import.meta.url)),
+    "./boq-sheet-choice": { BoqSheetChoice: ({ label }) => React.createElement("section", { id: "boq-version" }, label) },
+    "@/components/tender/company-picker": { CompanyPicker: () => null, loadContractorCompanies: async () => [] },
+    "@/components/tender/outside-invitee-rows": { OutsideInviteeRows: () => null, readyInvitees: () => [] },
     "./boq-sheet-builder": { BoqChoice: ({ label }) => React.createElement("section", { id: "boq-version" }, label) },
   }).TenderPublicationForm;
   return renderToStaticMarkup(
@@ -90,6 +97,8 @@ test("Tender publication form opens on step 1 in Arabic with the five steps and 
   assert.match(html, /نطاق الحزمة/);
   for (const step of tenderFormCopyModule.tenderFormCopy.ar.steps) assert.ok(html.includes(step), step);
   assert.match(html, /الخطوة 1 من 5/);
+  assert.match(html, /من يرى هذه المناقصة؟/);
+  assert.match(html, /بدعوة فقط/);
   assert.match(html, /التالي/);
   assert.doesNotMatch(html, /type\/subtype|MIME|Package scope|Publish Tender package/);
   const source = readFileSync(formPath, "utf8");

@@ -66,7 +66,7 @@ final class AccountActivationController extends Controller
             ['email' => mb_strtolower(trim($body['email'])), 'token' => $body['token'], 'password' => $body['password']],
             static function (User $user, string $password): void {
                 DB::transaction(static function () use ($user, $password): void {
-                    $user->forceFill(['password' => $password])->save();
+                    $user->forceFill(['password' => $password, 'must_change_password' => false])->save();
                     Passport::token()->newQuery()->where('user_id', $user->getKey())->where('revoked', false)->get()
                         ->each(static function ($accessToken): void {
                             $accessToken->refreshToken()->update(['revoked' => true]);

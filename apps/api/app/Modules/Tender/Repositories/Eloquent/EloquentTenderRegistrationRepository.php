@@ -3,6 +3,7 @@
 namespace App\Modules\Tender\Repositories\Eloquent;
 
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
+use App\Modules\Tender\Access\TenderAccess;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -11,7 +12,7 @@ final readonly class EloquentTenderRegistrationRepository implements TenderRegis
 {
     public function publishedOpportunitiesForCompany(string $companyId): array
     {
-        return DB::table('tender_packages as package')
+        return TenderAccess::visibleTo(DB::table('tender_packages as package'), $companyId)
             ->join('projects', 'projects.id', '=', 'package.project_id')
             ->leftJoin('tender_prequalification_configurations as configuration', 'configuration.tender_package_id', '=', 'package.id')
             ->leftJoin('tender_registrations as registration', function ($join) use ($companyId): void {

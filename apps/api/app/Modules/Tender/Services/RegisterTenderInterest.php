@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\Access\TenderAccess;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,7 @@ final readonly class RegisterTenderInterest
         try {
             return DB::transaction(function () use ($user, $actor, $tenderId, $input): array {
                 $tender = $this->registrations->tenderForUpdate($tenderId);
-                if ($tender === null) {
+                if ($tender === null || ! TenderAccess::companyMaySee($tenderId, $actor->company_id)) {
                     return ['status' => 'inaccessible'];
                 }
                 if ($actor->company_id === $tender['owner_company_id']

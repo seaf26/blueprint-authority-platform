@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 
 import { type Blocker, BlockerHelp } from "@/components/blocker-help";
 import { FileDropInput } from "@/components/file-drop-input";
+import { CompanyPicker, type ContractorCompany, loadContractorCompanies } from "@/components/tender/company-picker";
+import { OutsideInviteeRows, readyInvitees } from "@/components/tender/outside-invitee-rows";
+import type { OutsideInvitee } from "@/components/tender/outside-invitees";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +21,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
+import { tenderAccessCopy } from "@/lib/i18n/tender-access-copy";
 import { tenderBlockerCopy } from "@/lib/i18n/tender-blocker-copy";
 import { tenderFormCopy } from "@/lib/i18n/tender-form-copy";
 import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
@@ -96,6 +100,10 @@ type FormStatus =
 type Draft = {
   workFieldId: string;
   alternativesAllowed: boolean;
+  visibility: "public" | "invited";
+  invited: string[];
+  outside: OutsideInvitee[];
+  inviteMessage: string;
   scopeKind: "full_project" | "sections";
   section: string;
   sectionOther: string;
@@ -119,6 +127,10 @@ type Draft = {
 const EMPTY: Draft = {
   workFieldId: "",
   alternativesAllowed: false,
+  visibility: "public",
+  invited: [],
+  outside: [],
+  inviteMessage: "",
   scopeKind: "full_project",
   section: "",
   sectionOther: "",
@@ -263,6 +275,8 @@ export function TenderPublicationForm({
   const router = useRouter();
   const words = tenderFormCopy[locale];
   const boqWords = boqSheetCopy[locale];
+  const accessWords = tenderAccessCopy[locale];
+  const [companies, setCompanies] = useState<ContractorCompany[] | null | "failed">(null);
   const draftKey = `tender:publication:${projectId}`;
   const storageKey = `ba:tender-draft:${projectId}`;
   const { markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
@@ -292,6 +306,18 @@ export function TenderPublicationForm({
       /* a broken draft is ignored */
     }
   }, [storageKey]);
+
+  // Spec 360: contractor companies for an invite-only tender, loaded when the owner picks it.
+  useEffect(() => {
+    if (draft.visibility !== "invited" || companies !== null) return;
+    let live = true;
+    void loadContractorCompanies().then((result) => {
+      if (live) setCompanies(result);
+    });
+    return () => {
+      live = false;
+    };
+  }, [draft.visibility, companies]);
 
   // The result (published, blocked or an error) shows under the long review: bring it into view.
   useEffect(() => {
@@ -343,6 +369,10 @@ export function TenderPublicationForm({
     if (index === 0) {
       if (!UUID.test(draft.workFieldId)) out.push(words.needWorkField);
       if (draft.scopeKind === "sections" && !sectionRef(draft, words, workSections)) out.push(words.needSection);
+      const outside = readyInvitees(draft.outside);
+      if (draft.visibility === "invited" && outside === null) out.push(accessWords.outsideBad);
+      else if (draft.visibility === "invited" && draft.invited.length === 0 && (outside ?? []).length === 0)
+        out.push(accessWords.needCompany);
     }
     if (index === 1) {
       if (!UUID.test(draft.boq)) out.push(words.needBoq);
@@ -517,11 +547,37 @@ export function TenderPublicationForm({
       bidDeadline: toIso(draft.bidDeadline, timeZone),
       openingAt: toIso(draft.openingAt, timeZone),
     };
-    const fingerprint = JSON.stringify(payload);
+    const invitedOnly = draft.visibility === "invited";
+    const message = draft.inviteMessage.trim();
+    const access = {
+      visibility: draft.visibility,
+      companyIds: invitedOnly ? draft.invited : [],
+      invitees: invitedOnly ? (readyInvitees(draft.outside) ?? []) : [],
+      message: invitedOnly && message !== "" ? message : null,
+    };
+    const fingerprint = JSON.stringify([payload, access]);
     if (commandRef.current?.fingerprint !== fingerprint) commandRef.current = { fingerprint, id: crypto.randomUUID() };
     setPending(true);
     setStatus({ kind: "idle" });
     try {
+      // Spec 360: who may see the tender is saved under the same key first; publishing applies it.
+      const intent = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tender-access-intents`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": commandRef.current.id },
+        body: JSON.stringify(access),
+      });
+      // 409: this key was already used by a publish (a retry); the publish answer below tells what happened.
+      // 404 from an older server without this step: a public tender may still be published, never an invite-only one.
+      const intentOk = intent.ok || intent.status === 409 || (intent.status === 404 && draft.visibility === "public");
+      if (!intentOk) {
+        const answer = await intent.json().catch(() => null);
+        setStatus({
+          kind: "message",
+          text: answer?.code === "EMAIL_IN_USE" ? accessWords.emailInUse : accessWords.saveFailed,
+        });
+        return;
+      }
       const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tenders/publish`, {
         method: "POST",
         credentials: "same-origin",
@@ -687,6 +743,45 @@ export function TenderPublicationForm({
                   <li key={point}>{point}</li>
                 ))}
               </ul>
+              <fieldset id="tender-visibility" className="grid gap-3">
+                <legend className="mb-2 font-medium">{accessWords.title}</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <ChoiceCard
+                    type="radio"
+                    name="tender-visibility"
+                    checked={draft.visibility === "public"}
+                    onChange={() => update({ visibility: "public" })}
+                    title={accessWords.publicTitle}
+                    help={accessWords.publicHelp}
+                  />
+                  <ChoiceCard
+                    type="radio"
+                    name="tender-visibility"
+                    checked={draft.visibility === "invited"}
+                    onChange={() => update({ visibility: "invited" })}
+                    title={accessWords.invitedTitle}
+                    help={accessWords.invitedHelp}
+                  />
+                </div>
+                {draft.visibility === "invited" ? (
+                  <>
+                    <p className="text-muted-foreground text-sm">{accessWords.pickHelp}</p>
+                    <CompanyPicker
+                      companies={companies}
+                      picked={draft.invited}
+                      onChange={(ids) => update({ invited: ids })}
+                      words={accessWords}
+                    />
+                    <OutsideInviteeRows
+                      rows={draft.outside}
+                      message={draft.inviteMessage}
+                      onChange={(rows, message) => update({ outside: rows, inviteMessage: message })}
+                      words={accessWords}
+                      idPrefix="tender-invite"
+                    />
+                  </>
+                ) : null}
+              </fieldset>
             </CardContent>
           </Card>
         ) : null}
@@ -968,6 +1063,34 @@ export function TenderPublicationForm({
                   value={draft.scopeKind === "sections" ? sectionRef(draft, words, workSections) : words.wholeProject}
                 />
                 <ReviewRow label={copy.alternativesAllowed} value={draft.alternativesAllowed ? words.yes : words.no} />
+                <ReviewRow
+                  label={accessWords.reviewLabel}
+                  value={
+                    draft.visibility === "invited"
+                      ? interpolate(accessWords.reviewInvited, {
+                          names:
+                            draft.invited
+                              .map(
+                                (id) =>
+                                  (Array.isArray(companies)
+                                    ? companies.find((c) => c.companyId === id)?.label
+                                    : null) ?? id,
+                              )
+                              .join(locale === "ar" ? "، " : ", ") || "—",
+                        })
+                      : accessWords.publicTitle
+                  }
+                />
+                {draft.visibility === "invited" && (readyInvitees(draft.outside) ?? []).length > 0 ? (
+                  <ReviewRow
+                    label={accessWords.outsideEmail}
+                    value={interpolate(accessWords.reviewOutside, {
+                      emails: (readyInvitees(draft.outside) ?? [])
+                        .map((row) => `${row.companyName} <${row.email}>`)
+                        .join(locale === "ar" ? "، " : ", "),
+                    })}
+                  />
+                ) : null}
               </ReviewGroup>
               <ReviewGroup title={words.steps[1]} onEdit={() => goTo(1)} editLabel={words.edit}>
                 <ReviewRow label={copy.boq} value={draft.boq ? docName(draft.boq) : "—"} />

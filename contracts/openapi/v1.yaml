@@ -480,6 +480,16 @@ paths:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}'
   /api/v1/company/price-buildups/{buildupId}/commands:remove:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}~1commands:remove'
+  /api/v1/contractor-companies:
+    $ref: './tender-access.yaml#/paths/~1api~1v1~1contractor-companies'
+  /api/v1/me/password-status:
+    $ref: './tender-access.yaml#/paths/~1api~1v1~1me~1password-status'
+  /api/v1/projects/{projectId}/tender-access-intents:
+    $ref: './tender-access.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tender-access-intents'
+  /api/v1/projects/{projectId}/tenders/{tenderId}/access:
+    $ref: './tender-access.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tenders~1{tenderId}~1access'
+  /api/v1/projects/{projectId}/tenders/{tenderId}/invitations:
+    $ref: './tender-access.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tenders~1{tenderId}~1invitations'
   /api/v1/projects/{projectId}/boq-sheets:
     $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1projects~1{projectId}~1boq-sheets'
   /api/v1/projects/{projectId}/boq-sheets/{sheetId}:

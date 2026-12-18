@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Projects\Repositories\Contracts\ProjectDocumentRepository;
+use App\Modules\Tender\Access\TenderAccess;
 use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
 use App\Modules\Tender\Repositories\Contracts\TenderPackageRepository;
 use Carbon\CarbonImmutable;
@@ -116,7 +117,7 @@ final readonly class TenderPackagePublicationService
                     }
                     unset($pin);
 
-                    return ['status' => 'published', 'record' => $this->packages->issue([
+                    $issued = $this->packages->issue([
                         'project_id' => $projectId,
                         'work_field_id' => $input['work_field_id'],
                         'company_id' => $actor->company_id,
@@ -136,7 +137,13 @@ final readonly class TenderPackagePublicationService
                         'bid_deadline' => $input['bid_deadline'],
                         'opening_at' => $input['opening_at'],
                         'alternatives_allowed' => $input['alternatives_allowed'] ?? false,
-                    ])];
+                    ]);
+                    $packageId = $issued['record']['recordId'] ?? null;
+                    if (is_string($packageId)) {
+                        TenderAccess::applyIntent($projectId, $actor->company_id, $actor->id, $input['command_id'], $packageId);
+                    }
+
+                    return ['status' => 'published', 'record' => $issued];
                 });
             },
         );
