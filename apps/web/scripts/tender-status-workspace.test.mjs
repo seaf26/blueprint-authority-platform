@@ -65,10 +65,10 @@ test("Tender status links are present for registered contractors and Owner openi
   const registrations = read("app/(main)/dashboard/tenders/page.tsx");
   const browse = read("app/(main)/dashboard/tenders/browse/page.tsx");
   const openings = read("app/(main)/dashboard/tenders/openings/page.tsx");
-  for (const source of [registrations, browse]) {
-    assert.match(source, /\/status/);
-    assert.match(source, /tenderStatus\.title/);
-  }
+  for (const source of [registrations, browse]) assert.match(source, /\/status/);
+  assert.match(browse, /tenderStatus\.title/);
+  // Owner request 18 Dec 2026: My tenders shows the status on the card, with an "All details" link.
+  assert.match(registrations, /myTendersStatusCopy/);
   assert.match(openings, /\/opening/);
   assert.match(openings, /copy\.open/);
 });

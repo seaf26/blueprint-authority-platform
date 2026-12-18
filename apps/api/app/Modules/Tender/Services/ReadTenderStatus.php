@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Tender\Repositories\Contracts\TenderStatusRepository;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -19,6 +20,7 @@ final readonly class ReadTenderStatus
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private TenderStatusRepository $status,
+        private ScopedAccessGrantService $grants,
     ) {}
 
     /** @return array<string,mixed> */
@@ -64,8 +66,12 @@ final readonly class ReadTenderStatus
             ]];
         }
 
+        // Owner request 18 Dec 2026: the director, company admin and contracts manager see their own company's
+        // tender status too, not only the estimator.
         if (! in_array('Contractor', $actor->company->company_types, true)
-            || ! $this->authorized($actor->id, $scope, $state, 'contractor-estimator')) {
+            || (! $this->authorized($actor->id, $scope, $state, 'contractor-estimator')
+                && ! $this->authorized($actor->id, $scope, $state, 'contractor-contracts-manager')
+                && $this->grants->tenderSelfRegistrationUntil($actor->id) === null)) {
             return ['status' => 'denied'];
         }
         $deadlines = $this->validatedDeadlines($package);

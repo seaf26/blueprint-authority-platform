@@ -419,6 +419,19 @@ final class TenderStatusReadTest extends TestCase
             ->assertOk()->assertJsonPath('data.bidStatus', 'no-bid');
     }
 
+    public function test_contracts_manager_and_company_administrator_read_their_company_status(): void
+    {
+        Passport::actingAs($this->contractor);
+        ScopedAccessGrant::query()->whereKey(self::CONTRACTOR_GRANT)->update(['role_id' => 'contractor-contracts-manager']);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')->assertOk()->assertJsonPath('data.registration', 'registered');
+
+        ScopedAccessGrant::query()->whereKey(self::CONTRACTOR_GRANT)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')->assertForbidden();
+
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT)->update(['company_capabilities' => ['COMPANY_ADMINISTRATOR']]);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')->assertOk()->assertJsonPath('data.audience', 'contractor');
+    }
+
     public function test_revoked_or_wrong_role_grant_cannot_read_status_and_unknown_ids_are_concealed(): void
     {
         Passport::actingAs($this->contractor);
