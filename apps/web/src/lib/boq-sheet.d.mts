@@ -38,6 +38,7 @@ export const LINE_KINDS: BoqLineKind[];
 export const MAX_LINES: number;
 export const MAX_SECTIONS: number;
 export const UNIT_SUGGESTIONS: string[];
+export const UNIT_SUGGESTIONS_BY_LOCALE: { en: string[]; ar: string[] };
 
 export function readDecimal(value: unknown, places: number): string | null | false;
 export function newId(): string;
@@ -98,7 +99,12 @@ export function readPricedRows(
   | { ok: false; reason: "no-line-ids" }
   | { ok: true; rates: BoqRates; report: BoqPriceReport[]; unknownRows: number; read: number };
 
-export type BoqComparisonFlagKind = "line-missing" | "rate-unreadable" | "quantity-changed" | "amount-differs" | "rate-missing";
+export type BoqComparisonFlagKind =
+  | "line-missing"
+  | "rate-unreadable"
+  | "quantity-changed"
+  | "amount-differs"
+  | "rate-missing";
 export type BoqComparisonBid = {
   bidId: string;
   companyLabel: string;

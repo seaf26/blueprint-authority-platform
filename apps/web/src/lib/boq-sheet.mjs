@@ -7,24 +7,12 @@
 export const LINE_KINDS = ["item", "provisional", "rateOnly"];
 export const MAX_LINES = 3000;
 export const MAX_SECTIONS = 60;
-export const UNIT_SUGGESTIONS = [
-  "m³",
-  "m²",
-  "m.l",
-  "ton",
-  "kg",
-  "no.",
-  "LS",
-  "hour",
-  "day",
-  "م3",
-  "م2",
-  "م.ط",
-  "طن",
-  "كجم",
-  "عدد",
-  "مقطوعية",
-];
+// Owner request 18 Dec 2026: the unit list shows one language only (the reader's), never both side by side.
+export const UNIT_SUGGESTIONS_BY_LOCALE = {
+  en: ["m³", "m²", "m.l", "ton", "kg", "no.", "LS", "hour", "day"],
+  ar: ["م3", "م2", "م.ط", "طن", "كجم", "عدد", "مقطوعية", "ساعة", "يوم"],
+};
+export const UNIT_SUGGESTIONS = [...UNIT_SUGGESTIONS_BY_LOCALE.en, ...UNIT_SUGGESTIONS_BY_LOCALE.ar];
 
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";

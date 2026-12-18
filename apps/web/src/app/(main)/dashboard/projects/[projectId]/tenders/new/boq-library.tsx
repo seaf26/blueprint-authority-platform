@@ -59,6 +59,29 @@ export function activeCategories(library: WorkLibrary): WorkCategory[] {
   return library.status === "ready" ? library.categories.filter((category) => category.active) : [];
 }
 
+/** Owner request 18 Dec 2026: a BOQ section picked from the library is titled "Category — Subcategory CSI". */
+export function sectionTitleFor(
+  locale: DashboardLocale,
+  category: WorkCategory,
+  sub: WorkCategory["subcategories"][number] | null,
+) {
+  const head = inLanguage(locale, category.nameAr, category.nameEn);
+  if (!sub) return head;
+  return `${head} — ${inLanguage(locale, sub.nameAr, sub.nameEn)}${sub.csiCode ? ` ${sub.csiCode}` : ""}`.slice(0, 200);
+}
+
+/** A free code for a new library item under a subcategory: BQ-<CSI digits>-NN. */
+export function suggestCode(library: Extract<WorkLibrary, { status: "ready" }>, subcategoryId: string): string {
+  const sub = library.categories.flatMap((category) => category.subcategories).find((one) => one.id === subcategoryId);
+  const digits = (sub?.csiCode ?? "").replace(/\D/g, "") || "000000";
+  const taken = new Set(library.items.map((item) => item.code.toUpperCase()));
+  for (let n = 1; n < 1000; n++) {
+    const code = `BQ-${digits}-${String(n).padStart(2, "0")}`;
+    if (!taken.has(code)) return code;
+  }
+  return `BQ-${digits}-${Date.now() % 100000}`;
+}
+
 function Dialog({
   title,
   locale,
@@ -96,23 +119,29 @@ export function LibraryPicker({
   onAdd,
   onClose,
   room,
+  initialCategoryId = "",
+  initialSubcategoryId = "",
 }: {
   locale: DashboardLocale;
   library: Extract<WorkLibrary, { status: "ready" }>;
   onAdd: (lines: { description: string; unit: string }[]) => void;
   onClose: () => void;
   room: number;
+  initialCategoryId?: string;
+  initialSubcategoryId?: string;
 }) {
   const words = boqLibraryCopy[locale];
   const [query, setQuery] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  // The section's own subcategory narrows the list until another category is chosen.
+  const [subId, setSubId] = useState(initialSubcategoryId);
   const [ticked, setTicked] = useState<string[]>([]);
   const groups = useMemo(() => {
     const out: { key: string; title: string; csi: string | null; items: RateItem[] }[] = [];
     for (const category of library.categories) {
       if (!category.active || (categoryId && category.id !== categoryId)) continue;
       for (const sub of category.subcategories) {
-        if (!sub.active) continue;
+        if (!sub.active || (subId && sub.id !== subId)) continue;
         const items = library.items.filter(
           (item) =>
             item.active &&
@@ -150,7 +179,7 @@ export function LibraryPicker({
       if (loose.length > 0) out.push({ key: "loose", title: "—", csi: null, items: loose });
     }
     return out;
-  }, [library, query, categoryId, locale]);
+  }, [library, query, categoryId, subId, locale]);
   const byId = new Map(library.items.map((item) => [item.id, item]));
   const toggle = (id: string) =>
     setTicked((current) => {
@@ -177,7 +206,10 @@ export function LibraryPicker({
             <select
               aria-label={words.allCategories}
               value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setSubId("");
+              }}
               className="bg-background h-9 rounded-md border px-2 text-sm"
             >
               <option value="">{words.allCategories}</option>
@@ -195,12 +227,12 @@ export function LibraryPicker({
             {groups.map((group) => (
               <fieldset key={group.key} className="grid gap-1">
                 <legend className="text-muted-foreground px-1 text-xs font-semibold">
-                  {group.csi ? (
-                    <span dir="ltr" className="me-1.5 font-mono">
-                      {group.csi}
-                    </span>
-                  ) : null}
                   {group.title}
+                  {group.csi ? (
+                    <bdi dir="ltr" className="ms-1.5 font-mono font-normal">
+                      {group.csi}
+                    </bdi>
+                  ) : null}
                 </legend>
                 {group.items.map((item) => (
                   <label
@@ -264,16 +296,24 @@ export function SaveToLibrary({
   line,
   onSaved,
   onClose,
+  initialSubcategoryId = "",
 }: {
   locale: DashboardLocale;
   library: Extract<WorkLibrary, { status: "ready" }>;
   line: { description: string; unit: string };
   onSaved: (item: RateItem) => void;
   onClose: () => void;
+  initialSubcategoryId?: string;
 }) {
   const words = boqLibraryCopy[locale];
-  const [subcategoryId, setSubcategoryId] = useState("");
-  const [code, setCode] = useState("");
+  // Owner request 18 Dec 2026: the section's subcategory and a free code are filled in; both can be changed.
+  const [subcategoryId, setSubcategoryIdRaw] = useState(initialSubcategoryId);
+  const [code, setCode] = useState(initialSubcategoryId ? suggestCode(library, initialSubcategoryId) : "");
+  const [codeTouched, setCodeTouched] = useState(false);
+  const setSubcategoryId = (id: string) => {
+    setSubcategoryIdRaw(id);
+    if (!codeTouched) setCode(id ? suggestCode(library, id) : "");
+  };
   const [description, setDescription] = useState(line.description.trim().slice(0, 300));
   const [unit, setUnit] = useState(line.unit.trim().slice(0, 20));
   const [state, setState] = useState<{ kind: "idle" | "saving" } | { kind: "error"; text: string }>({ kind: "idle" });
@@ -355,7 +395,10 @@ export function SaveToLibrary({
             dir="ltr"
             maxLength={40}
             value={code}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => {
+              setCodeTouched(true);
+              setCode(event.target.value);
+            }}
             aria-describedby="boq-library-code-help"
           />
           <span id="boq-library-code-help" className="text-muted-foreground text-xs">
