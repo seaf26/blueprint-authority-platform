@@ -8,8 +8,10 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Services\Assistant\SiteAssistantModel;
 use App\Modules\Tender\BoqSheet\BoqPricedWorkbook;
 use App\Modules\Tender\BoqSheet\TenderBoqPricing;
+use App\Modules\Tender\Services\Assistant\ReviewOpenedBidPrices;
 use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -251,6 +253,155 @@ final class TenderBoqPricingTest extends TestCase
 
         // A financial offer that is not a priced copy of the sheet gets no total.
         self::assertNull(BoqPricedWorkbook::read('%PDF-1.4 not a workbook', [self::ITEM]));
+    }
+
+    public function test_ai_price_review_after_opening_for_chair_procurement_and_ceo_only(): void
+    {
+        $fake = $this->fakeReviewModel(null);
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '40', self::RATE_ONLY => '30'], 'recordVersion' => 0])->assertOk();
+        $envelope = $this->postJson(self::PATH.'/commands:seal', ['commandId' => 'boq-seal-ai', 'recordVersion' => 1])->assertOk()->json('data.sealedFinancialEnvelopeId');
+        $bidId = $this->submitBid($envelope, 'ai');
+        [$chair, $member, $procurement] = $this->seedCommittee();
+        $ceo = $this->seedOwnerUser('owner-ceo', 'tender.award.approve');
+        $review = '/api/v1/tenders/'.self::TENDER.'/opening-session/price-review';
+
+        // Before opening nothing is sent to the AI and the review does not exist.
+        Passport::actingAs($chair);
+        $this->getJson($review)->assertNotFound()->assertJsonPath('error.code', 'PRICE_REVIEW_NOT_FOUND');
+        $this->postJson($review, ['locale' => 'en'])->assertNotFound();
+        self::assertSame([], $fake->calls);
+
+        $this->openSession($bidId, $envelope);
+        $fake->output = [
+            'overview' => 'One bid was opened. Its total is 51355.00 EGP. Another total of 99999.00 was invented.',
+            'findings' => [
+                ['kind' => 'risk', 'key' => 'L3', 'bidId' => null, 'note' => 'Most of the total sits in the provisional sum.'],
+                ['kind' => 'check', 'key' => 'L4', 'bidId' => $bidId, 'note' => 'Rate looks low for extra excavation.'],
+                ['kind' => 'difference', 'key' => 'L2', 'bidId' => $bidId, 'note' => 'Differs by 77777 EGP.'],
+                ['kind' => 'risk', 'key' => '', 'bidId' => null, 'note' => 'The bid must be awarded now.'],
+                ['kind' => 'check', 'key' => 'L99', 'bidId' => (string) Str::uuid(), 'note' => 'Unknown line and bid.'],
+            ],
+            'pick' => ['bidId' => $bidId, 'reasons' => ['Only priced bid, total 51355.00.'], 'checkFirst' => 'Confirm the rate of line 4.'],
+        ];
+        $first = $this->postJson($review, ['locale' => 'en'])->assertCreated()
+            ->assertJsonPath('data.review.version', 1)
+            ->assertJsonPath('data.review.content.format', 2)
+            ->assertJsonPath('data.review.content.pick.bidId', $bidId)
+            ->assertJsonPath('data.review.content.pick.company', 'Synthetic Contractor')
+            ->assertJsonPath('data.review.content.pick.checkFirst', 'Confirm the rate of line 4.')
+            ->assertJsonPath('data.pickedBidId', $bidId)
+            // "check" first; invented figures, award words, unknown lines and bids are cleaned.
+            ->assertJsonPath('data.review.content.findings.0.kind', 'check')
+            ->assertJsonPath('data.review.content.findings.0.ref', '4')
+            ->assertJsonPath('data.review.content.findings.0.line', 'Extra excavation')
+            ->assertJsonPath('data.review.content.findings.0.company', 'Synthetic Contractor')
+            ->assertJsonPath('data.review.content.findings.0.rate', '30')
+            ->assertJsonPath('data.review.content.findings.0.others', [])
+            ->assertJsonPath('data.review.content.findings.1.ref', '')
+            ->assertJsonPath('data.review.content.findings.1.bidId', null)
+            ->assertJsonPath('data.review.content.findings.2.kind', 'risk')
+            ->assertJsonPath('data.review.content.findings.2.ref', '3')
+            ->assertJsonCount(3, 'data.review.content.findings')
+            ->assertJsonPath('data.review.content.totals.0.company', 'Synthetic Contractor')
+            ->assertJsonPath('data.review.content.linesReviewed', 4);
+        self::assertStringNotContainsString('99999', (string) $first->json('data.review.content.overview'));
+        self::assertStringContainsString('51355.00', (string) $first->json('data.review.content.overview'));
+        $sent = (string) $fake->calls[0][1][0]['content'];
+        self::assertStringContainsString('"rate":"125.5"', $sent);
+        self::assertStringNotContainsString('technical', $sent);
+        $this->assertDatabaseHas('site_assistant_uses', ['purpose' => 'bid-price-review', 'contract_id' => null]);
+        $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.ai-price-review.write', 'tender_package_id' => self::TENDER]);
+        self::assertStringNotContainsString('51355', (string) DB::table('tender_bid_price_reviews')->value('content_encrypted'));
+
+        // An unknown bid in the pick is dropped; "Write again" keeps the older version.
+        $fake->output['pick'] = ['bidId' => (string) Str::uuid(), 'reasons' => ['x']];
+        Passport::actingAs($ceo);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/opening-session/boq-comparison')->assertOk()->assertJsonPath('data.viewer.lineByLine', true);
+        $this->postJson($review, ['locale' => 'ar'])->assertCreated()
+            ->assertJsonPath('data.review.version', 2)
+            ->assertJsonPath('data.review.content.pick', null)
+            ->assertJsonPath('data.pickedBidId', null)
+            ->assertJsonCount(2, 'data.versions');
+        Passport::actingAs($procurement);
+        $this->getJson($review.'?version=1')->assertOk()->assertJsonPath('data.review.content.pick.bidId', $bidId);
+
+        // A committee member who is not the chair, and the bidder, never see it.
+        Passport::actingAs($member);
+        $this->getJson($review)->assertNotFound();
+        $this->postJson($review, ['locale' => 'en'])->assertNotFound();
+        Passport::actingAs($this->bidder);
+        $this->getJson($review)->assertNotFound();
+        self::assertCount(2, $fake->calls);
+
+        // Garbled letters (UTF-8 read as Latin-1) are asked for once more, then refused; nothing is saved.
+        Passport::actingAs($chair);
+        $fake->output = ['overview' => 'Ø´Ø±ÙØ© Qantara Ø§ÙØ£ÙÙ', 'findings' => [], 'pick' => null];
+        $this->postJson($review, ['locale' => 'ar'])->assertStatus(503)->assertJsonPath('error.code', 'ASSISTANT_UNAVAILABLE');
+        self::assertCount(4, $fake->calls);
+        self::assertSame(2, DB::table('tender_bid_price_reviews')->count());
+        self::assertFalse(ReviewOpenedBidPrices::garbled(['overview' => 'شركة Qantara الأقل سعرًا، وCafé Société أعلى.']));
+    }
+
+    public function test_ai_price_review_counts_toward_the_monthly_allowance(): void
+    {
+        $this->fakeReviewModel(['overview' => 'A bid.', 'findings' => [], 'pick' => null]);
+        config(['services.site_assistant.monthly_drafts_per_company' => 1]);
+        $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '40', self::RATE_ONLY => '30'], 'recordVersion' => 0])->assertOk();
+        $envelope = $this->postJson(self::PATH.'/commands:seal', ['commandId' => 'boq-seal-cap', 'recordVersion' => 1])->assertOk()->json('data.sealedFinancialEnvelopeId');
+        $bidId = $this->submitBid($envelope, 'cap');
+        [$chair] = $this->seedCommittee();
+        $this->openSession($bidId, $envelope);
+        $review = '/api/v1/tenders/'.self::TENDER.'/opening-session/price-review';
+
+        Passport::actingAs($chair);
+        $this->getJson($review)->assertOk()->assertJsonPath('data.available', true)->assertJsonPath('data.review', null);
+        $this->postJson($review, ['locale' => 'en'])->assertCreated()->assertJsonPath('data.remainingThisMonth', 0);
+        $this->postJson($review, ['locale' => 'en'])->assertStatus(429)->assertJsonPath('error.code', 'ASSISTANT_LIMIT_REACHED');
+        $this->postJson($review, ['locale' => 'fr'])->assertStatus(422);
+    }
+
+    private function seedOwnerUser(string $role, string $permission): User
+    {
+        $user = User::factory()->create();
+        $account = (string) Str::uuid();
+        CustomerAccount::query()->create(['id' => $account, 'company_id' => self::OWNER, 'label' => $role, 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $account, 'user_id' => $user->id]);
+        ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => $account, 'company_id' => self::OWNER, 'role_id' => $role, 'permission_ids' => [$permission], 'context' => [], 'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], 'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $account, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+
+        return $user;
+    }
+
+    /** @param array<string,mixed>|null $output */
+    private function fakeReviewModel(?array $output): object
+    {
+        $fake = new class($output) implements SiteAssistantModel
+        {
+            /** @var list<array{string,array<int,mixed>}> */
+            public array $calls = [];
+
+            /** @param array<string,mixed>|null $output */
+            public function __construct(public ?array $output) {}
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function modelName(): string
+            {
+                return 'fake-model';
+            }
+
+            public function complete(string $system, array $messages, array $schema): array
+            {
+                $this->calls[] = [$system, $messages];
+
+                return ['outcome' => 'answered', 'output' => $this->output, 'inputTokens' => 900, 'outputTokens' => 150, 'cacheReadTokens' => 0];
+            }
+        };
+        $this->app->instance(SiteAssistantModel::class, $fake);
+
+        return $fake;
     }
 
     private function submitBid(string $envelope, string $key): string

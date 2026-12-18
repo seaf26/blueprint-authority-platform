@@ -15,6 +15,7 @@ import { tenderBlockerCopy, tenderOpeningBlocker } from "@/lib/i18n/tender-block
 import { FileDropInput } from "@/components/file-drop-input";
 
 import { BoqComparisonCard } from "./boq-comparison";
+import { AiPickBadge, PriceReviewCard } from "./price-review";
 type MinutesEntry = { bid_id: string; total_minor: number; currency: string; remarks: string | null };
 export type OpeningSessionData = {
   tender_id: string;
@@ -68,6 +69,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   const base = `/api/tenders/${tenderId}`;
   const viewer = data.viewer;
   const letterActive = data.letter_of_award !== null && data.letter_of_award.state !== "declined";
+  // Spec 361: the newest AI price review's pick, known only to the chair, procurement manager and CEO.
+  const [aiPick, setAiPick] = useState<string | null>(null);
   const minutesForm = useRef<HTMLFormElement>(null);
 
   // Spec 358 part 3: totals worked out from the sealed priced BOQs go into the minutes form; the chair still records.
@@ -244,7 +247,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                 <tbody>
                   {data.bids.map((bid) => (
                     <tr key={bid.bid_id} className="border-b align-top">
-                      <td className="py-3 pe-4 font-medium">{bid.company_label}</td>
+                      <td className="py-3 pe-4 font-medium">{bid.company_label}{aiPick === bid.bid_id ? <AiPickBadge locale={locale} /> : null}</td>
                       <td className="py-3 pe-4">{formatDate(bid.received_at, locale)}</td>
                       <td className="py-3 pe-4">{bid.technical_score_percentage === null ? copy.common.none : `${bid.technical_score_percentage}%`}{bid.meets_pass_mark === false ? <span className="text-destructive ms-2 text-xs">{text.award.belowPassMarkBadge}</span> : null}</td>
                       <td className="py-3 pe-4">{bid.minutes_entry ? formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale) : copy.common.none}</td>
@@ -265,6 +268,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
           </Card>
 
           <BoqComparisonCard tenderId={tenderId} locale={locale} canFill={viewer.can_record_minutes} onFill={fillTotals} />
+
+          <PriceReviewCard tenderId={tenderId} locale={locale} onPick={setAiPick} />
 
           <Card>
             <CardHeader>

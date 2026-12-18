@@ -38,18 +38,7 @@ final readonly class TenderBoqComparison
         if ($actor === null || $package === null || $package->owner_company_id !== $actor->company_id) {
             return ['status' => 'inaccessible'];
         }
-        $scope = ScopedGrantScope::tender((string) $package->project_id, $tenderId);
-        $roleFor = fn (string $permission, array $roles): ?string => $this->access->authorizedRoleIds(new ScopedAccessRequest(
-            $actor->id, $permission, $scope, AppointmentRequirement::None, now(), $roles, phase: 'Tender', recordState: (string) $package->state,
-        ))[0] ?? null;
-        $config = DB::table('tender_opening_configurations')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->first();
-        $isMember = $config !== null && DB::table('tender_opening_committee_members')
-            ->where('opening_configuration_id', $config->id)->where('customer_account_id', $actor->id)->exists();
-        $committeeRole = $isMember ? $roleFor('tender.opening.attend', self::COMMITTEE_ROLES) : null;
-        $procurementRole = $roleFor('tender.opening.configure', ['owner-procurement-manager']);
-        $isChair = $committeeRole !== null && $config !== null && $config->chair_customer_account_id === $actor->id;
-        $full = $isChair || $procurementRole !== null;
-        $role = $committeeRole ?? $procurementRole;
+        ['role' => $role, 'full' => $full] = $this->viewer($actor, $package);
         if ($role === null) {
             return ['status' => 'inaccessible'];
         }
@@ -88,6 +77,43 @@ final readonly class TenderBoqComparison
             'sheet' => $full ? ['title' => (string) $sheet->title, 'sections' => $issued] : null,
             'bids' => $bids,
         ]];
+    }
+
+    /**
+     * The role of a viewer who sees every line (chair, procurement manager, CEO), or null. Opens no envelope.
+     * Used by the AI price review (spec 361), which has the same viewers.
+     */
+    public function lineByLineRole(object $actor, object $package): ?string
+    {
+        $viewer = $this->viewer($actor, $package);
+
+        return $viewer['full'] ? $viewer['role'] : null;
+    }
+
+    /** @return array{role:?string,full:bool} */
+    private function viewer(object $actor, object $package): array
+    {
+        if ($package->owner_company_id !== $actor->company_id) {
+            return ['role' => null, 'full' => false];
+        }
+        $tenderId = (string) $package->id;
+        $scope = ScopedGrantScope::tender((string) $package->project_id, $tenderId);
+        $roleFor = fn (string $permission, array $roles): ?string => $this->access->authorizedRoleIds(new ScopedAccessRequest(
+            $actor->id, $permission, $scope, AppointmentRequirement::None, now(), $roles, phase: 'Tender', recordState: (string) $package->state,
+        ))[0] ?? null;
+        $config = DB::table('tender_opening_configurations')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->first();
+        $isMember = $config !== null && DB::table('tender_opening_committee_members')
+            ->where('opening_configuration_id', $config->id)->where('customer_account_id', $actor->id)->exists();
+        $committeeRole = $isMember ? $roleFor('tender.opening.attend', self::COMMITTEE_ROLES) : null;
+        $procurementRole = $roleFor('tender.opening.configure', ['owner-procurement-manager']);
+        // Spec 361 (owner decision 18 Dec 2026): the owner CEO, who awards, also sees every line.
+        $ceoRole = $roleFor('tender.award.approve', ['owner-ceo']);
+        $isChair = $committeeRole !== null && $config !== null && $config->chair_customer_account_id === $actor->id;
+
+        return [
+            'role' => $committeeRole ?? $procurementRole ?? $ceoRole,
+            'full' => $isChair || $procurementRole !== null || $ceoRole !== null,
+        ];
     }
 
     /**

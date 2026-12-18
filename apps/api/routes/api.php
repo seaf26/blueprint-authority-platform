@@ -339,6 +339,7 @@ use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderCommitteeClarificationResponseController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\ReviewOpenedBidPricesController;
 use App\Modules\Tender\Http\Controllers\SummarisePrequalAnswersController;
 use App\Modules\Tender\Http\Controllers\TenderAlternativeOptionsController;
 use App\Modules\Tender\Http\Controllers\TenderOpeningAwardController;
@@ -748,6 +749,11 @@ Route::prefix('v1')->group(function (): void {
         // Spec 358 part 3: totals for the committee, every line for the chair and the procurement manager.
         Route::get('tenders/{tenderId}/opening-session/boq-comparison', TenderBoqComparisonController::class)
             ->whereUuid('tenderId')->middleware('throttle:30,1')->name('tender.boq-comparison.show');
+        // Spec 361: AI review of the opened prices for the chair, procurement manager and CEO; saved, every version kept.
+        Route::get('tenders/{tenderId}/opening-session/price-review', [ReviewOpenedBidPricesController::class, 'show'])
+            ->whereUuid('tenderId')->middleware('throttle:30,1')->name('tender.price-review.show');
+        Route::post('tenders/{tenderId}/opening-session/price-review', [ReviewOpenedBidPricesController::class, 'write'])
+            ->whereUuid('tenderId')->middleware('throttle:10,1')->name('tender.price-review.create');
         Route::get('tenders/{tenderId}/status', ReadTenderStatusController::class)
             ->whereUuid('tenderId')
             ->name('tender.status.show');

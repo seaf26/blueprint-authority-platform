@@ -382,6 +382,62 @@ paths:
         '503':
           description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/tenders/{tenderId}/opening-session/price-review:
+    get:
+      operationId: readBidPriceReview
+      summary: Spec 361. The saved AI reviews of the opened bid prices, newest first, and the chosen version.
+      description: >-
+        Only after the envelopes are opened, and only for the committee chair, the owner procurement manager and the owner
+        CEO. Others get the same 404 as for an unknown tender. Reading saved reviews opens no envelope. pickedBidId is the
+        newest version's pick (shown as the "AI's pick" badge to these viewers only). Never part of the award report.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: version, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Versions and the chosen review (null when none written yet).
+          content: { application/json: { schema: { $ref: '#/components/schemas/BidPriceReviewEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: writeBidPriceReview
+      summary: Spec 361. Write a new AI review of the opened bid prices. Every version is kept.
+      description: >-
+        Reads the opened prices through the BOQ comparison (each envelope read is logged). The AI describes differences,
+        outliers, risks and gaps and may name the bid it sees as the better choice; it never awards. Figures, line refs and
+        bids not in the input, and words that award or approve, are removed. Counts as one use of the monthly cap
+        (purpose bid-price-review). The text is stored encrypted.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                locale: { type: string, enum: [en, ar] }
+      responses:
+        '201':
+          description: The new version, with all versions.
+          content: { application/json: { schema: { $ref: '#/components/schemas/BidPriceReviewEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404':
+          description: Not opened, unknown or inaccessible tender (PRICE_REVIEW_NOT_FOUND) or assistant turned off (ASSISTANT_DISABLED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: Invalid request (INVALID_REQUEST), no priced bid (PRICE_REVIEW_NOTHING_PRICED) or the model declined (ASSISTANT_DECLINED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '429':
+          description: Company monthly cap used (ASSISTANT_LIMIT_REACHED) or too many requests.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '503':
+          description: The model did not answer (ASSISTANT_UNAVAILABLE). Retryable.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   /api/v1/agent:
     get:
       operationId: readSiteAgent
@@ -570,6 +626,95 @@ components:
             facts: { type: array, maxItems: 12, items: { type: string } }
             gaps: { type: array, items: { type: string } }
             remainingThisMonth: { type: integer, minimum: 0 }
+    BidPriceReviewEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, remainingThisMonth, pickedBidId, versions, review]
+          properties:
+            available: { type: boolean }
+            remainingThisMonth: { type: integer, minimum: 0 }
+            pickedBidId: { type: [string, 'null'], format: uuid }
+            versions:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [version, createdAt, requestedBy, locale]
+                properties:
+                  version: { type: integer, minimum: 1 }
+                  createdAt: { type: string, format: date-time }
+                  requestedBy: { type: string }
+                  locale: { type: string, enum: [en, ar] }
+            review:
+              oneOf:
+                - { type: 'null' }
+                - type: object
+                  additionalProperties: false
+                  required: [version, createdAt, requestedBy, locale, content]
+                  properties:
+                    version: { type: integer, minimum: 1 }
+                    createdAt: { type: string, format: date-time }
+                    requestedBy: { type: string }
+                    locale: { type: string, enum: [en, ar] }
+                    content:
+                      oneOf:
+                        - { type: 'null' }
+                        - $ref: '#/components/schemas/BidPriceReviewContent'
+    BidPriceReviewContent:
+      type: object
+      description: >-
+        format 2 (owner redesign 18 Dec 2026): one list of findings with the line and rates taken from the input, and the
+        totals as read when written. Version 1 reviews written earlier keep the older lists (differences, outliers, risks,
+        gaps) and have no format.
+      properties:
+        format: { type: integer, enum: [2] }
+        overview: { type: string, maxLength: 901 }
+        pick:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              additionalProperties: false
+              required: [bidId, company, reasons]
+              properties:
+                bidId: { type: string, format: uuid }
+                company: { type: string }
+                reasons: { type: array, minItems: 1, maxItems: 3, items: { type: string } }
+                checkFirst: { type: string }
+        findings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, ref, line, bidId, company, note, rate, others]
+            properties:
+              kind: { type: string, enum: [missing, check, difference, risk] }
+              ref: { type: string }
+              line: { type: string }
+              bidId: { oneOf: [ { type: 'null' }, { type: string, format: uuid } ] }
+              company: { type: string }
+              note: { type: string }
+              rate: { oneOf: [ { type: 'null' }, { type: string } ] }
+              others: { type: array, items: { type: string } }
+        totals:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [bidId, company, total]
+            properties:
+              bidId: { type: string, format: uuid }
+              company: { type: string }
+              total: { type: string }
+        currency: { type: string }
+        linesReviewed: { type: integer, minimum: 0 }
+        differences: { type: array, items: { type: string } }
+        outliers: { type: array, items: { type: string } }
+        risks: { type: array, items: { type: string } }
+        gaps: { type: array, items: { type: string } }
     SiteAgentPlacesEnvelope:
       type: object
       required: [data]

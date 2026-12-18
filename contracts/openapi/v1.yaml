@@ -958,6 +958,8 @@ paths:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}~1rate-suggestions'
   /api/v1/tenders/{tenderId}/prequalification/summary:
     $ref: './site-assistant.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1summary'
+  /api/v1/tenders/{tenderId}/opening-session/price-review:
+    $ref: './site-assistant.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1price-review'
   /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}:
     $ref: './site-voice-notes.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1voice-notes~1{recordType}~1{recordId}'
   /api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}:
