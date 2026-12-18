@@ -6,10 +6,11 @@ const root = new URL("../", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
 test("Tender status uses only its scoped project context for locale and deadline formatting", async () => {
-  const [browsePage, documentsPage, page, parser, declarations] = await Promise.all([
+  const [browsePage, documentsPage, page, hub, parser, declarations] = await Promise.all([
     source("src/app/(main)/dashboard/tenders/browse/page.tsx"),
     source("src/app/(main)/dashboard/tenders/[tenderId]/documents/page.tsx"),
     source("src/app/(main)/dashboard/tenders/[tenderId]/status/page.tsx"),
+    source("src/app/(main)/dashboard/tenders/[tenderId]/status/owner-tender-hub.tsx"),
     source("src/server/auth/dashboard-data.mjs"),
     source("src/server/auth/dashboard-data.d.mts"),
   ]);
@@ -18,7 +19,9 @@ test("Tender status uses only its scoped project context for locale and deadline
   assert.match(documentsPage, /permittedProjectDetails\(handle, result\.package\.projectId\)/);
   assert.match(documentsPage, /formatProjectDateTime\(result\.package\.issuedAt, locale, timeZone\)/);
   assert.match(page, /permittedProjectDetails\(handle, workspace\.projectId\)/);
-  assert.match(page, /formatProjectDateTime\(value, locale, timeZone\)/);
+  assert.match(page, /timeZone=\{timeZone\}/);
+  assert.match(hub, /formatProjectDateTime\(value, locale, timeZone\)/);
+  assert.match(hub, /status\.deadlines\.prequalification[\s\S]*?status\.deadlines\.bid[\s\S]*?status\.deadlines\.opening/);
   assert.match(parser, /!UUID_PATTERN\.test\(item\.projectId \?\? ""\)/);
   assert.match(declarations, /audience: "owner";\s+packageId: string;\s+projectId: string;/);
 });

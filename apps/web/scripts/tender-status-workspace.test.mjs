@@ -5,6 +5,7 @@ import test from "node:test";
 const src = new URL("../src/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, src), "utf8");
 const page = read("app/(main)/dashboard/tenders/[tenderId]/status/page.tsx");
+const hub = read("app/(main)/dashboard/tenders/[tenderId]/status/owner-tender-hub.tsx");
 const apiRoute = read("app/api/tenders/[tenderId]/status/route.ts");
 const data = read("server/auth/dashboard-data.mjs");
 const bff = read("server/auth/bff.ts");
@@ -31,8 +32,9 @@ test("Tender status workspace is localized, role-shaped, and supports RTL locale
   assert.match(locale, /notSubmitted: "لم يتم التقديم بعد"/);
   assert.match(locale, /noPendingItems: "No clarifications or addendum acknowledgements are waiting\."/);
   assert.match(locale, /noPendingItems: "لا توجد استفسارات أو إقرارات ملاحق بانتظار الإجراء\."/);
-  assert.match(page, /workspace\.pendingItems\.length \? workspace\.pendingItems\.map\([\s\S]*?copy\.noPendingItems/);
-  assert.match(page, /copy\.accountablePartyValues\[item\.accountableParty\]/);
+  // Owner view (option B, 18 Dec 2026): pending items sit in the hub's "Questions and addenda" tab.
+  assert.match(hub, /status\.pendingItems\.length > 0 \? \([\s\S]*?status\.pendingItems\.map\([\s\S]*?statusCopy\.noPendingItems/);
+  assert.match(hub, /statusCopy\.accountablePartyValues\[item\.accountableParty\]/);
   assert.match(locale, /accountablePartyValues: \{ "Design\.ProjectDirector": "Design Project Director", Contractor: "Contractor" \}/);
   assert.match(locale, /accountablePartyValues: \{ "Design\.ProjectDirector": "مدير المشروع في التصميم", Contractor: "المقاول" \}/);
   assert.match(page, /mySealedTenderBid\(handle, tenderId\)/);

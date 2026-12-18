@@ -122,6 +122,19 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           opening={opening}
           letter={letter}
           now={Date.now()}
+          accessCard={<TenderAccessCard projectId={workspace.projectId} tenderId={tenderId} locale={locale} timeZone={timeZone} />}
+          deadlineForm={
+            workspace.stage === "published" ? (
+              <DeadlineExtensionForm
+                tenderId={tenderId}
+                locale={locale}
+                currentDeadline={workspace.deadlines.bid}
+                timeZone={timeZone}
+                packageBusinessVersion={workspace.packageBusinessVersion}
+                bidDeadlineVersion={workspace.bidDeadlineVersion}
+              />
+            ) : null
+          }
         />
       ) : (
       <PageHeader
@@ -148,52 +161,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         }
       />
       )}
-      {workspace.audience === "owner" ? (
-        <>
-          <Card>
-            <CardHeader><CardTitle>{copy.owner}</CardTitle><CardDescription><span>{copy.stage}: </span>{copy.stageValues[workspace.stage]}</CardDescription></CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {([
-                ["registered", workspace.counts.registered], ["qualified", workspace.counts.qualified],
-                ["disqualified", workspace.counts.disqualified], ["bidSubmitted", workspace.counts.bidSubmitted],
-                ["noBidQualified", workspace.counts.noBidQualified],
-              ] as const).map(([key, count]) => (
-                <div key={key} className="rounded-lg border p-4"><p className="text-muted-foreground text-sm">{copy[key]}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{formatNumber(count, locale)}</p></div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle>{copy.deadlines}</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-3">
-              {([
-                ["prequalificationDeadline", workspace.deadlines.prequalification], ["bidDeadline", workspace.deadlines.bid], ["openingDeadline", workspace.deadlines.opening],
-              ] as const).map(([key, value]) => <div key={key}><p className="text-muted-foreground text-sm">{copy[key]}</p><p className="font-medium">{formatProjectDateTime(value, locale, timeZone)}</p></div>)}
-            </CardContent>
-          </Card>
-          <TenderAccessCard projectId={workspace.projectId} tenderId={tenderId} locale={locale} timeZone={timeZone} />
-          {workspace.stage === "published" ? (
-            <DeadlineExtensionForm
-              tenderId={tenderId}
-              locale={locale}
-              currentDeadline={workspace.deadlines.bid}
-              timeZone={timeZone}
-              packageBusinessVersion={workspace.packageBusinessVersion}
-              bidDeadlineVersion={workspace.bidDeadlineVersion}
-            />
-          ) : null}
-          <Card>
-            <CardHeader><CardTitle>{copy.pending}</CardTitle><CardDescription>{formatNumber(workspace.pendingItems.length, locale)}</CardDescription></CardHeader>
-            <CardContent className="space-y-3">
-              {workspace.pendingItems.length ? workspace.pendingItems.map((item) => (
-                <div key={`${item.kind}-${item.recordId}`} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-4">
-                  <div><p className="font-medium">{copy[item.kind]}</p><p className="text-muted-foreground mt-1 text-sm">{copy.accountable}: <bdi dir="auto">{copy.accountablePartyValues[item.accountableParty]}</bdi></p></div>
-                  <div className="text-end text-sm"><p>{interpolate(copy.age, { minutes: formatNumber(item.ageMinutes, locale) })}</p><bdi className="text-muted-foreground text-xs" dir="ltr">{item.recordId}</bdi></div>
-                </div>
-              )) : <p className="text-muted-foreground text-sm">{copy.noPendingItems}</p>}
-            </CardContent>
-          </Card>
-        </>
-      ) : (
+      {workspace.audience === "owner" ? null : (
         <>
           <ProjectNotificationsPanel
             projectId={workspace.projectId}
