@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 
 import type { Metadata, Viewport } from "next";
 
+import { RequiredFieldMarker } from "@/components/required-field-marker";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_CONFIG } from "@/config/app-config";
@@ -89,6 +90,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               </div>
             ) : null}
             {children}
+            <RequiredFieldMarker />
             <Toaster />
           </PreferencesStoreProvider>
         </TooltipProvider>

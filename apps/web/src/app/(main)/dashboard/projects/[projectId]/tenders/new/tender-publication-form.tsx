@@ -10,6 +10,7 @@ import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
@@ -593,6 +594,11 @@ export function TenderPublicationForm({
       </div>
 
       <fieldset disabled={pending || status.kind === "published"} className="contents">
+        <p className="text-muted-foreground text-xs">
+          <RequiredMark className="ms-0 me-1" />
+          {words.requiredNote}
+        </p>
+
         {step === 0 ? (
           <Card>
             <CardHeader>
@@ -601,7 +607,7 @@ export function TenderPublicationForm({
             </CardHeader>
             <CardContent className="grid gap-5">
               <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-sm" />
-              <Field id="work-field-id" label={copy.workField}>
+              <Field id="work-field-id" required label={copy.workField}>
                 <select
                   id="work-field-id"
                   className={selectClass}
@@ -632,7 +638,7 @@ export function TenderPublicationForm({
               </Field>
               {draft.scopeKind === "sections" ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id="section-refs" label={words.section}>
+                  <Field id="section-refs" required label={words.section}>
                     <select
                       id="section-refs"
                       className={selectClass}
@@ -655,7 +661,7 @@ export function TenderPublicationForm({
                     </select>
                   </Field>
                   {draft.section === "other" ? (
-                    <Field id="section-other" label={words.sectionOtherLabel}>
+                    <Field id="section-other" required label={words.sectionOtherLabel}>
                       <Input
                         id="section-other"
                         maxLength={128}
@@ -697,6 +703,7 @@ export function TenderPublicationForm({
                 <DocumentSlot
                   id="boq-version-upload"
                   kind="boq"
+                  required
                   label={copy.boq}
                   help={words.boqHelp}
                   multiple={false}
@@ -735,6 +742,7 @@ export function TenderPublicationForm({
               <DocumentSlot
                 id="specification-versions"
                 kind="specifications"
+                required
                 label={copy.specifications}
                 help={words.specificationsHelp}
                 multiple
@@ -747,6 +755,7 @@ export function TenderPublicationForm({
               <DocumentSlot
                 id="condition-versions"
                 kind="conditions"
+                required
                 label={copy.conditions}
                 help={words.conditionsHelp}
                 multiple
@@ -780,7 +789,7 @@ export function TenderPublicationForm({
               <CardDescription>{words.prequalHelp}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-5">
-              <Field id="proposed-terms" label={copy.proposedTerms}>
+              <Field id="proposed-terms" required label={copy.proposedTerms}>
                 <Textarea
                   id="proposed-terms"
                   maxLength={10000}
@@ -798,7 +807,7 @@ export function TenderPublicationForm({
                 title={copy.requireBond}
               />
               {draft.bidBondRequired ? (
-                <Field id="bid-bond-terms" label={copy.bondTerms}>
+                <Field id="bid-bond-terms" required label={copy.bondTerms}>
                   <Textarea
                     id="bid-bond-terms"
                     maxLength={10000}
@@ -886,7 +895,7 @@ export function TenderPublicationForm({
                 timeZone={timeZone}
                 className="text-muted-foreground text-sm sm:col-span-2"
               />
-              <Field id="initial-deadline" label={copy.initialDeadline}>
+              <Field id="initial-deadline" required label={copy.initialDeadline}>
                 <Input
                   id="initial-deadline"
                   type="datetime-local"
@@ -914,7 +923,7 @@ export function TenderPublicationForm({
                 </select>
               </Field>
               {draft.resubmissionRule === "after_fail_until_deadline" ? (
-                <Field id="resubmission-deadline" label={copy.resubmissionDeadline}>
+                <Field id="resubmission-deadline" required label={copy.resubmissionDeadline}>
                   <Input
                     id="resubmission-deadline"
                     type="datetime-local"
@@ -925,7 +934,7 @@ export function TenderPublicationForm({
               ) : (
                 <p className="text-muted-foreground self-end pb-2 text-sm">{words.resubmissionHidden}</p>
               )}
-              <Field id="bid-deadline" label={copy.bidDeadline}>
+              <Field id="bid-deadline" required label={copy.bidDeadline}>
                 <Input
                   id="bid-deadline"
                   type="datetime-local"
@@ -933,7 +942,7 @@ export function TenderPublicationForm({
                   onChange={(event) => update({ bidDeadline: event.target.value })}
                 />
               </Field>
-              <Field id="opening-at" label={copy.openingAt}>
+              <Field id="opening-at" required label={copy.openingAt}>
                 <Input
                   id="opening-at"
                   type="datetime-local"
@@ -1151,6 +1160,7 @@ function DocumentSlot({
   help,
   multiple,
   optionalLabel,
+  required = false,
   documents,
   selected,
   onSelect,
@@ -1163,6 +1173,7 @@ function DocumentSlot({
   help: string;
   multiple: boolean;
   optionalLabel?: string;
+  required?: boolean;
   documents: ProjectDocument[];
   selected: string[];
   onSelect: (ids: string[]) => void;
@@ -1217,7 +1228,10 @@ function DocumentSlot({
   return (
     <section id={id} tabIndex={-1} className="grid gap-3 rounded-lg border p-4">
       <div>
-        <h3 className="text-sm font-semibold">{label}</h3>
+        <h3 className="text-sm font-semibold">
+          {label}
+          {required ? <RequiredMark /> : null}
+        </h3>
         <p className="text-muted-foreground text-sm">{help}</p>
       </div>
       {current.length > 0 || optionalLabel ? (
@@ -1321,10 +1335,23 @@ function ReviewRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+function Field({
+  id,
+  label,
+  required = false,
+  children,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid gap-2 text-sm font-medium">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </label>
       {children}
     </div>
   );

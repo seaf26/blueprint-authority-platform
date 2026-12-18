@@ -51,7 +51,8 @@ export const tenderFormCopy = {
     typeNames: { pdf: "PDF", photo: "Photo (JPG/PNG)", word: "Word", excel: "Excel" },
     expiryColumn: "Must show a valid expiry date",
     needOneType: "Each paper needs at least one accepted file type.",
-    datesHelp: "Times are in the project's time zone. They must run in this order: qualification → bid deadline → opening.",
+    datesHelp:
+      "Times are in the project's time zone. They must run in this order: qualification → bid deadline → opening.",
     resubmissionHidden: "Bidders who fail cannot try again.",
     datesOrder:
       "Check the dates: qualification first, then resubmission (if allowed), then bid deadline, then opening. Questions must close before the bid deadline. All must be in the future.",
@@ -62,6 +63,7 @@ export const tenderFormCopy = {
     wholeProject: "Whole project",
     filesCount: "{n} file(s)",
     stepIncomplete: "Fill in the highlighted items before going on.",
+    requiredNote: "marks a required field",
     needWorkField: "Choose the trade.",
     needSection: "Choose the section.",
     needBoq: "Add the BOQ.",
@@ -130,6 +132,7 @@ export const tenderFormCopy = {
     wholeProject: "المشروع كاملًا",
     filesCount: "{n} ملف",
     stepIncomplete: "أكمل البنود المحددة قبل المتابعة.",
+    requiredNote: "تعني أن الحقل مطلوب",
     needWorkField: "اختر التخصص.",
     needSection: "اختر القسم.",
     needBoq: "أضف جدول الكميات.",
