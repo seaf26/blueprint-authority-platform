@@ -87,11 +87,13 @@ function Dialog({
   locale,
   onClose,
   children,
+  wide = false,
 }: {
   title: string;
   locale: DashboardLocale;
   onClose: () => void;
   children: React.ReactNode;
+  wide?: boolean;
 }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="presentation">
@@ -102,7 +104,7 @@ function Dialog({
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
-        className="bg-background grid max-h-[90vh] w-full max-w-3xl gap-4 overflow-auto rounded-xl border p-5 shadow-xl"
+        className={`bg-background grid max-h-[90vh] w-full gap-4 overflow-auto rounded-xl border p-5 shadow-xl ${wide ? "max-w-5xl" : "max-w-3xl"}`}
         dir={locale === "ar" ? "rtl" : "ltr"}
       >
         <h3 className="text-base font-semibold">{title}</h3>
@@ -278,6 +280,233 @@ export function LibraryPicker({
           }
         >
           {interpolate(words.addLines, { n: ticked.length })}
+        </Button>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {words.cancel}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Owner request 18 Dec 2026: one window to start a BOQ section from the library. The library tree (category ▸
+ * subcategory, as on the library page) is on the side; the chosen branch's items are ticked on the other side; Add makes
+ * the section with its title and the ticked lines in one go.
+ */
+export function SectionPicker({
+  locale,
+  library,
+  room,
+  onAdd,
+  onClose,
+}: {
+  locale: DashboardLocale;
+  library: Extract<WorkLibrary, { status: "ready" }>;
+  room: number;
+  onAdd: (choice: {
+    categoryId: string;
+    subcategoryId: string;
+    lines: { description: string; unit: string }[];
+  }) => void;
+  onClose: () => void;
+}) {
+  const words = boqLibraryCopy[locale];
+  const categories = library.categories.filter((category) => category.active);
+  const [open, setOpen] = useState<string[]>([]);
+  const [pick, setPick] = useState<{ categoryId: string; subcategoryId: string } | null>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const countFor = (subIds: string[]) =>
+    library.items.filter((item) => item.active && item.subcategoryId && subIds.includes(item.subcategoryId)).length;
+  const category = pick ? categories.find((one) => one.id === pick.categoryId) : undefined;
+  const sub =
+    category && pick?.subcategoryId ? category.subcategories.find((one) => one.id === pick.subcategoryId) : null;
+  const subIds = category
+    ? sub
+      ? [sub.id]
+      : category.subcategories.filter((one) => one.active).map((one) => one.id)
+    : [];
+  const items = library.items.filter(
+    (item) =>
+      item.active &&
+      item.subcategoryId !== null &&
+      subIds.includes(item.subcategoryId) &&
+      matches(query, item.code, item.description, item.descriptionAr, item.descriptionEn),
+  );
+  const choose = (categoryId: string, subcategoryId: string) => {
+    setPick({ categoryId, subcategoryId });
+    setTicked([]);
+    setQuery("");
+  };
+  const toggle = (id: string) =>
+    setTicked((current) => {
+      if (current.includes(id)) return current.filter((one) => one !== id);
+      return current.length < room ? [...current, id] : current;
+    });
+  const allTicked = items.length > 0 && items.slice(0, room).every((item) => ticked.includes(item.id));
+  const row = (active: boolean) =>
+    `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors ${
+      active ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+    }`;
+  const pill = (n: number, active: boolean) => (
+    <span
+      className={`ms-auto inline-flex h-5 min-w-7 items-center justify-center rounded-full px-1.5 text-xs tabular-nums ${
+        active
+          ? "bg-primary-foreground/20"
+          : n === 0
+            ? "bg-muted text-muted-foreground/60"
+            : "bg-muted text-muted-foreground"
+      }`}
+    >
+      {n}
+    </span>
+  );
+
+  return (
+    <Dialog title={words.sectionPickTitle} locale={locale} onClose={onClose} wide>
+      <p className="text-muted-foreground text-sm">{words.sectionPickHelp}</p>
+      <div className="grid min-h-[50vh] gap-3 md:grid-cols-[18rem_1fr]">
+        <nav aria-label={words.sectionPickTitle} className="max-h-[55vh] overflow-auto rounded-md border p-1.5">
+          {categories.map((one) => {
+            const expanded = open.includes(one.id);
+            const subs = one.subcategories.filter((item) => item.active);
+            const chosen = pick?.categoryId === one.id && !pick.subcategoryId;
+            return (
+              <div key={one.id}>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  className={row(chosen)}
+                  onClick={() => {
+                    setOpen((current) =>
+                      current.includes(one.id) ? current.filter((id) => id !== one.id) : [...current, one.id],
+                    );
+                    choose(one.id, "");
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className={`inline-block transition-transform ${expanded ? "rotate-90" : "rtl:rotate-180"}`}
+                  >
+                    ›
+                  </span>
+                  <span className="font-medium">{inLanguage(locale, one.nameAr, one.nameEn)}</span>
+                  {pill(countFor(subs.map((item) => item.id)), chosen)}
+                </button>
+                {expanded
+                  ? subs.map((item) => {
+                      const active = pick?.subcategoryId === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`${row(active)} ps-7`}
+                          onClick={() => choose(one.id, item.id)}
+                        >
+                          <span className="grid">
+                            <span>{inLanguage(locale, item.nameAr, item.nameEn)}</span>
+                            {item.csiCode ? (
+                              <bdi
+                                dir="ltr"
+                                className={`font-mono text-[11px] ${active ? "opacity-80" : "text-muted-foreground"}`}
+                              >
+                                {item.csiCode}
+                              </bdi>
+                            ) : null}
+                          </span>
+                          {pill(countFor([item.id]), active)}
+                        </button>
+                      );
+                    })
+                  : null}
+              </div>
+            );
+          })}
+        </nav>
+        <section className="grid content-start gap-2 rounded-md border p-3">
+          {!category ? (
+            <p className="text-muted-foreground grid h-full place-items-center p-6 text-center text-sm">
+              {words.sectionChooseHint}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm">
+                <span className="text-muted-foreground">{words.sectionWillBe}</span>{" "}
+                <b>{sectionTitleFor(locale, category, sub ?? null)}</b>
+              </p>
+              {items.length === 0 && !query ? (
+                <p className="rounded-md border border-dashed p-3 text-sm">{words.noItemsHere}</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="search"
+                      aria-label={words.search}
+                      placeholder={words.search}
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      className="bg-background h-9 min-w-48 flex-1 rounded-md border px-3 text-sm"
+                    />
+                    <label className="flex items-center gap-1.5 text-sm">
+                      <input
+                        type="checkbox"
+                        className="accent-primary size-4"
+                        checked={allTicked}
+                        onChange={() => setTicked(allTicked ? [] : items.slice(0, room).map((item) => item.id))}
+                      />
+                      {words.tickAll}
+                    </label>
+                  </div>
+                  <div className="grid max-h-[42vh] gap-0.5 overflow-auto">
+                    {items.length === 0 ? <p className="text-muted-foreground p-2 text-sm">{words.noMatch}</p> : null}
+                    {items.map((item) => (
+                      <label
+                        key={item.id}
+                        className="hover:bg-muted flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          className="accent-primary mt-1 size-4"
+                          checked={ticked.includes(item.id)}
+                          onChange={() => toggle(item.id)}
+                        />
+                        <span className="flex-1" dir="auto">
+                          {itemDescription(locale, item)}
+                        </span>
+                        <span
+                          className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 text-xs leading-5"
+                          dir="auto"
+                        >
+                          {item.unit}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          disabled={!category}
+          onClick={() =>
+            pick &&
+            onAdd({
+              ...pick,
+              lines: items
+                .filter((item) => ticked.includes(item.id))
+                .map((item) => ({
+                  description: itemDescription(locale, item).slice(0, 2000),
+                  unit: item.unit.slice(0, 20),
+                })),
+            })
+          }
+        >
+          {ticked.length > 0 ? interpolate(words.addSectionWith, { n: ticked.length }) : words.addSection}
         </Button>
         <Button type="button" variant="outline" onClick={onClose}>
           {words.cancel}

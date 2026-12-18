@@ -12,8 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
-import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
@@ -21,6 +21,7 @@ import { tenderBlockerCopy } from "@/lib/i18n/tender-blocker-copy";
 import { tenderFormCopy } from "@/lib/i18n/tender-form-copy";
 import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
 
+import { BoqSheetChoice } from "./boq-sheet-choice";
 
 /**
  * New tender, step by step (owner decision 17 Dec 2026): Scope → Documents → Pre-qualification → Dates → Review.
@@ -191,7 +192,8 @@ function sectionRef(
   workSections: { id: string; title: string }[] = [],
 ): string {
   if (draft.section === "other") return draft.sectionOther.trim();
-  if (draft.section.startsWith("cat:")) return workSections.find((item) => `cat:${item.id}` === draft.section)?.title ?? "";
+  if (draft.section.startsWith("cat:"))
+    return workSections.find((item) => `cat:${item.id}` === draft.section)?.title ?? "";
   return draft.section ? (copy.sections[draft.section as keyof typeof copy.sections] ?? "") : "";
 }
 
@@ -428,7 +430,10 @@ export function TenderPublicationForm({
   });
 
   /** Upload one file into Project Documents and return its new file-version id. */
-  async function uploadOne(kind: DocumentKind, file: File): Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }> {
+  async function uploadOne(
+    kind: DocumentKind,
+    file: File,
+  ): Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }> {
     const csrf = csrfToken();
     if (!csrf) return { ok: false, denied: false };
     const title = file.name.replace(/\.[^.]+$/, "").slice(0, 255) || file.name.slice(0, 255);
@@ -701,6 +706,16 @@ export function TenderPublicationForm({
                   upload={uploadOne}
                   words={words}
                 />
+                <BoqSheetChoice
+                  projectId={projectId}
+                  locale={locale}
+                  selectedFileVersionId={draft.boq}
+                  currentFileVersionIds={documents
+                    .filter((item) => item.kind === "boq" && item.isCurrent)
+                    .map((item) => item.fileVersionId)}
+                  upload={(file) => uploadOne("boq", file)}
+                  onChoose={(fileVersionId) => update({ boq: fileVersionId })}
+                />
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-4 text-sm">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{boqWords.formBuildTitle}</p>
@@ -797,7 +812,13 @@ export function TenderPublicationForm({
               <div id="evidence-formats" tabIndex={-1} className="grid gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-medium">{words.evidenceTitle}</h3>
-                  <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setShowTypes((v) => !v)}>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => setShowTypes((v) => !v)}
+                  >
                     {showTypes ? words.hideTypes : words.changeTypes}
                   </Button>
                 </div>
@@ -840,7 +861,9 @@ export function TenderPublicationForm({
                           })}
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">{interpolate(words.acceptedTypes, { types: typesText(kind) })}</span>
+                        <span className="text-muted-foreground">
+                          {interpolate(words.acceptedTypes, { types: typesText(kind) })}
+                        </span>
                       )}
                     </li>
                   ))}
@@ -858,7 +881,11 @@ export function TenderPublicationForm({
               <CardDescription>{words.datesHelp}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-sm sm:col-span-2" />
+              <ProjectTimeZoneNote
+                locale={locale}
+                timeZone={timeZone}
+                className="text-muted-foreground text-sm sm:col-span-2"
+              />
               <Field id="initial-deadline" label={copy.initialDeadline}>
                 <Input
                   id="initial-deadline"
@@ -880,9 +907,7 @@ export function TenderPublicationForm({
                   id="resubmission-rule"
                   className={selectClass}
                   value={draft.resubmissionRule}
-                  onChange={(event) =>
-                    update({ resubmissionRule: event.target.value as Draft["resubmissionRule"] })
-                  }
+                  onChange={(event) => update({ resubmissionRule: event.target.value as Draft["resubmissionRule"] })}
                 >
                   <option value="not_allowed">{copy.resubmissionNotAllowed}</option>
                   <option value="after_fail_until_deadline">{copy.resubmissionAfterFail}</option>
@@ -939,7 +964,10 @@ export function TenderPublicationForm({
                 <ReviewRow label={copy.boq} value={draft.boq ? docName(draft.boq) : "—"} />
                 <ReviewRow label={copy.specifications} value={draft.specifications.map(docName).join(" · ") || "—"} />
                 <ReviewRow label={copy.conditions} value={draft.conditions.map(docName).join(" · ") || "—"} />
-                <ReviewRow label={copy.penaltyRules} value={draft.penaltyRules ? docName(draft.penaltyRules) : words.none} />
+                <ReviewRow
+                  label={copy.penaltyRules}
+                  value={draft.penaltyRules ? docName(draft.penaltyRules) : words.none}
+                />
               </ReviewGroup>
               <ReviewGroup title={words.steps[2]} onEdit={() => goTo(2)} editLabel={words.edit}>
                 <ReviewRow label={copy.proposedTerms} value={draft.proposedTerms || "—"} />
@@ -974,7 +1002,10 @@ export function TenderPublicationForm({
       </fieldset>
 
       {stepError.length > 0 ? (
-        <div role="alert" className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border p-3 text-sm">
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border p-3 text-sm"
+        >
           <p className="font-medium">{words.stepIncomplete}</p>
           <ul className="mt-1 list-disc ps-5">
             {stepError.map((item) => (
@@ -1039,7 +1070,15 @@ export function TenderPublicationForm({
   );
 }
 
-function Stepper({ steps, current, onPick }: { steps: readonly string[]; current: number; onPick: (index: number) => void }) {
+function Stepper({
+  steps,
+  current,
+  onPick,
+}: {
+  steps: readonly string[];
+  current: number;
+  onPick: (index: number) => void;
+}) {
   return (
     <ol className="grid grid-cols-5 gap-2">
       {steps.map((label, index) => {
@@ -1054,10 +1093,7 @@ function Stepper({ steps, current, onPick }: { steps: readonly string[]; current
               aria-current={active ? "step" : undefined}
               className="group grid w-full gap-2 text-start disabled:cursor-default"
             >
-              <span
-                className={`h-1.5 rounded-full ${active || done ? "bg-primary" : "bg-muted"}`}
-                aria-hidden
-              />
+              <span className={`h-1.5 rounded-full ${active || done ? "bg-primary" : "bg-muted"}`} aria-hidden />
               <span
                 className={`truncate text-xs sm:text-sm ${active ? "font-semibold" : done ? "text-foreground group-hover:underline" : "text-muted-foreground"}`}
               >
@@ -1130,7 +1166,10 @@ function DocumentSlot({
   documents: ProjectDocument[];
   selected: string[];
   onSelect: (ids: string[]) => void;
-  upload: (kind: DocumentKind, file: File) => Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }>;
+  upload: (
+    kind: DocumentKind,
+    file: File,
+  ) => Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }>;
   words: (typeof tenderFormCopy)["en"] | (typeof tenderFormCopy)["ar"];
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -1139,7 +1178,12 @@ function DocumentSlot({
   const current = documents.filter((item) => item.kind === kind && item.isCurrent);
 
   function toggle(fileVersionId: string, on: boolean) {
-    if (multiple) onSelect(on ? [...selected.filter((item) => item !== fileVersionId), fileVersionId] : selected.filter((item) => item !== fileVersionId));
+    if (multiple)
+      onSelect(
+        on
+          ? [...selected.filter((item) => item !== fileVersionId), fileVersionId]
+          : selected.filter((item) => item !== fileVersionId),
+      );
     else onSelect(on ? [fileVersionId] : []);
   }
 
@@ -1153,7 +1197,9 @@ function DocumentSlot({
       setNotes([...nextNotes, { text: interpolate(words.uploading, { name: file.name }), bad: false }]);
       const result = await upload(kind, file);
       if (result.ok) {
-        chosen = multiple ? [...chosen.filter((item) => item !== result.fileVersionId), result.fileVersionId] : [result.fileVersionId];
+        chosen = multiple
+          ? [...chosen.filter((item) => item !== result.fileVersionId), result.fileVersionId]
+          : [result.fileVersionId];
         nextNotes.push({ text: interpolate(words.uploaded, { name: file.name }), bad: false });
       } else {
         nextNotes.push({
@@ -1178,8 +1224,16 @@ function DocumentSlot({
         <div className="grid gap-2">
           {current.length > 0 ? <p className="text-muted-foreground text-xs">{words.alreadyUploaded}</p> : null}
           {optionalLabel ? (
-            <label className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${selected.length === 0 ? "border-primary bg-primary/5" : ""}`}>
-              <input type="radio" name={`${id}-choice`} className="accent-primary size-4" checked={selected.length === 0} onChange={() => onSelect([])} />
+            <label
+              className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${selected.length === 0 ? "border-primary bg-primary/5" : ""}`}
+            >
+              <input
+                type="radio"
+                name={`${id}-choice`}
+                className="accent-primary size-4"
+                checked={selected.length === 0}
+                onChange={() => onSelect([])}
+              />
               {optionalLabel}
             </label>
           ) : null}
@@ -1219,7 +1273,11 @@ function DocumentSlot({
           aria-label={`${words.uploadNew}: ${label}`}
         />
         {notes.map((note) => (
-          <p key={note.text} role="status" className={`text-sm ${note.bad ? "text-destructive" : "text-muted-foreground"}`}>
+          <p
+            key={note.text}
+            role="status"
+            className={`text-sm ${note.bad ? "text-destructive" : "text-muted-foreground"}`}
+          >
             {note.text}
           </p>
         ))}

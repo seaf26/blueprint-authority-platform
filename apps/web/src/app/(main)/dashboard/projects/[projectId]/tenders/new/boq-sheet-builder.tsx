@@ -39,6 +39,7 @@ import {
   categoryTitle,
   LibraryPicker,
   SaveToLibrary,
+  SectionPicker,
   sectionTitleFor,
   useWorkLibrary,
 } from "./boq-library";
@@ -309,7 +310,7 @@ function SheetEditor({
   // Owner request 18 Dec 2026: which library category/subcategory each section came from (this visit only), so
   // "from library" and "save to library" open on it. Older sections are matched by their title.
   const [sectionSource, setSectionSource] = useState<Record<string, { categoryId: string; subcategoryId: string }>>({});
-  const [pickCategory, setPickCategory] = useState("");
+  const [sectionPickerOpen, setSectionPickerOpen] = useState(false);
   const sourceOf = (section: BoqSheetSection) => {
     const known = sectionSource[section.id];
     if (known) return known;
@@ -493,17 +494,26 @@ function SheetEditor({
     setPicking(null);
   }
 
-  function addSectionFromLibrary(categoryId: string, subcategoryId: string) {
-    const category = categories.find((item) => item.id === categoryId);
+  function addSectionFromLibrary(choice: {
+    categoryId: string;
+    subcategoryId: string;
+    lines: { description: string; unit: string }[];
+  }) {
+    const category = categories.find((item) => item.id === choice.categoryId);
     if (!category || sheet.sections.length >= MAX_SECTIONS) return;
-    const sub = category.subcategories.find((one) => one.id === subcategoryId) ?? null;
-    const section = newSection(sectionTitleFor(locale, category, sub) || copy.newSectionTitle, [
-      newLine({ ref: autoRef(sheet.sections.length, 0) }),
-    ]);
+    const sub = category.subcategories.find((one) => one.id === choice.subcategoryId) ?? null;
+    const index = sheet.sections.length;
+    const room = Math.max(1, MAX_LINES - counts.lines);
+    const lines = choice.lines.length
+      ? choice.lines.slice(0, room).map((line, at) => newLine({ ref: autoRef(index, at), ...line }))
+      : [newLine({ ref: autoRef(index, 0) })];
+    const section = newSection(sectionTitleFor(locale, category, sub) || copy.newSectionTitle, lines);
     change((current) => ({ ...current, sections: [...current.sections, section] }));
-    setSectionSource((current) => ({ ...current, [section.id]: { categoryId, subcategoryId: sub?.id ?? "" } }));
-    setPickCategory("");
-    if (library.status === "ready" && library.items.length > 0) setPicking(section.id);
+    setSectionSource((current) => ({
+      ...current,
+      [section.id]: { categoryId: choice.categoryId, subcategoryId: sub?.id ?? "" },
+    }));
+    setSectionPickerOpen(false);
   }
 
   function removeSection(section: BoqSheetSection) {
@@ -743,59 +753,16 @@ function SheetEditor({
         >
           + {copy.addSection}
         </Button>
-        {categories.length > 0 && !pickCategory ? (
-          <select
-            aria-label={libraryWords.pickCategory}
-            value=""
+        {categories.length > 0 && library.status === "ready" ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             disabled={sheet.sections.length >= MAX_SECTIONS}
-            onChange={(event) => setPickCategory(event.target.value)}
-            className="border-input bg-background h-8 max-w-56 rounded-md border px-2 text-sm"
+            onClick={() => setSectionPickerOpen(true)}
           >
-            <option value="">{libraryWords.pickCategory}</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {locale === "ar" ? category.nameAr || category.nameEn : category.nameEn || category.nameAr}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {pickCategory ? (
-          <span className="inline-flex items-center gap-1">
-            <select
-              aria-label={libraryWords.pickSubcategory}
-              value=""
-              // biome-ignore lint/a11y/noAutofocus: the second step of a two-step choice the person just started.
-              autoFocus
-              onChange={(event) => {
-                if (event.target.value === "") return;
-                addSectionFromLibrary(pickCategory, event.target.value === "*" ? "" : event.target.value);
-              }}
-              className="border-input bg-background h-8 max-w-64 rounded-md border px-2 text-sm"
-            >
-              <option value="">
-                {(() => {
-                  const chosen = categories.find((one) => one.id === pickCategory);
-                  return chosen
-                    ? locale === "ar"
-                      ? chosen.nameAr || chosen.nameEn
-                      : chosen.nameEn || chosen.nameAr
-                    : "";
-                })()} › {libraryWords.pickSubcategory}
-              </option>
-              <option value="*">{libraryWords.wholeCategory}</option>
-              {(categories.find((one) => one.id === pickCategory)?.subcategories ?? [])
-                .filter((sub) => sub.active)
-                .map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {locale === "ar" ? sub.nameAr || sub.nameEn : sub.nameEn || sub.nameAr}
-                    {sub.csiCode ? ` · ${sub.csiCode}` : ""}
-                  </option>
-                ))}
-            </select>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setPickCategory("")}>
-              {libraryWords.backToCategories}
-            </Button>
-          </span>
+            {libraryWords.pickCategory}
+          </Button>
         ) : null}
         <Button type="button" variant="outline" size="sm" onClick={renumber} disabled={counts.lines === 0}>
           {copy.renumber}
@@ -1001,6 +968,15 @@ function SheetEditor({
           initialSubcategoryId={pickingSource.subcategoryId}
           onAdd={(picked) => addFromLibrary(picking, picked)}
           onClose={() => setPicking(null)}
+        />
+      ) : null}
+      {sectionPickerOpen && library.status === "ready" ? (
+        <SectionPicker
+          locale={locale}
+          library={library}
+          room={Math.max(1, MAX_LINES - counts.lines)}
+          onAdd={addSectionFromLibrary}
+          onClose={() => setSectionPickerOpen(false)}
         />
       ) : null}
       {savingLine && library.status === "ready" ? (
