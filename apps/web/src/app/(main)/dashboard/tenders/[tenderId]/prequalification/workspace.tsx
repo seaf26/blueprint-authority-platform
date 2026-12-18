@@ -344,21 +344,23 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                 ) : null}
                 {open ? (
                   <form
-                    className="bg-muted/40 mt-4 grid gap-4 rounded-lg p-4 md:grid-cols-[2fr_1fr]"
+                    className="bg-muted/40 mt-4 grid min-w-0 gap-4 rounded-lg p-4"
                     onSubmit={onUpload}
                     ref={uploadFormRef}
                     onChange={() => markDirty(dirtyKey)}
                   >
-                    <FileDropInput
-                      aria-label={interpolate(copy.versionFor, { kind: label })}
-                      type="file"
-                      name="file"
-                      disabled={isPending}
-                      accept={requirement.acceptedMediaTypes.join(",")}
-                      required
-                    />
-                    <div className="grid content-between gap-3">
-                      <label className="grid gap-2 text-sm">
+                    <div className="min-w-0">
+                      <FileDropInput
+                        aria-label={interpolate(copy.versionFor, { kind: label })}
+                        type="file"
+                        name="file"
+                        disabled={isPending}
+                        accept={requirement.acceptedMediaTypes.join(",")}
+                        required
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <label className="grid w-full gap-2 text-sm sm:w-64">
                         {uploadRequiresExpiry ? copy.expiryDateRequired : copy.expiryDate}
                         <input
                           className="bg-background rounded-md border px-3 py-2"
@@ -368,7 +370,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                           required={uploadRequiresExpiry}
                         />
                       </label>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex gap-2">
                         <Button type="submit" disabled={isPending}>
                           {isPending ? copy.working : docs.uploadFile}
                         </Button>
