@@ -1,24 +1,16 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
-import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  type DashboardLocale,
-  dashboardMessages,
-  interpolate,
-  resolveDashboardLocale,
-} from "@/lib/i18n/dashboard-locale";
+import { type DashboardLocale, dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { projectTimeZone } from "@/server/project-time-zone";
 
-import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { parseTeamChat } from "./team-chat-records.mjs";
 import { TeamChatWorkspace } from "./team-chat-workspace";
 
@@ -63,26 +55,6 @@ export default async function Page({ params }: Props) {
   const copy = dashboardMessages[locale].teamChat;
   return (
     <PageFrame locale={locale}>
-      <WorkspaceHeader
-        locale={locale}
-        eyebrow={interpolate(copy.eyebrow, { ref: contractId.slice(0, 8) })}
-        title={copy.title}
-        description={copy.description}
-        action={
-          <Button asChild variant="outline">
-            <Link
-              href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`}
-            >
-              {copy.backToContract}
-            </Link>
-          </Button>
-        }
-      />
-
-      <p className="border-foreground/40 rounded-md border px-4 py-3 text-sm leading-6" role="note">
-        <span className="font-semibold">{copy.noticeTitle}</span> {copy.noticeBody}
-      </p>
-
       {chat ? (
         <TeamChatWorkspace
           locale={locale}
@@ -94,7 +66,9 @@ export default async function Page({ params }: Props) {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>{copy.loadErrorTitle}</CardTitle>
+            <CardTitle>
+              <h1>{copy.loadErrorTitle}</h1>
+            </CardTitle>
             <CardDescription>{copy.loadErrorBody}</CardDescription>
           </CardHeader>
         </Card>

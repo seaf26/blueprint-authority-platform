@@ -4,12 +4,24 @@ import { type FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useS
 
 import Link from "next/link";
 
+import { cn } from "cn";
+import {
+  ArrowLeftIcon,
+  FileTextIcon,
+  Link2Icon,
+  MessagesSquareIcon,
+  RefreshCwIcon,
+  SendHorizontalIcon,
+  ShieldCheckIcon,
+  XIcon,
+} from "lucide-react";
+
 import { ChatSoundToggle } from "@/app/(main)/dashboard/_components/header/chat-sound-toggle";
 import { ShortRef } from "@/components/short-ref";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type DashboardLocale,
@@ -41,6 +53,8 @@ const POLL_MS = 30_000;
 const TYPING_POLL_MS = 3_000;
 /** ...and a typing mark is renewed at most this often while the person keeps typing (a mark lasts 6 s). */
 const TYPING_RENEW_MS = 3_000;
+/** Messages from one person this close together are shown as one group, without repeating the name. */
+const GROUP_MS = 5 * 60_000;
 
 type Props = {
   readonly locale: DashboardLocale;
@@ -93,6 +107,13 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
   const [sendError, setSendError] = useState<SendError | "linkInvalid" | "linkKindMissing" | null>(null);
   const draftKey = useRef<{ key: string; fingerprint: string } | null>(null);
   const logRef = useRef<HTMLOListElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  // The people panel starts open only where there is room beside the chat (xl screens).
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<"members" | "records">("members");
+  useEffect(() => {
+    setPanelOpen(window.matchMedia("(min-width: 80rem)").matches);
+  }, []);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
   const [typingPeople, setTypingPeople] = useState<TeamChatPerson[]>([]);
@@ -117,16 +138,18 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
     [intlLocale, timeZone],
   );
 
+  // Scrolling waits until the new messages are on screen; the first view opens at the newest message.
+  const wantsEnd = useRef(true);
   const scrollToEnd = useCallback(() => {
-    requestAnimationFrame(() => {
-      const log = logRef.current;
-      if (log) log.scrollTop = log.scrollHeight;
-    });
+    wantsEnd.current = true;
   }, []);
 
   useEffect(() => {
-    scrollToEnd();
-  }, [scrollToEnd]);
+    if (!wantsEnd.current || messages.length === 0) return;
+    wantsEnd.current = false;
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [messages]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -322,31 +345,85 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
   if (sendError === "linkInvalid" || sendError === "linkKindMissing") errorText = copy[sendError];
   else if (sendError !== null) errorText = copy.errors[sendError];
 
+  const memberCount = number.format(chat.members.length);
+  const stateText = interpolate(copy.contractState, {
+    state: copy.states[chat.contractState as keyof typeof copy.states] ?? chat.contractState,
+  });
+  const contractHref = `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_18rem]">
-      {/* Channel first on narrow screens: it is what people come here for. */}
-      <section
-        aria-labelledby="team-chat-channel"
-        className="order-first flex min-w-0 flex-col rounded-xl border lg:order-none lg:col-start-2 lg:row-start-1"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3">
-          <div className="min-w-0 space-y-0.5">
-            <h2 id="team-chat-channel" className="font-semibold">
-              # {copy.channelTitle}
-            </h2>
-            <p className="text-muted-foreground text-xs">{copy.channelBody}</p>
+    <div className="bg-card text-card-foreground relative flex h-[calc(100dvh-11.5rem)] min-h-[30rem] overflow-hidden rounded-xl border md:h-[calc(100dvh-9.5rem)]">
+      <section aria-labelledby="team-chat-channel" className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4">
+          <Button asChild size="icon-sm" variant="ghost" className="shrink-0">
+            <Link href={contractHref} aria-label={copy.backShort} title={copy.backShort}>
+              <ArrowLeftIcon aria-hidden className="rtl:-scale-x-100" />
+            </Link>
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h1 id="team-chat-channel" className="truncate text-base font-semibold">
+              {copy.title}
+            </h1>
+            <p className="text-muted-foreground truncate text-xs">
+              # {copy.channelTitle} · {stateText}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground hidden text-xs sm:inline">{copy.refreshNote}</span>
-            <ChatSoundToggle locale={locale} showLabel />
-            <Button type="button" size="sm" variant="outline" onClick={() => void refresh()} disabled={refreshing}>
-              {refreshing ? copy.refreshing : copy.refresh}
-            </Button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPanelOpen((open) => !open)}
+            aria-expanded={panelOpen}
+            aria-controls="team-chat-panel"
+            aria-label={copy.membersButtonLabel}
+            title={copy.membersButtonLabel}
+            className={cn(
+              "hover:bg-muted focus-visible:ring-ring/50 flex h-8 shrink-0 items-center gap-2 rounded-full border ps-3 pe-3 sm:ps-1 text-xs font-medium outline-none focus-visible:ring-3",
+              panelOpen && "bg-muted",
+            )}
+          >
+            <span aria-hidden className="hidden -space-x-2 sm:flex rtl:space-x-reverse">
+              {chat.members.slice(0, 4).map((member) => (
+                <PersonAvatar key={member.accountId} person={member} size="xs" />
+              ))}
+            </span>
+            <span>{interpolate(copy.membersButton, { count: memberCount })}</span>
+          </button>
+          <ChatSoundToggle locale={locale} />
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            aria-label={refreshing ? copy.refreshing : copy.refresh}
+            title={refreshing ? copy.refreshing : copy.refresh}
+          >
+            <RefreshCwIcon aria-hidden className={refreshing ? "motion-safe:animate-spin" : undefined} />
+          </Button>
+        </header>
+
+        <div
+          className="bg-muted/60 text-muted-foreground flex items-center gap-2 border-b px-4 py-1.5 text-xs"
+          role="note"
+        >
+          <ShieldCheckIcon aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0">{copy.ruleLine}</span>
+          <Popover>
+            <PopoverTrigger className="text-foreground shrink-0 font-medium underline underline-offset-4">
+              {copy.ruleMore}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 p-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
+              <p className="font-semibold">{copy.infoTitle}</p>
+              <ul className="list-disc space-y-2 ps-4 text-sm leading-6">
+                {copy.infoPoints.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </PopoverContent>
+          </Popover>
         </div>
 
         {loadFailed ? (
-          <p role="alert" className="border-b px-4 py-2 text-sm">
+          <p role="alert" className="border-b px-4 py-2 text-sm font-medium">
             {copy.loadFailed}
           </p>
         ) : null}
@@ -356,25 +433,60 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
           role="log"
           aria-live="polite"
           aria-labelledby="team-chat-channel"
-          className="max-h-[60vh] min-h-64 flex-1 space-y-4 overflow-y-auto px-4 py-4"
+          className="flex-1 overflow-y-auto px-3 py-4 sm:px-5"
         >
           {hasMore ? (
-            <li className="flex justify-center">
+            <li className="mb-3 flex justify-center">
               <Button type="button" size="sm" variant="ghost" onClick={() => void loadOlder()} disabled={loadingOlder}>
                 {loadingOlder ? copy.loadingOlder : copy.loadOlder}
               </Button>
             </li>
           ) : null}
           {messages.length === 0 ? (
-            <li className="text-muted-foreground py-10 text-center text-sm">{copy.empty}</li>
+            <li className="flex h-full items-center justify-center py-8 text-center">
+              <div className="max-w-sm space-y-3">
+                <span className="bg-muted mx-auto flex size-14 items-center justify-center rounded-2xl">
+                  <MessagesSquareIcon aria-hidden className="size-7" />
+                </span>
+                <p className="text-lg font-semibold">{copy.emptyTitle}</p>
+                <p className="text-muted-foreground text-sm leading-6">
+                  {interpolate(copy.emptyBody, { count: memberCount })}
+                </p>
+                {chat.viewer.canPost ? (
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    {copy.starters.map((starter) => (
+                      <Button
+                        key={starter}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => {
+                          setBody(`${starter} `);
+                          bodyRef.current?.focus();
+                        }}
+                      >
+                        {starter}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </li>
           ) : null}
           {messages.map((message, index) => {
             const day = teamChatDayKey(message.postedAt, timeZone);
-            const showDay = index === 0 || teamChatDayKey(messages[index - 1].postedAt, timeZone) !== day;
+            const previous = index > 0 ? messages[index - 1] : null;
+            const showDay = !previous || teamChatDayKey(previous.postedAt, timeZone) !== day;
+            const continued =
+              !showDay &&
+              previous !== null &&
+              previous.author.accountId === message.author.accountId &&
+              Date.parse(message.postedAt) - Date.parse(previous.postedAt) < GROUP_MS;
             return (
               <Fragment key={message.id}>
                 {showDay ? (
-                  <li aria-hidden="true" className="text-muted-foreground flex items-center gap-3 text-xs">
+                  <li aria-hidden="true" className="text-muted-foreground my-4 flex items-center gap-3 text-xs">
                     <span className="bg-border h-px flex-1" />
                     <span>{dayFormat.format(new Date(message.postedAt))}</span>
                     <span className="bg-border h-px flex-1" />
@@ -383,6 +495,7 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
                 <MessageItem
                   message={message}
                   own={message.author.accountId === chat.viewer.accountId}
+                  continued={continued}
                   copy={copy}
                   time={timeFormat.format(new Date(message.postedAt))}
                   day={dayFormat.format(new Date(message.postedAt))}
@@ -396,7 +509,7 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
 
         <p
           aria-live="polite"
-          className="text-muted-foreground flex min-h-6 items-center gap-2 px-4 text-xs"
+          className="text-muted-foreground flex min-h-6 items-center gap-2 px-4 text-xs sm:px-5"
           data-testid="team-chat-typing"
         >
           {typingPeople.length > 0 ? (
@@ -416,10 +529,13 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
         </p>
 
         {chat.viewer.canPost ? (
-          <form onSubmit={(event) => void send(event)} className="space-y-3 border-t px-4 py-4" noValidate>
-            <div className="space-y-1.5">
-              <Label htmlFor="team-chat-body">{copy.composerLabel}</Label>
+          <form onSubmit={(event) => void send(event)} className="px-3 pb-3 sm:px-4" noValidate>
+            <div className="focus-within:border-ring focus-within:ring-ring/30 rounded-xl border transition-colors focus-within:ring-3">
+              <Label htmlFor="team-chat-body" className="sr-only">
+                {copy.composerLabel}
+              </Label>
               <Textarea
+                ref={bodyRef}
                 id="team-chat-body"
                 value={body}
                 onChange={(event) => {
@@ -428,8 +544,9 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
                 }}
                 onBlur={stopTyping}
                 placeholder={copy.composerPlaceholder}
-                rows={3}
+                rows={2}
                 dir="auto"
+                className="max-h-48 min-h-16 resize-none border-0 bg-transparent px-3.5 pt-3 shadow-none focus-visible:ring-0 dark:bg-transparent"
                 aria-describedby="team-chat-count team-chat-notice"
                 aria-invalid={sendError === "empty" || sendError === "tooLong" ? true : undefined}
                 onKeyDown={(event) => {
@@ -437,68 +554,58 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
                     event.currentTarget.form?.requestSubmit();
                 }}
               />
-              <p
-                id="team-chat-count"
-                className={`text-xs ${length > BODY_MAX ? "font-medium" : "text-muted-foreground"}`}
-              >
-                {interpolate(copy.characters, { count: number.format(length), max: number.format(BODY_MAX) })}
-              </p>
-            </div>
 
-            {linkOpen ? (
-              <fieldset className="space-y-3 rounded-md border p-3">
-                <legend className="px-1 text-sm font-medium">{copy.linkToggle}</legend>
-                <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="team-chat-link-kind">{copy.linkKind}</Label>
-                    <select
-                      id="team-chat-link-kind"
-                      className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
-                      value={reference?.kind ?? linkKind}
-                      disabled={Boolean(reference?.kind)}
-                      onChange={(event) => setLinkKind(event.target.value as TeamChatLinkKind | "")}
-                    >
-                      <option value="">{copy.linkKindChoose}</option>
-                      {TEAM_CHAT_LINK_KINDS.map((kind) => (
-                        <option key={kind} value={kind}>
-                          {copy.recordKinds[kind]}
-                        </option>
-                      ))}
-                    </select>
+              {linkOpen ? (
+                <fieldset className="mx-2.5 mb-1 space-y-2 rounded-lg border border-dashed p-2.5">
+                  <legend className="px-1 text-xs font-medium">{copy.linkToggle}</legend>
+                  <div className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                    <div className="space-y-1">
+                      <Label htmlFor="team-chat-link-kind" className="text-xs">
+                        {copy.linkKind}
+                      </Label>
+                      <select
+                        id="team-chat-link-kind"
+                        className="bg-background h-8 w-full rounded-md border px-2 text-sm"
+                        value={reference?.kind ?? linkKind}
+                        disabled={Boolean(reference?.kind)}
+                        onChange={(event) => setLinkKind(event.target.value as TeamChatLinkKind | "")}
+                      >
+                        <option value="">{copy.linkKindChoose}</option>
+                        {TEAM_CHAT_LINK_KINDS.map((kind) => (
+                          <option key={kind} value={kind}>
+                            {copy.recordKinds[kind]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="team-chat-link-ref" className="text-xs">
+                        {copy.linkReference}
+                      </Label>
+                      <input
+                        id="team-chat-link-ref"
+                        className="bg-background h-8 w-full rounded-md border px-2 text-sm"
+                        dir="ltr"
+                        value={linkText}
+                        onChange={(event) => setLinkText(event.target.value)}
+                        aria-describedby="team-chat-link-hint"
+                        aria-invalid={sendError === "linkInvalid" || sendError === "linkNotFound" ? true : undefined}
+                      />
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="team-chat-link-ref">{copy.linkReference}</Label>
-                    <input
-                      id="team-chat-link-ref"
-                      className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
-                      dir="ltr"
-                      value={linkText}
-                      onChange={(event) => setLinkText(event.target.value)}
-                      aria-describedby="team-chat-link-hint"
-                      aria-invalid={sendError === "linkInvalid" || sendError === "linkNotFound" ? true : undefined}
-                    />
-                  </div>
-                </div>
-                <p id="team-chat-link-hint" className="text-muted-foreground text-xs">
-                  {copy.linkReferenceHint}
-                </p>
-              </fieldset>
-            ) : null}
+                  <p id="team-chat-link-hint" className="text-muted-foreground text-xs">
+                    {copy.linkReferenceHint}
+                  </p>
+                </fieldset>
+              ) : null}
 
-            {errorText ? (
-              <p role="alert" className="text-sm font-medium">
-                {errorText}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p id="team-chat-notice" className="text-muted-foreground text-xs">
-                {copy.composerNotice}
-              </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  size="sm"
+                  variant="ghost"
+                  className="text-muted-foreground"
+                  aria-expanded={linkOpen}
                   onClick={() => {
                     setLinkOpen((open) => !open);
                     setLinkText("");
@@ -507,133 +614,232 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
                       setSendError(null);
                   }}
                 >
+                  {linkOpen ? <XIcon aria-hidden /> : <Link2Icon aria-hidden />}
                   {linkOpen ? copy.linkRemove : copy.linkToggle}
                 </Button>
-                <Button type="submit" disabled={sending}>
+                <span className="flex-1" />
+                <span
+                  id="team-chat-count"
+                  className={cn(
+                    "text-xs",
+                    length > BODY_MAX ? "font-medium" : "text-muted-foreground",
+                    length < BODY_MAX - 400 && "sr-only",
+                  )}
+                >
+                  {interpolate(copy.characters, { count: number.format(length), max: number.format(BODY_MAX) })}
+                </span>
+                <span className="text-muted-foreground hidden text-xs md:inline" dir="ltr">
+                  {copy.sendHint}
+                </span>
+                <Button type="submit" size="lg" disabled={sending} className="px-4">
                   {sending ? copy.sending : copy.send}
+                  <SendHorizontalIcon aria-hidden className="rtl:-scale-x-100" />
                 </Button>
               </div>
             </div>
+
+            {errorText ? (
+              <p role="alert" className="mt-2 text-sm font-medium">
+                {errorText}
+              </p>
+            ) : null}
+            <p id="team-chat-notice" className="text-muted-foreground mt-1.5 text-center text-[11px]">
+              {copy.composerNotice}
+            </p>
           </form>
         ) : null}
       </section>
 
-      <aside className="space-y-4 lg:col-start-1 lg:row-start-1">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{copy.scopeTitle}</CardTitle>
-            <CardDescription>{copy.scopeBody}</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {interpolate(copy.contractState, {
-              state: copy.states[chat.contractState as keyof typeof copy.states] ?? chat.contractState,
-            })}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {interpolate(copy.membersTitle, { count: number.format(chat.members.length) })}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {chat.members.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{copy.membersEmpty}</p>
-            ) : (
-              <ul className="space-y-3">
-                {chat.members.map((member) => (
-                  <li key={member.accountId} className="text-sm">
-                    <p className="flex flex-wrap items-center gap-2 font-medium">
-                      <bdi>{member.label}</bdi>
-                      {member.accountId === chat.viewer.accountId ? <Badge variant="outline">{copy.you}</Badge> : null}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      <bdi>{member.companyLabel}</bdi> · {copy.sides[member.side]}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {chat.formerMembers.length > 0 ? (
-              <div className="mt-5 space-y-2 border-t pt-4">
-                <p className="text-sm font-medium">{copy.formerTitle}</p>
-                <p className="text-muted-foreground text-xs">{copy.formerBody}</p>
-                <ul className="space-y-2">
-                  {chat.formerMembers.map((person) => (
-                    <li key={person.accountId} className="text-sm">
-                      <s className="text-muted-foreground">
-                        <bdi>{person.label}</bdi>
-                      </s>
-                      <span className="text-muted-foreground block text-xs">
-                        <bdi>{person.companyLabel}</bdi> · {copy.sides[person.side]}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-      </aside>
+      {panelOpen ? (
+        <aside
+          id="team-chat-panel"
+          aria-labelledby="team-chat-panel-tabs"
+          className="bg-card absolute inset-y-0 end-0 z-10 flex w-[min(20rem,100%)] flex-col border-s shadow-xl xl:static xl:w-72 xl:shadow-none"
+        >
+          <div className="flex items-center gap-2 border-b px-3 py-2.5">
+            <div id="team-chat-panel-tabs" role="tablist" className="flex min-w-0 flex-1 gap-1">
+              {(["members", "records"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={panelTab === tab}
+                  onClick={() => setPanelTab(tab)}
+                  className={cn(
+                    "focus-visible:ring-ring/50 rounded-md px-2.5 py-1 text-xs whitespace-nowrap outline-none focus-visible:ring-3",
+                    panelTab === tab ? "bg-muted font-semibold" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tab === "members"
+                    ? interpolate(copy.membersTab, { count: memberCount })
+                    : interpolate(copy.recordsTab, { count: number.format(linkedRecords.length) })}
+                </button>
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => setPanelOpen(false)}
+              aria-label={copy.closePanel}
+              title={copy.closePanel}
+            >
+              <XIcon aria-hidden />
+            </Button>
+          </div>
 
-      <aside className="space-y-4 lg:col-span-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:space-y-0 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:block xl:space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{copy.accessTitle}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm leading-6">
-            <p>{copy.accessBody}</p>
-            <p className="text-muted-foreground">{copy.accessEnds}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {interpolate(copy.recordsTitle, { count: number.format(linkedRecords.length) })}
-            </CardTitle>
-            <CardDescription>{copy.recordsNote}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {linkedRecords.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{copy.recordsEmpty}</p>
-            ) : (
-              <ul className="space-y-2 text-sm">
-                {linkedRecords.map((record) => {
-                  const href = teamChatRecordHref({ ...record, projectId, contractId });
+          <div role="tabpanel" className="flex-1 overflow-y-auto px-2 py-2">
+            {panelTab === "members" ? (
+              <>
+                {chat.members.length === 0 ? (
+                  <p className="text-muted-foreground p-2 text-sm">{copy.membersEmpty}</p>
+                ) : null}
+                {SIDE_ORDER.map((side) => {
+                  const group = chat.members.filter((member) => member.side === side);
+                  if (group.length === 0) return null;
                   return (
-                    <li
-                      key={`${record.kind}:${record.id}`}
-                      className="flex flex-wrap items-center justify-between gap-2"
-                    >
-                      <span>
-                        {copy.recordKinds[record.kind]} · <ShortRef id={record.id} />
-                      </span>
-                      {href ? (
-                        <Link href={href} className="underline underline-offset-4">
-                          {copy.openRecord}
-                        </Link>
-                      ) : null}
-                    </li>
+                    <div key={side} className="mb-2">
+                      <p className="text-muted-foreground flex justify-between px-2 pt-2 pb-1 text-xs font-medium">
+                        <span>{copy.sides[side]}</span>
+                        <span>{number.format(group.length)}</span>
+                      </p>
+                      <ul>
+                        {group.map((member) => {
+                          const { name, role } = splitLabel(member.label);
+                          return (
+                            <li key={member.accountId} className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
+                              <PersonAvatar person={member} />
+                              <div className="min-w-0">
+                                <p className="flex items-center gap-1.5 text-sm leading-5 font-medium">
+                                  <bdi className="truncate">{name}</bdi>
+                                  {member.accountId === chat.viewer.accountId ? (
+                                    <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                                      {copy.you}
+                                    </Badge>
+                                  ) : null}
+                                </p>
+                                <p className="text-muted-foreground truncate text-xs leading-4">
+                                  <bdi>{role ?? member.companyLabel}</bdi>
+                                </p>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   );
                 })}
-              </ul>
+                {chat.formerMembers.length > 0 ? (
+                  <div className="mt-2 border-t px-2 pt-3">
+                    <p className="text-sm font-medium">{copy.formerTitle}</p>
+                    <p className="text-muted-foreground mb-2 text-xs">{copy.formerBody}</p>
+                    <ul className="space-y-1.5">
+                      {chat.formerMembers.map((person) => (
+                        <li key={person.accountId} className="text-muted-foreground flex items-center gap-2.5 text-sm">
+                          <PersonAvatar person={person} faded />
+                          <span className="min-w-0">
+                            <s className="block truncate">
+                              <bdi>{person.label}</bdi>
+                            </s>
+                            <span className="block truncate text-xs">
+                              <bdi>{person.companyLabel}</bdi> · {copy.sides[person.side]}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <p className="bg-muted text-muted-foreground m-1 rounded-lg p-2.5 text-xs leading-5">
+                  {copy.recordsNote}
+                </p>
+                {linkedRecords.length === 0 ? (
+                  <p className="text-muted-foreground p-2 text-sm">{copy.recordsEmpty}</p>
+                ) : (
+                  <ul className="mt-1 space-y-0.5 text-sm">
+                    {linkedRecords.map((record) => {
+                      const href = teamChatRecordHref({ ...record, projectId, contractId });
+                      return (
+                        <li
+                          key={`${record.kind}:${record.id}`}
+                          className="hover:bg-muted flex items-center justify-between gap-2 rounded-md px-2 py-2"
+                        >
+                          <span className="min-w-0">
+                            {copy.recordKinds[record.kind]} · <ShortRef id={record.id} />
+                          </span>
+                          {href ? (
+                            <Link href={href} className="shrink-0 text-xs font-medium underline underline-offset-4">
+                              {copy.openRecord}
+                            </Link>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
             )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{copy.keepingTitle}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm leading-6">{copy.keepingBody}</CardContent>
-        </Card>
-      </aside>
+          </div>
+        </aside>
+      ) : null}
     </div>
+  );
+}
+
+const SIDE_ORDER = ["owner", "consultant", "contractor"] as const;
+
+/** Labels read "Name (Role)"; the panel shows the name and role on separate lines. */
+function splitLabel(label: string): { name: string; role: string | null } {
+  const match = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(label);
+  return match ? { name: match[1], role: match[2] } : { name: label, role: null };
+}
+
+function initials(label: string): string {
+  const words = splitLabel(label).name.split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? "")
+    .join("")
+    .toUpperCase();
+}
+
+const SIDE_AVATAR: Record<TeamChatPerson["side"], string> = {
+  owner: "bg-foreground text-background",
+  consultant: "bg-muted-foreground/25 text-foreground",
+  contractor: "bg-background text-foreground ring-foreground ring-1 ring-inset",
+};
+
+function PersonAvatar({
+  person,
+  size = "md",
+  faded = false,
+}: {
+  readonly person: TeamChatPerson;
+  readonly size?: "xs" | "md";
+  readonly faded?: boolean;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none",
+        size === "xs" ? "border-card size-6 border-2 text-[9px]" : "size-8 text-[11px]",
+        SIDE_AVATAR[person.side],
+        faded ? "opacity-50" : undefined,
+      )}
+    >
+      {initials(person.label)}
+    </span>
   );
 }
 
 function MessageItem({
   message,
   own,
+  continued,
   copy,
   time,
   day,
@@ -642,6 +848,7 @@ function MessageItem({
 }: {
   readonly message: TeamChatMessage;
   readonly own: boolean;
+  readonly continued: boolean;
   readonly copy: DashboardLocaleCopy<(typeof dashboardMessages)["en"]["teamChat"]>;
   readonly time: string;
   readonly day: string;
@@ -650,37 +857,59 @@ function MessageItem({
 }) {
   const record = message.linkedRecord;
   const href = record ? teamChatRecordHref({ ...record, projectId, contractId }) : null;
+  const { name, role } = splitLabel(message.author.label);
   return (
-    <li className={`max-w-[85%] space-y-1.5 ${own ? "ms-auto" : ""}`}>
-      <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-        <span className="text-sm font-semibold">
-          <bdi>{message.author.label}</bdi>
-        </span>
-        <span className="text-muted-foreground">
-          <bdi>{message.author.companyLabel}</bdi> · {copy.sides[message.author.side]}
-        </span>
-        <time dateTime={message.postedAt} title={`${day} ${time}`} className="text-muted-foreground">
-          {time}
-        </time>
-        {message.author.currentMember ? null : <Badge variant="outline">{copy.formerMember}</Badge>}
-      </p>
-      <div className={`rounded-lg border px-3 py-2 text-sm leading-6 ${own ? "bg-muted" : ""}`}>
-        <p dir="auto" className="break-words whitespace-pre-wrap">
-          {message.body}
-        </p>
-        {record ? (
-          <div className="bg-background mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
-            <span>
-              <span className="font-medium">{copy.linkedRecord}:</span> {copy.recordKinds[record.kind]} ·{" "}
-              <ShortRef id={record.id} />
+    <li className={cn("flex gap-2.5", own && "flex-row-reverse", continued ? "mt-1" : "mt-4 first:mt-0")}>
+      {continued ? <span aria-hidden className="w-8 shrink-0" /> : <PersonAvatar person={message.author} />}
+      <div className={cn("flex max-w-[82%] min-w-0 flex-col gap-1 sm:max-w-[72%]", own && "items-end")}>
+        <p
+          className={cn(
+            "flex flex-wrap items-baseline gap-x-1.5 text-xs",
+            own && "justify-end",
+            continued && "sr-only",
+          )}
+        >
+          <span className="text-sm font-semibold">{own ? copy.you : <bdi>{name}</bdi>}</span>
+          {own ? null : (
+            <span className="text-muted-foreground">
+              {role ? (
+                <>
+                  <bdi>{role}</bdi> ·{" "}
+                </>
+              ) : null}
+              <bdi>{message.author.companyLabel}</bdi> · {copy.sides[message.author.side]}
             </span>
-            {href ? (
-              <Link href={href} className="font-medium underline underline-offset-4">
-                {copy.openRecord}
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
+          )}
+          <time dateTime={message.postedAt} title={`${day} ${time}`} className="text-muted-foreground">
+            {time}
+          </time>
+          {message.author.currentMember ? null : <Badge variant="outline">{copy.formerMember}</Badge>}
+        </p>
+        <div
+          className={cn(
+            "rounded-2xl px-3.5 py-2 text-sm leading-6",
+            own ? "bg-primary text-primary-foreground rounded-se-md" : "bg-foreground/[0.07] rounded-ss-md",
+          )}
+          title={continued ? `${day} ${time}` : undefined}
+        >
+          <p dir="auto" className="break-words whitespace-pre-wrap">
+            {message.body}
+          </p>
+          {record ? (
+            <div className="bg-background text-foreground mt-2 mb-1 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2 text-xs">
+              <FileTextIcon aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="sr-only">{copy.linkedRecord}: </span>
+                {copy.recordKinds[record.kind]} · <ShortRef id={record.id} />
+              </span>
+              {href ? (
+                <Link href={href} className="font-medium underline underline-offset-4">
+                  {copy.openRecord}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
     </li>
   );
