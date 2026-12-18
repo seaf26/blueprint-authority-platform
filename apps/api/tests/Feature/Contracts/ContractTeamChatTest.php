@@ -3,14 +3,18 @@
 namespace Tests\Feature\Contracts;
 
 use App\Models\User;
+use App\Modules\Contracts\Events\ContractTeamChatActivity;
+use App\Modules\Contracts\Services\ContractTeamChat;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
@@ -221,6 +225,73 @@ final class ContractTeamChatTest extends TestCase
         Passport::actingAs($this->users['rival']);
         $this->getJson($this->url().'?seen=1')->assertNotFound();
         self::assertSame(0, DB::table('contract_team_chat_reads')->where('customer_account_id', $this->accountId('rival'))->count());
+    }
+
+    public function test_open_chats_are_told_at_once_about_new_messages_and_typing_without_any_text(): void
+    {
+        // Owner request 18 Dec 2026: instant team chat over a WebSocket connection.
+        Event::fake([ContractTeamChatActivity::class]);
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertOk();
+        $this->postJson($this->url('/messages'), ['body' => 'Pour at 7.'], ['Idempotency-Key' => 'instant-1'])->assertCreated();
+        $this->postJson($this->url('/messages'), ['body' => 'Pour at 7.'], ['Idempotency-Key' => 'instant-1'])->assertOk();
+
+        $kinds = [];
+        Event::assertDispatched(ContractTeamChatActivity::class, function (ContractTeamChatActivity $event) use (&$kinds): bool {
+            $kinds[] = $event->kind;
+            self::assertSame(['private-contract-team-chat.'.self::CONTRACT], array_map(fn ($channel): string => $channel->name, $event->broadcastOn()));
+            self::assertSame(['kind' => $event->kind], $event->broadcastWith(), 'no text and no names go out');
+
+            return true;
+        });
+        self::assertSame(['typing', 'message'], $kinds, 'a replayed message is not announced twice');
+
+        Passport::actingAs($this->users['rival']);
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertNotFound();
+        Event::assertDispatchedTimes(ContractTeamChatActivity::class, 2);
+    }
+
+    public function test_only_people_who_can_open_the_contract_may_listen(): void
+    {
+        $chat = app(ContractTeamChat::class);
+        self::assertTrue($chat->canOpen($this->users['pm'], self::CONTRACT));
+        self::assertTrue($chat->canOpen($this->users['re'], self::CONTRACT));
+        self::assertFalse($chat->canOpen($this->users['rival'], self::CONTRACT));
+        self::assertFalse($chat->canOpen($this->users['pm'], 'not-a-uuid'));
+        DB::table('execution_appointments')->where('id', self::APPOINTMENT)->update(['effective_until' => now()->subMinute()]);
+        self::assertFalse($chat->canOpen($this->users['re'], self::CONTRACT), 'listening ends with the appointment');
+    }
+
+    public function test_the_listen_check_signs_only_for_people_on_the_contract(): void
+    {
+        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => [
+            'driver' => 'reverb', 'key' => 'test-key', 'secret' => 'test-secret', 'app_id' => '1',
+            'options' => ['host' => '127.0.0.1', 'port' => 8085, 'scheme' => 'http', 'useTLS' => false],
+        ]]);
+        // Channels belong to the broadcaster chosen at start-up; on the live server that is Reverb from the beginning.
+        app(BroadcastManager::class)->purge();
+        require base_path('routes/channels.php');
+        $channel = 'private-contract-team-chat.'.self::CONTRACT;
+
+        Passport::actingAs($this->users['pm']);
+        $auth = $this->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => $channel])->assertOk()->json('auth');
+        self::assertSame('test-key:'.hash_hmac('sha256', '1234.5678:'.$channel, 'test-secret'), $auth);
+
+        Passport::actingAs($this->users['rival']);
+        $this->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => $channel])->assertForbidden();
+    }
+
+    public function test_a_broken_instant_connection_never_stops_a_message(): void
+    {
+        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => [
+            'driver' => 'reverb', 'key' => 'k', 'secret' => 's', 'app_id' => '1',
+            'options' => ['host' => '127.0.0.1', 'port' => 1, 'scheme' => 'http', 'useTLS' => false],
+            'client_options' => ['timeout' => 1],
+        ]]);
+        Passport::actingAs($this->users['sm']);
+        $this->postJson($this->url('/messages'), ['body' => 'Still saved.'], ['Idempotency-Key' => 'offline-1'])->assertCreated();
+        $this->postJson($this->url('/typing'), ['typing' => true])->assertOk();
+        self::assertSame(1, DB::table('contract_team_chat_messages')->count());
     }
 
     private function url(string $suffix = ''): string

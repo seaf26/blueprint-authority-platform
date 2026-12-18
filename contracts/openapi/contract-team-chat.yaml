@@ -10,6 +10,12 @@ info:
     appointment is in effect. Everyone else gets the same 404 as for an unknown contract. Messages are append only and kept with
     no automatic deletion. A message may point at one formal record of the same contract (shop drawing, inspection request, RFI
     or payment claim); it never approves, grades, certifies or changes that record, and no workflow waits on chat.
+
+    Instant updates (owner request 2026-12-18): posting a message or changing one's typing mark also announces an
+    `activity` event with only `{kind: message|typing}` on the private WebSocket channel
+    `private-contract-team-chat.{contractId}` (Laravel Reverb, Pusher protocol). No text or names are sent; open pages then
+    read this API as usual. Listening is signed by Laravel's `POST /api/broadcasting/auth` (Bearer token) under the same
+    rule as reading the chat. If the WebSocket server is down, messages are still saved and pages fall back to checking.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
   /api/v1/contracts/{contractId}/team-chat:

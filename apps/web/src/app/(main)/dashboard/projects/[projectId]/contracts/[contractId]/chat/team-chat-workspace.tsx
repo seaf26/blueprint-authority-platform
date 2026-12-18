@@ -46,6 +46,7 @@ import {
   teamChatRecordHref,
   teamChatTypingLine,
 } from "./team-chat-records.mjs";
+import { listenToTeamChat, type TeamChatSocketConfig } from "./team-chat-socket";
 
 const BODY_MAX = 4000;
 const POLL_MS = 30_000;
@@ -55,6 +56,8 @@ const TYPING_POLL_MS = 3_000;
 const TYPING_RENEW_MS = 3_000;
 /** Messages from one person this close together are shown as one group, without repeating the name. */
 const GROUP_MS = 5 * 60_000;
+/** With the instant connection open, typing is still re-checked this often in case a mark ran out on its own. */
+const TYPING_IDLE_MS = 20_000;
 
 type Props = {
   readonly locale: DashboardLocale;
@@ -62,6 +65,8 @@ type Props = {
   readonly projectId: string;
   readonly contractId: string;
   readonly initial: TeamChat;
+  /** Instant updates over a WebSocket (owner request 18 Dec 2026); null keeps the regular checks only. */
+  readonly socket: TeamChatSocketConfig | null;
 };
 
 type SendError = keyof (typeof dashboardMessages)["en"]["teamChat"]["errors"];
@@ -90,7 +95,7 @@ async function readChat(contractId: string, before?: string): Promise<TeamChat |
   }
 }
 
-export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, initial }: Props) {
+export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, initial, socket }: Props) {
   const copy = dashboardMessages[locale].teamChat;
   const intlLocale = locale === "ar" ? "ar-EG" : "en-GB";
   const [chat, setChat] = useState(initial);
@@ -139,7 +144,7 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
   );
 
   // Scrolling waits until the new messages are on screen; the first view opens at the newest message.
-  const wantsEnd = useRef(true);
+  const wantsEnd = useRef<boolean>(true);
   const scrollToEnd = useCallback(() => {
     wantsEnd.current = true;
   }, []);
@@ -232,10 +237,16 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
 
   useEffect(() => stopTyping, [stopTyping]);
 
+  /** Runs the typing check now; set by the typing effect below so instant updates can call it. */
+  const checkTypingNow = useRef<() => void>(() => undefined);
+  const live = useRef<boolean>(false);
+
   useEffect(() => {
     let stopped = false;
+    let lastCheck = 0;
     const check = async () => {
       if (document.visibilityState !== "visible") return;
+      lastCheck = Date.now();
       try {
         const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/team-chat/typing`, {
           credentials: "same-origin",
@@ -253,13 +264,41 @@ export function TeamChatWorkspace({ locale, timeZone, projectId, contractId, ini
         // The next check shows the true state.
       }
     };
+    checkTypingNow.current = () => void check();
     void check();
-    const timer = window.setInterval(() => void check(), TYPING_POLL_MS);
+    const timer = window.setInterval(() => {
+      // Instant updates say when typing changes; only a mark that runs out by itself still needs a look.
+      if (live.current && typingCount.current === 0 && Date.now() - lastCheck < TYPING_IDLE_MS) return;
+      void check();
+    }, TYPING_POLL_MS);
     return () => {
       stopped = true;
       window.clearInterval(timer);
+      checkTypingNow.current = () => undefined;
     };
   }, [contractId, refresh]);
+
+  // Instant updates: a new message or a typing change is fetched at once. The 30-second check stays as a safety net.
+  useEffect(() => {
+    if (!socket) return;
+    return listenToTeamChat({
+      config: socket,
+      contractId,
+      csrfToken,
+      onActivity: (kind) => {
+        if (kind === "message") void refresh();
+        else checkTypingNow.current();
+      },
+      onLive: (now) => {
+        // Catch up on anything sent while the connection was down.
+        if (now && !live.current) {
+          void refresh();
+          checkTypingNow.current();
+        }
+        live.current = now;
+      },
+    });
+  }, [socket, contractId, refresh]);
 
   async function loadOlder() {
     const oldest = messages[0];

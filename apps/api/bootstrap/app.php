@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Instant team chat (owner request 18 Dec 2026): POST /api/broadcasting/auth, signed in through the API guard.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['auth:api']])
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('site:notifications:scan-overdue')->everyMinute()->withoutOverlapping();
         $schedule->command('site:itp:scan-overdue')->hourly()->withoutOverlapping()->onOneServer();

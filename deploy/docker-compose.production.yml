@@ -134,6 +134,24 @@ services:
       retries: 3
       start_period: 30s
 
+  # Instant team chat (owner request 18 Dec 2026): Laravel Reverb, a WebSocket
+  # server. Browsers reach it through the web domain at /app/ (host nginx);
+  # the API tells it about new messages over the private Docker network. It
+  # carries no message text: pages fetch the chat through the normal API.
+  reverb:
+    <<: *api-common
+    user: www-data
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8085"]
+    ports:
+      - "127.0.0.1:${REVERB_HTTP_PORT:-8085}:8085"
+    stop_grace_period: 10s
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8085) ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   # Next.js web app. It talks to the API over the private Docker network.
   web:
     image: blueprint-authority-web:${RELEASE_TAG:-local}
@@ -150,6 +168,8 @@ services:
       PASSPORT_BFF_CLIENT_SECRET: ${PASSPORT_BFF_CLIENT_SECRET:-}
       PASSPORT_BFF_REDIRECT_URI: ${PASSPORT_BFF_REDIRECT_URI:?set PASSPORT_BFF_REDIRECT_URI}
       NEXT_PUBLIC_SITE_URL: ${WEB_APP_URL}
+      # Instant team chat: the public Reverb key (not a secret). Empty = the chat checks every 30 seconds instead.
+      TEAM_CHAT_SOCKET_KEY: ${REVERB_APP_KEY:-}
     ports:
       - "127.0.0.1:${WEB_HTTP_PORT:-3000}:3000"
     depends_on:

@@ -62,6 +62,7 @@ export default async function Page({ params }: Props) {
           projectId={projectId}
           contractId={contractId}
           initial={chat}
+          socket={teamChatSocket()}
         />
       ) : (
         <Card>
@@ -75,6 +76,14 @@ export default async function Page({ params }: Props) {
       )}
     </PageFrame>
   );
+}
+
+/** Instant team chat (owner request 18 Dec 2026): the public Reverb key, and an address only where it is not this site. */
+function teamChatSocket(): { key: string; url: string | null } | null {
+  const key = process.env.TEAM_CHAT_SOCKET_KEY?.trim();
+  if (!key) return null;
+  const url = process.env.TEAM_CHAT_SOCKET_URL?.trim();
+  return { key, url: url ? url : null };
 }
 
 function Unavailable({ locale }: { locale: DashboardLocale }) {

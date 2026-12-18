@@ -3,6 +3,7 @@
 namespace App\Modules\Contracts\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\Events\ContractTeamChatActivity;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -13,7 +14,9 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Contract team chat (owner decision 2026-12-06). One informal channel per contract. Anyone who can currently open the
@@ -143,8 +146,28 @@ final readonly class ContractTeamChat
         } else {
             $this->typingMarks->clear($contractId, (string) $actor->id);
         }
+        $this->announce($contractId, 'typing');
 
         return ['status' => 'ready'];
+    }
+
+    /** Whether this person may listen to the contract's instant chat updates: the same rule as reading the chat. */
+    public function canOpen(User $user, string $contractId): bool
+    {
+        return Str::isUuid($contractId) && $this->context($user, $contractId) !== null;
+    }
+
+    /**
+     * Tells open chat pages to fetch now (owner request 18 Dec 2026). Best effort: if the instant connection is down the
+     * message is still saved and the pages still find it on their regular check, so a failure here never fails the request.
+     */
+    private function announce(string $contractId, string $kind): void
+    {
+        try {
+            broadcast(new ContractTeamChatActivity($contractId, $kind));
+        } catch (Throwable $exception) {
+            Log::warning('Team chat instant update not sent.', ['contract_id' => $contractId, 'kind' => $kind, 'error' => $exception->getMessage()]);
+        }
     }
 
     /**
@@ -216,6 +239,7 @@ final readonly class ContractTeamChat
         if ($result['status'] === 'accepted') {
             // The message is out, so the person is no longer typing it.
             $this->typingMarks->clear($contractId, (string) ($result['data']['author']['account_id'] ?? ''));
+            $this->announce($contractId, 'message');
         }
 
         return $result;
