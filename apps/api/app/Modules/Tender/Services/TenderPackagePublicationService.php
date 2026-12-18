@@ -10,6 +10,7 @@ use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Projects\Repositories\Contracts\ProjectDocumentRepository;
 use App\Modules\Tender\Access\TenderAccess;
 use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
@@ -28,6 +29,7 @@ final readonly class TenderPackagePublicationService
         private DesignDisciplineFreezeRepository $designReadiness,
         private TenderPackageRepository $packages,
         private ProjectDocumentRepository $projectDocuments,
+        private ScopedAccessGrantService $grants,
     ) {}
 
     /**
@@ -141,6 +143,8 @@ final readonly class TenderPackagePublicationService
                     $packageId = $issued['record']['recordId'] ?? null;
                     if (is_string($packageId)) {
                         TenderAccess::applyIntent($projectId, $actor->company_id, $actor->id, $input['command_id'], $packageId);
+                        // Owner decision 2026-12-18: the publisher can open and run the tender straight away.
+                        $this->grants->issueTenderPublisherGrant($actor->id, $role, $projectId, $packageId, request()->ip() ?? '127.0.0.1');
                     }
 
                     return ['status' => 'published', 'record' => $issued];

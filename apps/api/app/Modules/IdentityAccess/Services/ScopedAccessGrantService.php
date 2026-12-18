@@ -169,6 +169,71 @@ final readonly class ScopedAccessGrantService
     }
 
     /**
+     * Owner decision 2026-12-18: whoever publishes a tender can work on it straight away. The publisher receives the
+     * role that authorised the publication, on the new tender only, with that role's ready-made tender permissions,
+     * for as long as the project or company role lasts. Must run inside the transaction that publishes the tender.
+     */
+    public function issueTenderPublisherGrant(string $publisherCustomerAccountId, string $roleId, string $projectId, string $tenderId, string $actorIpAddress): ?ScopedAccessGrant
+    {
+        $permissionIds = $this->roles->defaultPermissions($roleId, 'tender');
+        $account = $this->accounts->find($publisherCustomerAccountId);
+        if ($permissionIds === [] || $account === null || $account->status !== 'active') {
+            return null;
+        }
+
+        $now = now();
+        $active = $this->grants->activeForCustomerAccountAt($account->id, $now);
+        if ($active->contains(fn (ScopedAccessGrant $grant): bool => $grant->scope_kind === 'tender'
+            && $grant->scope_tender_id === $tenderId && $grant->role_id === $roleId)) {
+            return null;
+        }
+        $source = $active
+            ->filter(fn (ScopedAccessGrant $grant): bool => $grant->role_id === $roleId
+                && in_array('tender.publish', $grant->permission_ids, true)
+                && (($grant->scope_kind === 'project' && $grant->scope_project_id === $projectId)
+                    || ($grant->scope_kind === 'company' && $grant->scope_company_id === $account->company_id)))
+            ->sortByDesc(fn (ScopedAccessGrant $grant): int => $grant->effective_until->getTimestamp())
+            ->first();
+        if ($source === null) {
+            return null;
+        }
+
+        $grant = $this->grants->save(new ScopedAccessGrant([
+            'id' => (string) Str::uuid(),
+            'customer_account_id' => $account->id,
+            'company_id' => $account->company_id,
+            'role_id' => $roleId,
+            'permission_ids' => $permissionIds,
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'tender',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => $tenderId,
+            'scope_contract_id' => null,
+            'effective_from' => $now,
+            'effective_until' => $source->effective_until,
+            'grantor_customer_account_id' => $account->id,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+        ]));
+
+        $this->recordChange('issued', $grant, $account->id, $actorIpAddress, 'Tender publisher access.', null, new ScopedGrantMutationAuthorization(
+            'tender-publisher:'.$tenderId,
+            1,
+            $account->company_id,
+            $roleId,
+            $now,
+            $source->effective_until,
+            $permissionIds,
+        ));
+        $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));
+
+        return $grant;
+    }
+
+    /**
      * Spec 360 part 2: a contractor company created by an owner's email invitation to a private tender. Its first
      * person gets the contractor tender roles on that tender only, so they can register, qualify and bid without first
      * finding the Roles page. Must run inside the transaction that creates the account.

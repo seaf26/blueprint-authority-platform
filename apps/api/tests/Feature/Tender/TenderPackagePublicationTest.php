@@ -557,7 +557,7 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseCount('tender_packages', 1);
         $this->assertDatabaseHas('tender_package_commands', ['command_id' => 'tender-replay-101']);
         $this->assertDatabaseCount('tender_package_audits', 1);
-        $this->assertDatabaseCount('outbox_messages', 1);
+        $this->assertSame(1, DB::table('outbox_messages')->where('event_type', 'not like', 'identity.%')->count());
     }
 
     public function test_publication_retry_denies_when_publisher_login_identity_is_revoked_inside_transaction(): void
@@ -582,7 +582,7 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseCount('tender_prequalification_configurations', 1);
         $this->assertDatabaseCount('tender_package_commands', 1);
         $this->assertDatabaseCount('tender_package_audits', 1);
-        $this->assertDatabaseCount('outbox_messages', 1);
+        $this->assertSame(1, DB::table('outbox_messages')->where('event_type', 'not like', 'identity.%')->count());
         $this->assertDatabaseHas('tender_packages', ['id' => $first->json('data.record.recordId'), 'state' => 'published']);
     }
 
@@ -781,6 +781,25 @@ final class TenderPackagePublicationTest extends TestCase
             ->assertOk()->assertJsonCount(2, 'data.invitations');
         Mail::assertQueued(TenderInvitationMail::class, fn (TenderInvitationMail $mail): bool => $mail->hasTo('late@example.test') && $mail->password !== null);
         $this->assertTrue((bool) User::query()->where('email', 'late@example.test')->value('must_change_password'));
+    }
+
+    public function test_the_publisher_gets_their_role_on_the_new_tender_for_as_long_as_their_project_role(): void
+    {
+        $packageId = $this->publish('tender-publish-own-role')->assertCreated()->json('data.record.recordId');
+        $source = DB::table('scoped_access_grants')->where('customer_account_id', self::PUBLISHER_ACCOUNT_ID)
+            ->where('role_id', 'owner-procurement-manager')->where('scope_kind', 'project')->first();
+        $grant = DB::table('scoped_access_grants')->where('customer_account_id', self::PUBLISHER_ACCOUNT_ID)
+            ->where('scope_kind', 'tender')->where('scope_tender_id', $packageId)->first();
+        $this->assertNotNull($grant);
+        $this->assertSame('owner-procurement-manager', $grant->role_id);
+        $this->assertSame(self::PROJECT_ID, $grant->scope_project_id);
+        $this->assertSame((string) $source->effective_until, (string) $grant->effective_until);
+        $this->assertContains('tender.opening.configure', json_decode((string) $grant->permission_ids, true));
+        $this->assertDatabaseHas('identity_access_audits', ['scoped_access_grant_id' => $grant->id, 'action' => 'identity.access-grant.issued']);
+
+        $this->publish('tender-publish-own-role')->assertOk();
+        $this->assertSame(1, DB::table('scoped_access_grants')->where('customer_account_id', self::PUBLISHER_ACCOUNT_ID)
+            ->where('scope_kind', 'tender')->where('scope_tender_id', $packageId)->count());
     }
 
     /** @return array{0:User,1:string} */
