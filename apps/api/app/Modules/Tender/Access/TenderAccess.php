@@ -250,6 +250,8 @@ final readonly class TenderAccess
                 }
                 $company = app(CompanyService::class)->create(new CreateCompany((string) Str::uuid(), $companyName, ['Contractor']));
                 $companyId = (string) $company->id;
+                // Spec 362: the new company fills in its own details after its first sign-in.
+                DB::table('companies')->where('id', $companyId)->update(['profile_setup_required' => true]);
                 $password = self::temporaryPassword();
                 $person = new User(['name' => $companyName, 'email' => $email, 'password' => $password]);
                 $person->forceFill(['email_verified_at' => $now, 'must_change_password' => true])->save();

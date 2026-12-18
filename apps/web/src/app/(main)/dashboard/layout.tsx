@@ -11,6 +11,7 @@ import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sideb
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { companySetupCopy } from "@/lib/i18n/company-setup-copy";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { firstPasswordCopy } from "@/lib/i18n/first-password-copy";
 import { parseAccountDisplayPreferences } from "@/lib/preferences/account-preferences.mjs";
@@ -25,6 +26,7 @@ import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { getPreference } from "@/server/server-actions";
 
 import { AccountPreferencesSync } from "./_components/account-preferences-sync";
+import { CompanySetupForm, type CompanySetupProfile } from "./_components/company-setup-form";
 import { FormDraftKeeper } from "./_components/form-draft-keeper";
 import { LayoutControls } from "./_components/header/layout-controls";
 import { LocaleSwitcher } from "./_components/header/locale-switcher";
@@ -69,6 +71,26 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         <PasswordChangeForm locale={locale} />
       </main>
     );
+  }
+
+  // Spec 362: a company created by a tender invitation email fills in its own details next (logo optional).
+  const companySetup = await onboardingSessionRequest(sessionHandle, "GET", "/api/v1/me/company-setup");
+  if (companySetup.status === "ok" && (companySetup.data as { required?: unknown } | null)?.required === true) {
+    const profile = await onboardingSessionRequest(sessionHandle, "GET", "/api/v1/company/profile");
+    if (profile.status === "ok" && profile.data) {
+      const words = companySetupCopy[locale];
+      return (
+        <main
+          className="mx-auto grid min-h-svh max-w-xl content-center gap-4 p-6"
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          lang={locale}
+        >
+          <h1 className="font-semibold text-2xl">{words.title}</h1>
+          <p className="text-muted-foreground text-sm">{words.body}</p>
+          <CompanySetupForm copy={words} initial={profile.data as CompanySetupProfile} />
+        </main>
+      );
+    }
   }
 
   const [access, permittedProjectList, lookResult] = await Promise.all([

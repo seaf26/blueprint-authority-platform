@@ -760,6 +760,22 @@ final class TenderPackagePublicationTest extends TestCase
         $this->postJson('/api/v1/me/password', ['current_password' => $emailed, 'password' => 'A-new-strong-pass-2027', 'password_confirmation' => 'A-new-strong-pass-2027'])
             ->assertSuccessful();
         $this->assertFalse((bool) $person->fresh()->must_change_password);
+
+        // Spec 362: the new company fills in its own details; the already-known company is not asked.
+        $this->getJson('/api/v1/me/company-setup')->assertOk()->assertJsonPath('data.required', true);
+        $finish = '/api/v1/me/company-setup/commands:finish';
+        $this->postJson($finish, ['record_version' => 0, 'name_en' => ' ', 'name_ar' => null, 'phone' => null, 'address' => null])
+            ->assertStatus(422)->assertJsonPath('error.code', 'NAME_REQUIRED');
+        $this->postJson($finish, ['record_version' => 0, 'name_en' => 'X'])->assertStatus(422);
+        $this->postJson($finish, ['record_version' => 0, 'name_en' => 'New Builders Egypt S.A.E.', 'name_ar' => 'نيو بيلدرز مصر',
+            'phone' => '+20 2 1234 5678', 'address' => 'New Cairo'])->assertOk()
+            ->assertJsonPath('data.name_ar', 'نيو بيلدرز مصر')->assertJsonPath('data.company_label', 'New Builders Egypt S.A.E.');
+        $this->assertSame('New Builders Egypt S.A.E.', $account->fresh()->label);
+        $this->getJson('/api/v1/me/company-setup')->assertOk()->assertJsonPath('data.required', false);
+        $this->postJson($finish, ['record_version' => 1, 'name_en' => 'Again', 'name_ar' => null, 'phone' => null, 'address' => null])
+            ->assertStatus(409)->assertJsonPath('error.code', 'ALREADY_DONE');
+        Passport::actingAs($existingUser);
+        $this->getJson('/api/v1/me/company-setup')->assertOk()->assertJsonPath('data.required', false);
     }
 
     public function test_an_email_of_someone_who_is_not_a_contractor_is_refused_and_invite_more_takes_emails(): void

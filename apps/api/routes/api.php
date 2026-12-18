@@ -650,6 +650,11 @@ Route::prefix('v1')->group(function (): void {
             ->name('identity-access.me.password.update');
         Route::get('me/password-status', \App\Modules\IdentityAccess\Http\Controllers\PasswordStatusController::class)
             ->name('identity-access.me.password-status');
+        // Spec 362: a company created by a tender invitation email fills in its details after first sign-in.
+        Route::get('me/company-setup', [\App\Modules\IdentityAccess\Http\Controllers\CompanySetupController::class, 'show'])
+            ->name('identity-access.me.company-setup.show');
+        Route::post('me/company-setup/commands:finish', [\App\Modules\IdentityAccess\Http\Controllers\CompanySetupController::class, 'finish'])
+            ->middleware('throttle:10,1')->name('identity-access.me.company-setup.finish');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
         Route::get('tenders/opportunities', ListTenderOpportunitiesController::class)->name('tender.opportunities.index');
         Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)
