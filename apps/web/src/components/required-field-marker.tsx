@@ -4,9 +4,11 @@ import { useEffect } from "react";
 
 /**
  * Puts `data-required` on the label of every control the browser or the page marks required
- * (`required` or `aria-required="true"`), so one rule in globals.css can draw the red star everywhere.
+ * (`required` or `aria-required="true"`), so the rules in globals.css can draw the red star everywhere:
+ * "true" = the label sits beside its control (star after the text), "wrap" = the label wraps its control
+ * (star hangs at the start edge, because the text cannot be touched without upsetting React).
  * It only sets an attribute on the label — React never owns that — and skips labels that already carry a
- * <RequiredMark /> and labels that wrap their control (those mark themselves).
+ * <RequiredMark />.
  */
 const CONTROLS = "input[required], select[required], textarea[required], [aria-required='true']";
 const SKIP_TYPES = new Set(["hidden", "checkbox", "radio", "button", "submit", "reset"]);
@@ -22,13 +24,13 @@ function labelsOf(control: Element): HTMLLabelElement[] {
   return [...found];
 }
 
-function wanted(): Set<HTMLLabelElement> {
-  const out = new Set<HTMLLabelElement>();
+function wanted(): Map<HTMLLabelElement, "true" | "wrap"> {
+  const out = new Map<HTMLLabelElement, "true" | "wrap">();
   for (const control of Array.from(document.querySelectorAll(CONTROLS))) {
     if (control instanceof HTMLInputElement && SKIP_TYPES.has(control.type)) continue;
     for (const label of labelsOf(control)) {
-      if (label.contains(control) || label.querySelector("[data-required-mark]")) continue;
-      out.add(label);
+      if (label.querySelector("[data-required-mark]")) continue;
+      out.set(label, label.contains(control) ? "wrap" : "true");
     }
   }
   return out;
@@ -39,7 +41,7 @@ function apply() {
   for (const label of Array.from(document.querySelectorAll("label[data-required]"))) {
     if (!next.has(label as HTMLLabelElement)) label.removeAttribute("data-required");
   }
-  for (const label of next) if (label.dataset.required !== "true") label.dataset.required = "true";
+  for (const [label, kind] of next) if (label.dataset.required !== kind) label.dataset.required = kind;
 }
 
 export function RequiredFieldMarker() {

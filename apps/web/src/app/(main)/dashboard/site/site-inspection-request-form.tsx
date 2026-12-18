@@ -597,6 +597,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
             {copy.workItem}
             <NativeSelect
               id="site-ir-work-item"
+              aria-required="true"
               disabled={staged}
               value={workItemId}
               onChange={(event) => {
@@ -631,6 +632,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
             {copy.approvedDrawing}
             <NativeSelect
               id="site-ir-drawing"
+              aria-required="true"
               disabled={staged}
               value={drawingId}
               onChange={(event) => setDrawingId(event.target.value)}

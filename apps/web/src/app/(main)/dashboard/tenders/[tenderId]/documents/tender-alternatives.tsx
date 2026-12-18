@@ -154,7 +154,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
             <option value="compliant">{copy.compliant}</option><option value="non_compliant">{copy.nonCompliant}</option>
           </select>
           <Label htmlFor={`reason-${item.alternativeId}`}>{copy.reason}</Label>
-          <textarea id={`reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={reason} disabled={busy} onChange={(event) => { markDirty(assessmentDraftKey(item.alternativeId)); setReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
+          <textarea id={`reason-${item.alternativeId}`} aria-required="true" className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={reason} disabled={busy} onChange={(event) => { markDirty(assessmentDraftKey(item.alternativeId)); setReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
           <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !reason.trim()} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/committee-assessments`, { ...versionedPayload, decision: reviewDecision, reason: reason.trim() }).then((saved) => { if (saved) {
             setReasonById((current) => ({ ...current, [item.alternativeId]: "" }));
             setDecisionById((current) => ({ ...current, [item.alternativeId]: "compliant" }));
@@ -164,7 +164,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
         </div> : null}
         {mode === "review" && item.permissions.canDecide && !item.decision ? <div className="grid max-w-2xl gap-2 rounded-md border p-3 sm:grid-cols-[minmax(12rem,1fr)_auto]">
           <Label className="grid gap-2 text-sm sm:col-span-2" htmlFor={`final-reason-${item.alternativeId}`}>{copy.finalDecisionReason}
-            <textarea id={`final-reason-${item.alternativeId}`} className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
+            <textarea id={`final-reason-${item.alternativeId}`} aria-required="true" className="bg-background min-h-20 rounded-md border p-3" dir="auto" maxLength={10000} value={finalReason} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalReasonById((current) => ({ ...current, [item.alternativeId]: event.target.value })); }} />
           </Label>
           <select aria-label={copy.finalDecision} className="bg-background h-10 rounded-md border px-3" value={finalDecision} disabled={busy} onChange={(event) => { markDirty(finalDecisionDraftKey(item.alternativeId)); setFinalDecisionById((current) => ({ ...current, [item.alternativeId]: event.target.value as "admissible" | "not_admissible" })); }}>
             <option value="admissible">{copy.admissible}</option><option value="not_admissible">{copy.notAdmissible}</option>
@@ -185,8 +185,8 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
   return <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-4">
     <header><h2 className="text-lg font-semibold">{copy.title}</h2><p className="text-sm text-muted-foreground">{copy.description}</p></header>
     {mode === "contractor" ? <Card><CardContent className="grid gap-3 pt-6">
-      <Label htmlFor="alternative-title">{copy.alternativeTitle}</Label><Input id="alternative-title" dir="auto" maxLength={240} value={title} onChange={(event) => { markDirty(createDraftKey); setTitle(event.target.value); }} disabled={busy} />
-      <Label htmlFor="alternative-rationale">{copy.rationale}</Label><textarea id="alternative-rationale" className="bg-background min-h-24 rounded-md border p-3" dir="auto" maxLength={10000} value={rationale} onChange={(event) => { markDirty(createDraftKey); setRationale(event.target.value); }} disabled={busy} />
+      <Label htmlFor="alternative-title">{copy.alternativeTitle}</Label><Input id="alternative-title" aria-required="true" dir="auto" maxLength={240} value={title} onChange={(event) => { markDirty(createDraftKey); setTitle(event.target.value); }} disabled={busy} />
+      <Label htmlFor="alternative-rationale">{copy.rationale}</Label><textarea id="alternative-rationale" aria-required="true" className="bg-background min-h-24 rounded-md border p-3" dir="auto" maxLength={10000} value={rationale} onChange={(event) => { markDirty(createDraftKey); setRationale(event.target.value); }} disabled={busy} />
       <Button className="w-fit" disabled={busy || !title.trim() || !rationale.trim()} onClick={() => void create()}>{copy.create}</Button>
     </CardContent></Card> : null}
     {hasUnsavedChanges ? <p role="status" className="text-sm text-muted-foreground">{copy.unsavedChanges}</p> : null}

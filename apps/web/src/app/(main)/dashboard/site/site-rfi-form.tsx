@@ -321,6 +321,7 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
                 <Label htmlFor="site-rfi-drawing">{copy.relatedDrawing}</Label>
                 <NativeSelect
                   id="site-rfi-drawing"
+                  aria-required="true"
                   value={drawingId}
                   disabled={locked || busy || submitted}
                   onChange={(event) => {

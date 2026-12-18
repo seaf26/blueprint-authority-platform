@@ -476,7 +476,23 @@ form:has(> label, > [data-slot="label"]) {
 /* The red star on a required field's label (set by RequiredFieldMarker; labels that carry their own <RequiredMark /> are skipped). */
 label[data-required="true"]::after {
   content: "*";
+  content: "*" / "";
   margin-inline-start: 0.25rem;
   font-weight: 600;
+  color: var(--destructive);
+}
+
+/* A label that wraps its control: the star hangs at the start edge of the first line. */
+label[data-required="wrap"]:not(.sr-only) {
+  position: relative;
+}
+label[data-required="wrap"]:not(.sr-only)::after {
+  content: "*";
+  content: "*" / "";
+  position: absolute;
+  top: 0;
+  inset-inline-start: -0.7rem;
+  font-weight: 600;
+  line-height: 1.25rem;
   color: var(--destructive);
 }
