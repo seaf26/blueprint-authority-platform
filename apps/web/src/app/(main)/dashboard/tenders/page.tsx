@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { myTenderRegistrations, permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
@@ -32,7 +33,11 @@ export default async function Page() {
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   const registrationPresentation = result.status === "ready"
     ? await Promise.all(result.registrations.map(async (registration) => {
-        const projectResult = await permittedProjectDetails(handle, registration.projectId);
+        const [projectResult, boqResult] = await Promise.all([
+          permittedProjectDetails(handle, registration.projectId),
+          onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(registration.tenderId)}/boq-title`),
+        ]);
+        const boqData = boqResult.status === "ok" ? (boqResult.data as { boqTitle?: unknown } | null) : null;
         const projectLocale = projectResult.status === "ready"
           ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
           : locale;
@@ -40,6 +45,8 @@ export default async function Page() {
           ...registration,
           locale: projectLocale,
           timeZone: projectResult.status === "ready" ? projectResult.project.settings.timezone : "UTC",
+          projectLabel: projectResult.status === "ready" ? projectResult.project.label : null,
+          boqTitle: typeof boqData?.boqTitle === "string" && boqData.boqTitle.trim() !== "" ? boqData.boqTitle : null,
           copy: dashboardMessages[projectLocale].opportunities,
         };
       }))
@@ -61,8 +68,10 @@ export default async function Page() {
         {registrationPresentation.map((registration) => (
           <Card key={registration.tenderId} lang={registration.locale} dir={registration.locale === "ar" ? "rtl" : "ltr"}>
             <CardHeader>
-              <CardTitle>{registration.packageNumber}</CardTitle>
+              <CardTitle>{registration.projectLabel ?? registration.packageNumber}</CardTitle>
               <CardDescription>
+                {registration.boqTitle ? <span className="block font-medium text-foreground">{registration.boqTitle}</span> : null}
+                {registration.projectLabel ? <span className="block">{registration.packageNumber}</span> : null}
                 {interpolate(registration.copy.initialDue, {
                   date: registration.initialDeadline
                     ? formatProjectDateTime(registration.initialDeadline, registration.locale, registration.timeZone ?? "UTC")
@@ -70,10 +79,7 @@ export default async function Page() {
                 })}
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs">
-                {interpolate(registration.copy.tenderLabel, { id: registration.tenderId })}
-              </p>
+            <CardContent className="flex flex-wrap items-center justify-end gap-3">
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline">
                   <Link href={`/dashboard/tenders/${encodeURIComponent(registration.tenderId)}/prequalification`}>

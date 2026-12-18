@@ -104,6 +104,7 @@ use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\Tender\Access\TenderAccessController;
 use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
+use App\Modules\Tender\BoqSheet\TenderBoqTitleController;
 use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
 use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
@@ -735,6 +736,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('projects/{projectId}/boq-sheets/{sheetId}/commands:restore', [TenderBoqSheetController::class, 'restore'])
             ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:30,1')->name('tender.boq-sheets.restore');
         // Spec 358 part 2: a bidder prices the tender's BOQ sheet privately, then seals it as the financial envelope.
+        // Owner request 18 Dec: the issued BOQ's name on the contractor's "My tenders" cards.
+        Route::get('tenders/{tenderId}/boq-title', TenderBoqTitleController::class)
+            ->whereUuid('tenderId')->name('tender.boq-title.show');
         Route::get('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'show'])
             ->whereUuid('tenderId')->name('tender.boq-prices.show');
         Route::put('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'update'])

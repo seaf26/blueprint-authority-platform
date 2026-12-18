@@ -502,6 +502,8 @@ paths:
     $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1my-bid~1boq-prices~1commands:seal'
   /api/v1/tenders/{tenderId}/opening-session/boq-comparison:
     $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1boq-comparison'
+  /api/v1/tenders/{tenderId}/boq-title:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1boq-title'
   /api/v1/tenders/{tenderId}/prequalification/questions:
     $ref: './tender-prequalification-questionnaire.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1questions'
   /api/v1/tenders/{tenderId}/prequalification/answers:

@@ -94,6 +94,22 @@ final class TenderBoqPricingTest extends TestCase
         $this->getJson(self::PATH)->assertNotFound()->assertJsonPath('error.code', 'BOQ_SHEET_NOT_USED');
     }
 
+    public function test_boq_title_is_shown_to_the_registered_bidder_and_owner_only(): void
+    {
+        $path = '/api/v1/tenders/'.self::TENDER.'/boq-title';
+        $this->getJson($path)->assertOk()->assertJsonPath('data.boqTitle', 'مقايسة الأعمال');
+
+        Passport::actingAs($this->owner);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.boqTitle', 'مقايسة الأعمال');
+
+        Passport::actingAs($this->bidder);
+        DB::table('tender_boq_sheets')->delete();
+        $this->getJson($path)->assertOk()->assertJsonPath('data.boqTitle', 'synthetic');
+
+        Passport::actingAs(User::factory()->create());
+        $this->getJson($path)->assertNotFound();
+    }
+
     public function test_rates_are_saved_encrypted_and_totals_follow_the_rate(): void
     {
         $saved = $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '1,0', self::RATE_ONLY => '30'], 'recordVersion' => 0]);

@@ -174,6 +174,21 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/boq-title:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readTenderBoqTitle
+      summary: >-
+        The issued BOQ's name for a tender (owner request 18 Dec 2026), shown on the contractor's "My tenders" cards:
+        the BOQ sheet title, else the issued BOQ file name without its extension, else null. Readable by the tender's
+        owner company and by a contractor company registered for the published tender; anyone else gets 404.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The BOQ name, or null when the tender has no issued BOQ.
+          content: { application/json: { schema: { $ref: '#/components/schemas/BoqTitleEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   parameters:
@@ -334,3 +349,15 @@ components:
                         kind: { type: string, enum: [line-missing, rate-unreadable, quantity-changed, amount-differs, rate-missing] }
                         value: { type: string }
                   unknownRows: { type: integer }
+    BoqTitleEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: object
+          required: [tenderId, boqTitle]
+          additionalProperties: false
+          properties:
+            tenderId: { type: string, format: uuid }
+            boqTitle: { type: [string, 'null'] }
