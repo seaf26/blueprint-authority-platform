@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
+
 import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -148,7 +150,10 @@ export function BoqSheetBuilder({
   const copy = boqSheetCopy[locale];
   const base = `/api/projects/${encodeURIComponent(projectId)}/boq-sheets`;
   const [list, setList] = useState<
-    { kind: "loading" } | { kind: "denied" } | { kind: "failed" } | { kind: "ready"; sheets: SheetMeta[] }
+    | { kind: "loading" }
+    | { kind: "denied" }
+    | { kind: "failed" }
+    | { kind: "ready"; sheets: SheetMeta[]; deleted: (SheetMeta & { deletedAt: string })[] }
   >({
     kind: "loading",
   });
@@ -161,7 +166,13 @@ export function BoqSheetBuilder({
       const sheets = Array.isArray(result.data.sheets)
         ? (result.data.sheets as Record<string, unknown>[]).map(metaOf)
         : [];
-      setList({ kind: "ready", sheets });
+      const deleted = Array.isArray(result.data.deleted)
+        ? (result.data.deleted as Record<string, unknown>[]).map((raw) => ({
+            ...metaOf(raw),
+            deletedAt: String(raw.deletedAt ?? ""),
+          }))
+        : [];
+      setList({ kind: "ready", sheets, deleted });
       return;
     }
     setList(result.status === 404 || result.status === 403 ? { kind: "denied" } : { kind: "failed" });
@@ -170,6 +181,23 @@ export function BoqSheetBuilder({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [listNote, setListNote] = useState<{ text: string; bad: boolean } | null>(null);
+
+  // Owner request 18 Dec 2026: delete moves a sheet to "Recently deleted"; Restore brings it back as it was.
+  async function setDeleted(sheet: SheetMeta, deleted: boolean) {
+    if (deleted && !window.confirm(interpolate(copy.deleteConfirm, { title: sheet.title }))) return;
+    const result = await api("POST", `${base}/${sheet.id}/${deleted ? "delete" : "restore"}`, {
+      recordVersion: sheet.recordVersion,
+    });
+    setListNote(
+      result.ok
+        ? { text: interpolate(deleted ? copy.deletedNote : copy.restoredNote, { title: sheet.title }), bad: false }
+        : { text: copy.deleteFailed, bad: true },
+    );
+    await load();
+  }
 
   async function openSheet(id: string) {
     const result = await api("GET", `${base}/${id}`);
@@ -253,6 +281,17 @@ export function BoqSheetBuilder({
                   <Button type="button" variant="outline" size="sm" onClick={() => void openSheet(sheet.id)}>
                     {copy.open}
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={interpolate(copy.deleteSheet, { title: sheet.title })}
+                    title={copy.deleteSheetShort}
+                    onClick={() => void setDeleted(sheet, true)}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </Button>
                 </li>
               );
             })}
@@ -266,6 +305,50 @@ export function BoqSheetBuilder({
           {copy.startNew}
         </Button>
       </div>
+      {listNote ? (
+        <p role="status" className={`text-sm ${listNote.bad ? "text-destructive" : "text-muted-foreground"}`}>
+          {listNote.text}
+        </p>
+      ) : null}
+      {list.deleted.length > 0 ? (
+        <div className="border-t pt-3">
+          <button
+            type="button"
+            aria-expanded={showDeleted}
+            onClick={() => setShowDeleted((value) => !value)}
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {interpolate(copy.recentlyDeleted, { n: list.deleted.length })}
+            <ChevronDown className={`size-3.5 transition-transform ${showDeleted ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {showDeleted ? (
+            <ul className="mt-2 grid gap-1.5">
+              {list.deleted.map((sheet) => (
+                <li
+                  key={sheet.id}
+                  className="bg-muted/40 flex flex-wrap items-center gap-3 rounded-md border border-dashed px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-muted-foreground truncate text-sm font-medium">
+                      <bdi>{sheet.title}</bdi>
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      {interpolate(copy.sections, { n: sheet.sectionCount })} ·{" "}
+                      {interpolate(copy.lines, { n: sheet.lineCount })} ·{" "}
+                      {interpolate(copy.deletedWhen, { when: when(sheet.deletedAt) })}
+                    </p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void setDeleted(sheet, false)}>
+                    <RotateCcw className="size-3.5" aria-hidden />
+                    {copy.restore}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -494,25 +577,35 @@ function SheetEditor({
     setPicking(null);
   }
 
-  function addSectionFromLibrary(choice: {
-    categoryId: string;
-    subcategoryId: string;
-    lines: { description: string; unit: string }[];
-  }) {
-    const category = categories.find((item) => item.id === choice.categoryId);
-    if (!category || sheet.sections.length >= MAX_SECTIONS) return;
-    const sub = category.subcategories.find((one) => one.id === choice.subcategoryId) ?? null;
-    const index = sheet.sections.length;
-    const room = Math.max(1, MAX_LINES - counts.lines);
-    const lines = choice.lines.length
-      ? choice.lines.slice(0, room).map((line, at) => newLine({ ref: autoRef(index, at), ...line }))
-      : [newLine({ ref: autoRef(index, 0) })];
-    const section = newSection(sectionTitleFor(locale, category, sub) || copy.newSectionTitle, lines);
-    change((current) => ({ ...current, sections: [...current.sections, section] }));
-    setSectionSource((current) => ({
-      ...current,
-      [section.id]: { categoryId: choice.categoryId, subcategoryId: sub?.id ?? "" },
-    }));
+  function addSectionFromLibrary(
+    choices: { categoryId: string; subcategoryId: string; lines: { description: string; unit: string }[] }[],
+  ) {
+    const made: { section: BoqSheetSection; categoryId: string; subcategoryId: string }[] = [];
+    let index = sheet.sections.length;
+    let room = Math.max(1, MAX_LINES - counts.lines);
+    for (const choice of choices) {
+      const category = categories.find((item) => item.id === choice.categoryId);
+      if (!category || index >= MAX_SECTIONS || room <= 0) continue;
+      const sub = category.subcategories.find((one) => one.id === choice.subcategoryId) ?? null;
+      const at = index;
+      const lines = choice.lines.length
+        ? choice.lines.slice(0, room).map((line, n) => newLine({ ref: autoRef(at, n), ...line }))
+        : [newLine({ ref: autoRef(at, 0) })];
+      room -= lines.length;
+      made.push({
+        section: newSection(sectionTitleFor(locale, category, sub) || copy.newSectionTitle, lines),
+        categoryId: choice.categoryId,
+        subcategoryId: sub?.id ?? "",
+      });
+      index++;
+    }
+    if (made.length === 0) return;
+    change((current) => ({ ...current, sections: [...current.sections, ...made.map((one) => one.section)] }));
+    setSectionSource((current) => {
+      const next = { ...current };
+      for (const one of made) next[one.section.id] = { categoryId: one.categoryId, subcategoryId: one.subcategoryId };
+      return next;
+    });
     setSectionPickerOpen(false);
   }
 

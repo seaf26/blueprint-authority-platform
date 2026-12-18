@@ -30,10 +30,14 @@ final readonly class TenderBoqSheets
         if ($actor === null) {
             return ['status' => 'inaccessible'];
         }
-        $rows = DB::table('tender_boq_sheets')->where('project_id', $projectId)->orderByDesc('updated_at')->limit(200)->get();
+        $rows = DB::table('tender_boq_sheets')->where('project_id', $projectId)->whereNull('deleted_at')
+            ->orderByDesc('updated_at')->limit(200)->get();
+        $deleted = DB::table('tender_boq_sheets')->where('project_id', $projectId)->whereNotNull('deleted_at')
+            ->orderByDesc('deleted_at')->limit(200)->get();
 
         return ['status' => 'ready', 'result' => [
             'sheets' => $rows->map(fn (object $row): array => $this->present($row, false))->all(),
+            'deleted' => $deleted->map(fn (object $row): array => $this->present($row, false))->all(),
         ]];
     }
 
@@ -41,7 +45,8 @@ final readonly class TenderBoqSheets
     public function show(User $user, string $projectId, string $sheetId): array
     {
         $actor = $this->actor($user, $projectId);
-        $row = $actor === null ? null : DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)->first();
+        $row = $actor === null ? null : DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)
+            ->whereNull('deleted_at')->first();
 
         return $row === null ? ['status' => 'inaccessible'] : ['status' => 'ready', 'result' => ['sheet' => $this->present($row, true)]];
     }
@@ -75,7 +80,7 @@ final readonly class TenderBoqSheets
                     'created_by_account_id' => $actor['accountId'], 'created_at' => $now,
                 ]);
             } else {
-                $row = DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)->lockForUpdate()->first();
+                $row = DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)->whereNull('deleted_at')->lockForUpdate()->first();
                 if ($row === null) {
                     return ['status' => 'inaccessible'];
                 }
@@ -104,7 +109,8 @@ final readonly class TenderBoqSheets
         }
 
         return DB::transaction(function () use ($projectId, $sheetId, $fileVersionId, $expectedVersion): array {
-            $row = DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)->lockForUpdate()->first();
+            $row = DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)->whereNull('deleted_at')
+                ->lockForUpdate()->first();
             if ($row === null) {
                 return ['status' => 'inaccessible'];
             }
@@ -131,6 +137,39 @@ final readonly class TenderBoqSheets
         });
     }
 
+    /**
+     * Owner request 18 Dec 2026: delete only moves the sheet to "Recently deleted"; restore brings it back as it was.
+     * A tender that already uses the sheet's BOQ file is not affected either way.
+     *
+     * @return array{status:'saved',result:array<string,mixed>}|array{status:'inaccessible'|'conflict'}
+     */
+    public function setDeleted(User $user, string $projectId, string $sheetId, int $expectedVersion, bool $deleted): array
+    {
+        $actor = $this->actor($user, $projectId);
+        if ($actor === null) {
+            return ['status' => 'inaccessible'];
+        }
+
+        return DB::transaction(function () use ($actor, $projectId, $sheetId, $expectedVersion, $deleted): array {
+            $row = DB::table('tender_boq_sheets')->where('id', $sheetId)->where('project_id', $projectId)
+                ->when($deleted, fn ($query) => $query->whereNull('deleted_at'), fn ($query) => $query->whereNotNull('deleted_at'))
+                ->lockForUpdate()->first();
+            if ($row === null) {
+                return ['status' => 'inaccessible'];
+            }
+            if ((int) $row->record_version !== $expectedVersion) {
+                return ['status' => 'conflict'];
+            }
+            DB::table('tender_boq_sheets')->where('id', $sheetId)->update([
+                'deleted_at' => $deleted ? now() : null,
+                'deleted_by_account_id' => $deleted ? $actor['accountId'] : null,
+                'record_version' => $expectedVersion + 1,
+            ]);
+
+            return ['status' => 'saved', 'result' => ['sheet' => $this->present(DB::table('tender_boq_sheets')->where('id', $sheetId)->first(), false)]];
+        });
+    }
+
     /** @return array<string,mixed> */
     private function present(object $row, bool $withLines): array
     {
@@ -147,6 +186,7 @@ final readonly class TenderBoqSheets
             'issuedFileVersionId' => $row->issued_file_version_id === null ? null : (string) $row->issued_file_version_id,
             'issuedAt' => $row->issued_at === null ? null : (string) $row->issued_at,
             'changedSinceIssued' => $row->issued_sections !== null && ! $issuedSame,
+            'deletedAt' => $row->deleted_at === null ? null : (string) $row->deleted_at,
         ] + BoqSheetValues::summary($sections) + ($withLines ? ['sections' => $sections] : []);
     }
 

@@ -49,6 +49,27 @@ final class TenderBoqSheetController extends Controller
         return $this->respond($sheets->issue($user, $projectId, $sheetId, $fileVersionId, $input['recordVersion']));
     }
 
+    public function delete(Request $request, string $projectId, string $sheetId, TenderBoqSheets $sheets): JsonResponse
+    {
+        return $this->toggleDeleted($request, $projectId, $sheetId, $sheets, true);
+    }
+
+    public function restore(Request $request, string $projectId, string $sheetId, TenderBoqSheets $sheets): JsonResponse
+    {
+        return $this->toggleDeleted($request, $projectId, $sheetId, $sheets, false);
+    }
+
+    private function toggleDeleted(Request $request, string $projectId, string $sheetId, TenderBoqSheets $sheets, bool $deleted): JsonResponse
+    {
+        $user = $request->user();
+        $input = $request->json()->all();
+        if (! $user instanceof User || array_keys($input) !== ['recordVersion'] || ! is_int($input['recordVersion']) || $input['recordVersion'] < 1) {
+            return $this->error('VALIDATION_FAILED', 'Send recordVersion.', 422);
+        }
+
+        return $this->respond($sheets->setDeleted($user, $projectId, $sheetId, $input['recordVersion'], $deleted));
+    }
+
     /** @param  callable(User,mixed,int):array{status:string,result?:array<string,mixed>}  $action */
     private function save(Request $request, callable $action): JsonResponse
     {

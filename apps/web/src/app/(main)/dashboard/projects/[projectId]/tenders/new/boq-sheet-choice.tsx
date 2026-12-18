@@ -75,6 +75,8 @@ export function BoqSheetChoice({
   const [sheets, setSheets] = useState<SheetSummary[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     const data = await call("GET", base);
@@ -94,11 +96,11 @@ export function BoqSheetChoice({
     !sheet.changedSinceIssued &&
     currentFileVersionIds.includes(sheet.issuedFileVersionId ?? "");
 
-  async function choose(sheet: SheetSummary) {
+  async function choose(sheet: SheetSummary): Promise<boolean> {
     setError(null);
     if (fileReady(sheet) && sheet.issuedFileVersionId) {
       onChoose(sheet.issuedFileVersionId);
-      return;
+      return true;
     }
     setBusy(sheet.id);
     const full = await call("GET", `${base}/${sheet.id}`);
@@ -108,7 +110,7 @@ export function BoqSheetChoice({
     if (!data) {
       setBusy(null);
       setError({ id: sheet.id, text: words.chooseFailed });
-      return;
+      return false;
     }
     const bytes = sheetToXlsx(
       { title: data.title, currency: data.currency, sections: data.sections },
@@ -122,7 +124,7 @@ export function BoqSheetChoice({
     if (!uploaded.ok) {
       setBusy(null);
       setError({ id: sheet.id, text: uploaded.denied ? words.chooseDenied : words.chooseFailed });
-      return;
+      return false;
     }
     const issued = await call("POST", `${base}/${sheet.id}/issue`, {
       fileVersionId: uploaded.fileVersionId,
@@ -131,69 +133,127 @@ export function BoqSheetChoice({
     setBusy(null);
     if (!issued) {
       setError({ id: sheet.id, text: words.chooseFailed });
-      return;
+      return false;
     }
     onChoose(uploaded.fileVersionId);
     void load();
+    return true;
   }
 
   if (sheets === null || sheets.length === 0) {
     return sheets === null ? null : <p className="text-muted-foreground text-sm">{words.mySheetsEmpty}</p>;
   }
   const date = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short" });
+  const isChosen = (sheet: SheetSummary) =>
+    Boolean(selectedFileVersionId) && sheet.issuedFileVersionId === selectedFileVersionId && fileReady(sheet);
+  const chosenSheet = sheets.find(isChosen);
+  const shown = sheets.filter(
+    (sheet) => !query.trim() || sheet.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const meta = (sheet: SheetSummary) =>
+    interpolate(words.mySheetMeta, {
+      sections: sheet.sectionCount,
+      lines: sheet.lineCount,
+      date: date.format(new Date(sheet.updatedAt.replace(" ", "T"))),
+    });
+  // Owner request 18 Dec 2026: one compact row on the form; the list opens in a window.
   return (
-    <div className="grid gap-2">
-      <div>
-        <p className="text-sm font-medium">{words.mySheetsTitle}</p>
-        <p className="text-muted-foreground text-xs">{words.mySheetsHelp}</p>
+    <>
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{interpolate(words.mySheetsRow, { n: sheets.length })}</p>
+          {chosenSheet ? (
+            <p className="text-primary text-xs">
+              ✓ <bdi>{chosenSheet.title}</bdi> · {meta(chosenSheet)}
+            </p>
+          ) : (
+            <p className="text-muted-foreground text-xs">{words.mySheetsHelp}</p>
+          )}
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+          {chosenSheet ? words.changeSheet : words.openMySheets}
+        </Button>
       </div>
-      <ul className="grid gap-2">
-        {sheets.map((sheet) => {
-          const chosen =
-            Boolean(selectedFileVersionId) && sheet.issuedFileVersionId === selectedFileVersionId && fileReady(sheet);
-          let label = chosen ? `✓ ${words.chosen}` : words.choose;
-          if (busy === sheet.id) label = words.choosing;
-          return (
-            <li
-              key={sheet.id}
-              className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm ${
-                chosen ? "border-primary bg-primary/5 ring-primary/30 ring-2" : ""
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <p className="font-medium" dir="auto">
-                  {sheet.title}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  {interpolate(words.mySheetMeta, {
-                    sections: sheet.sectionCount,
-                    lines: sheet.lineCount,
-                    date: date.format(new Date(sheet.updatedAt.replace(" ", "T"))),
-                  })}
-                </p>
-                {sheet.changedSinceIssued ? (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">{words.changedSince}</p>
-                ) : null}
-                {sheet.lineCount === 0 ? <p className="text-muted-foreground text-xs">{words.emptySheetNote}</p> : null}
-                {error?.id === sheet.id ? (
-                  <p role="alert" className="text-destructive text-xs">
-                    {error.text}
-                  </p>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={chosen ? "default" : "outline"}
-                disabled={busy !== null || chosen || sheet.lineCount === 0}
-                onClick={() => void choose(sheet)}
-              >
-                {label}
+      {open ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="presentation">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={words.mySheetsTitle}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setOpen(false);
+            }}
+            className="bg-background grid max-h-[85vh] w-full max-w-2xl grid-rows-[auto_auto_1fr_auto] gap-3 rounded-xl border p-5 shadow-xl"
+            dir={locale === "ar" ? "rtl" : "ltr"}
+          >
+            <div>
+              <h3 className="text-base font-semibold">{words.mySheetsTitle}</h3>
+              <p className="text-muted-foreground text-sm">{words.mySheetsHelp}</p>
+            </div>
+            {sheets.length > 5 ? (
+              <input
+                type="search"
+                aria-label={words.searchSheets}
+                placeholder={words.searchSheets}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="bg-background h-9 rounded-md border px-3 text-sm"
+              />
+            ) : (
+              <span />
+            )}
+            <ul className="grid content-start gap-1 overflow-auto">
+              {shown.map((sheet) => {
+                const chosen = isChosen(sheet);
+                let label = chosen ? `✓ ${words.chosen}` : words.choose;
+                if (busy === sheet.id) label = words.choosing;
+                return (
+                  <li
+                    key={sheet.id}
+                    className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                      chosen ? "border-primary bg-primary/5" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1 text-start">
+                      <p className="truncate font-medium">
+                        <bdi>{sheet.title}</bdi>
+                      </p>
+                      <p className="text-muted-foreground text-xs">{meta(sheet)}</p>
+                      {sheet.changedSinceIssued ? (
+                        <p className="text-xs text-amber-700 dark:text-amber-400">{words.changedSince}</p>
+                      ) : null}
+                      {sheet.lineCount === 0 ? (
+                        <p className="text-muted-foreground text-xs">{words.emptySheetNote}</p>
+                      ) : null}
+                      {error?.id === sheet.id ? (
+                        <p role="alert" className="text-destructive text-xs">
+                          {error.text}
+                        </p>
+                      ) : null}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={chosen ? "default" : "outline"}
+                      disabled={busy !== null || chosen || sheet.lineCount === 0}
+                      onClick={async () => {
+                        if (await choose(sheet)) setOpen(false);
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                {words.close}
               </Button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

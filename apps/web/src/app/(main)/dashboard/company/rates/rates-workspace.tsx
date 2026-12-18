@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 
-import { ChevronDown, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, FolderInput, Pencil, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -140,8 +140,9 @@ function SubcategoryOptions({
       <optgroup key={category.id} label={inLanguage(locale, category.nameAr, category.nameEn)}>
         {subs.map((sub) => (
           <option key={sub.id} value={sub.id}>
-            {sub.csiCode ? `${sub.csiCode} · ` : ""}
             {inLanguage(locale, sub.nameAr, sub.nameEn)}
+            {/* The CSI code is isolated left-to-right so "04 21 00" never reads backwards in Arabic. */}
+            {sub.csiCode ? ` · \u2066${sub.csiCode}\u2069` : ""}
           </option>
         ))}
       </optgroup>
@@ -1274,18 +1275,43 @@ export function RatesWorkspace({
             </Card>
           ) : null}
           {canEdit && checked.size > 0 ? (
-            <div className="bg-muted/50 flex flex-wrap items-end gap-2 rounded-md border p-3">
-              <span className="self-center text-sm font-medium">{fill(words.selected, { count: checked.size })}</span>
-              <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
-                {words.moveTo}
-                <select className={box} value={moveTarget} onChange={(e) => setMoveTarget(e.target.value)}>
-                  <option value="" />
+            // Owner request 18 Dec 2026: one clear action bar for the ticked items (count, clear, where to, move).
+            <div className="border-primary/30 bg-primary/5 sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 shadow-sm">
+              <span className="bg-primary text-primary-foreground inline-flex h-7 items-center rounded-full px-3 text-sm font-medium tabular-nums">
+                {fill(words.selected, { count: checked.size })}
+              </span>
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+                onClick={() => {
+                  setChecked(new Set());
+                  setMoveTarget("");
+                }}
+              >
+                <X className="size-3.5" aria-hidden />
+                {words.clearSelection}
+              </button>
+              <div className="ms-auto flex min-w-64 flex-1 items-center gap-2 sm:flex-none">
+                <FolderInput className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                <select
+                  aria-label={words.moveTo}
+                  className="border-input bg-background h-9 min-w-0 flex-1 rounded-md border px-2 text-sm sm:w-72"
+                  value={moveTarget}
+                  onChange={(e) => setMoveTarget(e.target.value)}
+                >
+                  <option value="">{words.moveToPlaceholder}</option>
                   <SubcategoryOptions locale={locale} tree={tree} keep={null} />
                 </select>
-              </label>
-              <Button type="button" disabled={busy || !moveTarget} onClick={() => void move()}>
-                {words.move}
-              </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9"
+                  disabled={busy || !moveTarget}
+                  onClick={() => void move()}
+                >
+                  {fill(words.moveCount, { count: checked.size })}
+                </Button>
+              </div>
             </div>
           ) : null}
           {visible.length === 0 ? (

@@ -715,6 +715,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:120,1')->name('tender.boq-sheets.update');
         Route::post('projects/{projectId}/boq-sheets/{sheetId}/commands:issue', [TenderBoqSheetController::class, 'issue'])
             ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:30,1')->name('tender.boq-sheets.issue');
+        Route::post('projects/{projectId}/boq-sheets/{sheetId}/commands:delete', [TenderBoqSheetController::class, 'delete'])
+            ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:30,1')->name('tender.boq-sheets.delete');
+        Route::post('projects/{projectId}/boq-sheets/{sheetId}/commands:restore', [TenderBoqSheetController::class, 'restore'])
+            ->whereUuid(['projectId', 'sheetId'])->middleware('throttle:30,1')->name('tender.boq-sheets.restore');
         // Spec 358 part 2: a bidder prices the tender's BOQ sheet privately, then seals it as the financial envelope.
         Route::get('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'show'])
             ->whereUuid('tenderId')->name('tender.boq-prices.show');

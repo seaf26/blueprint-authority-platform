@@ -96,6 +96,35 @@ final class TenderBoqSheetTest extends TestCase
             ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
     }
 
+    public function test_a_deleted_sheet_moves_to_recently_deleted_and_can_be_restored(): void
+    {
+        Passport::actingAs($this->users['procurement']);
+        $id = $this->postJson($this->base(), ['sheet' => $this->sheet(), 'recordVersion' => 0])->json('data.sheet.id');
+
+        $this->postJson($this->base().'/'.$id.'/commands:delete', ['recordVersion' => 1])
+            ->assertOk()->assertJsonPath('data.sheet.recordVersion', 2);
+        $this->assertNotNull(DB::table('tender_boq_sheets')->where('id', $id)->value('deleted_at'));
+        $this->getJson($this->base())->assertOk()
+            ->assertJsonCount(0, 'data.sheets')->assertJsonCount(1, 'data.deleted')
+            ->assertJsonPath('data.deleted.0.id', $id);
+        // A deleted sheet cannot be opened, saved or deleted again.
+        $this->getJson($this->base().'/'.$id)->assertNotFound();
+        $this->putJson($this->base().'/'.$id, ['sheet' => $this->sheet(), 'recordVersion' => 2])->assertNotFound();
+        $this->postJson($this->base().'/'.$id.'/commands:delete', ['recordVersion' => 2])->assertNotFound();
+
+        // An old version is refused; the right one brings it back unchanged.
+        $this->postJson($this->base().'/'.$id.'/commands:restore', ['recordVersion' => 1])->assertStatus(409);
+        $this->postJson($this->base().'/'.$id.'/commands:restore', ['recordVersion' => 2])->assertOk();
+        $this->getJson($this->base())->assertOk()
+            ->assertJsonCount(1, 'data.sheets')->assertJsonCount(0, 'data.deleted');
+        $this->getJson($this->base().'/'.$id)->assertOk()->assertJsonPath('data.sheet.lineCount', 3);
+
+        // Others still get not found.
+        Passport::actingAs($this->users['ceo']);
+        $this->postJson($this->base().'/'.$id.'/commands:delete', ['recordVersion' => 3])->assertNotFound();
+        $this->assertNull(DB::table('tender_boq_sheets')->where('id', $id)->value('deleted_at'));
+    }
+
     public function test_bad_values_are_refused(): void
     {
         Passport::actingAs($this->users['procurement']);
