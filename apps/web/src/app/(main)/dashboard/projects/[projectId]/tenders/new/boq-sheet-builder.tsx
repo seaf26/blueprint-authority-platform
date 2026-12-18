@@ -126,12 +126,15 @@ export function BoqSheetBuilder({
   selectedFileVersionId,
   upload,
   onUse,
+  standalone = false,
 }: {
   projectId: string;
   locale: DashboardLocale;
   selectedFileVersionId: string;
   upload: (kind: "boq", file: File) => Promise<UploadResult>;
   onUse: (fileVersionId: string) => void;
+  /** On the BOQ sheets page: the button saves the sheet as a BOQ file to choose in a tender later. */
+  standalone?: boolean;
 }) {
   const copy = boqSheetCopy[locale];
   const base = `/api/projects/${encodeURIComponent(projectId)}/boq-sheets`;
@@ -181,6 +184,7 @@ export function BoqSheetBuilder({
         selectedFileVersionId={selectedFileVersionId}
         upload={upload}
         onUse={onUse}
+        standalone={standalone}
         onClose={() => {
           setOpen(null);
           void load();
@@ -266,6 +270,7 @@ function SheetEditor({
   selectedFileVersionId,
   upload,
   onUse,
+  standalone,
   onClose,
 }: {
   base: string;
@@ -276,6 +281,7 @@ function SheetEditor({
   selectedFileVersionId: string;
   upload: (kind: "boq", file: File) => Promise<UploadResult>;
   onUse: (fileVersionId: string) => void;
+  standalone: boolean;
   onClose: () => void;
 }) {
   const [sheet, setSheet] = useState<BoqSheetContent>(initialSheet);
@@ -379,7 +385,9 @@ function SheetEditor({
     }
   };
 
-  const inTender = meta?.issuedFileVersionId != null && meta.issuedFileVersionId === selectedFileVersionId;
+  // On the BOQ sheets page "in use" means saved as a BOQ file; in the tender form it means this tender's BOQ.
+  const inTender =
+    meta?.issuedFileVersionId != null && (standalone || meta.issuedFileVersionId === selectedFileVersionId);
   const changedSinceUse =
     inTender && (meta?.changedSinceIssued === true || saveState === "pending" || saveState === "saving");
 
@@ -829,8 +837,14 @@ function SheetEditor({
       </p>
 
       <div className="grid gap-2 rounded-md border p-3">
-        {inTender && !changedSinceUse ? <p className="text-sm font-medium">✓ {copy.usedInTender}</p> : null}
-        {changedSinceUse ? <p className="text-sm text-amber-700 dark:text-amber-400">{copy.changedSinceUse}</p> : null}
+        {inTender && !changedSinceUse ? (
+          <p className="text-sm font-medium">✓ {standalone ? copy.savedAsFile : copy.usedInTender}</p>
+        ) : null}
+        {changedSinceUse ? (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {standalone ? copy.changedSinceSave : copy.changedSinceUse}
+          </p>
+        ) : null}
         {useStatus.kind === "failed" ? <p className="text-destructive text-sm">{copy.useFailed}</p> : null}
         {useStatus.kind === "denied" ? <p className="text-destructive text-sm">{copy.useDenied}</p> : null}
         {!inTender || changedSinceUse ? (
@@ -840,7 +854,13 @@ function SheetEditor({
               onClick={() => void issueToTender()}
               disabled={useStatus.kind === "busy" || counts.lines === 0 || saveState === "conflict"}
             >
-              {useStatus.kind === "busy" ? copy.usingInTender : copy.useInTender}
+              {useStatus.kind === "busy"
+                ? standalone
+                  ? copy.savingAsFile
+                  : copy.usingInTender
+                : standalone
+                  ? copy.saveAsFile
+                  : copy.useInTender}
             </Button>
           </div>
         ) : null}

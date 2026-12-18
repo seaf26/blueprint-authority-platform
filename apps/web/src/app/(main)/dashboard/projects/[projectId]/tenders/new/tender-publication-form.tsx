@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { type Blocker, BlockerHelp } from "@/components/blocker-help";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
@@ -19,7 +21,6 @@ import { tenderBlockerCopy } from "@/lib/i18n/tender-blocker-copy";
 import { tenderFormCopy } from "@/lib/i18n/tender-form-copy";
 import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
 
-import { BoqChoice } from "./boq-sheet-builder";
 
 /**
  * New tender, step by step (owner decision 17 Dec 2026): Scope → Documents → Pre-qualification → Dates → Review.
@@ -258,6 +259,7 @@ export function TenderPublicationForm({
 }: Props) {
   const router = useRouter();
   const words = tenderFormCopy[locale];
+  const boqWords = boqSheetCopy[locale];
   const draftKey = `tender:publication:${projectId}`;
   const storageKey = `ba:tender-draft:${projectId}`;
   const { markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
@@ -417,6 +419,13 @@ export function TenderPublicationForm({
     }
     return null;
   }
+
+  // The BOQ sheets page opens in a new tab: when the person comes back, list any BOQ file saved there.
+  useEffect(() => {
+    const onFocus = () => void refreshDocuments();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  });
 
   /** Upload one file into Project Documents and return its new file-version id. */
   async function uploadOne(kind: DocumentKind, file: File): Promise<{ ok: true; fileVersionId: string } | { ok: false; denied: boolean }> {
@@ -678,30 +687,36 @@ export function TenderPublicationForm({
               <CardDescription>{words.documentsHelp}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-6">
-              {/* Spec 358: build the BOQ sheet here, or upload a file as before. */}
-              <BoqChoice
-                anchorId="boq-version"
-                label={copy.boq}
-                projectId={projectId}
-                locale={locale}
-                selectedFileVersionId={draft.boq}
-                upload={uploadOne}
-                onUse={(fileVersionId) => update({ boq: fileVersionId })}
-                uploadSlot={
-                  <DocumentSlot
-                    id="boq-version-upload"
-                    kind="boq"
-                    label={copy.boq}
-                    help={words.boqHelp}
-                    multiple={false}
-                    documents={documents}
-                    selected={draft.boq ? [draft.boq] : []}
-                    onSelect={(ids) => update({ boq: ids[0] ?? "" })}
-                    upload={uploadOne}
-                    words={words}
-                  />
-                }
-              />
+              {/* Spec 358: the form only chooses or uploads the BOQ file; sheets are built on the BOQ sheets page. */}
+              <div id="boq-version" tabIndex={-1} className="grid gap-3">
+                <DocumentSlot
+                  id="boq-version-upload"
+                  kind="boq"
+                  label={copy.boq}
+                  help={words.boqHelp}
+                  multiple={false}
+                  documents={documents}
+                  selected={draft.boq ? [draft.boq] : []}
+                  onSelect={(ids) => update({ boq: ids[0] ?? "" })}
+                  upload={uploadOne}
+                  words={words}
+                />
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-4 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{boqWords.formBuildTitle}</p>
+                    <p className="text-muted-foreground">{boqWords.formBuildHelp}</p>
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/dashboard/projects/${encodeURIComponent(projectId)}/tenders/boq-sheets`}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      {boqWords.formBuildLink}
+                    </Link>
+                  </Button>
+                </div>
+              </div>
               <DocumentSlot
                 id="specification-versions"
                 kind="specifications"

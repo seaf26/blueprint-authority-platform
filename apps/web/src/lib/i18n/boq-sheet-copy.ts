@@ -1,6 +1,21 @@
 /** Words for the BOQ sheet (مقايسة) builder in the new-tender form (spec 358 part 1). */
 export const boqSheetCopy = {
   en: {
+    pageTitle: "BOQ sheets",
+    pageDescription:
+      "Build a bill of quantities like Excel: type it, paste rows from Excel or import an .xlsx file. Save it as a BOQ file, then choose it in the tender form. Bidders price this same sheet in the app.",
+    pageDenied: "Only the procurement manager can build BOQ sheets for this project.",
+    saveAsFile: "Save as a BOQ file for tenders",
+    savingAsFile: "Saving the BOQ file…",
+    savedAsFile: "Saved as a BOQ file. Choose it in the tender form under “Bill of quantities”.",
+    changedSinceSave:
+      "You changed the sheet after saving it as a file. Press “Save as a BOQ file for tenders” again so the file has the latest copy.",
+    backToTender: "Back to the tender form",
+    allTenders: "Tenders",
+    formBuildTitle: "Need a BOQ that bidders price in the app?",
+    formBuildHelp:
+      "The BOQ sheets page opens in a new tab. Build the sheet there and press “Save as a BOQ file for tenders”. When you come back to this tab, the file shows in the list above for you to choose.",
+    formBuildLink: "Build a new BOQ",
     choiceBuild: "Build the BOQ here",
     choiceBuildHelp:
       "Type it like Excel, paste rows from Excel, or import an .xlsx file. Bidders will price this same sheet.",
@@ -220,6 +235,20 @@ export const boqSheetCopy = {
     },
   },
   ar: {
+    pageTitle: "المقايسات",
+    pageDescription:
+      "أعدّ جدول الكميات كما في إكسل: اكتبه، أو الصق صفوفاً من إكسل، أو استورد ملف ‎.xlsx. احفظه كملف مقايسة، ثم اختره في نموذج المناقصة. سيسعّر المتقدمون نفس الجدول داخل البرنامج.",
+    pageDenied: "مدير المشتريات فقط يمكنه إعداد المقايسات لهذا المشروع.",
+    saveAsFile: "حفظ كملف مقايسة للمناقصات",
+    savingAsFile: "جارٍ حفظ ملف المقايسة…",
+    savedAsFile: "حُفظت كملف مقايسة. اخترها في نموذج المناقصة تحت «جدول الكميات».",
+    changedSinceSave: "عدّلت المقايسة بعد حفظها كملف. اضغط «حفظ كملف مقايسة للمناقصات» مرة أخرى ليحمل الملف آخر نسخة.",
+    backToTender: "العودة إلى نموذج المناقصة",
+    allTenders: "المناقصات",
+    formBuildTitle: "تحتاج مقايسة يسعّرها المتقدمون داخل البرنامج؟",
+    formBuildHelp:
+      "تُفتح صفحة المقايسات في تبويب جديد. أعدّ المقايسة هناك واضغط «حفظ كملف مقايسة للمناقصات». عند عودتك لهذا التبويب ستظهر في القائمة أعلاه لتختارها.",
+    formBuildLink: "إعداد مقايسة جديدة",
     choiceBuild: "إعداد المقايسة هنا",
     choiceBuildHelp: "اكتبها كما في إكسل، أو الصق صفوفاً من إكسل، أو استورد ملف ‎.xlsx. سيسعّر المتقدمون نفس الجدول.",
     choiceUpload: "رفع ملف مقايسة",

@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
 import { type DashboardLocale, dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
@@ -66,6 +67,11 @@ export default async function Page({ params }: Props) {
             {list?.canCreate ? (
               <Button asChild>
                 <Link href={`${base}/tenders/new`}>{copy.prepare}</Link>
+              </Button>
+            ) : null}
+            {list?.canCreate ? (
+              <Button asChild variant="outline">
+                <Link href={`${base}/tenders/boq-sheets`}>{boqSheetCopy[locale].pageTitle}</Link>
               </Button>
             ) : null}
             <Button asChild variant="outline">
