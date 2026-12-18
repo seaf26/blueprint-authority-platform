@@ -335,6 +335,11 @@ export function sidebarItemsFor(
           const subItems = item.subItems
             .filter((sub) => isVisible(sub, companyTypes, accessGrants))
             .map((sub) => ({ ...sub, title: titles[sub.id] ?? sub.title }));
+          // Owner request 18 Dec 2026: a Library with one page (owners and consultants) is one plain link, not a fold.
+          if (item.id === "library" && subItems.length === 1) {
+            const { subItems: _pages, ...link } = item;
+            return [{ ...link, title, url: subItems[0].url }];
+          }
           return subItems.length > 0 ? [{ ...item, title, subItems }] : [];
         }),
     }))
