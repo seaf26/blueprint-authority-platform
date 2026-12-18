@@ -183,6 +183,29 @@ export const sidebarItems: NavGroup[] = [
           },
         ],
       },
+      // Owner request 18 Dec 2026: the company's library has its own clear place in the menu, under the person's work,
+      // not at the bottom of the Company pages. Spec 346/359: each company's own library, never shown to another.
+      {
+        id: "library",
+        title: "Library",
+        icon: Calculator,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+        subItems: [
+          {
+            id: "company-rates",
+            title: "Work items & rates",
+            url: "/dashboard/company/rates",
+            visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+          },
+          {
+            id: "company-price-buildups",
+            title: "Price build-ups",
+            url: "/dashboard/company/price-buildups",
+            icon: ListOrdered,
+            visibleForCompanyTypes: ["Contractor"],
+          },
+        ],
+      },
     ],
   },
   {
@@ -209,21 +232,6 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/access",
         icon: ShieldCheck,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
-      },
-      // Spec 346: each company's private rate library and price build-ups (owner answer 9 Dec: private).
-      {
-        id: "company-rates",
-        title: "Rate library",
-        url: "/dashboard/company/rates",
-        icon: Calculator,
-        visibleForCompanyTypes: ["Contractor"],
-      },
-      {
-        id: "company-price-buildups",
-        title: "Price build-ups",
-        url: "/dashboard/company/price-buildups",
-        icon: ListOrdered,
-        visibleForCompanyTypes: ["Contractor"],
       },
       {
         id: "billing",
@@ -309,6 +317,7 @@ export function sidebarItemsFor(
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
     "company-profile": messages.companyProfile,
+    library: messages.library,
     "company-rates": messages.companyRates,
     "company-price-buildups": messages.companyPriceBuildups,
     "platform-companies": messages.platformCompanies,
