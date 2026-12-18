@@ -1040,9 +1040,14 @@ export function RatesWorkspace({
       } ${extra}`}
     >
       <span className="min-w-0 flex-1">{label}</span>
+      {/* Owner request 18 Dec 2026: every count is the same small pill; empty ones fade instead of changing shape. */}
       <span
-        className={`rounded-full px-1.5 text-xs tabular-nums ${
-          selected === key ? "" : count === 0 ? "text-muted-foreground/50" : "bg-muted text-muted-foreground"
+        className={`inline-flex h-5 min-w-7 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-medium tabular-nums ${
+          selected === key
+            ? "bg-primary-foreground/20 text-primary-foreground"
+            : count === 0
+              ? "bg-muted/40 text-muted-foreground/50"
+              : "bg-muted text-foreground/70"
         }`}
       >
         {count}
@@ -1056,13 +1061,13 @@ export function RatesWorkspace({
         {parent ? (
           <p className="text-muted-foreground text-xs">{inLanguage(locale, parent.nameAr, parent.nameEn)}</p>
         ) : null}
-        <h2 className="text-lg font-semibold">
+        <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold">
+          <span>{inLanguage(locale, group.nameAr, group.nameEn)}</span>
           {group.csiCode ? (
-            <span className="text-muted-foreground me-2 font-mono text-sm" dir="ltr">
+            <bdi dir="ltr" className="text-muted-foreground font-mono text-sm font-normal">
               {group.csiCode}
-            </span>
+            </bdi>
           ) : null}
-          {inLanguage(locale, group.nameAr, group.nameEn)}
         </h2>
         {otherLanguage(locale, group.nameAr, group.nameEn) ? (
           <p className="text-muted-foreground text-sm">{otherLanguage(locale, group.nameAr, group.nameEn)}</p>
@@ -1204,13 +1209,18 @@ export function RatesWorkspace({
                       {subs.map((sub) =>
                         treeButton(
                           sub.id,
-                          <span className={sub.active ? "" : "opacity-60"}>
+                          // Owner request 18 Dec 2026: the name first, its CSI code on a small line under it, kept
+                          // left-to-right so "04 21 00" never reads backwards in Arabic.
+                          <span className={`flex flex-col leading-tight ${sub.active ? "" : "opacity-60"}`}>
+                            <span>{inLanguage(locale, sub.nameAr, sub.nameEn)}</span>
                             {sub.csiCode ? (
-                              <span className="me-1.5 font-mono text-xs opacity-70" dir="ltr">
+                              <bdi
+                                dir="ltr"
+                                className={`font-mono text-[10px] ${selected === sub.id ? "opacity-80" : "text-muted-foreground"}`}
+                              >
                                 {sub.csiCode}
-                              </span>
+                              </bdi>
                             ) : null}
-                            {inLanguage(locale, sub.nameAr, sub.nameEn)}
                           </span>,
                           counts.get(sub.id) ?? 0,
                         ),
@@ -1345,8 +1355,15 @@ export function RatesWorkspace({
                           ) : null}
                           {place && !selectedSub ? (
                             <div className="text-muted-foreground/80 mt-0.5 text-xs">
-                              {place.sub.csiCode ? <span dir="ltr">{place.sub.csiCode} · </span> : null}
                               {inLanguage(locale, place.sub.nameAr, place.sub.nameEn)}
+                              {place.sub.csiCode ? (
+                                <>
+                                  {" · "}
+                                  <bdi dir="ltr" className="font-mono">
+                                    {place.sub.csiCode}
+                                  </bdi>
+                                </>
+                              ) : null}
                             </div>
                           ) : null}
                         </td>
