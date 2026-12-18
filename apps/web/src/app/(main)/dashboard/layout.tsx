@@ -87,7 +87,11 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         >
           <h1 className="font-semibold text-2xl">{words.title}</h1>
           <p className="text-muted-foreground text-sm">{words.body}</p>
-          <CompanySetupForm copy={words} initial={profile.data as CompanySetupProfile} />
+          <CompanySetupForm
+            accountId={account.customer.id}
+            copy={words}
+            initial={profile.data as CompanySetupProfile}
+          />
         </main>
       );
     }

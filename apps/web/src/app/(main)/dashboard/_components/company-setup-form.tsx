@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CompanySetupCopy } from "@/lib/i18n/company-setup-copy";
 import { csrfToken } from "@/lib/onboarding-client";
+import { markTenderHint } from "@/navigation/sidebar/tender-hint";
 
 export type CompanySetupProfile = {
   record_version: number;
@@ -42,7 +43,15 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
 const fieldClass = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm";
 
 /** Spec 362: company names, phone, address and an optional logo, saved once before the dashboard opens. */
-export function CompanySetupForm({ copy, initial }: { copy: CompanySetupCopy; initial: CompanySetupProfile }) {
+export function CompanySetupForm({
+  accountId,
+  copy,
+  initial,
+}: {
+  accountId: string;
+  copy: CompanySetupCopy;
+  initial: CompanySetupProfile;
+}) {
   const [version, setVersion] = useState(initial.record_version);
   const [logo, setLogo] = useState(initial.logo);
   const [nameEn, setNameEn] = useState(initial.name_en ?? initial.company_label ?? "");
@@ -133,6 +142,8 @@ export function CompanySetupForm({ copy, initial }: { copy: CompanySetupCopy; in
       }),
     });
     if (result.ok) {
+      // Owner request 18 Dec 2026: Browse Tenders is highlighted once, until the contractor opens a tender page.
+      markTenderHint(accountId);
       window.location.assign("/dashboard");
       return;
     }

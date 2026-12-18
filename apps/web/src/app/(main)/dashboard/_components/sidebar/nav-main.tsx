@@ -38,7 +38,9 @@ import type {
   NavMainLinkItem,
   NavMainParentItem,
 } from "@/navigation/sidebar/sidebar-items";
+import { TENDER_HINT_URL, useTenderHint } from "@/navigation/sidebar/tender-hint";
 
+import { useViewerAccountId } from "../viewer-access";
 import { useWorkContext } from "../work-context";
 import { type NavCounts, useNavCounts } from "./use-nav-counts";
 
@@ -91,10 +93,23 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 }
 
 const NavCountsContext = React.createContext<NavCounts>({});
+/** Spec 362: true while an invited contractor has not yet opened a tender page (Browse Tenders is highlighted). */
+const TenderHintContext = React.createContext(false);
+
+/** A small pulsing dot that draws the eye to the highlighted link. */
+function HintDot() {
+  return (
+    <span aria-hidden="true" className="relative ms-auto flex size-2 shrink-0">
+      <span className="bg-primary absolute inline-flex size-full animate-ping rounded-full opacity-60" />
+      <span className="bg-primary relative inline-flex size-2 rounded-full" />
+    </span>
+  );
+}
 
 export function NavMain({ items, project }: NavMainProps) {
   const path = usePathname();
   const counts = useNavCounts(useWorkContext().contractId);
+  const tenderHint = useTenderHint(useViewerAccountId(), path);
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
@@ -142,27 +157,33 @@ export function NavMain({ items, project }: NavMainProps) {
 
   return (
     <NavCountsContext.Provider value={counts}>
-      {items.map((group, index) => (
-        <React.Fragment key={group.id}>
-          {index > 0 ? <SidebarSeparator /> : null}
-          <NavGroupSection
-            group={group}
-            closed={closedIds.includes(String(group.id))}
-            onToggle={() => toggleGroup(String(group.id))}
-            holdsActivePage={group.items.some((item) => isItemActive(item))}
-            renderItem={(item) => (
-              <NavItem
-                key={item.id}
-                item={item}
-                isItemActive={isItemActive}
-                isSubItemActive={isSubItemActive}
-                isSubmenuOpen={isSubmenuOpen}
-              />
-            )}
-          />
-          {index === 0 ? project : null}
-        </React.Fragment>
-      ))}
+      <TenderHintContext.Provider value={tenderHint}>
+        {items.map((group, index) => (
+          <React.Fragment key={group.id}>
+            {index > 0 ? <SidebarSeparator /> : null}
+            <NavGroupSection
+              group={group}
+              closed={closedIds.includes(String(group.id))}
+              onToggle={() => toggleGroup(String(group.id))}
+              holdsActivePage={group.items.some(
+                (item) =>
+                  isItemActive(item) ||
+                  (tenderHint && hasSubItems(item) && item.subItems.some((sub) => sub.url === TENDER_HINT_URL)),
+              )}
+              renderItem={(item) => (
+                <NavItem
+                  key={item.id}
+                  item={item}
+                  isItemActive={isItemActive}
+                  isSubItemActive={isSubItemActive}
+                  isSubmenuOpen={isSubmenuOpen}
+                />
+              )}
+            />
+            {index === 0 ? project : null}
+          </React.Fragment>
+        ))}
+      </TenderHintContext.Provider>
     </NavCountsContext.Provider>
   );
 }
@@ -283,12 +304,18 @@ function NavLinkIcon({ item, showFallback }: NavLinkIconProps) {
 
 function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemProps) {
   const Icon = item.icon;
+  const hinted = React.useContext(TenderHintContext) && item.subItems.some((sub) => sub.url === TENDER_HINT_URL);
 
   return (
     <SidebarMenuItem>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton tooltip={item.title} isActive={isActive} disabled={item.disabled}>
+          <SidebarMenuButton
+            tooltip={item.title}
+            isActive={isActive}
+            disabled={item.disabled}
+            className={cn(hinted && "ring-primary relative ring-2")}
+          >
             {Icon ? <Icon /> : <CollapsedIconFallback title={item.title} />}
             <span>{item.title}</span>
           </SidebarMenuButton>
@@ -311,6 +338,7 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
                   >
                     {SubIcon && <SubIcon />}
                     <span>{subItem.title}</span>
+                    {hinted && subItem.url === TENDER_HINT_URL ? <HintDot /> : null}
                   </Link>
                 </DropdownMenuItem>
               );
@@ -325,6 +353,7 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
 function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: NavCollapsibleItemProps) {
   const Icon = item.icon;
   const [open, setOpen] = React.useState(defaultOpen);
+  const hint = React.useContext(TenderHintContext);
 
   React.useEffect(() => {
     setOpen(defaultOpen);
@@ -346,6 +375,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
           <SidebarMenuSub>
             {item.subItems.map((subItem) => {
               const SubIcon = subItem.icon;
+              const hinted = hint && subItem.url === TENDER_HINT_URL;
 
               return (
                 <SidebarMenuSubItem key={subItem.id}>
@@ -353,6 +383,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
                     asChild
                     aria-disabled={subItem.disabled}
                     isActive={isSubItemActive(subItem.url)}
+                    className={cn(hinted && "bg-primary/10 ring-primary font-medium ring-2")}
                   >
                     <Link
                       prefetch={false}
@@ -363,6 +394,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
                     >
                       {SubIcon && <SubIcon />}
                       <span>{subItem.title}</span>
+                      {hinted ? <HintDot /> : null}
                     </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
