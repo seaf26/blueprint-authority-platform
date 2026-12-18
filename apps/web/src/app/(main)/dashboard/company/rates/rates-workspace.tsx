@@ -169,6 +169,29 @@ function ItemForm({
   const [draft, setDraft] = useState(initial);
   const [problem, setProblem] = useState("");
   const cost = partsCost(toParts(draft.parts));
+  // A single plain "unit price" line (or none) is shown as one price box instead of a cost line.
+  const quickOnly =
+    draft.parts.length === 0 ||
+    (draft.parts.length === 1 &&
+      draft.parts[0].name === words.quickPartName &&
+      draft.parts[0].quantity === "1" &&
+      draft.parts[0].wastePct === "0");
+  const setQuickPrice = (value: string) =>
+    setDraft((current) => ({
+      ...current,
+      parts: value.trim()
+        ? [
+            {
+              kind: current.parts[0]?.kind ?? "material",
+              name: words.quickPartName,
+              unit: current.unit.trim() || "-",
+              quantity: "1",
+              wastePct: "0",
+              unitCost: value,
+            },
+          ]
+        : [],
+    }));
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const setPart = (index: number, patch: Partial<PartDraft>) =>
     setDraft((current) => ({
@@ -178,7 +201,7 @@ function ItemForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         const input = toInput(draft);
@@ -190,217 +213,260 @@ function ItemForm({
         onSave(input);
       }}
     >
-      <label className="flex flex-col gap-1 text-sm">
-        {words.subcategory}
-        <select
-          className={box}
-          value={draft.subcategoryId ?? ""}
-          onChange={(e) => set({ subcategoryId: e.target.value || null })}
-        >
-          <option value="">{words.noSubcategory}</option>
-          <SubcategoryOptions locale={locale} tree={tree} keep={initial.subcategoryId} />
-        </select>
-      </label>
-      <div className="grid gap-3 md:grid-cols-4">
-        <label className="flex flex-col gap-1 text-sm">
-          {copy.code}
-          <input
-            className={box}
-            dir="ltr"
-            required
-            maxLength={40}
-            value={draft.code}
-            onChange={(e) => set({ code: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm md:col-span-3">
-          {words.descriptionAr}
-          <input
-            className={box}
+      {/* Owner request 18 Dec 2026: the form in clear sections — the item, unit, crew, cost lines, notes. */}
+      <section className="flex flex-col gap-3">
+        <SectionTitle title={words.formItem} help={words.formItemHelp} />
+        <div className="grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)]">
+          <Field label={copy.code}>
+            <input
+              className={box}
+              dir="ltr"
+              required
+              maxLength={40}
+              value={draft.code}
+              onChange={(e) => set({ code: e.target.value })}
+            />
+          </Field>
+          <Field label={words.subcategory}>
+            <select
+              className={box}
+              value={draft.subcategoryId ?? ""}
+              onChange={(e) => set({ subcategoryId: e.target.value || null })}
+            >
+              <option value="">{words.noSubcategory}</option>
+              <SubcategoryOptions locale={locale} tree={tree} keep={initial.subcategoryId} />
+            </select>
+          </Field>
+        </div>
+        <Field label={words.descriptionAr}>
+          <textarea
+            className="bg-background min-h-16 w-full rounded-md border px-3 py-2 text-sm"
             dir="rtl"
             lang="ar"
             maxLength={300}
             value={draft.descriptionAr ?? ""}
             onChange={(e) => set({ descriptionAr: e.target.value })}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-sm md:col-span-4">
-          {words.descriptionEn}
-          <input
-            className={box}
+        </Field>
+        <Field label={words.descriptionEn}>
+          <textarea
+            className="bg-background min-h-16 w-full rounded-md border px-3 py-2 text-sm"
             dir="ltr"
             lang="en"
             maxLength={300}
             value={draft.descriptionEn ?? ""}
             onChange={(e) => set({ descriptionEn: e.target.value })}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-sm md:col-span-2">
-          {words.shortNameAr}
-          <input
-            className={box}
-            dir="rtl"
-            lang="ar"
-            maxLength={200}
-            value={draft.nameAr ?? ""}
-            onChange={(e) => set({ nameAr: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm md:col-span-2">
-          {words.shortNameEn}
-          <input
-            className={box}
-            dir="ltr"
-            lang="en"
-            maxLength={200}
-            value={draft.nameEn ?? ""}
-            onChange={(e) => set({ nameEn: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {copy.unit}
-          <input
-            className={box}
-            dir="auto"
-            required
-            maxLength={20}
-            value={draft.unit}
-            onChange={(e) => set({ unit: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {words.defaultQuantity}
-          <input
-            className={box}
-            dir="ltr"
-            inputMode="decimal"
-            value={draft.defaultQuantity}
-            onChange={(e) => set({ defaultQuantity: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {copy.discipline}
-          <select
-            className={box}
-            value={draft.discipline ?? ""}
-            onChange={(e) => set({ discipline: (e.target.value || null) as Discipline | null })}
-          >
-            <option value="">{copy.none}</option>
-            {DISCIPLINES.map((discipline) => (
-              <option key={discipline} value={discipline}>
-                {copy.disciplines[discipline]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {copy.outputPerDay}
-          <input
-            className={box}
-            dir="ltr"
-            inputMode="decimal"
-            value={draft.outputPerDay}
-            onChange={(e) => set({ outputPerDay: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {copy.crew}
-          <input
-            className={box}
-            dir="auto"
-            maxLength={160}
-            value={draft.crew ?? ""}
-            onChange={(e) => set({ crew: e.target.value })}
-          />
-        </label>
-      </div>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">{copy.parts}</legend>
-        {draft.parts.map((part, index) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: parts have no identity of their own; the position is the part.
-            key={index}
-            className="grid items-end gap-2 rounded-md border p-2 sm:grid-cols-[8rem_minmax(10rem,2fr)_5rem_6rem_5rem_7rem_auto]"
-          >
-            <label className="flex flex-col gap-1 text-xs">
-              {copy.kind}
-              <select
-                className={box}
-                value={part.kind}
-                onChange={(e) => setPart(index, { kind: e.target.value as PartKind })}
-              >
-                {PART_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {copy.kinds[kind]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs">
-              {copy.name}
+        </Field>
+        <details className="group rounded-md border px-3 py-2" open={Boolean(draft.nameAr || draft.nameEn)}>
+          <summary className="text-muted-foreground cursor-pointer text-sm">{words.shortNames}</summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <Field label={words.shortNameAr}>
               <input
                 className={box}
-                dir="auto"
-                required
-                maxLength={160}
-                value={part.name}
-                onChange={(e) => setPart(index, { name: e.target.value })}
+                dir="rtl"
+                lang="ar"
+                maxLength={200}
+                value={draft.nameAr ?? ""}
+                onChange={(e) => set({ nameAr: e.target.value })}
               />
-            </label>
-            <label className="flex flex-col gap-1 text-xs">
-              {copy.unit}
-              <input
-                className={box}
-                dir="auto"
-                required
-                maxLength={20}
-                value={part.unit}
-                onChange={(e) => setPart(index, { unit: e.target.value })}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs">
-              {copy.quantity}
+            </Field>
+            <Field label={words.shortNameEn}>
               <input
                 className={box}
                 dir="ltr"
-                inputMode="decimal"
-                value={part.quantity}
-                onChange={(e) => setPart(index, { quantity: e.target.value })}
+                lang="en"
+                maxLength={200}
+                value={draft.nameEn ?? ""}
+                onChange={(e) => set({ nameEn: e.target.value })}
               />
-            </label>
-            <label className="flex flex-col gap-1 text-xs">
-              {copy.wastePct}
-              <input
-                className={box}
-                dir="ltr"
-                inputMode="decimal"
-                value={part.wastePct}
-                onChange={(e) => setPart(index, { wastePct: e.target.value })}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs">
-              {copy.unitCost}
-              <input
-                className={box}
-                dir="ltr"
-                inputMode="decimal"
-                value={part.unitCost}
-                onChange={(e) => setPart(index, { unitCost: e.target.value })}
-              />
-            </label>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`${copy.remove} ${index + 1}`}
-              onClick={() =>
-                setDraft((current) => ({ ...current, parts: current.parts.filter((_, at) => at !== index) }))
-              }
-            >
-              ×
-            </Button>
+            </Field>
           </div>
-        ))}
+        </details>
+      </section>
+
+      <section className="flex flex-col gap-3 border-t pt-4">
+        <SectionTitle title={words.formMeasure} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={copy.unit}>
+            <input
+              className={box}
+              dir="auto"
+              required
+              maxLength={20}
+              value={draft.unit}
+              onChange={(e) => set({ unit: e.target.value })}
+            />
+          </Field>
+          <Field label={words.defaultQuantity}>
+            <input
+              className={box}
+              dir="ltr"
+              inputMode="decimal"
+              value={draft.defaultQuantity}
+              onChange={(e) => set({ defaultQuantity: e.target.value })}
+            />
+          </Field>
+          <Field label={copy.discipline}>
+            <select
+              className={box}
+              value={draft.discipline ?? ""}
+              onChange={(e) => set({ discipline: (e.target.value || null) as Discipline | null })}
+            >
+              <option value="">{copy.none}</option>
+              {DISCIPLINES.map((discipline) => (
+                <option key={discipline} value={discipline}>
+                  {copy.disciplines[discipline]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 border-t pt-4">
+        <SectionTitle title={words.formCrew} help={words.formCrewHelp} />
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
+          <Field label={copy.crew}>
+            <input
+              className={box}
+              dir="auto"
+              maxLength={160}
+              value={draft.crew ?? ""}
+              onChange={(e) => set({ crew: e.target.value })}
+            />
+          </Field>
+          <Field label={copy.outputPerDay}>
+            <div className="flex items-center gap-2">
+              <input
+                className={box}
+                dir="ltr"
+                inputMode="decimal"
+                value={draft.outputPerDay}
+                onChange={(e) => set({ outputPerDay: e.target.value })}
+              />
+              {draft.unit.trim() ? (
+                <span className="text-muted-foreground shrink-0 text-xs">
+                  {fill(words.perDay, { unit: draft.unit.trim() })}
+                </span>
+              ) : null}
+            </div>
+          </Field>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 border-t pt-4">
+        <SectionTitle title={words.formCost} help={words.formCostHelp} />
+        {quickOnly ? (
+          // Owner request 18 Dec 2026: one unit price can be typed straight away; it is kept as one cost line.
+          <div className="flex flex-col gap-2 rounded-md border border-dashed p-3">
+            <Field label={words.quickPrice}>
+              <div className="flex items-center gap-2">
+                <input
+                  className={`${box} max-w-48`}
+                  dir="ltr"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={draft.parts[0]?.unitCost ?? ""}
+                  onChange={(e) => setQuickPrice(e.target.value)}
+                />
+                {draft.unit.trim() ? (
+                  <span className="text-muted-foreground text-xs">
+                    {fill(words.perUnit, { unit: draft.unit.trim() })}
+                  </span>
+                ) : null}
+              </div>
+            </Field>
+            <p className="text-muted-foreground text-xs">{words.quickPriceHelp}</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {draft.parts.map((part, index) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: parts have no identity of their own; the position is the part.
+                key={index}
+                className="grid gap-2 rounded-md border p-2 sm:grid-cols-[9rem_minmax(0,1fr)]"
+              >
+                <Field label={copy.kind}>
+                  <select
+                    className={box}
+                    value={part.kind}
+                    onChange={(e) => setPart(index, { kind: e.target.value as PartKind })}
+                  >
+                    {PART_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {copy.kinds[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={copy.name}>
+                  <input
+                    className={box}
+                    dir="auto"
+                    required
+                    maxLength={160}
+                    value={part.name}
+                    onChange={(e) => setPart(index, { name: e.target.value })}
+                  />
+                </Field>
+                <div className="grid grid-cols-2 items-end gap-2 sm:col-span-2 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+                  <Field label={copy.unit}>
+                    <input
+                      className={box}
+                      dir="auto"
+                      required
+                      maxLength={20}
+                      value={part.unit}
+                      onChange={(e) => setPart(index, { unit: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={copy.quantity}>
+                    <input
+                      className={box}
+                      dir="ltr"
+                      inputMode="decimal"
+                      value={part.quantity}
+                      onChange={(e) => setPart(index, { quantity: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={copy.wastePct}>
+                    <input
+                      className={box}
+                      dir="ltr"
+                      inputMode="decimal"
+                      value={part.wastePct}
+                      onChange={(e) => setPart(index, { wastePct: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={copy.unitCost}>
+                    <input
+                      className={box}
+                      dir="ltr"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      value={part.unitCost}
+                      onChange={(e) => setPart(index, { unitCost: e.target.value })}
+                    />
+                  </Field>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-destructive hover:text-destructive size-9"
+                    title={copy.remove}
+                    aria-label={`${copy.remove} ${index + 1}`}
+                    onClick={() =>
+                      setDraft((current) => ({ ...current, parts: current.parts.filter((_, at) => at !== index) }))
+                    }
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -417,37 +483,39 @@ function ItemForm({
             }))
           }
         >
-          {copy.addPart}
+          + {copy.addPart}
         </Button>
-      </fieldset>
-      <dl className="grid gap-2 text-sm sm:grid-cols-4">
-        {(["material", "labour", "equipment"] as const).map((kind) => (
-          <div key={kind} className="rounded-md border p-2">
-            <dt className="text-muted-foreground">{copy[kind]}</dt>
-            <dd className="font-medium">{money(cost[kind], locale)}</dd>
+        <dl className="bg-muted/40 grid grid-cols-2 gap-x-4 gap-y-1 rounded-md px-3 py-2 text-sm sm:grid-cols-4">
+          {(["material", "labour", "equipment"] as const).map((kind) => (
+            <div key={kind}>
+              <dt className="text-muted-foreground text-xs">{copy[kind]}</dt>
+              <dd className="tabular-nums">{money(cost[kind], locale)}</dd>
+            </div>
+          ))}
+          <div>
+            <dt className="text-muted-foreground text-xs">{copy.directCost}</dt>
+            <dd className="font-semibold tabular-nums">{money(cost.total, locale)}</dd>
           </div>
-        ))}
-        <div className="border-foreground rounded-md border p-2">
-          <dt className="text-muted-foreground">{copy.directCost}</dt>
-          <dd className="font-semibold">{money(cost.total, locale)}</dd>
-        </div>
-      </dl>
-      <label className="flex flex-col gap-1 text-sm">
-        {copy.notes}
-        <textarea
-          className="bg-background min-h-16 w-full rounded-md border px-3 py-2 text-sm"
-          dir="auto"
-          maxLength={2000}
-          value={draft.notes ?? ""}
-          onChange={(e) => set({ notes: e.target.value })}
-        />
-      </label>
+        </dl>
+      </section>
+
+      <section className="flex flex-col gap-3 border-t pt-4">
+        <Field label={copy.notes}>
+          <textarea
+            className="bg-background min-h-16 w-full rounded-md border px-3 py-2 text-sm"
+            dir="auto"
+            maxLength={2000}
+            value={draft.notes ?? ""}
+            onChange={(e) => set({ notes: e.target.value })}
+          />
+        </Field>
+      </section>
       {problem ? (
         <p role="alert" className="text-destructive text-sm">
           {problem}
         </p>
       ) : null}
-      <div className="flex gap-2">
+      <div className="bg-background sticky bottom-0 -mx-6 flex gap-2 border-t px-6 py-3">
         <Button type="submit" disabled={busy}>
           {busy ? copy.saving : copy.save}
         </Button>
@@ -456,6 +524,25 @@ function ItemForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+function SectionTitle({ title, help }: { title: string; help?: string }) {
+  return (
+    <div>
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {help ? <p className="text-muted-foreground text-xs">{help}</p> : null}
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children.
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      {children}
+    </label>
   );
 }
 
