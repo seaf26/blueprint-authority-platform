@@ -1,6 +1,10 @@
 /** Spec 359 part 4: the work-items library inside the tender BOQ sheet. English and Arabic. */
 export const boqLibraryCopy = {
   en: {
+    libraryTitle: "Work-items library ({n} items)",
+    libraryHowTo:
+      "Under a section press “+ From library” to tick items, or pick “+ Section from a category” to start a section from a category. Description and unit come in; you type the quantities.",
+    openLibrary: "Open the library",
     fromLibrary: "From library",
     sectionFromCategory: "+ Section from a category",
     pickTitle: "Add lines from your library",
@@ -33,6 +37,10 @@ export const boqLibraryCopy = {
     failed: "Could not save. Try again.",
   },
   ar: {
+    libraryTitle: "مكتبة بنود الأعمال ({n} بند)",
+    libraryHowTo:
+      "تحت أي قسم اضغط «+ من المكتبة» لتختار بنوداً، أو اختر «+ قسم من باب» لتبدأ قسماً من باب. يأتي البيان والوحدة، وتكتب أنت الكميات.",
+    openLibrary: "فتح المكتبة",
     fromLibrary: "من المكتبة",
     sectionFromCategory: "+ قسم من باب",
     pickTitle: "إضافة بنود من مكتبتك",

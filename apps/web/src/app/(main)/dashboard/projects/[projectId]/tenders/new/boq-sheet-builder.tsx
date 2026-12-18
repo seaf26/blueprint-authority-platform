@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -661,6 +662,21 @@ function SheetEditor({
         </span>
       </div>
 
+      {library.status === "ready" ? (
+        // Owner request 18 Dec 2026: say where the work-items library is and how to use it in this sheet.
+        <div className="bg-muted/40 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{interpolate(libraryWords.libraryTitle, { n: library.items.length })}</p>
+            <p className="text-muted-foreground text-xs">{libraryWords.libraryHowTo}</p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <a href="/dashboard/company/rates" target="_blank" rel="noopener">
+              {libraryWords.openLibrary}
+            </a>
+          </Button>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -1203,15 +1219,15 @@ function ImportDialog({
         </div>
 
         {state.source === "file" ? (
-          <label className="grid gap-1 text-sm">
+          <div className="grid gap-1 text-sm">
             <span className="text-muted-foreground text-xs">{copy.chooseFile}</span>
-            <input
-              type="file"
+            {/* The app's one upload box (owner request 18 Dec 2026): drop the Excel file here or click to browse. */}
+            <FileDropInput
+              aria-label={copy.chooseFile}
               accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               onChange={onFile}
-              className="text-sm"
             />
-          </label>
+          </div>
         ) : null}
         {reading === "reading" ? <p className="text-muted-foreground text-sm">{copy.reading}</p> : null}
         {reading === "xls" ? <p className="text-sm text-amber-700 dark:text-amber-400">{copy.oldExcel}</p> : null}
