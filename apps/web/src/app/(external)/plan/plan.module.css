@@ -1,0 +1,462 @@
+/*
+ * The pricing page (/plan). Page tokens, type and header come from landing.module.css and
+ * site.module.css; this file only adds the plan cards, the bill calculator and the table.
+ */
+
+/* Plans: label and the monthly / yearly switch */
+.plansBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 56px var(--gutter) 40px;
+}
+
+.toggle {
+  display: inline-flex;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--landing-line-strong);
+}
+
+.toggleButton {
+  min-height: 44px;
+  padding: 0 18px;
+  color: var(--landing-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.toggleButton:hover {
+  color: var(--foreground);
+}
+
+.toggleButton[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* The three plan cards */
+.planGrid {
+  padding-inline: var(--gutter);
+  border-top: 1px solid var(--border);
+}
+
+.planGridInner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  border-inline-start: 1px solid var(--border);
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  padding: 40px clamp(20px, 2.4vw, 36px) 48px;
+  border-top: 2px solid transparent;
+  border-inline-end: 1px solid var(--border);
+}
+
+.planSuggested {
+  border-top-color: var(--info);
+  background: #171716;
+}
+
+.planTop {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+
+.chipSuggested {
+  padding: 4px 8px;
+  background: var(--info);
+  color: var(--background);
+}
+
+.planHead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planName {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+}
+
+.planName:lang(ar) {
+  font-weight: 600;
+  line-height: 44px;
+  letter-spacing: 0;
+}
+
+.planLead {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.priceBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.priceValue {
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 60px;
+  letter-spacing: -0.03em;
+}
+
+.priceValue:lang(ar) {
+  letter-spacing: 0;
+}
+
+.priceUnit {
+  color: var(--landing-soft);
+}
+
+.priceNote {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.limits {
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+
+/* The button on each card: outlined, or white with the blue arrow on the suggested plan */
+.planButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--landing-line-strong);
+}
+
+.planButton:hover {
+  border-color: var(--foreground);
+}
+
+/* The suggested plan's button fills the card, text at the start and the blue arrow at the end. */
+.planButtonMain {
+  display: flex;
+}
+
+.planButtonMain > a {
+  flex: 1 1 auto;
+}
+
+.planButtonMain > a > span:first-child {
+  flex: 1 1 auto;
+}
+
+.planListHead {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.planList {
+  border-bottom: 1px solid var(--border);
+}
+
+.planList li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  color: var(--landing-soft);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.check {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  color: var(--info);
+}
+
+.footnote {
+  padding: 20px var(--gutter) 56px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Work out your bill */
+.bill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px 64px;
+  padding: 120px var(--gutter);
+}
+
+.billMain {
+  display: flex;
+  flex: 5 1 380px;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.billBody {
+  max-width: 420px;
+  color: var(--landing-soft);
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.peopleField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stepper {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.stepButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--landing-line-strong);
+  color: var(--foreground);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepButton:hover:not(:disabled) {
+  border-color: var(--foreground);
+}
+
+.stepButton:disabled {
+  color: var(--landing-ahead);
+  cursor: default;
+}
+
+.peopleInput {
+  width: 120px;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--landing-line-strong);
+  background: #171716;
+  color: var(--foreground);
+  font-size: 24px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.billRows {
+  display: flex;
+  flex: 7 1 520px;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.billRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+}
+
+.billWho {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.billName {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.billName:lang(ar) {
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.billTotal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: flex-end;
+}
+
+.billValue {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+}
+
+.billValue:lang(ar) {
+  letter-spacing: 0;
+}
+
+.billTooMany {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: end;
+}
+
+/* Compare plans: a plain table that scrolls sideways on narrow screens */
+.tableWrap {
+  padding: 0 var(--gutter) 96px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 720px;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+
+.table th,
+.table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  line-height: 22px;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table thead th {
+  padding-block: 16px;
+  border-bottom-color: var(--landing-line-strong);
+  color: var(--muted-foreground);
+}
+
+.table tbody th {
+  color: var(--landing-soft);
+  font-weight: 400;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.featureColumn {
+  width: 40%;
+}
+
+.planColumn {
+  width: 20%;
+}
+
+.highlight {
+  background: #171716;
+}
+
+.table thead .highlight {
+  border-top: 2px solid var(--info);
+  color: var(--foreground);
+}
+
+.tableCheck {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: var(--info);
+}
+
+.dash {
+  color: var(--landing-ahead);
+}
+
+/* Phones: the feature names stay put while the three plans scroll sideways under a short hint. */
+.tableHint {
+  display: none;
+  margin-block-end: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (max-width: 720px) {
+  .tableHint {
+    display: block;
+  }
+
+  .table {
+    min-width: 600px;
+  }
+
+  .featureColumn {
+    width: 36%;
+  }
+
+  .table tr > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    border-inline-end: 1px solid var(--border);
+    background: var(--background);
+  }
+}
+
+/* Questions */
+.questions {
+  padding-inline: var(--gutter);
+  border-top: 1px solid var(--border);
+}
+
+.questionsInner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  border-inline-start: 1px solid var(--border);
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 32px clamp(20px, 2.4vw, 32px);
+  border-inline-end: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}

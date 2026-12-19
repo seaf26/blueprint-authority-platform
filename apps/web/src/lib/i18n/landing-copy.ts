@@ -18,7 +18,14 @@ const en = {
   // Shown in the other language, so a reader who cannot read this page can still find the switch.
   otherLanguage: { name: "عربي", action: "التحويل إلى العربية" },
   nav: { label: "Primary", platform: "Platform", roles: "Roles", evidence: "Evidence", site: "On site" },
-  pages: { home: "Home", features: "Features", useCases: "Use cases", worksWith: "Works with", security: "Security" },
+  pages: {
+    home: "Home",
+    features: "Features",
+    useCases: "Use cases",
+    worksWith: "Works with",
+    security: "Security",
+    pricing: "Pricing",
+  },
   screen: {
     real: "Real screen",
     figure: "Fig. {number}",
@@ -299,6 +306,7 @@ const ar: DashboardLocaleCopy<typeof en> = {
     useCases: "حالات الاستخدام",
     worksWith: "يعمل مع",
     security: "الأمان",
+    pricing: "الأسعار",
   },
   screen: {
     real: "شاشة حقيقية",

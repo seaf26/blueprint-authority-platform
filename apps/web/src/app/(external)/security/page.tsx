@@ -43,6 +43,7 @@ export default async function SecurityPage() {
     { name: shared.pages.useCases, href: sitePath(locale, "/use-cases") },
     { name: shared.pages.worksWith, href: sitePath(locale, "/works-with") },
     { name: shared.pages.security, href: "#top" },
+    { name: shared.pages.pricing, href: sitePath(locale, "/plan") },
   ];
   const groups = [
     { id: "built", head: copy.builtHead, items: copy.built },

@@ -13,7 +13,7 @@ import type { ContactTarget } from "./section-parts";
 
 export const SIGN_IN = "/auth/v2/login";
 
-export type SitePage = "home" | "features" | "use-cases" | "works-with" | "security";
+export type SitePage = "home" | "features" | "use-cases" | "works-with" | "security" | "plan";
 
 /** The public website's pages, in menu order. Add a page here once it is built. */
 export function sitePages(
@@ -26,6 +26,7 @@ export function sitePages(
     { id: "use-cases", name: copy.pages.useCases, href: sitePath(locale, "/use-cases") },
     { id: "works-with", name: copy.pages.worksWith, href: sitePath(locale, "/works-with") },
     { id: "security", name: copy.pages.security, href: sitePath(locale, "/security") },
+    { id: "plan", name: copy.pages.pricing, href: sitePath(locale, "/plan") },
   ];
 }
 

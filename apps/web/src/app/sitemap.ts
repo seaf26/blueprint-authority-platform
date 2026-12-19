@@ -9,6 +9,7 @@ const PUBLIC_ROUTES: ReadonlyArray<{ path: string; priority: number }> = [
   { path: "/features", priority: 0.9 },
   { path: "/use-cases", priority: 0.8 },
   { path: "/works-with", priority: 0.8 },
+  { path: "/plan", priority: 0.8 },
   { path: "/security", priority: 0.7 },
   { path: "/auth/v2/login", priority: 0.3 },
 ];

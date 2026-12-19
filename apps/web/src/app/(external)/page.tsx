@@ -38,6 +38,7 @@ export default async function Home() {
     { name: copy.pages.features, href: sitePath(locale, "/features") },
     { name: copy.pages.useCases, href: sitePath(locale, "/use-cases") },
     { name: copy.pages.worksWith, href: sitePath(locale, "/works-with") },
+    { name: copy.pages.pricing, href: sitePath(locale, "/plan") },
     { name: copy.footer.contactLink, href: "#demo" },
   ];
 

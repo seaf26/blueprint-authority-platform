@@ -9,6 +9,7 @@ export function PageHero({
   titleLead,
   titleRest,
   body,
+  wide = false,
 }: {
   id: string;
   label: string;
@@ -16,10 +17,12 @@ export function PageHero({
   titleLead: string;
   titleRest: string;
   body: string;
+  /** A wider headline column, for a two-line title that would otherwise wrap to three. */
+  wide?: boolean;
 }) {
   return (
     <section aria-labelledby={`${id}-title`} className={`${site.pageHero} ${styles.anchor}`} id="top">
-      <div className={site.pageHeroInner}>
+      <div className={`${site.pageHeroInner} ${wide ? site.pageHeroWide : ""}`}>
         <div className={styles.figure}>
           <p className={`${styles.label} ${styles.accent}`}>{label}</p>
           <p className={`${styles.label} ${styles.muted}`}>{sub}</p>

@@ -4,7 +4,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
  * Addresses of the public website. English pages live at the plain address and Arabic ones
  * under /ar, so search engines can find and show each language on its own.
  */
-export const PUBLIC_PAGES = ["/", "/features", "/use-cases", "/works-with", "/security"] as const;
+export const PUBLIC_PAGES = ["/", "/features", "/use-cases", "/works-with", "/security", "/plan"] as const;
 
 const ARABIC_PREFIX = "/ar";
 

@@ -60,6 +60,7 @@ export default async function WorksWithPage() {
     { name: shared.pages.features, href: sitePath(locale, "/features") },
     { name: shared.pages.useCases, href: sitePath(locale, "/use-cases") },
     { name: shared.pages.worksWith, href: "#top" },
+    { name: shared.pages.pricing, href: sitePath(locale, "/plan") },
     ...copy.tools.map((tool) => ({ name: tool.name, href: `#${tool.id}` })),
   ];
 

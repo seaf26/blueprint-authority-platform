@@ -15,6 +15,10 @@
   max-width: 1080px;
 }
 
+.pageHeroWide {
+  max-width: 1240px;
+}
+
 .pageTitle {
   font-size: clamp(44px, 6.4vw, 96px);
 }

@@ -51,6 +51,7 @@ test("the public pages only offer to book a demo when a contact address is set",
     "app/(external)/features/page.tsx",
     "app/(external)/use-cases/page.tsx",
     "app/(external)/works-with/page.tsx",
+    "app/(external)/plan/page.tsx",
   ]) {
     assert.match(await read(page), /contactTarget\(/, `${page} uses the shared contact rule`);
   }
@@ -117,6 +118,46 @@ test("the Works with page covers the same four tools in English and Arabic and k
   assert.match(header, /href: sitePath\(locale, "\/works-with"\)/, "the menu links the page");
 });
 
+test("the pricing page charges per person, keeps the same plans in both languages and uses one price list", async () => {
+  const copy = await read("lib/i18n/pricing-copy.ts");
+  const arStart = copy.indexOf("const ar: PricingCopy");
+  const en = copy.slice(0, arStart);
+  const ar = copy.slice(arStart);
+  const planIds = (block) => [...block.matchAll(/^ {8}id: "([a-z]+)",$/gm)].map((match) => match[1]);
+  assert.deepEqual(planIds(en), ["starter", "professional", "enterprise"]);
+  assert.deepEqual(planIds(ar), planIds(en), "Arabic has the same plans in the same order");
+  for (const pattern of [/soon: true/g, /cells: \[/g, /question: "/g, /role: "/g]) {
+    assert.equal(count(ar, pattern), count(en, pattern), `Arabic keeps the same ${pattern}`);
+  }
+  assert.equal(count(en, /cells: \[/g), 18, "the table compares 18 rows");
+  assert.equal(count(en, /question: "/g), 6);
+
+  const prices = await read("app/(external)/plan/prices.ts");
+  assert.match(prices, /id: "starter", month: 600, maxPeople: 10/);
+  assert.match(prices, /id: "professional", month: 1100/);
+  assert.match(prices, /id: "enterprise", month: 1800/);
+  assert.match(prices, /YEAR_PAYS_MONTHS = 10;/, "a year costs 10 months");
+
+  const page = await read("app/(external)/plan/page.tsx");
+  assert.match(page, /<SiteHeader [^>]*current="plan"/);
+  assert.doesNotMatch(page, /\b(600|1100|1800)\b/, "the page reads prices only from the price list");
+  const calculator = await read("app/(external)/plan/_components/bill-calculator.tsx");
+  assert.match(calculator, /aria-live="polite"/, "screen readers hear the new totals");
+  assert.match(calculator, /\[٠-٩\]/, "Arabic digits can be typed into the people box");
+  const toggle = await read("app/(external)/plan/_components/period.tsx");
+  assert.match(toggle, /aria-pressed=\{period === option\}/);
+  for (const file of ["period.tsx", "bill-calculator.tsx"]) {
+    const source = await read(`app/(external)/plan/_components/${file}`);
+    const valueImports = [...source.matchAll(/^import\s+(?!type\b)[^;]*from "@\/lib\/i18n\/dashboard-locale";/gm)];
+    assert.equal(valueImports.length, 0, `${file} only takes types from the dashboard wording file`);
+  }
+
+  const header = await read("app/(external)/_components/site-header.tsx");
+  assert.match(header, /href: sitePath\(locale, "\/plan"\)/, "the menu links the page");
+  const proxy = await read("proxy.ts");
+  assert.match(proxy, /"\/plan"/, "the English address goes through the language check");
+});
+
 test("the public pages show a loading screen that tells screen readers and respects reduced motion", async () => {
   const loading = await read("app/(external)/loading.tsx");
   const styles = await read("app/(external)/loading.module.css");
@@ -135,6 +176,7 @@ test("every public page has its own search details and the sitemap lists them", 
     ["app/(external)/use-cases/page.tsx", "/use-cases"],
     ["app/(external)/works-with/page.tsx", "/works-with"],
     ["app/(external)/security/page.tsx", "/security"],
+    ["app/(external)/plan/page.tsx", "/plan"],
   ]) {
     const source = await read(page);
     assert.match(source, /pageMetadata\(/, `${page} sets its own title, description and share card`);
@@ -193,7 +235,14 @@ test("each public page has an Arabic address that search engines can find", asyn
   assert.equal(otherLanguagePath("/features", "ar"), "/ar/features");
   assert.equal(otherLanguagePath("/dashboard", "ar"), null, "the signed-in app keeps its addresses");
 
-  for (const page of ["ar/page.tsx", "ar/features/page.tsx", "ar/use-cases/page.tsx", "ar/works-with/page.tsx", "ar/security/page.tsx"]) {
+  for (const page of [
+    "ar/page.tsx",
+    "ar/features/page.tsx",
+    "ar/use-cases/page.tsx",
+    "ar/works-with/page.tsx",
+    "ar/security/page.tsx",
+    "ar/plan/page.tsx",
+  ]) {
     const source = await read(`app/(external)/${page}`);
     assert.match(
       source,
@@ -203,7 +252,7 @@ test("each public page has an Arabic address that search engines can find", asyn
   }
 
   const proxy = await read("proxy.ts");
-  assert.match(proxy, /"\/ar", "\/ar\/:path\*"/, "the Arabic addresses go through the language check");
+  assert.match(proxy, /"\/ar",\s*"\/ar\/:path\*"/, "the Arabic addresses go through the language check");
   assert.match(
     proxy,
     /request\.cookies\.set\(LOCALE_COOKIE|request\.cookies\.set\("ba_locale"/,

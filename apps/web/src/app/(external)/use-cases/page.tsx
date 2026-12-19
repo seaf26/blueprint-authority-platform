@@ -44,6 +44,7 @@ export default async function UseCasesPage() {
     { name: shared.pages.features, href: sitePath(locale, "/features") },
     { name: shared.pages.useCases, href: "#top" },
     { name: shared.pages.worksWith, href: sitePath(locale, "/works-with") },
+    { name: shared.pages.pricing, href: sitePath(locale, "/plan") },
     ...copy.cases.map((item) => ({ name: item.titleLead.replace(/[,،]$/, ""), href: `#${item.id}` })),
   ];
 

@@ -45,6 +45,7 @@ export default async function FeaturesPage() {
     { name: shared.pages.features, href: "#top" },
     { name: shared.pages.useCases, href: sitePath(locale, "/use-cases") },
     { name: shared.pages.worksWith, href: sitePath(locale, "/works-with") },
+    { name: shared.pages.pricing, href: sitePath(locale, "/plan") },
     ...copy.groups.map((group) => ({ name: group.name, href: `#${group.id}` })),
   ];
 
