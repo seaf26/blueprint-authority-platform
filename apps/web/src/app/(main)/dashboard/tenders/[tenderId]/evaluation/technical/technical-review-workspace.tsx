@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
 import { cn } from "cn";
 import { Check, CheckCircle2, ChevronDown, Circle, FileText, MessageSquare, Users } from "lucide-react";
 
@@ -103,6 +105,7 @@ export function TenderTechnicalReviewWorkspace({
 }) {
   const copy = dashboardMessages[locale].technical;
   const layout = technicalReviewLayoutCopy[locale];
+  const router = useRouter();
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [message, setMessage] = useState("");
   const [pendingBid, setPendingBid] = useState<string | null>(null);
@@ -366,6 +369,10 @@ export function TenderTechnicalReviewWorkspace({
             score: formatScore(Number(result.weightedScorePercentage)),
           }),
         );
+        // The bid cards and "your score" come from the server: reload them so the saved score shows.
+        router.refresh();
+      } else if (response.status === 401) {
+        setMessage(layout.signedOut);
       } else {
         setMessage(response.status === 409 ? copy.stale : copy.saveFailed);
       }
@@ -425,6 +432,8 @@ export function TenderTechnicalReviewWorkspace({
         clearDirty(`tender-clarification:${bid.bidId}`);
         setMessage(copy.clarificationSaved);
         formElement.reset();
+      } else if (response.status === 401) {
+        setMessage(layout.signedOut);
       } else {
         setMessage(copy.clarificationFailed);
       }
