@@ -101,8 +101,16 @@ final class TenderBoqPricingTest extends TestCase
         $path = '/api/v1/tenders/'.self::TENDER.'/boq-title';
         $this->getJson($path)->assertOk()->assertJsonPath('data.boqTitle', 'مقايسة الأعمال');
 
+        // A bidder never gets the list of companies registered on the tender.
+        $this->getJson($path)->assertJsonMissingPath('data.companies');
+
         Passport::actingAs($this->owner);
-        $this->getJson($path)->assertOk()->assertJsonPath('data.boqTitle', 'مقايسة الأعمال');
+        $owned = $this->getJson($path)->assertOk()->assertJsonPath('data.boqTitle', 'مقايسة الأعمال');
+        $registered = DB::table('tender_registrations')->where('tender_package_id', self::TENDER)->pluck('company_id')->all();
+        self::assertNotEmpty($registered);
+        foreach ($registered as $companyId) {
+            $owned->assertJsonPath('data.companies.'.$companyId, DB::table('companies')->where('id', $companyId)->value('label'));
+        }
 
         Passport::actingAs($this->bidder);
         DB::table('tender_boq_sheets')->delete();

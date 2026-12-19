@@ -12,7 +12,7 @@ use App\Modules\Tender\Repositories\Contracts\TenderClarificationRepository;
 
 final readonly class ListTenderClarifications
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private TenderClarificationRepository $clarifications) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private TenderClarificationRepository $clarifications, private ContractorTenderRoles $contractorRoles) {}
 
     /** @return array<string,mixed> */
     public function execute(User $user, string $tenderId): array
@@ -23,7 +23,7 @@ final readonly class ListTenderClarifications
             return ['status' => 'inaccessible'];
         }
         $scope = ScopedGrantScope::tender($package['project_id'], $tenderId);
-        if (in_array('Contractor', $actor->company->company_types, true) && $this->allows($actor->id, 'tender.clarification.submit', $scope, AppointmentRequirement::None, ['contractor-estimator'])) {
+        if (in_array('Contractor', $actor->company->company_types, true) && $this->contractorRoles->roles($actor->id, $actor->company_id, 'tender.clarification.submit', $package['project_id'], $tenderId) !== []) {
             return ['status' => 'ready', 'data' => ['viewer_role' => 'requester', 'clarifications' => $this->clarifications->listForTender($tenderId, $actor->id)]];
         }
         if (in_array('Consultant', $actor->company->company_types, true) && $this->allows($actor->id, 'tender.clarification.answer', $scope, AppointmentRequirement::Design, ['design-project-director'])) {

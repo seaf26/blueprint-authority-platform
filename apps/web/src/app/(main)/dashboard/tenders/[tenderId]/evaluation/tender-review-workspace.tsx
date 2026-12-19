@@ -35,13 +35,17 @@ export function TenderReviewWorkspace({
   tenderId,
   queue,
   timeZone,
+  companyNames = {},
 }: {
   locale: DashboardLocale;
   tenderId: string;
   queue: TenderEvaluationQueue;
   timeZone: string;
+  /** Registered company id → company name (owner request 19 Dec 2026: show names, not ids). */
+  companyNames?: Record<string, string>;
 }) {
   const copy = dashboardMessages[locale].prequalificationReview;
+  const companyLabel = (companyId: string) => companyNames[companyId] ?? copy.company.replace("{id}", companyId.slice(0, 8));
   const [query, setQuery] = useState("");
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
   const submissions = queue.submissions;
@@ -51,6 +55,7 @@ export function TenderReviewWorkspace({
     return submissions.filter((submission) => {
       const searchable = [
         submission.companyId,
+        companyLabel(submission.companyId),
         submission.attemptId,
         ...submission.evidence.flatMap((item) => [item.evidenceKind, item.filename]),
       ]
@@ -102,7 +107,7 @@ export function TenderReviewWorkspace({
               <TableRow aria-selected={selected} key={submission.attemptId}>
                 <TableCell>
                   <span className="font-medium" dir="auto">
-                    {copy.company.replace("{id}", submission.companyId.slice(0, 8))}
+                    {companyLabel(submission.companyId)}
                   </span>
                 </TableCell>
                 <TableCell>
@@ -210,7 +215,7 @@ export function TenderReviewWorkspace({
                 <div className="space-y-1">
                   <CardTitle>{copy.dossier}</CardTitle>
                   <CardDescription dir="auto">
-                    {copy.company.replace("{id}", selectedSubmission.companyId.slice(0, 8))}
+                    {companyLabel(selectedSubmission.companyId)}
                   </CardDescription>
                 </div>
                 <Badge variant="secondary">

@@ -3,11 +3,8 @@
 namespace App\Modules\Tender\Services;
 
 use App\Models\User;
-use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
-use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
-use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
@@ -16,14 +13,12 @@ use JsonException;
 
 final readonly class ReadIssuedTenderDocuments implements IssuedTenderDocumentsReader
 {
-    /** @var list<string> */
-    private const ROLES = ['contractor-estimator'];
-
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private IssuedTenderDocumentsRepository $documents,
         private TenderAddendumRepository $addenda,
+        private ContractorTenderRoles $contractorRoles,
     ) {}
 
     /** @return array<string,mixed> */
@@ -192,10 +187,7 @@ final readonly class ReadIssuedTenderDocuments implements IssuedTenderDocumentsR
         if (! is_string($projectId)) {
             return [null, null];
         }
-        $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest(
-            $actor->id, 'tender.documents.read', ScopedGrantScope::tender($projectId, $tenderId),
-            AppointmentRequirement::None, now(), self::ROLES, phase: 'Tender', recordState: 'published',
-        ));
+        $roles = $this->contractorRoles->roles($actor->id, $actor->company_id, 'tender.documents.read', $projectId, $tenderId);
 
         return [$actor, $roles[0] ?? null];
     }

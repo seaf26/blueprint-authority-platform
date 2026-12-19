@@ -9,6 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, SESSION_COOKIE, tenderEvaluationQueue } from "@/server/auth/bff";
 
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { evaluatorAnswers } from "@/server/tender-prequal-questions";
 
 import { PrequalAnswersReview } from "./prequal-answers-review";
@@ -53,16 +54,36 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     );
   }
 
-  const [project, answers] = await Promise.all([
+  const [project, answers, namesResult] = await Promise.all([
     permittedProjectDetails(handle, result.queue.projectId),
     evaluatorAnswers(handle, tenderId),
+    onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/boq-title`),
   ]);
+  // Owner request 19 Dec 2026: name the project, the BOQ and each company instead of showing ids.
+  const names =
+    namesResult.status === "ok"
+      ? (namesResult.data as { boqTitle?: unknown; companies?: Record<string, unknown> } | null)
+      : null;
+  const boqTitle = typeof names?.boqTitle === "string" && names.boqTitle.trim() !== "" ? names.boqTitle : null;
+  const companyNames: Record<string, string> = {};
+  for (const [id, label] of Object.entries(names?.companies ?? {})) if (typeof label === "string") companyNames[id] = label;
+  const projectLabel = project.status === "ready" ? project.project.label : null;
   const projectLocale = project.status === "ready" ? project.project.settings.uiLocale ?? locale : locale;
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   const projectCopy = dashboardMessages[projectLocale].technical;
 
   return (
     <PageFrame locale={projectLocale}>
+      {projectLabel || boqTitle ? (
+        <div className="space-y-1">
+          {projectLabel ? <p className="text-muted-foreground text-sm">{projectLabel}</p> : null}
+          {boqTitle ? (
+            <h1 className="text-xl font-semibold" dir="auto">
+              {boqTitle}
+            </h1>
+          ) : null}
+        </div>
+      ) : null}
       <Link
         className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
         href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/technical`}
@@ -75,7 +96,13 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       >
         {projectCopy.backToReviewQueue}
       </Link>
-      <TenderReviewWorkspace locale={projectLocale} queue={result.queue} tenderId={tenderId} timeZone={timeZone} />
+      <TenderReviewWorkspace
+        companyNames={companyNames}
+        locale={projectLocale}
+        queue={result.queue}
+        tenderId={tenderId}
+        timeZone={timeZone}
+      />
       {answers ? <PrequalAnswersReview locale={projectLocale} data={answers} tenderId={tenderId} /> : null}
     </PageFrame>
   );

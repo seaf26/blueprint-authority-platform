@@ -432,6 +432,21 @@ final class TenderStatusReadTest extends TestCase
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')->assertOk()->assertJsonPath('data.audience', 'contractor');
     }
 
+    public function test_company_administrator_may_ask_and_read_documents_only_on_a_tender_the_company_registered_for(): void
+    {
+        $roles = app(\App\Modules\Tender\Services\ContractorTenderRoles::class);
+        $ask = fn (): array => $roles->roles(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR, 'tender.clarification.submit', self::PROJECT, self::TENDER);
+
+        // The estimator grant here only carries status.read, and the account is not a company administrator.
+        self::assertSame([], $ask());
+
+        CustomerAccount::query()->whereKey(self::CONTRACTOR_ACCOUNT)->update(['company_capabilities' => ['COMPANY_ADMINISTRATOR']]);
+        self::assertSame(['contractor-contracts-manager'], $ask());
+
+        DB::table('tender_registrations')->where('id', self::REGISTRATION)->delete();
+        self::assertSame([], $ask());
+    }
+
     public function test_revoked_or_wrong_role_grant_cannot_read_status_and_unknown_ids_are_concealed(): void
     {
         Passport::actingAs($this->contractor);

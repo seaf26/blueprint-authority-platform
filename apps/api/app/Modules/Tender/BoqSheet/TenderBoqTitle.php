@@ -15,7 +15,7 @@ final readonly class TenderBoqTitle
 {
     public function __construct(private CurrentCustomerAuthority $authority) {}
 
-    /** @return array{status:string,title?:?string} */
+    /** @return array{status:string,title?:?string,companies?:array<string,string>} */
     public function read(User $user, string $tenderId): array
     {
         $actor = $this->authority->customerAccountFor($user);
@@ -29,18 +29,28 @@ final readonly class TenderBoqTitle
             return ['status' => 'inaccessible'];
         }
 
+        // Owner request 19 Dec 2026: the owner's evaluation pages name the registered companies instead of an id.
+        $companies = [];
+        if ($package->owner_company_id === $actor->company_id) {
+            $companies = DB::table('tender_registrations as registration')
+                ->join('companies', 'companies.id', '=', 'registration.company_id')
+                ->where('registration.tender_package_id', $tenderId)
+                ->pluck('companies.label', 'registration.company_id')
+                ->map(static fn ($label): string => (string) $label)->all();
+        }
+
         $file = DB::table('tender_package_file_versions as pin')
             ->join('controlled_file_versions as file', 'file.file_version_id', '=', 'pin.file_version_id')
             ->where('pin.tender_package_id', $tenderId)->where('pin.kind', 'boq')
             ->first(['pin.file_version_id', 'file.filename']);
         if ($file === null) {
-            return ['status' => 'ok', 'title' => null];
+            return ['status' => 'ok', 'title' => null, 'companies' => $companies];
         }
         $sheetTitle = DB::table('tender_boq_sheets')->where('issued_file_version_id', $file->file_version_id)->value('title');
         $title = is_string($sheetTitle) && trim($sheetTitle) !== ''
             ? trim($sheetTitle)
             : trim((string) preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string) $file->filename));
 
-        return ['status' => 'ok', 'title' => $title === '' ? null : $title];
+        return ['status' => 'ok', 'title' => $title === '' ? null : $title, 'companies' => $companies];
     }
 }

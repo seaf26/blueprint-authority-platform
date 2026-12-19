@@ -196,7 +196,7 @@ final class ScopedGrantRoleCatalogue
         ],
         'contractor-contracts-manager' => [
             'tender' => [
-                'tender.prequalification.submit', 'tender.register', 'tender.status.read',
+                'tender.clarification.submit', 'tender.documents.read', 'tender.prequalification.submit', 'tender.register', 'tender.status.read',
             ],
         ],
         'contractor-estimator' => [

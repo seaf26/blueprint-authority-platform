@@ -22,6 +22,7 @@ final readonly class TenderClarificationService
         private IssuedTenderDocumentsRepository $documents,
         private ReadIssuedTenderDocuments $issuedDocuments,
         private ProjectNotifications $projectNotifications,
+        private ContractorTenderRoles $contractorRoles,
     ) {}
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,source_file_version_id:string,question_text:string} $input
@@ -48,16 +49,7 @@ final readonly class TenderClarificationService
         if ($source === null) {
             return ['status' => 'inaccessible'];
         }
-        $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest(
-            $actor->id,
-            'tender.clarification.submit',
-            ScopedGrantScope::tender($context['project_id'], $tenderId),
-            AppointmentRequirement::None,
-            now(),
-            ['contractor-estimator'],
-            phase: 'Tender',
-            recordState: 'published',
-        ));
+        $roles = $this->contractorRoles->roles($actor->id, $actor->company_id, 'tender.clarification.submit', $context['project_id'], $tenderId);
         if ($roles === []) {
             return ['status' => 'denied'];
         }
@@ -83,16 +75,7 @@ final readonly class TenderClarificationService
             $currentIssued = $this->issuedDocuments->execute($user, $tenderId);
             $sourceIsCurrent = $currentIssued['status'] === 'ready'
                 && in_array($input['source_file_version_id'], array_column($currentIssued['data']['documents'], 'file_version_id'), true);
-            $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest(
-                $currentActor->id,
-                'tender.clarification.submit',
-                ScopedGrantScope::tender($package->project_id, $tenderId),
-                AppointmentRequirement::None,
-                now(),
-                ['contractor-estimator'],
-                phase: 'Tender',
-                recordState: 'published',
-            ));
+            $roles = $this->contractorRoles->roles($currentActor->id, $currentActor->company_id, 'tender.clarification.submit', $package->project_id, $tenderId);
             if (! $sourceIsCurrent || $roles === []) {
                 return ['status' => $roles === [] ? 'denied' : 'inaccessible'];
             }
@@ -245,16 +228,7 @@ final readonly class TenderClarificationService
                 ->where('representative_customer_account_id', $actor->id)
                 ->where('state', 'registered')
                 ->exists()
-            && $this->access->allows(new ScopedAccessRequest(
-                $actor->id,
-                'tender.clarification.submit',
-                ScopedGrantScope::tender($package->project_id, $tenderId),
-                AppointmentRequirement::None,
-                now(),
-                ['contractor-estimator'],
-                phase: 'Tender',
-                recordState: 'published',
-            ));
+            && $this->contractorRoles->roles($actor->id, $actor->company_id, 'tender.clarification.submit', $package->project_id, $tenderId) !== [];
         $isRequester = $requesterScopeIsCurrent;
         $isProjectDirector = in_array('Consultant', $actor->company->company_types, true)
             && $this->access->authorizedRoleIds(new ScopedAccessRequest(

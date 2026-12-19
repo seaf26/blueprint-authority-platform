@@ -18,7 +18,12 @@ final class TenderBoqTitleController extends Controller
             return response()->json(['error' => ['code' => 'NOT_FOUND', 'message' => 'Not found.', 'retryable' => false]], 404);
         }
 
-        return response()->json(['data' => ['tenderId' => $tenderId, 'boqTitle' => $result['title'] ?? null]])
+        $data = ['tenderId' => $tenderId, 'boqTitle' => $result['title'] ?? null];
+        if (($result['companies'] ?? []) !== []) {
+            $data['companies'] = $result['companies'];
+        }
+
+        return response()->json(['data' => $data])
             ->header('Cache-Control', 'private, no-store');
     }
 }

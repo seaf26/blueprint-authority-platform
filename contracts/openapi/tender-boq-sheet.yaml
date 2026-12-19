@@ -361,3 +361,7 @@ components:
           properties:
             tenderId: { type: string, format: uuid }
             boqTitle: { type: [string, 'null'] }
+            companies:
+              type: object
+              description: Owner company only (19 Dec 2026) - registered company id to company name, for the evaluation pages.
+              additionalProperties: { type: string }
