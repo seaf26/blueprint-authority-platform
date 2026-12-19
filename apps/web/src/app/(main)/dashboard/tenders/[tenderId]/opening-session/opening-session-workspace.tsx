@@ -666,7 +666,7 @@ export function OpeningSessionWorkspace({
           ) : null}
 
           {data.letter_of_award?.state === "accepted" ? (
-            <Card>
+            <Card id="start-contract" className="scroll-mt-20">
               <CardHeader>
                 <CardTitle>{text.contract.title}</CardTitle>
                 <CardDescription>{text.contract.description}</CardDescription>

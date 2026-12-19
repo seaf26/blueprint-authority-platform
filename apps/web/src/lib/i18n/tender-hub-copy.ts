@@ -1,6 +1,6 @@
 import type { DashboardLocale } from "./dashboard-locale";
 
-type NextStepCopy = { title: string; body: string; action?: string };
+type NextStepCopy = { title: string; body: string; action?: string; start?: string };
 
 /** Owner decision 18 Dec 2026 (mock-up option B): the owner's tender page leads with the next step, steps on the side, details in tabs. */
 export const tenderHubCopy = {
@@ -78,6 +78,7 @@ export const tenderHubCopy = {
         title: "Award accepted",
         body: "{company} accepted the Letter of Award. The contract draft is next.",
         action: "Open the contract draft",
+        start: "Start the contract",
       },
       declined: {
         title: "The award was declined",
@@ -155,6 +156,7 @@ export const tenderHubCopy = {
         title: "قُبلت الترسية",
         body: "قبلت {company} خطاب الترسية. الخطوة التالية مسودة العقد.",
         action: "فتح مسودة العقد",
+        start: "بدء العقد",
       },
       declined: {
         title: "رُفضت الترسية",

@@ -498,11 +498,13 @@ function nextStep({
     const contract = opening?.contract_id
       ? `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(opening.contract_id)}/draft`
       : undefined;
+    // No draft yet: the form that starts it sits at the bottom of the opening session page.
+    const start = !contract && opening ? `${sessionPath}#start-contract` : undefined;
     return {
       title: n.accepted.title,
       body: interpolate(n.accepted.body, { company: letterAward.company_label }),
-      action: contract ? n.accepted.action : undefined,
-      href: contract,
+      action: contract ? n.accepted.action : start ? n.accepted.start : undefined,
+      href: contract ?? start,
     };
   }
   if (letterAward?.state === "declined") return { ...n.declined, href: sessionPath };
