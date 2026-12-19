@@ -1,10 +1,12 @@
 import readExcelFile from "read-excel-file/node";
 
 import {
+  categoryRows,
   comparisonMarks,
   comparisonToXlsx,
   guessColumns,
   lineAmount,
+  lowBidWarning,
   newLine,
   newSection,
   pastedRows,
@@ -334,4 +336,57 @@ test("comparison marks the lowest rate and rates far from the middle, and downlo
   assert.deepEqual(line.slice(3), [10, 100, 1000, 60, 600, 125, 1250]);
   const total = rows.find((row) => row[1] === "Total");
   assert.deepEqual([total[5], total[7], total[9]], [1500, 1100, 1750]);
+});
+
+test("cheapest per category and the warning on a low bid with empty lines", () => {
+  const bid = (bidId, total, a, b, extra) => ({
+    bidId,
+    companyLabel: `Co ${bidId}`,
+    status: "priced",
+    total,
+    totalMinor: Math.round(Number(total) * 100),
+    sections: { s1: a, s2: b },
+    lines: {},
+    emptyLines: 0,
+    notAddedLines: 0,
+    adjustedTotal: total,
+    emptyBySection: {},
+    ...extra,
+  });
+  const data = {
+    currency: "EGP",
+    viewer: { lineByLine: true },
+    sheet: {
+      title: "BOQ",
+      sections: [
+        { id: "s1", title: "Civil", lines: [] },
+        { id: "s2", title: "Plumbing", lines: [] },
+      ],
+    },
+    bids: [
+      bid("a", "150.00", "100.00", "50.00", { emptyLines: 1, adjustedTotal: "230.00", emptyBySection: { s2: 1 } }),
+      bid("b", "210.00", "120.00", "90.00"),
+    ],
+  };
+  const [civil, plumbing] = categoryRows(data);
+  assert.deepEqual(
+    civil.cells.map((cell) => cell.lowest),
+    [true, false],
+  );
+  assert.deepEqual(
+    plumbing.cells.map((cell) => [cell.lowest, cell.lowestComplete, cell.empty]),
+    [
+      [true, false, 1],
+      [false, true, 0],
+    ],
+  );
+  assert.deepEqual(lowBidWarning(data), {
+    bidId: "a",
+    company: "Co a",
+    emptyLines: 1,
+    notAddedLines: 0,
+    adjustedTotal: "230.00",
+    cheaper: { company: "Co b", adjustedTotal: "210.00" },
+  });
+  assert.equal(lowBidWarning({ ...data, bids: [data.bids[1], bid("c", "300.00", "1.00", "1.00")] }), null);
 });

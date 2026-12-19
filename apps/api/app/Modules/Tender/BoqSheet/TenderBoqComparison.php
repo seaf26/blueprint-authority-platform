@@ -71,12 +71,72 @@ final readonly class TenderBoqComparison
             $bids[] = $this->bid($row, $issued, $lines, $lineIds, $full, $session->id, $actor->id, $role, $now);
         }
 
+        if ($full) {
+            $bids = self::withEmptyLineFigures($bids, $issued);
+        }
+
         return ['status' => 'ok', 'data' => [
             'currency' => (string) $sheet->currency,
             'viewer' => ['lineByLine' => $full],
             'sheet' => $full ? ['title' => (string) $sheet->title, 'sections' => $issued] : null,
             'bids' => $bids,
         ]];
+    }
+
+    /**
+     * Spec 361 follow-up (owner 19 Dec 2026): what a bid's empty lines could cost. Each empty quantity line is priced at
+     * the average rate the other priced bids gave for that line; rate-only lines and lines nobody else priced are only
+     * counted. Also how many empty lines each bid has in each category, so a low category total is not mistaken for a
+     * cheap one. Line-by-line viewers only.
+     *
+     * @param  list<array<string,mixed>>  $bids
+     * @param  list<array<string,mixed>>  $issued
+     * @return list<array<string,mixed>>
+     */
+    public static function withEmptyLineFigures(array $bids, array $issued): array
+    {
+        foreach ($bids as $index => $bid) {
+            if (($bid['status'] ?? null) !== 'priced') {
+                continue;
+            }
+            $empty = 0;
+            $notAdded = 0;
+            $added = '0.00';
+            $emptyBySection = [];
+            foreach ($issued as $section) {
+                foreach ($section['lines'] ?? [] as $line) {
+                    $id = (string) $line['id'];
+                    if (($line['kind'] ?? 'item') === 'provisional' || (((array) $bid['lines'])[$id]['rate'] ?? null) !== null) {
+                        continue;
+                    }
+                    $empty++;
+                    $sectionId = (string) ($section['id'] ?? '');
+                    $emptyBySection[$sectionId] = ($emptyBySection[$sectionId] ?? 0) + 1;
+                    $others = [];
+                    foreach ($bids as $otherIndex => $other) {
+                        $rate = $otherIndex !== $index && ($other['status'] ?? null) === 'priced' ? (((array) $other['lines'])[$id]['rate'] ?? null) : null;
+                        if ($rate !== null) {
+                            $others[] = (string) $rate;
+                        }
+                    }
+                    if (($line['kind'] ?? 'item') !== 'item' || $line['quantity'] === null || $others === []) {
+                        $notAdded++;
+
+                        continue;
+                    }
+                    $average = bcdiv(array_reduce($others, static fn (string $sum, string $rate): string => bcadd($sum, $rate, 6), '0'), (string) count($others), 6);
+                    $added = bcadd($added, bcadd(bcmul((string) $line['quantity'], $average, 6), '0.005', 2), 2);
+                }
+            }
+            $bids[$index] += [
+                'emptyLines' => $empty,
+                'notAddedLines' => $notAdded,
+                'adjustedTotal' => bcadd((string) $bid['total'], $added, 2),
+                'emptyBySection' => (object) $emptyBySection,
+            ];
+        }
+
+        return $bids;
     }
 
     /**

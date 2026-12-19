@@ -53,6 +53,8 @@ export const priceReviewCopy = {
     lowest: "Lowest bid",
     spread: "Lowest to highest",
     pricedBids: "{count} priced bids",
+    lowestEmpty: "{company} · not priced: {n}",
+    pickEmpty: "Lines this bid left without a price: {n}. Priced at the others' average, its total would be {total}.",
     toCheck: "To check before deciding",
     toCheckNone: "Nothing to check",
     toCheckSome: "Missing lines and unusual rates",
@@ -105,6 +107,8 @@ export const priceReviewCopy = {
     lowest: "أقل عطاء",
     spread: "الفرق بين الأقل والأعلى",
     pricedBids: "{count} عطاءات مسعّرة",
+    lowestEmpty: "{company} · بدون سعر: {n}",
+    pickEmpty: "بنود تركها هذا العطاء بدون سعر: {n}. بمتوسط أسعار الآخرين يصبح إجماليه {total}.",
     toCheck: "نقاط تحتاج مراجعة قبل القرار",
     toCheckNone: "لا شيء للمراجعة",
     toCheckSome: "بنود ناقصة وأسعار غير معتادة",
@@ -161,7 +165,7 @@ type Content = {
   overview: string;
   pick: Pick | null;
   findings?: Finding[];
-  totals?: { bidId: string; company: string; total: string }[];
+  totals?: { bidId: string; company: string; total: string; emptyLines?: number; adjustedTotal?: string }[];
   linesReviewed?: number;
   currency?: string;
   // Version 1 reviews (written before the redesign) keep four lists.
@@ -307,6 +311,7 @@ export function PriceReviewCard({
   const shown = findings.filter((finding) => inFilter(finding.kind, filter));
   const totals = content?.totals ?? [];
   const lowest = totals[0];
+  const pickBid = totals.find((bid) => bid.bidId === content?.pick?.bidId);
   const highest = totals[totals.length - 1];
   const spread =
     lowest && highest && Number(lowest.total) > 0
@@ -438,8 +443,15 @@ export function PriceReviewCard({
                 <section className="grid gap-3 sm:grid-cols-3">
                   <Tile
                     label={copy.lowest}
-                    sub={lowest.company}
+                    sub={
+                      lowest.emptyLines
+                        ? copy.lowestEmpty
+                            .replace("{company}", lowest.company)
+                            .replace("{n}", count.format(lowest.emptyLines))
+                        : lowest.company
+                    }
                     value={`${figure(lowest.total, 0)} ${content.currency ?? ""}`.trim()}
+                    warn={Boolean(lowest.emptyLines)}
                   />
                   <Tile
                     label={copy.spread}
@@ -518,6 +530,19 @@ export function PriceReviewCard({
                           </li>
                         ))}
                       </ul>
+                      {pickBid?.emptyLines && pickBid.adjustedTotal ? (
+                        <p className="bg-warning-bg text-warning flex items-start gap-2 rounded-md px-3 py-2">
+                          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+                          <span>
+                            {copy.pickEmpty
+                              .replace("{n}", count.format(pickBid.emptyLines))
+                              .replace(
+                                "{total}",
+                                `${figure(pickBid.adjustedTotal, 0)} ${content.currency ?? ""}`.trim(),
+                              )}
+                          </span>
+                        </p>
+                      ) : null}
                       {content.pick.checkFirst ? (
                         <p className="bg-warning-bg text-warning flex items-start gap-2 rounded-md px-3 py-2" dir={dir}>
                           <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />

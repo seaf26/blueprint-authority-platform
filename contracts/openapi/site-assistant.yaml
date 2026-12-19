@@ -709,6 +709,8 @@ components:
               bidId: { type: string, format: uuid }
               company: { type: string }
               total: { type: string }
+              emptyLines: { type: integer }
+              adjustedTotal: { type: string }
         currency: { type: string }
         linesReviewed: { type: integer, minimum: 0 }
         differences: { type: array, items: { type: string } }

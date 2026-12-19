@@ -587,12 +587,14 @@ export function tableToXlsx(sheetName, header, rows, { rtl = false, widths = [],
 }
 
 /** A one-sheet .xlsx file from the sheet's XML and its styles. */
-function workbook(sheetName, sheetXml, styles) {
-  const name = xml(
-    String(sheetName)
-      .slice(0, 31)
-      .replace(/[\\/?*[\]:]/g, " "),
-  );
+function workbook(sheetName, sheetXml, styles, second) {
+  const safeName = (value) =>
+    xml(
+      String(value)
+        .slice(0, 31)
+        .replace(/[\\/?*[\]:]/g, " "),
+    );
+  const name = safeName(sheetName);
   return zip([
     {
       name: "[Content_Types].xml",
@@ -601,6 +603,9 @@ function workbook(sheetName, sheetXml, styles) {
         `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
         `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
         `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+        (second
+          ? `<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+          : "") +
         `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     },
     {
@@ -609,13 +614,14 @@ function workbook(sheetName, sheetXml, styles) {
     },
     {
       name: "xl/workbook.xml",
-      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/>${second ? `<sheet name="${safeName(second.name)}" sheetId="2" r:id="rId3"/>` : ""}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
     },
     {
       name: "xl/_rels/workbook.xml.rels",
-      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${second ? `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>` : ""}</Relationships>`,
     },
     { name: "xl/worksheets/sheet1.xml", text: sheetXml },
+    ...(second ? [{ name: "xl/worksheets/sheet2.xml", text: second.sheetXml }] : []),
     { name: "xl/styles.xml", text: styles },
   ]);
 }
@@ -809,6 +815,97 @@ export function comparisonMarks(data) {
 }
 
 /**
+ * Spec 361 follow-up: one row per BOQ category with each priced bid's category total. The cheapest cell is `lowest`;
+ * when that bid left lines empty in the category, the cheapest bid that priced all of them is `lowestComplete`.
+ */
+export function categoryRows(data) {
+  const bids = data.bids.filter((bid) => bid.status === "priced" && bid.sections);
+  return (data.sheet?.sections ?? []).map((section) => {
+    const cells = bids.map((bid) => ({
+      bidId: bid.bidId,
+      subtotal: bid.sections[section.id] ?? "0.00",
+      empty: bid.emptyBySection?.[section.id] ?? 0,
+      lowest: false,
+      lowestComplete: false,
+    }));
+    const cheapest = (list) => (list.length > 0 ? Math.min(...list.map((cell) => Number(cell.subtotal))) : null);
+    const priced = cells.filter((cell) => Number(cell.subtotal) > 0);
+    const low = cheapest(priced);
+    for (const cell of priced) cell.lowest = cells.length > 1 && Number(cell.subtotal) === low;
+    if (priced.some((cell) => cell.lowest && cell.empty > 0)) {
+      const full = priced.filter((cell) => cell.empty === 0);
+      const fullLow = cheapest(full);
+      for (const cell of full) cell.lowestComplete = Number(cell.subtotal) === fullLow;
+    }
+    return { id: section.id, title: section.title, cells };
+  });
+}
+
+/**
+ * The warning on the lowest bid when it left lines empty: its total with those lines priced at the others' average, and
+ * the bid that would then be cheaper, if any. Null when the lowest bid priced everything or the viewer sees totals only.
+ */
+export function lowBidWarning(data) {
+  const bids = data.bids.filter((bid) => bid.status === "priced" && bid.adjustedTotal !== undefined);
+  if (bids.length < 2) return null;
+  const lowest = [...bids].sort((a, b) => a.totalMinor - b.totalMinor)[0];
+  if (!lowest.emptyLines) return null;
+  const [cheaper] = bids
+    .filter((bid) => bid !== lowest && Number(bid.adjustedTotal) < Number(lowest.adjustedTotal))
+    .sort((a, b) => Number(a.adjustedTotal) - Number(b.adjustedTotal));
+  return {
+    bidId: lowest.bidId,
+    company: lowest.companyLabel,
+    emptyLines: lowest.emptyLines,
+    notAddedLines: lowest.notAddedLines ?? 0,
+    adjustedTotal: lowest.adjustedTotal,
+    cheaper: cheaper ? { company: cheaper.companyLabel, adjustedTotal: cheaper.adjustedTotal } : null,
+  };
+}
+
+/** The "cheapest by category" sheet of the comparison download, when the labels for it are given. */
+function categorySheet(data, labels, rtl) {
+  const words = labels.categories;
+  const rows = categoryRows(data);
+  if (!words || rows.length === 0) return undefined;
+  const bids = data.bids.filter((bid) => bid.status === "priced" && bid.sections);
+  const text = (ref, value, style) =>
+    `<c r="${ref}"${style ? ` s="${style}"` : ""} t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+  const number = (ref, value, style) => `<c r="${ref}" s="${style}"><v>${value}</v></c>`;
+  const lines = [];
+  const add = (cells) => {
+    const row = lines.length + 1;
+    lines.push(`<row r="${row}">${cells.map((make, index) => make(`${columnName(index)}${row}`)).join("")}</row>`);
+  };
+  add([(ref) => text(ref, words.category, 2), ...bids.map((bid) => (ref) => text(ref, bid.companyLabel, 2))]);
+  for (const row of rows) {
+    add([
+      (ref) => text(ref, row.title, 4),
+      ...row.cells.map((cell) => (ref) => {
+        let style = 6;
+        if (cell.empty > 0) style = 9;
+        else if (cell.lowest || cell.lowestComplete) style = 8;
+        return number(ref, cell.subtotal, style);
+      }),
+    ]);
+  }
+  add([(ref) => text(ref, words.totalAsPriced, 3), ...bids.map((bid) => (ref) => number(ref, bid.total, 7))]);
+  add([(ref) => text(ref, words.emptyLinesRow, 4), ...bids.map((bid) => (ref) => number(ref, bid.emptyLines ?? 0, 5))]);
+  add([
+    (ref) => text(ref, words.totalFilled, 4),
+    ...bids.map((bid) => (ref) => number(ref, bid.adjustedTotal ?? bid.total, 6)),
+  ]);
+  add([(ref) => text(ref, words.totalFilledHelp, 0)]);
+  const cols = `<cols><col min="1" max="1" width="44" customWidth="1"/><col min="2" max="${bids.length + 1}" width="22" customWidth="1"/></cols>`;
+  return {
+    name: words.categorySheet,
+    sheetXml:
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<sheetViews><sheetView workbookViewId="0"${rtl ? ' rightToLeft="1"' : ""}/></sheetViews>${cols}<sheetData>${lines.join("")}</sheetData></worksheet>`,
+  };
+}
+
+/**
  * The comparison as an .xlsx file: No., Description, Unit, Quantity, then a Rate and Amount column per bid, section
  * subtotals and grand totals as the server worked them out. Lowest rates are green, rates far from the middle amber.
  */
@@ -953,5 +1050,5 @@ export function comparisonToXlsx(data, labels, rtl) {
     `<xf numFmtId="165" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>` +
     `<xf numFmtId="165" fillId="4" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>` +
     `</cellXfs></styleSheet>`;
-  return workbook(labels.sheetName, sheetXml, styles);
+  return workbook(labels.sheetName, sheetXml, styles, categorySheet(data, labels, rtl));
 }

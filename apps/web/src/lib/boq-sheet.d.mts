@@ -116,6 +116,10 @@ export type BoqComparisonBid = {
   sections?: Record<string, string>;
   flags?: Array<{ lineId: string; kind: BoqComparisonFlagKind; value?: string }>;
   unknownRows?: number;
+  emptyLines?: number;
+  notAddedLines?: number;
+  adjustedTotal?: string;
+  emptyBySection?: Record<string, number>;
 };
 export type BoqComparison = {
   currency: string;
@@ -123,10 +127,25 @@ export type BoqComparison = {
   sheet: { title: string; sections: BoqSheetContent["sections"] } | null;
   bids: BoqComparisonBid[];
 };
+export type BoqCategoryRow = {
+  id: string;
+  title: string;
+  cells: Array<{ bidId: string; subtotal: string; empty: number; lowest: boolean; lowestComplete: boolean }>;
+};
+export type BoqLowWarning = {
+  bidId: string;
+  company: string;
+  emptyLines: number;
+  notAddedLines: number;
+  adjustedTotal: string;
+  cheaper: { company: string; adjustedTotal: string } | null;
+};
+export function categoryRows(data: BoqComparison): BoqCategoryRow[];
+export function lowBidWarning(data: BoqComparison): BoqLowWarning | null;
 export type BoqComparisonMark = { lowest: string[]; outliers: string[]; median: string };
 export function comparisonMarks(data: BoqComparison): Record<string, BoqComparisonMark>;
 export function comparisonToXlsx(
   data: BoqComparison,
-  labels: BoqXlsxLabels & { lowestKey: string; outlierKey: string },
+  labels: BoqXlsxLabels & { lowestKey: string; outlierKey: string; categories?: Record<string, unknown> },
   rtl: boolean,
 ): Uint8Array;

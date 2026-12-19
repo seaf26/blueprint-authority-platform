@@ -442,6 +442,10 @@ components:
                         kind: { type: string, enum: [line-missing, rate-unreadable, quantity-changed, amount-differs, rate-missing] }
                         value: { type: string }
                   unknownRows: { type: integer }
+                  emptyLines: { type: integer, description: "Line-by-line viewers only. Quantity and rate-only lines this bid left without a rate." }
+                  notAddedLines: { type: integer, description: "Empty lines not added to adjustedTotal (rate only, or no other bid priced them)." }
+                  adjustedTotal: { type: string, description: "total plus each empty line at the other bids' average rate × quantity." }
+                  emptyBySection: { type: object, additionalProperties: { type: integer } }
     BoqTitleEnvelope:
       type: object
       required: [data]

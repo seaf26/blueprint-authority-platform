@@ -4,7 +4,14 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { type BoqComparison, type BoqComparisonBid, comparisonMarks, comparisonToXlsx } from "@/lib/boq-sheet.mjs";
+import {
+  type BoqComparison,
+  type BoqComparisonBid,
+  categoryRows,
+  comparisonMarks,
+  comparisonToXlsx,
+  lowBidWarning,
+} from "@/lib/boq-sheet.mjs";
 import { boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 
@@ -72,12 +79,20 @@ export function BoqComparisonCard({
   const priced = data?.bids.filter((bid) => bid.status === "priced") ?? [];
   const withLines = priced.filter((bid) => bid.lines);
   const rtl = locale === "ar";
+  const rows = data?.viewer.lineByLine ? categoryRows(data) : [];
+  const warning = data?.viewer.lineByLine ? lowBidWarning(data) : null;
 
   function download() {
     if (!data) return;
     const bytes = comparisonToXlsx(
       data,
-      { ...xlsxCopy, sheetName: copy.sheetName, lowestKey: copy.lowestKey, outlierKey: copy.outlierKey },
+      {
+        ...xlsxCopy,
+        sheetName: copy.sheetName,
+        lowestKey: copy.lowestKey,
+        outlierKey: copy.outlierKey,
+        categories: copy,
+      },
       rtl,
     );
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_TYPE }));
@@ -144,6 +159,114 @@ export function BoqComparisonCard({
                 </tbody>
               </table>
             </div>
+
+            {warning ? (
+              <div role="status" className="grid gap-1 rounded-md bg-warning-bg p-3 text-sm text-warning">
+                <p className="font-medium">
+                  {interpolate(copy.lowWarning, { company: warning.company, n: String(warning.emptyLines) })}
+                </p>
+                <p>
+                  {warning.cheaper
+                    ? interpolate(copy.lowNotLowest, {
+                        total: money(warning.adjustedTotal, locale),
+                        other: warning.cheaper.company,
+                        otherTotal: money(warning.cheaper.adjustedTotal, locale),
+                      })
+                    : interpolate(copy.lowStillLowest, { total: money(warning.adjustedTotal, locale) })}
+                </p>
+                {warning.notAddedLines > 0 ? (
+                  <p>{interpolate(copy.lowNotAdded, { n: String(warning.notAddedLines) })}</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {rows.length > 0 && withLines.length > 0 ? (
+              <div className="grid gap-2">
+                <h3 className="font-medium text-sm">{copy.categories}</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[32rem] text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="py-2 pe-4 text-start font-medium">{copy.category}</th>
+                        {withLines.map((bid) => (
+                          <th key={bid.bidId} className="py-2 pe-4 text-end font-medium">
+                            {bid.companyLabel}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((row) => (
+                        <tr key={row.id} className="border-b align-top">
+                          <th scope="row" className="py-2 pe-4 text-start font-normal">
+                            <bdi>{row.title}</bdi>
+                          </th>
+                          {row.cells.map((cell) => (
+                            <td key={cell.bidId} className="py-2 pe-4 text-end tabular-nums">
+                              <bdi dir="ltr" className={cell.lowest || cell.lowestComplete ? "font-semibold" : ""}>
+                                {money(cell.subtotal, locale)}
+                              </bdi>
+                              <span className="mt-0.5 flex flex-wrap justify-end gap-1 text-xs">
+                                {cell.lowest ? (
+                                  <span
+                                    className={`rounded px-1.5 ${cell.empty > 0 ? "bg-warning-bg text-warning" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"}`}
+                                  >
+                                    {copy.cheapest}
+                                  </span>
+                                ) : null}
+                                {cell.lowestComplete ? (
+                                  <span className="rounded bg-emerald-100 px-1.5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                    {copy.cheapestComplete}
+                                  </span>
+                                ) : null}
+                                {cell.empty > 0 ? (
+                                  <span className="rounded bg-warning-bg px-1.5 text-warning">
+                                    {interpolate(copy.notPriced, { n: String(cell.empty) })}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-b font-semibold">
+                        <th scope="row" className="py-2 pe-4 text-start">
+                          {copy.totalAsPriced}
+                        </th>
+                        {withLines.map((bid) => (
+                          <td key={bid.bidId} className="py-2 pe-4 text-end tabular-nums">
+                            <bdi dir="ltr">{money(bid.total, locale)}</bdi>
+                          </td>
+                        ))}
+                      </tr>
+                      <tr className="border-b">
+                        <th scope="row" className="py-2 pe-4 text-start font-normal">
+                          {copy.emptyLinesRow}
+                        </th>
+                        {withLines.map((bid) => (
+                          <td key={bid.bidId} className={`py-2 pe-4 text-end ${bid.emptyLines ? "text-warning" : ""}`}>
+                            {(bid.emptyLines ?? 0).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <th scope="row" className="py-2 pe-4 text-start font-normal">
+                          {copy.totalFilled}
+                        </th>
+                        {withLines.map((bid) => (
+                          <td key={bid.bidId} className="py-2 pe-4 text-end tabular-nums">
+                            <bdi dir="ltr">{money(bid.adjustedTotal, locale)}</bdi>
+                          </td>
+                        ))}
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <p className="text-muted-foreground text-xs">{copy.totalFilledHelp}</p>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap gap-2">
               {canFill && priced.length > 0 ? (

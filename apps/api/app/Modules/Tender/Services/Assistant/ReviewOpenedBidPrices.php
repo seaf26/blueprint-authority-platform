@@ -188,7 +188,18 @@ final readonly class ReviewOpenedBidPrices
             $flags = array_map(static fn (array $flag): array => [
                 'key' => $lineIds[(string) $flag['lineId']] ?? '', 'kind' => (string) $flag['kind'], 'value' => $flag['value'] ?? null,
             ], (array) ($bid['flags'] ?? []));
-            $bids[] = ['bidId' => (string) $bid['bidId'], 'company' => (string) $bid['companyLabel'], 'total' => (string) $bid['total'], 'lines' => $rates, 'appFlags' => $flags];
+            $subtotals = (array) ($bid['sections'] ?? []);
+            $emptyBySection = (array) ($bid['emptyBySection'] ?? []);
+            $categories = [];
+            foreach ($data['sheet']['sections'] ?? [] as $section) {
+                $id = (string) ($section['id'] ?? '');
+                $categories[] = ['section' => (string) ($section['title'] ?? ''), 'total' => $subtotals[$id] ?? null, 'emptyLines' => $emptyBySection[$id] ?? 0];
+            }
+            $bids[] = [
+                'bidId' => (string) $bid['bidId'], 'company' => (string) $bid['companyLabel'], 'total' => (string) $bid['total'],
+                'emptyLines' => (int) ($bid['emptyLines'] ?? 0), 'totalIfEmptyLinesPriced' => (string) ($bid['adjustedTotal'] ?? $bid['total']),
+                'categoryTotals' => $categories, 'lines' => $rates, 'appFlags' => $flags,
+            ];
         }
 
         return ['currency' => (string) ($data['currency'] ?? ''), 'lines' => $lines, 'bids' => $bids, 'lineIds' => $lineIds, 'bidIds' => $bidIds];
@@ -290,7 +301,10 @@ final readonly class ReviewOpenedBidPrices
         }
 
         // The totals as read now, so the review shows the lowest bid and the spread without opening an envelope again.
-        $totals = array_map(static fn (array $bid): array => ['bidId' => $bid['bidId'], 'company' => $bid['company'], 'total' => $bid['total']], $input['bids']);
+        $totals = array_map(static fn (array $bid): array => [
+            'bidId' => $bid['bidId'], 'company' => $bid['company'], 'total' => $bid['total'],
+            'emptyLines' => $bid['emptyLines'], 'adjustedTotal' => $bid['totalIfEmptyLinesPriced'],
+        ], $input['bids']);
         usort($totals, static fn (array $a, array $b): int => (float) $a['total'] <=> (float) $b['total']);
 
         return [
@@ -412,7 +426,8 @@ final readonly class ReviewOpenedBidPrices
             - Use only the JSON. Never invent, estimate or round a figure. Repeat rates, amounts and totals exactly as
               given. Plain percentages and counts you work out are allowed ("about 3 times", "40% above the others").
             - In text, name a line by its ref and short description, and the bidder by its company name. In "findings"
-              give the line's key, and write only what was found.
+              give the line's key, and write only what was found. Keys (L1, L2) are for "key" only: never write one in
+              any text.
             - "findings": the most important points only, each about one line and one bidder where possible:
               "check" for a rate unusually low or high against the others on the same line, or a line that is zero or
               odd (amount does not match quantity x rate); "difference" for where the bids differ most, biggest effect
@@ -420,6 +435,10 @@ final readonly class ReviewOpenedBidPrices
               work and low rates on later work (front-loading), very low rates on items whose quantity may grow,
               rate-only lines priced far apart, or a large part of the total in a few lines. Do not list lines already
               in appFlags as missing or unreadable: the app shows those itself.
+            - Each bid also has "emptyLines" (lines left without a rate), "totalIfEmptyLinesPriced" (worked out by the
+              app: each empty line at the others' average rate) and "categoryTotals". A total that is low only because
+              lines are empty is not a better price: say so when it matters, in the overview, using the app's figures.
+              In "difference" findings you may name the cheapest bid for a category that matters.
             - "pick": you MAY name the bid you see as the better choice from the prices alone, with short reasons tied
               to the figures, and in "checkFirst" the one thing to check about it before deciding. Use null if the
               prices do not support a choice. Your view is advice only.

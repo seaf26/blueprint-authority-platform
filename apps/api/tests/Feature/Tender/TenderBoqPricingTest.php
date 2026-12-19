@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Services\Assistant\SiteAssistantModel;
 use App\Modules\Tender\BoqSheet\BoqPricedWorkbook;
+use App\Modules\Tender\BoqSheet\TenderBoqComparison;
 use App\Modules\Tender\BoqSheet\TenderBoqPricing;
 use App\Modules\Tender\Services\Assistant\ReviewOpenedBidPrices;
 use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
@@ -267,7 +268,9 @@ final class TenderBoqPricingTest extends TestCase
             ->assertJsonPath('data.bids.0.flagCount', 0)
             ->assertJsonPath('data.bids.0.lines.'.self::ITEM.'.amount', '1255.00')
             ->assertJsonPath('data.bids.0.lines.'.self::RATE_ONLY.'.rate', '30')
-            ->assertJsonPath('data.bids.0.sections.c1000000-0000-4000-8000-000000000001', '1355.00');
+            ->assertJsonPath('data.bids.0.sections.c1000000-0000-4000-8000-000000000001', '1355.00')
+            ->assertJsonPath('data.bids.0.emptyLines', 0)
+            ->assertJsonPath('data.bids.0.adjustedTotal', '51355.00');
         $this->assertDatabaseCount('tender_price_access_audits', 1);
 
         Passport::actingAs($member);
@@ -276,6 +279,7 @@ final class TenderBoqPricingTest extends TestCase
             ->assertJsonPath('data.sheet', null)
             ->assertJsonPath('data.bids.0.total', '51355.00')
             ->assertJsonMissingPath('data.bids.0.lines')
+            ->assertJsonMissingPath('data.bids.0.adjustedTotal')
             ->assertJsonMissingPath('data.bids.0.flags');
 
         Passport::actingAs($procurement);
@@ -284,6 +288,35 @@ final class TenderBoqPricingTest extends TestCase
 
         Passport::actingAs($this->bidder);
         $this->getJson($comparison)->assertNotFound();
+    }
+
+    public function test_empty_lines_are_priced_at_the_average_of_the_other_bids(): void
+    {
+        $issued = [['id' => 's1', 'lines' => [
+            ['id' => 'a', 'kind' => 'item', 'quantity' => '10'],
+            ['id' => 'b', 'kind' => 'item', 'quantity' => '4'],
+            ['id' => 'c', 'kind' => 'rateOnly', 'quantity' => null],
+            ['id' => 'd', 'kind' => 'provisional', 'quantity' => null],
+        ]]];
+        $bid = static fn (string $total, array $rates): array => [
+            'status' => 'priced', 'total' => $total,
+            'lines' => (object) array_map(static fn (?string $rate): array => ['rate' => $rate], $rates),
+        ];
+        $result = TenderBoqComparison::withEmptyLineFigures([
+            $bid('100.00', ['a' => '10', 'b' => null, 'c' => null, 'd' => null]),
+            $bid('300.00', ['a' => '20', 'b' => '5', 'c' => '7', 'd' => null]),
+            $bid('400.00', ['a' => '30', 'b' => '8', 'c' => null, 'd' => null]),
+            ['status' => 'unreadable'],
+        ], $issued);
+
+        // Line b at (5+8)/2 = 6.5 x 4; the rate-only line is counted, never added; the provisional sum is not empty.
+        self::assertSame(2, $result[0]['emptyLines']);
+        self::assertSame(1, $result[0]['notAddedLines']);
+        self::assertSame('126.00', $result[0]['adjustedTotal']);
+        self::assertSame(['s1' => 2], (array) $result[0]['emptyBySection']);
+        self::assertSame(0, $result[1]['emptyLines']);
+        self::assertSame('300.00', $result[1]['adjustedTotal']);
+        self::assertArrayNotHasKey('emptyLines', $result[3]);
     }
 
     public function test_an_uploaded_priced_excel_is_read_with_the_rate_winning_and_doubts_flagged(): void
@@ -370,6 +403,7 @@ final class TenderBoqPricingTest extends TestCase
         self::assertStringContainsString('51355.00', (string) $first->json('data.review.content.overview'));
         $sent = (string) $fake->calls[0][1][0]['content'];
         self::assertStringContainsString('"rate":"125.5"', $sent);
+        self::assertStringContainsString('"totalIfEmptyLinesPriced":"51355.00"', $sent);
         self::assertStringNotContainsString('technical', $sent);
         $this->assertDatabaseHas('site_assistant_uses', ['purpose' => 'bid-price-review', 'contract_id' => null]);
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.ai-price-review.write', 'tender_package_id' => self::TENDER]);
