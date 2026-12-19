@@ -436,6 +436,7 @@ export const dashboardMessages = {
       amount: "Award amount",
       awardedAt: "Awarded",
       reason: "CEO's reason",
+      differsReason: "Why the CEO differed from the committee's recommendation",
       letterState: "Letter of Award",
       letterStates: {
         issued: "Issued, waiting for the contractor",
@@ -6522,6 +6523,7 @@ export const dashboardMessages = {
       amount: "قيمة الترسية",
       awardedAt: "تاريخ الترسية",
       reason: "سبب الرئيس التنفيذي",
+      differsReason: "سبب اختلاف الرئيس التنفيذي عن توصية اللجنة",
       letterState: "خطاب الترسية",
       letterStates: {
         issued: "صدر، في انتظار المقاول",

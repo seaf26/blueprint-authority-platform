@@ -81,6 +81,21 @@ final class TenderOpeningAwardController extends Controller
     public function award(Request $request, string $tenderId, TenderOpeningAward $workflow): JsonResponse
     {
         $body = $request->json()->all();
+        if (array_diff(array_keys($body), ['bid_id', 'reason', 'differs_reason']) !== []) {
+            return $this->error('INVALID_REQUEST', 'Unknown fields are not accepted.', 422);
+        }
+        $validator = Validator::make($body, ['bid_id' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:3', 'max:2000'], 'differs_reason' => ['sometimes', 'nullable', 'string', 'max:2000']]);
+        if ($validator->fails()) {
+            return $this->error('INVALID_REQUEST', 'A bid and a reason are required.', 422, $validator->errors()->toArray());
+        }
+        $result = $workflow->award($this->user($request), $tenderId, $body['bid_id'], trim($body['reason']), isset($body['differs_reason']) ? (string) $body['differs_reason'] : null);
+
+        return $result['status'] === 'awarded' ? $this->ok($result['data'] ?? [], 201) : $this->failure($result);
+    }
+
+    public function recommend(Request $request, string $tenderId, TenderOpeningAward $workflow): JsonResponse
+    {
+        $body = $request->json()->all();
         if (array_diff(array_keys($body), ['bid_id', 'reason']) !== []) {
             return $this->error('INVALID_REQUEST', 'Unknown fields are not accepted.', 422);
         }
@@ -88,9 +103,25 @@ final class TenderOpeningAwardController extends Controller
         if ($validator->fails()) {
             return $this->error('INVALID_REQUEST', 'A bid and a reason are required.', 422, $validator->errors()->toArray());
         }
-        $result = $workflow->award($this->user($request), $tenderId, $body['bid_id'], trim($body['reason']));
+        $result = $workflow->recommend($this->user($request), $tenderId, $body['bid_id'], trim($body['reason']));
 
-        return $result['status'] === 'awarded' ? $this->ok($result['data'] ?? [], 201) : $this->failure($result);
+        return $result['status'] === 'recommended' ? $this->ok($result['data'] ?? [], 201) : $this->failure($result);
+    }
+
+    public function answerRecommendation(Request $request, string $tenderId, string $recommendationId, TenderOpeningAward $workflow): JsonResponse
+    {
+        $body = $request->json()->all();
+        if (array_diff(array_keys($body), ['agrees', 'note']) !== []) {
+            return $this->error('INVALID_REQUEST', 'Unknown fields are not accepted.', 422);
+        }
+        $validator = Validator::make($body, ['agrees' => ['required', 'boolean'], 'note' => ['sometimes', 'nullable', 'string', 'max:2000']]);
+        $note = isset($body['note']) ? trim((string) $body['note']) : '';
+        if ($validator->fails() || (($body['agrees'] ?? null) === false && $note === '')) {
+            return $this->error('INVALID_REQUEST', 'Say whether you agree; disagreeing needs a note.', 422);
+        }
+        $result = $workflow->respondToRecommendation($this->user($request), $tenderId, $recommendationId, (bool) $body['agrees'], $note === '' ? null : $note);
+
+        return $result['status'] === 'answered' ? $this->ok($result['data'] ?? []) : $this->failure($result);
     }
 
     public function letter(Request $request, string $tenderId, TenderOpeningAward $workflow): JsonResponse
@@ -141,6 +172,9 @@ final class TenderOpeningAwardController extends Controller
             'not-assessed' => $this->error('BID_NOT_ASSESSED', 'This bid has not been technically assessed yet.', 422),
             'below-pass-mark' => $this->error('BID_BELOW_PASS_MARK', 'This bid scored below the technical pass mark.', 422),
             'not-open' => $this->error('LETTER_NOT_OPEN', 'The Letter of Award has already been answered.', 409),
+            'differs-reason-required' => $this->error('DIFFERS_REASON_REQUIRED', 'Say why you differ from the committee recommendation.', 422),
+            'recommendation-superseded' => $this->error('RECOMMENDATION_SUPERSEDED', 'The chair has changed the recommendation; answer the latest one.', 409),
+            'already-answered' => $this->error('ALREADY_ANSWERED', 'You have already answered this recommendation.', 409),
             'source-unavailable' => $this->error('SOURCE_UNAVAILABLE', 'The financial offer could not be opened.', 503),
             default => $this->error('FORBIDDEN', 'Current authority for this tender step is required.', 403),
         };

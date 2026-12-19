@@ -1,22 +1,23 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
 import { BlockerHelp } from "@/components/blocker-help";
+import { FileDropInput } from "@/components/file-drop-input";
+import { OpeningCountdown } from "@/components/tender/opening-countdown";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
-import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
 import { tenderBlockerCopy, tenderOpeningBlocker } from "@/lib/i18n/tender-blocker-copy";
-
-import { FileDropInput } from "@/components/file-drop-input";
-import { OpeningCountdown } from "@/components/tender/opening-countdown";
+import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
 
 import { BoqComparisonCard } from "./boq-comparison";
 import { AiPickBadge, PriceReviewCard } from "./price-review";
+
 type MinutesEntry = { bid_id: string; total_minor: number; currency: string; remarks: string | null };
 export type OpeningSessionData = {
   tender_id: string;
@@ -43,8 +44,35 @@ export type OpeningSessionData = {
     attendees: Array<{ account_id: string; label: string; confirmed: boolean }>;
     final: boolean;
   } | null;
-  letter_of_award: { state: string; company_label: string; amount_minor: number; currency: string; reason?: string; response_reason: string | null } | null;
-  viewer: { can_open: boolean; can_record_minutes: boolean; can_confirm_minutes: boolean; can_view_prices: boolean; can_award: boolean };
+  letter_of_award: {
+    state: string;
+    company_label: string;
+    amount_minor: number;
+    currency: string;
+    reason?: string;
+    differs_reason?: string | null;
+    response_reason: string | null;
+  } | null;
+  recommendation?: {
+    recommendation_id: string;
+    version: number;
+    bid_id: string;
+    company_label: string;
+    reason: string;
+    recommended_by: string;
+    recommended_at: string;
+    responses: Array<{ account_id: string; label: string; agrees: boolean; note: string | null; answered_at: string }>;
+    waiting: Array<{ account_id: string; label: string }>;
+  } | null;
+  viewer: {
+    can_open: boolean;
+    can_record_minutes: boolean;
+    can_confirm_minutes: boolean;
+    can_view_prices: boolean;
+    can_award: boolean;
+    can_recommend?: boolean;
+    can_respond_recommendation?: boolean;
+  };
 };
 
 const fieldClass = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm";
@@ -60,7 +88,17 @@ export function formatMoney(minor: number, currency: string, locale: DashboardLo
   return `${(minor / 100).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 }
 
-export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { locale: DashboardLocale; copy: OnboardingCopy; tenderId: string; data: OpeningSessionData }) {
+export function OpeningSessionWorkspace({
+  locale,
+  copy,
+  tenderId,
+  data,
+}: {
+  locale: DashboardLocale;
+  copy: OnboardingCopy;
+  tenderId: string;
+  data: OpeningSessionData;
+}) {
   const text = copy.tenderAward;
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -75,6 +113,13 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   const [aiPick, setAiPick] = useState<string | null>(null);
   const minutesForm = useRef<HTMLFormElement>(null);
   const [minutesCurrency, setMinutesCurrency] = useState(data.minutes?.entries[0]?.currency ?? "EGP");
+  const recommendation = data.recommendation ?? null;
+  const rec = text.recommendation;
+  // The CEO's pick in the award form: differing from the committee needs its own reason.
+  const [awardBid, setAwardBid] = useState("");
+  const [disagreeing, setDisagreeing] = useState(false);
+  const differs = recommendation !== null && awardBid !== "" && awardBid !== recommendation.bid_id;
+  const recommendLabel = recommendation ? rec.change : rec.submit;
 
   // Spec 358 part 3: totals worked out from the sealed priced BOQs go into the minutes form; the chair still records.
   function fillTotals(totals: Record<string, number>, currency: string) {
@@ -112,8 +157,18 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
         return text.minutes.superseded;
       case "AWARD_ISSUED":
         return text.minutes.locked;
+      case "DIFFERS_REASON_REQUIRED":
+        return rec.differsRequired;
+      case "RECOMMENDATION_SUPERSEDED":
+        return rec.superseded;
+      case "ALREADY_ANSWERED":
+        return rec.alreadyAnswered;
       default:
-        return result.httpStatus === 403 ? copy.common.denied : result.httpStatus === 422 ? copy.common.invalid : copy.common.failed;
+        return result.httpStatus === 403
+          ? copy.common.denied
+          : result.httpStatus === 422
+            ? copy.common.invalid
+            : copy.common.failed;
     }
   }
 
@@ -140,7 +195,9 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   function recordMinutes(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const currency = String(form.get("currency") ?? "").trim().toUpperCase();
+    const currency = String(form.get("currency") ?? "")
+      .trim()
+      .toUpperCase();
     const entries: MinutesEntry[] = [];
     for (const bid of data.bids) {
       const total = toMinorUnits(String(form.get(`total-${bid.bid_id}`) ?? ""));
@@ -170,13 +227,28 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
     setPending(true);
     setMessage(null);
     try {
-      const response = await fetch(`${base}/contract-draft`, { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": csrf }, body: outgoing });
+      const response = await fetch(`${base}/contract-draft`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRF-Token": csrf },
+        body: outgoing,
+      });
       const result = (await response.json().catch(() => ({}))) as { data?: { contract_id?: string }; code?: string };
       if (response.ok && result.data?.contract_id) {
         router.push(`/dashboard/projects/${data.project_id}/contracts/${result.data.contract_id}/draft`);
         return;
       }
-      setMessage({ ok: false, text: result.code === "LOA_NOT_ACCEPTED" ? text.contract.loaNotAccepted : response.status === 403 ? copy.common.denied : response.status === 422 ? copy.common.invalid : copy.common.failed });
+      setMessage({
+        ok: false,
+        text:
+          result.code === "LOA_NOT_ACCEPTED"
+            ? text.contract.loaNotAccepted
+            : response.status === 403
+              ? copy.common.denied
+              : response.status === 422
+                ? copy.common.invalid
+                : copy.common.failed,
+      });
     } catch {
       setMessage({ ok: false, text: copy.common.failed });
     } finally {
@@ -187,7 +259,33 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   function award(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void run(`${base}/letter-of-award`, { bid_id: String(form.get("bid") ?? ""), reason: String(form.get("reason") ?? "").trim() }, text.award.done);
+    const body: Record<string, unknown> = {
+      bid_id: String(form.get("bid") ?? ""),
+      reason: String(form.get("reason") ?? "").trim(),
+    };
+    if (differs) body.differs_reason = String(form.get("differs_reason") ?? "").trim();
+    void run(`${base}/letter-of-award`, body, text.award.done);
+  }
+
+  function recommend(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(
+      `${base}/opening-session/recommendation`,
+      { bid_id: String(form.get("bid") ?? ""), reason: String(form.get("reason") ?? "").trim() },
+      rec.saved,
+    );
+  }
+
+  function answer(agrees: boolean, note: string) {
+    if (!recommendation) return;
+    if (!agrees && note.trim() === "") return setMessage({ ok: false, text: rec.noteRequired });
+    void run(
+      `${base}/opening-session/recommendation/${recommendation.recommendation_id}/answer`,
+      { agrees, note: note.trim() === "" ? null : note.trim() },
+      rec.answered,
+      () => setDisagreeing(false),
+    );
   }
 
   return (
@@ -222,7 +320,11 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
             />
             {viewer.can_open ? (
               <div>
-                <Button type="button" disabled={pending} onClick={() => run(`${base}/opening-session`, undefined, text.session.opened)}>
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => run(`${base}/opening-session`, undefined, text.session.opened)}
+                >
                   {pending ? text.session.opening : text.session.open}
                 </Button>
               </div>
@@ -252,14 +354,30 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                 <tbody>
                   {data.bids.map((bid) => (
                     <tr key={bid.bid_id} className="border-b align-top">
-                      <td className="py-3 pe-4 font-medium">{bid.company_label}{aiPick === bid.bid_id ? <AiPickBadge locale={locale} /> : null}</td>
+                      <td className="py-3 pe-4 font-medium">
+                        {bid.company_label}
+                        {aiPick === bid.bid_id ? <AiPickBadge locale={locale} /> : null}
+                      </td>
                       <td className="py-3 pe-4">{formatDate(bid.received_at, locale)}</td>
-                      <td className="py-3 pe-4">{bid.technical_score_percentage === null ? copy.common.none : `${bid.technical_score_percentage}%`}{bid.meets_pass_mark === false ? <span className="text-destructive ms-2 text-xs">{text.award.belowPassMarkBadge}</span> : null}</td>
-                      <td className="py-3 pe-4">{bid.minutes_entry ? formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale) : copy.common.none}</td>
+                      <td className="py-3 pe-4">
+                        {bid.technical_score_percentage === null
+                          ? copy.common.none
+                          : `${bid.technical_score_percentage}%`}
+                        {bid.meets_pass_mark === false ? (
+                          <span className="text-destructive ms-2 text-xs">{text.award.belowPassMarkBadge}</span>
+                        ) : null}
+                      </td>
+                      <td className="py-3 pe-4">
+                        {bid.minutes_entry
+                          ? formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale)
+                          : copy.common.none}
+                      </td>
                       <td className="py-3">
                         {viewer.can_view_prices ? (
                           <Button asChild variant="outline" size="sm">
-                            <a href={`${base}/opening-session/bids/${bid.bid_id}/financial-offer`}>{text.bids.download}</a>
+                            <a href={`${base}/opening-session/bids/${bid.bid_id}/financial-offer`}>
+                              {text.bids.download}
+                            </a>
                           </Button>
                         ) : (
                           copy.common.none
@@ -272,7 +390,12 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
             </CardContent>
           </Card>
 
-          <BoqComparisonCard tenderId={tenderId} locale={locale} canFill={viewer.can_record_minutes} onFill={fillTotals} />
+          <BoqComparisonCard
+            tenderId={tenderId}
+            locale={locale}
+            canFill={viewer.can_record_minutes}
+            onFill={fillTotals}
+          />
 
           <PriceReviewCard tenderId={tenderId} locale={locale} onPick={setAiPick} />
 
@@ -282,7 +405,8 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
               <p className="text-muted-foreground text-sm leading-6">{text.minutes.about}</p>
               {data.minutes ? (
                 <CardDescription>
-                  {interpolate(text.minutes.version, { version: data.minutes.version })} — {data.minutes.final ? text.minutes.final : text.minutes.notFinal}
+                  {interpolate(text.minutes.version, { version: data.minutes.version })} —{" "}
+                  {data.minutes.final ? text.minutes.final : text.minutes.notFinal}
                 </CardDescription>
               ) : (
                 <CardDescription>{text.minutes.none}</CardDescription>
@@ -302,7 +426,17 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                   </ul>
                   {viewer.can_confirm_minutes ? (
                     <div>
-                      <Button type="button" disabled={pending} onClick={() => run(`${base}/opening-session/minutes/${data.minutes?.minutes_id}/confirm`, undefined, text.minutes.confirmedNow)}>
+                      <Button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          run(
+                            `${base}/opening-session/minutes/${data.minutes?.minutes_id}/confirm`,
+                            undefined,
+                            text.minutes.confirmedNow,
+                          )
+                        }
+                      >
                         {text.minutes.confirm}
                       </Button>
                     </div>
@@ -316,7 +450,15 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                   <p className="text-muted-foreground text-xs">{text.minutes.recordHelp}</p>
                   <label className="grid max-w-40 gap-1.5 text-sm">
                     {text.minutes.currency}
-                    <input name="currency" value={minutesCurrency} onChange={(event) => setMinutesCurrency(event.target.value.toUpperCase())} maxLength={3} dir="ltr" className={fieldClass} required />
+                    <input
+                      name="currency"
+                      value={minutesCurrency}
+                      onChange={(event) => setMinutesCurrency(event.target.value.toUpperCase())}
+                      maxLength={3}
+                      dir="ltr"
+                      className={fieldClass}
+                      required
+                    />
                   </label>
                   {data.bids.map((bid) => {
                     const entry = data.minutes?.entries.find((item) => item.bid_id === bid.bid_id);
@@ -325,18 +467,35 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                         <p className="self-end pb-2 font-medium text-sm">{bid.company_label}</p>
                         <label className="grid gap-1.5 text-sm">
                           {interpolate(text.minutes.total, { currency: minutesCurrency })}
-                          <input name={`total-${bid.bid_id}`} defaultValue={entry ? (entry.total_minor / 100).toFixed(2) : ""} inputMode="decimal" dir="ltr" className={fieldClass} required />
+                          <input
+                            name={`total-${bid.bid_id}`}
+                            defaultValue={entry ? (entry.total_minor / 100).toFixed(2) : ""}
+                            inputMode="decimal"
+                            dir="ltr"
+                            className={fieldClass}
+                            required
+                          />
                         </label>
                         <label className="grid gap-1.5 text-sm">
                           {text.minutes.remarks}
-                          <input name={`remarks-${bid.bid_id}`} defaultValue={entry?.remarks ?? ""} maxLength={500} className={fieldClass} />
+                          <input
+                            name={`remarks-${bid.bid_id}`}
+                            defaultValue={entry?.remarks ?? ""}
+                            maxLength={500}
+                            className={fieldClass}
+                          />
                         </label>
                       </div>
                     );
                   })}
                   <label className="grid gap-1.5 text-sm">
                     {text.minutes.notes}
-                    <textarea name="notes" defaultValue={data.minutes?.notes ?? ""} maxLength={5000} className={`${fieldClass} min-h-20`} />
+                    <textarea
+                      name="notes"
+                      defaultValue={data.minutes?.notes ?? ""}
+                      maxLength={5000}
+                      className={`${fieldClass} min-h-20`}
+                    />
                   </label>
                   <div>
                     <Button type="submit" disabled={pending}>
@@ -348,19 +507,153 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
             </CardContent>
           </Card>
 
+          {data.minutes?.final && (recommendation || viewer.can_recommend || viewer.can_award) ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{rec.title}</CardTitle>
+                <CardDescription>{rec.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-4 text-sm">
+                {recommendation ? (
+                  <div className="grid gap-3 rounded-md border p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-foreground px-2.5 py-0.5 text-xs font-medium">
+                        {rec.badge}
+                      </span>
+                      <p className="font-semibold">{recommendation.company_label}</p>
+                    </div>
+                    <p>{recommendation.reason}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {interpolate(rec.by, { name: recommendation.recommended_by, version: recommendation.version })}
+                    </p>
+                    <div className="grid gap-1.5">
+                      <p className="font-medium">{rec.membersTitle}</p>
+                      {recommendation.responses.length === 0 && recommendation.waiting.length === 0 ? (
+                        <p className="text-muted-foreground">{rec.noMembers}</p>
+                      ) : null}
+                      <ul className="grid gap-1.5">
+                        {recommendation.responses.map((response) => (
+                          <li key={response.account_id}>
+                            <span className="font-medium">{response.label}</span> —{" "}
+                            {response.agrees ? rec.agrees : rec.disagrees}
+                            {response.note ? <span className="text-muted-foreground"> · {response.note}</span> : null}
+                          </li>
+                        ))}
+                        {recommendation.waiting.map((person) => (
+                          <li key={person.account_id} className="text-muted-foreground">
+                            {person.label} — {rec.waiting}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">{viewer.can_recommend ? rec.noneChair : rec.none}</p>
+                )}
+
+                {viewer.can_respond_recommendation && recommendation ? (
+                  <form
+                    className="grid gap-3 rounded-md border p-4"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      answer(false, String(new FormData(event.currentTarget).get("note") ?? ""));
+                    }}
+                  >
+                    <p className="font-medium">{rec.yourView}</p>
+                    {disagreeing ? (
+                      <>
+                        <label className="grid gap-1.5">
+                          {rec.noteLabel}
+                          <textarea name="note" required maxLength={2000} className={`${fieldClass} min-h-20`} />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="submit" variant="outline" disabled={pending}>
+                            {rec.sendDisagree}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={pending}
+                            onClick={() => setDisagreeing(false)}
+                          >
+                            {rec.cancel}
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" disabled={pending} onClick={() => answer(true, "")}>
+                          {rec.agree}
+                        </Button>
+                        <Button type="button" variant="outline" disabled={pending} onClick={() => setDisagreeing(true)}>
+                          {rec.disagree}
+                        </Button>
+                      </div>
+                    )}
+                  </form>
+                ) : null}
+
+                {viewer.can_recommend ? (
+                  <form onSubmit={recommend} className="grid gap-3 rounded-md border p-4">
+                    <p className="font-medium">{recommendation ? rec.changeTitle : rec.formTitle}</p>
+                    <label className="grid gap-1.5">
+                      {rec.bid}
+                      <select name="bid" required defaultValue={recommendation?.bid_id ?? ""} className={fieldClass}>
+                        <option value="" disabled />
+                        {data.bids.map((bid) => (
+                          <option key={bid.bid_id} value={bid.bid_id}>
+                            {bid.company_label}
+                            {bid.minutes_entry
+                              ? ` — ${formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale)}`
+                              : ""}
+                            {bid.technical_score_percentage === null ? "" : ` — ${bid.technical_score_percentage}%`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="grid gap-1.5">
+                      {rec.reason}
+                      <textarea
+                        name="reason"
+                        required
+                        minLength={3}
+                        maxLength={2000}
+                        className={`${fieldClass} min-h-24`}
+                      />
+                    </label>
+                    {recommendation ? <p className="text-muted-foreground text-xs">{rec.changeNote}</p> : null}
+                    <div>
+                      <Button type="submit" disabled={pending}>
+                        {pending ? copy.common.saving : recommendLabel}
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {data.letter_of_award ? (
             <Card>
               <CardHeader>
                 <CardTitle>{text.letter.title}</CardTitle>
                 <CardDescription>
-                  {data.letter_of_award.company_label} — {formatMoney(data.letter_of_award.amount_minor, data.letter_of_award.currency, locale)} —{" "}
-                  {text.letter.statuses[data.letter_of_award.state as keyof typeof text.letter.statuses] ?? data.letter_of_award.state}
+                  {data.letter_of_award.company_label} —{" "}
+                  {formatMoney(data.letter_of_award.amount_minor, data.letter_of_award.currency, locale)} —{" "}
+                  {text.letter.statuses[data.letter_of_award.state as keyof typeof text.letter.statuses] ??
+                    data.letter_of_award.state}
                 </CardDescription>
               </CardHeader>
               {data.letter_of_award.reason ? (
                 <CardContent className="text-sm">
                   <p className="font-medium">{text.letter.reasonLabel}</p>
                   <p>{data.letter_of_award.reason}</p>
+                  {data.letter_of_award.differs_reason ? (
+                    <>
+                      <p className="mt-2 font-medium">{rec.differsLabel}</p>
+                      <p>{data.letter_of_award.differs_reason}</p>
+                    </>
+                  ) : null}
                   {data.letter_of_award.response_reason ? (
                     <>
                       <p className="mt-2 font-medium">{text.letter.declineReason}</p>
@@ -381,7 +674,9 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
               <CardContent>
                 {data.contract_id ? (
                   <Button asChild>
-                    <Link href={`/dashboard/projects/${data.project_id}/contracts/${data.contract_id}/draft`}>{text.contract.open}</Link>
+                    <Link href={`/dashboard/projects/${data.project_id}/contracts/${data.contract_id}/draft`}>
+                      {text.contract.open}
+                    </Link>
                   </Button>
                 ) : (
                   <form onSubmit={createContract} className="grid gap-4 sm:grid-cols-2">
@@ -391,11 +686,25 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                     </label>
                     <label className="grid gap-1.5 text-sm">
                       {text.contract.retention}
-                      <input name="retention" defaultValue="5" inputMode="decimal" dir="ltr" required className={fieldClass} />
+                      <input
+                        name="retention"
+                        defaultValue="5"
+                        inputMode="decimal"
+                        dir="ltr"
+                        required
+                        className={fieldClass}
+                      />
                     </label>
                     <label className="grid gap-1.5 text-sm">
                       {text.contract.payment}
-                      <input name="payment" defaultValue="30" inputMode="numeric" dir="ltr" required className={fieldClass} />
+                      <input
+                        name="payment"
+                        defaultValue="30"
+                        inputMode="numeric"
+                        dir="ltr"
+                        required
+                        className={fieldClass}
+                      />
                     </label>
                     <label className="grid gap-1.5 text-sm">
                       {text.contract.completion}
@@ -420,24 +729,64 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
               </CardHeader>
               <CardContent>
                 <form onSubmit={award} className="grid gap-4">
-                  {data.technical_pass_mark_percentage != null ? <p className="text-muted-foreground text-sm">{text.award.passMarkNote.replace("{mark}", String(data.technical_pass_mark_percentage))}</p> : null}
+                  {data.technical_pass_mark_percentage != null ? (
+                    <p className="text-muted-foreground text-sm">
+                      {text.award.passMarkNote.replace("{mark}", String(data.technical_pass_mark_percentage))}
+                    </p>
+                  ) : null}
                   <label className="grid gap-1.5 text-sm">
                     {text.award.bid}
-                    <select name="bid" required defaultValue="" className={fieldClass}>
+                    <select
+                      name="bid"
+                      required
+                      value={awardBid}
+                      onChange={(event) => setAwardBid(event.target.value)}
+                      className={fieldClass}
+                    >
                       <option value="" disabled />
                       {data.bids.map((bid) => (
-                        <option key={bid.bid_id} value={bid.bid_id} disabled={bid.technical_score_percentage === null || bid.meets_pass_mark === false}>
+                        <option
+                          key={bid.bid_id}
+                          value={bid.bid_id}
+                          disabled={bid.technical_score_percentage === null || bid.meets_pass_mark === false}
+                        >
+                          {recommendation?.bid_id === bid.bid_id ? `${rec.badge}: ` : ""}
                           {bid.company_label}
-                          {bid.minutes_entry ? ` — ${formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale)}` : ""}
-                          {bid.technical_score_percentage === null ? ` (${text.award.notAssessedOption})` : bid.meets_pass_mark === false ? ` (${text.award.belowPassMarkBadge})` : ""}
+                          {bid.minutes_entry
+                            ? ` — ${formatMoney(bid.minutes_entry.total_minor, bid.minutes_entry.currency, locale)}`
+                            : ""}
+                          {bid.technical_score_percentage === null
+                            ? ` (${text.award.notAssessedOption})`
+                            : bid.meets_pass_mark === false
+                              ? ` (${text.award.belowPassMarkBadge})`
+                              : ""}
                         </option>
                       ))}
                     </select>
                   </label>
+                  <p className="text-muted-foreground text-xs">{recommendation ? rec.awardHint : rec.awardHintNone}</p>
                   <label className="grid gap-1.5 text-sm">
                     {text.award.reason}
-                    <textarea name="reason" required minLength={3} maxLength={2000} className={`${fieldClass} min-h-24`} />
+                    <textarea
+                      name="reason"
+                      required
+                      minLength={3}
+                      maxLength={2000}
+                      className={`${fieldClass} min-h-24`}
+                    />
                   </label>
+                  {differs ? (
+                    <label className="grid gap-1.5 text-sm">
+                      {interpolate(rec.differsField, { company: recommendation?.company_label ?? "" })}
+                      <textarea
+                        name="differs_reason"
+                        required
+                        minLength={3}
+                        maxLength={2000}
+                        className={`${fieldClass} min-h-20`}
+                      />
+                    </label>
+                  ) : null}
                   <div>
                     <Button type="submit" disabled={pending}>
                       {pending ? copy.common.saving : text.award.submit}

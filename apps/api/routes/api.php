@@ -388,6 +388,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.opening-session.minutes.record');
         Route::post('tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm', [TenderOpeningAwardController::class, 'confirmMinutes'])
             ->whereUuid('tenderId')->whereUuid('minutesId')->name('tender.opening-session.minutes.confirm');
+        Route::post('tenders/{tenderId}/opening-session/recommendation', [TenderOpeningAwardController::class, 'recommend'])
+            ->whereUuid('tenderId')->name('tender.opening-session.recommendation.record');
+        Route::post('tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer', [TenderOpeningAwardController::class, 'answerRecommendation'])
+            ->whereUuid('tenderId')->whereUuid('recommendationId')->name('tender.opening-session.recommendation.answer');
         Route::get('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'letter'])
             ->whereUuid('tenderId')->name('tender.letter-of-award.show');
         Route::post('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'award'])

@@ -208,6 +208,60 @@ final class TenderOpeningAndAwardTest extends TestCase
         self::assertSame(['declined', 'issued'], DB::table('tender_letters_of_award')->orderBy('awarded_at')->orderBy('state')->pluck('state')->sort()->values()->all());
     }
 
+    /** Owner 19 Dec 2026: the chair recommends, members agree or disagree, the CEO may differ but must say why. */
+    public function test_the_committee_recommends_and_the_ceo_must_explain_a_different_award(): void
+    {
+        Passport::actingAs($this->chair);
+        $this->postJson($this->url('opening-session'))->assertCreated();
+        $entries = [
+            ['bid_id' => $this->bids[$this->contractorA], 'total_minor' => 100_000_000, 'currency' => 'EGP', 'remarks' => null],
+            ['bid_id' => $this->bids[$this->contractorB], 'total_minor' => 95_000_000, 'currency' => 'EGP', 'remarks' => null],
+        ];
+        $minutesId = $this->postJson($this->url('opening-session/minutes'), ['entries' => $entries])->assertCreated()->json('data.minutes_id');
+        // Not before the minutes are final.
+        $this->postJson($this->url('opening-session/recommendation'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Best method'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'MINUTES_NOT_FINAL');
+        $this->postJson($this->url('opening-session/minutes/'.$minutesId.'/commands:confirm'))->assertOk();
+        Passport::actingAs($this->member);
+        $this->postJson($this->url('opening-session/minutes/'.$minutesId.'/commands:confirm'))->assertOk()->assertJsonPath('data.final', true);
+        // Only the chair recommends.
+        $this->postJson($this->url('opening-session/recommendation'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Best method'])->assertForbidden();
+
+        Passport::actingAs($this->chair);
+        $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.viewer.can_recommend', true)->assertJsonPath('data.recommendation', null);
+        $first = $this->postJson($this->url('opening-session/recommendation'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Best method'])
+            ->assertCreated()->assertJsonPath('data.version', 1)->json('data.recommendation_id');
+        $recommendationId = $this->postJson($this->url('opening-session/recommendation'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Lowest price, sound method'])
+            ->assertCreated()->assertJsonPath('data.version', 2)->json('data.recommendation_id');
+        // The chair does not answer his own recommendation.
+        $this->postJson($this->url('opening-session/recommendation/'.$recommendationId.'/commands:answer'), ['agrees' => true])->assertForbidden();
+
+        Passport::actingAs($this->member);
+        $this->getJson($this->url('opening-session'))->assertOk()->assertJsonPath('data.viewer.can_respond_recommendation', true)
+            ->assertJsonPath('data.recommendation.waiting.0.account_id', $this->accounts['member']);
+        $this->postJson($this->url('opening-session/recommendation/'.$first.'/commands:answer'), ['agrees' => true])->assertStatus(409)->assertJsonPath('error.code', 'RECOMMENDATION_SUPERSEDED');
+        $this->postJson($this->url('opening-session/recommendation/'.$recommendationId.'/commands:answer'), ['agrees' => false])->assertUnprocessable();
+        $this->postJson($this->url('opening-session/recommendation/'.$recommendationId.'/commands:answer'), ['agrees' => false, 'note' => 'Programme too tight'])
+            ->assertOk()->assertJsonPath('data.agrees', false);
+        $this->postJson($this->url('opening-session/recommendation/'.$recommendationId.'/commands:answer'), ['agrees' => true])->assertStatus(409)->assertJsonPath('error.code', 'ALREADY_ANSWERED');
+
+        Passport::actingAs($this->ceo);
+        $this->getJson($this->url('opening-session'))->assertOk()
+            ->assertJsonPath('data.recommendation.bid_id', $this->bids[$this->contractorB])
+            ->assertJsonPath('data.recommendation.responses.0.agrees', false)
+            ->assertJsonPath('data.recommendation.responses.0.note', 'Programme too tight')
+            ->assertJsonPath('data.recommendation.waiting', []);
+        // Awarding another bid than the recommendation needs a reason of its own.
+        $this->seedTechnicalAssessment($this->tender, $this->bids[$this->contractorA], $this->accounts['directorA']);
+        $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Stronger team'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'DIFFERS_REASON_REQUIRED');
+        $this->postJson($this->url('letter-of-award'), ['bid_id' => $this->bids[$this->contractorA], 'reason' => 'Stronger team', 'differs_reason' => 'Member doubts on programme'])->assertCreated();
+        $this->getJson($this->url('letter-of-award'))->assertOk()->assertJsonPath('data.differs_reason', 'Member doubts on programme');
+        // Once awarded, the recommendation cannot change.
+        Passport::actingAs($this->chair);
+        $this->postJson($this->url('opening-session/recommendation'), ['bid_id' => $this->bids[$this->contractorB], 'reason' => 'Again'])->assertStatus(409);
+    }
+
     public function test_a_bid_below_the_configured_technical_pass_mark_cannot_be_awarded(): void
     {
         Passport::actingAs($this->chair);
