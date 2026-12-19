@@ -165,6 +165,36 @@ final class TenderBoqPricingTest extends TestCase
             ->assertJsonPath('data.total', '51255.83')->assertJsonPath('data.missingLineIds', []);
     }
 
+    public function test_library_fill_offers_own_cost_only_for_the_same_work_and_unit(): void
+    {
+        $item = fn (string $company, string $code, string $description, string $unit, float $cost): array => [
+            'id' => (string) Str::uuid(), 'company_id' => $company, 'code' => $code, 'description' => $description, 'unit' => $unit,
+            'parts' => json_encode([['kind' => 'material', 'name' => 'Part', 'unit' => $unit, 'quantity' => 1, 'wastePct' => 0, 'unitCost' => $cost]], JSON_THROW_ON_ERROR),
+            'record_version' => 1, 'created_by_account_id' => self::CONTRACTOR_ACCOUNT, 'updated_by_account_id' => self::CONTRACTOR_ACCOUNT,
+            'created_at' => now(), 'updated_at' => now(),
+        ];
+        DB::table('company_rate_items')->insert([
+            $item(self::CONTRACTOR, 'C-1', 'توريد وتركيب الخرسانة العادية', 'م3', 900),
+            $item(self::CONTRACTOR, 'C-2', 'عزل', 'م', 40),
+            $item(self::CONTRACTOR, 'C-3', 'Extra excavation in rock', 'm3', 70),
+            $item(self::OWNER, 'O-1', 'عزل', 'م2', 1),
+        ]);
+
+        $found = $this->getJson(self::PATH.'/library-matches')->assertOk()->assertJsonPath('data.libraryItems', 3);
+        $matches = collect($found->json('data.matches'))->keyBy('lineId');
+        self::assertSame('C-1', $matches[self::ITEM]['code']);
+        self::assertSame('exact', $matches[self::ITEM]['confidence']);
+        self::assertEquals(900, $matches[self::ITEM]['cost']);
+        // Another company's item never shows, and the same words with another unit do not match.
+        self::assertFalse($matches->has(self::ITEM_TWO));
+        self::assertFalse($matches->has(self::PROVISIONAL));
+        self::assertSame('close', $matches[self::RATE_ONLY]['confidence']);
+        self::assertSame(0, DB::table('tender_bid_boq_price_drafts')->count());
+
+        Passport::actingAs($this->owner);
+        $this->getJson(self::PATH.'/library-matches')->assertNotFound();
+    }
+
     public function test_seal_names_missing_rates_then_seals_the_priced_excel_and_submits(): void
     {
         $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5'], 'recordVersion' => 0])->assertOk();

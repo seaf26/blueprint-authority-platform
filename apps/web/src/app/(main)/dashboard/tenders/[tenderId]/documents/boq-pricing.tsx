@@ -18,6 +18,8 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
 
+import { BoqLibraryFill } from "./boq-library-fill";
+
 /**
  * Spec 358 part 2: a bidder prices the tender's BOQ sheet right on the bid page. Rates save themselves privately for
  * the bidder's company. A priced Excel can be uploaded instead; the bidder sees what was read and confirms it first.
@@ -370,6 +372,21 @@ export function BoqPricing({
           ) : null}
         </p>
       </div>
+
+      {locked ? null : (
+        <BoqLibraryFill
+          path={`${path}/library`}
+          locale={locale}
+          sheet={sheet}
+          rates={rates}
+          request={api}
+          onApply={(filled) => {
+            // Never replace a rate typed while the list was open.
+            changeRates({ ...filled, ...ratesRef.current });
+            void flush();
+          }}
+        />
+      )}
 
       <div className="max-h-[32rem] overflow-auto rounded-md border">
         <table className="w-full min-w-[40rem] border-collapse text-sm">

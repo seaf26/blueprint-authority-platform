@@ -197,16 +197,18 @@ export default async function Page({ params, searchParams }: PageProps) {
       {/* Owner rule 10 Dec 2026: figures show at once; the panel carries its own title. */}
       <DesignProgressPanel locale={locale} timeZone={timeZone} metrics={metrics && metrics.projectId === projectId ? metrics : null} />
 
-      <Fold title={dashboardMessages[locale].workspace.design.drawingsOverview.noticesTitle}>
-        <ProjectNotificationsPanel
-          projectId={projectId}
-          locale={locale}
-          timeZone={timeZone}
-          status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
-          initialItems={notifications.status === "ready" ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned") : []}
-          copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
-        />
-      </Fold>
+      {notifications.status === "inaccessible" ? null : (
+        <Fold title={dashboardMessages[locale].workspace.design.drawingsOverview.noticesTitle}>
+          <ProjectNotificationsPanel
+            projectId={projectId}
+            locale={locale}
+            timeZone={timeZone}
+            status={notifications.status === "ready" ? "ready" : "unavailable"}
+            initialItems={notifications.status === "ready" ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned") : []}
+            copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
+          />
+        </Fold>
+      )}
 
       <Suspense fallback={<DesignDependencyPanel projectId={projectId} locale={locale} timeZone={timeZone} result={null} />}>
         <DesignDependencySection handle={handle} locale={locale} timeZone={timeZone} projectId={projectId} />

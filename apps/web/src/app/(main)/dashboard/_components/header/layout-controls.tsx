@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Settings } from "lucide-react";
+import { Check, Palette } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
 import { Button } from "@/components/ui/button";
@@ -95,9 +95,9 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button aria-label={copy.title} size={showLabel ? "sm" : "icon"} variant={showLabel ? "outline" : "default"}>
-          <Settings />
-          {showLabel ? copy.title : null}
+        <Button aria-label={copy.appearanceButton} size="sm" variant="outline">
+          <Palette aria-hidden="true" />
+          <span className={showLabel ? undefined : "hidden sm:inline"}>{copy.appearanceButton}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[min(80vh,40rem)] w-80 overflow-y-auto">
@@ -107,6 +107,28 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
             <p className="text-muted-foreground text-xs">{copy.description}</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
+            <div className="space-y-1">
+              <Label className="font-medium text-xs">{copy.themeMode}</Label>
+              <ToggleGroup
+                size="sm"
+                spacing={0}
+                variant="outline"
+                type="single"
+                value={themeMode}
+                onValueChange={onThemeModeChange}
+              >
+                <ToggleGroupItem value="light" aria-label={copy.light}>
+                  {copy.light}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="dark" aria-label={copy.dark}>
+                  {copy.dark}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="system" aria-label={copy.system}>
+                  {copy.system}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
             <fieldset className="space-y-1.5">
               <legend className="mb-1.5 font-medium text-xs">{copy.colorTheme}</legend>
               <div className="grid grid-cols-4 gap-1.5">
@@ -201,28 +223,6 @@ export function LayoutControls({ locale, showLabel = false }: { locale: Dashboar
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="font-medium text-xs">{copy.themeMode}</Label>
-              <ToggleGroup
-                size="sm"
-                spacing={0}
-                variant="outline"
-                type="single"
-                value={themeMode}
-                onValueChange={onThemeModeChange}
-              >
-                <ToggleGroupItem value="light" aria-label={copy.light}>
-                  {copy.light}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="dark" aria-label={copy.dark}>
-                  {copy.dark}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="system" aria-label={copy.system}>
-                  {copy.system}
-                </ToggleGroupItem>
-              </ToggleGroup>
             </div>
 
             <div className="space-y-1">

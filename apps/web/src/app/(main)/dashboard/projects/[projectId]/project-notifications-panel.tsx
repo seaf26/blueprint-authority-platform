@@ -283,6 +283,9 @@ export function ProjectNotificationsPanel({
       : { projectId, filter: "all", hiddenCategories: [] }));
   };
 
+  // Someone with no access to this project's notices sees no card at all, not a message about access.
+  if (status === "inaccessible") return null;
+
   return (
     <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>

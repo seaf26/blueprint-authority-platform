@@ -56,6 +56,28 @@ final readonly class SuggestBoqRateItems
         if ($context === null) {
             return ['status' => 'inaccessible'];
         }
+
+        return $this->match($context, $lines, $locale);
+    }
+
+    /** Whether an AI match can be asked for now by this company. */
+    public function availableFor(string $companyId): bool
+    {
+        return $this->model->isConfigured() && $this->remainingThisMonth($companyId) > 0;
+    }
+
+    /**
+     * The same match for a caller that has already checked access (the tender BOQ fill). Only wording and units go out.
+     *
+     * @param  array{accountId:string,companyId:string,items:list<array<string,mixed>>}  $context
+     * @param  list<array{line:int,ref:?string,description:string,unit:?string}>  $lines
+     * @return array{status:string,suggestions?:list<array<string,mixed>>,noMatch?:list<array{line:int,reason:string}>,remainingThisMonth?:int}
+     */
+    public function match(array $context, array $lines, string $locale): array
+    {
+        if (! $this->model->isConfigured()) {
+            return ['status' => 'unavailable'];
+        }
         if ($context['items'] === []) {
             return ['status' => 'empty-library'];
         }

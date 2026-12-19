@@ -4,8 +4,6 @@ import { useTransition } from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Languages } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
@@ -27,7 +25,6 @@ export function LocaleSwitcher({ locale }: { locale: DashboardLocale }) {
 
   return (
     <Button aria-label={label} disabled={isPending} onClick={switchLocale} size="sm" type="button" variant="outline">
-      <Languages aria-hidden="true" />
       {label}
     </Button>
   );

@@ -1793,7 +1793,7 @@ export const dashboardMessages = {
           siteMeetingActionCompletedNotice:
             "A Site meeting action was completed. Open the Site workspace to review the meeting minutes.",
           noNotifications: "There are no current project notifications.",
-          notificationsUnavailable: "Project notifications are unavailable to your current access.",
+          notificationsUnavailable: "Project notifications could not be loaded. Reload the page.",
           markNotificationRead: "Mark read",
           markAllNotificationsRead: "Mark all read",
           notificationsUpdating: "Updating notifications…",
@@ -3706,6 +3706,7 @@ export const dashboardMessages = {
     },
     preferences: {
       title: "Preferences",
+      appearanceButton: "Appearance",
       description: "Customize your dashboard layout preferences.",
       preset: "Theme preset",
       fonts: "Fonts",
@@ -7837,7 +7838,7 @@ export const dashboardMessages = {
           siteMeetingActionCompletedNotice:
             "اكتمل إجراء من إجراءات اجتماع الموقع. افتح مساحة الموقع لمراجعة محضر الاجتماع.",
           noNotifications: "لا توجد إشعارات حالية للمشروع.",
-          notificationsUnavailable: "إشعارات المشروع غير متاحة وفق صلاحياتك الحالية.",
+          notificationsUnavailable: "تعذّر تحميل إشعارات المشروع. أعد تحميل الصفحة.",
           markNotificationRead: "تعليم كمقروء",
           markAllNotificationsRead: "تعليم الكل كمقروء",
           notificationsUpdating: "جارٍ تحديث الإشعارات…",
@@ -9681,6 +9682,7 @@ export const dashboardMessages = {
     },
     preferences: {
       title: "التفضيلات",
+      appearanceButton: "المظهر",
       description: "خصّص إعدادات وتخطيط لوحة التحكم.",
       preset: "نسق الألوان",
       fonts: "الخطوط",

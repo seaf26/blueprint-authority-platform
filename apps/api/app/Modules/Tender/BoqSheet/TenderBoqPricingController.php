@@ -18,7 +18,7 @@ final class TenderBoqPricingController extends Controller
         'description' => 'Description / البيان',
         'unit' => 'Unit / الوحدة',
         'quantity' => 'Quantity / الكمية',
-        'rate' => 'Rate / الفئة',
+        'rate' => 'Unit rate / سعر الوحدة',
         'amount' => 'Amount / الإجمالي',
         'lineId' => 'Line id (do not change)',
         'kind' => 'Line type',
@@ -61,6 +61,30 @@ final class TenderBoqPricingController extends Controller
         return $this->respond($pricing->seal($user, $tenderId, $commandId, $input['recordVersion'], self::LABELS));
     }
 
+    /** Spec 358: offers from the bidder company's own rate library; nothing is saved. */
+    public function libraryMatches(Request $request, string $tenderId, TenderBoqLibraryFill $fill): JsonResponse
+    {
+        $user = $request->user();
+
+        return $this->respond($user instanceof User && $request->query() === [] ? $fill->matches($user, $tenderId) : ['status' => 'inaccessible']);
+    }
+
+    public function libraryAssist(Request $request, string $tenderId, TenderBoqLibraryFill $fill): JsonResponse
+    {
+        $user = $request->user();
+        $input = $request->json()->all();
+        $keys = array_keys($input);
+        sort($keys);
+        $lineIds = $input['lineIds'] ?? null;
+        if (! $user instanceof User || $keys !== ['lineIds', 'locale'] || ! in_array($input['locale'], ['en', 'ar'], true)
+            || ! is_array($lineIds) || $lineIds === [] || count($lineIds) > BoqSheetValues::MAX_LINES
+            || array_filter($lineIds, static fn (mixed $id): bool => ! is_string($id)) !== []) {
+            return $this->error('VALIDATION_FAILED', 'Send lineIds and locale.', 422);
+        }
+
+        return $this->respond($fill->assist($user, $tenderId, array_values($lineIds), $input['locale']));
+    }
+
     /** @param  array{status:string,data?:array<string,mixed>,missing?:list<string>}  $result */
     private function respond(array $result): JsonResponse
     {
@@ -81,6 +105,8 @@ final class TenderBoqPricingController extends Controller
             'already-submitted', 'envelope-already-uploaded' => $this->error('BID_ALREADY_SUBMITTED', 'A financial envelope already exists for this bid.', 409),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The command id was already used with different prices.', 409),
             'denied' => $this->error('FORBIDDEN', 'Current qualified Estimator bid-submission authority is required.', 403),
+            'assistant-limit' => $this->error('ASSISTANT_LIMIT_REACHED', 'This company has used its assistant answers for this month.', 429),
+            'assistant-failed' => $this->error('ASSISTANT_UNAVAILABLE', 'The assistant did not answer. Try again.', 503),
             'financial-key-unavailable', 'source-unavailable' => $this->error('SOURCE_UNAVAILABLE', 'The prices could not be sealed now. Try again.', 503),
             default => $this->error('NOT_FOUND', 'Not found.', 404),
         };

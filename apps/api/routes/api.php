@@ -751,6 +751,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->middleware('throttle:120,1')->name('tender.boq-prices.update');
         Route::post('tenders/{tenderId}/my-bid/boq-prices/commands:seal', [TenderBoqPricingController::class, 'seal'])
             ->whereUuid('tenderId')->middleware('throttle:20,1')->name('tender.boq-prices.seal');
+        Route::get('tenders/{tenderId}/my-bid/boq-prices/library-matches', [TenderBoqPricingController::class, 'libraryMatches'])
+            ->whereUuid('tenderId')->middleware('throttle:30,1')->name('tender.boq-prices.library-matches');
+        Route::post('tenders/{tenderId}/my-bid/boq-prices/library-matches', [TenderBoqPricingController::class, 'libraryAssist'])
+            ->whereUuid('tenderId')->middleware('throttle:10,1')->name('tender.boq-prices.library-assist');
         // Spec 358 part 3: totals for the committee, every line for the chair and the procurement manager.
         Route::get('tenders/{tenderId}/opening-session/boq-comparison', TenderBoqComparisonController::class)
             ->whereUuid('tenderId')->middleware('throttle:30,1')->name('tender.boq-comparison.show');

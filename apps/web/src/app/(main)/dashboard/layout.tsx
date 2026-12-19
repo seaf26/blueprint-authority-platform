@@ -1,14 +1,11 @@
 import { type ReactNode, Suspense } from "react";
 
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { cn } from "cn";
-import { Settings2 } from "lucide-react";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { companySetupCopy } from "@/lib/i18n/company-setup-copy";
@@ -36,7 +33,6 @@ import { PlaceBar } from "./_components/header/place-bar";
 import { QuickCreateMenu } from "./_components/header/quick-create-menu";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { SiteAgentButton } from "./_components/header/site-agent-button";
-import { ThemeSwitcher } from "./_components/header/theme-switcher";
 import { OutboxSender } from "./_components/outbox-sender";
 import { ServiceWorkerRegistration } from "./_components/service-worker-registration";
 import { ViewerAccessProvider } from "./_components/viewer-access";
@@ -215,18 +211,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   </Suspense>
                   {/* Owner request 16 Dec 2026: a notifications bell on every page, across all the person's projects. */}
                   <NotificationsBell locale={locale} />
-                  <Button asChild className="hidden sm:inline-flex" size="icon-sm" variant="ghost">
-                    <Link
-                      aria-label={dashboardMessages[locale].nav.accountSettings}
-                      href="/dashboard/account"
-                      prefetch={false}
-                    >
-                      <Settings2 aria-hidden="true" />
-                    </Link>
-                  </Button>
                   <LocaleSwitcher locale={locale} />
                   <LayoutControls locale={locale} />
-                  <ThemeSwitcher locale={locale} />
                   {/* Owner pick 15 Dec 2026 (design option A): + Create at the end of the bar, set apart by a divider. */}
                   <Separator
                     orientation="vertical"

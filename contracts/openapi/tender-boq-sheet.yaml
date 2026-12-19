@@ -126,6 +126,44 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/my-bid/boq-prices/library-matches:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readMyTenderBoqLibraryMatches
+      summary: >-
+        Items of the bidder company's own rate library that match BOQ lines by wording and unit, with their direct cost
+        per unit (confidence exact or close). Nothing is saved; same access as pricing the sheet.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: matches, unmatchedLineIds, libraryItems and assistantAvailable.
+          content: { application/json: { schema: { type: object } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: assistMyTenderBoqLibraryMatches
+      summary: AI matching for unmatched lines. Only wording and units are sent to the model; counts toward the monthly allowance.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lineIds, locale]
+              properties:
+                lineIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+                locale: { type: string, enum: [en, ar] }
+      responses:
+        '200':
+          description: matches with confidence assistant.
+          content: { application/json: { schema: { type: object } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /api/v1/tenders/{tenderId}/my-bid/boq-prices/commands:seal:
     parameters: [ { $ref: '#/components/parameters/TenderId' } ]
     post:
