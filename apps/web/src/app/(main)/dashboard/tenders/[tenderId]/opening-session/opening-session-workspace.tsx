@@ -74,6 +74,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
   // Spec 361: the newest AI price review's pick, known only to the chair, procurement manager and CEO.
   const [aiPick, setAiPick] = useState<string | null>(null);
   const minutesForm = useRef<HTMLFormElement>(null);
+  const [minutesCurrency, setMinutesCurrency] = useState(data.minutes?.entries[0]?.currency ?? "EGP");
 
   // Spec 358 part 3: totals worked out from the sealed priced BOQs go into the minutes form; the chair still records.
   function fillTotals(totals: Record<string, number>, currency: string) {
@@ -84,6 +85,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
       if (field instanceof HTMLInputElement) field.value = value;
     };
     set("currency", currency);
+    setMinutesCurrency(currency);
     for (const [bidId, minor] of Object.entries(totals)) set(`total-${bidId}`, (minor / 100).toFixed(2));
     form.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -277,6 +279,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
           <Card>
             <CardHeader>
               <CardTitle>{text.minutes.title}</CardTitle>
+              <p className="text-muted-foreground text-sm leading-6">{text.minutes.about}</p>
               {data.minutes ? (
                 <CardDescription>
                   {interpolate(text.minutes.version, { version: data.minutes.version })} — {data.minutes.final ? text.minutes.final : text.minutes.notFinal}
@@ -313,7 +316,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                   <p className="text-muted-foreground text-xs">{text.minutes.recordHelp}</p>
                   <label className="grid max-w-40 gap-1.5 text-sm">
                     {text.minutes.currency}
-                    <input name="currency" defaultValue={data.minutes?.entries[0]?.currency ?? "EGP"} maxLength={3} dir="ltr" className={fieldClass} required />
+                    <input name="currency" value={minutesCurrency} onChange={(event) => setMinutesCurrency(event.target.value.toUpperCase())} maxLength={3} dir="ltr" className={fieldClass} required />
                   </label>
                   {data.bids.map((bid) => {
                     const entry = data.minutes?.entries.find((item) => item.bid_id === bid.bid_id);
@@ -321,7 +324,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
                       <div key={bid.bid_id} className="grid gap-3 sm:grid-cols-3">
                         <p className="self-end pb-2 font-medium text-sm">{bid.company_label}</p>
                         <label className="grid gap-1.5 text-sm">
-                          {interpolate(text.minutes.total, { currency: "" }).trim()}
+                          {interpolate(text.minutes.total, { currency: minutesCurrency })}
                           <input name={`total-${bid.bid_id}`} defaultValue={entry ? (entry.total_minor / 100).toFixed(2) : ""} inputMode="decimal" dir="ltr" className={fieldClass} required />
                         </label>
                         <label className="grid gap-1.5 text-sm">
