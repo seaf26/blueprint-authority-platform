@@ -8,6 +8,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
+import { tenderHubCopy } from "@/lib/i18n/tender-hub-copy";
 
 function csrfToken(): string | null {
   const value = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("blueprint-csrf="));
@@ -22,6 +23,7 @@ export function DeadlineExtensionForm({
   timeZone,
   packageBusinessVersion,
   bidDeadlineVersion,
+  questions,
 }: {
   tenderId: string;
   locale: DashboardLocale;
@@ -29,8 +31,11 @@ export function DeadlineExtensionForm({
   timeZone: string;
   packageBusinessVersion: number;
   bidDeadlineVersion: number;
+  /** Set to move the question deadline instead; currentDeadline then stays the bid deadline, the latest allowed. */
+  questions?: { closesAt: string | null };
 }) {
-  const copy = dashboardMessages[locale].tenderStatus.deadlineExtension;
+  const bidCopy = dashboardMessages[locale].tenderStatus.deadlineExtension;
+  const copy = questions ? { ...bidCopy, ...tenderHubCopy[locale].questionForm } : bidCopy;
   const [deadline, setDeadline] = useState("");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
@@ -43,7 +48,11 @@ export function DeadlineExtensionForm({
     const proposedAt = projectDateTimeInputToIso(deadline, timeZone);
     if (!csrf) return setMessage(copy.sessionExpired);
     if (!proposedAt) return setMessage(dashboardMessages[locale].projectTimeInputInvalid);
-    if (new Date(proposedAt) <= new Date(currentDeadline) || reason.trim().length === 0 || reason.length > 1000) {
+    const proposed = Date.parse(proposedAt);
+    const outOfRange = questions
+      ? proposed <= Math.max(Date.now(), Date.parse(questions.closesAt ?? "") || 0) || proposed > Date.parse(currentDeadline)
+      : proposed <= Date.parse(currentDeadline);
+    if (outOfRange || reason.trim().length === 0 || reason.length > 1000) {
       return setMessage(copy.invalid);
     }
     const key = commandId ?? crypto.randomUUID();
@@ -51,18 +60,17 @@ export function DeadlineExtensionForm({
     setPending(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/deadline`, {
+      const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/${questions ? "clarification-deadline" : "deadline"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": key },
         body: JSON.stringify({
-          expected_concurrency_version: bidDeadlineVersion,
-          business_version: packageBusinessVersion,
+          ...(questions ? {} : { expected_concurrency_version: bidDeadlineVersion, business_version: packageBusinessVersion }),
           deadline_at: proposedAt,
           reason: reason.trim(),
         }),
       });
       const result = await response.json();
-      if (response.ok && result.status === "extended") {
+      if (response.ok && (result.status === "extended" || result.status === "ok")) {
         setCommandId(null);
         setMessage(copy.saved);
         window.location.reload();

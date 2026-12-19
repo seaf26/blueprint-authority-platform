@@ -242,6 +242,29 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/TenderSummaryEnvelope' } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/commands:extend-clarification-deadline:
+    post:
+      operationId: extendTenderClarificationDeadline
+      summary: Move the question deadline later, up to the bid deadline, while bids are open
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deadline_at, reason]
+              additionalProperties: false
+              properties:
+                deadline_at: { type: string, format: date-time }
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '201': { description: Recorded }
+        '403': { description: Not allowed }
+        '422': { description: Not a valid later time before the bid deadline }
   /api/v1/tenders/{tenderId}/documents/{fileVersionId}/viewer:
     parameters:
       - { $ref: '#/components/parameters/TenderId' }
@@ -286,6 +309,7 @@ components:
             conditions: { type: string, nullable: true }
             bidBondRequired: { type: boolean }
             bidBondText: { type: string, nullable: true }
+            questionsCloseAt: { type: string, format: date-time, nullable: true, description: "When questions close, including extensions. Null: not opened." }
             questions:
               type: array
               items:

@@ -1933,6 +1933,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/commands:extend-clarification-deadline",
+      "name": "tender.clarification-deadline.extend"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/commands:extend-deadline",
       "name": "tender.deadline.extend"
     },

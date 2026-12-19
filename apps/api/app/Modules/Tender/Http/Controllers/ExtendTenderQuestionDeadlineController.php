@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Modules\Tender\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Modules\Tender\Services\ExtendTenderQuestionDeadline;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class ExtendTenderQuestionDeadlineController extends Controller
+{
+    public function __invoke(Request $request, string $tenderId, ExtendTenderQuestionDeadline $service): JsonResponse
+    {
+        if (array_diff(array_keys($request->all()), ['deadline_at', 'reason']) !== []) {
+            return $this->error('INVALID_REQUEST', 422);
+        }
+        $input = $request->validate([
+            'deadline_at' => ['required', 'date'],
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+        ]);
+        $user = $request->user();
+        $commandId = $request->header('Idempotency-Key');
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
+        if (! is_string($commandId) || ! preg_match('/^[A-Za-z0-9._:-]{3,128}$/', $commandId)) {
+            return $this->error('INVALID_IDEMPOTENCY_KEY', 422);
+        }
+        $outcome = $service->execute($user, $tenderId, $input + ['command_id' => $commandId]);
+
+        return match ($outcome['status']) {
+            'extended' => response()->json(['data' => $outcome['record']], 201),
+            'replayed' => response()->json(['data' => $outcome['record']]),
+            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 409),
+            'deadline-invalid' => $this->error('TENDER_DEADLINE_INVALID', 422),
+            'inaccessible' => $this->error('TENDER_NOT_FOUND', 404),
+            'denied' => $this->error('FORBIDDEN', 403),
+            default => $this->error('SOURCE_UNAVAILABLE', 503),
+        };
+    }
+
+    private function error(string $code, int $status): JsonResponse
+    {
+        return response()->json(['error' => ['code' => $code, 'retryable' => $status === 409]], $status);
+    }
+}

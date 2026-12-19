@@ -54,6 +54,8 @@ export function OwnerTenderHub({
   now,
   accessCard = null,
   deadlineForm = null,
+  questionsCloseAt,
+  questionsDeadlineForm = null,
 }: {
   locale: DashboardLocale;
   timeZone: string;
@@ -66,6 +68,9 @@ export function OwnerTenderHub({
   now: number;
   accessCard?: ReactNode;
   deadlineForm?: ReactNode;
+  /** undefined = not known or not applicable; null = questions were never opened. */
+  questionsCloseAt?: string | null;
+  questionsDeadlineForm?: ReactNode;
 }) {
   const copy = dashboardMessages[locale].tenderStatus.hub;
   const statusCopy = dashboardMessages[locale].tenderStatus;
@@ -188,7 +193,23 @@ export function OwnerTenderHub({
                     <dd className="font-medium tabular-nums">{date(value)}</dd>
                   </div>
                 ))}
+                {questionsCloseAt === undefined ? null : (
+                  <div className="flex flex-wrap justify-between gap-x-3">
+                    <dt className="text-muted-foreground">{hub.questionsClose}</dt>
+                    <dd className="font-medium tabular-nums">
+                      {questionsCloseAt ? date(questionsCloseAt) : hub.questionsNotOpened}
+                    </dd>
+                  </div>
+                )}
               </dl>
+              {questionsDeadlineForm ? (
+                <details className="mt-4 border-t pt-3">
+                  <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">
+                    {hub.extendQuestions}
+                  </summary>
+                  <div className="mt-3">{questionsDeadlineForm}</div>
+                </details>
+              ) : null}
               {deadlineForm ? (
                 <details className="mt-4 border-t pt-3">
                   <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">

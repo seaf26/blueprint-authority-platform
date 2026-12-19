@@ -102,6 +102,12 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   const copy = dashboardMessages[locale].tenderStatus;
   const isOwner = workspace.audience === "owner";
+  const summary =
+    isOwner && workspace.stage === "published"
+      ? await onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/summary`)
+      : null;
+  const questionsCloseAt =
+    summary?.status === "ok" ? (summary.data as { questionsCloseAt?: string | null } | null)?.questionsCloseAt : undefined;
   const [ownBid, notifications] = isOwner
     ? [null, null]
     : await Promise.all([mySealedTenderBid(handle, tenderId), projectNotifications(handle, workspace.projectId)]);
@@ -123,6 +129,20 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           letter={letter}
           now={Date.now()}
           accessCard={<TenderAccessCard projectId={workspace.projectId} tenderId={tenderId} locale={locale} timeZone={timeZone} />}
+          questionsCloseAt={questionsCloseAt}
+          questionsDeadlineForm={
+            workspace.stage === "published" && questionsCloseAt !== undefined ? (
+              <DeadlineExtensionForm
+                tenderId={tenderId}
+                locale={locale}
+                currentDeadline={workspace.deadlines.bid}
+                timeZone={timeZone}
+                packageBusinessVersion={workspace.packageBusinessVersion}
+                bidDeadlineVersion={workspace.bidDeadlineVersion}
+                questions={{ closesAt: questionsCloseAt }}
+              />
+            ) : null
+          }
           deadlineForm={
             workspace.stage === "published" ? (
               <DeadlineExtensionForm

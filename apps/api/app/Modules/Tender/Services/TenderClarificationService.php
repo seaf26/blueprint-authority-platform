@@ -71,8 +71,8 @@ final readonly class TenderClarificationService
                 || $package->project_id !== $context['project_id']
                 || (int) $package->record_version !== $input['expected_concurrency_version']
                 || (int) $package->business_version !== $input['business_version']
-                || $configuration->clarification_deadline === null
-                || now()->greaterThanOrEqualTo($configuration->clarification_deadline)) {
+                || ($closesAt = TenderQuestionDeadline::current($tenderId)) === null
+                || now()->greaterThanOrEqualTo($closesAt)) {
                 return ['status' => 'window-closed'];
             }
             $currentIssued = $this->issuedDocuments->execute($user, $tenderId);

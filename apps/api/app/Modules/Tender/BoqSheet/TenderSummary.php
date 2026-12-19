@@ -5,7 +5,7 @@ namespace App\Modules\Tender\BoqSheet;
 use App\Models\User;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\Access\TenderAccess;
-use Illuminate\Support\Carbon;
+use App\Modules\Tender\Services\TenderQuestionDeadline;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,7 +34,7 @@ final readonly class TenderSummary
         }
 
         $configuration = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)
-            ->first(['bid_bond_required', 'bid_bond_requirement_text', 'clarification_deadline']);
+            ->first(['bid_bond_required', 'bid_bond_requirement_text']);
         $conditions = DB::table('tender_package_penalty_texts')->where('tender_package_id', $tenderId)->value('proposed_text');
         $questions = json_decode((string) DB::table('tender_prequalification_questionnaires')
             ->where('tender_package_id', $tenderId)->value('questions'), true);
@@ -52,8 +52,7 @@ final readonly class TenderSummary
                 is_array($sections) ? $sections : [],
             ), static fn (string $title): bool => $title !== '')),
             // Null when the owner set no question window; questions are then not accepted.
-            'questionsCloseAt' => isset($configuration->clarification_deadline)
-                ? Carbon::parse($configuration->clarification_deadline)->toIso8601String() : null,
+            'questionsCloseAt' => TenderQuestionDeadline::current($tenderId)?->toIso8601String(),
             'conditions' => is_string($conditions) && trim($conditions) !== '' ? trim($conditions) : null,
             'bidBondRequired' => $bondRequired,
             'bidBondText' => $bondRequired ? $configuration->bid_bond_requirement_text : null,

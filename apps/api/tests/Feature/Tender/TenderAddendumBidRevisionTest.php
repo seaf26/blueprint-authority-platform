@@ -13,6 +13,7 @@ use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver;
 use App\Modules\Tender\Services\TenderAddendumService;
+use App\Modules\Tender\Services\TenderQuestionDeadline;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -132,6 +133,22 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
         $this->assertDatabaseCount('tender_bid_deadline_versions', 1);
         $this->assertDatabaseHas('tender_prequalification_configurations', ['tender_package_id' => self::TENDER, 'bid_deadline' => $originalDeadline]);
+    }
+
+    public function test_owner_reopens_the_question_deadline_up_to_the_bid_deadline_only(): void
+    {
+        Company::query()->whereKey(self::OWNER)->update(['company_types' => ['Owner']]);
+        Passport::actingAs($this->owner);
+        $path = '/api/v1/tenders/'.self::TENDER.'/commands:extend-clarification-deadline';
+
+        $this->postJson($path, ['deadline_at' => now()->addDays(5)->toIso8601String(), 'reason' => 'Past the bid deadline.'], ['Idempotency-Key' => 'question-deadline-001'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'TENDER_DEADLINE_INVALID');
+        $payload = ['deadline_at' => now()->addHours(2)->toIso8601String(), 'reason' => 'Bidders asked for more time.'];
+        $this->postJson($path, $payload, ['Idempotency-Key' => 'question-deadline-002'])->assertCreated();
+        $this->postJson($path, $payload, ['Idempotency-Key' => 'question-deadline-002'])->assertOk();
+
+        $this->assertDatabaseCount('tender_clarification_deadline_versions', 1);
+        self::assertSame(now()->parse($payload['deadline_at'])->timestamp, TenderQuestionDeadline::current(self::TENDER)?->timestamp);
     }
 
     public function test_deadline_extension_notifies_the_current_registered_representative_and_hides_after_revocation(): void
