@@ -13,6 +13,15 @@ html:root[data-corner-style="round"][data-corner-style] {
 }
 
 /* Sidebar colour */
+/* Plain (the default): neutral background, but the selected item, focus ring and accents follow the colour theme,
+   so a theme never leaves the side menu highlighted in a different colour from the page. */
+html:root:not([data-sidebar-tone="tinted"]):not([data-sidebar-tone="bold"]) {
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: color-mix(in oklch, var(--primary) 16%, var(--sidebar));
+  --sidebar-accent-foreground: color-mix(in oklch, var(--primary) 45%, var(--sidebar-foreground));
+  --sidebar-ring: var(--primary);
+}
 html:root[data-sidebar-tone="tinted"][data-sidebar-tone] {
   --sidebar: color-mix(in oklch, var(--primary) 12%, var(--background));
   --sidebar-accent: color-mix(in oklch, var(--primary) 22%, var(--background));
