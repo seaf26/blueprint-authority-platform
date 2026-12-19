@@ -23,7 +23,8 @@ export async function loadContractorGroups(handle: string, locale: DashboardLoca
           id: "tender-deadlines",
           title: copy.tenderDeadlines.title,
           items: sortByDue(
-            registrations.registrations.map((registration) => ({
+            // The initial deadline is for prequalification, which the bid team does not do.
+            registrations.registrations.filter((registration) => !registration.bidTeamOnly).map((registration) => ({
               id: registration.tenderId,
               title: registration.packageNumber,
               context: interpolate(copy.tenderDeadlines.context, { date: when(registration.initialDeadline) }),

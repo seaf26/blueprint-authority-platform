@@ -67,7 +67,9 @@ export async function loadEvaluatorGroups(handle: string, locale: DashboardLocal
     tenderGroup(
       { id: "evaluations", title: copy.evaluations.title },
       copy.evaluations.context,
-      evaluations,
+      evaluations.status === "ready"
+        ? { ...evaluations, tenders: evaluations.tenders.filter((tender) => tender.pendingCount !== 0) }
+        : evaluations,
       // The evaluator's own review page, as the Prequalification review list opens it (not the bidder's page).
       (id) => `/dashboard/tenders/${encodeURIComponent(id)}/evaluation`,
       locale,

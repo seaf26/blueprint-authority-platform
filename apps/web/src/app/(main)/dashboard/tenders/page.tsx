@@ -130,12 +130,15 @@ export default async function Page() {
                 const st = myTendersStatusCopy[registration.locale];
                 const status = registration.status;
                 const tenderPath = `/dashboard/tenders/${encodeURIComponent(registration.tenderId)}`;
+                const bidTeamOnly = registration.bidTeamOnly === true;
                 if (!status) {
                   return (
                     <div className="flex flex-wrap justify-end gap-2">
-                      <Button asChild variant="outline">
-                        <Link href={`${tenderPath}/prequalification`}>{registration.copy.openRequirements}</Link>
-                      </Button>
+                      {bidTeamOnly ? null : (
+                        <Button asChild variant="outline">
+                          <Link href={`${tenderPath}/prequalification`}>{registration.copy.openRequirements}</Link>
+                        </Button>
+                      )}
                       <Button asChild>
                         <Link href={`${tenderPath}/documents`}>{registration.copy.issuedDocuments}</Link>
                       </Button>
@@ -164,7 +167,7 @@ export default async function Page() {
                   { label: st.bid, value: bidText, done: status.bidStatus === "submitted" },
                 ];
                 const next =
-                  status.stage !== "published"
+                  status.stage !== "published" || (bidTeamOnly && !passed)
                     ? null
                     : qualification === "notSent"
                       ? { href: `${tenderPath}/prequalification`, label: st.nextPrequal }
@@ -201,7 +204,7 @@ export default async function Page() {
                           <Button asChild>
                             <Link href={next.href}>{next.label}</Link>
                           </Button>
-                        ) : (
+                        ) : bidTeamOnly ? null : (
                           <Button asChild variant="outline">
                             <Link href={`${tenderPath}/prequalification`}>{registration.copy.openRequirements}</Link>
                           </Button>

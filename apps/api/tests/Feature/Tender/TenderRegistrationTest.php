@@ -94,6 +94,19 @@ final class TenderRegistrationTest extends TestCase
         ]);
     }
 
+    public function test_the_bid_team_lists_the_registered_tender_marked_as_bid_side_only(): void
+    {
+        Passport::actingAs($this->contractor);
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/commands:register',
+            ['expected_concurrency_version' => 1, 'business_version' => 1], ['Idempotency-Key' => 'register-bid-team-001'])
+            ->assertAccepted();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')
+            ->update(['role_id' => 'contractor-estimator', 'permission_ids' => ['tender.documents.read']]);
+
+        $this->getJson('/api/v1/tenders/my-registrations')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.bid_team_only', true);
+    }
+
     public function test_current_contractor_registers_once_and_retry_returns_the_original_result(): void
     {
         Passport::actingAs($this->contractor);

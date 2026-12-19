@@ -221,6 +221,7 @@ export type TenderPrequalificationResult =
   | { status: "unavailable" };
 
 export type MyTenderRegistration = {
+  bidTeamOnly?: boolean;
   tenderId: string;
   projectId: string;
   registrationId: string;
@@ -1361,6 +1362,7 @@ export type TenderEvaluationQueue = {
 };
 
 export type MyTenderEvaluation = {
+  pendingCount?: number;
   tenderId: string;
   projectId: string;
   packageNumber: string;

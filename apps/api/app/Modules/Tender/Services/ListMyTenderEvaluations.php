@@ -52,6 +52,11 @@ final readonly class ListMyTenderEvaluations
                 'package_number' => $tender['package_number'],
                 'package_business_version' => (int) $tender['package_business_version'],
                 'initial_deadline' => $tender['initial_deadline'],
+                // Submissions still waiting for a decision; Home shows a task only when there are some.
+                'pending_count' => count(array_filter(
+                    $this->prequalification->submittedAttemptsForEvaluation($tender['tender_id']),
+                    static fn (array $attempt): bool => (int) $attempt['package_business_version'] === (int) $tender['package_business_version'],
+                )),
             ];
         }
 

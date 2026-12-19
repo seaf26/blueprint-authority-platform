@@ -452,7 +452,7 @@ function parseMyTenderRegistrationsResponse(body) {
     )
       return null;
     tenderIds.add(item.tender_id);
-    items.push({
+    const registration = {
       tenderId: item.tender_id,
       projectId: item.project_id,
       registrationId: item.registration_id,
@@ -460,7 +460,9 @@ function parseMyTenderRegistrationsResponse(body) {
       initialDeadline: item.initial_deadline,
       packageBusinessVersion: item.package_business_version,
       registrationRecordVersion: item.registration_record_version,
-    });
+    };
+    if (item.bid_team_only === true) registration.bidTeamOnly = true;
+    items.push(registration);
   }
   return items;
 }
@@ -784,6 +786,7 @@ function parseMyTenderEvaluationsResponse(body, { requireProjectId = true } = {}
       initialDeadline: item.initial_deadline,
     };
     if (hasProjectId) tender.projectId = item.project_id;
+    if (Number.isSafeInteger(item.pending_count)) tender.pendingCount = item.pending_count;
     items.push(tender);
   }
   return items;

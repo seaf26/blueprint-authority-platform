@@ -133,7 +133,10 @@ export const sidebarItems: NavGroup[] = [
             title: "My Tenders",
             url: "/dashboard/tenders",
             visibleForCompanyTypes: ["Contractor"],
-            visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
+            visibleForGrants: [
+              { roleId: "contractor-contracts-manager", permissionId: "tender.register" },
+              { roleId: "contractor-estimator", permissionId: "tender.documents.read" },
+            ],
           },
           {
             id: "browse-tenders",

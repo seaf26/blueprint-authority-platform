@@ -31,10 +31,15 @@ final readonly class ListMyTenderRegistrations
 
         $items = [];
         foreach ($this->prequalification->registeredTendersForCompany($actor->company_id) as $registration) {
-            if (! $this->currentlyAuthorized($user, $actor->id, $actor->company_id, $registration['tender_id'], $registration['project_id'])) {
+            $registers = $this->currentlyAuthorized($user, $actor->id, $actor->company_id, $registration['tender_id'], $registration['project_id']);
+            // Owner 19 Dec 2026: the bid team (estimator) lists the tender too, so the bid page can be reached from the menu.
+            $bidTeamOnly = ! $registers && $this->currentlyAuthorized($user, $actor->id, $actor->company_id,
+                $registration['tender_id'], $registration['project_id'], 'tender.documents.read', ['contractor-estimator']);
+            if (! $registers && ! $bidTeamOnly) {
                 continue;
             }
             $items[] = [
+                'bid_team_only' => $bidTeamOnly,
                 'tender_id' => $registration['tender_id'],
                 'project_id' => $registration['project_id'],
                 'registration_id' => $registration['registration_id'],
@@ -48,7 +53,9 @@ final readonly class ListMyTenderRegistrations
         return ['status' => 'ready', 'items' => $items];
     }
 
-    private function currentlyAuthorized(User $user, string $accountId, string $companyId, string $tenderId, string $projectId): bool
+    /** @param list<string> $roleIds */
+    private function currentlyAuthorized(User $user, string $accountId, string $companyId, string $tenderId, string $projectId,
+        string $permission = 'tender.register', array $roleIds = self::AUTHORIZED_ROLE_IDS): bool
     {
         $actor = $this->authority->customerAccountFor($user);
         if ($actor === null || $actor->id !== $accountId || $actor->company_id !== $companyId
@@ -58,11 +65,11 @@ final readonly class ListMyTenderRegistrations
 
         return $this->access->authorizedRoleIds(new ScopedAccessRequest(
             $actor->id,
-            'tender.register',
+            $permission,
             ScopedGrantScope::tender($projectId, $tenderId),
             AppointmentRequirement::None,
             now(),
-            self::AUTHORIZED_ROLE_IDS,
+            $roleIds,
             phase: 'Tender',
             recordState: 'published',
         )) !== [];
