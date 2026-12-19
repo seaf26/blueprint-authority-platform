@@ -659,8 +659,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     }
   }
 
+  // Owner decision 9 Dec 2026 (hide unusable): a part this account cannot use is left out, not shown as a refusal.
+  if (state === "hidden") return null;
   if (state !== "ready") {
-    const status = state === "loading" ? copy.loading : state === "hidden" ? copy.hidden : copy.unavailable;
+    const status = state === "loading" ? copy.loading : copy.unavailable;
     return (
       <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
         <CardHeader>
