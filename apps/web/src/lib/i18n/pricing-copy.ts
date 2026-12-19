@@ -72,7 +72,7 @@ const en = {
           { name: "Bill of quantities sheet and rate library" },
           { name: "Review times, team workload and response reports" },
           { name: "Your company logo on printed forms" },
-          { name: "Daily digest email", soon: true },
+          { name: "Daily digest email" },
         ],
       },
       {
@@ -82,8 +82,8 @@ const en = {
         limits: "Any number of people and projects",
         everything: "Everything in Professional, plus",
         items: [
-          { name: "AI helpers: ask your project, the agent and bid price review", soon: true },
-          { name: "Snap and speak: photo and voice fill the site form", soon: true },
+          { name: "AI helpers: ask your project, the agent and bid price review" },
+          { name: "Snap and speak: photo and voice fill the site form" },
           { name: "Help setting up your company, roles and first project" },
           { name: "Priority help on working days" },
         ],
@@ -169,9 +169,9 @@ const en = {
       { name: "Bill of quantities sheet and rate library", cells: ["no", "yes", "yes"] },
       { name: "Review times, workload and response reports", cells: ["no", "yes", "yes"] },
       { name: "Your company logo on printed forms", cells: ["no", "yes", "yes"] },
-      { name: "Daily digest email", cells: ["no", "soon", "soon"] },
-      { name: "AI helpers", cells: ["no", "no", "soon"] },
-      { name: "Snap and speak on site", cells: ["no", "no", "soon"] },
+      { name: "Daily digest email", cells: ["no", "yes", "yes"] },
+      { name: "AI helpers", cells: ["no", "no", "yes"] },
+      { name: "Snap and speak on site", cells: ["no", "no", "yes"] },
       { name: "Help setting up your company", cells: ["no", "no", "yes"] },
       { name: "Priority help on working days", cells: ["no", "no", "yes"] },
     ] as { name: string; cells: PlanCell[] }[],
@@ -219,7 +219,7 @@ const en = {
   },
   footer: {
     contact: "Fig. 08 / Contact",
-    note: 'Prices are per person, in Egyptian pounds, before VAT. Items marked "Soon" are built but not switched on yet.',
+    note: "Prices are per person, in Egyptian pounds, before VAT.",
   },
 };
 
@@ -275,7 +275,7 @@ const ar: PricingCopy = {
           { name: "جدول الكميات ومكتبة بنود الأعمال" },
           { name: "تقارير مدد المراجعة وعبء العمل وسرعة الرد" },
           { name: "شعار شركتك على النماذج المطبوعة" },
-          { name: "ملخص يومي بالبريد", soon: true },
+          { name: "ملخص يومي بالبريد" },
         ],
       },
       {
@@ -285,8 +285,8 @@ const ar: PricingCopy = {
         limits: "أي عدد من الأشخاص والمشروعات",
         everything: "كل ما في الاحترافية، وأيضًا",
         items: [
-          { name: "مساعدات الذكاء الاصطناعي: اسأل مشروعك، والوكيل، ومراجعة أسعار العطاءات", soon: true },
-          { name: "صوّر واتكلّم: الصورة والصوت يملآن نموذج الموقع", soon: true },
+          { name: "مساعدات الذكاء الاصطناعي: اسأل مشروعك، والوكيل، ومراجعة أسعار العطاءات" },
+          { name: "صوّر واتكلّم: الصورة والصوت يملآن نموذج الموقع" },
           { name: "مساعدة في إعداد شركتك وأدوارها وأول مشروع" },
           { name: "دعم بأولوية في أيام العمل" },
         ],
@@ -366,9 +366,9 @@ const ar: PricingCopy = {
       { name: "جدول الكميات ومكتبة بنود الأعمال", cells: ["no", "yes", "yes"] },
       { name: "تقارير مدد المراجعة وعبء العمل وسرعة الرد", cells: ["no", "yes", "yes"] },
       { name: "شعار شركتك على النماذج المطبوعة", cells: ["no", "yes", "yes"] },
-      { name: "ملخص يومي بالبريد", cells: ["no", "soon", "soon"] },
-      { name: "مساعدات الذكاء الاصطناعي", cells: ["no", "no", "soon"] },
-      { name: "صوّر واتكلّم في الموقع", cells: ["no", "no", "soon"] },
+      { name: "ملخص يومي بالبريد", cells: ["no", "yes", "yes"] },
+      { name: "مساعدات الذكاء الاصطناعي", cells: ["no", "no", "yes"] },
+      { name: "صوّر واتكلّم في الموقع", cells: ["no", "no", "yes"] },
       { name: "مساعدة في إعداد شركتك", cells: ["no", "no", "yes"] },
       { name: "دعم بأولوية في أيام العمل", cells: ["no", "no", "yes"] },
     ],
@@ -412,7 +412,7 @@ const ar: PricingCopy = {
   },
   footer: {
     contact: "شكل ٠٨ / تواصل",
-    note: "الأسعار لكل شخص، بالجنيه المصري، ولا تشمل ضريبة القيمة المضافة. والمزايا المعلَّمة «قريبًا» مبنية لكنها لم تُفعَّل بعد.",
+    note: "الأسعار لكل شخص، بالجنيه المصري، ولا تشمل ضريبة القيمة المضافة.",
   },
 };
 
