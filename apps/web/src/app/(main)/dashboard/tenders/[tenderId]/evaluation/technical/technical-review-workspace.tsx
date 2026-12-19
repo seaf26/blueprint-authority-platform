@@ -1,21 +1,24 @@
 "use client";
 
-import { PageHeader } from "@/components/app/page-header";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { cn } from "cn";
+import { Check, CheckCircle2, ChevronDown, Circle, FileText, MessageSquare, Users } from "lucide-react";
+
+import { PageHeader } from "@/components/app/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronDown } from "lucide-react";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
-import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { technicalReviewLayoutCopy } from "@/lib/i18n/technical-review-copy";
 import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
 import { parseTenderTechnicalScore } from "@/lib/tenders/technical-score.mjs";
 import type { TenderTechnicalReview } from "@/server/auth/dashboard-data.mjs";
@@ -99,6 +102,7 @@ export function TenderTechnicalReviewWorkspace({
   timeZone: string;
 }) {
   const copy = dashboardMessages[locale].technical;
+  const layout = technicalReviewLayoutCopy[locale];
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [message, setMessage] = useState("");
   const [pendingBid, setPendingBid] = useState<string | null>(null);
@@ -141,7 +145,7 @@ export function TenderTechnicalReviewWorkspace({
     return matchesSearch && matchesStatus;
   });
   const selectedBid = visibleBids.find((bid) => bid.bidId === selectedBidId) ?? visibleBids[0];
-  const selectedBidScores = selectedBid ? scores[selectedBid.bidId] ?? {} : {};
+  const selectedBidScores = selectedBid ? (scores[selectedBid.bidId] ?? {}) : {};
   const completeCriterionCount = workspace.criteria.filter((criterion) => {
     const draft = selectedBidScores[criterion.criterionId];
     const score = Number(draft?.value);
@@ -153,8 +157,7 @@ export function TenderTechnicalReviewWorkspace({
       (!criterion.evidenceRequired || Boolean(draft?.evidence))
     );
   }).length;
-  const formatCount = (value: number) =>
-    new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(value);
+  const formatCount = (value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(value);
   const formatScore = (value: number) =>
     new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
       minimumFractionDigits: 1,
@@ -171,7 +174,7 @@ export function TenderTechnicalReviewWorkspace({
   );
   const nextIncompleteCriterion =
     selectedBid && workspace.criteria.length > 1
-      ? [
+      ? ([
           ...workspace.criteria.slice(activeCriterionIndex + 1),
           ...workspace.criteria.slice(0, activeCriterionIndex),
         ].find((criterion) => {
@@ -184,7 +187,7 @@ export function TenderTechnicalReviewWorkspace({
             score > criterion.maximumScore ||
             (criterion.evidenceRequired && !draft.evidence)
           );
-        }) ?? null
+        }) ?? null)
       : null;
   const activeCriterion = workspace.criteria[activeCriterionIndex];
   const hasUnsavedScores = useMemo(() => JSON.stringify(scores) !== JSON.stringify(savedScores), [scores, savedScores]);
@@ -432,9 +435,46 @@ export function TenderTechnicalReviewWorkspace({
     }
   }
 
+  const bidNumber = (bidId: string) => workspace.bids.findIndex((bid) => bid.bidId === bidId) + 1;
+  const reviewedCount = workspace.bids.filter((bid) => bid.weightedScorePercentage !== null).length;
+  const selectedHistory = selectedBid ? history.filter((request) => request.bidId === selectedBid.bidId) : [];
+  const progressPercent =
+    workspace.criteria.length === 0 ? 0 : Math.round((completeCriterionCount / workspace.criteria.length) * 100);
+
+  function selectBid(bid: TenderTechnicalReview["bids"][number]) {
+    clearCvPreview();
+    setSelectedBidId(bid.bidId);
+    const bidScores = scores[bid.bidId] ?? {};
+    const nextCriterion = workspace.criteria.find((criterion) => {
+      const draft = bidScores[criterion.criterionId];
+      const score = Number(draft?.value);
+      return (
+        !draft?.value.trim() ||
+        !Number.isFinite(score) ||
+        score < criterion.minimumScore ||
+        score > criterion.maximumScore ||
+        (criterion.evidenceRequired && !draft.evidence)
+      );
+    });
+    setActiveCriterionId(nextCriterion?.criterionId ?? workspace.criteria[0]?.criterionId ?? "");
+    setMessage("");
+  }
+
+  function updateDraft(bidId: string, criterionId: string, draft: ScoreDraft, change: Partial<ScoreDraft>) {
+    markDirty("tender-technical-scores");
+    setScores((state) => ({
+      ...state,
+      [bidId]: { ...state[bidId], [criterionId]: { ...draft, ...change } },
+    }));
+  }
+
   return (
-    <main className="mx-auto grid w-full max-w-7xl gap-5" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
-      {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedPageChanges}</AlertDescription></Alert> : null}
+    <main className="mx-auto grid w-full max-w-7xl gap-6" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
+      {hasUnsavedChanges ? (
+        <Alert role="status">
+          <AlertDescription>{copy.unsavedPageChanges}</AlertDescription>
+        </Alert>
+      ) : null}
       <PageHeader
         locale={locale}
         title={copy.title}
@@ -445,17 +485,27 @@ export function TenderTechnicalReviewWorkspace({
               {interpolate(copy.criteriaVersion, { version: workspace.configurationVersion })}
             </Badge>
             <span>
-              <strong className="text-foreground font-semibold">{workspace.bids.length}</strong> {copy.eligibleBids}
+              <strong className="text-foreground font-semibold">{formatCount(workspace.bids.length)}</strong>{" "}
+              {copy.eligibleBids}
             </span>
             <span>
-              <strong className="text-foreground font-semibold">
-                {workspace.bids.filter((bid) => bid.weightedScorePercentage !== null).length}
-              </strong>{" "}
-              {copy.reviewed}
+              <strong className="text-foreground font-semibold">{formatCount(reviewedCount)}</strong> {copy.reviewed}
             </span>
           </>
         }
       />
+
+      {/* Owner request 19 Dec 2026: say plainly how the review goes before any form. */}
+      <ol aria-label={layout.stepsLabel} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {layout.steps.map((step, index) => (
+          <li key={step} className="bg-card flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm">
+            <span className="bg-foreground text-background inline-flex size-6 flex-none items-center justify-center rounded-full text-xs font-semibold tabular-nums">
+              {formatCount(index + 1)}
+            </span>
+            <span className="font-medium">{step}</span>
+          </li>
+        ))}
+      </ol>
 
       {workspace.bids.length === 0 ? (
         <Card>
@@ -466,410 +516,463 @@ export function TenderTechnicalReviewWorkspace({
         </Card>
       ) : (
         <>
-          <section aria-label={copy.filterBids} className="grid gap-3 rounded-xl border bg-muted/20 p-4 md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.55fr)_auto] md:items-end">
-            <Label className="grid gap-1.5 text-sm">
-              {copy.searchBids}
-              <Input
-                aria-controls="technical-bid-list"
-                autoComplete="off"
-                onChange={(event) => setBidSearch(event.target.value)}
-                placeholder={copy.searchBidsPlaceholder}
-                type="search"
-                value={bidSearch}
-              />
-            </Label>
-            <Label className="grid gap-1.5 text-sm">
-              {copy.filterByAssessment}
-              <select
-                aria-controls="technical-bid-list"
-                className="bg-background h-9 rounded-md border px-3 text-sm"
-                onChange={(event) => setBidListFilter(event.target.value as typeof bidListFilter)}
-                value={bidListFilter}
-              >
-                <option value="all">{copy.allBids}</option>
-                <option value="pending">{copy.needsAssessment}</option>
-                <option value="reviewed">{copy.reviewedBids}</option>
-              </select>
-            </Label>
-            <p aria-live="polite" className="text-muted-foreground pb-2 text-xs tabular-nums">
-              {interpolate(copy.showingBids, {
-                visible: formatCount(visibleBids.length),
-                total: formatCount(workspace.bids.length),
+          <section aria-labelledby="technical-bid-picker" className="grid gap-3">
+            <h2 id="technical-bid-picker" className="text-base font-semibold">
+              {copy.selectBid}
+            </h2>
+            {workspace.bids.length > 6 ? (
+              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)_auto] md:items-end">
+                <Label className="grid gap-1.5 text-sm">
+                  {copy.searchBids}
+                  <Input
+                    aria-controls="technical-bid-list"
+                    autoComplete="off"
+                    onChange={(event) => setBidSearch(event.target.value)}
+                    placeholder={copy.searchBidsPlaceholder}
+                    type="search"
+                    value={bidSearch}
+                  />
+                </Label>
+                <Label className="grid gap-1.5 text-sm">
+                  {copy.filterByAssessment}
+                  <select
+                    aria-controls="technical-bid-list"
+                    className="bg-background h-9 rounded-md border px-3 text-sm"
+                    onChange={(event) => setBidListFilter(event.target.value as typeof bidListFilter)}
+                    value={bidListFilter}
+                  >
+                    <option value="all">{copy.allBids}</option>
+                    <option value="pending">{copy.needsAssessment}</option>
+                    <option value="reviewed">{copy.reviewedBids}</option>
+                  </select>
+                </Label>
+                <p aria-live="polite" className="text-muted-foreground pb-2 text-xs tabular-nums">
+                  {interpolate(copy.showingBids, {
+                    visible: formatCount(visibleBids.length),
+                    total: formatCount(workspace.bids.length),
+                  })}
+                </p>
+              </div>
+            ) : null}
+            <div id="technical-bid-list" className="flex flex-wrap gap-2">
+              {visibleBids.map((bid) => {
+                const selected = bid.bidId === selectedBid?.bidId;
+                const reviewed = bid.weightedScorePercentage !== null;
+                return (
+                  <button
+                    key={bid.bidId}
+                    aria-pressed={selected}
+                    className={cn(
+                      "flex min-w-40 items-center gap-3 rounded-lg border px-4 py-3 text-start transition-colors",
+                      selected ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted",
+                    )}
+                    onClick={() => selectBid(bid)}
+                    type="button"
+                  >
+                    {reviewed ? (
+                      <CheckCircle2 aria-hidden="true" className="size-5 flex-none" />
+                    ) : (
+                      <Circle aria-hidden="true" className="size-5 flex-none opacity-60" />
+                    )}
+                    <span className="grid gap-0.5">
+                      <span className="text-sm font-semibold">
+                        {interpolate(copy.bid, { number: bidNumber(bid.bidId) })}
+                      </span>
+                      <span className="text-xs opacity-80">
+                        {bid.weightedScorePercentage === null
+                          ? copy.notAssessed
+                          : formatPercentage(bid.weightedScorePercentage)}
+                      </span>
+                    </span>
+                  </button>
+                );
               })}
-            </p>
+            </div>
           </section>
 
-          <div id="technical-bid-list">
-            {visibleBids.length === 0 ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{copy.noMatchingBids}</CardTitle>
-                  <CardDescription>{copy.noMatchingBidsDescription}</CardDescription>
-                </CardHeader>
-              </Card>
-            ) : selectedBid ? (
-              <>
-                <section aria-label={copy.selectBid} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {visibleBids.map((bid) => {
-                    const index = workspace.bids.findIndex((candidate) => candidate.bidId === bid.bidId);
-                    const selected = bid.bidId === selectedBid.bidId;
-                    const status =
-                      bid.weightedScorePercentage === null
-                        ? copy.notAssessed
-                        : formatPercentage(bid.weightedScorePercentage);
-                    return (
-                      <Button
-                        key={bid.bidId}
-                        aria-pressed={selected}
-                        className="h-auto justify-between gap-3 px-4 py-3 text-start"
-                        onClick={() => {
-                          clearCvPreview();
-                          setSelectedBidId(bid.bidId);
-                          const bidScores = scores[bid.bidId] ?? {};
-                          const nextCriterion = workspace.criteria.find((criterion) => {
-                            const draft = bidScores[criterion.criterionId];
-                            const score = Number(draft?.value);
-                            return (
-                              !draft?.value.trim() ||
-                              !Number.isFinite(score) ||
-                              score < criterion.minimumScore ||
-                              score > criterion.maximumScore ||
-                              (criterion.evidenceRequired && !draft.evidence)
-                            );
-                          });
-                          setActiveCriterionId(nextCriterion?.criterionId ?? workspace.criteria[0]?.criterionId ?? "");
-                          setMessage("");
-                        }}
-                        type="button"
-                        variant={selected ? "default" : "outline"}
-                      >
-                        <span className="grid min-w-0 gap-1">
-                          <span className="font-medium">{interpolate(copy.bid, { number: index + 1 })}</span>
-                        </span>
-                        <span className="text-xs opacity-85">{status}</span>
-                      </Button>
-                    );
-                  })}
-                </section>
-
+          {visibleBids.length === 0 ? (
             <Card>
-              <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                  <CardTitle className="flex flex-wrap items-center gap-2">
-                    {interpolate(copy.bid, {
-                      number: workspace.bids.findIndex((bid) => bid.bidId === selectedBid.bidId) + 1,
-                    })}
-                  </CardTitle>
-                  <CardDescription>
-                    {interpolate(copy.bidVersion, {
-                      bid: selectedBid.bidVersion,
-                      package: selectedBid.packageVersion,
-                    })}{" "}
-                    · {interpolate(copy.teamMembers, { count: selectedBid.teamMembers.length })}
-                  </CardDescription>
-                </div>
-                <Badge variant={selectedBid.weightedScorePercentage === null ? "secondary" : "outline"}>
-                  {selectedBid.weightedScorePercentage === null
-                    ? copy.notAssessed
-                    : interpolate(copy.yourScore, {
-                        version: selectedBid.assessmentVersion ?? 1,
-                        score: formatScore(selectedBid.weightedScorePercentage),
-                      })}
-                </Badge>
+              <CardHeader>
+                <CardTitle>{copy.noMatchingBids}</CardTitle>
+                <CardDescription>{copy.noMatchingBidsDescription}</CardDescription>
               </CardHeader>
-
-              <CardContent className="grid gap-6">
-                {/* Owner rule 10 Dec 2026: the bidder's submission shows at once; the fold only lets the evaluator tuck it away. */}
-                <details className="group rounded-xl border p-4" key={selectedBid.bidId} open>
-                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-medium">
-                    <span>{copy.submissionMaterials}</span>
-                    <span className="text-muted-foreground text-sm font-normal">
-                      {interpolate(copy.submissionMaterialsCount, {
-                        files: formatCount(1 + selectedBid.teamMembers.length),
-                        members: formatCount(selectedBid.teamMembers.length),
+            </Card>
+          ) : selectedBid ? (
+            <>
+              {/* The bid's progress and the Save button stay in view while scoring. */}
+              <section
+                aria-label={layout.summaryLabel}
+                className="bg-card sticky top-2 z-10 grid gap-3 rounded-xl border p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+              >
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 className="text-lg font-semibold">
+                      {interpolate(copy.bid, { number: bidNumber(selectedBid.bidId) })}
+                    </h2>
+                    <span className="text-muted-foreground text-xs">
+                      {interpolate(copy.bidVersion, {
+                        bid: selectedBid.bidVersion,
+                        package: selectedBid.packageVersion,
                       })}
                     </span>
-                    <ChevronDown aria-hidden="true" className="ms-auto size-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-                  </summary>
-                  <div className="mt-4 grid gap-5">
-                <section className="grid gap-2" aria-label={copy.technicalDocument}>
-                  <p className="text-muted-foreground text-xs">{copy.audited}</p>
-                  <TenderPrivateFilePreview
-                    key={selectedBid.bidId}
-                    copy={{
-                      previewFile: copy.previewTechnicalDocument,
-                      closePreview: copy.closeTechnicalPreview,
-                      download: copy.downloadTechnicalDocument,
-                      previewLoading: copy.loadingTechnicalDocument,
-                      previewFailed: copy.failedTechnicalDocument,
-                      previewUnsupported: copy.unsupportedTechnicalDocument,
-                      previewTitle: copy.technicalDocumentPreviewTitle,
-                    }}
-                    fileLabel={copy.technicalDocument}
-                    fileUrl={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/technical-document`}
-                    locale={locale}
-                  />
-                </section>
-
-                <section aria-label={copy.team} className="grid gap-2">
-                  <h2 className="text-sm font-semibold">{copy.team}</h2>
-                  {selectedBid.teamMembers.length ? (
-                    selectedBid.teamMembers.map((member) => {
-                      const memberPreview = cvPreview?.memberId === member.member_id ? cvPreview : null;
-                      let previewNotice: string | null = null;
-                      if (memberPreview?.status === "unsupported") previewNotice = copy.unsupportedCv;
-                      if (memberPreview?.status === "error") previewNotice = copy.failedCv;
-                      return (
-                        <div className="grid gap-2" key={member.member_id}>
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium"><bdi dir="auto">{member.name}</bdi></p>
-                              <p className="text-muted-foreground text-xs">
-                                <bdi dir="auto">{member.role}</bdi> · {interpolate(copy.cvVersion, { version: member.cv_version })}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <Button
-                                aria-controls={`cv-preview-${member.member_id}`}
-                                aria-expanded={memberPreview !== null}
-                                onClick={() => void toggleCvPreview(selectedBid, member)}
-                                size="sm"
-                                type="button"
-                                variant="outline"
-                              >
-                                {memberPreview ? copy.closeCvPreview : copy.previewCv}
-                              </Button>
-                              <a
-                                className="text-primary text-sm underline-offset-4 hover:underline"
-                                href={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/team-members/${encodeURIComponent(member.member_id)}/cv`}
-                              >
-                                {copy.downloadCv}
-                              </a>
-                            </div>
-                          </div>
-                          {memberPreview ? (
-                            <div className="grid gap-2" id={`cv-preview-${member.member_id}`}>
-                              {memberPreview.status === "loading" ? (
-                                <p className="text-muted-foreground rounded-lg border p-4 text-sm" role="status">
-                                  {copy.loadingCv}
-                                </p>
-                              ) : null}
-                              {memberPreview.status === "ready" &&
-                              memberPreview.format === "pdf" &&
-                              memberPreview.url ? (
-                                <iframe
-                                  className="h-[min(75vh,900px)] w-full rounded-lg border bg-white"
-                                  referrerPolicy="no-referrer"
-                                  src={memberPreview.url}
-                                  title={interpolate(copy.cvPreviewTitle, { name: member.name })}
-                                />
-                              ) : null}
-                              {memberPreview.status === "ready" && memberPreview.format === "image" && memberPreview.url ? (
-                                <div className="max-h-[min(75vh,900px)] overflow-auto rounded-lg border bg-muted/20 p-2">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    className="mx-auto h-auto max-w-full object-contain"
-                                    src={memberPreview.url}
-                                    alt={member.name}
-                                    onError={() => {
-                                      if (cvPreviewUrl.current !== memberPreview.url) return;
-                                      URL.revokeObjectURL(memberPreview.url);
-                                      cvPreviewUrl.current = null;
-                                      setCvPreview((current) =>
-                                        current?.memberId === member.member_id && current.url === memberPreview.url
-                                          ? { memberId: member.member_id, status: "unsupported" }
-                                          : current,
-                                      );
-                                    }}
-                                  />
-                                </div>
-                              ) : null}
-                              {memberPreview.status === "ready" && memberPreview.format === "text" ? (
-                                <pre
-                                  className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap"
-                                  dir="auto"
-                                >
-                                  {memberPreview.text}
-                                </pre>
-                              ) : null}
-                              {previewNotice ? (
-                                <p className="text-muted-foreground rounded-lg border p-4 text-sm" role="status">
-                                  {previewNotice}
-                                </p>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <p className="text-muted-foreground text-sm">{copy.noTeam}</p>
-                  )}
-                </section>
-                  </div>
-                </details>
-
-                <section aria-label={copy.scoring} className="grid gap-3">
-                  <div className="flex flex-wrap items-end justify-between gap-2 border-b pb-3">
-                    <div>
-                      <h2 className="font-semibold">{copy.scoring}</h2>
-                      <p className="text-muted-foreground text-xs">
-                        {interpolate(copy.criteriaRequired, { count: workspace.criteria.length })}
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs" aria-live="polite">
-                        {interpolate(copy.criteriaProgress, {
-                          complete: formatCount(completeCriterionCount),
-                          total: formatCount(workspace.criteria.length),
+                    {selectedBid.weightedScorePercentage !== null ? (
+                      <Badge variant="outline">
+                        {interpolate(copy.yourScore, {
+                          version: selectedBid.assessmentVersion ?? 1,
+                          score: formatScore(selectedBid.weightedScorePercentage),
                         })}
-                      </p>
-                      {hasUnsavedScores ? (
-                        <p className="mt-1 text-warning text-xs" role="status">
-                          {copy.unsavedChanges}
-                        </p>
-                      ) : null}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <div
+                      aria-label={layout.progressLabel}
+                      aria-valuemax={100}
+                      aria-valuemin={0}
+                      aria-valuenow={progressPercent}
+                      className="bg-muted h-2 w-40 overflow-hidden rounded-full"
+                      role="progressbar"
+                    >
+                      <div
+                        className="bg-foreground h-full rounded-full transition-[width]"
+                        style={{ width: `${progressPercent}%` }}
+                      />
                     </div>
-                    <div className="text-sm" aria-live="polite">
+                    <span className="tabular-nums" aria-live="polite">
+                      {interpolate(layout.progress, {
+                        complete: formatCount(completeCriterionCount),
+                        total: formatCount(workspace.criteria.length),
+                      })}
+                    </span>
+                    <span className="text-muted-foreground">·</span>
+                    <span>
                       <span className="text-muted-foreground">{copy.scorePreview}: </span>
                       <strong className="tabular-nums">
                         {draftPercentage === null ? "—" : formatPercentage(draftPercentage)}
                       </strong>
-                    </div>
+                    </span>
+                    {hasUnsavedScores ? (
+                      <span className="text-warning text-xs font-medium" role="status">
+                        {copy.unsavedChanges}
+                      </span>
+                    ) : null}
                   </div>
+                  {message ? (
+                    <p className="text-sm font-medium" role="status">
+                      {message}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="grid gap-1 md:justify-items-end">
+                  <Button
+                    disabled={pendingBid !== null || workspace.criteria.length === 0}
+                    onClick={() => recordScore(selectedBid)}
+                    type="button"
+                  >
+                    {pendingBid === selectedBid.bidId ? copy.recording : copy.record}
+                  </Button>
+                  <span className="text-muted-foreground text-xs">{copy.versioned}</span>
+                </div>
+              </section>
 
-                  {activeCriterion ? (
-                    <div className="grid gap-4 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
-                      <nav
-                        aria-label={copy.criteriaNavigation}
-                        className="flex gap-1.5 overflow-x-auto pb-1 md:grid md:content-start md:overflow-visible md:pb-0"
-                      >
-                        {workspace.criteria.map((criterion) => {
+              <div className="grid items-start gap-6 lg:grid-cols-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{layout.readTitle}</CardTitle>
+                    <CardDescription>
+                      {layout.readHint} {copy.audited}.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="grid gap-6">
+                    <section aria-labelledby="technical-proposal-title" className="grid gap-2">
+                      <h3 id="technical-proposal-title" className="flex items-center gap-2 text-sm font-semibold">
+                        <FileText aria-hidden="true" className="size-4" />
+                        {copy.technicalDocument}
+                      </h3>
+                      <TenderPrivateFilePreview
+                        key={selectedBid.bidId}
+                        copy={{
+                          previewFile: copy.previewTechnicalDocument,
+                          closePreview: copy.closeTechnicalPreview,
+                          download: copy.downloadTechnicalDocument,
+                          previewLoading: copy.loadingTechnicalDocument,
+                          previewFailed: copy.failedTechnicalDocument,
+                          previewUnsupported: copy.unsupportedTechnicalDocument,
+                          previewTitle: copy.technicalDocumentPreviewTitle,
+                        }}
+                        fileLabel={copy.technicalDocument}
+                        fileUrl={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/technical-document`}
+                        locale={locale}
+                      />
+                    </section>
+
+                    <section aria-labelledby="technical-team-title" className="grid gap-2">
+                      <h3 id="technical-team-title" className="flex items-center gap-2 text-sm font-semibold">
+                        <Users aria-hidden="true" className="size-4" />
+                        {copy.team}
+                        <span className="text-muted-foreground font-normal">
+                          ({formatCount(selectedBid.teamMembers.length)})
+                        </span>
+                      </h3>
+                      {selectedBid.teamMembers.length ? (
+                        selectedBid.teamMembers.map((member) => {
+                          const memberPreview = cvPreview?.memberId === member.member_id ? cvPreview : null;
+                          let previewNotice: string | null = null;
+                          if (memberPreview?.status === "unsupported") previewNotice = copy.unsupportedCv;
+                          if (memberPreview?.status === "error") previewNotice = copy.failedCv;
+                          return (
+                            <div className="grid gap-2" key={member.member_id}>
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium">
+                                    <bdi dir="auto">{member.name}</bdi>
+                                  </p>
+                                  <p className="text-muted-foreground text-xs">
+                                    <bdi dir="auto">{member.role}</bdi> ·{" "}
+                                    {interpolate(copy.cvVersion, { version: member.cv_version })}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <Button
+                                    aria-controls={`cv-preview-${member.member_id}`}
+                                    aria-expanded={memberPreview !== null}
+                                    onClick={() => void toggleCvPreview(selectedBid, member)}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                  >
+                                    {memberPreview ? copy.closeCvPreview : copy.previewCv}
+                                  </Button>
+                                  <a
+                                    className="text-primary text-sm underline-offset-4 hover:underline"
+                                    href={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/team-members/${encodeURIComponent(member.member_id)}/cv`}
+                                  >
+                                    {copy.downloadCv}
+                                  </a>
+                                </div>
+                              </div>
+                              {memberPreview ? (
+                                <div className="grid gap-2" id={`cv-preview-${member.member_id}`}>
+                                  {memberPreview.status === "loading" ? (
+                                    <p className="text-muted-foreground rounded-lg border p-4 text-sm" role="status">
+                                      {copy.loadingCv}
+                                    </p>
+                                  ) : null}
+                                  {memberPreview.status === "ready" &&
+                                  memberPreview.format === "pdf" &&
+                                  memberPreview.url ? (
+                                    <iframe
+                                      className="h-[min(75vh,900px)] w-full rounded-lg border bg-white"
+                                      referrerPolicy="no-referrer"
+                                      src={memberPreview.url}
+                                      title={interpolate(copy.cvPreviewTitle, { name: member.name })}
+                                    />
+                                  ) : null}
+                                  {memberPreview.status === "ready" &&
+                                  memberPreview.format === "image" &&
+                                  memberPreview.url ? (
+                                    <div className="bg-muted/20 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-2">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        className="mx-auto h-auto max-w-full object-contain"
+                                        src={memberPreview.url}
+                                        alt={member.name}
+                                        onError={() => {
+                                          if (cvPreviewUrl.current !== memberPreview.url) return;
+                                          URL.revokeObjectURL(memberPreview.url);
+                                          cvPreviewUrl.current = null;
+                                          setCvPreview((current) =>
+                                            current?.memberId === member.member_id && current.url === memberPreview.url
+                                              ? { memberId: member.member_id, status: "unsupported" }
+                                              : current,
+                                          );
+                                        }}
+                                      />
+                                    </div>
+                                  ) : null}
+                                  {memberPreview.status === "ready" && memberPreview.format === "text" ? (
+                                    <pre
+                                      className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap"
+                                      dir="auto"
+                                    >
+                                      {memberPreview.text}
+                                    </pre>
+                                  ) : null}
+                                  {previewNotice ? (
+                                    <p className="text-muted-foreground rounded-lg border p-4 text-sm" role="status">
+                                      {previewNotice}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <p className="text-muted-foreground text-sm">{copy.noTeam}</p>
+                      )}
+                    </section>
+                  </CardContent>
+                </Card>
+
+                <Card className="lg:sticky lg:top-40">
+                  <CardHeader>
+                    <CardTitle>{layout.scoreTitle}</CardTitle>
+                    <CardDescription>{layout.scoreHint}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="grid gap-4">
+                    {activeCriterion ? (
+                      <>
+                        <nav aria-label={copy.criteriaNavigation} className="grid gap-1.5">
+                          {workspace.criteria.map((criterion, index) => {
+                            const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
+                              value: "",
+                              evidence: "",
+                              rationale: "",
+                            };
+                            const score = Number(draft.value);
+                            const complete =
+                              draft.value.trim() !== "" &&
+                              Number.isFinite(score) &&
+                              score >= criterion.minimumScore &&
+                              score <= criterion.maximumScore &&
+                              (!criterion.evidenceRequired || Boolean(draft.evidence));
+                            const active = criterion.criterionId === activeCriterion.criterionId;
+                            return (
+                              <button
+                                aria-current={active ? "step" : undefined}
+                                className={cn(
+                                  "flex items-center gap-3 rounded-lg border px-3 py-2 text-start transition-colors",
+                                  active ? "border-foreground bg-muted" : "hover:bg-muted/60",
+                                )}
+                                key={criterion.criterionId}
+                                onClick={() => setActiveCriterionId(criterion.criterionId)}
+                                type="button"
+                              >
+                                <span
+                                  className={cn(
+                                    "inline-flex size-6 flex-none items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
+                                    complete && "border-foreground bg-foreground text-background",
+                                  )}
+                                >
+                                  {complete ? (
+                                    <Check aria-hidden="true" className="size-3.5" />
+                                  ) : (
+                                    formatCount(index + 1)
+                                  )}
+                                </span>
+                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                  <span className="truncate text-sm font-medium">
+                                    {criterionLabel(criterion.criterionId, criterion.label, locale, criterion.labelAr)}
+                                  </span>
+                                  <span className="text-muted-foreground text-xs">
+                                    {interpolate(copy.weight, { weight: formatScoreBound(criterion.weight) })}
+                                  </span>
+                                </span>
+                                <span className="text-muted-foreground text-xs tabular-nums">
+                                  {complete ? formatScoreBound(score) : copy.criterionPending}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </nav>
+
+                        {(() => {
+                          const criterion = activeCriterion;
+                          const label = criterionLabel(
+                            criterion.criterionId,
+                            criterion.label,
+                            locale,
+                            criterion.labelAr,
+                          );
                           const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
                             value: "",
                             evidence: "",
                             rationale: "",
                           };
                           const score = Number(draft.value);
-                          const complete =
-                            draft.value.trim() !== "" &&
-                            Number.isFinite(score) &&
-                            score >= criterion.minimumScore &&
-                            score <= criterion.maximumScore &&
-                            (!criterion.evidenceRequired || Boolean(draft.evidence));
-                          const active = criterion.criterionId === activeCriterion.criterionId;
+                          const inputIssues: string[] = [];
+                          if (draft.value.trim() === "") {
+                            inputIssues.push(copy.scoreMissing);
+                          } else if (
+                            !Number.isFinite(score) ||
+                            score < criterion.minimumScore ||
+                            score > criterion.maximumScore
+                          ) {
+                            inputIssues.push(
+                              interpolate(copy.scoreOutOfRange, {
+                                min: formatScoreBound(criterion.minimumScore),
+                                max: formatScoreBound(criterion.maximumScore),
+                              }),
+                            );
+                          }
+                          if (criterion.evidenceRequired && !draft.evidence) {
+                            inputIssues.push(copy.requiredEvidenceMissing);
+                          }
+                          const evidence = [
+                            { id: selectedBid.technicalFileVersionId, label: copy.technicalProposal },
+                            ...selectedBid.teamMembers.map((member) => ({
+                              id: member.cv_file_version_id,
+                              label: `${member.name} · ${member.role} CV`,
+                            })),
+                          ];
                           return (
-                            <Button
-                              aria-current={active ? "step" : undefined}
-                              className="h-auto min-h-12 min-w-40 shrink-0 justify-between gap-2 px-3 py-2 text-start md:min-w-0"
-                              key={criterion.criterionId}
-                              onClick={() => setActiveCriterionId(criterion.criterionId)}
-                              type="button"
-                              variant={active ? "secondary" : "ghost"}
+                            <fieldset
+                              className="bg-muted/30 grid content-start gap-4 rounded-xl border p-4"
+                              disabled={pendingBid === selectedBid.bidId}
+                              key={`${selectedBid.bidId}:${criterion.criterionId}`}
                             >
-                              <span className="grid min-w-0 gap-1">
-                                <span className="truncate text-sm font-medium">
-                                  {criterionLabel(criterion.criterionId, criterion.label, locale, criterion.labelAr)}
-                                </span>
-                                <span className="text-muted-foreground text-xs">
-                                  {interpolate(copy.weight, { weight: formatScoreBound(criterion.weight) })}
-                                </span>
-                              </span>
-                              <Badge className="shrink-0" variant={complete ? "outline" : "secondary"}>
-                                {complete ? copy.criterionComplete : copy.criterionPending}
-                              </Badge>
-                            </Button>
-                          );
-                        })}
-                      </nav>
-
-                      {(() => {
-                        const criterion = activeCriterion;
-                        const label = criterionLabel(criterion.criterionId, criterion.label, locale, criterion.labelAr);
-                        const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
-                          value: "",
-                          evidence: "",
-                          rationale: "",
-                        };
-                        const score = Number(draft.value);
-                        const inputIssues: string[] = [];
-                        if (draft.value.trim() === "") {
-                          inputIssues.push(copy.scoreMissing);
-                        } else if (
-                          !Number.isFinite(score) ||
-                          score < criterion.minimumScore ||
-                          score > criterion.maximumScore
-                        ) {
-                          inputIssues.push(interpolate(copy.scoreOutOfRange, {
-                            min: formatScoreBound(criterion.minimumScore),
-                            max: formatScoreBound(criterion.maximumScore),
-                          }));
-                        }
-                        if (criterion.evidenceRequired && !draft.evidence) {
-                          inputIssues.push(copy.requiredEvidenceMissing);
-                        }
-                        const evidence = [
-                          { id: selectedBid.technicalFileVersionId, label: copy.technicalProposal },
-                          ...selectedBid.teamMembers.map((member) => ({
-                            id: member.cv_file_version_id,
-                            label: `${member.name} · ${member.role} CV`,
-                          })),
-                        ];
-                        return (
-                          <fieldset
-                            className="grid content-start gap-4 rounded-xl border p-4"
-                            disabled={pendingBid === selectedBid.bidId}
-                            key={`${selectedBid.bidId}:${criterion.criterionId}`}
-                          >
-                            <legend className="sr-only">{label}</legend>
-                            <div className="grid gap-1">
-                              <h3 className="font-semibold">{label}</h3>
-                              <p className="text-muted-foreground text-xs">
-                                {interpolate(copy.weight, { weight: formatScoreBound(criterion.weight) })} ·{" "}
-                                {interpolate(copy.range, {
-                                  min: formatScoreBound(criterion.minimumScore),
-                                  max: formatScoreBound(criterion.maximumScore),
-                                })}
-                              </p>
-                            </div>
-                            <div className="grid gap-3 md:grid-cols-2">
-                              <Label className="grid gap-1.5 text-sm">
-                                {copy.score}
-                                <Input
-                                  aria-label={`${label} — ${copy.score}`}
-                                  inputMode="decimal"
-                                  max={criterion.maximumScore}
-                                  min={criterion.minimumScore}
-                                  onChange={(event) => {
-                                    markDirty("tender-technical-scores");
-                                    setScores((state) => ({
-                                      ...state,
-                                      [selectedBid.bidId]: {
-                                        ...state[selectedBid.bidId],
-                                        [criterion.criterionId]: { ...draft, value: event.target.value },
-                                      },
-                                    }));
-                                  }}
-                                  step="any"
-                                  type="number"
-                                  value={draft.value}
-                                />
-                              </Label>
-                              {criterion.evidenceRequired ? (
+                              <legend className="sr-only">{label}</legend>
+                              <div className="grid gap-1">
+                                <p className="text-muted-foreground text-xs tabular-nums">
+                                  {interpolate(copy.criterionPosition, {
+                                    current: formatCount(activeCriterionIndex + 1),
+                                    total: formatCount(workspace.criteria.length),
+                                  })}
+                                </p>
+                                <h3 className="font-semibold">{label}</h3>
+                                <p className="text-muted-foreground text-xs">
+                                  {interpolate(copy.weight, { weight: formatScoreBound(criterion.weight) })} ·{" "}
+                                  {interpolate(copy.range, {
+                                    min: formatScoreBound(criterion.minimumScore),
+                                    max: formatScoreBound(criterion.maximumScore),
+                                  })}
+                                </p>
+                              </div>
+                              <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
                                 <Label className="grid gap-1.5 text-sm">
-                                  {copy.evidence} <span aria-hidden="true">*</span>
+                                  {copy.score}
+                                  <Input
+                                    aria-label={`${label} — ${copy.score}`}
+                                    className="text-lg font-semibold tabular-nums"
+                                    inputMode="decimal"
+                                    max={criterion.maximumScore}
+                                    min={criterion.minimumScore}
+                                    onChange={(event) =>
+                                      updateDraft(selectedBid.bidId, criterion.criterionId, draft, {
+                                        value: event.target.value,
+                                      })
+                                    }
+                                    step="any"
+                                    type="number"
+                                    value={draft.value}
+                                  />
+                                </Label>
+                                {/* UX plan step 4 (owner request 11 Dec 2026): optional evidence shows at once, not in a fold. */}
+                                <Label className="grid gap-1.5 text-sm">
+                                  <span>
+                                    {criterion.evidenceRequired ? copy.evidence : copy.optionalEvidence}
+                                    {criterion.evidenceRequired ? <span aria-hidden="true"> *</span> : null}
+                                  </span>
                                   <select
                                     aria-label={`${label} — ${copy.evidence}`}
-                                    aria-required="true"
+                                    aria-required={criterion.evidenceRequired || undefined}
                                     className="bg-background h-9 rounded-md border px-3 text-sm"
-                                    onChange={(event) => {
-                                      markDirty("tender-technical-scores");
-                                      setScores((state) => ({
-                                        ...state,
-                                        [selectedBid.bidId]: {
-                                          ...state[selectedBid.bidId],
-                                          [criterion.criterionId]: { ...draft, evidence: event.target.value },
-                                        },
-                                      }));
-                                    }}
+                                    onChange={(event) =>
+                                      updateDraft(selectedBid.bidId, criterion.criterionId, draft, {
+                                        evidence: event.target.value,
+                                      })
+                                    }
                                     value={draft.evidence}
                                   >
                                     <option value="">{copy.chooseEvidence}</option>
@@ -880,128 +983,126 @@ export function TenderTechnicalReviewWorkspace({
                                     ))}
                                   </select>
                                 </Label>
-                              ) : (
-                                // UX plan step 4 (owner request 11 Dec 2026): optional evidence shows at once, not in a fold.
-                                <div>
-                                  <Label className="grid gap-1.5 text-sm">
-                                    {copy.optionalEvidence}
-                                    <select
-                                      aria-label={`${label} — ${copy.evidence}`}
-                                      className="bg-background h-9 rounded-md border px-3 text-sm"
-                                      onChange={(event) => {
-                                        markDirty("tender-technical-scores");
-                                        setScores((state) => ({
-                                          ...state,
-                                          [selectedBid.bidId]: {
-                                            ...state[selectedBid.bidId],
-                                            [criterion.criterionId]: { ...draft, evidence: event.target.value },
-                                          },
-                                        }));
-                                      }}
-                                      value={draft.evidence}
-                                    >
-                                      <option value="">{copy.chooseEvidence}</option>
-                                      {evidence.map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                          {item.label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </Label>
-                                </div>
-                              )}
-                            </div>
-                            <Label className="grid gap-1.5 text-sm">
-                              {copy.rationale}
-                              <textarea
-                                aria-label={`${label} — ${copy.rationale}`}
-                                className="bg-background min-h-16 w-full rounded-md border p-3 text-sm"
-                                onChange={(event) => {
-                                  markDirty("tender-technical-scores");
-                                  setScores((state) => ({
-                                    ...state,
-                                    [selectedBid.bidId]: {
-                                      ...state[selectedBid.bidId],
-                                      [criterion.criterionId]: { ...draft, rationale: event.target.value },
-                                    },
-                                  }));
-                                }}
-                                placeholder={copy.rationalePlaceholder}
-                                value={draft.rationale}
-                              />
-                            </Label>
-                            {inputIssues.length > 0 ? (
-                              <ul className="text-muted-foreground list-inside list-disc space-y-1 text-xs" role="status">
-                                {inputIssues.map((issue) => <li key={issue}>{issue}</li>)}
-                              </ul>
+                              </div>
+                              <Label className="grid gap-1.5 text-sm">
+                                {copy.rationale}
+                                <textarea
+                                  aria-label={`${label} — ${copy.rationale}`}
+                                  className="bg-background min-h-20 w-full rounded-md border p-3 text-sm"
+                                  onChange={(event) =>
+                                    updateDraft(selectedBid.bidId, criterion.criterionId, draft, {
+                                      rationale: event.target.value,
+                                    })
+                                  }
+                                  placeholder={copy.rationalePlaceholder}
+                                  value={draft.rationale}
+                                />
+                              </Label>
+                              {inputIssues.length > 0 ? (
+                                <ul
+                                  className="text-muted-foreground list-inside list-disc space-y-1 text-xs"
+                                  role="status"
+                                >
+                                  {inputIssues.map((issue) => (
+                                    <li key={issue}>{issue}</li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                            </fieldset>
+                          );
+                        })()}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={activeCriterionIndex === 0}
+                            onClick={() =>
+                              setActiveCriterionId(workspace.criteria[activeCriterionIndex - 1]?.criterionId ?? "")
+                            }
+                          >
+                            {copy.previousCriterion}
+                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            {nextIncompleteCriterion ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setActiveCriterionId(nextIncompleteCriterion.criterionId)}
+                              >
+                                {copy.nextIncompleteCriterion}
+                              </Button>
                             ) : null}
-                          </fieldset>
-                        );
-                      })()}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground rounded-lg border p-4 text-sm">{copy.criteriaEmpty}</p>
-                  )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={activeCriterionIndex >= workspace.criteria.length - 1}
+                              onClick={() =>
+                                setActiveCriterionId(workspace.criteria[activeCriterionIndex + 1]?.criterionId ?? "")
+                              }
+                            >
+                              {copy.nextCriterion}
+                            </Button>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground rounded-lg border p-4 text-sm">{copy.criteriaEmpty}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
 
-                  {activeCriterion ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={activeCriterionIndex === 0}
-                        onClick={() => setActiveCriterionId(workspace.criteria[activeCriterionIndex - 1]?.criterionId ?? "")}
-                      >
-                        {copy.previousCriterion}
-                      </Button>
-                      <span className="text-muted-foreground text-xs tabular-nums" aria-current="step">
-                        {interpolate(copy.criterionPosition, {
-                          current: formatCount(activeCriterionIndex + 1),
-                          total: formatCount(workspace.criteria.length),
-                        })}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!nextIncompleteCriterion}
-                        onClick={() => {
-                          if (nextIncompleteCriterion) setActiveCriterionId(nextIncompleteCriterion.criterionId);
-                        }}
-                      >
-                        {copy.nextIncompleteCriterion}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={activeCriterionIndex >= workspace.criteria.length - 1}
-                        onClick={() => setActiveCriterionId(workspace.criteria[activeCriterionIndex + 1]?.criterionId ?? "")}
-                      >
-                        {copy.nextCriterion}
-                      </Button>
-                    </div>
+              <TenderAlternatives
+                tenderId={workspace.tenderId}
+                bidId={selectedBid.bidId}
+                bidVersion={selectedBid.bidVersion}
+                locale={locale}
+                timeZone={timeZone}
+                mode="review"
+                configurationVersion={workspace.configurationVersion}
+              />
+
+              <details
+                className="group bg-card rounded-xl border"
+                key={`ask-${selectedBid.bidId}`}
+                open={selectedHistory.length > 0}
+              >
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-6 py-4">
+                  <MessageSquare aria-hidden="true" className="size-5 flex-none" />
+                  <span className="grid flex-1 gap-0.5">
+                    <span className="font-semibold">{layout.askTitle}</span>
+                    <span className="text-muted-foreground text-sm">{copy.clarificationIntro}</span>
+                  </span>
+                  {selectedHistory.length > 0 ? (
+                    <Badge variant="secondary">
+                      {interpolate(layout.askCount, { count: formatCount(selectedHistory.length) })}
+                    </Badge>
                   ) : null}
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Button
-                      disabled={pendingBid !== null || workspace.criteria.length === 0}
-                      onClick={() => recordScore(selectedBid)}
-                      type="button"
-                    >
-                      {pendingBid === selectedBid.bidId ? copy.recording : copy.record}
-                    </Button>
-                    <span className="text-muted-foreground text-xs">{copy.versioned}</span>
-                  </div>
-                </section>
-
-                <section className="rounded-xl border p-4" aria-label={copy.clarification}>
-                  <h3 className="font-medium">{copy.clarification}</h3>
-                  <p className="text-muted-foreground my-2 text-sm">{copy.clarificationIntro}</p>
-                  <form className="grid gap-3 pt-2" onChange={() => markDirty(`tender-clarification:${selectedBid.bidId}`)} onSubmit={(event) => requestClarification(event, selectedBid)}>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                </summary>
+                <div className="grid gap-6 border-t px-6 py-5 lg:grid-cols-2">
+                  <form
+                    className="grid content-start gap-3"
+                    onChange={() => markDirty(`tender-clarification:${selectedBid.bidId}`)}
+                    onSubmit={(event) => requestClarification(event, selectedBid)}
+                  >
+                    <h3 className="text-sm font-semibold">{copy.clarification}</h3>
                     <Label className="grid gap-1.5">
                       {copy.recipient}
-                      <Input autoComplete="email" dir="ltr" disabled={pendingClarificationBid === selectedBid.bidId} name="recipient" required type="email" />
+                      <Input
+                        autoComplete="email"
+                        dir="ltr"
+                        disabled={pendingClarificationBid === selectedBid.bidId}
+                        name="recipient"
+                        required
+                        type="email"
+                      />
                     </Label>
                     <Label className="grid gap-1.5">
                       {copy.question}
@@ -1015,60 +1116,64 @@ export function TenderTechnicalReviewWorkspace({
                     </Label>
                     <Label className="grid gap-1.5">
                       {copy.deadline}
-                      <Input dir="ltr" disabled={pendingClarificationBid === selectedBid.bidId} name="response_deadline" type="datetime-local" />
+                      <Input
+                        dir="ltr"
+                        disabled={pendingClarificationBid === selectedBid.bidId}
+                        name="response_deadline"
+                        type="datetime-local"
+                      />
                     </Label>
-                    <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
-                    <Button className="w-fit" disabled={pendingClarificationBid === selectedBid.bidId} type="submit" variant="outline">
+                    <ProjectTimeZoneNote
+                      locale={locale}
+                      timeZone={timeZone}
+                      className="text-muted-foreground text-xs"
+                    />
+                    <Button
+                      className="w-fit"
+                      disabled={pendingClarificationBid === selectedBid.bidId}
+                      type="submit"
+                      variant="outline"
+                    >
                       {pendingClarificationBid === selectedBid.bidId ? copy.recording : copy.recordClarification}
                     </Button>
                   </form>
-                  <div className="mt-5 grid gap-2">
+                  <div className="grid content-start gap-2">
                     <h3 className="text-sm font-semibold">{copy.history}</h3>
-                    {history
-                      .filter((request) => request.bidId === selectedBid.bidId)
-                      .map((request) => {
-                        const date = formatProjectDateTime(request.requestedAt, locale, timeZone);
-                        return (
-                          <article className="bg-muted/50 grid gap-2 rounded-lg p-3 text-sm" key={request.requestId}>
-                            <p className="font-medium" dir="auto">
-                              {request.recipient} · {date}
+                    {selectedHistory.length === 0 ? (
+                      <p className="text-muted-foreground text-sm">{layout.askNone}</p>
+                    ) : (
+                      selectedHistory.map((request) => (
+                        <article className="bg-muted/50 grid gap-2 rounded-lg p-3 text-sm" key={request.requestId}>
+                          <p className="font-medium" dir="auto">
+                            {request.recipient} · {formatProjectDateTime(request.requestedAt, locale, timeZone)}
+                          </p>
+                          <p dir="auto" className="whitespace-pre-wrap">
+                            {request.content}
+                          </p>
+                          {request.responseDeadline ? (
+                            <p className="text-muted-foreground text-xs">
+                              {interpolate(copy.responseDue, {
+                                date: formatProjectDateTime(request.responseDeadline, locale, timeZone),
+                              })}
                             </p>
-                            <p dir="auto" className="whitespace-pre-wrap">{request.content}</p>
-                            {request.responseDeadline ? (
-                              <p className="text-muted-foreground text-xs">
-                                {interpolate(copy.responseDue, {
-                                  date: formatProjectDateTime(request.responseDeadline, locale, timeZone),
-                                })}
-                              </p>
-                            ) : null}
-                            {request.responses.map((reply) => (
-                              <p className="border-s-2 ps-3" key={reply.responseId}>
-                                {interpolate(copy.response, { number: reply.responseNumber })}: {reply.responseText}
-                              </p>
-                            ))}
-                          </article>
-                        );
-                      })}
+                          ) : null}
+                          {request.responses.map((reply) => (
+                            <p className="border-s-2 ps-3" key={reply.responseId}>
+                              {interpolate(copy.response, { number: reply.responseNumber })}: {reply.responseText}
+                            </p>
+                          ))}
+                        </article>
+                      ))
+                    )}
                   </div>
-                </section>
-              </CardContent>
-            </Card>
-            <TenderAlternatives
-              tenderId={workspace.tenderId}
-              bidId={selectedBid.bidId}
-              bidVersion={selectedBid.bidVersion}
-              locale={locale}
-              timeZone={timeZone}
-              mode="review"
-              configurationVersion={workspace.configurationVersion}
-            />
-          </>
-            ) : null}
-          </div>
+                </div>
+              </details>
+            </>
+          ) : null}
         </>
       )}
 
-      {message ? (
+      {message && !selectedBid ? (
         <p className="text-muted-foreground text-sm" role="status">
           {message}
         </p>
