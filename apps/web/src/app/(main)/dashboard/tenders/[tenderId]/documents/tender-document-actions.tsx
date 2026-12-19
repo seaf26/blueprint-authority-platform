@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
-import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { IssuedTenderDocumentPackage } from "@/server/auth/dashboard-data.mjs";
 
 import { TenderIssuedFilePreview } from "./private-file-preview";
@@ -43,7 +43,11 @@ function csrfToken(): string | null {
     .map((item) => item.trim())
     .find((item) => item.startsWith("blueprint-csrf="));
   if (!cookie) return null;
-  try { return decodeURIComponent(cookie.slice("blueprint-csrf=".length)); } catch { return null; }
+  try {
+    return decodeURIComponent(cookie.slice("blueprint-csrf=".length));
+  } catch {
+    return null;
+  }
 }
 
 export function TenderDocumentActions({
@@ -52,12 +56,18 @@ export function TenderDocumentActions({
   packageNumber,
   copy,
   locale,
+  part,
+  onAsked,
 }: {
   tenderId: string;
   packageData: IssuedTenderDocumentPackage;
   packageNumber: string | null;
   copy: IssuedDocumentsCopy;
   locale: DashboardLocale;
+  /** The addenda sit above the bid and the question box under the chat thread; both show when not said. */
+  part?: "addenda" | "chat";
+  /** Called once a question is recorded, so the chat above shows it at once. */
+  onAsked?: () => void;
 }) {
   const command = useRef<{ fingerprint: string; id: string } | null>(null);
   const clarificationDraftKey = `tender:clarification:${tenderId}`;
@@ -101,7 +111,8 @@ export function TenderDocumentActions({
         command.current = null;
         form.reset();
         clearDirty(clarificationDraftKey);
-        setMessage(interpolate(copy.clarificationRecorded, { id: body.clarificationId }));
+        setMessage("");
+        onAsked?.();
       } else {
         if ([403, 404, 409, 422].includes(response.status)) command.current = null;
         else if (response.status >= 500 || response.ok) setUncertainClarification(true);
@@ -153,10 +164,10 @@ export function TenderDocumentActions({
 
   return (
     <div className="space-y-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      {packageNumber ? (
+      {part !== "chat" && packageNumber ? (
         <p className="text-sm font-medium">{interpolate(copy.packageNumber, { number: packageNumber })}</p>
       ) : null}
-      {packageData.addenda.length ? (
+      {part !== "chat" && packageData.addenda.length ? (
         <Card>
           <CardHeader>
             <CardTitle>{copy.addendaTitle}</CardTitle>
@@ -179,7 +190,9 @@ export function TenderDocumentActions({
                     {addendum.supersedesNumber !== undefined ? (
                       <p className="text-muted-foreground text-xs">
                         {copy.supersedesAddendum.split("{number}")[0]}
-                        <bdi dir="ltr">{new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(addendum.supersedesNumber)}</bdi>
+                        <bdi dir="ltr">
+                          {new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(addendum.supersedesNumber)}
+                        </bdi>
                         {copy.supersedesAddendum.split("{number}")[1]}
                       </p>
                     ) : null}
@@ -203,15 +216,23 @@ export function TenderDocumentActions({
                       className="bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-md p-3"
                     >
                       <div className="min-w-0 space-y-1 text-sm">
-                        <p className="font-medium">{interpolate(copy.replacementFile, { number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1) })}</p>
+                        <p className="font-medium">
+                          {interpolate(copy.replacementFile, {
+                            number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
+                          })}
+                        </p>
                         <details className="text-muted-foreground text-xs">
                           <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
-                          <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.versionId, { id: fileVersionId })}</code>
+                          <code className="mt-1 block break-all" dir="ltr">
+                            {interpolate(copy.versionId, { id: fileVersionId })}
+                          </code>
                         </details>
                       </div>
                       <TenderIssuedFilePreview
                         copy={copy}
-                        fileLabel={interpolate(copy.replacementFile, { number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1) })}
+                        fileLabel={interpolate(copy.replacementFile, {
+                          number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
+                        })}
                         fileVersionId={fileVersionId}
                         locale={locale}
                         tenderId={tenderId}
@@ -229,23 +250,26 @@ export function TenderDocumentActions({
           {message}
         </p>
       ) : null}
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.clarificationTitle}</CardTitle>
-          <CardDescription>{copy.clarificationDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-3" onChange={() => markDirty(clarificationDraftKey)} onSubmit={ask}>
-            {hasUnsavedChanges ? <p role="status" className="text-muted-foreground text-sm">{copy.clarificationUnsavedStatus}</p> : null}
-            {uncertainClarification ? <p role="alert" className="text-destructive text-sm">{copy.clarificationUnconfirmed}</p> : null}
-            <fieldset disabled={pending || uncertainClarification} className="contents">
-            <label className="grid gap-2 text-sm font-medium" htmlFor="source-file-version-id">
-              {copy.documentVersion}
+      {part !== "addenda" ? (
+        <form className="grid gap-2 border-t pt-3" onChange={() => markDirty(clarificationDraftKey)} onSubmit={ask}>
+          {hasUnsavedChanges ? (
+            <p role="status" className="text-muted-foreground text-sm">
+              {copy.clarificationUnsavedStatus}
+            </p>
+          ) : null}
+          {uncertainClarification ? (
+            <p role="alert" className="text-destructive text-sm">
+              {copy.clarificationUnconfirmed}
+            </p>
+          ) : null}
+          <fieldset disabled={pending || uncertainClarification} className="contents">
+            <label className="flex flex-wrap items-center gap-2 text-sm" htmlFor="source-file-version-id">
+              <span className="text-muted-foreground">{copy.documentVersion}</span>
               <select
                 id="source-file-version-id"
                 name="source-file-version-id"
                 required
-                className="border-input bg-background h-9 rounded-lg border px-3 text-sm"
+                className="border-input bg-background h-8 rounded-lg border px-2 text-sm"
               >
                 <option value="">{copy.chooseDocument}</option>
                 {packageData.documents.map((document, index) => (
@@ -258,27 +282,29 @@ export function TenderDocumentActions({
                 ))}
               </select>
             </label>
-            <label className="grid gap-2 text-sm font-medium" htmlFor="question-text">
-              {copy.yourQuestion}
+            <div className="flex items-end gap-2">
               <textarea
                 id="question-text"
                 name="question-text"
+                aria-label={copy.yourQuestion}
+                placeholder={copy.yourQuestion}
                 dir="auto"
                 required
                 maxLength={10000}
-                rows={3}
-                className="border-input bg-background rounded-lg border px-3 py-2 text-sm"
+                rows={2}
+                className="border-input bg-background min-w-0 flex-1 rounded-2xl border px-3.5 py-2 text-sm"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey))
+                    event.currentTarget.form?.requestSubmit();
+                }}
               />
-            </label>
-            <div>
-              <Button type="submit" disabled={pending || uncertainClarification}>
+              <Button type="submit" className="rounded-full" disabled={pending || uncertainClarification}>
                 {pending ? copy.submittingClarification : copy.submitClarification}
               </Button>
             </div>
-            </fieldset>
-          </form>
-        </CardContent>
-      </Card>
+          </fieldset>
+        </form>
+      ) : null}
     </div>
   );
 }

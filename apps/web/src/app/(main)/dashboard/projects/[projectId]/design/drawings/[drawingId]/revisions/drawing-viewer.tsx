@@ -148,6 +148,7 @@ export function DesignRevisionDrawingViewer({
   onPlace,
   onPinSelect,
   onReadyChange,
+  viewerUrl,
 }: {
   projectId: string;
   drawingId: string;
@@ -162,6 +163,8 @@ export function DesignRevisionDrawingViewer({
   onPlace?: (point: Point) => void;
   onPinSelect?: (id: string) => void;
   onReadyChange?: (ready: boolean) => void;
+  /** Set where the drawing is reached another way than the design pages (an issued tender drawing). */
+  viewerUrl?: string;
 }) {
   const [state, setState] = useState<ViewerState | null>(null);
   const [placeError, setPlaceError] = useState(false);
@@ -232,7 +235,9 @@ export function DesignRevisionDrawingViewer({
       pendingRequest.current = controller;
       setState({ status: "loading" });
 
-      const url = `/api/design/projects/${encodeURIComponent(projectId)}/drawings/${encodeURIComponent(drawingId)}/revisions/${encodeURIComponent(revisionId)}/viewer`;
+      const url =
+        viewerUrl ??
+        `/api/design/projects/${encodeURIComponent(projectId)}/drawings/${encodeURIComponent(drawingId)}/revisions/${encodeURIComponent(revisionId)}/viewer`;
       try {
         for (let attempt = 0; attempt < MAX_POLLS; attempt += 1) {
           const response = await fetch(attempt === 0 && retry ? `${url}?retry=1` : url, {
@@ -278,7 +283,7 @@ export function DesignRevisionDrawingViewer({
         if (pendingRequest.current === controller) pendingRequest.current = null;
       }
     },
-    [drawingId, projectId, revisionId, stop],
+    [drawingId, projectId, revisionId, stop, viewerUrl],
   );
 
   // UX plan step 4 (owner request 11 Dec 2026, "show, don't hide"): the viewer opens by itself the first time it

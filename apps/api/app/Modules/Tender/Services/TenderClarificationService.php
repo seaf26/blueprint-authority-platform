@@ -9,10 +9,13 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
+use App\Modules\Tender\Events\TenderClarificationActivity;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 final readonly class TenderClarificationService
 {
@@ -108,6 +111,7 @@ final readonly class TenderClarificationService
             ]);
             $record = ['ref' => ['record_type' => 'tender.clarification', 'record_id' => $id, 'business_version' => 1], 'status' => 'submitted', 'record_version' => 1, 'source_file_version_id' => $input['source_file_version_id'], 'asked_at' => $now->toISOString()];
             $this->auditAndPublish($id, $tenderId, $context['project_id'], $currentActor->company_id, $currentActor->id, $roles[0], 'tender.clarification.submit', $record, $now);
+            DB::afterCommit(fn () => $this->announce($tenderId, [$currentActor->id, TenderClarificationActivity::ANSWERERS]));
 
             return ['status' => 'submitted', 'record' => $record];
         });
@@ -202,8 +206,27 @@ final readonly class TenderClarificationService
                 );
             }
 
+            DB::afterCommit(fn () => $this->announce($tenderId, [(string) $question->requester_customer_account_id, TenderClarificationActivity::ANSWERERS]));
+
             return ['status' => 'answered', 'record' => $record];
         });
+    }
+
+    /**
+     * Tells open documents pages to fetch now. Best effort, like the team chat: if the instant connection is down the
+     * question is still saved and the pages still find it on their regular check.
+     *
+     * @param  list<string>  $audiences
+     */
+    private function announce(string $tenderId, array $audiences): void
+    {
+        foreach ($audiences as $audience) {
+            try {
+                broadcast(new TenderClarificationActivity($tenderId, $audience));
+            } catch (Throwable $exception) {
+                Log::warning('Tender question instant update not sent.', ['tender_id' => $tenderId, 'error' => $exception->getMessage()]);
+            }
+        }
     }
 
     /** @return array<string,mixed> */

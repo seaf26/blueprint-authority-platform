@@ -13,8 +13,8 @@ test("issued drawing source displays the Design package identity only when both 
     page,
     /document\.kind === "drawings" &&\s*typeof document\.source\?\.designPackageId === "string" &&\s*document\.source\.designPackageId\.length > 0 &&\s*typeof document\.source\.designPackageVersion === "number" \? \(/,
   );
-  assert.match(page, /copy\.revision\}:\s*<bdi dir="ltr">\{document\.source\.revisionCode\}<\/bdi>[\s\S]*?<bdi className="break-all" dir="ltr">\{document\.source\.revisionId\}<\/bdi>/);
-  assert.match(page, /copy\.designPackageId\}:[\s\S]*?<bdi className="break-all" dir="ltr">\{document\.source\.designPackageId\}<\/bdi>/);
+  assert.match(page, /copy\.revision\}:\s*<bdi dir="ltr">\{document\.source\.revisionCode\}<\/bdi>[\s\S]*?<bdi className="break-all" dir="ltr">\s*\{document\.source\.revisionId\}\s*<\/bdi>/);
+  assert.match(page, /copy\.designPackageId\}:[\s\S]*?<bdi className="break-all" dir="ltr">\s*\{document\.source\.designPackageId\}\s*<\/bdi>/);
   assert.match(page, /copy\.designPackageVersion\}:[\s\S]*?<bdi dir="ltr">\{document\.source\.designPackageVersion\}<\/bdi>/);
   assert.match(locale, /designPackageId: "Design package ID"/);
   assert.match(locale, /designPackageVersion: "Design package version"/);

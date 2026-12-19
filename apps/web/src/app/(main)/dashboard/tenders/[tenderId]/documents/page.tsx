@@ -4,14 +4,15 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
-import { Badge } from "@/components/ui/badge";
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import {
+  currentCustomer,
   issuedTenderDocuments,
   mySealedTenderBid,
   myTenderRegistrations,
@@ -22,13 +23,12 @@ import {
   tenderCommitteeClarifications,
 } from "@/server/auth/bff";
 
+import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
+import { TenderIssuedFilePreview } from "./private-file-preview";
 import { TenderBidActions } from "./tender-bid-actions";
-import { TenderClarificationAnswer } from "./tender-clarification-answer";
-import { TenderClarificationResponse } from "./tender-clarification-response";
+import { TenderClarificationChat } from "./tender-clarification-chat";
 import { TenderCommitteeClarificationInbox } from "./tender-committee-clarification-inbox";
 import { TenderDocumentActions } from "./tender-document-actions";
-import { TenderIssuedFilePreview } from "./private-file-preview";
-import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
 
 const TENDER_ADDENDUM_NOTICE_CODES = ["tender-addendum-issued", "tender-clarification-answered"] as const;
 
@@ -54,12 +54,13 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   let copy = dashboardMessages[locale].issuedDocuments;
   if (!handle) redirect("/auth/v2/login");
-  const [result, bidResult, clarificationResult, committeeResult, registrationResult] = await Promise.all([
+  const [result, bidResult, clarificationResult, committeeResult, registrationResult, me] = await Promise.all([
     issuedTenderDocuments(handle, tenderId),
     mySealedTenderBid(handle, tenderId),
     tenderClarifications(handle, tenderId),
     tenderCommitteeClarifications(handle, tenderId),
     myTenderRegistrations(handle),
+    currentCustomer(handle),
   ]);
   if (
     result.status === "unauthenticated" ||
@@ -115,7 +116,13 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           projectId={result.package.projectId}
           locale={locale}
           timeZone={timeZone}
-          status={notifications?.status === "ready" ? "ready" : notifications?.status === "inaccessible" ? "inaccessible" : "unavailable"}
+          status={
+            notifications?.status === "ready"
+              ? "ready"
+              : notifications?.status === "inaccessible"
+                ? "inaccessible"
+                : "unavailable"
+          }
           initialItems={notifications?.status === "ready" ? notifications.items : []}
           allowedCodes={TENDER_ADDENDUM_NOTICE_CODES}
           copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
@@ -132,117 +139,14 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               {interpolate(copy.issued, { date: formatProjectDateTime(result.package.issuedAt, locale, timeZone) })}
             </span>
           </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>{copy.files}</CardTitle>
-              <CardDescription>{copy.filesIntro}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {result.package.documents.map((document, index) => (
-                <div
-                  key={document.fileVersionId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-medium">
-                      {copy[document.kind as keyof typeof copy] ?? document.kind}
-                      {document.kind !== "drawings" && index > 0 ? ` ${index + 1}` : ""}
-                    </p>
-                    {document.source ? (
-                      <p className="text-muted-foreground text-xs">
-                        {copy.revision}: <bdi dir="ltr">{document.source.revisionCode}</bdi>
-                        {" · "}
-                        <bdi className="break-all" dir="ltr">{document.source.revisionId}</bdi>
-                      </p>
-                    ) : null}
-                    {document.kind === "drawings" &&
-                    typeof document.source?.designPackageId === "string" &&
-                    document.source.designPackageId.length > 0 &&
-                    typeof document.source.designPackageVersion === "number" ? (
-                      <p className="text-muted-foreground text-xs">
-                        {copy.designPackageId}: <bdi className="break-all" dir="ltr">{document.source.designPackageId}</bdi>
-                        {" · "}
-                        {copy.designPackageVersion}: <bdi dir="ltr">{document.source.designPackageVersion}</bdi>
-                      </p>
-                    ) : null}
-                    <details className="text-muted-foreground text-xs">
-                      <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
-                      <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.versionId, { id: document.fileVersionId })}</code>
-                    </details>
-                  </div>
-                  <TenderIssuedFilePreview
-                    copy={copy}
-                    fileLabel={copy[document.kind as keyof typeof copy] ?? document.kind}
-                    fileVersionId={document.fileVersionId}
-                    locale={locale}
-                    tenderId={tenderId}
-                  />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
           <TenderDocumentActions
+            part="addenda"
             copy={copy}
             locale={locale}
             packageNumber={packageNumber}
             tenderId={tenderId}
             packageData={result.package}
           />
-          {committeeResult.status === "ready" ? (
-            <TenderCommitteeClarificationInbox
-              locale={locale}
-              requests={committeeResult.requests}
-              serverTime={committeeResult.serverTime}
-              tenderId={tenderId}
-              timeZone={timeZone}
-            />
-          ) : null}
-          {clarificationResult.status === "ready" ? (
-            <Card id="clarifications" className="scroll-mt-24">
-              <CardHeader>
-                <CardTitle>{copy.clarifications}</CardTitle>
-                <CardDescription>
-                  {clarificationResult.inbox.viewerRole === "requester"
-                    ? copy.requesterDescription
-                    : copy.directorDescription}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {clarificationResult.inbox.clarifications.length ? (
-                  clarificationResult.inbox.clarifications.map((item) => (
-                    <div id={`clarification-${item.id}`} key={item.id} className="space-y-1 rounded-md border p-3 text-sm scroll-mt-24">
-                        <p className="font-medium" dir="auto">{item.questionText}</p>
-                      <p className="text-muted-foreground">
-                        {interpolate(copy.asked, { status: item.status, date: formatProjectDateTime(item.askedAt, locale, timeZone) })}
-                      </p>
-                      <p className="text-muted-foreground text-xs">
-                        {interpolate(copy.exactVersion, { id: item.sourceFileVersionId })}
-                      </p>
-                      {item.response ? (
-                        <TenderClarificationResponse
-                          answeredAtLabel={formatProjectDateTime(item.response.answeredAt, locale, timeZone)}
-                          copy={copy}
-                          locale={locale}
-                          response={item.response}
-                        />
-                      ) : null}
-                      {clarificationResult.inbox.viewerRole === "requester" && item.status === "scope_change_pending" && !item.response ? (
-                        <p role="status" className="text-muted-foreground text-sm">{copy.scopeChangePendingForRequester}</p>
-                      ) : null}
-                      {clarificationResult.inbox.viewerRole === "project-director" ? (
-                        <TenderClarificationAnswer tenderId={tenderId} item={item} locale={locale} />
-                      ) : null}
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-muted-foreground text-sm">{copy.noClarifications}</p>
-                )}
-                {clarificationResult.inbox.viewerRole === "project-director" ? (
-                  <p className="text-muted-foreground text-sm">{copy.scopeChange}</p>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
           {bidResult.status === "ready" ? (
             <TenderBidActions
               tenderId={tenderId}
@@ -271,6 +175,119 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               </CardHeader>
             </Card>
           )}
+          <Card>
+            <CardHeader>
+              <CardTitle>{copy.files}</CardTitle>
+              <CardDescription>{copy.filesIntro}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {result.package.documents.map((document, index) => (
+                <div
+                  key={document.fileVersionId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-sm font-medium">
+                      {copy[document.kind as keyof typeof copy] ?? document.kind}
+                      {document.kind !== "drawings" && index > 0 ? ` ${index + 1}` : ""}
+                    </p>
+                    <details className="text-muted-foreground text-xs">
+                      <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
+                      {document.source ? (
+                        <p className="text-muted-foreground text-xs">
+                          {copy.revision}: <bdi dir="ltr">{document.source.revisionCode}</bdi>
+                          {" · "}
+                          <bdi className="break-all" dir="ltr">
+                            {document.source.revisionId}
+                          </bdi>
+                        </p>
+                      ) : null}
+                      {document.kind === "drawings" &&
+                      typeof document.source?.designPackageId === "string" &&
+                      document.source.designPackageId.length > 0 &&
+                      typeof document.source.designPackageVersion === "number" ? (
+                        <p className="text-muted-foreground text-xs">
+                          {copy.designPackageId}:{" "}
+                          <bdi className="break-all" dir="ltr">
+                            {document.source.designPackageId}
+                          </bdi>
+                          {" · "}
+                          {copy.designPackageVersion}: <bdi dir="ltr">{document.source.designPackageVersion}</bdi>
+                        </p>
+                      ) : null}
+                      <code className="mt-1 block break-all" dir="ltr">
+                        {interpolate(copy.versionId, { id: document.fileVersionId })}
+                      </code>
+                    </details>
+                  </div>
+                  <TenderIssuedFilePreview
+                    drawing={
+                      document.kind === "drawings" && document.source?.drawingId
+                        ? {
+                            projectId: result.package.projectId,
+                            drawingId: document.source.drawingId,
+                            revisionId: document.source.revisionId,
+                            revisionCode: document.source.revisionCode,
+                            copy: dashboardMessages[locale].workspace.design.revisionHistory.viewer,
+                          }
+                        : undefined
+                    }
+                    // The BOQ sheet is already open above, in the pricing table.
+                    openOnView={!(document.kind === "boq" && bidResult.status === "ready")}
+                    copy={copy}
+                    fileLabel={copy[document.kind as keyof typeof copy] ?? document.kind}
+                    fileVersionId={document.fileVersionId}
+                    locale={locale}
+                    tenderId={tenderId}
+                  />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          {committeeResult.status === "ready" ? (
+            <TenderCommitteeClarificationInbox
+              locale={locale}
+              requests={committeeResult.requests}
+              serverTime={committeeResult.serverTime}
+              tenderId={tenderId}
+              timeZone={timeZone}
+            />
+          ) : null}
+          <Card id="clarifications" className="scroll-mt-24">
+            <CardHeader>
+              <CardTitle>{copy.clarifications}</CardTitle>
+              {clarificationResult.status === "ready" ? (
+                <CardDescription>
+                  {clarificationResult.inbox.viewerRole === "requester"
+                    ? copy.requesterDescription
+                    : copy.directorDescription}
+                </CardDescription>
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              {clarificationResult.status === "ready" ? (
+                <TenderClarificationChat
+                  tenderId={tenderId}
+                  locale={locale}
+                  timeZone={timeZone}
+                  initialInbox={clarificationResult.inbox}
+                  packageData={result.package}
+                  packageNumber={packageNumber}
+                  socket={clarificationSocket()}
+                  accountId={me.status === "ready" ? me.customer.id : null}
+                />
+              ) : (
+                <TenderDocumentActions
+                  part="chat"
+                  copy={copy}
+                  locale={locale}
+                  packageNumber={packageNumber}
+                  tenderId={tenderId}
+                  packageData={result.package}
+                />
+              )}
+            </CardContent>
+          </Card>
         </>
       ) : (
         <Card>
@@ -282,4 +299,12 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       )}
     </PageFrame>
   );
+}
+
+/** Instant tender questions use the team chat's WebSocket server (owner request 19 Dec 2026). */
+function clarificationSocket(): { key: string; url: string | null } | null {
+  const key = process.env.TEAM_CHAT_SOCKET_KEY?.trim();
+  if (!key) return null;
+  const url = process.env.TEAM_CHAT_SOCKET_URL?.trim();
+  return { key, url: url ? url : null };
 }

@@ -47,6 +47,29 @@ final readonly class RequestDesignRevisionViewer
             return ['status' => 'not-found'];
         }
 
+        return $this->open($account, $projectId, $drawingId, $revisionId, $revision, $retry);
+    }
+
+    /**
+     * A bidder's issued tender drawing (owner request 19 Dec 2026). The caller has already proved that this account may
+     * download exactly this file version of the tender, so no design workspace access is asked for here.
+     *
+     * @return array{status: 'not-found'|'not-configured'|'unsupported'|'unavailable'|'preparing'|'failed'|'ready', viewer?: array{document_urn: string, access_token: string, expires_in: int, region: string}}
+     */
+    public function openIssuedTenderFile(User $user, string $projectId, string $drawingId, string $revisionId, string $fileVersionId, bool $retry = false): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        $revision = $this->revisions->findForDrawing($projectId, $drawingId, $revisionId);
+        if ($account === null || $revision === null || (string) $revision->file_version_id !== $fileVersionId) {
+            return ['status' => 'not-found'];
+        }
+
+        return $this->open($account, $projectId, $drawingId, $revisionId, $revision, $retry);
+    }
+
+    /** @return array{status: 'not-found'|'not-configured'|'unsupported'|'unavailable'|'preparing'|'failed'|'ready', viewer?: array{document_urn: string, access_token: string, expires_in: int, region: string}} */
+    private function open(object $account, string $projectId, string $drawingId, string $revisionId, object $revision, bool $retry): array
+    {
         $fileVersionId = (string) $revision->file_version_id;
         $businessVersion = (int) $revision->business_revision;
         $metadata = $this->evidenceFile->find($projectId, $revision);

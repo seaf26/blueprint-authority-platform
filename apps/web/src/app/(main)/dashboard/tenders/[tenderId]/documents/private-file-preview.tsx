@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { DesignRevisionDrawingViewer } from "@/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/drawing-viewer";
 import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
 import { Button } from "@/components/ui/button";
 import { useOpenOnView } from "@/hooks/use-open-on-view";
@@ -21,6 +22,7 @@ type PreviewState =
   | { status: "loading" }
   | { status: "error" }
   | { status: "unsupported" }
+  | { status: "ready-cad" }
   | { status: "ready-pdf"; url: string }
   | { status: "ready-image"; url: string; mediaType: "image/png" | "image/jpeg" | "image/webp" }
   | { status: "ready-text"; text: string }
@@ -32,6 +34,7 @@ export function TenderPrivateFilePreview({
   locale,
   copy,
   openOnView = true,
+  cadViewer,
 }: {
   /** Same-origin authenticated BFF path for one exact private FileVersion. */
   fileUrl: string;
@@ -40,6 +43,8 @@ export function TenderPrivateFilePreview({
   copy: Copy;
   /** Open by itself when scrolled into view (default). Every file on the page can be open at once. */
   openOnView?: boolean;
+  /** Shown for a DWG or DXF file, whose bytes read as code. */
+  cadViewer?: ReactNode;
 }) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const previewInstanceId = useId();
@@ -118,10 +123,12 @@ export function TenderPrivateFilePreview({
         throw new Error("Tender document preview request failed");
       }
 
-      const result = await readBoundedPrivateFilePreview(response, undefined, { spreadsheets: true });
+      const result = await readBoundedPrivateFilePreview(response, undefined, { spreadsheets: true, cad: true });
       if (currentRequest !== requestNumber.current) return;
       if (result.status === "unsupported") {
         setPreview({ status: "unsupported" });
+      } else if (result.format === "cad") {
+        setPreview({ status: "ready-cad" });
       } else if (result.format === "pdf") {
         const url = URL.createObjectURL(new Blob([result.bytes], { type: "application/pdf" }));
         objectUrl.current = url;
@@ -159,7 +166,9 @@ export function TenderPrivateFilePreview({
           {preview ? copy.closePreview : copy.previewFile}
         </Button>
         <Button asChild size="sm" variant="ghost">
-          <a href={fileUrl} aria-label={`${copy.download}: ${fileLabel}`}>{copy.download}</a>
+          <a href={fileUrl} aria-label={`${copy.download}: ${fileLabel}`}>
+            {copy.download}
+          </a>
         </Button>
       </div>
       {preview ? (
@@ -179,6 +188,13 @@ export function TenderPrivateFilePreview({
               {copy.previewUnsupported}
             </p>
           ) : null}
+          {preview.status === "ready-cad"
+            ? (cadViewer ?? (
+                <p role="status" className="text-muted-foreground rounded-lg border p-4 text-sm">
+                  {copy.previewUnsupported}
+                </p>
+              ))
+            : null}
           {preview.status === "ready-pdf" ? (
             <iframe
               className="h-[min(75vh,900px)] w-full rounded-lg border bg-white"
@@ -191,7 +207,10 @@ export function TenderPrivateFilePreview({
             <SpreadsheetPreview bytes={preview.bytes} locale={locale} loadingText={copy.previewLoading} />
           ) : null}
           {preview.status === "ready-text" ? (
-            <pre className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap" dir="auto">
+            <pre
+              className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap"
+              dir="auto"
+            >
               {preview.text}
             </pre>
           ) : null}
@@ -207,7 +226,9 @@ export function TenderPrivateFilePreview({
                   if (failedUrl) URL.revokeObjectURL(failedUrl);
                   objectUrl.current = null;
                   setPreview((current) =>
-                    current?.status === "ready-image" && current.url === failedUrl ? { status: "unsupported" } : current,
+                    current?.status === "ready-image" && current.url === failedUrl
+                      ? { status: "unsupported" }
+                      : current,
                   );
                 }}
               />
@@ -225,19 +246,40 @@ export function TenderIssuedFilePreview({
   fileLabel,
   locale,
   copy,
+  openOnView,
+  drawing,
 }: {
   tenderId: string;
   fileVersionId: string;
   fileLabel: string;
   locale: "en" | "ar";
   copy: Copy;
+  openOnView?: boolean;
+  /** An issued design drawing: a DWG or DXF one opens in the drawing viewer. */
+  drawing?: {
+    projectId: string;
+    drawingId: string;
+    revisionId: string;
+    revisionCode: string;
+    copy: Parameters<typeof DesignRevisionDrawingViewer>[0]["copy"];
+  };
 }) {
   return (
     <TenderPrivateFilePreview
+      cadViewer={
+        drawing ? (
+          <DesignRevisionDrawingViewer
+            {...drawing}
+            locale={locale}
+            viewerUrl={`/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(fileVersionId)}/viewer`}
+          />
+        ) : undefined
+      }
       copy={copy}
       fileLabel={fileLabel}
       fileUrl={`/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(fileVersionId)}/download`}
       locale={locale}
+      openOnView={openOnView}
     />
   );
 }

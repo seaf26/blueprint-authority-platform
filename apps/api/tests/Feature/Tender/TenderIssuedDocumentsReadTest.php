@@ -5,11 +5,14 @@ namespace Tests\Feature\Tender;
 use App\Models\User;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\Design\Services\Autodesk\AutodeskViewerGateway;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Events\TenderClarificationActivity;
+use App\Modules\Tender\Services\ListTenderClarifications;
 use App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver;
 use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
 use Carbon\Carbon;
@@ -18,6 +21,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -98,6 +102,21 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         self::assertArrayNotHasKey('storage_key', $response->json('data.documents.0'));
         self::assertArrayNotHasKey('checksum_sha256', $response->json('data.documents.0'));
         self::assertArrayNotHasKey('owner_company_id', $response->json('data'));
+    }
+
+    public function test_a_bidder_opens_only_an_issued_drawing_in_the_drawing_viewer(): void
+    {
+        $this->mock(AutodeskViewerGateway::class, static fn ($gateway) => $gateway->shouldReceive('isConfigured')->andReturnTrue());
+        $documents = $this->getJson('/api/v1/tenders/'.self::TENDER.'/documents')->assertOk()->json('data.documents');
+        $viewer = static fn (string $kind): string => '/api/v1/tenders/'.self::TENDER.'/documents/'
+            .collect($documents)->firstWhere('kind', $kind)['file_version_id'].'/viewer';
+
+        // The seeded drawings are not CAD files, so an allowed drawing answers "unsupported" instead of a 404.
+        $this->getJson($viewer('drawings'))->assertOk()->assertJsonPath('data.status', 'unsupported');
+        $this->getJson($viewer('boq'))->assertNotFound();
+
+        Passport::actingAs(User::factory()->create());
+        $this->getJson($viewer('drawings'))->assertNotFound();
     }
 
     public function test_missing_or_revoked_exact_tender_document_grant_is_concealed(): void
@@ -304,6 +323,30 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonMissingPath('data.response')
             ->assertJsonMissing(['answer_text' => 'Requester answer must be hidden after grant revocation.'])
             ->assertJsonMissing(['reason' => 'Requester reason must be hidden after grant revocation.']);
+    }
+
+    public function test_asking_tells_only_the_asker_and_the_answerers_and_only_they_may_listen(): void
+    {
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->update(['permission_ids' => ['tender.documents.read', 'tender.clarification.submit']]);
+        Event::fake([TenderClarificationActivity::class]);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/clarifications', [
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+            'source_file_version_id' => 'a4000000-0000-4000-8000-000000000001',
+            'question_text' => 'Please clarify the measured quantity.',
+        ], ['Idempotency-Key' => 'clarification-live-001'])->assertCreated();
+
+        Event::assertDispatched(TenderClarificationActivity::class, static fn (TenderClarificationActivity $event): bool => $event->audience === self::CONTRACTOR_ACCOUNT);
+        Event::assertDispatched(TenderClarificationActivity::class, static fn (TenderClarificationActivity $event): bool => $event->audience === TenderClarificationActivity::ANSWERERS);
+        Event::assertDispatchedTimes(TenderClarificationActivity::class, 2);
+
+        $listen = app(ListTenderClarifications::class);
+        $bidder = $this->bidder;
+        self::assertTrue($listen->canListen($bidder, self::TENDER, self::CONTRACTOR_ACCOUNT));
+        self::assertFalse($listen->canListen($bidder, self::TENDER, TenderClarificationActivity::ANSWERERS));
+        self::assertFalse($listen->canListen($bidder, self::TENDER, self::OWNER_ACCOUNT));
+        self::assertFalse($listen->canListen(User::factory()->create(), self::TENDER, self::CONTRACTOR_ACCOUNT));
     }
 
     public function test_current_registered_estimator_can_ask_about_an_exact_issued_file_version_idempotently(): void

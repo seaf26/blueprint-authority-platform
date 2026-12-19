@@ -483,7 +483,7 @@ export function TenderBidActions({
           </div>
         ) : (
           <>
-            {(["technical", "financial"] as const).map((envelope) => {
+            {(["financial", "technical"] as const).map((envelope) => {
               if (envelope === "financial" && boqMode !== "file")
                 return (
                   <BoqPricing

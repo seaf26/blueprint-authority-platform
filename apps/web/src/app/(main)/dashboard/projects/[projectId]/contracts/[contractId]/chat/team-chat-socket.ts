@@ -15,6 +15,10 @@ type Options = {
   readonly onActivity: (kind: TeamChatActivityKind) => void;
   /** true once the channel is listening; false when the connection drops (it then retries by itself). */
   readonly onLive: (live: boolean) => void;
+  /** Another chat on the same connection (tender questions, 19 Dec 2026): its channel, sign-in address and extra body. */
+  readonly channel?: string;
+  readonly authUrl?: string;
+  readonly authBody?: Readonly<Record<string, string>>;
 };
 
 const RETRY_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
@@ -37,8 +41,17 @@ function readJson(text: unknown): Record<string, unknown> | null {
 }
 
 /** Starts listening; returns a function that stops for good. */
-export function listenToTeamChat({ config, contractId, csrfToken, onActivity, onLive }: Options): () => void {
-  const channel = `private-contract-team-chat.${contractId}`;
+export function listenToTeamChat({
+  config,
+  contractId,
+  csrfToken,
+  onActivity,
+  onLive,
+  channel: otherChannel,
+  authUrl,
+  authBody,
+}: Options): () => void {
+  const channel = otherChannel ?? `private-contract-team-chat.${contractId}`;
   let socket: WebSocket | null = null;
   let stopped = false;
   let attempt = 0;
@@ -53,13 +66,16 @@ export function listenToTeamChat({ config, contractId, csrfToken, onActivity, on
     const token = csrfToken();
     if (!token) return;
     try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/team-chat/socket-auth`, {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
-        body: JSON.stringify({ socket_id: socketId }),
-      });
+      const response = await fetch(
+        authUrl ?? `/api/contracts/${encodeURIComponent(contractId)}/team-chat/socket-auth`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+          body: JSON.stringify({ ...authBody, socket_id: socketId }),
+        },
+      );
       if (response.status === 401 || response.status === 403 || response.status === 404) {
         // Not allowed to listen (signed out or no longer on the contract): stop trying; the page's checks show why.
         stop();

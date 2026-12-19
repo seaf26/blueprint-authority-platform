@@ -8,7 +8,9 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\Events\TenderClarificationActivity;
 use App\Modules\Tender\Repositories\Contracts\TenderClarificationRepository;
+use Illuminate\Support\Str;
 
 final readonly class ListTenderClarifications
 {
@@ -31,6 +33,25 @@ final readonly class ListTenderClarifications
         }
 
         return ['status' => 'inaccessible'];
+    }
+
+    /**
+     * Who may listen to a tender's instant question updates (owner request 19 Dec 2026): a bidder account only to its own
+     * channel, and the project director only to the answerers' channel. The same rule as reading the questions.
+     */
+    public function canListen(User $user, string $tenderId, string $audience): bool
+    {
+        if (! Str::isUuid($tenderId)) {
+            return false;
+        }
+        $result = $this->execute($user, $tenderId);
+        if ($result['status'] !== 'ready') {
+            return false;
+        }
+
+        return $result['data']['viewer_role'] === 'requester'
+            ? $audience === $this->authority->customerAccountFor($user)?->id
+            : $audience === TenderClarificationActivity::ANSWERERS;
     }
 
     /** @param list<string> $roles */

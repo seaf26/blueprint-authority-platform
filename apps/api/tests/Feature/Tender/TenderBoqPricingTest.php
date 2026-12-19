@@ -120,6 +120,28 @@ final class TenderBoqPricingTest extends TestCase
         $this->getJson($path)->assertNotFound();
     }
 
+    public function test_contractor_reads_the_summary_before_registering_without_lines_or_prices(): void
+    {
+        $path = '/api/v1/tenders/'.self::TENDER.'/summary';
+        DB::table('tender_package_penalty_texts')->insert(['id' => (string) Str::uuid(), 'tender_package_id' => self::TENDER, 'proposed_text' => '18 months', 'created_at' => now()]);
+        DB::table('tender_registrations')->where('tender_package_id', self::TENDER)->update(['company_id' => self::OWNER]); // the bidder has not registered
+
+        $summary = $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.boqTitle', 'مقايسة الأعمال')
+            ->assertJsonPath('data.workParts', ['أعمال الخرسانة', 'Other'])
+            ->assertJsonPath('data.conditions', '18 months')
+            ->assertJsonPath('data.ownerCompany', DB::table('companies')->where('id', self::OWNER)->value('label'));
+        foreach (['خرسانة عادية', 'quantity', '50000'] as $hidden) {
+            self::assertStringNotContainsString($hidden, json_encode($summary->json(), JSON_UNESCAPED_UNICODE));
+        }
+
+        DB::table('tender_access_settings')->insert(['tender_package_id' => self::TENDER, 'visibility' => 'invited', 'set_by_account_id' => self::OWNER_ACCOUNT, 'created_at' => now(), 'updated_at' => now()]);
+        $this->getJson($path)->assertNotFound();
+
+        Passport::actingAs(User::factory()->create());
+        $this->getJson($path)->assertNotFound();
+    }
+
     public function test_rates_are_saved_encrypted_and_totals_follow_the_rate(): void
     {
         $saved = $this->putJson(self::PATH, ['rates' => [self::ITEM => '125.5', self::ITEM_TWO => '1,0', self::RATE_ONLY => '30'], 'recordVersion' => 0]);

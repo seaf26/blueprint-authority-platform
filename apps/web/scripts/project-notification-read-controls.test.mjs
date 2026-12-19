@@ -246,7 +246,9 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(tenderDocumentsSource, /projectNotifications\(handle, result\.package\.projectId\)/);
   assert.match(tenderDocumentsSource, /allowedCodes=\{TENDER_ADDENDUM_NOTICE_CODES\}/);
   assert.match(tenderDocumentsSource, /initialItems=\{notifications\?\.status === "ready" \? notifications\.items : \[\]\}/);
-  assert.match(tenderDocumentsSource, /id=\{`clarification-\$\{item\.id\}`\}/);
+  // The question thread now lives in its own chat component (owner request 19 Dec 2026).
+  const tenderChatSource = await readFile(new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/tender-clarification-chat.tsx", import.meta.url), "utf8");
+  assert.match(tenderChatSource, /id=\{`clarification-\$\{item\.id\}`\}/);
   assert.match(contractSource, /code: \{ const: tender-bid-deadline-extended \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/status\$'/);
   assert.match(contractSource, /code: \{ const: tender-addendum-issued \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/documents\$'/);
   assert.match(contractSource, /code: \{ const: tender-clarification-answered \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/documents#clarification-\[0-9a-f-\]\{36\}\$'/);

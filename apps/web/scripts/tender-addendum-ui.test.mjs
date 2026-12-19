@@ -168,7 +168,7 @@ test("Contractor clarification draft protects the exact source and stable retry 
   assert.match(source, /command\.current\?\.fingerprint !== fingerprint/);
   assert.match(source, /"Idempotency-Key": attempt\.id/);
   assert.match(source, /<fieldset disabled=\{pending \|\| uncertainClarification\} className="contents">/);
-  assert.match(source, /uncertainClarification \? <p role="alert"/);
+  assert.match(source, /uncertainClarification \?\s*\(?\s*<p role="alert"/);
   assert.equal(english.clarificationUnsavedStatus, "Your question about the issued document has not been submitted.");
   assert.equal(arabic.clarificationUnsavedStatus, "لم يتم إرسال سؤالك عن المستند الصادر بعد.");
 });

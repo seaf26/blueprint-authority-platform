@@ -105,6 +105,7 @@ use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\Tender\Access\TenderAccessController;
 use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
 use App\Modules\Tender\BoqSheet\TenderBoqTitleController;
+use App\Modules\Tender\BoqSheet\TenderSummaryController;
 use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
 use App\Modules\Tender\BoqSheet\TenderBoqSheetController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
@@ -300,6 +301,7 @@ use App\Modules\Tender\Http\Controllers\CreateTenderCommitteeClarificationReques
 use App\Modules\Tender\Http\Controllers\CreateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\CreateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\DownloadIssuedTenderDocumentController;
+use App\Modules\Tender\Http\Controllers\OpenIssuedTenderDrawingViewerController;
 use App\Modules\Tender\Http\Controllers\DownloadOwnTenderBidDraftEvidenceController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderBidTeamCvController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderPrequalificationEvidenceController;
@@ -740,6 +742,9 @@ Route::prefix('v1')->group(function (): void {
         // Owner request 18 Dec: the issued BOQ's name on the contractor's "My tenders" cards.
         Route::get('tenders/{tenderId}/boq-title', TenderBoqTitleController::class)
             ->whereUuid('tenderId')->name('tender.boq-title.show');
+        // Owner request 19 Dec: what a contractor may read before registering interest (no lines, prices or files).
+        Route::get('tenders/{tenderId}/summary', TenderSummaryController::class)
+            ->whereUuid('tenderId')->name('tender.summary.show');
         Route::get('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'show'])
             ->whereUuid('tenderId')->name('tender.boq-prices.show');
         Route::put('tenders/{tenderId}/my-bid/boq-prices', [TenderBoqPricingController::class, 'update'])
@@ -1606,6 +1611,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('tenders/{tenderId}/documents', ReadIssuedTenderDocumentsController::class)
             ->whereUuid('tenderId')
             ->name('tender.documents.show');
+        // Owner request 19 Dec: an issued DWG/DXF drawing opens in the Autodesk viewer.
+        Route::get('tenders/{tenderId}/documents/{fileVersionId}/viewer', OpenIssuedTenderDrawingViewerController::class)
+            ->whereUuid(['tenderId', 'fileVersionId'])->name('tender.documents.viewer');
         Route::get('tenders/{tenderId}/documents/{fileVersionId}/download', DownloadIssuedTenderDocumentController::class)
             ->whereUuid('tenderId')
             ->whereUuid('fileVersionId')

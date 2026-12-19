@@ -39,18 +39,24 @@ final readonly class TenderBoqTitle
                 ->map(static fn ($label): string => (string) $label)->all();
         }
 
+        return ['status' => 'ok', 'title' => $this->titleFor($tenderId), 'companies' => $companies];
+    }
+
+    /** The issued BOQ's name. Callers check who may read the tender first. */
+    public function titleFor(string $tenderId): ?string
+    {
         $file = DB::table('tender_package_file_versions as pin')
             ->join('controlled_file_versions as file', 'file.file_version_id', '=', 'pin.file_version_id')
             ->where('pin.tender_package_id', $tenderId)->where('pin.kind', 'boq')
             ->first(['pin.file_version_id', 'file.filename']);
         if ($file === null) {
-            return ['status' => 'ok', 'title' => null, 'companies' => $companies];
+            return null;
         }
         $sheetTitle = DB::table('tender_boq_sheets')->where('issued_file_version_id', $file->file_version_id)->value('title');
         $title = is_string($sheetTitle) && trim($sheetTitle) !== ''
             ? trim($sheetTitle)
             : trim((string) preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string) $file->filename));
 
-        return ['status' => 'ok', 'title' => $title === '' ? null : $title, 'companies' => $companies];
+        return $title === '' ? null : $title;
     }
 }

@@ -14,8 +14,14 @@ export type PrivateFilePreviewWithSpreadsheetResult =
 export function readBoundedPrivateFilePreview(
   response: Response,
   maximumBytes: number | undefined,
-  options: { spreadsheets: true },
+  options: { spreadsheets: true; cad?: false },
 ): Promise<PrivateFilePreviewWithSpreadsheetResult>;
+/** With { cad: true } a DWG or DXF is reported as "cad" instead of being shown as code. */
+export function readBoundedPrivateFilePreview(
+  response: Response,
+  maximumBytes: number | undefined,
+  options: { spreadsheets: true; cad: true },
+): Promise<PrivateFilePreviewWithSpreadsheetResult | { status: "ready"; format: "cad" }>;
 export function readBoundedPrivateFilePreview(
   response: Response,
   maximumBytes?: number,

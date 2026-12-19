@@ -189,6 +189,38 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/BoqTitleEnvelope' } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/summary:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readTenderSummary
+      summary: >-
+        What a contractor may read about a published tender before registering interest (owner request 19 Dec 2026).
+        Never carries BOQ lines, quantities, prices or files. Readable by the tender's owner company and by a contractor
+        company that may see the tender (public, or invited); anyone else gets 404.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The tender summary.
+          content: { application/json: { schema: { $ref: '#/components/schemas/TenderSummaryEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/documents/{fileVersionId}/viewer:
+    parameters:
+      - { $ref: '#/components/parameters/TenderId' }
+      - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: openIssuedTenderDrawingViewer
+      summary: >-
+        Opens an issued DWG or DXF tender drawing in the Autodesk viewer (owner request 19 Dec 2026), for whoever may
+        download that exact file. Returns the viewer state, and a short-lived read-only token when ready.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: Viewer state (not-configured, unsupported, preparing, failed or ready).
+          content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: object } } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   parameters:
@@ -200,6 +232,29 @@ components:
       description: Error envelope with a stable code.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   schemas:
+    TenderSummaryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [tenderId, ownerCompany, boqTitle, workParts, conditions, bidBondRequired, bidBondText, questions]
+          properties:
+            tenderId: { type: string, format: uuid }
+            ownerCompany: { type: string }
+            boqTitle: { type: string, nullable: true }
+            workParts: { type: array, items: { type: string } }
+            conditions: { type: string, nullable: true }
+            bidBondRequired: { type: boolean }
+            bidBondText: { type: string, nullable: true }
+            questions:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [en, ar]
+                properties: { en: { type: string }, ar: { type: string } }
     ErrorEnvelope:
       type: object
       required: [error]

@@ -9,7 +9,7 @@ const unsupported = { status: "unsupported" };
 export async function readBoundedPrivateFilePreview(
   response,
   maximumBytes = PRIVATE_FILE_PREVIEW_MAX_BYTES,
-  { spreadsheets = false } = {},
+  { spreadsheets = false, cad = false } = {},
 ) {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isSafeInteger(declaredLength) && declaredLength > maximumBytes) {
@@ -44,6 +44,11 @@ export async function readBoundedPrivateFilePreview(
   for (const chunk of chunks) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
+  }
+
+  // A DWG starts with its version tag and a DXF is text that opens a SECTION: neither reads as text to a person.
+  if (cad && /^(AC10\d\d|\s*(999\r?\n[^\n]*\r?\n\s*)*0\r?\n\s*SECTION)/.test(new TextDecoder().decode(bytes.subarray(0, 4096)))) {
+    return { status: "ready", format: "cad" };
   }
 
   return classifyBytes(bytes, spreadsheets);
