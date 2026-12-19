@@ -480,8 +480,9 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, contractState
               {activities.length > PROGRAMME_CSV_MAX_ACTIVITIES ? <Alert role="alert"><AlertDescription>{copy.activityLimitExceeded}</AlertDescription></Alert> : activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" variant={latest?.status === "Draft" && !draftNeedsSave ? "outline" : "default"} disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES}>{working ? copy.working : copy.draft}</Button>
-                {latest?.status === "Draft" && sourceId ? <Button type="button" onClick={submitProgramme} disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
+                {latest?.status === "Draft" ? <Button type="button" onClick={submitProgramme} disabled={working || !sourceId || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
               </div>
+              {latest?.status === "Draft" && !sourceId ? <p className="text-muted-foreground text-sm">{copy.submitNeedsFile}</p> : latest?.status === "Draft" && draftNeedsSave ? <p className="text-muted-foreground text-sm">{copy.submitNeedsSave}</p> : null}
               {messageBox("draft")}
             </section>
           </fieldset></form>
