@@ -1281,6 +1281,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('gradeDisputeId')->name('site.grade-disputes.history');
         Route::post('site/ncrs', RaiseManualSiteNcrController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.raise');
+        Route::get('contracts/{contractId}/site/ncr-raise-options', \App\Modules\Site\Http\Controllers\SiteNcrRaiseOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.ncrs.raise-options');
         Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)
             ->whereUuid('contractId')
             ->name('site.ncrs.index');
