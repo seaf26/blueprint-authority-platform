@@ -419,7 +419,13 @@ final class TenderBoqPricingTest extends TestCase
         Passport::actingAs($procurement);
         $this->getJson($review.'?version=1')->assertOk()->assertJsonPath('data.review.content.pick.bidId', $bidId);
 
-        // A committee member who is not the chair, and the bidder, never see it.
+        // A company may let its committee members use it (Role access switch).
+        DB::table('companies')->where('id', self::OWNER)->update(['committee_members_ai_review' => true]);
+        Passport::actingAs($member);
+        $this->getJson($review)->assertOk();
+        DB::table('companies')->where('id', self::OWNER)->update(['committee_members_ai_review' => false]);
+
+        // Otherwise a committee member who is not the chair, and the bidder, never see it.
         Passport::actingAs($member);
         $this->getJson($review)->assertNotFound();
         $this->postJson($review, ['locale' => 'en'])->assertNotFound();

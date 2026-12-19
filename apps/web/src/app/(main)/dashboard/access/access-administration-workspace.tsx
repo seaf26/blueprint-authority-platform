@@ -9,6 +9,7 @@ import type { ManageableScopedAccessGrant } from "@/server/auth/dashboard-data.m
 
 import { AccessGrantForm } from "./access-grant-form";
 import { AccessGrantMaintenanceForm, type GrantNames } from "./access-grant-maintenance-form";
+import { CommitteeAiReviewSwitch } from "./committee-ai-review-switch";
 import { GiveRoleForm, type RoleAssignmentOptions } from "./give-role-form";
 
 export function AccessAdministrationWorkspace({
@@ -54,6 +55,9 @@ export function AccessAdministrationWorkspace({
           <CardContent><GiveRoleForm locale={locale} options={roleOptions} onRoleGiven={setIssuedGrant} /></CardContent>
         ) : null}
       </Card>
+      {typeof roleOptions === "object" && typeof roleOptions.committee_ai_review === "boolean" ? (
+        <CommitteeAiReviewSwitch locale={locale} initial={roleOptions.committee_ai_review} />
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>{simple.currentTitle}</CardTitle>

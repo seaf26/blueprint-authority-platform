@@ -2043,6 +2043,11 @@
     },
     {
       "method": "PUT",
+      "uri": "api/v1/company/committee-ai-review",
+      "name": "identity-access.company.committee-ai-review.update"
+    },
+    {
+      "method": "PUT",
       "uri": "api/v1/company/profile",
       "name": "identity-access.company.profile.update"
     },

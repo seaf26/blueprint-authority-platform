@@ -30,6 +30,7 @@ export type RoleAssignmentOptions = {
   }[];
   restrictions: Record<string, string[]>;
   max_years: number;
+  committee_ai_review?: boolean | null;
 };
 
 const KIND_ORDER: ScopeKind[] = ["company", "project", "tender", "contract"];

@@ -74,6 +74,10 @@ final readonly class CompanyRoleAssignmentOptions
             'places' => $places,
             'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'max_years' => 5,
+            // Owner companies only: whether committee members may use the AI price review (spec 361).
+            'committee_ai_review' => in_array('Owner', $company->company_types, true)
+                ? (bool) DB::table('companies')->where('id', $company->id)->value('committee_members_ai_review')
+                : null,
         ]];
     }
 

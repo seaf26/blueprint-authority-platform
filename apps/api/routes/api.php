@@ -476,6 +476,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
         Route::get('company/role-assignment-options', [CompanyInvitationsController::class, 'roleAssignmentOptions'])->name('identity-access.company.role-assignment-options');
+        Route::put('company/committee-ai-review', App\Modules\IdentityAccess\Http\Controllers\CommitteeAiReviewSettingController::class)
+            ->middleware('throttle:20,1')->name('identity-access.company.committee-ai-review.update');
         Route::get('company/invitations', [CompanyInvitationsController::class, 'index'])->name('identity-access.invitations.index');
         Route::post('company/invitations', [CompanyInvitationsController::class, 'store'])->name('identity-access.invitations.store');
         Route::post('company/invitations/{invitationId}/commands:resend', [CompanyInvitationsController::class, 'resend'])

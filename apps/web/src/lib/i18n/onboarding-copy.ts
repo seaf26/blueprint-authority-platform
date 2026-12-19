@@ -333,6 +333,13 @@ const en = {
   },
   giveRole: {
     title: "Give a role",
+    committee: {
+      title: "What tender committee members can do",
+      description: "Every member checks in, sees each line of the prices and confirms the minutes. Only the chair opens the bids and writes the minutes.",
+      aiReview: "Committee members can use the AI price review",
+      saved: "Saved.",
+      failed: "It could not be saved. Try again.",
+    },
     description: "Choose a colleague, the role, and where it applies. What the role is allowed to do is set automatically.",
     adminOnlyTitle: "Company administrators only",
     adminOnlyDescription: "Only a company administrator can give roles to colleagues.",
@@ -842,6 +849,13 @@ const ar: OnboardingCopy = {
   },
   giveRole: {
     title: "منح دور",
+    committee: {
+      title: "ما يمكن لأعضاء لجنة المناقصة عمله",
+      description: "يسجّل كل عضو حضوره ويرى أسعار كل بند ويؤكد المحضر. رئيس اللجنة وحده يفتح المظاريف ويكتب المحضر.",
+      aiReview: "يمكن لأعضاء اللجنة استخدام مراجعة الأسعار بالذكاء الاصطناعي",
+      saved: "تم الحفظ.",
+      failed: "تعذّر الحفظ. حاول مرة أخرى.",
+    },
     description: "اختر الزميل والدور والمكان الذي ينطبق عليه. تُحدَّد صلاحيات الدور تلقائيًا.",
     adminOnlyTitle: "لمسؤولي الشركة فقط",
     adminOnlyDescription: "يستطيع مسؤول الشركة وحده منح الأدوار للزملاء.",

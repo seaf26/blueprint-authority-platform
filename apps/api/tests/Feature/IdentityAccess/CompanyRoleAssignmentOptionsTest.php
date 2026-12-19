@@ -64,6 +64,20 @@ final class CompanyRoleAssignmentOptionsTest extends TestCase
         self::assertSame(['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], $data['restrictions']);
     }
 
+    public function test_only_an_administrator_switches_the_ai_price_review_for_committee_members(): void
+    {
+        $path = '/api/v1/company/committee-ai-review';
+        [$colleague] = $this->account($this->companyId, 'member@nile.example.test', []);
+        Passport::actingAs($colleague);
+        $this->putJson($path, ['enabled' => true])->assertForbidden();
+
+        Passport::actingAs($this->admin);
+        $this->getJson('/api/v1/company/role-assignment-options')->assertOk()->assertJsonPath('data.committee_ai_review', false);
+        $this->putJson($path, ['enabled' => true])->assertOk()->assertJsonPath('data.enabled', true);
+        $this->getJson('/api/v1/company/role-assignment-options')->assertOk()->assertJsonPath('data.committee_ai_review', true);
+        $this->putJson($path, [])->assertStatus(422);
+    }
+
     public function test_a_role_chosen_from_the_lists_can_actually_be_given(): void
     {
         $projectId = $this->project($this->companyId, 'Nile Tower');

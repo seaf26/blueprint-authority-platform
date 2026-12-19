@@ -141,7 +141,7 @@ final readonly class TenderBoqComparison
 
     /**
      * The role of a viewer of the AI price review (spec 361): chair, procurement manager or CEO, or null. Opens no
-     * envelope. Committee members see every line of the comparison (owner 19 Dec 2026) but not the AI review.
+     * envelope. Committee members see every line of the comparison (owner 19 Dec 2026) and the AI review only if their company turned it on.
      */
     public function lineByLineRole(object $actor, object $package): ?string
     {
@@ -170,11 +170,14 @@ final readonly class TenderBoqComparison
         $ceoRole = $roleFor('tender.award.approve', ['owner-ceo']);
         $isChair = $committeeRole !== null && $config !== null && $config->chair_customer_account_id === $actor->id;
 
+        // The owner company may let every committee member use the AI review (Role access switch, 19 Dec 2026).
+        $membersReview = $committeeRole !== null && (bool) DB::table('companies')->where('id', $actor->company_id)->value('committee_members_ai_review');
+
         return [
             'role' => $committeeRole ?? $procurementRole ?? $ceoRole,
             // Owner decision 19 Dec 2026: every committee member sees the lines too.
             'full' => ($committeeRole ?? $procurementRole ?? $ceoRole) !== null,
-            'review' => $isChair || $procurementRole !== null || $ceoRole !== null,
+            'review' => $isChair || $membersReview || $procurementRole !== null || $ceoRole !== null,
         ];
     }
 

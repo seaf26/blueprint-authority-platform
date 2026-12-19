@@ -12,6 +12,27 @@ info:
     here with "issue"; the tender publish command keeps taking that file version as boqFileVersionId, unchanged.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
+  /api/v1/company/committee-ai-review:
+    put:
+      operationId: updateCommitteeAiReviewSetting
+      summary: >-
+        An owner company administrator lets (or stops letting) opening committee members use the AI price review. The
+        chair, procurement manager and CEO always can. Read back as committee_ai_review on the role assignment options.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: { type: object, required: [data], properties: { data: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { description: Not an owner company administrator. }
+        '422': { description: enabled is missing or not a boolean. }
   /api/v1/projects/{projectId}/boq-sheets:
     parameters: [ { $ref: '#/components/parameters/ProjectId' } ]
     get:
