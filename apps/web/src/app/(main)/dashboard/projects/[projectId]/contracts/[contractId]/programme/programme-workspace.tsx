@@ -129,7 +129,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, contractState
         body: JSON.stringify({ commandId, kind, ...(targetProgrammeId ? { programmeId: targetProgrammeId } : {}), body }),
       });
       const result = await response.json();
-      if (!response.ok) { setMessage(response.status === 409 ? copy.conflict : response.status === 403 ? copy.unavailableAction : copy.failed); return; }
+      if (!response.ok) { setMessage(response.status === 409 ? copy.conflict : response.status === 403 ? copy.unavailableAction : result?.code === "COMPLETION_DATE_MISMATCH" ? copy.dateMismatchRefused : result?.code === "INVALID_OVERRIDE" ? copy.overrideNotNeeded : result?.code === "COMPLETION_DATE_UNAVAILABLE" ? copy.completionUnavailable : copy.failed); return; }
       if (kind === "draft" && !sourceFile) clearDirty("programme:draft");
       if (kind === "draft" && !sourceFile) { setDraftNeedsSave(false); setActivityValidationMessage(""); }
       if (kind === "review") {
@@ -502,6 +502,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, contractState
 
       {canReview && latest ? <Card><CardHeader><CardTitle>{copy.reviewTitle} · {copy.version} <bdi dir="ltr">{formatNumber(latest.business_version)}</bdi></CardTitle><CardDescription>{copy.reviewHint}</CardDescription></CardHeader><CardContent><form onSubmit={submitReview} className="grid gap-4">
         <div className="flex flex-wrap gap-2"><Button type="button" variant={reviewDecision === "approve" ? "default" : "outline"} disabled={!workspace.completion_date || !workspace.completion_date_source_ref} onClick={() => { markDirty("programme:review"); setReviewDecision("approve"); }}>{copy.approve}</Button><Button type="button" variant={reviewDecision === "reject" ? "default" : "outline"} onClick={() => { markDirty("programme:review"); setReviewDecision("reject"); }}>{copy.reject}</Button></div>
+        {reviewDecision === "approve" && workspace.completion_date && latest.planned_completion_date !== workspace.completion_date ? <Alert><AlertDescription>{copy.dateMismatchWarning.replace("{planned}", latest.planned_completion_date).replace("{contract}", workspace.completion_date)}</AlertDescription></Alert> : null}
         <div className="grid gap-2"><Label htmlFor="review-reason">{copy.reason}</Label><Textarea id="review-reason" dir="auto" value={reason} onChange={(event) => { markDirty("programme:review"); setReason(event.target.value); }} required={reviewDecision === "reject" || override} /></div>
         {workspace.capabilities.can_override_date ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={override} onChange={(event) => { markDirty("programme:review"); setOverride(event.target.checked); }} />{copy.override}</label> : null}
         <div><Button type="submit" disabled={working || (reviewDecision === "approve" && (!workspace.completion_date || !workspace.completion_date_source_ref))}>{working ? copy.working : reviewDecision === "approve" ? copy.approve : copy.reject}</Button></div>

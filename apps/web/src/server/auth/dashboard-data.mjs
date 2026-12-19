@@ -13681,7 +13681,11 @@ export async function submitContractProgrammeCommand(sessionHandle, dependencies
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status === 422) {
+    // Owner request 20 Dec 2026: pass the API's reason code on so the page can say why, e.g. the completion-date rule.
+    const code = await result.response.json().then((body) => body?.error?.code, () => undefined);
+    return typeof code === "string" && /^[A-Z_]{3,60}$/.test(code) ? { status: "invalid", code } : { status: "invalid" };
+  }
   if (!result.response.ok) return { status: "unavailable" };
   try { return { status: "saved", data: (await result.response.json())?.data ?? null }; }
   catch { return { status: "unavailable" }; }
