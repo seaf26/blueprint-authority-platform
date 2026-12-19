@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\BoqSheet\TenderBoqComparison;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
@@ -34,6 +35,7 @@ final readonly class ContractDraftAdministration
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private UploadScopedEvidenceFileVersion $uploads,
+        private TenderBoqComparison $boqComparison,
     ) {}
 
     /** @return array{status:string,data?:array<string,mixed>} */
@@ -76,7 +78,8 @@ final readonly class ContractDraftAdministration
                     'completion_date_source_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => $loa->id, 'businessVersion' => (int) $loa->business_version], JSON_THROW_ON_ERROR),
                     'created_at' => $now, 'updated_at' => $now,
                 ]);
-                $this->event('contracts.draft.created', $contractId, (string) $package->owner_company_id, (string) $package->project_id, ['tender_id' => $package->id, 'letter_of_award_id' => $loa->id], $now);
+                $lines = $this->fillFromAwardedBid($contractId, $package, $loa, $metadata->id, $now);
+                $this->event('contracts.draft.created', $contractId, (string) $package->owner_company_id, (string) $package->project_id, ['tender_id' => $package->id, 'letter_of_award_id' => $loa->id, 'boq_lines_from_bid' => $lines], $now);
                 $created = true;
             },
         ));
@@ -87,6 +90,78 @@ final readonly class ContractDraftAdministration
         $again = $this->contractForLetter((string) $loa->id);
 
         return $outcome->status === 'denied' || $again === null ? ['status' => 'denied'] : ['status' => 'exists', 'data' => ['contract_id' => $again->id]];
+    }
+
+    /**
+     * Owner request 19 Dec 2026: when the tender was priced in the BOQ sheet, the draft's bill of quantities starts as
+     * the awarded bid's sealed lines and rates, so nobody retypes them. Quantity lines keep their quantity and rate,
+     * provisional sums become one lump-sum line, rate-only lines are left out (they carry no contract quantity). A line
+     * the bidder left unpriced keeps no rate, which blocks signing until it is fixed. Returns how many lines were added.
+     */
+    private function fillFromAwardedBid(string $contractId, object $package, object $loa, string $termsFileVersionId, CarbonImmutable $now): int
+    {
+        $bid = $this->boqComparison->awardedBidLines((string) $package->id, (string) $loa->sealed_bid_id);
+        if ($bid === null) {
+            return 0;
+        }
+        $used = [];
+        $count = 0;
+        foreach ($bid['sections'] as $section) {
+            $discipline = self::disciplineFor((string) ($section['title'] ?? ''));
+            foreach ($section['lines'] ?? [] as $line) {
+                $kind = (string) ($line['kind'] ?? 'item');
+                if ($kind === 'provisional') {
+                    $amount = $line['amount'] ?? null;
+                    if ($amount === null || ! is_numeric((string) $amount) || bccomp((string) $amount, '0', 2) <= 0) {
+                        continue;
+                    }
+                    $quantity = '1';
+                    $rateMinor = (int) bcadd(bcmul((string) $amount, '100', 6), '0.5', 0);
+                    $unit = 'LS';
+                } elseif ($kind === 'item') {
+                    $quantity = (string) ($line['quantity'] ?? '');
+                    if (! is_numeric($quantity) || bccomp($quantity, '0', 9) <= 0) {
+                        continue;
+                    }
+                    $rate = $bid['rates'][(string) $line['id']] ?? null;
+                    $rateMinor = $rate === null || ! is_numeric($rate) ? null : (int) bcadd(bcmul($rate, '100', 6), '0.5', 0);
+                    $unit = $line['unit'] ?? null;
+                } else {
+                    continue;
+                }
+                $count++;
+                $code = trim((string) ($line['ref'] ?? ''));
+                if ($code === '' || strlen($code) > 128 || preg_match('/^[A-Za-z0-9._\-\/ ]+$/', $code) !== 1 || isset($used[$code])) {
+                    $code = 'L'.str_pad((string) $count, 3, '0', STR_PAD_LEFT);
+                }
+                $used[$code] = true;
+                DB::table('contract_work_items')->insert([
+                    'id' => (string) Str::uuid(), 'project_id' => $package->project_id, 'contract_id' => $contractId, 'contract_business_version' => 1,
+                    'source_file_version_id' => $termsFileVersionId, 'source_locator' => 'Tender BOQ line '.($line['ref'] ?? $count), 'item_code' => $code,
+                    'description' => mb_substr(trim((string) ($line['description'] ?? '')) ?: $code, 0, 500), 'discipline' => $discipline,
+                    'unit' => $unit === null ? null : mb_substr((string) $unit, 0, 32), 'contracted_quantity' => $quantity,
+                    'unit_rate_minor' => $rateMinor, 'location' => null, 'record_version' => 1, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
+        }
+
+        return $count;
+    }
+
+    /** The section's CSI division decides the discipline (owner mapping 7 Dec: MEP, low current, civil, else building). */
+    private static function disciplineFor(string $title): string
+    {
+        if (preg_match('/\b(\d{2})\s?\d{2}\s?\d{2}\b/', $title, $match) !== 1) {
+            return 'structural';
+        }
+
+        return match (true) {
+            in_array($match[1], ['21', '22', '23', '25', '26'], true) => 'mep',
+            in_array($match[1], ['27', '28'], true) => 'low-current',
+            in_array($match[1], ['31', '32', '33'], true) => 'civil',
+            in_array($match[1], ['02', '03', '04', '05'], true) => 'structural',
+            default => 'architectural',
+        };
     }
 
     /** @return array{status:string,data?:array<string,mixed>} */

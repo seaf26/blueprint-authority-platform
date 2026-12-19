@@ -300,7 +300,7 @@ const en = {
     },
     boq: {
       title: "Bill of quantities",
-      help: "One line per work item with its quantity and unit rate. The rate is per unit in the contract currency; every line needs a rate before signing.",
+      help: "When the tender was priced in the BOQ sheet, these lines start as the winning bid's own lines, quantities and sealed rates; check them and fix any line without a rate. Otherwise add one line per work item, or import a CSV. Every line needs a rate before signing.",
       code: "Item code",
       description: "Description",
       discipline: "Discipline",
@@ -852,7 +852,7 @@ const ar: OnboardingCopy = {
     },
     boq: {
       title: "جدول الكميات",
-      help: "سطر لكل بند عمل مع كميته وسعر الوحدة. السعر للوحدة بعملة العقد، ويلزم سعر لكل سطر قبل التوقيع.",
+      help: "إذا سُعّرت المناقصة في جدول الكميات، تبدأ هذه الأسطر ببنود العرض الفائز وكمياته وأسعاره المختومة؛ راجعها وأكمل أي سطر بلا سعر. وإلا فأضف سطرًا لكل بند عمل أو استورد ملف CSV. يلزم سعر لكل سطر قبل التوقيع.",
       code: "رمز البند",
       description: "الوصف",
       discipline: "التخصص",
