@@ -43,3 +43,8 @@ html:root[data-sidebar-tone="bold"][data-sidebar-tone] {
 html:root[data-sidebar-tone="bold"] [data-sidebar="sidebar"] {
   --muted-foreground: color-mix(in oklch, var(--primary-foreground) 78%, var(--primary));
 }
+
+/* Signed-in app: the browser scrollbar (and inner scrolling boxes, which inherit it) use the colour theme. */
+html:has([data-slot="sidebar-wrapper"]) {
+  scrollbar-color: color-mix(in oklch, var(--primary) 70%, var(--background)) var(--background);
+}
