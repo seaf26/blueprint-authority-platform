@@ -323,6 +323,7 @@ components:
                 session_id: { type: string, format: uuid }
                 opened_at: { type: string, format: date-time }
                 bid_count: { type: integer, minimum: 1 }
+            opens_at: { type: [string, 'null'], format: date-time, description: 'When the envelopes can be opened: the later of the scheduled opening and the bid deadline. Null once opened or before the committee is set.' }
             blockers:
               type: array
               items:

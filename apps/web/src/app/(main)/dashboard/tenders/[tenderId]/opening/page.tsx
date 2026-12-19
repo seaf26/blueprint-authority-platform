@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
+import { OpeningCountdown } from "@/components/tender/opening-countdown";
 import { BlockerHelp } from "@/components/blocker-help";
 import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -99,6 +100,9 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {workspace.configuration && workspace.readiness.blockers.includes("scheduled-time-not-reached") ? (
+            <OpeningCountdown locale={projectLocale} opensAt={workspace.configuration.openingAt} />
+          ) : null}
           {workspace.configuration ? (
             <p className="text-sm">
               {interpolate(copy.attendance, { present: counts.present, required: counts.required })} · {" "}

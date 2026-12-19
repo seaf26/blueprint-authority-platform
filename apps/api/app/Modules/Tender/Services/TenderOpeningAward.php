@@ -79,6 +79,8 @@ final readonly class TenderOpeningAward
                 'session_id' => $session->id, 'opened_at' => CarbonImmutable::parse((string) $session->opened_at, 'UTC')->toAtomString(), 'bid_count' => (int) $session->bid_count,
             ],
             'blockers' => $blockers,
+            // When the envelopes can be opened: the later of the scheduled time and the bid deadline.
+            'opens_at' => $session !== null || $config === null ? null : $this->opensAt($package, $config),
             'technical_pass_mark_percentage' => $session === null ? null : $this->technicalPassMark($tenderId),
             'bids' => $bids,
             'minutes' => $minutes,
@@ -449,6 +451,14 @@ final readonly class TenderOpeningAward
             $actor->id, 'tender.loa.respond', ScopedGrantScope::tender((string) $package->project_id, (string) $package->id),
             AppointmentRequirement::None, now(), ['contractor-director'], phase: 'Tender', recordState: (string) $package->state,
         ))[0] ?? null;
+    }
+
+    private function opensAt(object $package, object $config): string
+    {
+        $scheduled = CarbonImmutable::parse((string) $config->opening_at, 'UTC');
+        $deadline = $package->bid_deadline === null ? $scheduled : CarbonImmutable::parse((string) $package->bid_deadline, 'UTC');
+
+        return ($deadline->gt($scheduled) ? $deadline : $scheduled)->toAtomString();
     }
 
     /** @return list<string> */

@@ -6,6 +6,14 @@ type NextStepCopy = { title: string; body: string; action?: string };
 export const tenderHubCopy = {
   en: {
     nextLabel: "Next step",
+    countdown: {
+      title: "Bids can be opened in",
+      days: "Days",
+      hours: "Hours",
+      minutes: "Minutes",
+      seconds: "Seconds",
+      reached: "The opening time has arrived.",
+    },
     datesTitle: "Key dates",
     prequalCloses: "Prequalification closes",
     bidDeadline: "Bid deadline",
@@ -81,6 +89,14 @@ export const tenderHubCopy = {
   },
   ar: {
     nextLabel: "الخطوة التالية",
+    countdown: {
+      title: "يمكن فتح المظاريف بعد",
+      days: "يوم",
+      hours: "ساعة",
+      minutes: "دقيقة",
+      seconds: "ثانية",
+      reached: "حان موعد فتح المظاريف.",
+    },
     datesTitle: "المواعيد",
     prequalCloses: "يُغلق التأهيل",
     bidDeadline: "آخر موعد للعطاءات",

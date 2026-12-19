@@ -13,6 +13,7 @@ import { csrfToken, formatDate, postJson } from "@/lib/onboarding-client";
 import { tenderBlockerCopy, tenderOpeningBlocker } from "@/lib/i18n/tender-blocker-copy";
 
 import { FileDropInput } from "@/components/file-drop-input";
+import { OpeningCountdown } from "@/components/tender/opening-countdown";
 
 import { BoqComparisonCard } from "./boq-comparison";
 import { AiPickBadge, PriceReviewCard } from "./price-review";
@@ -23,6 +24,7 @@ export type OpeningSessionData = {
   contract_id: string | null;
   session: { session_id: string; opened_at: string; bid_count: number } | null;
   blockers: string[];
+  opens_at?: string | null;
   technical_pass_mark_percentage?: number | null;
   bids: Array<{
     bid_id: string;
@@ -200,6 +202,7 @@ export function OpeningSessionWorkspace({ locale, copy, tenderId, data }: { loca
             <CardTitle>{text.session.notOpened}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
+            {data.opens_at ? <OpeningCountdown locale={locale} opensAt={data.opens_at} /> : null}
             <BlockerHelp
               projectId={data.project_id}
               blockers={data.blockers

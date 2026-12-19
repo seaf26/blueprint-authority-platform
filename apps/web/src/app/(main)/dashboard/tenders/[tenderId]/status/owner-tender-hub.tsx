@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import Link from "next/link";
 
+import { OpeningCountdown } from "@/components/tender/opening-countdown";
 import { cn } from "cn";
 import { Check } from "lucide-react";
 
@@ -223,7 +224,7 @@ export function OwnerTenderHub({
         </aside>
 
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-          <NextStepPanel label={hub.nextLabel} step={next} />
+          <NextStepPanel locale={locale} label={hub.nextLabel} step={next} />
 
           <StatCards
             label={copy.statsLabel}
@@ -465,7 +466,7 @@ function TenderStepRow({
   );
 }
 
-type NextStep = { title: string; body: string; action?: string; href?: string };
+type NextStep = { title: string; body: string; action?: string; href?: string; countdownTo?: string };
 
 /** The one thing the tender is waiting on, worked out only from records this viewer may read. */
 function nextStep({
@@ -548,15 +549,21 @@ function nextStep({
           count: format.format(status.counts.bidSubmitted),
           date: date(status.deadlines.bid),
         }),
+        countdownTo: opening?.opens_at ?? status.deadlines.opening,
       };
     }
   }
   if (opening || status)
-    return { ...n.open, href: opening ? sessionPath : undefined, action: opening ? n.open.action : undefined };
+    return {
+      ...n.open,
+      href: opening ? sessionPath : undefined,
+      action: opening ? n.open.action : undefined,
+      countdownTo: opening?.opens_at ?? status?.deadlines.opening,
+    };
   return n.unknown;
 }
 
-function NextStepPanel({ label, step }: { label: string; step: NextStep }) {
+function NextStepPanel({ locale, label, step }: { locale: DashboardLocale; label: string; step: NextStep }) {
   return (
     <section
       aria-labelledby="tender-next-step"
@@ -567,6 +574,7 @@ function NextStepPanel({ label, step }: { label: string; step: NextStep }) {
         {step.title}
       </h2>
       <p className="max-w-2xl text-sm leading-6 opacity-90">{step.body}</p>
+      {step.countdownTo ? <OpeningCountdown locale={locale} opensAt={step.countdownTo} /> : null}
       {step.action && step.href ? (
         <div>
           <Button asChild variant="secondary">
