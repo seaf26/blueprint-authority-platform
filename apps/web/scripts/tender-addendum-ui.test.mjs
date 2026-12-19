@@ -66,11 +66,16 @@ const component = loadTypescript(componentPath, {
     useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => undefined, clearDirty: () => undefined }),
   },
   "./private-file-preview": {
-    TenderIssuedFilePreview: ({ copy, fileVersionId, tenderId }) =>
+    TenderIssuedFilePreview: ({ copy, fileVersionId, tenderId, heading }) =>
       React.createElement(
-        "a",
-        { href: `/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(fileVersionId)}/download` },
-        copy.download,
+        React.Fragment,
+        null,
+        heading ?? null,
+        React.createElement(
+          "a",
+          { href: `/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(fileVersionId)}/download` },
+          copy.download,
+        ),
       ),
   },
 });
@@ -167,7 +172,7 @@ test("Contractor clarification draft protects the exact source and stable retry 
   assert.match(source, /clearDirty\(clarificationDraftKey\)/);
   assert.match(source, /command\.current\?\.fingerprint !== fingerprint/);
   assert.match(source, /"Idempotency-Key": attempt\.id/);
-  assert.match(source, /<fieldset disabled=\{pending \|\| uncertainClarification\} className="contents">/);
+  assert.match(source, /<fieldset\s+disabled=\{pending \|\| uncertainClarification\}/);
   assert.match(source, /uncertainClarification \?\s*\(?\s*<p role="alert"/);
   assert.equal(english.clarificationUnsavedStatus, "Your question about the issued document has not been submitted.");
   assert.equal(arabic.clarificationUnsavedStatus, "لم يتم إرسال سؤالك عن المستند الصادر بعد.");

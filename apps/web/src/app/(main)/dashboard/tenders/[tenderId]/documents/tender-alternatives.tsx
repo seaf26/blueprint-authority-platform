@@ -134,9 +134,8 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
         <p className="text-sm" dir="auto">{item.rationale}</p>
         <div className="text-xs text-muted-foreground">{copy.versions.replace("{package}", String(item.packageVersion)).replace("{bid}", String(item.bidVersion)).replace("{alternative}", String(item.businessVersion))}</div>
         <div className="space-y-2"><h3 className="text-sm font-medium">{copy.evidence}</h3>
-          {item.evidence.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noEvidence}</p> : item.evidence.map((file, index) => <div key={file.fileVersionId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
-            <span className="text-xs"><ShortRef id={file.fileVersionId} /></span>
-            <TenderPrivateFilePreview copy={copy.preview} fileLabel={`${copy.evidence} ${index + 1}`} fileUrl={evidencePath(item, file.fileVersionId)} locale={locale} />
+          {item.evidence.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noEvidence}</p> : item.evidence.map((file, index) => <div key={file.fileVersionId} className="rounded-md border p-3">
+            <TenderPrivateFilePreview heading={<span className="text-xs"><ShortRef id={file.fileVersionId} /></span>} copy={copy.preview} fileLabel={`${copy.evidence} ${index + 1}`} fileUrl={evidencePath(item, file.fileVersionId)} locale={locale} />
           </div>)}
         </div>
         {mode === "contractor" && item.status === "draft" ? <div className="flex flex-wrap items-end gap-3">

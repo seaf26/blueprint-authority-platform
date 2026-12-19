@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 
+import { SendHorizontal } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
@@ -211,24 +213,23 @@ export function TenderDocumentActions({
                 </div>
                 <ul className="space-y-2">
                   {addendum.changedFileVersionIds.map((fileVersionId, index) => (
-                    <li
-                      key={fileVersionId}
-                      className="bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-md p-3"
-                    >
-                      <div className="min-w-0 space-y-1 text-sm">
-                        <p className="font-medium">
-                          {interpolate(copy.replacementFile, {
-                            number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
-                          })}
-                        </p>
-                        <details className="text-muted-foreground text-xs">
-                          <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
-                          <code className="mt-1 block break-all" dir="ltr">
-                            {interpolate(copy.versionId, { id: fileVersionId })}
-                          </code>
-                        </details>
-                      </div>
+                    <li key={fileVersionId} className="bg-muted/40 rounded-md p-3">
                       <TenderIssuedFilePreview
+                        heading={
+                          <div className="min-w-0 space-y-1 text-sm">
+                            <p className="font-medium">
+                              {interpolate(copy.replacementFile, {
+                                number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
+                              })}
+                            </p>
+                            <details className="text-muted-foreground text-xs">
+                              <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
+                              <code className="mt-1 block break-all" dir="ltr">
+                                {interpolate(copy.versionId, { id: fileVersionId })}
+                              </code>
+                            </details>
+                          </div>
+                        }
                         copy={copy}
                         fileLabel={interpolate(copy.replacementFile, {
                           number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
@@ -251,7 +252,11 @@ export function TenderDocumentActions({
         </p>
       ) : null}
       {part !== "addenda" ? (
-        <form className="grid gap-2 border-t pt-3" onChange={() => markDirty(clarificationDraftKey)} onSubmit={ask}>
+        <form
+          className={part === "chat" ? "grid gap-2" : "grid gap-2 border-t pt-3"}
+          onChange={() => markDirty(clarificationDraftKey)}
+          onSubmit={ask}
+        >
           {hasUnsavedChanges ? (
             <p role="status" className="text-muted-foreground text-sm">
               {copy.clarificationUnsavedStatus}
@@ -262,45 +267,59 @@ export function TenderDocumentActions({
               {copy.clarificationUnconfirmed}
             </p>
           ) : null}
-          <fieldset disabled={pending || uncertainClarification} className="contents">
-            <label className="flex flex-wrap items-center gap-2 text-sm" htmlFor="source-file-version-id">
-              <span className="text-muted-foreground">{copy.documentVersion}</span>
-              <select
-                id="source-file-version-id"
-                name="source-file-version-id"
-                required
-                className="border-input bg-background h-8 rounded-lg border px-2 text-sm"
-              >
-                <option value="">{copy.chooseDocument}</option>
-                {packageData.documents.map((document, index) => (
-                  <option key={document.fileVersionId} value={document.fileVersionId}>
-                    {interpolate(copy.documentOption, {
-                      kind: copy[document.kind as keyof typeof copy] ?? document.kind,
-                      number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
-                    })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex items-end gap-2">
-              <textarea
-                id="question-text"
-                name="question-text"
-                aria-label={copy.yourQuestion}
-                placeholder={copy.yourQuestion}
-                dir="auto"
-                required
-                maxLength={10000}
-                rows={2}
-                className="border-input bg-background min-w-0 flex-1 rounded-2xl border px-3.5 py-2 text-sm"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey))
-                    event.currentTarget.form?.requestSubmit();
-                }}
-              />
-              <Button type="submit" className="rounded-full" disabled={pending || uncertainClarification}>
-                {pending ? copy.submittingClarification : copy.submitClarification}
-              </Button>
+          <fieldset
+            disabled={pending || uncertainClarification}
+            className="border-input bg-background focus-within:border-ring focus-within:ring-ring/40 rounded-2xl border shadow-xs focus-within:ring-[3px]"
+          >
+            <textarea
+              id="question-text"
+              name="question-text"
+              aria-label={copy.yourQuestion}
+              placeholder={copy.yourQuestion}
+              dir="auto"
+              required
+              maxLength={10000}
+              rows={2}
+              className="block max-h-48 min-h-14 w-full resize-y rounded-t-2xl bg-transparent px-4 pt-3 pb-1 text-sm outline-none"
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey))
+                  event.currentTarget.form?.requestSubmit();
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2.5">
+              <label className="flex min-w-0 items-center gap-1.5 text-xs" htmlFor="source-file-version-id">
+                <span className="text-muted-foreground shrink-0">{copy.documentVersion}</span>
+                <select
+                  id="source-file-version-id"
+                  name="source-file-version-id"
+                  required
+                  className="border-input bg-muted/40 h-8 max-w-56 min-w-0 rounded-full border px-3 text-xs"
+                >
+                  <option value="">{copy.chooseDocument}</option>
+                  {packageData.documents.map((document, index) => (
+                    <option key={document.fileVersionId} value={document.fileVersionId}>
+                      {interpolate(copy.documentOption, {
+                        kind: copy[document.kind as keyof typeof copy] ?? document.kind,
+                        number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
+                      })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground hidden text-[11px] sm:inline" dir="ltr">
+                  Ctrl + Enter
+                </span>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="rounded-full px-4"
+                  disabled={pending || uncertainClarification}
+                >
+                  <SendHorizontal aria-hidden className="size-4 rtl:-scale-x-100" />
+                  {pending ? copy.submittingClarification : copy.submitClarification}
+                </Button>
+              </div>
             </div>
           </fieldset>
         </form>

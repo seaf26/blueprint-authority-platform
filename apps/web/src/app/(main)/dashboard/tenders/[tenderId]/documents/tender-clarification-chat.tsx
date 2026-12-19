@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cn } from "cn";
+import { MessagesSquare } from "lucide-react";
 
 import {
   listenToTeamChat,
@@ -75,6 +76,8 @@ export function TenderClarificationChat({
   packageNumber,
   socket,
   accountId,
+  title,
+  description,
 }: {
   tenderId: string;
   locale: DashboardLocale;
@@ -85,6 +88,8 @@ export function TenderClarificationChat({
   socket: TeamChatSocketConfig | null;
   /** The signed-in account, for a bidder's own channel. */
   accountId: string | null;
+  title: string;
+  description: string;
 }) {
   const copy = dashboardMessages[locale].issuedDocuments;
   const chat = tenderClarificationChatCopy[locale];
@@ -150,15 +155,34 @@ export function TenderClarificationChat({
   const ordered = [...inbox.clarifications].sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt));
 
   return (
-    <div className="grid gap-3" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <p className="text-muted-foreground flex items-center gap-1.5 text-xs" role="status">
-        <span aria-hidden className={cn("size-2 rounded-full", live ? "bg-emerald-500" : "bg-muted-foreground/40")} />
-        {live ? chat.live : chat.notLive}
-      </p>
+    <div
+      className="bg-card flex flex-col overflow-hidden rounded-xl border"
+      lang={locale}
+      dir={locale === "ar" ? "rtl" : "ltr"}
+    >
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="text-muted-foreground text-xs">{description}</p>
+        </div>
+        <p
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs",
+            live ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
+          )}
+          role="status"
+        >
+          <span
+            aria-hidden
+            className={cn("size-2 rounded-full", live ? "animate-pulse bg-emerald-500" : "bg-muted-foreground/40")}
+          />
+          {live ? chat.live : chat.notLive}
+        </p>
+      </header>
       {ordered.length ? (
         <ol
           ref={thread}
-          className="bg-muted/20 flex max-h-[min(60vh,640px)] flex-col gap-4 overflow-y-auto rounded-xl border p-3 sm:p-4"
+          className="bg-muted/20 flex h-[min(55vh,560px)] min-h-72 flex-col gap-5 overflow-y-auto p-3 sm:p-5"
         >
           {ordered.map((item) => {
             const about = label(item);
@@ -229,23 +253,31 @@ export function TenderClarificationChat({
           })}
         </ol>
       ) : (
-        <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-          {copy.noClarifications}
-        </p>
+        <div className="bg-muted/20 flex min-h-60 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+          <span className="bg-background text-muted-foreground flex size-11 items-center justify-center rounded-full border">
+            <MessagesSquare aria-hidden className="size-5" />
+          </span>
+          <p className="text-sm font-medium">{chat.emptyTitle}</p>
+          <p className="text-muted-foreground max-w-sm text-xs leading-5">
+            {asker ? chat.emptyAsker : chat.emptyDirector}
+          </p>
+        </div>
       )}
-      {asker ? null : <p className="text-muted-foreground text-sm">{copy.scopeChange}</p>}
-      {asker ? (
-        <TenderDocumentActions
-          part="chat"
-          copy={copy}
-          locale={locale}
-          packageNumber={packageNumber}
-          tenderId={tenderId}
-          packageData={packageData}
-          onAsked={() => void refresh()}
-        />
-      ) : null}
-      {asker ? <p className="text-muted-foreground text-center text-[11px]">{chat.sendHint}</p> : null}
+      <footer className="border-t p-3 sm:p-4">
+        {asker ? (
+          <TenderDocumentActions
+            part="chat"
+            copy={copy}
+            locale={locale}
+            packageNumber={packageNumber}
+            tenderId={tenderId}
+            packageData={packageData}
+            onAsked={() => void refresh()}
+          />
+        ) : (
+          <p className="text-muted-foreground text-xs">{copy.scopeChange}</p>
+        )}
+      </footer>
     </div>
   );
 }

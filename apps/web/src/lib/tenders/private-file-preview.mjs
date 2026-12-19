@@ -47,11 +47,19 @@ export async function readBoundedPrivateFilePreview(
   }
 
   // A DWG starts with its version tag and a DXF is text that opens a SECTION: neither reads as text to a person.
-  if (cad && /^(AC10\d\d|\s*(999\r?\n[^\n]*\r?\n\s*)*0\r?\n\s*SECTION)/.test(new TextDecoder().decode(bytes.subarray(0, 4096)))) {
-    return { status: "ready", format: "cad" };
+  // Checked on every page, so a drawing never shows as lines of code: pages without a drawing viewer
+  // offer the download instead.
+  if (isCadDrawing(bytes)) {
+    return cad ? { status: "ready", format: "cad" } : unsupported;
   }
 
   return classifyBytes(bytes, spreadsheets);
+}
+
+export function isCadDrawing(bytes) {
+  return /^(AC10\d\d|\s*(999\r?\n[^\n]*\r?\n\s*)*0\r?\n\s*SECTION)/.test(
+    new TextDecoder().decode(bytes.subarray(0, 4096)),
+  );
 }
 
 function classifyBytes(bytes, spreadsheets = false) {
@@ -69,7 +77,8 @@ function classifyBytes(bytes, spreadsheets = false) {
     bytes.byteLength >= 12 &&
     new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF" &&
     new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP"
-  ) mediaType = "image/webp";
+  )
+    mediaType = "image/webp";
   if (mediaType) {
     const imageBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     return { status: "ready", format: "image", bytes: imageBytes, mediaType };

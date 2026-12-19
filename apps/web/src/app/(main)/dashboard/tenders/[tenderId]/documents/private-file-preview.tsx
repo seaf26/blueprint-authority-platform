@@ -35,6 +35,7 @@ export function TenderPrivateFilePreview({
   copy,
   openOnView = true,
   cadViewer,
+  heading,
 }: {
   /** Same-origin authenticated BFF path for one exact private FileVersion. */
   fileUrl: string;
@@ -45,6 +46,8 @@ export function TenderPrivateFilePreview({
   openOnView?: boolean;
   /** Shown for a DWG or DXF file, whose bytes read as code. */
   cadViewer?: ReactNode;
+  /** The file's name and details, set on the same line as the buttons so the preview below gets the full width. */
+  heading?: ReactNode;
 }) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const previewInstanceId = useId();
@@ -152,27 +155,32 @@ export function TenderPrivateFilePreview({
   const previewId = `tender-file-preview-${previewInstanceId}`;
 
   return (
-    <div className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} ref={viewRef}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-controls={previewId}
-          aria-expanded={preview !== null}
-          aria-label={`${preview ? copy.closePreview : copy.previewFile}: ${fileLabel}`}
-          onClick={() => void openPreview()}
-        >
-          {preview ? copy.closePreview : copy.previewFile}
-        </Button>
-        <Button asChild size="sm" variant="ghost">
-          <a href={fileUrl} aria-label={`${copy.download}: ${fileLabel}`}>
-            {copy.download}
-          </a>
-        </Button>
+    <div className="grid w-full min-w-0 gap-3" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} ref={viewRef}>
+      <div
+        className={heading ? "flex flex-wrap items-start justify-between gap-3" : "flex flex-wrap items-center gap-2"}
+      >
+        {heading ? <div className="min-w-0 flex-1">{heading}</div> : null}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-controls={previewId}
+            aria-expanded={preview !== null}
+            aria-label={`${preview ? copy.closePreview : copy.previewFile}: ${fileLabel}`}
+            onClick={() => void openPreview()}
+          >
+            {preview ? copy.closePreview : copy.previewFile}
+          </Button>
+          <Button asChild size="sm" variant="ghost">
+            <a href={fileUrl} aria-label={`${copy.download}: ${fileLabel}`}>
+              {copy.download}
+            </a>
+          </Button>
+        </div>
       </div>
       {preview ? (
-        <div id={previewId} className="grid gap-2">
+        <div id={previewId} className="grid w-full min-w-0 gap-2">
           {preview.status === "loading" ? (
             <p role="status" className="text-muted-foreground rounded-lg border p-4 text-sm">
               {copy.previewLoading}
@@ -248,6 +256,7 @@ export function TenderIssuedFilePreview({
   copy,
   openOnView,
   drawing,
+  heading,
 }: {
   tenderId: string;
   fileVersionId: string;
@@ -263,6 +272,7 @@ export function TenderIssuedFilePreview({
     revisionCode: string;
     copy: Parameters<typeof DesignRevisionDrawingViewer>[0]["copy"];
   };
+  heading?: ReactNode;
 }) {
   return (
     <TenderPrivateFilePreview
@@ -270,6 +280,7 @@ export function TenderIssuedFilePreview({
         drawing ? (
           <DesignRevisionDrawingViewer
             {...drawing}
+            hideToggle
             locale={locale}
             viewerUrl={`/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(fileVersionId)}/viewer`}
           />
@@ -278,6 +289,7 @@ export function TenderIssuedFilePreview({
       copy={copy}
       fileLabel={fileLabel}
       fileUrl={`/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(fileVersionId)}/download`}
+      heading={heading}
       locale={locale}
       openOnView={openOnView}
     />

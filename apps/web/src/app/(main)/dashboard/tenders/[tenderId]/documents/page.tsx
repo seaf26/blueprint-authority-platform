@@ -182,45 +182,44 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             </CardHeader>
             <CardContent className="space-y-3">
               {result.package.documents.map((document, index) => (
-                <div
-                  key={document.fileVersionId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-medium">
-                      {copy[document.kind as keyof typeof copy] ?? document.kind}
-                      {document.kind !== "drawings" && index > 0 ? ` ${index + 1}` : ""}
-                    </p>
-                    <details className="text-muted-foreground text-xs">
-                      <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
-                      {document.source ? (
-                        <p className="text-muted-foreground text-xs">
-                          {copy.revision}: <bdi dir="ltr">{document.source.revisionCode}</bdi>
-                          {" · "}
-                          <bdi className="break-all" dir="ltr">
-                            {document.source.revisionId}
-                          </bdi>
-                        </p>
-                      ) : null}
-                      {document.kind === "drawings" &&
-                      typeof document.source?.designPackageId === "string" &&
-                      document.source.designPackageId.length > 0 &&
-                      typeof document.source.designPackageVersion === "number" ? (
-                        <p className="text-muted-foreground text-xs">
-                          {copy.designPackageId}:{" "}
-                          <bdi className="break-all" dir="ltr">
-                            {document.source.designPackageId}
-                          </bdi>
-                          {" · "}
-                          {copy.designPackageVersion}: <bdi dir="ltr">{document.source.designPackageVersion}</bdi>
-                        </p>
-                      ) : null}
-                      <code className="mt-1 block break-all" dir="ltr">
-                        {interpolate(copy.versionId, { id: document.fileVersionId })}
-                      </code>
-                    </details>
-                  </div>
+                <div key={document.fileVersionId} className="rounded-md border p-3">
                   <TenderIssuedFilePreview
+                    heading={
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-medium">
+                          {copy[document.kind as keyof typeof copy] ?? document.kind}
+                          {document.kind !== "drawings" && index > 0 ? ` ${index + 1}` : ""}
+                        </p>
+                        <details className="text-muted-foreground text-xs">
+                          <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
+                          {document.source ? (
+                            <p className="text-muted-foreground text-xs">
+                              {copy.revision}: <bdi dir="ltr">{document.source.revisionCode}</bdi>
+                              {" · "}
+                              <bdi className="break-all" dir="ltr">
+                                {document.source.revisionId}
+                              </bdi>
+                            </p>
+                          ) : null}
+                          {document.kind === "drawings" &&
+                          typeof document.source?.designPackageId === "string" &&
+                          document.source.designPackageId.length > 0 &&
+                          typeof document.source.designPackageVersion === "number" ? (
+                            <p className="text-muted-foreground text-xs">
+                              {copy.designPackageId}:{" "}
+                              <bdi className="break-all" dir="ltr">
+                                {document.source.designPackageId}
+                              </bdi>
+                              {" · "}
+                              {copy.designPackageVersion}: <bdi dir="ltr">{document.source.designPackageVersion}</bdi>
+                            </p>
+                          ) : null}
+                          <code className="mt-1 block break-all" dir="ltr">
+                            {interpolate(copy.versionId, { id: document.fileVersionId })}
+                          </code>
+                        </details>
+                      </div>
+                    }
                     drawing={
                       document.kind === "drawings" && document.source?.drawingId
                         ? {
@@ -244,6 +243,42 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               ))}
             </CardContent>
           </Card>
+          {clarificationResult.status === "ready" ? (
+            <section id="clarifications" className="scroll-mt-24">
+              <TenderClarificationChat
+                tenderId={tenderId}
+                locale={locale}
+                timeZone={timeZone}
+                initialInbox={clarificationResult.inbox}
+                packageData={result.package}
+                packageNumber={packageNumber}
+                socket={clarificationSocket()}
+                accountId={me.status === "ready" ? me.customer.id : null}
+                title={copy.clarifications}
+                description={
+                  clarificationResult.inbox.viewerRole === "requester"
+                    ? copy.requesterDescription
+                    : copy.directorDescription
+                }
+              />
+            </section>
+          ) : (
+            <Card id="clarifications" className="scroll-mt-24">
+              <CardHeader>
+                <CardTitle>{copy.clarifications}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <TenderDocumentActions
+                  part="chat"
+                  copy={copy}
+                  locale={locale}
+                  packageNumber={packageNumber}
+                  tenderId={tenderId}
+                  packageData={result.package}
+                />
+              </CardContent>
+            </Card>
+          )}
           {committeeResult.status === "ready" ? (
             <TenderCommitteeClarificationInbox
               locale={locale}
@@ -253,41 +288,6 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               timeZone={timeZone}
             />
           ) : null}
-          <Card id="clarifications" className="scroll-mt-24">
-            <CardHeader>
-              <CardTitle>{copy.clarifications}</CardTitle>
-              {clarificationResult.status === "ready" ? (
-                <CardDescription>
-                  {clarificationResult.inbox.viewerRole === "requester"
-                    ? copy.requesterDescription
-                    : copy.directorDescription}
-                </CardDescription>
-              ) : null}
-            </CardHeader>
-            <CardContent>
-              {clarificationResult.status === "ready" ? (
-                <TenderClarificationChat
-                  tenderId={tenderId}
-                  locale={locale}
-                  timeZone={timeZone}
-                  initialInbox={clarificationResult.inbox}
-                  packageData={result.package}
-                  packageNumber={packageNumber}
-                  socket={clarificationSocket()}
-                  accountId={me.status === "ready" ? me.customer.id : null}
-                />
-              ) : (
-                <TenderDocumentActions
-                  part="chat"
-                  copy={copy}
-                  locale={locale}
-                  packageNumber={packageNumber}
-                  tenderId={tenderId}
-                  packageData={result.package}
-                />
-              )}
-            </CardContent>
-          </Card>
         </>
       ) : (
         <Card>

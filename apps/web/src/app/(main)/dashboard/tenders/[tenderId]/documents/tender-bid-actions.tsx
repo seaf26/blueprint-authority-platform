@@ -443,11 +443,13 @@ export function TenderBidActions({
               </div>
             ) : null}
             {teamMembers.filter((member) => member.cvFileVersionId).map((member) => (
-              <div className="mt-3 flex flex-wrap items-center gap-3" key={member.memberId}>
-                <p className="text-muted-foreground text-xs">
-                  <bdi dir="auto">{member.name}</bdi> · <bdi dir="auto">{member.role}</bdi>
-                </p>
+              <div className="mt-3" key={member.memberId}>
                 <TenderPrivateFilePreview
+                  heading={
+                    <p className="text-muted-foreground text-xs">
+                      <bdi dir="auto">{member.name}</bdi> · <bdi dir="auto">{member.role}</bdi>
+                    </p>
+                  }
                   copy={previewCopy}
                   fileLabel={interpolate(copy.cvFor, { name: member.name })}
                   fileUrl={`/api/tenders/${encodeURIComponent(tenderId)}/bids/${encodeURIComponent(receipt.recordId)}/team-members/${encodeURIComponent(member.memberId)}/cv`}

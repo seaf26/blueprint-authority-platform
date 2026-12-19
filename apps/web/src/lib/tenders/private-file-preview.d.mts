@@ -27,3 +27,5 @@ export function readBoundedPrivateFilePreview(
   maximumBytes?: number,
   options?: { spreadsheets?: false },
 ): Promise<PrivateFilePreviewReadResult>;
+/** True for DWG or DXF bytes, which never preview as text. */
+export function isCadDrawing(bytes: Uint8Array): boolean;

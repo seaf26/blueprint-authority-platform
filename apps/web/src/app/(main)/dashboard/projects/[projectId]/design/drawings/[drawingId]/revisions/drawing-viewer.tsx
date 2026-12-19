@@ -43,7 +43,9 @@ export type ViewerPin = {
 function pinClass(pin: ViewerPin): string {
   if (pin.withdrawn) return "rounded-full bg-muted text-muted-foreground line-through";
   if (pin.kind !== "comment") return "rounded-full bg-destructive text-white";
-  return pin.tone === "major" ? "rounded-md bg-destructive px-1 text-white" : "rounded-md bg-neutral-900 px-1 text-white";
+  return pin.tone === "major"
+    ? "rounded-md bg-destructive px-1 text-white"
+    : "rounded-md bg-neutral-900 px-1 text-white";
 }
 type Point = { x: number; y: number; z: number };
 
@@ -149,6 +151,7 @@ export function DesignRevisionDrawingViewer({
   onPinSelect,
   onReadyChange,
   viewerUrl,
+  hideToggle = false,
 }: {
   projectId: string;
   drawingId: string;
@@ -165,6 +168,8 @@ export function DesignRevisionDrawingViewer({
   onReadyChange?: (ready: boolean) => void;
   /** Set where the drawing is reached another way than the design pages (an issued tender drawing). */
   viewerUrl?: string;
+  /** Where an outer preview already has its own open/close button. */
+  hideToggle?: boolean;
 }) {
   const [state, setState] = useState<ViewerState | null>(null);
   const [placeError, setPlaceError] = useState(false);
@@ -412,11 +417,14 @@ export function DesignRevisionDrawingViewer({
 
   return (
     <div ref={root} className="grid gap-2" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        className={`flex flex-wrap items-center gap-2 ${hideToggle && state?.status !== "failed" && state?.status !== "slow" ? "hidden" : ""}`}
+      >
         <Button
           type="button"
           size="sm"
           variant="outline"
+          className={hideToggle ? "hidden" : undefined}
           aria-controls={panelId}
           aria-expanded={state !== null}
           onClick={() => {
@@ -437,7 +445,11 @@ export function DesignRevisionDrawingViewer({
         <div id={panelId} className="grid gap-2">
           {state.status === "ready" ? (
             <div className="relative h-[min(75vh,900px)] w-full overflow-hidden rounded-lg border bg-white" dir="ltr">
-              <section ref={container} aria-label={copy.title.replace("{name}", revisionCode)} className="absolute inset-0" />
+              <section
+                ref={container}
+                aria-label={copy.title.replace("{name}", revisionCode)}
+                className="absolute inset-0"
+              />
               {/* Autodesk's stylesheet puts its viewer at z-index 1; pins and the pin-capture layer must sit above it. */}
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 {pins.map((pin) => {
