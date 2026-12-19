@@ -2,15 +2,18 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 // Owner request 19 Dec 2026: the question deadline can be moved. The published configuration stays unchanged; each
 // extension is appended here, like the bid deadline history.
+// No database triggers: the live database account may not create them (MySQL binary logging), so the history is
+// append-only in the code (ExtendTenderQuestionDeadline only inserts).
 return new class extends Migration
 {
     public function up(): void
     {
+        // The first release attempt on 19 Dec 2026 created this table, then failed before it was recorded; it is empty.
+        Schema::dropIfExists('tender_clarification_deadline_versions');
         Schema::create('tender_clarification_deadline_versions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('tender_package_id')->constrained('tender_packages', indexName: 'tcdv_package_foreign')->restrictOnDelete();
@@ -24,20 +27,10 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->index(['tender_package_id', 'deadline_at'], 'tcdv_package_deadline_index');
         });
-
-        $sqlite = DB::connection()->getDriverName() === 'sqlite';
-        foreach (['update', 'delete'] as $action) {
-            $body = $sqlite
-                ? "BEGIN SELECT RAISE(ABORT, 'Tender question deadline history is immutable'); END"
-                : "FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tender question deadline history is immutable'";
-            DB::unprepared("CREATE TRIGGER tcdv_immutable_{$action} BEFORE ".strtoupper($action)." ON tender_clarification_deadline_versions {$body}");
-        }
     }
 
     public function down(): void
     {
-        DB::unprepared('DROP TRIGGER IF EXISTS tcdv_immutable_update');
-        DB::unprepared('DROP TRIGGER IF EXISTS tcdv_immutable_delete');
         Schema::dropIfExists('tender_clarification_deadline_versions');
     }
 };
