@@ -84,7 +84,8 @@ export function TenderClarificationChat({
   locale: DashboardLocale;
   timeZone: string;
   initialInbox: Inbox;
-  packageData: IssuedTenderDocumentPackage;
+  /** Missing for the project director, who answers questions without access to the issued files. */
+  packageData?: IssuedTenderDocumentPackage;
   packageNumber: string | null;
   socket: TeamChatSocketConfig | null;
   /** The signed-in account, for a bidder's own channel. */
@@ -165,7 +166,7 @@ export function TenderClarificationChat({
   }, [count]);
 
   const label = (item: Item) => {
-    const about = packageData.documents.find((document) => document.fileVersionId === item.sourceFileVersionId);
+    const about = packageData?.documents.find((document) => document.fileVersionId === item.sourceFileVersionId);
     return about ? (copy[about.kind as keyof typeof copy] ?? about.kind) : null;
   };
   const ordered = [...inbox.clarifications].sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt));
@@ -287,7 +288,7 @@ export function TenderClarificationChat({
             <p className="font-medium">{chat.closedTitle}</p>
             <p className="text-muted-foreground text-xs">{closedText}</p>
           </div>
-        ) : asker ? (
+        ) : asker && packageData ? (
           <TenderDocumentActions
             part="chat"
             copy={copy}

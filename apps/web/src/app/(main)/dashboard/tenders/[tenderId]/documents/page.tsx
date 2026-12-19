@@ -94,6 +94,13 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       ? (registrationResult.registrations.find((registration) => registration.tenderId === tenderId)?.packageNumber ??
         null)
       : null;
+  // The project director may answer bidder questions without access to the issued files (19 Dec 2026).
+  const directorInbox =
+    result.status !== "ready" &&
+    clarificationResult.status === "ready" &&
+    clarificationResult.inbox.viewerRole === "project-director"
+      ? clarificationResult.inbox
+      : null;
   let documentError: string = copy.documentFailed;
   let documentErrorCopy: string = copy.documentFailedDescription;
   if (result.status === "denied") documentError = copy.documentDenied;
@@ -106,9 +113,12 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     <PageFrame locale={locale}>
       <PageHeader
         locale={locale}
-        title={copy.title}
-        description={copy.intro}
-        breadcrumb={[{ label: copy.myTenders, href: "/dashboard/tenders" }, { label: copy.title }]}
+        title={directorInbox ? copy.clarifications : copy.title}
+        description={directorInbox ? copy.directorDescription : copy.intro}
+        breadcrumb={[
+          { label: copy.myTenders, href: "/dashboard/tenders" },
+          { label: directorInbox ? copy.clarifications : copy.title },
+        ]}
         actions={
           <Button asChild variant="outline">
             <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/status`}>{copy.statusOverview}</Link>
@@ -294,6 +304,20 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             />
           ) : null}
         </>
+      ) : directorInbox ? (
+        <section id="clarifications" className="scroll-mt-24">
+          <TenderClarificationChat
+            tenderId={tenderId}
+            locale={locale}
+            timeZone={timeZone}
+            initialInbox={directorInbox}
+            packageNumber={packageNumber}
+            socket={clarificationSocket()}
+            accountId={me.status === "ready" ? me.customer.id : null}
+            title={copy.clarifications}
+            description={copy.directorDescription}
+          />
+        </section>
       ) : (
         <Card>
           <CardHeader>
