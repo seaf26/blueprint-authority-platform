@@ -33,6 +33,7 @@ ARG NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT_STANDALONE=1 \
+    NODE_OPTIONS=--max-old-space-size=4096 \
     NODE_ENV=production
 
 # Owner request 16 Dec 2026 (faster deploys): keep Next.js's build cache between
