@@ -278,6 +278,7 @@ export function OwnerTenderHub({
                         </div>
                       ))}
                     </dl>
+                    {opening?.session ? null : <p className="text-muted-foreground text-sm">{hub.namesHidden}</p>}
                     <Button asChild variant="outline">
                       <Link href={`${tenderPath}/evaluation`}>{hub.reviewPrequal}</Link>
                     </Button>

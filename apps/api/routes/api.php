@@ -324,6 +324,7 @@ use App\Modules\Tender\Http\Controllers\OpenIssuedTenderDrawingViewerController;
 use App\Modules\Tender\Http\Controllers\PublishTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\PublishTenderPackageController;
 use App\Modules\Tender\Http\Controllers\ReadIssuedTenderDocumentsController;
+use App\Modules\Tender\Http\Controllers\TenderBidRulesController;
 use App\Modules\Tender\Http\Controllers\ReadMySealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\ReadMyTenderCommitteeClarificationsController;
 use App\Modules\Tender\Http\Controllers\ReadTenderAddendumWorkspaceController;
@@ -745,6 +746,8 @@ Route::prefix('v1')->group(function (): void {
         // Owner request 18 Dec: the issued BOQ's name on the contractor's "My tenders" cards.
         Route::get('tenders/{tenderId}/boq-title', TenderBoqTitleController::class)
             ->whereUuid('tenderId')->name('tender.boq-title.show');
+        Route::get('tenders/{tenderId}/bid-rules', TenderBidRulesController::class)
+            ->whereUuid('tenderId')->name('tender.bid-rules.show');
         // Owner request 19 Dec: what a contractor may read before registering interest (no lines, prices or files).
         Route::get('tenders/{tenderId}/summary', TenderSummaryController::class)
             ->whereUuid('tenderId')->name('tender.summary.show');

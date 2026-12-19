@@ -55,7 +55,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   let copy = dashboardMessages[locale].issuedDocuments;
   if (!handle) redirect("/auth/v2/login");
-  const [result, bidResult, clarificationResult, committeeResult, registrationResult, me, summary] = await Promise.all([
+  const [result, bidResult, clarificationResult, committeeResult, registrationResult, me, summary, bidRules] = await Promise.all([
     issuedTenderDocuments(handle, tenderId),
     mySealedTenderBid(handle, tenderId),
     tenderClarifications(handle, tenderId),
@@ -63,7 +63,10 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     myTenderRegistrations(handle),
     currentCustomer(handle),
     onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/summary`),
+    onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/bid-rules`),
   ]);
+  const alternativesAllowed =
+    bidRules.status === "ok" && (bidRules.data as { alternatives_allowed?: unknown } | null)?.alternatives_allowed === true;
   const questionsCloseAt =
     summary.status === "ok" ? (summary.data as { questionsCloseAt?: string | null } | null)?.questionsCloseAt : undefined;
   if (
@@ -179,7 +182,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               outstandingAddenda={result.package.addenda
                 .filter((addendum) => !addendum.acknowledged)
                 .map((addendum) => addendum.number)}
-              alternativesAllowed={result.package.alternativesAllowed}
+              alternativesAllowed={alternativesAllowed}
             />
           ) : (
             <Card>

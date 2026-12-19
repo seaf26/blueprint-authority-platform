@@ -87,6 +87,14 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         }
     }
 
+    public function test_the_bid_page_learns_that_the_tender_accepts_alternatives(): void
+    {
+        DB::table('tender_packages')->where('id', self::TENDER)->update(['alternatives_allowed' => true]);
+        Passport::actingAs($this->contractor);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/bid-rules')->assertOk()->assertJsonPath('data.alternatives_allowed', true);
+    }
+
     public function test_only_a_registered_contractor_with_a_current_pass_reads_the_exact_issued_document_versions(): void
     {
         $response = $this->getJson('/api/v1/tenders/'.self::TENDER.'/documents')->assertOk()

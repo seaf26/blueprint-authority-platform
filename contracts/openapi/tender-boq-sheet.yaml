@@ -227,6 +227,31 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/BoqTitleEnvelope' } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/bid-rules:
+    parameters: [ { $ref: '#/components/parameters/TenderId' } ]
+    get:
+      operationId: readTenderBidRules
+      summary: >-
+        Rules the bid page needs (whether technical alternatives are accepted). Readable by whoever may read the
+        tender's issued documents; anyone else gets 404.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The bid rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [alternatives_allowed]
+                    additionalProperties: false
+                    properties: { alternatives_allowed: { type: boolean } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/tenders/{tenderId}/summary:
     parameters: [ { $ref: '#/components/parameters/TenderId' } ]
     get:

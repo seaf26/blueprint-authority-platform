@@ -893,6 +893,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bid-rules",
+      "name": "tender.bid-rules.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/addenda/workspace",
       "name": "tender.addenda.workspace"
     },
