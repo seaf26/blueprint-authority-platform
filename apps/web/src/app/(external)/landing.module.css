@@ -44,6 +44,13 @@
   overflow-x: clip;
   background: var(--background);
   color: var(--foreground);
+  /* Owner choice 19 Dec 2026: the website's scrollbars are the blue accent on the page colour. Inner scrolling boxes inherit this. */
+  scrollbar-color: var(--info) var(--background);
+}
+
+/* The page itself scrolls on <html>, so it takes the same colours while a website page is open. The signed-in app keeps its own. */
+html:has(.landing) {
+  scrollbar-color: #9bb8ff #121211;
 }
 
 .landing :focus-visible {
