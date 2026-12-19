@@ -6480,6 +6480,7 @@ test("manageable access grants parse exact scope tuples, versions and pagination
       effectiveUntil: grant.effective_until,
       status: "active",
       recordVersion: 2,
+      restrictions: {},
     }],
     nextCursor: "71000000-0000-4000-8000-000000000055",
   });

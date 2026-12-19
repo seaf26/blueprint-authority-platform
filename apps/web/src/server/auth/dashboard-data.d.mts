@@ -63,6 +63,7 @@ export type ManageableScopedAccessGrant = {
   effectiveUntil: string;
   status: "active";
   recordVersion: number;
+  restrictions: Record<string, unknown>;
 };
 
 export type ManageableScopedAccessGrantsResult =
@@ -6305,3 +6306,15 @@ export function requestWithCurrentSession(
   request: (accessToken: string) => Promise<Response>,
 ): Promise<SessionRequestResult>;
 
+
+export function changeScopedAccessGrantDisciplines(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestChangeDisciplines: (accessToken: string, command: object) => Promise<Response>;
+    now?: () => number;
+  },
+  input: { grantId: string; expectedRecordVersion: number; disciplines: string[]; reason: string },
+): Promise<{ status: "changed"; grantId: string; recordVersion: number } | { status: "unauthenticated" | "denied" | "invalid" | "unavailable" }>;

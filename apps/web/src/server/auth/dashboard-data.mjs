@@ -1047,7 +1047,9 @@ function parseManageableScopedGrant(item) {
   const effectiveFrom = typeof item?.effective_from === "string" ? Date.parse(item.effective_from) : Number.NaN;
   const effectiveUntil = typeof item?.effective_until === "string" ? Date.parse(item.effective_until) : Number.NaN;
   if (
-    !hasExactKeys(item, ["id", "target_account_id", "company_id", "role_id", "permission_ids", "scope", "effective_from", "effective_until", "status", "record_version"]) ||
+    !(hasExactKeys(item, ["id", "target_account_id", "company_id", "role_id", "permission_ids", "scope", "effective_from", "effective_until", "status", "record_version"]) ||
+      hasExactKeys(item, ["id", "target_account_id", "company_id", "role_id", "permission_ids", "restrictions", "scope", "effective_from", "effective_until", "status", "record_version"])) ||
+    (Object.hasOwn(item, "restrictions") && (item.restrictions === null || typeof item.restrictions !== "object" || Array.isArray(item.restrictions))) ||
     !UUID_PATTERN.test(item.id) || !UUID_PATTERN.test(item.target_account_id) || !UUID_PATTERN.test(item.company_id) ||
     typeof item.role_id !== "string" || !item.role_id.trim() ||
     !Array.isArray(item.permission_ids) || item.permission_ids.length === 0 ||
@@ -1067,6 +1069,7 @@ function parseManageableScopedGrant(item) {
     effectiveUntil: item.effective_until,
     status: item.status,
     recordVersion: item.record_version,
+    restrictions: item.restrictions ? { ...item.restrictions } : {},
   };
 }
 
@@ -1168,6 +1171,35 @@ export async function issueScopedAccessGrant(sessionHandle, dependencies, input)
       expectedPermissions.some((permission) => !actualPermissions.includes(permission)) || !scopeMatches ||
       !Number.isSafeInteger(body?.meta?.source_version) || body.meta.source_version < 1) return { status: "unavailable" };
     return { status: "issued", grantId: body.data.id, recordVersion: body.data.record_version };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+const SITE_DISCIPLINE_NAMES = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"];
+
+/**
+ * Owner request 20 Dec 2026: change the disciplines of a site engineer's role in one step.
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestChangeDisciplines:(accessToken:string,command:object)=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {{grantId:string,expectedRecordVersion:number,disciplines:string[],reason:string}} input
+ */
+export async function changeScopedAccessGrantDisciplines(sessionHandle, dependencies, input) {
+  if (!UUID_PATTERN.test(input?.grantId ?? "") || !Number.isSafeInteger(input?.expectedRecordVersion) || input.expectedRecordVersion < 1 ||
+    !Array.isArray(input?.disciplines) || input.disciplines.length === 0 || new Set(input.disciplines).size !== input.disciplines.length ||
+    input.disciplines.some((name) => !SITE_DISCIPLINE_NAMES.includes(name)) ||
+    typeof input?.reason !== "string" || input.reason.trim() === "" || input.reason.length > 1000) return { status: "invalid" };
+  const command = { expected_record_version: input.expectedRecordVersion, disciplines: [...input.disciplines], reason: input.reason.trim() };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestChangeDisciplines(token, command));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "denied" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 200) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    if (!UUID_PATTERN.test(body?.data?.id ?? "") || !Number.isSafeInteger(body?.data?.record_version) || body.data.status !== "active") return { status: "unavailable" };
+    return { status: "changed", grantId: body.data.id, recordVersion: body.data.record_version };
   } catch {
     return { status: "unavailable" };
   }

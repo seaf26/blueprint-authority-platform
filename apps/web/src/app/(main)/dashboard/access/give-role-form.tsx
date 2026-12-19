@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { CircleAlert, CircleCheck } from "lucide-react";
 
@@ -61,7 +62,7 @@ function localDate(yearsAhead: number, daysBack = 0) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-type RowStatus = "given" | "refused" | "conflict" | "invalid" | "uncertain" | "skipped";
+type RowStatus = "given" | "updated" | "refused" | "conflict" | "invalid" | "uncertain" | "skipped";
 type ResultRow = {
   key: string;
   personId: string;
@@ -77,7 +78,16 @@ type ResultRow = {
 export type HeldRole = {
   accountId: string;
   roleId: string;
-  scope: { kind: ScopeKind; companyId: string | null; projectId: string | null; tenderId: string | null; contractId: string | null };
+  scope: {
+    kind: ScopeKind;
+    companyId: string | null;
+    projectId: string | null;
+    tenderId: string | null;
+    contractId: string | null;
+  };
+  grantId?: string;
+  recordVersion?: number;
+  disciplines?: string[];
 };
 
 export function GiveRoleForm({
@@ -101,8 +111,16 @@ export function GiveRoleForm({
   const [disciplines, setDisciplines] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; count: number } | null>(null);
   const [message, setMessage] = useState<{ kind: "done" | "error"; text: string } | null>(null);
-  const [outcome, setOutcome] = useState<{ roleId: string; untilTime: number; rows: ResultRow[] } | null>(null);
+  const [outcome, setOutcome] = useState<{
+    roleId: string;
+    untilTime: number;
+    rows: ResultRow[];
+    updatedTo?: string[];
+  } | null>(null);
   const pending = progress !== null;
+  const router = useRouter();
+  // Held places the administrator unticked: their disciplines stay as they are.
+  const [skipHeld, setSkipHeld] = useState<string[]>([]);
 
   const roleName = (id: string) => (copy.roleNames as Record<string, string>)[id] ?? id;
   const roles = useMemo(
@@ -158,11 +176,70 @@ export function GiveRoleForm({
     });
     return result;
   }, [held, options.places, personIds, roleId]);
+  const heldGrant = (personId: string, index: string) => {
+    const place = options.places[Number(index)];
+    if (!place || place.kind === "company") return undefined;
+    return held.find(
+      (grant) =>
+        grant.accountId === personId &&
+        grant.roleId === roleId &&
+        grant.scope.kind === place.kind &&
+        (grant.scope.projectId ?? null) === place.project_id &&
+        (grant.scope.tenderId ?? null) === place.tender_id &&
+        (grant.scope.contractId ?? null) === place.contract_id,
+    );
+  };
+  const disciplineList = (names: string[] | undefined) =>
+    (names ?? [])
+      .flatMap((name) => (name === "ALL_DISCIPLINES" ? [...SITE_DISCIPLINES] : [name]))
+      .filter((name, position, all) => all.indexOf(name) === position);
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((name) => b.includes(name));
+  // Owner request 20 Dec 2026: a site engineer who already has the role here can have its disciplines changed in one step.
+  const updatable =
+    roleId === SITE_ENGINEER_ROLE
+      ? [...heldPlaces.entries()]
+          .filter(([index, how]) => how === "given" && !skipHeld.includes(index))
+          .flatMap(([index]) =>
+            personIds.flatMap((personId) => {
+              const grant = heldGrant(personId, index);
+              return grant?.grantId && grant.recordVersion ? [{ personId, placeIndex: Number(index), grant }] : [];
+            }),
+          )
+      : [];
+  const updatePairs = updatable.filter(
+    ({ grant }) => disciplines.length > 0 && !sameSet(disciplineList(grant.disciplines), disciplines),
+  );
+  const disciplineNames = (names: string[]) =>
+    SITE_DISCIPLINES.filter((name) => names.includes(name))
+      .map((name) => copy.disciplineNames[name])
+      .join(locale === "ar" ? "، " : ", ");
   const placeChoices: PickerOption[] = placeOptions.map((option) => {
     const how = heldPlaces.get(option.value);
-    return how ? { ...option, detail: how === "company" ? copy.heldViaCompany : copy.heldAlready } : option;
+    if (!how) return option;
+    if (how === "company") return { ...option, detail: copy.heldViaCompany };
+    const grant = personIds.length === 1 ? heldGrant(personIds[0], option.value) : undefined;
+    const names = roleId === SITE_ENGINEER_ROLE ? disciplineList(grant?.disciplines) : [];
+    return {
+      ...option,
+      detail: names.length > 0 ? copy.heldDisciplines.replace("{list}", disciplineNames(names)) : copy.heldAlready,
+    };
   });
-  const shownPlaces = [...new Set([...placeIndexes.filter((index) => !heldPlaces.has(index)), ...heldPlaces.keys()])];
+  const shownPlaces = [
+    ...new Set([
+      ...placeIndexes.filter((index) => !heldPlaces.has(index)),
+      ...[...heldPlaces.keys()].filter((index) => !skipHeld.includes(index)),
+    ]),
+  ];
+  // Start from the disciplines the engineer already has, so the form shows what is there now.
+  const personKey = personIds.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refill only when the colleague or role changes.
+  useEffect(() => {
+    setSkipHeld([]);
+    if (roleId !== SITE_ENGINEER_ROLE || personIds.length !== 1) return;
+    const first = [...heldPlaces.entries()].find(([, how]) => how === "given");
+    const names = first ? disciplineList(heldGrant(personIds[0], first[0])?.disciplines) : [];
+    if (names.length > 0) setDisciplines(names);
+  }, [personKey, roleId]);
   const pairCount = personIds.length * placeIndexes.filter((index) => !heldPlaces.has(index)).length;
   const pickerCopy = {
     search: copy.search,
@@ -180,7 +257,7 @@ export function GiveRoleForm({
     if (next !== SITE_ENGINEER_ROLE) setDisciplines([]);
   }
 
-  async function giveAll(pairs: { personId: string; placeIndex: number }[]) {
+  async function giveAll(pairs: { personId: string; placeIndex: number }[], earlier: ResultRow[] = []) {
     const role = options.roles.find((item) => item.role_id === roleId);
     const untilTime = Date.parse(`${until}T23:59:59`);
     if (!role || pairs.length === 0) return setMessage({ kind: "error", text: copy.incomplete });
@@ -195,7 +272,7 @@ export function GiveRoleForm({
 
     setMessage(null);
     setProgress({ done: 0, count: pairs.length });
-    const rows: ResultRow[] = [];
+    const rows: ResultRow[] = [...earlier];
     let stop = false;
     for (const [position, pair] of pairs.entries()) {
       const person = options.people.find((item) => item.account_id === pair.personId);
@@ -261,13 +338,84 @@ export function GiveRoleForm({
     setOutcome({ roleId: role.role_id, untilTime, rows });
   }
 
+  /** Changes the disciplines on roles the engineer already holds; null when nothing may continue. */
+  async function updateAll(): Promise<ResultRow[] | null> {
+    if (updatePairs.length === 0) return [];
+    if (disciplines.length === 0) {
+      setMessage({ kind: "error", text: copy.disciplinesMissing });
+      return null;
+    }
+    const csrf = csrfToken();
+    if (!csrf) {
+      setMessage({ kind: "error", text: messages.common.csrfMissing });
+      return null;
+    }
+    setMessage(null);
+    setProgress({ done: 0, count: updatePairs.length });
+    const rows: ResultRow[] = [];
+    for (const [position, pair] of updatePairs.entries()) {
+      const person = options.people.find((item) => item.account_id === pair.personId);
+      const place = options.places[pair.placeIndex];
+      const row: ResultRow = {
+        key: `update:${pair.personId}:${pair.placeIndex}`,
+        personId: pair.personId,
+        placeIndex: pair.placeIndex,
+        person: person?.label ?? pair.personId,
+        place: place ? placeName(place) : "",
+        status: "uncertain",
+      };
+      rows.push(row);
+      try {
+        const response = await fetch(`/api/access-grants/${pair.grant.grantId}/disciplines`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({
+            expectedRecordVersion: pair.grant.recordVersion,
+            disciplines: SITE_DISCIPLINES.filter((name) => disciplines.includes(name)),
+            reason: note.trim() || copy.updateReason,
+          }),
+        });
+        const result = await response.json().catch(() => null);
+        if (response.ok && result?.status === "changed") {
+          row.status = "updated";
+          row.grantId = typeof result.grantId === "string" ? result.grantId : undefined;
+        } else if (response.status === 401) {
+          setProgress(null);
+          setMessage({ kind: "error", text: messages.common.sessionExpired });
+          return null;
+        } else if (response.status === 404) row.status = "refused";
+        else if (response.status === 422) row.status = "invalid";
+      } catch {
+        row.status = "uncertain";
+      }
+      setProgress({ done: position + 1, count: updatePairs.length });
+    }
+    setProgress(null);
+    return rows;
+  }
+
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const fresh = placeIndexes.filter((index) => !heldPlaces.has(index));
-    if (personIds.length === 0 || roleId === "" || fresh.length === 0)
-      return setMessage({ kind: "error", text: copy.incomplete });
-    void giveAll(personIds.flatMap((personId) => fresh.map((index) => ({ personId, placeIndex: Number(index) }))));
+    if (personIds.length === 0 || roleId === "") return setMessage({ kind: "error", text: copy.incomplete });
+    if (fresh.length === 0 && updatePairs.length === 0)
+      return setMessage({ kind: "error", text: updatable.length > 0 ? copy.nothingToChange : copy.incomplete });
+    void (async () => {
+      const updated = await updateAll();
+      if (updated === null) return;
+      if (fresh.length === 0) {
+        setOutcome({ roleId, untilTime: Date.parse(`${until}T23:59:59`), rows: updated, updatedTo: [...disciplines] });
+        router.refresh();
+        return;
+      }
+      await giveAll(
+        personIds.flatMap((personId) => fresh.map((index) => ({ personId, placeIndex: Number(index) }))),
+        updated,
+      );
+      if (updated.length > 0) router.refresh();
+    })();
   }
 
   function startAgain() {
@@ -277,6 +425,7 @@ export function GiveRoleForm({
     setPlaceIndexes([]);
     setNote("");
     setDisciplines([]);
+    setSkipHeld([]);
     setUntil(localDate(1));
   }
 
@@ -304,12 +453,13 @@ export function GiveRoleForm({
       const place = options.places[row.placeIndex];
       return place ? placeName(place) : row.place;
     };
-    const given = outcome.rows.filter((row) => row.status === "given");
+    const given = outcome.rows.filter((row) => row.status === "given" || row.status === "updated");
     // Only clear refusals are offered again; an unconfirmed one may already exist and is checked in the list instead.
     const retryable = outcome.rows.filter((row) => row.status === "skipped" || row.status === "invalid");
     const allGiven = given.length === outcome.rows.length;
     const statusLabel: Record<RowStatus, string> = {
       given: copy.rowGiven,
+      updated: copy.rowUpdated,
       refused: copy.rowRefused,
       conflict: copy.rowConflict,
       invalid: copy.rowInvalid,
@@ -328,6 +478,10 @@ export function GiveRoleForm({
     } else if (allGiven) {
       title = copy.doneManyTitle.replace("{count}", String(given.length));
       lead = copy.doneMany.replace("{role}", outcomeRole);
+    }
+    if (allGiven && outcome.updatedTo && given.every((row) => row.status === "updated")) {
+      title = copy.updatedTitle;
+      lead = copy.updatedLead.replace("{list}", disciplineNames(outcome.updatedTo));
     }
     const tone = allGiven
       ? "border-emerald-600/30 bg-emerald-50 text-emerald-950 dark:border-emerald-400/30 dark:bg-emerald-950/40 dark:text-emerald-50"
@@ -365,9 +519,9 @@ export function GiveRoleForm({
                   <span className="text-muted-foreground"> · {rowPlace(row)}</span>
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-xs ${row.status === "given" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100" : "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100"}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-xs ${row.status === "given" || row.status === "updated" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100" : "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100"}`}
                 >
-                  {row.status === "given" ? (
+                  {row.status === "given" || row.status === "updated" ? (
                     <CircleCheck className="size-3.5" aria-hidden />
                   ) : (
                     <CircleAlert className="size-3.5" aria-hidden />
@@ -421,6 +575,9 @@ export function GiveRoleForm({
 
   const fieldClass = "min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm";
   let submitLabel = pairCount > 1 ? copy.submitMany.replace("{count}", String(pairCount)) : copy.submit;
+  if (pairCount === 0 && updatePairs.length > 0)
+    submitLabel =
+      updatePairs.length > 1 ? copy.updateSubmitMany.replace("{count}", String(updatePairs.length)) : copy.updateSubmit;
   if (progress) {
     submitLabel =
       progress.count === 1
@@ -458,7 +615,12 @@ export function GiveRoleForm({
             placeholder={roleId === "" ? copy.placeChooseRoleFirst : copy.placesPlaceholder}
             options={placeChoices}
             value={shownPlaces}
-            onChange={(next) => setPlaceIndexes(next.filter((index) => !heldPlaces.has(index)))}
+            onChange={(next) => {
+              setPlaceIndexes(next.filter((index) => !heldPlaces.has(index)));
+              // A site engineer's held place can be unticked to leave its disciplines as they are.
+              if (roleId === SITE_ENGINEER_ROLE)
+                setSkipHeld([...heldPlaces.keys()].filter((index) => !next.includes(index)));
+            }}
             copy={pickerCopy}
             disabled={pending || roleId === ""}
           />
@@ -533,6 +695,11 @@ export function GiveRoleForm({
                 .replace("{count}", String(pairCount))
                 .replace("{people}", String(personIds.length))
                 .replace("{places}", String(placeIndexes.filter((index) => !heldPlaces.has(index)).length))}
+        </p>
+      ) : null}
+      {updatable.length > 0 ? (
+        <p className="rounded-md bg-muted/60 px-3 py-2 text-sm">
+          {copy.updateSummary.replace("{count}", String(new Set(updatable.map((pair) => pair.placeIndex)).size))}
         </p>
       ) : null}
       {message ? (

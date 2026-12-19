@@ -79,6 +79,7 @@ final readonly class ReadManageableScopedAccessGrants
                             'company_id' => (string) $grant->company_id,
                             'role_id' => (string) $grant->role_id,
                             'permission_ids' => $grant->permission_ids ?? [],
+                            'restrictions' => (object) ($grant->restrictions ?? []),
                             'scope' => match ($scope->kind) {
                                 'company' => ['kind' => 'company', 'company_id' => $scope->companyId],
                                 'project' => ['kind' => 'project', 'project_id' => $scope->projectId],

@@ -110,6 +110,7 @@ use App\Modules\IdentityAccess\Http\Controllers\DisplayPreferencesController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController;
 use App\Modules\IdentityAccess\Http\Controllers\NarrowScopedAccessGrantController;
+use App\Modules\IdentityAccess\Http\Controllers\ChangeScopedAccessGrantDisciplinesController;
 use App\Modules\IdentityAccess\Http\Controllers\PasswordStatusController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
@@ -494,6 +495,8 @@ Route::prefix('v1')->group(function (): void {
             ->name('identity-access.scoped-access-grants.issue');
         Route::patch('access-grants/{grantId}:narrow', NarrowScopedAccessGrantController::class)
             ->whereUuid('grantId')->name('identity-access.scoped-access-grants.narrow');
+        Route::post('access-grants/{grantId}:disciplines', ChangeScopedAccessGrantDisciplinesController::class)
+            ->whereUuid('grantId')->name('identity-access.scoped-access-grants.disciplines');
         Route::post('access-grants/{grantId}:revoke', RevokeScopedAccessGrantController::class)
             ->whereUuid('grantId')->name('identity-access.scoped-access-grants.revoke');
         Route::post('projects', CreateProjectController::class)->name('projects.create');
