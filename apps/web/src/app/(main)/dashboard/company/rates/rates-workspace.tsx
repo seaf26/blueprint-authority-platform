@@ -1256,8 +1256,15 @@ export function RatesWorkspace({
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">
-                  {editingItem ? `${copy.edit}: ${editingItem.code}` : copy.newItem}
+                  {editingItem
+                    ? `${copy.edit}: ${inLanguage(locale, editingItem.nameAr, editingItem.nameEn) || editingItem.code}`
+                    : copy.newItem}
                 </CardTitle>
+                {editingItem ? (
+                  <p className="text-muted-foreground mt-1 font-mono text-xs" dir="ltr">
+                    {editingItem.code}
+                  </p>
+                ) : null}
               </CardHeader>
               <CardContent>
                 <ItemForm
