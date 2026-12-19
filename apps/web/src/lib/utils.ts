@@ -1,15 +1,17 @@
+// At most two letters: first and last word of the name, ignoring any "(job title)" or "- note" part.
 export const getInitials = (str: string): string => {
   if (typeof str !== "string" || !str.trim()) return "?";
-
-  return (
-    str
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((word) => word[0])
-      .join("")
-      .toUpperCase() || "?"
-  );
+  const name = str.replace(/\([^)]*\)?/g, " ").split(/\s[-\u2013\u2014|]\s/)[0] ?? "";
+  const words = name
+    .split(/\s+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+/u, ""))
+    .filter((word) => word && !/^(jr|sr|ii|iii|iv)\.?$/i.test(word));
+  if (words.length === 0) return "?";
+  const picked = words.length === 1 ? [words[0]] : [words[0], words[words.length - 1]];
+  return picked
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
 };
 
 export function formatCurrency(

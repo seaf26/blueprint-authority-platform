@@ -25,14 +25,15 @@ export function NavUser({
       <SidebarMenuItem>
         <SidebarMenuButton
           asChild
-          className="h-auto min-h-12 justify-start py-2"
+          size="lg"
+          className="h-auto min-h-12 justify-start py-2 group-data-[collapsible=icon]:min-h-0"
           isActive={pathname === "/dashboard/account"}
         >
           <Link aria-label={`${user.accountSettingsLabel}: ${user.name}`} href="/dashboard/account" prefetch={false}>
-            <Avatar className="h-8 w-8 rounded-lg grayscale">
+            <Avatar className="h-8 w-8 shrink-0 rounded-lg grayscale">
               <AvatarFallback className="rounded-lg">{getInitials(user.name)}</AvatarFallback>
             </Avatar>
-            <span className="grid min-w-0 flex-1 text-start text-sm leading-tight">
+            <span className="grid min-w-0 flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-medium">{user.name}</span>
               <span className="text-muted-foreground truncate text-xs">{user.detail}</span>
               <span className="text-muted-foreground inline-flex items-center gap-1 pt-1 text-xs">
