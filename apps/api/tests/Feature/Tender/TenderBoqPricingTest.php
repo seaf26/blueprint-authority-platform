@@ -275,12 +275,10 @@ final class TenderBoqPricingTest extends TestCase
 
         Passport::actingAs($member);
         $this->getJson($comparison)->assertOk()
-            ->assertJsonPath('data.viewer.lineByLine', false)
-            ->assertJsonPath('data.sheet', null)
+            ->assertJsonPath('data.viewer.lineByLine', true)
+            ->assertJsonPath('data.sheet.sections.0.lines.0.id', self::ITEM)
             ->assertJsonPath('data.bids.0.total', '51355.00')
-            ->assertJsonMissingPath('data.bids.0.lines')
-            ->assertJsonMissingPath('data.bids.0.adjustedTotal')
-            ->assertJsonMissingPath('data.bids.0.flags');
+            ->assertJsonPath('data.bids.0.lines.'.self::ITEM.'.amount', '1255.00');
 
         Passport::actingAs($procurement);
         $this->getJson($comparison)->assertOk()->assertJsonPath('data.viewer.lineByLine', true);

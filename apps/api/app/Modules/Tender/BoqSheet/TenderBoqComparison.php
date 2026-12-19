@@ -140,21 +140,21 @@ final readonly class TenderBoqComparison
     }
 
     /**
-     * The role of a viewer who sees every line (chair, procurement manager, CEO), or null. Opens no envelope.
-     * Used by the AI price review (spec 361), which has the same viewers.
+     * The role of a viewer of the AI price review (spec 361): chair, procurement manager or CEO, or null. Opens no
+     * envelope. Committee members see every line of the comparison (owner 19 Dec 2026) but not the AI review.
      */
     public function lineByLineRole(object $actor, object $package): ?string
     {
         $viewer = $this->viewer($actor, $package);
 
-        return $viewer['full'] ? $viewer['role'] : null;
+        return $viewer['review'] ? $viewer['role'] : null;
     }
 
-    /** @return array{role:?string,full:bool} */
+    /** @return array{role:?string,full:bool,review:bool} */
     private function viewer(object $actor, object $package): array
     {
         if ($package->owner_company_id !== $actor->company_id) {
-            return ['role' => null, 'full' => false];
+            return ['role' => null, 'full' => false, 'review' => false];
         }
         $tenderId = (string) $package->id;
         $scope = ScopedGrantScope::tender((string) $package->project_id, $tenderId);
@@ -172,7 +172,9 @@ final readonly class TenderBoqComparison
 
         return [
             'role' => $committeeRole ?? $procurementRole ?? $ceoRole,
-            'full' => $isChair || $procurementRole !== null || $ceoRole !== null,
+            // Owner decision 19 Dec 2026: every committee member sees the lines too.
+            'full' => ($committeeRole ?? $procurementRole ?? $ceoRole) !== null,
+            'review' => $isChair || $procurementRole !== null || $ceoRole !== null,
         ];
     }
 

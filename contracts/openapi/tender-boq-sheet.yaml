@@ -200,14 +200,14 @@ paths:
       operationId: readTenderBoqComparison
       summary: >-
         Part 3. After opening, each bid's priced BOQ is read from its sealed financial envelope and its total is worked
-        out from the tender's sheet (the rate wins over any amount in the file). Opening committee members get the totals;
-        the committee chair and the owner procurement manager also get every line, section subtotals and flags. Each
+        out from the tender's sheet (the rate wins over any amount in the file). Opening committee members, the owner procurement manager and the owner CEO
+        get every line, section subtotals and flags (members since owner decision 19 Dec 2026). Each
         envelope read is logged as a price access. 404 BOQ_SHEET_NOT_USED for a tender whose BOQ was a plain file;
         409 NOT_OPENED before opening.
       security: [ { BearerAuth: [] } ]
       responses:
         '200':
-          description: Totals, and lines for the chair and procurement manager.
+          description: Totals and lines.
           content: { application/json: { schema: { $ref: '#/components/schemas/ComparisonEnvelope' } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
