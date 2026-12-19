@@ -5119,6 +5119,9 @@ export const dashboardMessages = {
       financialNotConfigured: "Only technical criteria are available. Financial evaluation remains unavailable.",
     },
     tenderAlternatives: {
+      deleteDraft: "Delete draft",
+      confirmDelete: "Yes, delete this draft",
+      keepDraft: "Keep it",
       title: "Technical alternatives",
       noticeTitle: "This tender accepts technical alternatives",
       noticeIntro: "The owner allows you to propose a different technical solution as well as your main bid. Read these rules before you add one:",
@@ -11056,6 +11059,9 @@ export const dashboardMessages = {
       financialNotConfigured: "المتاح هو المعايير الفنية فقط. يظل التقييم المالي غير متاح.",
     },
     tenderAlternatives: {
+      deleteDraft: "حذف المسودة",
+      confirmDelete: "نعم، احذف هذه المسودة",
+      keepDraft: "الإبقاء عليها",
       title: "البدائل الفنية",
       noticeTitle: "هذه المناقصة تقبل بدائل فنية",
       noticeIntro: "يسمح المالك بأن تقترح حلًا فنيًا آخر بجانب عرضك الأساسي. اقرأ هذه القواعد قبل إضافة أي بديل:",

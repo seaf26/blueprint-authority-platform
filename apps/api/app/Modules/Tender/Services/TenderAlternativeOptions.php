@@ -168,6 +168,54 @@ final readonly class TenderAlternativeOptions
         return $this->transition($user, $tenderId, $bidId, $alternativeId, $commandId, 'submit', $expectedVersion, null, null);
     }
 
+    /**
+     * Owner request 19 Dec 2026: the estimator removes a draft. History is immutable, so this records a "deleted"
+     * event and the draft leaves every list; a submitted alternative stays.
+     *
+     * @return array<string,mixed>
+     */
+    public function delete(User $user, string $tenderId, string $bidId, string $alternativeId, string $commandId, int $expectedVersion): array
+    {
+        $actor = $this->authority->customerAccountFor($user);
+        if ($actor === null || ! in_array('Contractor', $actor->company->company_types, true)) {
+            return ['status' => 'denied'];
+        }
+
+        return DB::transaction(function () use ($actor, $tenderId, $bidId, $alternativeId, $commandId, $expectedVersion): array {
+            $package = $this->package($tenderId, true);
+            $alternative = DB::table('tender_alternatives')->where('id', $alternativeId)->where('tender_package_id', $tenderId)
+                ->where('sealed_bid_id', $bidId)->where('company_id', $actor->company_id)->lockForUpdate()->first();
+            if ($package === null || $package->state !== 'published' || $alternative === null) {
+                return ['status' => 'inaccessible'];
+            }
+            $scope = ScopedGrantScope::tender((string) $package->project_id, $tenderId);
+            $roles = $this->roles($actor->id, 'tender.bid.submit', $scope, AppointmentRequirement::None, ['contractor-estimator']);
+            if ($roles === []) {
+                return ['status' => 'denied'];
+            }
+            $fingerprint = $this->fingerprint(['alternative_id' => $alternativeId, 'actor_id' => $actor->id, 'action' => 'delete', 'expected_version' => $expectedVersion]);
+            $result = ['alternative_id' => $alternativeId, 'status' => 'deleted', 'business_version' => $expectedVersion + 1];
+            $prior = DB::table('tender_alternative_events')->where('command_id', $commandId)->first();
+            if ($prior !== null) {
+                return hash_equals($prior->command_fingerprint, $fingerprint) ? ['status' => 'replayed', 'data' => $result] : ['status' => 'retry-conflict'];
+            }
+            if ($this->commandExists($commandId)) {
+                return ['status' => 'retry-conflict'];
+            }
+            $version = (int) (DB::table('tender_alternative_events')->where('alternative_id', $alternativeId)->max('alternative_version') ?? 1);
+            if ($this->currentStatus($alternativeId) !== 'draft' || $version !== $expectedVersion) {
+                return ['status' => 'stale'];
+            }
+            if (! $this->beforeDeadline($tenderId)) {
+                return ['status' => 'window-closed'];
+            }
+            $this->appendEvent($alternativeId, $version + 1, 'deleted', 'deleted', null, null, $actor->id, $roles[0], $commandId, $fingerprint, now());
+            $this->audit($actor->id, $actor->company_id, (string) $package->project_id, $tenderId, 'tender.alternative.deleted', ['alternativeId' => $alternativeId, 'alternativeVersion' => $version + 1, 'commandId' => $commandId]);
+
+            return ['status' => 'accepted', 'data' => $result];
+        }, 3);
+    }
+
     /** @return array<string,mixed> */
     public function refer(User $user, string $tenderId, string $bidId, string $alternativeId, string $commandId, int $expectedVersion, int $expectedConfigurationVersion): array
     {
@@ -217,7 +265,8 @@ final readonly class TenderAlternativeOptions
         }
         $rows = DB::table('tender_alternatives')->where('tender_package_id', $tenderId)->where('sealed_bid_id', $bidId)
             ->where('package_business_version', (int) $package->business_version)->where('bid_business_version', (int) $bid->business_version)
-            ->orderBy('created_at')->orderBy('id')->get(['id']);
+            ->orderBy('created_at')->orderBy('id')->get(['id'])
+            ->reject(fn (object $row): bool => $this->currentStatus((string) $row->id) === 'deleted')->values();
         $alternatives = $rows->map(function (object $row) use ($role, $actor, $configuration): array {
             $alternative = $this->projection((string) $row->id, $role);
             $status = $alternative['status'];

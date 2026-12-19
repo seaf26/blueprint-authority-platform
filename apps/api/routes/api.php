@@ -1684,6 +1684,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.evidence.upload');
         Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit', [TenderAlternativeOptionsController::class, 'submit'])
             ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.submit');
+        Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:delete', [TenderAlternativeOptionsController::class, 'destroy'])
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.delete');
         Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review', [TenderAlternativeOptionsController::class, 'requestCommitteeReview'])
             ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('alternativeId')->name('tender.alternatives.request-review');
         Route::post('tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments', [TenderAlternativeOptionsController::class, 'assess'])

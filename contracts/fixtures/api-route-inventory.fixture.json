@@ -1898,6 +1898,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:delete",
+      "name": "tender.alternatives.delete"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review",
       "name": "tender.alternatives.request-review"
     },

@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: Context) {
   if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
   const { tenderId, bidId, alternativeId, action } = await params;
   if (![tenderId, bidId, alternativeId].every((id) => UUID.test(id))) return NextResponse.json({ status: "inaccessible" }, { status: 404 });
-  const pathByAction: Record<string, string> = { "commands:submit": "/commands:submit", "commands:request-committee-review": "/commands:request-committee-review", "committee-assessments": "/committee-assessments", "commands:decide": "/commands:decide", evidence: "/evidence" };
+  const pathByAction: Record<string, string> = { "commands:submit": "/commands:submit", "commands:request-committee-review": "/commands:request-committee-review", "committee-assessments": "/committee-assessments", "commands:decide": "/commands:decide", "commands:delete": "/commands:delete", evidence: "/evidence" };
   const path = pathByAction[action];
   if (!path) return NextResponse.json({ status: "inaccessible" }, { status: 404 });
   const commandId = request.headers.get("Idempotency-Key");
@@ -35,6 +35,7 @@ export async function POST(request: Request, { params }: Context) {
     payload = body as Record<string, unknown>;
     const expectedKeys: Record<string, string[]> = {
       "commands:submit": ["expected_alternative_version"],
+      "commands:delete": ["expected_alternative_version"],
       "commands:request-committee-review": ["expected_alternative_version", "expected_configuration_version"],
       "committee-assessments": ["expected_alternative_version", "decision", "reason"],
       "commands:decide": ["expected_alternative_version", "expected_configuration_version", "decision", "reason"],

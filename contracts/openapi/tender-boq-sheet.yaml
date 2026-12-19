@@ -252,6 +252,35 @@ paths:
                     properties: { alternatives_allowed: { type: boolean } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:delete:
+    parameters:
+      - { $ref: '#/components/parameters/TenderId' }
+      - { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: alternativeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: deleteTenderAlternativeDraft
+      summary: >-
+        The estimator removes a draft technical alternative before the bid deadline (owner request 19 Dec 2026).
+        History is kept; a submitted alternative cannot be removed.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_alternative_version]
+              additionalProperties: false
+              properties: { expected_alternative_version: { type: integer, minimum: 1 } }
+      responses:
+        '201': { description: Removed. }
+        '200': { description: Already removed by this same command. }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/tenders/{tenderId}/summary:
     parameters: [ { $ref: '#/components/parameters/TenderId' } ]
     get:

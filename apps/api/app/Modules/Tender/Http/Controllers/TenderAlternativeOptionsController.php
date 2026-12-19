@@ -88,6 +88,24 @@ final class TenderAlternativeOptionsController extends Controller
         return $this->mutationResponse($options->submit($user, $tenderId, $bidId, $alternativeId, $key, (int) $input['expected_alternative_version']));
     }
 
+    public function destroy(Request $request, string $tenderId, string $bidId, string $alternativeId, TenderAlternativeOptions $options): JsonResponse
+    {
+        $input = $request->validate(['expected_alternative_version' => ['required', 'integer', 'min:1']]);
+        if (array_diff(array_keys($request->all()), ['expected_alternative_version']) !== []) {
+            return $this->error('INVALID_REQUEST', 422);
+        }
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
+        $key = $this->commandKey($request);
+        if ($key instanceof JsonResponse) {
+            return $key;
+        }
+
+        return $this->mutationResponse($options->delete($user, $tenderId, $bidId, $alternativeId, $key, (int) $input['expected_alternative_version']));
+    }
+
     public function requestCommitteeReview(Request $request, string $tenderId, string $bidId, string $alternativeId, TenderAlternativeOptions $options): JsonResponse
     {
         $input = $request->validate(['expected_alternative_version' => ['required', 'integer', 'min:1'], 'expected_configuration_version' => ['required', 'integer', 'min:1']]);

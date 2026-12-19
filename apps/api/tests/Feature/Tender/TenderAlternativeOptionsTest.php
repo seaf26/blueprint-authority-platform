@@ -546,6 +546,33 @@ final class TenderAlternativeOptionsTest extends TestCase
     }
 
     /** @return array<string,mixed> */
+    public function test_the_estimator_deletes_a_draft_but_not_a_submitted_alternative(): void
+    {
+        Passport::actingAs($this->contractor);
+        $url = '/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/alternatives';
+        $make = fn (string $key) => $this->postJson($url, ['title' => 'Slab option', 'rationale' => 'Lighter slab.',
+            'expected_package_version' => 2, 'expected_bid_version' => 1], ['Idempotency-Key' => $key])->assertCreated();
+        $first = $make('delete-draft-create-1');
+        $kept = $make('delete-draft-create-2')->json('data.alternative_id');
+        $gone = $first->json('data.alternative_id');
+
+        $deleted = $this->postJson($url.'/'.$gone.'/commands:delete', ['expected_alternative_version' => 1], ['Idempotency-Key' => 'delete-draft-0001'])->assertCreated();
+        $this->postJson($url.'/'.$gone.'/commands:delete', ['expected_alternative_version' => 1], ['Idempotency-Key' => 'delete-draft-0001'])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data.alternatives')->assertJsonPath('data.alternatives.0.alternative_id', $kept);
+        $this->postJson($url.'/'.$gone.'/commands:submit', ['expected_alternative_version' => 2], ['Idempotency-Key' => 'delete-draft-0002'])->assertStatus(409);
+
+        $uploaded = $this->post($url.'/'.$kept.'/evidence', ['file' => UploadedFile::fake()->create('note.pdf', 20, 'application/pdf')],
+            ['Idempotency-Key' => 'delete-draft-0003'])->assertCreated();
+        $version = (int) DB::table('tender_alternative_events')->where('alternative_id', $kept)->max('alternative_version');
+        $submitted = $this->postJson($url.'/'.$kept.'/commands:submit', ['expected_alternative_version' => $version], ['Idempotency-Key' => 'delete-draft-0004'])->assertCreated();
+        $this->postJson($url.'/'.$kept.'/commands:delete', ['expected_alternative_version' => $version + 1], ['Idempotency-Key' => 'delete-draft-0005'])->assertStatus(409);
+
+        if (getenv('ALTERNATIVE_RESPONSES')) {
+            file_put_contents(getenv('ALTERNATIVE_RESPONSES'), json_encode(['create' => $first->json(), 'delete' => $deleted->json(),
+                'upload' => $uploaded->json(), 'submit' => $submitted->json()]));
+        }
+    }
+
     private function evaluationPayload(): array
     {
         return [

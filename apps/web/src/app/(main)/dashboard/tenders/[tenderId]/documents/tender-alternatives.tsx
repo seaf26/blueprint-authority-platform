@@ -41,6 +41,7 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
   const [decisionById, setDecisionById] = useState<Record<string, string>>({});
   const [finalDecisionById, setFinalDecisionById] = useState<Record<string, "admissible" | "not_admissible">>({});
   const [message, setMessage] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [fileNonce, setFileNonce] = useState(0);
   const command = useRef<{ key: string; id: string } | null>(null);
   const fileCommandIds = useRef(new WeakMap<File, string>());
@@ -141,6 +142,10 @@ export function TenderAlternatives({ tenderId, bidId, bidVersion, locale, timeZo
         {mode === "contractor" && item.status === "draft" ? <div className="flex flex-wrap items-end gap-3">
           <Label className="grid gap-1 text-sm">{copy.addEvidence}<FileDropInput key={`${item.alternativeId}-${fileNonce}`} type="file" accept="application/pdf,image/*" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void mutate(`/${encodeURIComponent(item.alternativeId)}/evidence`, undefined, file).then((saved) => { if (saved) setFileNonce((n) => n + 1); }); }} /></Label>
           <Button disabled={busy || item.evidence.length === 0} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:submit`, versionedPayload)}>{copy.submit}</Button>
+          {deletingId === item.alternativeId ? <>
+            <Button variant="destructive" disabled={busy} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:delete`, versionedPayload).then(() => setDeletingId(null))}>{copy.confirmDelete}</Button>
+            <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>{copy.keepDraft}</Button>
+          </> : <Button variant="outline" disabled={busy} onClick={() => setDeletingId(item.alternativeId)}>{copy.deleteDraft}</Button>}
         </div> : null}
         {item.referral ? <p className="text-sm">{copy.referred} · {copy.configurationVersion} <bdi dir="ltr">{item.referral.configurationVersion}</bdi> · {formatProjectDateTime(item.referral.requestedAt, locale, timeZone)}</p> : null}
         {mode === "review" && item.permissions.canRefer && configurationVersion ? <Button variant="outline" disabled={busy} onClick={() => void mutate(`/${encodeURIComponent(item.alternativeId)}/commands:request-committee-review`, { ...versionedPayload, expected_configuration_version: configurationVersion })}>{copy.refer}</Button> : null}

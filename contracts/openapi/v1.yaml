@@ -1092,6 +1092,8 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1alternatives~1{alternativeId}~1evidence'
   /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1alternatives~1{alternativeId}~1commands:submit'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:delete:
+    $ref: './tender-boq-sheet.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1alternatives~1{alternativeId}~1commands:delete'
   /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1alternatives~1{alternativeId}~1commands:request-committee-review'
   /api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments:

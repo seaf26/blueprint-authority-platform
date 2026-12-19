@@ -3608,7 +3608,7 @@ export async function commandTenderAlternative(sessionHandle, dependencies, inpu
   if (!UUID_PATTERN.test(input?.tenderId ?? "") || !UUID_PATTERN.test(input?.bidId ?? "") ||
     (input.alternativeId !== undefined && !UUID_PATTERN.test(input.alternativeId ?? "")) ||
     typeof input.commandId !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
-    typeof input.path !== "string" || !(input.path === "" || /^\/(?:evidence|commands:submit|commands:request-committee-review|committee-assessments|commands:decide)$/.test(input.path)) ||
+    typeof input.path !== "string" || !(input.path === "" || /^\/(?:evidence|commands:submit|commands:request-committee-review|committee-assessments|commands:decide|commands:delete)$/.test(input.path)) ||
     !(input.file instanceof Blob || (input.payload && typeof input.payload === "object" && !Array.isArray(input.payload)))) return { status: "invalid" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestTenderAlternativeCommand(token, input));
   if (result.status !== "response") return result;
@@ -3642,9 +3642,11 @@ export async function commandTenderAlternative(sessionHandle, dependencies, inpu
       if (!Number.isSafeInteger(body.data.assessment_version) || body.data.assessment_version < 1) return { status: "unavailable" };
       data.assessmentVersion = body.data.assessment_version;
     }
-    if (body.data.decision !== undefined) {
-      if (!["admissible", "not_admissible"].includes(body.data.decision)) return { status: "unavailable" };
-      data.decision = body.data.decision;
+    // The API answers with the whole alternative: no decision yet is null, a recorded one is an object.
+    const decision = body.data.decision?.decision ?? body.data.decision;
+    if (decision !== undefined && decision !== null) {
+      if (!["admissible", "not_admissible"].includes(decision)) return { status: "unavailable" };
+      data.decision = decision;
     }
     return { status: "recorded", ...data };
   } catch { return { status: "unavailable" }; }
