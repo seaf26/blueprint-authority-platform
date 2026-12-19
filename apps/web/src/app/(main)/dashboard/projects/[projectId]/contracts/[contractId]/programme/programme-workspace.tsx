@@ -457,7 +457,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, contractState
               <Button type="submit" disabled={working || !sourceFile}>{working ? copy.working : copy.readFile}</Button>
             </form>
             {sourceId ? <p className="text-muted-foreground text-xs">{copy.sourceFile}: <ShortRef id={sourceId} /></p> : <p className="text-muted-foreground text-xs">{copy.noAttachedFile}</p>}
-            {latest?.status === "Draft" && latest.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={latest.programme_id} version={latest.business_version} fileVersionId={latest.source_file_version_id} locale={locale} /> : null}
+            {latest?.status === "Draft" && latest.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={latest.programme_id} version={latest.business_version} fileVersionId={latest.source_file_version_id} locale={locale} activitiesView={<ActivityTable activities={latest.activities} copy={copy} formatNumber={formatNumber} />} /> : null}
             {p6Summary ? <P6Checks summary={p6Summary} copy={copy} formatNumber={formatNumber} /> : null}
           </section>
 
@@ -529,8 +529,8 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, contractState
         {[...workspace.revisions].reverse().map((revision) => <article id={`programme-revision-${revision.revision_id}`} key={revision.revision_id} className="grid scroll-mt-6 gap-2 rounded-md border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{copy.version} <bdi dir="ltr">{formatNumber(revision.business_version)}</bdi></h3><Badge variant={revision.status === "Approved" ? "default" : "outline"}>{statusLabel(revision.status, copy)}</Badge></div>
           <p className="text-muted-foreground text-sm">{copy.plannedDate}: <bdi dir="ltr">{revision.planned_completion_date}</bdi> · {formatNumber(revision.activities.length)} {copy.activities} · {copy.recorded} <time dateTime={revision.submitted_at ?? revision.created_at} dir="auto">{formatDateTime(revision.submitted_at ?? revision.created_at)}</time></p>
-          {revision.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={revision.programme_id} version={revision.business_version} fileVersionId={revision.source_file_version_id} locale={locale} /> : null}
-          {revision.activities.length ? <details><summary className="cursor-pointer text-sm font-medium">{copy.showActivities.replace("{count}", formatNumber(revision.activities.length))}</summary><div className="mt-2"><ActivityTable activities={revision.activities} copy={copy} formatNumber={formatNumber} /></div></details> : null}
+          {revision.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={revision.programme_id} version={revision.business_version} fileVersionId={revision.source_file_version_id} locale={locale} activitiesView={<ActivityTable activities={revision.activities} copy={copy} formatNumber={formatNumber} />} /> : null}
+          {revision.activities.length && !revision.source_file_version_id ? <details><summary className="cursor-pointer text-sm font-medium">{copy.showActivities.replace("{count}", formatNumber(revision.activities.length))}</summary><div className="mt-2"><ActivityTable activities={revision.activities} copy={copy} formatNumber={formatNumber} /></div></details> : null}
         </article>)}
       </CardContent></Card> : null}
 
