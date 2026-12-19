@@ -56,6 +56,10 @@ final readonly class ReadManageableScopedAccessGrants
                 foreach ($candidates as $grant) {
                     $cursor = (string) $grant->id;
                     $scanned++;
+                    // Roles a whole-company role gives on each record are listed once, as that whole-company role.
+                    if ($grant->getAttribute('derived_from_grant_id') !== null) {
+                        continue;
+                    }
                     if ($this->authorizer->authorizeManageExistingGrant($account->id, $grant) !== null) {
                         try {
                             $scope = ScopedGrantScope::fromStored(

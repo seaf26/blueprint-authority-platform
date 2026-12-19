@@ -33,6 +33,7 @@ final readonly class ScopedAccessGrantService
         private IdentityAccessAuditRepository $audits,
         private ScopedGrantMutationAuthorizer $authorizer,
         private PermittedProjectListProjectionCache $projectProjections,
+        private CompanyWideRoleSync $companyWideRoles,
         private AppendSharedAuditEvent $sharedAuditEvents,
         private ScopedGrantRoleCatalogue $roles,
     ) {}
@@ -104,6 +105,9 @@ final readonly class ScopedAccessGrantService
         });
 
         $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+        if ($grant->scope_kind === 'company') {
+            $this->companyWideRoles->syncCompany((string) $grant->company_id);
+        }
 
         return $grant;
     }
@@ -271,6 +275,11 @@ final readonly class ScopedAccessGrantService
         $until = $this->tenderSelfRegistrationUntil($customerAccountId);
         $permissionIds = $this->roles->defaultPermissions($roleId, 'tender');
         $account = $this->accounts->find($customerAccountId);
+        if ($account !== null) {
+            // The company's whole-company roles now cover this tender too (owner decision 19 Dec 2026).
+            $companyId = (string) $account->company_id;
+            $this->database->afterCommit(fn () => $this->companyWideRoles->syncCompany($companyId));
+        }
         if ($until === null || $permissionIds === [] || $account === null) {
             return null;
         }
@@ -477,6 +486,9 @@ final readonly class ScopedAccessGrantService
         });
 
         $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+        if ($grant->scope_kind === 'company') {
+            $this->companyWideRoles->syncCompany((string) $grant->company_id);
+        }
 
         return $grant;
     }

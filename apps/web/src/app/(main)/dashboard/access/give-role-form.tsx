@@ -73,13 +73,22 @@ type ResultRow = {
 };
 
 /** Give one role to one or more colleagues on one or more places; the role's abilities are filled in automatically. */
+/** A role someone already holds, as the Roles already given list reads it. */
+export type HeldRole = {
+  accountId: string;
+  roleId: string;
+  scope: { kind: ScopeKind; companyId: string | null; projectId: string | null; tenderId: string | null; contractId: string | null };
+};
+
 export function GiveRoleForm({
   locale,
   options,
+  held = [],
   onRoleGiven,
 }: {
   locale: DashboardLocale;
   options: RoleAssignmentOptions;
+  held?: HeldRole[];
   onRoleGiven?: (grant: { grantId: string; recordVersion: number }) => void;
 }) {
   const messages = onboardingMessages[locale];
@@ -123,7 +132,38 @@ export function GiveRoleForm({
       .filter(({ place }) => place.kind === kind && roleId !== "" && place.role_ids.includes(roleId))
       .map(({ place, index }) => ({ value: String(index), label: placeName(place), group: copy.placeKinds[kind] })),
   );
-  const pairCount = personIds.length * placeIndexes.length;
+  // Owner request 19 Dec 2026: places where every chosen person already has this role show ticked and cannot be given
+  // again. A role for the whole company covers every place, so then they all show ticked.
+  const heldPlaces = useMemo(() => {
+    const result = new Map<string, "given" | "company">();
+    if (roleId === "" || personIds.length === 0) return result;
+    const mine = (personId: string) => held.filter((grant) => grant.accountId === personId && grant.roleId === roleId);
+    options.places.forEach((place, index) => {
+      if (!place.role_ids.includes(roleId)) return;
+      let viaCompany = true;
+      const everyone = personIds.every((personId) => {
+        const grants = mine(personId);
+        if (place.kind !== "company" && grants.some((grant) => grant.scope.kind === "company")) return true;
+        viaCompany = false;
+        return grants.some(
+          (grant) =>
+            grant.scope.kind === place.kind &&
+            (grant.scope.companyId ?? null) === (place.kind === "company" ? place.company_id : null) &&
+            (grant.scope.projectId ?? null) === (place.kind === "company" ? null : place.project_id) &&
+            (grant.scope.tenderId ?? null) === place.tender_id &&
+            (grant.scope.contractId ?? null) === place.contract_id,
+        );
+      });
+      if (everyone) result.set(String(index), viaCompany ? "company" : "given");
+    });
+    return result;
+  }, [held, options.places, personIds, roleId]);
+  const placeChoices: PickerOption[] = placeOptions.map((option) => {
+    const how = heldPlaces.get(option.value);
+    return how ? { ...option, detail: how === "company" ? copy.heldViaCompany : copy.heldAlready } : option;
+  });
+  const shownPlaces = [...new Set([...placeIndexes.filter((index) => !heldPlaces.has(index)), ...heldPlaces.keys()])];
+  const pairCount = personIds.length * placeIndexes.filter((index) => !heldPlaces.has(index)).length;
   const pickerCopy = {
     search: copy.search,
     noMatch: copy.noMatch,
@@ -224,11 +264,10 @@ export function GiveRoleForm({
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    if (personIds.length === 0 || roleId === "" || placeIndexes.length === 0)
+    const fresh = placeIndexes.filter((index) => !heldPlaces.has(index));
+    if (personIds.length === 0 || roleId === "" || fresh.length === 0)
       return setMessage({ kind: "error", text: copy.incomplete });
-    void giveAll(
-      personIds.flatMap((personId) => placeIndexes.map((index) => ({ personId, placeIndex: Number(index) }))),
-    );
+    void giveAll(personIds.flatMap((personId) => fresh.map((index) => ({ personId, placeIndex: Number(index) }))));
   }
 
   function startAgain() {
@@ -417,9 +456,9 @@ export function GiveRoleForm({
           <MultiPicker
             label={copy.places}
             placeholder={roleId === "" ? copy.placeChooseRoleFirst : copy.placesPlaceholder}
-            options={placeOptions}
-            value={placeIndexes}
-            onChange={setPlaceIndexes}
+            options={placeChoices}
+            value={shownPlaces}
+            onChange={(next) => setPlaceIndexes(next.filter((index) => !heldPlaces.has(index)))}
             copy={pickerCopy}
             disabled={pending || roleId === ""}
           />
@@ -493,7 +532,7 @@ export function GiveRoleForm({
             : copy.summaryMany
                 .replace("{count}", String(pairCount))
                 .replace("{people}", String(personIds.length))
-                .replace("{places}", String(placeIndexes.length))}
+                .replace("{places}", String(placeIndexes.filter((index) => !heldPlaces.has(index)).length))}
         </p>
       ) : null}
       {message ? (

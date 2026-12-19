@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use App\Modules\IdentityAccess\Services\CompanyWideRoleSync;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\BoqSheet\TenderBoqComparison;
 use App\Support\Money;
@@ -36,6 +37,7 @@ final readonly class ContractDraftAdministration
         private ScopedAccessPolicy $access,
         private UploadScopedEvidenceFileVersion $uploads,
         private TenderBoqComparison $boqComparison,
+        private CompanyWideRoleSync $companyWideRoles,
     ) {}
 
     /** @return array{status:string,data?:array<string,mixed>} */
@@ -85,6 +87,10 @@ final readonly class ContractDraftAdministration
         ));
 
         if ($created) {
+            // Whole-company roles of both parties cover the new contract at once (owner decision 19 Dec 2026).
+            $this->companyWideRoles->syncCompany((string) $package->owner_company_id);
+            $this->companyWideRoles->syncCompany((string) $loa->company_id);
+
             return ['status' => 'created', 'data' => ['contract_id' => $contractId]];
         }
         $again = $this->contractForLetter((string) $loa->id);
