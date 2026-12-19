@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-dat
 import { keepSiteList, phoneIsOffline, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { AssistantReviewCard } from "./assistant-review-card";
-import { siteAssistantCopy } from "./site-assistant-copy";
+import { inspectionFormCopy, siteAssistantCopy } from "./site-assistant-copy";
 import { type SiteAssistantDraft, type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
 import { inspectionOutboxItem, isOfflineError } from "./site-inspection-offline.mjs";
 import { siteOutboxCopy } from "./site-outbox-copy";
@@ -30,7 +31,6 @@ import {
   siteVoiceNoteCopy,
 } from "./site-voice-notes";
 
-import { FileDropInput } from "@/components/file-drop-input";
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type WorkItem = {
   id: string;
@@ -105,6 +105,14 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
   const [manualOpen, setManualOpen] = useState(false);
   const [assistantNotes, setAssistantNotes] = useState<SiteAssistantNotes | null>(null);
   const assistantCopy = siteAssistantCopy[locale];
+  const formCopy = inspectionFormCopy[locale];
+  const [photoPreview, setPhotoPreview] = useState("");
+  useEffect(() => {
+    if (!photo) return setPhotoPreview("");
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   const item = useMemo(
     () => items.find((candidate) => workItemKey(candidate) === workItemId) ?? null,
     [items, workItemId],
@@ -476,7 +484,7 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <form
-        className="flex flex-col gap-4 px-6 pb-6"
+        className="flex flex-col gap-4 px-4 pb-6 sm:px-6"
         onChange={() => navigation.markDirty("site-inspection-request")}
         onInvalidCapture={() => setManualOpen(true)}
         onSubmit={submit}
@@ -628,7 +636,15 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
               ) : null}
             </p>
           ) : null}
-          <Label>
+          {drawings.length === 1 && drawing ? (
+            <p className="text-muted-foreground text-sm">
+              {formCopy.drawing}:{" "}
+              <bdi dir="auto">
+                {drawing.drawingNumber} · {drawing.title}
+              </bdi>
+            </p>
+          ) : null}
+          <Label hidden={drawings.length === 1}>
             {copy.approvedDrawing}
             <NativeSelect
               id="site-ir-drawing"
@@ -656,34 +672,6 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
               required
             />
           </Label>
-          <fieldset className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
-            <legend className="px-1 text-sm font-medium">{copy.proposedWindow}</legend>
-            <p className="text-muted-foreground text-sm sm:col-span-2">{copy.proposedWindowHelp}</p>
-            <Label>
-              {copy.windowStart}
-              <Input
-                disabled={staged}
-                type="date"
-                value={inspectionWindowStart}
-                onChange={(event) => setInspectionWindowStart(event.target.value)}
-              />
-            </Label>
-            <Label>
-              {copy.windowEnd}
-              <Input
-                disabled={staged}
-                type="date"
-                min={inspectionWindowStart || undefined}
-                value={inspectionWindowEnd}
-                onChange={(event) => setInspectionWindowEnd(event.target.value)}
-              />
-            </Label>
-          </fieldset>
-          {inspectionWindowInvalid ? (
-            <p role="alert" className="text-destructive text-sm">
-              {copy.messages.invalidInspectionWindow}
-            </p>
-          ) : null}
           <Label>
             {copy.activity}
             <VoiceTextarea
@@ -697,19 +685,25 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
               required
             />
           </Label>
-          <Label>
-            {copy.inspectionType}
-            <NativeSelect
-              id="site-ir-type"
-              disabled={staged}
-              value={inspectionType}
-              onChange={(event) => setInspectionType(event.target.value as "standard" | "complex")}
-            >
-              <option value="standard">{copy.standard}</option>
-              <option value="complex">{copy.complex}</option>
-            </NativeSelect>
-          </Label>
-          <Label>
+          {photo && photoPreview ? (
+            <div className="flex items-center gap-3 rounded-md border p-2">
+              {/* biome-ignore lint/performance/noImgElement: a local object URL of the engineer's own photo */}
+              <img src={photoPreview} alt="" className="size-14 shrink-0 rounded object-cover" />
+              <p className="min-w-0 flex-1 text-sm">{formCopy.photoReady}</p>
+              {!fileVersionId ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={staged}
+                  onClick={() => photoInput.current?.click()}
+                >
+                  {assistantCopy.changePhoto}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <Label hidden={Boolean(photo)}>
             {copy.completedWorkPhoto}
             <FileDropInput
               disabled={staged || Boolean(fileVersionId)}
@@ -722,15 +716,63 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
             />
           </Label>
           {fileVersionId ? <p className="text-muted-foreground text-sm">{copy.evidenceSaved}</p> : null}
-          <SiteVoiceNoteRecorder
-            locale={locale}
-            disabled={staged || busy}
-            notes={voiceNotes}
-            onChange={(notes) => {
-              setVoiceNotes(notes);
-              navigation.markDirty("site-inspection-request");
-            }}
-          />
+          <details className="rounded-md border px-3 py-2" open={inspectionWindowInvalid || undefined}>
+            <summary className="cursor-pointer text-sm font-medium">
+              {formCopy.moreDetails}
+              <span className="text-muted-foreground block text-xs font-normal">{formCopy.moreDetailsHelp}</span>
+            </summary>
+            <div className="mt-3 flex flex-col gap-4">
+              <Label>
+                {copy.inspectionType}
+                <NativeSelect
+                  id="site-ir-type"
+                  disabled={staged}
+                  value={inspectionType}
+                  onChange={(event) => setInspectionType(event.target.value as "standard" | "complex")}
+                >
+                  <option value="standard">{copy.standard}</option>
+                  <option value="complex">{copy.complex}</option>
+                </NativeSelect>
+              </Label>
+              <fieldset className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+                <legend className="px-1 text-sm font-medium">{copy.proposedWindow}</legend>
+                <p className="text-muted-foreground text-sm sm:col-span-2">{copy.proposedWindowHelp}</p>
+                <Label>
+                  {copy.windowStart}
+                  <Input
+                    disabled={staged}
+                    type="date"
+                    value={inspectionWindowStart}
+                    onChange={(event) => setInspectionWindowStart(event.target.value)}
+                  />
+                </Label>
+                <Label>
+                  {copy.windowEnd}
+                  <Input
+                    disabled={staged}
+                    type="date"
+                    min={inspectionWindowStart || undefined}
+                    value={inspectionWindowEnd}
+                    onChange={(event) => setInspectionWindowEnd(event.target.value)}
+                  />
+                </Label>
+              </fieldset>
+              {inspectionWindowInvalid ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {copy.messages.invalidInspectionWindow}
+                </p>
+              ) : null}
+              <SiteVoiceNoteRecorder
+                locale={locale}
+                disabled={staged || busy}
+                notes={voiceNotes}
+                onChange={(notes) => {
+                  setVoiceNotes(notes);
+                  navigation.markDirty("site-inspection-request");
+                }}
+              />
+            </div>
+          </details>
         </div>
         <Button
           type="submit"
