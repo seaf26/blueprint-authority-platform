@@ -47,10 +47,18 @@ final readonly class ReviewOpenedBidPrices
      *
      * @return array<string,mixed>
      */
+    private static function hasBoqSheet(string $tenderId): bool
+    {
+        $boqFile = DB::table('tender_package_file_versions')->where('tender_package_id', $tenderId)->where('kind', 'boq')->value('file_version_id');
+
+        return $boqFile !== null && DB::table('tender_boq_sheets')->where('issued_file_version_id', $boqFile)->whereNotNull('issued_sections')->exists();
+    }
+
     public function show(User $user, string $tenderId, ?int $version): array
     {
         $context = $this->access($user, $tenderId);
-        if ($context === null) {
+        // A tender without a BOQ sheet (bids priced in uploaded files) has no line prices to review: no card at all.
+        if ($context === null || ! self::hasBoqSheet($tenderId)) {
             return ['status' => 'inaccessible'];
         }
         $rows = DB::table('tender_bid_price_reviews as r')
@@ -90,6 +98,9 @@ final readonly class ReviewOpenedBidPrices
         }
         // Read the opened prices now (logged per bid as a price view), not from an earlier copy.
         $read = $this->comparison->read($user, $tenderId);
+        if (($read['status'] ?? null) === 'no-sheet') {
+            return ['status' => 'nothing-priced'];
+        }
         if (($read['status'] ?? null) !== 'ok' || ($read['data']['viewer']['lineByLine'] ?? false) !== true) {
             return ['status' => 'inaccessible'];
         }
