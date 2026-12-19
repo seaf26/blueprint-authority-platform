@@ -7730,6 +7730,10 @@ export async function loadContractSiteHandover(sessionHandle, dependencies, cont
         designatedOwnerProjectManagerId: handover.designated_owner_project_manager_id,
         designatedContractorSiteManagerId: handover.designated_contractor_site_manager_id,
         designatedResidentEngineerId: handover.designated_resident_engineer_id,
+        signerNames: Object.fromEntries(
+          Object.entries(handover.signer_names && typeof handover.signer_names === "object" ? handover.signer_names : {})
+            .filter(([id, label]) => UUID_PATTERN.test(id) && typeof label === "string"),
+        ),
         attachmentReady: handover.attachment_ready,
         signatures,
         attachments,

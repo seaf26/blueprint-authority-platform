@@ -7,6 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +26,7 @@ type ActualDraft = { activity_id: string; included: boolean; percent_complete: s
 type ScheduleComparison = { activity_id: string; critical_path: boolean; planned_start: string | null; actual_start: string | null; start_variance_calendar_days: number | null; planned_end: string | null; actual_end: string | null; end_variance_calendar_days: number | null; percent_complete: number | null; critical_activity_delayed: boolean; completion_variance_percent_points: null; completion_variance_status: string };
 export type ProgrammeWorkspaceData = { contract_id: string; contract_business_version: number; contract_record_version: number; programme_status: string; capabilities: { can_submit: boolean; can_review: boolean; can_override_date: boolean; can_report: boolean }; completion_date: string | null; completion_date_source_ref: object | null; approved_programme_ref: { recordType?: string; recordId?: string; businessVersion?: number; record_id?: string; business_version?: number } | null; revisions: Array<{ programme_id: string; revision_id: string; business_version: number; record_version: number; status: string; contract_business_version: number; source_file_version_id: string | null; planned_completion_date: string; activities: Activity[]; created_by_customer_account_id: string; created_at: string; updated_at: string; submitted_at: string | null }>; reviews: Array<{ programme_id: string; programme_revision_id: string; business_version: number; decision: string; reason: string | null; role_reference: string; resident_engineer_override: boolean; contract_completion_date: string | null; planned_completion_date: string; actor_customer_account_id: string; event_id: string; recorded_at: string }>; weekly_reports: Array<{ report_id: string; baseline: { programme_id: string; business_version: number }; week_ending: string; actuals: Array<{ activity_id: string; actual_start: string | null; actual_end: string | null; percent_complete: number }>; schedule_comparison?: ScheduleComparison[]; correction_of_report_id: string | null; correction_reason: string | null; submitted_by_customer_account_id: string; recorded_at: string }> };
 type Workspace = ProgrammeWorkspaceData;
-type Props = { contractId: string; projectId: string; locale: Locale; timeZone: string; initial: Workspace };
+type Props = { contractId: string; projectId: string; locale: Locale; timeZone: string; contractState?: string; initial: Workspace };
 
 function csrfToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -42,7 +44,7 @@ function actualDraftsFor(workspace: ProgrammeWorkspaceData): ActualDraft[] {
   return (baseline?.activities ?? []).map((activity) => ({ activity_id: activity.activity_id, included: false, percent_complete: "", actual_start: "", actual_end: "" }));
 }
 
-export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Props) {
+export function ProgrammeWorkspace({ contractId, locale, timeZone, contractState, initial }: Props) {
   const copy = programmeCopy[locale];
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const formatNumber = (value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(value);
@@ -86,6 +88,8 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   const weeklyCommandIds = useRef<Partial<Record<"report" | "correction", { payload: string; id: string }>>>({});
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageArea, setMessageArea] = useState<"draft" | "review" | "weekly">("draft");
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
   const latest = workspace.revisions.at(-1);
   const baselineId = workspace.approved_programme_ref?.recordId ?? workspace.approved_programme_ref?.record_id;
@@ -117,7 +121,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   async function command(kind: "draft" | "submit" | "review" | "weekly", body: Record<string, unknown>, targetProgrammeId?: string, commandId = crypto.randomUUID()) {
     const csrf = csrfToken();
     if (!csrf) { setMessage(copy.failed); return; }
-    setWorking(true); setMessage("");
+    setWorking(true); setMessage(""); setMessageArea(kind === "review" ? "review" : kind === "weekly" ? "weekly" : "draft");
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme/command`, {
         method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
@@ -161,12 +165,31 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
     });
   }
 
+  async function postDraft(body: Record<string, unknown>): Promise<boolean> {
+    const csrf = csrfToken();
+    if (!csrf) return false;
+    const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme/command`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ commandId: crypto.randomUUID(), kind: "draft", body }),
+    });
+    return response.ok;
+  }
+
+  async function latestRevision(): Promise<Workspace["revisions"][number] | undefined> {
+    const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme`, { cache: "no-store" });
+    const body = await response.json();
+    return response.ok && body.status === "ready" ? body.workspace.revisions.at(-1) : undefined;
+  }
+
+  // Owner request 19 Dec 2026: one press reads the P6/CSV file, saves the draft if there is none yet,
+  // attaches the original file and pins it. Before, a dummy draft had to be typed and saved first.
   async function uploadSource(event: FormEvent) {
     event.preventDefault();
-    if (!programmeId || !latest || !sourceFile) { setMessage(copy.fileRequired); return; }
+    setMessageArea("draft");
+    if (!sourceFile) { setMessage(copy.fileRequired); return; }
     const isP6 = looksLikeP6File(sourceFile.name);
     if (sourceFile.size > PROGRAMME_CSV_MAX_BYTES) { setMessage(isP6 ? copy.p6FileTooLarge : copy.csvFileTooLarge); return; }
-    setWorking(true);
+    setWorking(true); setMessage(copy.readingFile);
     let imported: ReturnType<typeof parseProgrammeCsv>;
     let summary: P6ImportSummary | null = null;
     try {
@@ -193,27 +216,54 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
       setWorking(false);
       return;
     }
-    const csrf = csrfToken();
-    if (!csrf) { setMessage(copy.failed); setWorking(false); return; }
-    const form = new FormData(); form.set("programmeId", programmeId); form.set("version", String(latest.business_version)); form.set("commandId", crypto.randomUUID()); form.set("file", sourceFile);
-    try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme/source`, { method: "POST", headers: { "X-CSRF-Token": csrf }, body: form });
-      const result = await response.json();
-      if (!response.ok || !result.data?.file_version_id) { setMessage(response.status === 403 ? copy.unavailableAction : copy.failed); return; }
-      setSourceId(result.data.file_version_id);
+    const readMessage = summary
+      ? copy.p6Imported.replace("{count}", formatNumber(summary.activityCount)).replace("{project}", summary.projectName ?? "—")
+        .replace("{milestones}", formatNumber(summary.milestoneCount)).replace("{critical}", formatNumber(summary.criticalCount)).replace("{links}", formatNumber(summary.relationshipCount))
+      : copy.fileRead.replace("{count}", formatNumber(imported.activities.length)).replace("{name}", sourceFile.name);
+    const showForCorrection = () => {
+      markDirty("programme:draft");
       setActivities(imported.activities);
-      setCashFlowDrafts({});
-      setCashFlowErrors({});
+      setCashFlowDrafts({}); setCashFlowErrors({});
       setActivityImportIssues(imported.issues);
       setP6Summary(summary);
-      setActivityValidationMessage("");
       setDraftNeedsSave(true);
+    };
+    const csrf = csrfToken();
+    if (!csrf) { setMessage(copy.failed); setWorking(false); return; }
+    try {
+      const draftBase = {
+        expected_contract_business_version: workspace.contract_business_version,
+        expected_contract_record_version: workspace.contract_record_version,
+        planned_completion_date: plannedDate || imported.activities.reduce((last, activity) => activity.planned_end > last ? activity.planned_end : last, ""),
+      };
+      let target = latest?.status === "Draft" ? latest : undefined;
+      if (!target) {
+        if (imported.issues.length > 0) { showForCorrection(); setMessage(`${readMessage} ${copy.csvReviewIssues}`); return; }
+        if (!(await postDraft({ ...(programmeId ? { programme_id: programmeId } : {}), ...draftBase, source_file_version_id: null, activities: imported.activities }))) { showForCorrection(); setMessage(copy.failed); return; }
+        target = await latestRevision();
+        if (!target || target.status !== "Draft") { showForCorrection(); setMessage(copy.failed); return; }
+      }
+      const form = new FormData(); form.set("programmeId", target.programme_id); form.set("version", String(target.business_version)); form.set("commandId", crypto.randomUUID()); form.set("file", sourceFile);
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme/source`, { method: "POST", headers: { "X-CSRF-Token": csrf }, body: form });
+      const result = await response.json();
+      if (!response.ok || !result.data?.file_version_id) { showForCorrection(); setMessage(response.status === 403 ? copy.unavailableAction : copy.failed); return; }
+      const fileVersionId: string = result.data.file_version_id;
       setSourceFile(null);
       setSourceFileInputKey((key) => key + 1);
-      setMessage(imported.issues.length ? copy.csvReviewIssues : summary
-        ? copy.p6Imported.replace("{count}", formatNumber(summary.activityCount)).replace("{project}", summary.projectName ?? "—")
-          .replace("{milestones}", formatNumber(summary.milestoneCount)).replace("{critical}", formatNumber(summary.criticalCount)).replace("{links}", formatNumber(summary.relationshipCount))
-        : copy.sourceUploaded);
+      setP6Summary(summary);
+      if (imported.issues.length === 0 && await postDraft({ programme_id: target.programme_id, ...draftBase, source_file_version_id: fileVersionId, activities: imported.activities })) {
+        await refresh();
+        setActivityImportIssues([]);
+        setCashFlowDrafts({}); setCashFlowErrors({});
+        setDraftNeedsSave(false);
+        clearDirty("programme:draft");
+        setMessage(readMessage);
+        return;
+      }
+      setProgrammeId(target.programme_id);
+      setSourceId(fileVersionId);
+      showForCorrection();
+      setMessage(`${readMessage} ${copy.csvReviewIssues}`);
     } catch { setMessage(copy.failed); }
     finally { setWorking(false); }
   }
@@ -351,94 +401,210 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
 
   const hasCashFlowErrors = Object.keys(cashFlowErrors).length > 0;
 
+  const locked = workspace.programme_status === "BaselineLocked";
+  const step = locked ? 4 : latest?.status === "Submitted" ? 3 : 1;
+  const steps = [copy.stepUpload, copy.stepSubmit, copy.stepApprove, copy.stepWeekly];
+  const criticalCount = latest ? latest.activities.filter((activity) => activity.critical_path).length : 0;
+  const needsFix = new Set(activityImportIssues.map((issue) => issue.row - 2));
+  const showDraft = workspace.capabilities.can_submit && (latest?.status === "Draft" || !latest || latest.status === "Rejected");
+  const showWeekly = workspace.capabilities.can_report && locked;
+  const messageBox = (area: "draft" | "review" | "weekly") => message && messageArea === area ? <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert> : null;
+  const editing = editingIndex !== null ? activities[editingIndex] : undefined;
+  const signed = (value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { signDisplay: "exceptZero" }).format(value);
+
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="flex flex-col gap-6">
       {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedChanges}</AlertDescription></Alert> : null}
-      <Card><CardHeader><CardTitle>{copy.status}</CardTitle><CardDescription>{copy.contract} <bdi dir="ltr">{workspace.contract_id.slice(0, 8)}</bdi> · {workspace.programme_status === "BaselineLocked" ? copy.locked : copy.pending}</CardDescription></CardHeader><CardContent className="space-y-2">
-        <p className="text-sm">{copy.completionDate}: <bdi dir="ltr">{workspace.completion_date ?? "—"}</bdi></p>
-        {!workspace.completion_date || !workspace.completion_date_source_ref ? <Alert><AlertDescription>{copy.completionUnavailable}</AlertDescription></Alert> : null}
-      </CardContent></Card>
 
-      <Card><CardHeader><CardTitle>{copy.revisions}</CardTitle><CardDescription>{workspace.revisions.length ? `${new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(workspace.revisions.length)} ${copy.revisionCount}` : copy.empty}</CardDescription></CardHeader><CardContent className="space-y-3">
-        {workspace.revisions.map((revision) => <article id={`programme-revision-${revision.revision_id}`} key={revision.revision_id} className="scroll-mt-6 rounded-lg border p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{copy.version} <bdi dir="ltr">{revision.business_version}</bdi></h3><Badge variant="outline">{statusLabel(revision.status, copy)}</Badge></div>
-          <p className="mt-2 text-sm text-muted-foreground">{copy.plannedDate}: <bdi dir="ltr">{revision.planned_completion_date}</bdi> · {copy.sourceFile}: <bdi dir="ltr">{revision.source_file_version_id?.slice(0, 8) ?? "—"}</bdi></p>
-          {revision.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={revision.programme_id} version={revision.business_version} fileVersionId={revision.source_file_version_id} locale={locale} /> : null}
-          <p className="mt-1 text-xs text-muted-foreground">{copy.author}: <ShortRef id={revision.created_by_customer_account_id} /> · {copy.recorded} <time dateTime={revision.created_at} dir="auto">{formatDateTime(revision.created_at)}</time></p>
-          {revision.submitted_at ? <p className="mt-1 text-xs text-muted-foreground">{copy.recorded} <time dateTime={revision.submitted_at} dir="auto">{formatDateTime(revision.submitted_at)}</time></p> : null}
-          <ul className="mt-3 space-y-2 text-sm">{revision.activities.map((activity) => <li key={activity.activity_id} className="rounded-md bg-muted/40 p-2"><div className="flex flex-wrap gap-x-2"><bdi dir="auto">{activity.activity_id}</bdi><span>·</span><bdi dir="auto">{activity.discipline}</bdi><span>·</span><bdi dir="ltr">{activity.planned_start} → {activity.planned_end}</bdi><span>·</span>{copy.durationDays}: {activity.duration_days === null ? "—" : formatNumber(activity.duration_days)}</div><div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">{activity.calendar_ref ? <span>{copy.calendar}: <bdi dir="auto">{activity.calendar_ref}</bdi></span> : null}{activity.predecessors.length ? <span>{copy.predecessors}: <bdi dir="auto">{activity.predecessors.join(", ")}</bdi></span> : null}{activity.resources.length ? <span>{copy.resources}: <bdi dir="auto">{activity.resources.join(", ")}</bdi></span> : null}{activity.milestone_ref ? <span>{copy.milestone}: <bdi dir="auto">{activity.milestone_ref}</bdi></span> : null}{activity.critical_path ? <span>{copy.criticalPathActivity}</span> : null}</div>{activity.cash_flow.length ? <p className="mt-1 text-xs text-muted-foreground">{copy.cashFlow}: {activity.cash_flow.map((entry, index) => <span key={`${entry.period}:${index}`}><bdi dir="auto">{entry.period}</bdi> · <bdi dir="ltr">{formatNumber(entry.amount_minor)} {entry.currency}</bdi>; </span>)}</p> : null}</li>)}</ul>
-        </article>)}
-      </CardContent></Card>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <CardTitle>{copy.stepsTitle}</CardTitle>
+            <Badge variant={locked ? "default" : "outline"}>{locked ? copy.locked : copy.pending}</Badge>
+          </div>
+          {contractState ? <CardDescription>{copy.contract}: <bdi dir="auto">{contractState}</bdi></CardDescription> : null}
+        </CardHeader>
+        <CardContent className="grid gap-5">
+          <ol className="grid gap-3 sm:grid-cols-4">
+            {steps.map((label, index) => {
+              const number = index + 1;
+              const state = number < step ? copy.stepDone : number === step ? copy.stepNow : copy.stepNext;
+              return (
+                <li key={label} className={`grid gap-1 rounded-md border p-3 ${number === step ? "border-foreground" : number < step ? "bg-muted/40" : ""}`}>
+                  <span className="text-muted-foreground text-xs">{formatNumber(number)} · {state}</span>
+                  <span className="text-sm font-medium">{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <dl className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-0.5"><dt className="text-muted-foreground text-xs">{copy.summaryLatest}</dt><dd className="flex flex-wrap items-center gap-2 text-sm font-medium">{latest ? <><span>{copy.version} <bdi dir="ltr">{formatNumber(latest.business_version)}</bdi></span><Badge variant="outline">{statusLabel(latest.status, copy)}</Badge></> : copy.noVersionYet}</dd></div>
+            <div className="grid gap-0.5"><dt className="text-muted-foreground text-xs">{copy.summaryActivities}</dt><dd className="text-sm font-medium">{latest ? formatNumber(latest.activities.length) : "—"}</dd></div>
+            <div className="grid gap-0.5"><dt className="text-muted-foreground text-xs">{copy.summaryCritical}</dt><dd className="text-sm font-medium">{latest ? formatNumber(criticalCount) : "—"}</dd></div>
+            <div className="grid gap-0.5"><dt className="text-muted-foreground text-xs">{copy.summaryPlanned} / {copy.completionDate}</dt><dd className="text-sm font-medium"><bdi dir="ltr">{latest?.planned_completion_date ?? "—"}</bdi> / <bdi dir="ltr">{workspace.completion_date ?? "—"}</bdi></dd></div>
+          </dl>
+          {!workspace.completion_date || !workspace.completion_date_source_ref ? <Alert><AlertDescription>{copy.completionUnavailable}</AlertDescription></Alert> : null}
+        </CardContent>
+      </Card>
 
-      {workspace.capabilities.can_submit && (latest?.status === "Draft" || !latest || latest.status === "Rejected") ? <Card><CardHeader><CardTitle>{copy.draft}</CardTitle><CardDescription>{copy.activityJsonHint}</CardDescription></CardHeader><CardContent><form onSubmit={saveDraft}><fieldset disabled={working} className="space-y-4">
-        <div className="space-y-2"><Label htmlFor="planned-completion">{copy.plannedCompletion}</Label><Input id="planned-completion" type="date" required value={plannedDate} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setPlannedDate(event.target.value); }} /></div>
-        <h3 className="font-medium">{copy.activityReviewHeading}</h3><div className="space-y-3">{activities.map((activity, index) => <fieldset key={`${index}-${activity.activity_id}`} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-medium">{copy.activities} {index + 1}</legend>
-          <Field id={`activity-${index}-id`} label={copy.activityId} required value={activity.activity_id} onChange={(value) => updateActivity(index, "activity_id", value)} />
-          <Field id={`activity-${index}-discipline`} label={copy.discipline} required value={activity.discipline} onChange={(value) => updateActivity(index, "discipline", value)} />
-          <Field id={`activity-${index}-planned-start`} label={copy.plannedStart} required type="date" value={activity.planned_start} onChange={(value) => updateActivity(index, "planned_start", value)} />
-          <Field id={`activity-${index}-planned-end`} label={copy.plannedEnd} required type="date" value={activity.planned_end} onChange={(value) => updateActivity(index, "planned_end", value)} />
-          <Field id={`activity-${index}-duration`} label={copy.durationDays} type="number" value={activity.duration_days === null ? "" : String(activity.duration_days)} onChange={(value) => updateActivity(index, "duration_days", value.trim() === "" ? null : Number(value))} />
-          <Field id={`activity-${index}-calendar`} label={copy.calendar} value={activity.calendar_ref ?? ""} onChange={(value) => updateActivity(index, "calendar_ref", value || null)} />
-          <Field id={`activity-${index}-predecessors`} label={copy.predecessorIds} value={activity.predecessors.join(", ")} onChange={(value) => updateActivity(index, "predecessors", value.split(",").map((part) => part.trim()).filter(Boolean))} />
-          <Field id={`activity-${index}-resources`} label={copy.resources} value={activity.resources.join(", ")} onChange={(value) => updateActivity(index, "resources", value.split(",").map((part) => part.trim()).filter(Boolean))} />
-          <Field id={`activity-${index}-milestone`} label={copy.milestoneReference} value={activity.milestone_ref ?? ""} onChange={(value) => updateActivity(index, "milestone_ref", value || null)} />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={activity.critical_path} onChange={(event) => updateActivity(index, "critical_path", event.target.checked)} />{copy.criticalPathActivity}</label>
-          <div className="space-y-2 sm:col-span-2"><Label htmlFor={`activity-${index}-cash-flow`}>{copy.cashFlow}</Label><Textarea id={`activity-${index}-cash-flow`} dir="ltr" className="min-h-20 font-mono" value={cashFlowDrafts[index] ?? JSON.stringify(activity.cash_flow, null, 2)} aria-invalid={Boolean(cashFlowErrors[index])} aria-describedby={cashFlowErrors[index] ? `activity-${index}-cash-flow-error` : undefined} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); const value = event.target.value; setCashFlowDrafts((drafts) => ({ ...drafts, [index]: value })); try { const parsed: unknown = JSON.parse(value); if (isCashFlow(parsed)) { updateActivity(index, "cash_flow", parsed); setCashFlowErrors((errors) => { const next = { ...errors }; delete next[index]; return next; }); } else { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } } catch { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } }} />{cashFlowErrors[index] ? <p id={`activity-${index}-cash-flow-error`} className="text-sm text-destructive" role="alert">{cashFlowErrors[index]}</p> : null}</div>
-          <Button type="button" variant="outline" onClick={() => removeActivity(index)} disabled={activities.length === 1}>{copy.removeActivity}</Button>
-        </fieldset>)}<Button type="button" variant="outline" onClick={addActivity} disabled={activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES}>{copy.addActivity}</Button>{activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES ? <p className="text-sm text-muted-foreground" role="status">{copy.activityLimitReached}</p> : null}</div>
-        <div className="rounded-lg border p-4"><Label htmlFor="programme-source">{copy.source}</Label><p className="my-2 text-sm text-muted-foreground">{copy.sourceUploadHint}</p><p className="mb-2 text-xs text-muted-foreground">{copy.csvFormat}</p><p className="mb-2 text-xs text-muted-foreground">{copy.p6Format}</p><div className="flex flex-wrap gap-2"><FileDropInput key={sourceFileInputKey} id="programme-source" type="file" accept=".csv,text/csv,.xer,.xml" onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setSourceFile(event.target.files?.[0] ?? null); }} /><Button type="button" variant="outline" onClick={uploadSource} disabled={working || !sourceFile || !programmeId || !latest}>{copy.upload}</Button></div></div>
-        {p6Summary ? <P6Checks summary={p6Summary} copy={copy} formatNumber={formatNumber} /> : null}
-        {activityImportIssues.length ? <Alert role="alert"><AlertDescription>{copy.csvIssuesTitle}<ul className="mt-2 list-disc ps-5">{activityImportIssues.map((issue) => <li key={`${issue.row}:${issue.field}`}><bdi dir="ltr">{copy.csvRow} {issue.row} · {issue.field}</bdi>: {copy.csvFieldInvalid}</li>)}</ul></AlertDescription></Alert> : null}
-        {activities.length > PROGRAMME_CSV_MAX_ACTIVITIES ? <Alert role="alert"><AlertDescription>{copy.activityLimitExceeded}</AlertDescription></Alert> : activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
-        {message === copy.csvStructureInvalid ? <Alert role="alert"><AlertDescription>{message}</AlertDescription></Alert> : null}
-        <Button type="submit" disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES}>{working ? copy.working : copy.draft}</Button>
-        {latest?.status === "Draft" && sourceId ? <Button type="button" variant="secondary" className="ms-2" onClick={submitProgramme} disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
-      </fieldset></form></CardContent></Card> : null}
+      {showDraft ? <Card>
+        <CardHeader><CardTitle>{latest?.status === "Draft" ? `${copy.version} ${formatNumber(latest.business_version)} · ${copy.statusDraft}` : copy.emptyState}</CardTitle></CardHeader>
+        <CardContent className="grid gap-6">
+          <section className="grid gap-3">
+            <div className="grid gap-1"><h3 className="font-medium">{copy.pickFileTitle}</h3><p className="text-muted-foreground text-sm">{copy.pickFileHint}</p></div>
+            <form onSubmit={uploadSource} className="flex flex-wrap items-center gap-2">
+              <FileDropInput key={sourceFileInputKey} id="programme-source" type="file" accept=".csv,text/csv,.xer,.xml" disabled={working} onChange={(event) => { markDirty("programme:draft"); setSourceFile(event.target.files?.[0] ?? null); }} />
+              <Button type="submit" disabled={working || !sourceFile}>{working ? copy.working : copy.readFile}</Button>
+            </form>
+            {sourceId ? <p className="text-muted-foreground text-xs">{copy.sourceFile}: <ShortRef id={sourceId} /></p> : <p className="text-muted-foreground text-xs">{copy.noAttachedFile}</p>}
+            {latest?.status === "Draft" && latest.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={latest.programme_id} version={latest.business_version} fileVersionId={latest.source_file_version_id} locale={locale} /> : null}
+            {p6Summary ? <P6Checks summary={p6Summary} copy={copy} formatNumber={formatNumber} /> : null}
+          </section>
 
-      {canReview ? <Card><CardHeader><CardTitle>{copy.reviewTitle}</CardTitle></CardHeader><CardContent><form onSubmit={submitReview} className="space-y-4">
+          <form onSubmit={saveDraft}><fieldset disabled={working} className="grid gap-6">
+            <section className="grid gap-3">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="grid gap-1"><h3 className="font-medium">{copy.activitiesTitle}</h3><p className="text-muted-foreground text-sm">{copy.activitiesHint}</p></div>
+                <Button type="button" variant="outline" size="sm" onClick={() => { const next = activities.length; addActivity(); if (next < PROGRAMME_CSV_MAX_ACTIVITIES) setEditingIndex(next); }} disabled={activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES}>{copy.addActivity}</Button>
+              </div>
+              <ActivityTable activities={activities} copy={copy} formatNumber={formatNumber} needsFix={needsFix} onEdit={setEditingIndex} />
+              {activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES ? <p className="text-muted-foreground text-sm" role="status">{copy.activityLimitReached}</p> : null}
+              {activityImportIssues.length ? <Alert role="alert"><AlertDescription>{copy.csvIssuesTitle}<ul className="mt-2 list-disc ps-5">{activityImportIssues.map((issue) => <li key={`${issue.row}:${issue.field}`}><bdi dir="ltr">{copy.csvRow} {issue.row} · {issue.field}</bdi>: {copy.csvFieldInvalid}</li>)}</ul></AlertDescription></Alert> : null}
+            </section>
+
+            <section className="grid gap-3">
+              <div className="grid gap-1"><h3 className="font-medium">{copy.saveTitle}</h3><p className="text-muted-foreground text-sm">{copy.saveHint}</p></div>
+              <div className="grid max-w-xs gap-2"><Label htmlFor="planned-completion">{copy.plannedCompletion}</Label><Input id="planned-completion" type="date" required value={plannedDate} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setPlannedDate(event.target.value); }} /></div>
+              {activities.length > PROGRAMME_CSV_MAX_ACTIVITIES ? <Alert role="alert"><AlertDescription>{copy.activityLimitExceeded}</AlertDescription></Alert> : activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" variant={latest?.status === "Draft" && !draftNeedsSave ? "outline" : "default"} disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES}>{working ? copy.working : copy.draft}</Button>
+                {latest?.status === "Draft" && sourceId ? <Button type="button" onClick={submitProgramme} disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
+              </div>
+              {messageBox("draft")}
+            </section>
+          </fieldset></form>
+        </CardContent>
+      </Card> : null}
+
+      <Dialog open={editing !== undefined} onOpenChange={(open) => { if (!open) setEditingIndex(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader><DialogTitle>{editing?.activity_id ? copy.activityDialogTitle.replace("{id}", editing.activity_id) : copy.newActivity}</DialogTitle></DialogHeader>
+          {editing !== undefined && editingIndex !== null ? <ActivityFields index={editingIndex} activity={editing} copy={copy} updateActivity={updateActivity} cashFlowValue={cashFlowDrafts[editingIndex] ?? JSON.stringify(editing.cash_flow, null, 2)} cashFlowError={cashFlowErrors[editingIndex]} onCashFlowChange={(value) => { const index = editingIndex; markDirty("programme:draft"); setDraftNeedsSave(true); setCashFlowDrafts((drafts) => ({ ...drafts, [index]: value })); try { const parsed: unknown = JSON.parse(value); if (isCashFlow(parsed)) { updateActivity(index, "cash_flow", parsed); setCashFlowErrors((errors) => { const next = { ...errors }; delete next[index]; return next; }); } else { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } } catch { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } }} /> : null}
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button type="button" variant="outline" disabled={activities.length === 1 || editingIndex === null} onClick={() => { if (editingIndex !== null) removeActivity(editingIndex); setEditingIndex(null); }}>{copy.removeActivity}</Button>
+            <Button type="button" onClick={() => setEditingIndex(null)}>{copy.close}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {canReview && latest ? <Card><CardHeader><CardTitle>{copy.reviewTitle} · {copy.version} <bdi dir="ltr">{formatNumber(latest.business_version)}</bdi></CardTitle><CardDescription>{copy.reviewHint}</CardDescription></CardHeader><CardContent><form onSubmit={submitReview} className="grid gap-4">
         <div className="flex flex-wrap gap-2"><Button type="button" variant={reviewDecision === "approve" ? "default" : "outline"} disabled={!workspace.completion_date || !workspace.completion_date_source_ref} onClick={() => { markDirty("programme:review"); setReviewDecision("approve"); }}>{copy.approve}</Button><Button type="button" variant={reviewDecision === "reject" ? "default" : "outline"} onClick={() => { markDirty("programme:review"); setReviewDecision("reject"); }}>{copy.reject}</Button></div>
-        <Label htmlFor="review-reason">{copy.reason}</Label><Textarea id="review-reason" value={reason} onChange={(event) => { markDirty("programme:review"); setReason(event.target.value); }} required={reviewDecision === "reject" || override} />
+        <div className="grid gap-2"><Label htmlFor="review-reason">{copy.reason}</Label><Textarea id="review-reason" dir="auto" value={reason} onChange={(event) => { markDirty("programme:review"); setReason(event.target.value); }} required={reviewDecision === "reject" || override} /></div>
         {workspace.capabilities.can_override_date ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={override} onChange={(event) => { markDirty("programme:review"); setOverride(event.target.checked); }} />{copy.override}</label> : null}
-        <Button type="submit" disabled={working || (reviewDecision === "approve" && (!workspace.completion_date || !workspace.completion_date_source_ref))}>{working ? copy.working : copy.reviewTitle}</Button>
+        <div><Button type="submit" disabled={working || (reviewDecision === "approve" && (!workspace.completion_date || !workspace.completion_date_source_ref))}>{working ? copy.working : reviewDecision === "approve" ? copy.approve : copy.reject}</Button></div>
+        {messageBox("review")}
       </form></CardContent></Card> : null}
 
-      {workspace.capabilities.can_report && workspace.programme_status === "BaselineLocked" ? <Card><CardHeader><CardTitle>{copy.progressTitle}</CardTitle><CardDescription>{copy.baseline}: <bdi dir="ltr">{baselineVersion ? `v${baselineVersion}` : "—"}</bdi></CardDescription></CardHeader><CardContent className="space-y-4"><form onSubmit={submitWeekly} className="space-y-4">
-        <div className="space-y-2"><Label htmlFor="week-ending">{copy.weekEnding}</Label><Input id="week-ending" type="date" required value={weekEnding} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setWeekEnding(event.target.value); setCorrectionId(""); setCorrectionReason(""); }} /></div>
-        {baselineRevision ? <fieldset className="space-y-3"><legend className="text-sm font-medium">{copy.actuals}</legend>{baselineRevision.activities.map((activity, index) => {
+      {showWeekly ? <Card><CardHeader><CardTitle>{copy.progressTitle}</CardTitle><CardDescription>{copy.baseline}: <bdi dir="ltr">{baselineVersion ? `v${baselineVersion}` : "—"}</bdi></CardDescription></CardHeader><CardContent><form onSubmit={submitWeekly} className="grid gap-4">
+        <div className="grid max-w-xs gap-2"><Label htmlFor="week-ending">{copy.weekEnding}</Label><Input id="week-ending" type="date" required value={weekEnding} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setWeekEnding(event.target.value); setCorrectionId(""); setCorrectionReason(""); }} /></div>
+        {baselineRevision ? <fieldset className="grid gap-2"><legend className="mb-2 text-sm font-medium">{copy.actuals}</legend>{baselineRevision.activities.map((activity, index) => {
           const actual = actualDrafts[index];
           if (!actual || actual.activity_id !== activity.activity_id) return null;
-          return <fieldset key={activity.activity_id} className="rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium"><bdi dir="auto">{activity.activity_id}</bdi> · <bdi dir="auto">{activity.discipline}</bdi></legend>
-            <p className="mb-3 text-xs text-muted-foreground">{copy.plannedStart}: <bdi dir="ltr">{activity.planned_start}</bdi> → {copy.plannedEnd}: <bdi dir="ltr">{activity.planned_end}</bdi></p>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={actual.included} onChange={(event) => updateActualDraft(index, { included: event.target.checked })} />{copy.includeActivity}</label>
-            {actual.included ? <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="space-y-2"><Label htmlFor={`actual-percent-${index}`}>{copy.percentComplete}</Label><Input id={`actual-percent-${index}`} type="number" min="0" max="100" step="any" required value={actual.percent_complete} onChange={(event) => updateActualDraft(index, { percent_complete: event.target.value })} /></div>
-              <div className="space-y-2"><Label htmlFor={`actual-start-${index}`}>{copy.actualStart}</Label><Input id={`actual-start-${index}`} type="date" value={actual.actual_start} onChange={(event) => updateActualDraft(index, { actual_start: event.target.value })} /></div>
-              <div className="space-y-2"><Label htmlFor={`actual-end-${index}`}>{copy.actualEnd}</Label><Input id={`actual-end-${index}`} type="date" value={actual.actual_end} onChange={(event) => updateActualDraft(index, { actual_end: event.target.value })} /></div>
+          return <div key={activity.activity_id} className={`grid gap-3 rounded-md border p-3 ${actual.included ? "" : "bg-muted/20"}`}>
+            <label className="flex flex-wrap items-center gap-2 text-sm"><input type="checkbox" checked={actual.included} onChange={(event) => updateActualDraft(index, { included: event.target.checked })} aria-label={copy.includeActivity} /><bdi className="font-medium" dir="auto">{activity.activity_id}</bdi><span className="text-muted-foreground">· <bdi dir="auto">{activity.discipline}</bdi> · <bdi dir="ltr">{activity.planned_start} → {activity.planned_end}</bdi></span>{activity.critical_path ? <Badge variant="outline">{copy.critical}</Badge> : null}</label>
+            {actual.included ? <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-2"><Label htmlFor={`actual-percent-${index}`}>{copy.percentComplete}</Label><Input id={`actual-percent-${index}`} type="number" min="0" max="100" step="any" required value={actual.percent_complete} onChange={(event) => updateActualDraft(index, { percent_complete: event.target.value })} /></div>
+              <div className="grid gap-2"><Label htmlFor={`actual-start-${index}`}>{copy.actualStart}</Label><Input id={`actual-start-${index}`} type="date" value={actual.actual_start} onChange={(event) => updateActualDraft(index, { actual_start: event.target.value })} /></div>
+              <div className="grid gap-2"><Label htmlFor={`actual-end-${index}`}>{copy.actualEnd}</Label><Input id={`actual-end-${index}`} type="date" value={actual.actual_end} onChange={(event) => updateActualDraft(index, { actual_end: event.target.value })} /></div>
             </div> : null}
-          </fieldset>;
-        })}</fieldset> : <p className="text-sm text-muted-foreground">{copy.noBaselineActivities}</p>}
-        <div className="space-y-2"><Label htmlFor="correction-id">{copy.correctionOf}</Label><select id="correction-id" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" dir="ltr" value={correctionId} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setCorrectionId(event.target.value); if (!event.target.value) setCorrectionReason(""); }}><option value="">{copy.newReport}</option>{correctionCandidates.map((report) => <option key={report.report_id} value={report.report_id}>{report.week_ending} · {formatDateTime(report.recorded_at)} · {report.report_id.slice(0, 8)}</option>)}</select>{correctionCandidates.length > 0 ? <p className="text-xs text-muted-foreground">{copy.chooseCorrection}</p> : null}</div>
-        {correctionId ? <div className="space-y-2"><Label htmlFor="correction-reason">{copy.correctionReason}</Label><Input id="correction-reason" dir="auto" value={correctionReason} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setCorrectionReason(event.target.value); }} required /></div> : null}
-        <Button type="submit" disabled={working || !baselineRevision || baselineRevision.activities.length === 0}>{working ? copy.working : copy.report}</Button>
-      </form>{baselineRevision ? <div className="rounded-lg border p-4"><h3 className="font-medium">{copy.baseline} · {copy.version} {baselineRevision.business_version}</h3><ul className="mt-2 space-y-1 text-sm">{baselineRevision.activities.map((activity) => <li key={activity.activity_id}><bdi dir="auto">{activity.activity_id}</bdi> · <bdi dir="ltr">{activity.planned_start} → {activity.planned_end}</bdi></li>)}</ul></div> : null}</CardContent></Card> : null}
+          </div>;
+        })}</fieldset> : <p className="text-muted-foreground text-sm">{copy.noBaselineActivities}</p>}
+        {correctionCandidates.length > 0 ? <div className="grid gap-2"><Label htmlFor="correction-id">{copy.correctionOf}</Label><select id="correction-id" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" dir="ltr" value={correctionId} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setCorrectionId(event.target.value); if (!event.target.value) setCorrectionReason(""); }}><option value="">{copy.newReport}</option>{correctionCandidates.map((report) => <option key={report.report_id} value={report.report_id}>{report.week_ending} · {formatDateTime(report.recorded_at)}</option>)}</select><p className="text-muted-foreground text-xs">{copy.chooseCorrection}</p></div> : null}
+        {correctionId ? <div className="grid gap-2"><Label htmlFor="correction-reason">{copy.correctionReason}</Label><Input id="correction-reason" dir="auto" value={correctionReason} onChange={(event) => { weeklyCommandIds.current = {}; markDirty("programme:weekly"); setCorrectionReason(event.target.value); }} required /></div> : null}
+        <div><Button type="submit" disabled={working || !baselineRevision || baselineRevision.activities.length === 0}>{working ? copy.working : copy.report}</Button></div>
+        {messageBox("weekly")}
+      </form></CardContent></Card> : null}
 
-      <Card><CardHeader><CardTitle>{copy.reviews}</CardTitle></CardHeader><CardContent className="space-y-3">{workspace.reviews.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noReviews}</p> : workspace.reviews.map((review) => <article key={review.event_id} className="rounded-md border p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><b>{statusLabel(review.decision, copy)}</b><time dateTime={review.recorded_at} dir="auto">{formatDateTime(review.recorded_at)}</time></div><p className="mt-1 text-xs text-muted-foreground">{copy.version}: <bdi dir="ltr">v{review.business_version}</bdi> · {copy.revisionId}: <bdi dir="ltr">{review.programme_revision_id}</bdi></p><p className="mt-1 text-xs text-muted-foreground">{copy.reviewer}: <bdi dir="ltr">{review.actor_customer_account_id}</bdi></p><p className="mt-1"><bdi dir="auto">{review.reason || "—"}</bdi></p>{review.resident_engineer_override ? <p className="mt-1 text-muted-foreground">{copy.override}</p> : null}</article>)}</CardContent></Card>
-
-      <Card><CardHeader><CardTitle>{copy.reports}</CardTitle><CardDescription>{copy.baseline}: <bdi dir="ltr">{baselineVersion ? `v${baselineVersion}` : "—"}</bdi></CardDescription></CardHeader><CardContent className="space-y-3">{workspace.weekly_reports.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noReports}</p> : workspace.weekly_reports.map((report) => <article id={`weekly-report-${report.report_id}`} key={report.report_id} className="scroll-mt-6 rounded-md border p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><bdi dir="ltr">{report.week_ending}</bdi><span>{copy.baseline}: <bdi dir="ltr">v{report.baseline.business_version}</bdi></span></div>{supersededReportIds.has(report.report_id) ? <p className="mt-1 text-xs text-muted-foreground">{copy.supersededByCorrection}</p> : null}<p className="mt-1 text-xs text-muted-foreground">{copy.author}: <bdi dir="ltr">{report.submitted_by_customer_account_id}</bdi> · <time dateTime={report.recorded_at} dir="auto">{formatDateTime(report.recorded_at)}</time></p><ul className="mt-2 space-y-1">{report.actuals.map((actual) => { const planned = activitiesByProgrammeRevision.get(`${report.baseline.programme_id}:${report.baseline.business_version}`)?.get(actual.activity_id); return <li key={actual.activity_id} className="rounded-sm bg-muted/30 p-2"><bdi dir="auto">{actual.activity_id}</bdi> · {copy.plannedStart}: <bdi dir="ltr">{planned?.planned_start ?? "—"}</bdi> → <bdi dir="ltr">{planned?.planned_end ?? "—"}</bdi> · {copy.actualDates}: <bdi dir="ltr">{actual.actual_start ?? "—"} → {actual.actual_end ?? "—"}</bdi> · {copy.actualProgress}: {new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 1 }).format(actual.percent_complete)}%</li>; })}</ul>{report.correction_of_report_id ? <p className="mt-2 text-muted-foreground">{copy.correctionOf}: <bdi dir="ltr">{report.correction_of_report_id.slice(0, 8)}</bdi> · <bdi dir="auto">{report.correction_reason}</bdi></p> : null}</article>)}</CardContent></Card>
-      {workspace.weekly_reports.some((report) => report.schedule_comparison?.length) ? <Card><CardHeader><CardTitle>{copy.scheduleComparison}</CardTitle><CardDescription>{copy.baseline}: <bdi dir="ltr">{baselineVersion ? `v${baselineVersion}` : "—"}</bdi></CardDescription></CardHeader><CardContent className="space-y-3">
-        {workspace.weekly_reports.filter((report) => report.schedule_comparison?.length).map((report) => <section key={report.report_id} className="rounded-md border p-3">
-          <h3 className="font-medium"><bdi dir="ltr">{report.week_ending}</bdi> · {copy.baseline} <bdi dir="ltr">v{report.baseline.business_version}</bdi></h3>
-          <ul className="mt-2 space-y-2">{report.schedule_comparison?.map((comparison) => <li key={comparison.activity_id} className="rounded-sm bg-muted/30 p-2">
-            <div className="flex flex-wrap gap-x-2"><bdi dir="auto">{comparison.activity_id}</bdi>{comparison.critical_path ? <span>{copy.criticalPathActivity}</span> : null}{comparison.critical_activity_delayed ? <span className="font-medium text-destructive">{copy.delayedCriticalActivity}</span> : null}</div>
-            <p className="mt-1 text-xs text-muted-foreground">{copy.plannedStart}: <bdi dir="ltr">{comparison.planned_start ?? "—"}</bdi> → <bdi dir="ltr">{comparison.actual_start ?? "—"}</bdi> · {copy.startVariance}: <bdi dir="ltr">{comparison.start_variance_calendar_days === null ? "—" : new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { signDisplay: "exceptZero" }).format(comparison.start_variance_calendar_days)}</bdi></p>
-            <p className="text-xs text-muted-foreground">{copy.plannedEnd}: <bdi dir="ltr">{comparison.planned_end ?? "—"}</bdi> → <bdi dir="ltr">{comparison.actual_end ?? "—"}</bdi> · {copy.endVariance}: <bdi dir="ltr">{comparison.end_variance_calendar_days === null ? "—" : new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { signDisplay: "exceptZero" }).format(comparison.end_variance_calendar_days)}</bdi></p>
-            {comparison.completion_variance_percent_points === null ? <p className="text-xs text-muted-foreground">{copy.completionVarianceUnavailable}</p> : null}
-          </li>)}</ul>
-        </section>)}
+      {workspace.revisions.length > 0 ? <Card><CardHeader><CardTitle>{copy.revisions}</CardTitle><CardDescription>{formatNumber(workspace.revisions.length)} {copy.revisionCount}</CardDescription></CardHeader><CardContent className="grid gap-3">
+        {[...workspace.revisions].reverse().map((revision) => <article id={`programme-revision-${revision.revision_id}`} key={revision.revision_id} className="grid scroll-mt-6 gap-2 rounded-md border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{copy.version} <bdi dir="ltr">{formatNumber(revision.business_version)}</bdi></h3><Badge variant={revision.status === "Approved" ? "default" : "outline"}>{statusLabel(revision.status, copy)}</Badge></div>
+          <p className="text-muted-foreground text-sm">{copy.plannedDate}: <bdi dir="ltr">{revision.planned_completion_date}</bdi> · {formatNumber(revision.activities.length)} {copy.activities} · {copy.recorded} <time dateTime={revision.submitted_at ?? revision.created_at} dir="auto">{formatDateTime(revision.submitted_at ?? revision.created_at)}</time></p>
+          {revision.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={revision.programme_id} version={revision.business_version} fileVersionId={revision.source_file_version_id} locale={locale} /> : null}
+          {revision.activities.length ? <details><summary className="cursor-pointer text-sm font-medium">{copy.showActivities.replace("{count}", formatNumber(revision.activities.length))}</summary><div className="mt-2"><ActivityTable activities={revision.activities} copy={copy} formatNumber={formatNumber} /></div></details> : null}
+        </article>)}
       </CardContent></Card> : null}
-      {message ? <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert> : null}
+
+      {workspace.reviews.length > 0 ? <Card><CardHeader><CardTitle>{copy.reviews}</CardTitle></CardHeader><CardContent className="grid gap-3">{[...workspace.reviews].reverse().map((review) => <article key={review.event_id} className="grid gap-1 rounded-md border p-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2"><Badge variant="outline">{statusLabel(review.decision, copy)}</Badge><span>{copy.version} <bdi dir="ltr">{formatNumber(review.business_version)}</bdi></span></span><time className="text-muted-foreground text-xs" dateTime={review.recorded_at} dir="auto">{formatDateTime(review.recorded_at)}</time></div>
+        {review.reason ? <p><bdi dir="auto">{review.reason}</bdi></p> : null}
+        {review.resident_engineer_override ? <p className="text-muted-foreground text-xs">{copy.override}</p> : null}
+      </article>)}</CardContent></Card> : null}
+
+      {workspace.weekly_reports.length > 0 ? <Card><CardHeader><CardTitle>{copy.reports}</CardTitle><CardDescription>{copy.baseline}: <bdi dir="ltr">{baselineVersion ? `v${baselineVersion}` : "—"}</bdi></CardDescription></CardHeader><CardContent className="grid gap-3">{[...workspace.weekly_reports].reverse().map((report) => <article id={`weekly-report-${report.report_id}`} key={report.report_id} className="grid scroll-mt-6 gap-2 rounded-md border p-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{copy.weekEnding} <bdi dir="ltr">{report.week_ending}</bdi></span><time className="text-muted-foreground text-xs" dateTime={report.recorded_at} dir="auto">{formatDateTime(report.recorded_at)}</time></div>
+        {supersededReportIds.has(report.report_id) ? <p className="text-muted-foreground text-xs">{copy.supersededByCorrection}</p> : null}
+        {report.correction_of_report_id ? <p className="text-muted-foreground text-xs">{copy.correctionReason}: <bdi dir="auto">{report.correction_reason}</bdi></p> : null}
+        <Table>
+          <TableHeader><TableRow><TableHead>{copy.activityId}</TableHead><TableHead>{copy.plannedStart} → {copy.plannedEnd}</TableHead><TableHead>{copy.actualDates}</TableHead><TableHead className="text-end">{copy.percentComplete}</TableHead></TableRow></TableHeader>
+          <TableBody>{report.actuals.map((actual) => {
+            const planned = activitiesByProgrammeRevision.get(`${report.baseline.programme_id}:${report.baseline.business_version}`)?.get(actual.activity_id);
+            const comparison = report.schedule_comparison?.find((item) => item.activity_id === actual.activity_id);
+            return <TableRow key={actual.activity_id}>
+              <TableCell><bdi dir="auto">{actual.activity_id}</bdi>{comparison?.critical_activity_delayed ? <span className="text-destructive ms-2 text-xs font-medium">{copy.delayedCriticalActivity}</span> : null}</TableCell>
+              <TableCell><bdi dir="ltr">{planned?.planned_start ?? "—"} → {planned?.planned_end ?? "—"}</bdi></TableCell>
+              <TableCell><bdi dir="ltr">{actual.actual_start ?? "—"} → {actual.actual_end ?? "—"}</bdi>{comparison?.end_variance_calendar_days ? <span className="text-muted-foreground ms-2 text-xs" title={copy.endVariance}><bdi dir="ltr">{signed(comparison.end_variance_calendar_days)}</bdi></span> : null}</TableCell>
+              <TableCell className="text-end">{new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 1 }).format(actual.percent_complete)}%</TableCell>
+            </TableRow>;
+          })}</TableBody>
+        </Table>
+      </article>)}</CardContent></Card> : null}
+    </div>
+  );
+}
+
+function ActivityTable({ activities, copy, formatNumber, needsFix, onEdit }: { activities: Activity[]; copy: (typeof programmeCopy)[Locale]; formatNumber: (value: number) => string; needsFix?: Set<number>; onEdit?: (index: number) => void }) {
+  return (
+    <div className="max-h-[28rem] overflow-auto rounded-md border">
+      <Table>
+        <TableHeader className="bg-background sticky top-0"><TableRow><TableHead>{copy.activityId}</TableHead><TableHead>{copy.discipline}</TableHead><TableHead>{copy.plannedStart}</TableHead><TableHead>{copy.plannedEnd}</TableHead><TableHead className="text-end">{copy.durationDays}</TableHead><TableHead />{onEdit ? <TableHead /> : null}</TableRow></TableHeader>
+        <TableBody>
+          {activities.map((activity, index) => (
+            <TableRow key={`${index}-${activity.activity_id}`} className={needsFix?.has(index) ? "bg-destructive/5" : undefined}>
+              <TableCell className="font-medium"><bdi dir="auto">{activity.activity_id || "—"}</bdi></TableCell>
+              <TableCell><bdi dir="auto">{activity.discipline || "—"}</bdi></TableCell>
+              <TableCell><bdi dir="ltr">{activity.planned_start || "—"}</bdi></TableCell>
+              <TableCell><bdi dir="ltr">{activity.planned_end || "—"}</bdi></TableCell>
+              <TableCell className="text-end">{activity.duration_days === null ? "—" : formatNumber(activity.duration_days)}</TableCell>
+              <TableCell><span className="flex flex-wrap gap-1">{activity.critical_path ? <Badge variant="outline">{copy.critical}</Badge> : null}{activity.milestone_ref ? <Badge variant="outline">{copy.milestone}</Badge> : null}{needsFix?.has(index) ? <Badge variant="destructive">{copy.needsFix}</Badge> : null}</span></TableCell>
+              {onEdit ? <TableCell className="text-end"><Button type="button" size="sm" variant="ghost" onClick={() => onEdit(index)}>{copy.edit}</Button></TableCell> : null}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function ActivityFields({ index, activity, copy, updateActivity, cashFlowValue, cashFlowError, onCashFlowChange }: { index: number; activity: Activity; copy: (typeof programmeCopy)[Locale]; updateActivity: <K extends keyof Activity>(index: number, key: K, value: Activity[K]) => void; cashFlowValue: string; cashFlowError?: string; onCashFlowChange: (value: string) => void }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`activity-${index}-id`} label={copy.activityId} required value={activity.activity_id} onChange={(value) => updateActivity(index, "activity_id", value)} />
+      <Field id={`activity-${index}-discipline`} label={copy.discipline} required value={activity.discipline} onChange={(value) => updateActivity(index, "discipline", value)} />
+      <Field id={`activity-${index}-planned-start`} label={copy.plannedStart} required type="date" value={activity.planned_start} onChange={(value) => updateActivity(index, "planned_start", value)} />
+      <Field id={`activity-${index}-planned-end`} label={copy.plannedEnd} required type="date" value={activity.planned_end} onChange={(value) => updateActivity(index, "planned_end", value)} />
+      <Field id={`activity-${index}-duration`} label={copy.durationDays} type="number" value={activity.duration_days === null ? "" : String(activity.duration_days)} onChange={(value) => updateActivity(index, "duration_days", value.trim() === "" ? null : Number(value))} />
+      <Field id={`activity-${index}-calendar`} label={copy.calendar} value={activity.calendar_ref ?? ""} onChange={(value) => updateActivity(index, "calendar_ref", value || null)} />
+      <Field id={`activity-${index}-predecessors`} label={copy.predecessorIds} value={activity.predecessors.join(", ")} onChange={(value) => updateActivity(index, "predecessors", value.split(",").map((part) => part.trim()).filter(Boolean))} />
+      <Field id={`activity-${index}-resources`} label={copy.resources} value={activity.resources.join(", ")} onChange={(value) => updateActivity(index, "resources", value.split(",").map((part) => part.trim()).filter(Boolean))} />
+      <Field id={`activity-${index}-milestone`} label={copy.milestoneReference} value={activity.milestone_ref ?? ""} onChange={(value) => updateActivity(index, "milestone_ref", value || null)} />
+      <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={activity.critical_path} onChange={(event) => updateActivity(index, "critical_path", event.target.checked)} />{copy.criticalPathActivity}</label>
+      <details className="sm:col-span-2">
+        <summary className="cursor-pointer text-sm font-medium">{copy.cashFlow}</summary>
+        <div className="mt-2 grid gap-2">
+          <Textarea id={`activity-${index}-cash-flow`} dir="ltr" className="min-h-20 font-mono" value={cashFlowValue} aria-invalid={Boolean(cashFlowError)} aria-describedby={cashFlowError ? `activity-${index}-cash-flow-error` : undefined} onChange={(event) => onCashFlowChange(event.target.value)} />
+          {cashFlowError ? <p id={`activity-${index}-cash-flow-error`} className="text-destructive text-sm" role="alert">{cashFlowError}</p> : null}
+        </div>
+      </details>
     </div>
   );
 }

@@ -3538,6 +3538,7 @@ export type ContractSiteHandover = {
   designatedOwnerProjectManagerId: string;
   designatedContractorSiteManagerId: string;
   designatedResidentEngineerId: string;
+  signerNames: Record<string, string>;
   attachmentReady: boolean;
   signatures: Array<{ roleId: string; actorCustomerAccountId: string; recordedAt: string }>;
   attachments: Array<{

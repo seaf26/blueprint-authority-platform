@@ -389,6 +389,11 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
   }
 
   const isResidentEngineer = signerRole === "execution-resident-engineer";
+  const designatedFor: Record<string, string | undefined> = {
+    "owner-project-manager": handover?.designatedOwnerProjectManagerId,
+    "contractor-site-manager": handover?.designatedContractorSiteManagerId,
+    "execution-resident-engineer": handover?.designatedResidentEngineerId,
+  };
   const contractActive = result.contract.state === "Active";
   const signedCount = handover?.signatures.length ?? 0;
   const steps = [
@@ -559,9 +564,14 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
               <div className="grid gap-2 sm:grid-cols-3">
                 {Object.entries(roleLabels).map(([role, label]) => {
                   const signature = handover.signatures.find((item) => item.roleId === role);
+                  const designatedId = signature?.actorCustomerAccountId ?? designatedFor[role];
+                  const name = designatedId ? handover.signerNames?.[designatedId] : undefined;
                   return (
                     <div key={role} className="grid gap-2 rounded-md border p-3">
-                      <span className="text-sm font-medium">{label}</span>
+                      <span className="grid gap-0.5">
+                        {name ? <bdi className="text-sm font-medium" dir="auto">{name}</bdi> : null}
+                        <span className={name ? "text-muted-foreground text-xs" : "text-sm font-medium"}>{label}</span>
+                      </span>
                       <Badge variant={signature ? "default" : "secondary"} className="w-fit">
                         {signature ? interpolate(copy.signedAt, { date: localDateTime(signature.recordedAt, locale, timeZone) }) : copy.pending}
                       </Badge>

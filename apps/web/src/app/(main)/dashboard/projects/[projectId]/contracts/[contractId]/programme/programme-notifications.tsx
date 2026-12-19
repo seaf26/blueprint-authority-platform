@@ -158,6 +158,8 @@ export function ProgrammeNotifications({
     dateStyle: "medium", timeStyle: "short", timeZone,
   });
 
+  // Owner rule 10 Dec 2026: no empty boxes. Nothing waiting means no card.
+  if (available && visibleItems.length === 0 && !failed) return null;
   return (
     <Card>
       <CardHeader>
