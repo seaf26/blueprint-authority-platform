@@ -92,16 +92,16 @@ export function DeadlineExtensionForm({
         <ProjectTimeZoneNote locale={locale} timeZone={timeZone} />
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">
+        <form onSubmit={submit} className="grid gap-4">
+          <label className="grid min-w-0 gap-1 text-sm">
             {copy.newDeadline}
-            <input type="datetime-local" required value={deadline} onChange={(event) => setDeadline(event.target.value)} className="bg-background h-10 rounded-md border px-3" />
+            <input type="datetime-local" dir="ltr" required value={deadline} onChange={(event) => setDeadline(event.target.value)} className="bg-background h-10 w-full min-w-0 rounded-md border px-2" />
           </label>
-          <label className="grid gap-1 text-sm sm:col-span-2">
+          <label className="grid gap-1 text-sm">
             {copy.reason}
             <textarea required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} className="bg-background min-h-20 rounded-md border px-3 py-2" />
           </label>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={pending}>{pending ? copy.saving : copy.submit}</Button>
             {message ? <p role="status" className="text-muted-foreground text-sm">{message}</p> : null}
           </div>

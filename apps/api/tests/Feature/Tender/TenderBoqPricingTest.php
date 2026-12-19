@@ -131,6 +131,8 @@ final class TenderBoqPricingTest extends TestCase
             ->assertJsonPath('data.workParts', ['أعمال الخرسانة', 'Other'])
             ->assertJsonPath('data.conditions', '18 months')
             ->assertJsonPath('data.ownerCompany', DB::table('companies')->where('id', self::OWNER)->value('label'));
+        // The bidder's page uses this to close the question box.
+        self::assertArrayHasKey('questionsCloseAt', $summary->json('data'));
         foreach (['خرسانة عادية', 'quantity', '50000'] as $hidden) {
             self::assertStringNotContainsString($hidden, json_encode($summary->json(), JSON_UNESCAPED_UNICODE));
         }

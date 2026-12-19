@@ -22,6 +22,7 @@ import {
   tenderClarifications,
   tenderCommitteeClarifications,
 } from "@/server/auth/bff";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
 import { TenderIssuedFilePreview } from "./private-file-preview";
@@ -54,14 +55,17 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   let copy = dashboardMessages[locale].issuedDocuments;
   if (!handle) redirect("/auth/v2/login");
-  const [result, bidResult, clarificationResult, committeeResult, registrationResult, me] = await Promise.all([
+  const [result, bidResult, clarificationResult, committeeResult, registrationResult, me, summary] = await Promise.all([
     issuedTenderDocuments(handle, tenderId),
     mySealedTenderBid(handle, tenderId),
     tenderClarifications(handle, tenderId),
     tenderCommitteeClarifications(handle, tenderId),
     myTenderRegistrations(handle),
     currentCustomer(handle),
+    onboardingSessionRequest(handle, "GET", `/api/v1/tenders/${encodeURIComponent(tenderId)}/summary`),
   ]);
+  const questionsCloseAt =
+    summary.status === "ok" ? (summary.data as { questionsCloseAt?: string | null } | null)?.questionsCloseAt : undefined;
   if (
     result.status === "unauthenticated" ||
     bidResult.status === "unauthenticated" ||
@@ -246,6 +250,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           {clarificationResult.status === "ready" ? (
             <section id="clarifications" className="scroll-mt-24">
               <TenderClarificationChat
+                questionsCloseAt={questionsCloseAt}
                 tenderId={tenderId}
                 locale={locale}
                 timeZone={timeZone}

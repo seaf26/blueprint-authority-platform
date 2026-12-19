@@ -76,6 +76,7 @@ export function TenderClarificationChat({
   packageNumber,
   socket,
   accountId,
+  questionsCloseAt,
   title,
   description,
 }: {
@@ -88,6 +89,8 @@ export function TenderClarificationChat({
   socket: TeamChatSocketConfig | null;
   /** The signed-in account, for a bidder's own channel. */
   accountId: string | null;
+  /** When the owner stops taking questions; null = no window was opened; undefined = not known. */
+  questionsCloseAt?: string | null;
   title: string;
   description: string;
 }) {
@@ -98,6 +101,19 @@ export function TenderClarificationChat({
   const thread = useRef<HTMLOListElement>(null);
   const seen = useRef(new Set(initialInbox.clarifications.map((item) => `${item.id}:${item.response ? 1 : 0}`)));
   const asker = inbox.viewerRole === "requester";
+  const [now, setNow] = useState(() => Date.now());
+  const closesAt = typeof questionsCloseAt === "string" ? Date.parse(questionsCloseAt) : Number.NaN;
+  const closed = asker && (questionsCloseAt === null || now >= closesAt);
+  // Close the box at the deadline while the page stays open (a timer cannot wait longer than about 24 days).
+  useEffect(() => {
+    const wait = closesAt - Date.now();
+    if (!(wait > 0 && wait < 2_000_000_000)) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), wait);
+    return () => window.clearTimeout(timer);
+  }, [closesAt]);
+  const closedText = questionsCloseAt
+    ? chat.closedAt.replace("{date}", formatProjectDateTime(questionsCloseAt, locale, timeZone))
+    : chat.noWindow;
 
   const refresh = useCallback(async () => {
     try {
@@ -258,13 +274,20 @@ export function TenderClarificationChat({
             <MessagesSquare aria-hidden className="size-5" />
           </span>
           <p className="text-sm font-medium">{chat.emptyTitle}</p>
-          <p className="text-muted-foreground max-w-sm text-xs leading-5">
-            {asker ? chat.emptyAsker : chat.emptyDirector}
-          </p>
+          {closed ? null : (
+            <p className="text-muted-foreground max-w-sm text-xs leading-5">
+              {asker ? chat.emptyAsker : chat.emptyDirector}
+            </p>
+          )}
         </div>
       )}
       <footer className="border-t p-3 sm:p-4">
-        {asker ? (
+        {closed ? (
+          <div className="space-y-0.5 text-sm" role="status">
+            <p className="font-medium">{chat.closedTitle}</p>
+            <p className="text-muted-foreground text-xs">{closedText}</p>
+          </div>
+        ) : asker ? (
           <TenderDocumentActions
             part="chat"
             copy={copy}
