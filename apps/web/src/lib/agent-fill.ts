@@ -49,3 +49,34 @@ export function useAgentFill(
     return () => window.removeEventListener(EVENT, take);
   }, [form, contractId, ready]);
 }
+
+/**
+ * Owner request 20 Dec 2026: a site form tells the agent when the person really sent it, so the agent's plan can say
+ * "Sent" (with the record's number) instead of only "Filled in". The panel may be closed then: the notice waits here
+ * until the panel opens again.
+ */
+export type AgentSent = { form: AgentFillForm; contractId: string; label: string };
+const SENT_EVENT = "ba-agent-sent";
+const sentWaiting: AgentSent[] = [];
+
+export function markAgentFormSent(sent: AgentSent) {
+  sentWaiting.push(sent);
+  window.dispatchEvent(new Event(SENT_EVENT));
+}
+
+/** Called by the agent panel: takes every waiting "sent" notice, now and whenever one arrives while it is open. */
+export function useAgentSent(take: (sent: AgentSent) => void) {
+  const latest = useRef(take);
+  latest.current = take;
+  useEffect(() => {
+    const drain = () => {
+      while (sentWaiting.length > 0) {
+        const next = sentWaiting.shift();
+        if (next) latest.current(next);
+      }
+    };
+    drain();
+    window.addEventListener(SENT_EVENT, drain);
+    return () => window.removeEventListener(SENT_EVENT, drain);
+  }, []);
+}

@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { VoiceTextarea } from "@/components/voice-textarea";
-import { useAgentFill } from "@/lib/agent-fill";
+import { markAgentFormSent, useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -421,6 +421,11 @@ export function SiteInspectionRequestForm({ locale, timeZone }: { locale: Dashbo
         navigation.clearDirty("site-inspection-request");
         const result = await response.json().catch(() => null);
         const inspectionNumber = result?.inspectionNumber;
+        markAgentFormSent({
+          form: "inspection-request",
+          contractId,
+          label: Number.isSafeInteger(inspectionNumber) && inspectionNumber > 0 ? String(inspectionNumber) : "",
+        });
         setMessage(
           Number.isSafeInteger(inspectionNumber) && inspectionNumber > 0
             ? copy.messages.requestedNumber.replace(

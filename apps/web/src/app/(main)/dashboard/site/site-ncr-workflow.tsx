@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { useAgentFill } from "@/lib/agent-fill";
+import { markAgentFormSent, useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
@@ -463,6 +463,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         return;
       }
       setMessage(copy.messages.raiseSucceeded);
+      markAgentFormSent({ form: "ncr", contractId, label: "" });
       clearRaise();
       await refresh();
     } catch (error) {
