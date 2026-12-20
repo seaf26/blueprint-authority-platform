@@ -52,7 +52,12 @@ final readonly class ReadScopedSiteInspection
         $isGradeDNcrReviewer = $ncr !== null
             && $this->contracts->activeExecutionAppointmentId($account->company_id, $projectId, $contractId, now()) !== null
             && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ncr.close', ScopedGrantScope::contract($projectId, $contractId), AppointmentRequirement::Execution, now(), ['execution-site-engineer'], phase: 'Execution', discipline: $ncr->discipline, recordState: 'open'));
-        if (! $isContractor && ! $isConsultant && ! $isGradeDNcrManager && ! $isGradeDNcrReviewer) {
+        // Owner request 20 Dec 2026: the Resident Engineer hands requests out ("Send to engineer"), so they may open one
+        // before or after an engineer takes it. Same check as handing out: an execution appointment and site.ir.claim as RE.
+        $isResidentEngineer = $account->company_id !== $contract->awardedCompanyId
+            && $this->contracts->activeExecutionAppointmentId($account->company_id, $projectId, $contractId, now()) !== null
+            && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ir.claim', ScopedGrantScope::contract($projectId, $contractId), AppointmentRequirement::Execution, now(), ['execution-resident-engineer'], phase: 'Execution', recordState: 'claimed'));
+        if (! $isContractor && ! $isConsultant && ! $isGradeDNcrManager && ! $isGradeDNcrReviewer && ! $isResidentEngineer) {
             return ['status' => 'inaccessible'];
         }
 
