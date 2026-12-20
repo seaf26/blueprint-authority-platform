@@ -42,7 +42,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroupButton } from "@/components/ui/input-group";
 import { Message, MessageContent } from "@/components/ui/message";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { type AgentFillForm, requestAgentFill, useAgentSent } from "@/lib/agent-fill";
+import { AGENT_SENT_EVENT, type AgentFillForm, requestAgentFill } from "@/lib/agent-fill";
 import { askKey, readKeptChat, writeKeptChat } from "@/lib/ai/ask-history";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
@@ -317,10 +317,15 @@ export function SiteAgentWorkspace({
   // agent shows what was prepared and what was really sent. The photo is not kept.
   const accountId = useViewerAccountId();
   const keptKey = accountId ? askKey(accountId, "site-agent") : null;
-  const [restored, setRestored] = useState(false);
-  useEffect(() => {
-    if (!keptKey || restored) return;
-    setRestored(true);
+  const keep = (
+    plan: { reply: string; steps: Step[]; contractId: string; request: string } | null,
+    states: StepState[],
+    labels: string[],
+  ) => {
+    if (keptKey) writeKeptChat(keptKey, plan ? [{ ...plan, states, labels }] : []);
+  };
+  const restore = () => {
+    if (!keptKey) return;
     const [kept] = readKeptChat(keptKey, isKeptPlan);
     if (!kept || !places.some((item) => item.contractId === kept.contractId)) return;
     setResult({
@@ -332,39 +337,16 @@ export function SiteAgentWorkspace({
     });
     setStepStates(kept.states);
     setSentLabels(kept.labels);
-  }, [keptKey, restored, places]);
+  };
+  const restoreRef = useRef(restore);
+  restoreRef.current = restore;
+  // Opening the panel shows the kept plan; a form sent while it is open updates it at once.
   useEffect(() => {
-    if (!keptKey || !restored) return;
-    writeKeptChat(
-      keptKey,
-      result
-        ? [
-            {
-              reply: result.reply,
-              steps: result.steps,
-              contractId: result.contractId,
-              request: result.request,
-              states: stepStates,
-              labels: sentLabels,
-            },
-          ]
-        : [],
-    );
-  }, [keptKey, restored, result, stepStates, sentLabels]);
-  // A form on the Site page was really sent: the first filled step of that form on that contract becomes "Sent".
-  useAgentSent((sent) => {
-    if (!result || result.contractId !== sent.contractId) return;
-    const index = result.steps.findIndex(
-      (step, at) => step.form === sent.form && (stepStates[at] ?? "waiting") === "filled",
-    );
-    if (index < 0) return;
-    setStepStates((states) => states.map((state, at) => (at === index ? "sent" : state)));
-    setSentLabels((labels) => {
-      const next = [...labels];
-      next[index] = sent.label;
-      return next;
-    });
-  });
+    restoreRef.current();
+    const again = () => restoreRef.current();
+    window.addEventListener(AGENT_SENT_EVENT, again);
+    return () => window.removeEventListener(AGENT_SENT_EVENT, again);
+  }, [keptKey]);
 
   // The contract on screen, when the person may use the agent there; otherwise their first.
   const onScreen = search.get("contractId");
@@ -402,8 +384,10 @@ export function SiteAgentWorkspace({
         return;
       }
       setResult({ reply: data.reply, steps: data.steps, contractId: place.contractId, photo, request: text });
-      setStepStates(data.steps.map(() => "waiting"));
+      const fresh: StepState[] = data.steps.map(() => "waiting");
+      setStepStates(fresh);
       setSentLabels([]);
+      keep({ reply: data.reply, steps: data.steps, contractId: place.contractId, request: text }, fresh, []);
       onRemaining(Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0);
     } catch {
       setProblem(copy.failed.other);
@@ -439,8 +423,10 @@ export function SiteAgentWorkspace({
 
   function confirm(index: number) {
     const step = result?.steps[index];
-    if (!step || step.status !== "ready") return;
-    setStepStates((states) => states.map((state, at) => (at === index ? "filled" : state)));
+    if (!step || step.status !== "ready" || !result) return;
+    const next = result.steps.map((_, at) => (at === index ? "filled" : (stepStates[at] ?? "waiting")));
+    setStepStates(next);
+    keep(result, next, sentLabels);
     openForm(step, true);
   }
 
@@ -449,6 +435,7 @@ export function SiteAgentWorkspace({
     : -1;
 
   function startAgain() {
+    keep(null, [], []);
     setResult(null);
     setStepStates([]);
     setSentLabels([]);
@@ -601,11 +588,11 @@ export function SiteAgentWorkspace({
                                 {copy.confirm}
                               </Button>
                               <Button
-                                onClick={() =>
-                                  setStepStates((states) =>
-                                    states.map((value, at) => (at === index ? "skipped" : value)),
-                                  )
-                                }
+                                onClick={() => {
+                                  const next = stepStates.map((value, at) => (at === index ? "skipped" : value));
+                                  setStepStates(next);
+                                  keep(result, next, sentLabels);
+                                }}
                                 size="sm"
                                 type="button"
                                 variant="ghost"
