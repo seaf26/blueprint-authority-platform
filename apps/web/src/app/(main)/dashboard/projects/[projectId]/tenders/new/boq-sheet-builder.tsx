@@ -36,6 +36,7 @@ import { type BoqSheetCopy, boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
+import { unitLabel } from "@/lib/units/unit-label";
 
 import {
   activeCategories,
@@ -414,7 +415,7 @@ function SheetEditor({
     library.status === "ready" &&
     library.items.some(
       (item) =>
-        item.unit.trim() === line.unit.trim() &&
+        unitLabel(item.unit, "en") === unitLabel(line.unit, "en") &&
         [item.description, item.descriptionAr, item.descriptionEn].some(
           (text) => (text ?? "").trim() === line.description.trim(),
         ),
