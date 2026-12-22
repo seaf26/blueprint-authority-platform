@@ -430,7 +430,9 @@ function SheetEditor({
   // biome-ignore lint/correctness/useExhaustiveDependencies: schedule only touches refs
   const saveNow = useCallback(async (): Promise<SheetMeta | null> => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    if (savingRef.current !== null) await savingRef.current;
+    // Loop: while this call waited, another waiter (the autosave timer) may have started a newer save.
+    // Returning before that one ends would hand back an out-of-date record version.
+    while (savingRef.current !== null) await savingRef.current;
     if (!dirtyRef.current && metaRef.current) return metaRef.current;
     const run = (async () => {
       dirtyRef.current = false;

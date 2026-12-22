@@ -266,7 +266,7 @@ export function LibraryPicker({
           </div>
         </>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-background sticky bottom-0 -mb-5 pt-2 pb-5 flex flex-wrap items-center gap-2">
         <Button
           type="button"
           disabled={ticked.length === 0}
@@ -614,7 +614,7 @@ export function SectionPicker({
           </ul>
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-background sticky bottom-0 -mb-5 pt-2 pb-5 flex flex-wrap items-center gap-2">
         <Button
           type="button"
           disabled={!category && groups.length === 0}
@@ -780,7 +780,7 @@ export function SaveToLibrary({
           {state.text}
         </p>
       ) : null}
-      <div className="flex gap-2">
+      <div className="bg-background sticky bottom-0 -mb-5 pt-2 pb-5 flex gap-2">
         <Button type="button" disabled={state.kind === "saving"} onClick={() => void save()}>
           {state.kind === "saving" ? words.saving : words.save}
         </Button>
