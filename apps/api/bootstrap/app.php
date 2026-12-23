@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('site:quality-report:notify')->hourly()->withoutOverlapping()->onOneServer();
         $schedule->command('blocker-help:deliver-chat')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('notifications:send-daily-digests')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+        $schedule->command('equipment:send-paper-warnings')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('outbox:relay --limit=100')->everyMinute()->withoutOverlapping()->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {

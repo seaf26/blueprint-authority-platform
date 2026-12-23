@@ -9,6 +9,7 @@ import {
   ListOrdered,
   type LucideIcon,
   ShieldCheck,
+  Truck,
   Users,
 } from "lucide-react";
 
@@ -229,6 +230,14 @@ export const sidebarItems: NavGroup[] = [
         icon: Building2,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
       },
+      // Spec 367 (owner decisions 23 Dec 2026): a contractor's own machines, never shown to another company.
+      {
+        id: "company-equipment",
+        title: "Equipment",
+        url: "/dashboard/company/equipment",
+        icon: Truck,
+        visibleForCompanyTypes: ["Contractor"],
+      },
       {
         id: "access-administration",
         title: "Role access",
@@ -306,6 +315,7 @@ export function sidebarItemsFor(
     "site-concrete": messages.siteConcrete,
     "site-risks": messages.siteRisks,
     "site-staff-tasks": messages.siteStaffTasks,
+    "site-machine-papers": messages.siteMachinePapers,
     "site-changes": messages.siteChanges,
     payments: messages.payments,
     tenders: messages.myTenders,
@@ -320,6 +330,7 @@ export function sidebarItemsFor(
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
     "company-profile": messages.companyProfile,
+    "company-equipment": messages.companyEquipment,
     library: messages.library,
     "company-rates": messages.companyRates,
     "company-price-buildups": messages.companyPriceBuildups,

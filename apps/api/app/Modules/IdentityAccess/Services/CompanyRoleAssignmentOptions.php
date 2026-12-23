@@ -43,7 +43,7 @@ final readonly class CompanyRoleAssignmentOptions
             ...$this->ownerPlaces($company, $ownerRoles),
             ...$this->designPlaces($company->id, $designRoles),
             ...$this->executionPlaces($company->id, $executionRoles),
-            ...$this->contractorPlaces($company->id, $contractorRoles),
+            ...$this->contractorPlaces($company, $contractorRoles),
         ];
         $places = [];
         foreach ($candidates as [$place, $candidateRoleIds]) {
@@ -179,12 +179,17 @@ final readonly class CompanyRoleAssignmentOptions
      * @param  list<string>  $roleIds
      * @return list<array{0:array<string,?string>,1:list<string>}>
      */
-    private function contractorPlaces(string $companyId, array $roleIds): array
+    private function contractorPlaces(Company $company, array $roleIds): array
     {
         if ($roleIds === []) {
             return [];
         }
-        $places = [];
+        $companyId = $company->id;
+        // Company-wide contractor roles (spec 367, Equipment Manager); the caller keeps only roles given for a company.
+        $places = [[[
+            'kind' => 'company', 'company_id' => $company->id, 'label' => $company->label, 'project_label' => null,
+            'project_id' => null, 'tender_id' => null, 'contract_id' => null,
+        ], $roleIds]];
         $tenders = DB::table('tender_registrations as registration')
             ->join('tender_packages as tender', 'tender.id', '=', 'registration.tender_package_id')
             ->join('projects', 'projects.id', '=', 'tender.project_id')

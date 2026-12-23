@@ -53,6 +53,7 @@ export function PlaceBar({
         reach: project.reach,
         // Only names the page you are on; the menu itself shows the link to site staff alone.
         showStaffTasks: true,
+        showMachinePapers: true,
       })
     : [];
   const { stage, page } = activeRouteOf(stages, pathname);

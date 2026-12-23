@@ -13,6 +13,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/equipment",
+      "name": "equipment.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/equipment-papers/{paperId}/content",
+      "name": "equipment.papers.content"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/invitations",
       "name": "identity-access.invitations.index"
     },
@@ -250,6 +260,16 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file/{fileVersionId}",
       "name": "contracts.programme.source.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/shared-equipment-papers",
+      "name": "equipment.shared-papers.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/shared-equipment-papers/{paperId}/content",
+      "name": "equipment.shared-papers.content"
     },
     {
       "method": "GET",
@@ -790,6 +810,26 @@
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/site/quality-dashboard",
       "name": "site.quality-dashboard.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment",
+      "name": "equipment.machines.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-papers/{paperId}/commands:remove",
+      "name": "equipment.papers.remove"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-papers/{paperId}/commands:share",
+      "name": "equipment.papers.share"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment/{machineId}/papers",
+      "name": "equipment.papers.store"
     },
     {
       "method": "POST",
@@ -2035,6 +2075,16 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence",
       "name": "tender.prequalification-evidence.upload"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/equipment-papers/{paperId}",
+      "name": "equipment.papers.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/equipment/{machineId}",
+      "name": "equipment.machines.update"
     },
     {
       "method": "PUT",

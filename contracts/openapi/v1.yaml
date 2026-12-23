@@ -466,6 +466,24 @@ paths:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes'
   /api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes~1{minutesId}~1commands:confirm'
+  /api/v1/company/equipment:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment'
+  /api/v1/company/equipment/{machineId}:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}'
+  /api/v1/company/equipment/{machineId}/papers:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}~1papers'
+  /api/v1/company/equipment-papers/{paperId}:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}'
+  /api/v1/company/equipment-papers/{paperId}/commands:remove:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}~1commands:remove'
+  /api/v1/company/equipment-papers/{paperId}/commands:share:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}~1commands:share'
+  /api/v1/company/equipment-papers/{paperId}/content:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}~1content'
+  /api/v1/contracts/{contractId}/shared-equipment-papers:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1shared-equipment-papers'
+  /api/v1/contracts/{contractId}/shared-equipment-papers/{paperId}/content:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1shared-equipment-papers~1{paperId}~1content'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

@@ -36,6 +36,8 @@ final class ScopedGrantRoleCatalogue
         'contractor-site-manager' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
         'contractor-site-engineer' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
         'contractor-document-controller' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
+        // Spec 367: looks after the whole company's machines, which move between projects, so it is given for the company.
+        'contractor-equipment-manager' => ['company_type' => 'Contractor', 'contexts' => ['company']],
         'execution-resident-engineer' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-site-engineer' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-scheduler' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
@@ -217,6 +219,11 @@ final class ScopedGrantRoleCatalogue
             'contract' => [
                 'contract.read', 'payments.ipc.submit', 'site.daily-report.revise', 'site.daily-report.submit', 'site.drawing.submit',
                 'site.ir.submit', 'site.rfi.read', 'site.rfi.submit',
+            ],
+        ],
+        'contractor-equipment-manager' => [
+            'company' => [
+                'equipment.manage',
             ],
         ],
         'execution-resident-engineer' => [

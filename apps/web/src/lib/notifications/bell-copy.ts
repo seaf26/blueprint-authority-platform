@@ -1,5 +1,7 @@
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
+import { PAPER_TYPES, paperName, paperTimeLeft } from "../company/machine-papers.mjs";
+
 /**
  * Navbar notifications (owner request 16 Dec 2026). Wording of each notice, English and Arabic. The titles repeat the
  * ones in the daily digest e-mail and the project inbox so a person reads the same sentence everywhere.
@@ -12,7 +14,8 @@ export type BellKind =
   | "team-chat-message"
   | "team-member-left"
   | "access-ended"
-  | "blocker-help";
+  | "blocker-help"
+  | "equipment-paper";
 
 export type BellItem = {
   id: string;
@@ -28,6 +31,10 @@ export type BellItem = {
   unreadMessages?: number;
   /** Blocker reminders marked urgent by the person who is blocked (owner request 17 Dec 2026). */
   urgent?: boolean;
+  /** Machine paper warnings (spec 367): the machine, the paper's own name if it has one, and the days left. */
+  machineLabel?: string;
+  paperTitle?: string | null;
+  daysLeft?: number;
   targetPath: string;
   readAt: string | null;
   occurredAt: string;
@@ -145,6 +152,7 @@ export const bellCopy = {
     endedTitle: "Your access to {project} as {role} ended.",
     blockerTitle: "{person} is waiting on you: {subject} — {what}.",
     urgentPrefix: "URGENT: ",
+    paperTitle: "{machine}: {paper} — {left}.",
     fallbackTitle: "Something new happened on your project.",
     pageIntro: "Everything new across your projects, newest first.",
     newBadge: "New",
@@ -167,6 +175,7 @@ export const bellCopy = {
     endedTitle: "انتهى وصولك إلى مشروع {project} بدور {role}.",
     blockerTitle: "{person} ينتظرك: {subject} — {what}.",
     urgentPrefix: "عاجل: ",
+    paperTitle: "{machine}: {paper} — {left}.",
     fallbackTitle: "حدث جديد في مشروعك.",
     pageIntro: "كل جديد في مشاريعك، الأحدث أولًا.",
     newBadge: "جديد",
@@ -209,6 +218,13 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{subject}", item.drawingNumber ?? item.projectLabel)
       .replace("{what}", BLOCKER_WHAT[item.code]?.[locale] ?? copy.fallbackTitle);
   }
+  if (item.kind === "equipment-paper") {
+    const type = PAPER_TYPES.find((known) => item.code === `equipment-paper-${known}`) ?? "other";
+    return copy.paperTitle
+      .replace("{machine}", item.machineLabel ?? "")
+      .replace("{paper}", paperName({ type, title: item.paperTitle ?? null }, locale))
+      .replace("{left}", paperTimeLeft(item.daysLeft ?? 0, locale).text);
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -235,6 +251,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Where a click goes. Project notices use the checked "open" route; the other kinds go to a fixed page of the project. */
 export function bellHref(item: BellItem): string | null {
+  // A machine in the company yard belongs to no project, so this one is checked before the project id.
+  if (item.kind === "equipment-paper") {
+    return item.targetPath === "/dashboard/company/equipment" ? item.targetPath : null;
+  }
   if (!UUID.test(item.projectId) || !UUID.test(item.id)) return null;
   const project = `/dashboard/projects/${item.projectId}`;
   const U = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -282,6 +302,7 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "team-member-left",
         "access-ended",
         "blocker-help",
+        "equipment-paper",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       typeof item.projectId !== "string" ||

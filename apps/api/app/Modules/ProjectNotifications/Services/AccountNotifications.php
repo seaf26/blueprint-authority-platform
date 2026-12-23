@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Contracts\Services\ContractTeamChat;
 use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
 use App\Modules\Design\Services\DesignRecentActivity;
+use App\Modules\Equipment\EquipmentWarnings;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ final readonly class AccountNotifications
         private DesignRecentActivity $design,
         private ContractTeamChat $chat,
         private ContractTeamChatReadMarks $chatReadMarks,
+        private EquipmentWarnings $equipment,
     ) {}
 
     /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
@@ -166,6 +168,11 @@ final readonly class AccountNotifications
         }
 
         $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects)];
+        // Spec 367: a contractor's own machine papers that are running out.
+        $account = $this->authority->activeCustomerAccountForId($accountId);
+        if ($account !== null) {
+            $items = [...$items, ...$this->equipment->bellItems($account)];
+        }
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')
             ->where('customer_account_id', $accountId)

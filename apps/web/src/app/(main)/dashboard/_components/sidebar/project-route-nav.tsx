@@ -75,6 +75,11 @@ export function ProjectRouteNav({
   const teamChatState = useTeamChatAccess(context.contractId, /\/contracts\/[^/]+\/chat(\/|$)/.test(pathname));
   const canReadTeamChat = teamChatState.canRead;
   const canOpenStaffTasks = useContractAccess(context.contractId, "staff-tasks");
+  // Only the supervising consultant's Resident Engineer reads shared machine papers, so nobody else's menu asks.
+  const canOpenMachinePapers = useContractAccess(
+    companyTypes.includes("Consultant") ? context.contractId : undefined,
+    "shared-equipment-papers",
+  );
   const refusedContractPages = useRefusedContractPages(context.contractId, CONTRACT_PAGE_ACCESS_ROUTES);
   const counts = useNavCounts(context.contractId);
   const aiAvailable = useAiAssistantAvailable(project.id);
@@ -106,6 +111,7 @@ export function ProjectRouteNav({
         reach: project.reach,
         hideTeamChat: canReadTeamChat === false,
         showStaffTasks: canOpenStaffTasks === true,
+        showMachinePapers: canOpenMachinePapers === true,
         refusedContractPages,
         showBoqSheets: canOpenBoqSheets === true,
       })
@@ -123,6 +129,7 @@ export function ProjectRouteNav({
       companyTypes,
       canReadTeamChat,
       canOpenStaffTasks,
+      canOpenMachinePapers,
       refusedContractPages,
       canOpenBoqSheets,
       contracts,

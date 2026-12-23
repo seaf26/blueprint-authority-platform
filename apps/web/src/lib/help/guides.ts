@@ -886,6 +886,70 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "contractor-equipment",
+    company: "Contractor",
+    roles: ["contractor-equipment-manager"],
+    title: t("Contractor equipment manager", "مدير المعدات لدى المقاول"),
+    who: t(
+      "You keep your company's list of machines and the papers each one needs, and renew them before they end.",
+      "تحتفظ بقائمة معدات شركتك والأوراق التي تحتاجها كل معدة، وتجددها قبل انتهائها.",
+    ),
+    where: [
+      t(
+        "Company > Equipment: every machine, where it is, and its papers.",
+        "الشركة > المعدات: كل معدة ومكانها وأوراقها.",
+      ),
+      t(
+        "The bell warns you 30 days before a paper ends, 7 days before, and on its last day.",
+        "ينبهك الجرس قبل انتهاء الورقة بـ ٣٠ يومًا، وقبلها بـ ٧ أيام، وفي آخر يوم لها.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Add a machine", "إضافة معدة"),
+        steps: [
+          t("In the menu, open Equipment, then Add machine.", "من القائمة افتح المعدات ثم «إضافة معدة»."),
+          t(
+            "Enter its name and code, whether it is owned or rented, and where it is now. Save.",
+            "أدخل اسمها وكودها، وهل هي مملوكة أم مستأجرة، ومكانها الآن. احفظ.",
+          ),
+        ],
+      },
+      {
+        title: t("Add or renew a paper", "إضافة ورقة أو تجديدها"),
+        steps: [
+          t(
+            "On the machine, press Add paper, or Renew on a paper that is ending.",
+            "على المعدة اضغط «إضافة ورقة»، أو «تجديد» على ورقة قاربت على الانتهاء.",
+          ),
+          t(
+            "Choose a photo or PDF of the paper, enter the date it is valid until, and save.",
+            "اختر صورة الورقة أو ملف PDF، وأدخل تاريخ انتهاء صلاحيتها، ثم احفظ.",
+          ),
+          t(
+            "Tick the box if the machine must have this paper. If such a paper ends, the machine cannot be sent to a project until you renew it.",
+            "علّم المربع إذا كانت الورقة إلزامية للمعدة. إذا انتهت ورقة إلزامية، لا يمكن إرسال المعدة إلى مشروع حتى تجددها.",
+          ),
+        ],
+      },
+      {
+        title: t("Show a safety paper to the Resident Engineer", "عرض ورقة سلامة على المهندس المقيم"),
+        steps: [
+          t(
+            "On a machine that is at a site, press Share next to the paper. Stop sharing hides it again.",
+            "على معدة موجودة في موقع اضغط «مشاركة» بجانب الورقة. «إيقاف المشاركة» يخفيها من جديد.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Only your company sees the list. The Resident Engineer sees only the papers you share.",
+        "لا يرى القائمة إلا شركتك. ويرى المهندس المقيم الأوراق التي تشاركها فقط.",
+      ),
+    ],
+  },
+  {
     id: "platform-admin",
     company: "Platform",
     roles: ["platform-tender-operations"],
@@ -1037,6 +1101,10 @@ export const GUIDE_SCREENS: Readonly<Record<string, GuideText>> = {
   ),
   "contractor-estimator": t("Rate library: your company's private rates.", "مكتبة الأسعار: أسعار شركتك الخاصة."),
   "contractor-site": t("Site forms: one button for each paper form.", "النماذج الميدانية: زر لكل نموذج ورقي."),
+  "contractor-equipment": t(
+    "Equipment: your machines, where they are, and their papers.",
+    "المعدات: معداتك ومكانها وأوراقها.",
+  ),
   "platform-admin": t(
     "Customer companies: add a company and its first administrator.",
     "الشركات العميلة: إضافة شركة ومسؤولها الأول.",

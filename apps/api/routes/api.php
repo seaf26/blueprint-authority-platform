@@ -94,6 +94,7 @@ use App\Modules\Design\Http\Controllers\UnfreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\UpdateDesignDrawingSheetDetailsController;
 use App\Modules\Design\Http\Controllers\UploadDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterController;
+use App\Modules\Equipment\Http\EquipmentController;
 use App\Modules\Foundation\Http\Controllers\HealthController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountActivationController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
@@ -472,6 +473,26 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('buildupId')->name('company-rates.buildups.rate-suggestions.show');
         Route::post('company/price-buildups/{buildupId}/rate-suggestions', [BoqRateSuggestionsController::class, 'suggest'])
             ->whereUuid('buildupId')->middleware('throttle:20,1')->name('company-rates.buildups.rate-suggestions.create');
+        // Spec 367: a contractor's own machines and their papers; the Resident Engineer reads only the shared papers.
+        Route::get('company/equipment', [EquipmentController::class, 'index'])->name('equipment.index');
+        Route::post('company/equipment', [EquipmentController::class, 'storeMachine'])
+            ->middleware('throttle:60,1')->name('equipment.machines.store');
+        Route::put('company/equipment/{machineId}', [EquipmentController::class, 'updateMachine'])
+            ->whereUuid('machineId')->middleware('throttle:60,1')->name('equipment.machines.update');
+        Route::post('company/equipment/{machineId}/papers', [EquipmentController::class, 'storePaper'])
+            ->whereUuid('machineId')->middleware('throttle:30,1')->name('equipment.papers.store');
+        Route::put('company/equipment-papers/{paperId}', [EquipmentController::class, 'updatePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('equipment.papers.update');
+        Route::post('company/equipment-papers/{paperId}/commands:remove', [EquipmentController::class, 'removePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('equipment.papers.remove');
+        Route::post('company/equipment-papers/{paperId}/commands:share', [EquipmentController::class, 'sharePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('equipment.papers.share');
+        Route::get('company/equipment-papers/{paperId}/content', [EquipmentController::class, 'paperContent'])
+            ->whereUuid('paperId')->name('equipment.papers.content');
+        Route::get('contracts/{contractId}/shared-equipment-papers', [EquipmentController::class, 'sharedIndex'])
+            ->whereUuid('contractId')->name('equipment.shared-papers.index');
+        Route::get('contracts/{contractId}/shared-equipment-papers/{paperId}/content', [EquipmentController::class, 'sharedContent'])
+            ->whereUuid(['contractId', 'paperId'])->name('equipment.shared-papers.content');
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])
             ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
