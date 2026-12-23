@@ -21,15 +21,27 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${onboardingMessages[locale].contractDraft.title} | Blueprint Authority` };
 }
 
-export default async function ContractDraftPage({ params }: { params: Promise<{ projectId: string; contractId: string }> }) {
+export default async function ContractDraftPage({
+  params,
+}: {
+  params: Promise<{ projectId: string; contractId: string }>;
+}) {
   const [{ projectId, contractId }, cookieStore] = await Promise.all([params, cookies()]);
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const locale = await projectDashboardLocale(handle, projectId, resolveDashboardLocale(cookieStore.get("ba_locale")?.value));
+  const locale = await projectDashboardLocale(
+    handle,
+    projectId,
+    resolveDashboardLocale(cookieStore.get("ba_locale")?.value),
+  );
   const copy = onboardingMessages[locale];
   const text = copy.contractDraft;
 
-  const result = await onboardingSessionRequest(handle, "GET", `/api/v1/contracts/${encodeURIComponent(contractId)}/draft`);
+  const result = await onboardingSessionRequest(
+    handle,
+    "GET",
+    `/api/v1/contracts/${encodeURIComponent(contractId)}/draft`,
+  );
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
@@ -49,8 +61,12 @@ export default async function ContractDraftPage({ params }: { params: Promise<{ 
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>{result.status === "failed" && result.httpStatus < 500 ? text.denied : text.unavailable}</CardTitle>
-            <CardDescription>{copy.common.unavailable}</CardDescription>
+            <CardTitle>
+              {result.status === "failed" && result.httpStatus < 500 ? text.denied : text.unavailable}
+            </CardTitle>
+            {result.status === "failed" && result.httpStatus < 500 ? null : (
+              <CardDescription>{copy.common.unavailable}</CardDescription>
+            )}
           </CardHeader>
         </Card>
       )}

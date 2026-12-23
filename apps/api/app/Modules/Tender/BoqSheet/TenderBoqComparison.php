@@ -30,6 +30,65 @@ final readonly class TenderBoqComparison
         private TenderFinancialEnvelopeCipher $cipher,
     ) {}
 
+    /**
+     * Owner request 19 Dec 2026: the contract's bill of quantities starts from the awarded bid. Returns the issued
+     * sections and that bid's rates by line id, or null when the tender was not priced in the BOQ sheet or the sealed
+     * envelope cannot be read. The caller has already checked who may act.
+     *
+     * @return array{sections:list<array<string,mixed>>,rates:array<string,string>}|null
+     */
+    public function awardedBidLines(string $tenderId, string $sealedBidId): ?array
+    {
+        $package = DB::table('tender_packages')->where('id', $tenderId)->first(['id', 'project_id']);
+        $session = DB::table('tender_opening_sessions')->where('tender_package_id', $tenderId)->first();
+        $boqFile = DB::table('tender_package_file_versions')->where('tender_package_id', $tenderId)->where('kind', 'boq')->value('file_version_id');
+        if ($package === null || $session === null || $boqFile === null) {
+            return null;
+        }
+        $sheet = DB::table('tender_boq_sheets')->where('issued_file_version_id', $boqFile)
+            ->where('project_id', $package->project_id)->whereNotNull('issued_sections')->first();
+        $issued = $sheet === null ? null : json_decode((string) $sheet->issued_sections, true);
+        $row = DB::table('tender_opening_session_bids')->where('session_id', $session->id)->where('sealed_bid_id', $sealedBidId)
+            ->first(['financial_envelope_id', 'content_sha256']);
+        if (! is_array($issued) || $row === null) {
+            return null;
+        }
+        $envelope = DB::table('tender_bid_draft_financial_envelopes')->where('id', $row->financial_envelope_id)->first();
+        if ($envelope === null) {
+            return null;
+        }
+        try {
+            $bytes = $this->cipher->open(
+                (string) $envelope->ciphertext, (string) $envelope->nonce, (string) $envelope->authentication_tag,
+                (string) $envelope->tender_package_id, (string) $envelope->project_id, (string) $envelope->company_id,
+                (string) $envelope->draft_id, (string) $envelope->registration_id,
+            );
+        } catch (Throwable) {
+            return null;
+        }
+        if (! hash_equals((string) $row->content_sha256, hash('sha256', $bytes))) {
+            return null;
+        }
+        $ids = [];
+        foreach ($issued as $section) {
+            foreach ($section['lines'] ?? [] as $line) {
+                $ids[] = (string) $line['id'];
+            }
+        }
+        $read = BoqPricedWorkbook::read($bytes, $ids);
+        if ($read === null) {
+            return null;
+        }
+        $rates = [];
+        foreach ($read['lines'] as $id => $found) {
+            if (($found['rate'] ?? null) !== null) {
+                $rates[(string) $id] = (string) $found['rate'];
+            }
+        }
+
+        return ['sections' => $issued, 'rates' => $rates];
+    }
+
     /** @return array{status:string,data?:array<string,mixed>} */
     public function read(User $user, string $tenderId): array
     {

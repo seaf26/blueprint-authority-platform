@@ -51,8 +51,6 @@ export default async function Page({ params }: Props) {
   return (
     <PageFrame locale={locale}>
       <WorkspaceHeader locale={locale} title={programmeCopy[locale].title} description={programmeCopy[locale].description} action={<Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{programmeCopy[locale].project}</Link></Button>} />
-      <Card><CardHeader><CardTitle>{programmeCopy[locale].contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi></CardTitle><CardDescription><bdi dir="auto">{contractState}</bdi></CardDescription></CardHeader></Card>
-      <ContractTermsPreview contractId={contractId} locale={locale} />
       <ProgrammeNotifications
         projectId={projectId}
         contractId={contractId}
@@ -62,7 +60,8 @@ export default async function Page({ params }: Props) {
         items={notifications.status === "ready" ? notifications.items.filter((item): item is typeof item & { code: "contract-programme-approved" | "contract-programme-returned" } => (item.code === "contract-programme-approved" || item.code === "contract-programme-returned") && item.targetPath.startsWith(`/dashboard/projects/${projectId}/contracts/${contractId}/programme#programme-revision-`)) : []}
         copy={programmeCopy[locale].notifications}
       />
-      <ProgrammeWorkspace contractId={contractId} projectId={projectId} locale={locale} timeZone={timeZone} initial={result.workspace as unknown as ProgrammeWorkspaceData} />
+      <ProgrammeWorkspace contractId={contractId} projectId={projectId} locale={locale} timeZone={timeZone} contractState={contractState} initial={result.workspace as unknown as ProgrammeWorkspaceData} />
+      <ContractTermsPreview contractId={contractId} locale={locale} />
     </PageFrame>
   );
 }

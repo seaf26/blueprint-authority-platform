@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
+use App\Modules\CompanyPeople\Http\CompanyPeopleController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\CompanySubscriptions\Http\Controllers\ActivateCompanySubscriptionController;
@@ -111,6 +112,7 @@ use App\Modules\IdentityAccess\Http\Controllers\DisplayPreferencesController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController;
 use App\Modules\IdentityAccess\Http\Controllers\NarrowScopedAccessGrantController;
+use App\Modules\IdentityAccess\Http\Controllers\ChangeScopedAccessGrantDisciplinesController;
 use App\Modules\IdentityAccess\Http\Controllers\PasswordStatusController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
@@ -389,6 +391,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.opening-session.minutes.record');
         Route::post('tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm', [TenderOpeningAwardController::class, 'confirmMinutes'])
             ->whereUuid('tenderId')->whereUuid('minutesId')->name('tender.opening-session.minutes.confirm');
+        Route::post('tenders/{tenderId}/opening-session/recommendation', [TenderOpeningAwardController::class, 'recommend'])
+            ->whereUuid('tenderId')->name('tender.opening-session.recommendation.record');
+        Route::post('tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer', [TenderOpeningAwardController::class, 'answerRecommendation'])
+            ->whereUuid('tenderId')->whereUuid('recommendationId')->name('tender.opening-session.recommendation.answer');
         Route::get('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'letter'])
             ->whereUuid('tenderId')->name('tender.letter-of-award.show');
         Route::post('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'award'])
@@ -493,6 +499,31 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('equipment.shared-papers.index');
         Route::get('contracts/{contractId}/shared-equipment-papers/{paperId}/content', [EquipmentController::class, 'sharedContent'])
             ->whereUuid(['contractId', 'paperId'])->name('equipment.shared-papers.content');
+        // Spec 368: HR part 1. A company's own people and their papers; nothing here is readable by another company.
+        Route::get('company/people', [CompanyPeopleController::class, 'index'])->name('company-people.index');
+        Route::post('company/people', [CompanyPeopleController::class, 'store'])
+            ->middleware('throttle:60,1')->name('company-people.store');
+        Route::get('company/people/settings', [CompanyPeopleController::class, 'settings'])->name('company-people.settings.show');
+        Route::put('company/people/settings', [CompanyPeopleController::class, 'updateSettings'])
+            ->middleware('throttle:10,1')->name('company-people.settings.update');
+        Route::get('company/people/{personId}', [CompanyPeopleController::class, 'show'])
+            ->whereUuid('personId')->name('company-people.show');
+        Route::put('company/people/{personId}', [CompanyPeopleController::class, 'update'])
+            ->whereUuid('personId')->middleware('throttle:60,1')->name('company-people.update');
+        Route::post('company/people/{personId}/papers', [CompanyPeopleController::class, 'storePaper'])
+            ->whereUuid('personId')->middleware('throttle:30,1')->name('company-people.papers.store');
+        Route::post('company/people/{personId}/corrections', [CompanyPeopleController::class, 'askCorrection'])
+            ->whereUuid('personId')->middleware('throttle:10,1')->name('company-people.corrections.store');
+        Route::put('company/people-papers/{paperId}', [CompanyPeopleController::class, 'updatePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.update');
+        Route::post('company/people-papers/{paperId}/commands:remove', [CompanyPeopleController::class, 'removePaper'])
+            ->whereUuid('paperId')->middleware('throttle:30,1')->name('company-people.papers.remove');
+        Route::post('company/people-papers/{paperId}/commands:show-number', [CompanyPeopleController::class, 'showNumber'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.show-number');
+        Route::get('company/people-papers/{paperId}/content', [CompanyPeopleController::class, 'paperContent'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.content');
+        Route::post('company/people-corrections/{correctionId}/commands:decide', [CompanyPeopleController::class, 'decideCorrection'])
+            ->whereUuid('correctionId')->middleware('throttle:60,1')->name('company-people.corrections.decide');
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])
             ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
@@ -511,6 +542,8 @@ Route::prefix('v1')->group(function (): void {
             ->name('identity-access.scoped-access-grants.issue');
         Route::patch('access-grants/{grantId}:narrow', NarrowScopedAccessGrantController::class)
             ->whereUuid('grantId')->name('identity-access.scoped-access-grants.narrow');
+        Route::post('access-grants/{grantId}:disciplines', ChangeScopedAccessGrantDisciplinesController::class)
+            ->whereUuid('grantId')->name('identity-access.scoped-access-grants.disciplines');
         Route::post('access-grants/{grantId}:revoke', RevokeScopedAccessGrantController::class)
             ->whereUuid('grantId')->name('identity-access.scoped-access-grants.revoke');
         Route::post('projects', CreateProjectController::class)->name('projects.create');
@@ -1295,6 +1328,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('gradeDisputeId')->name('site.grade-disputes.history');
         Route::post('site/ncrs', RaiseManualSiteNcrController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.raise');
+        Route::get('contracts/{contractId}/site/ncr-raise-options', \App\Modules\Site\Http\Controllers\SiteNcrRaiseOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.ncrs.raise-options');
         Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)
             ->whereUuid('contractId')
             ->name('site.ncrs.index');

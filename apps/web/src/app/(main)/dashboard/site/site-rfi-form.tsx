@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { useAgentFill } from "@/lib/agent-fill";
+import { markAgentFormSent, useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
@@ -21,7 +22,6 @@ import { PinPicturePreview } from "./drawing-markup/pin-picture-preview";
 import { issueAssistantCopy } from "./site-assistant-copy";
 import { type SiteAssistantNotes, SiteInspectionAssistant } from "./site-inspection-assistant";
 
-import { FileDropInput } from "@/components/file-drop-input";
 /** Spec 351: what the RFI assistant fills in. The drawing is always one of this form's own options. */
 type RfiDraft = { drawingId: string | null; subject: string | null; question: string | null };
 
@@ -228,6 +228,7 @@ export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
       });
       if (response.ok) {
         setSubmitted(true);
+        markAgentFormSent({ form: "rfi", contractId, label: "" });
         setMessage(copy.messages.submitted);
         navigation.clearDirty("site-rfi-compose");
         return;

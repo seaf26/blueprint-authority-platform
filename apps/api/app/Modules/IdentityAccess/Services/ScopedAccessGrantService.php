@@ -6,6 +6,7 @@ use App\Modules\Foundation\Services\AppendSharedAuditEvent;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorization;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantRoleCatalogue;
+use App\Modules\IdentityAccess\DTOs\ChangeScopedAccessGrantDisciplines;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
@@ -17,6 +18,7 @@ use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdenti
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\IdentityAccessAuditRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
+use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use DomainException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
@@ -33,6 +35,7 @@ final readonly class ScopedAccessGrantService
         private IdentityAccessAuditRepository $audits,
         private ScopedGrantMutationAuthorizer $authorizer,
         private PermittedProjectListProjectionCache $projectProjections,
+        private CompanyWideRoleSync $companyWideRoles,
         private AppendSharedAuditEvent $sharedAuditEvents,
         private ScopedGrantRoleCatalogue $roles,
     ) {}
@@ -104,6 +107,9 @@ final readonly class ScopedAccessGrantService
         });
 
         $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+        if ($grant->scope_kind === 'company') {
+            $this->companyWideRoles->syncCompany((string) $grant->company_id);
+        }
 
         return $grant;
     }
@@ -271,6 +277,11 @@ final readonly class ScopedAccessGrantService
         $until = $this->tenderSelfRegistrationUntil($customerAccountId);
         $permissionIds = $this->roles->defaultPermissions($roleId, 'tender');
         $account = $this->accounts->find($customerAccountId);
+        if ($account !== null) {
+            // The company's whole-company roles now cover this tender too (owner decision 19 Dec 2026).
+            $companyId = (string) $account->company_id;
+            $this->database->afterCommit(fn () => $this->companyWideRoles->syncCompany($companyId));
+        }
         if ($until === null || $permissionIds === [] || $account === null) {
             return null;
         }
@@ -477,8 +488,60 @@ final readonly class ScopedAccessGrantService
         });
 
         $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+        if ($grant->scope_kind === 'company') {
+            $this->companyWideRoles->syncCompany((string) $grant->company_id);
+        }
 
         return $grant;
+    }
+
+    /**
+     * Owner request 20 Dec 2026: change which disciplines a site engineer's role covers in one step.
+     * The old role is ended and a new one with the same role, place, permissions and end date is given,
+     * in one transaction, so the person is never without the role and the history shows both steps.
+     */
+    public function changeDisciplines(ChangeScopedAccessGrantDisciplines $command): ScopedAccessGrant
+    {
+        $allowed = ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'];
+        $disciplines = array_values(array_filter($allowed, static fn (string $name): bool => in_array($name, $command->disciplines, true)));
+        if ($disciplines === [] || count($disciplines) !== count(array_unique($command->disciplines))
+            || array_diff($command->disciplines, $allowed) !== []) {
+            throw new DomainException('Choose at least one known discipline.');
+        }
+
+        return $this->database->transaction(function () use ($command, $disciplines): ScopedAccessGrant {
+            $old = $this->grants->findForUpdate($command->grantId);
+            if ($old === null || $old->status !== 'active' || $old->record_version !== $command->expectedRecordVersion
+                || ! in_array($old->role_id, ['execution-site-engineer', 'contractor-site-engineer'], true)
+                || ($old->context ?? []) !== [] || $old->effective_until->lessThanOrEqualTo(now())) {
+                throw new DomainException('An active site engineer role is required.');
+            }
+            $restrictions = (array) $old->restrictions;
+            if (($restrictions['disciplines'] ?? null) === $disciplines) {
+                throw new DomainException('The disciplines are unchanged.');
+            }
+            $restrictions['disciplines'] = $disciplines;
+
+            $this->revoke(new RevokeScopedAccessGrant(
+                $old->id, $command->actorCustomerAccountId, $old->record_version, $command->reason, $command->actorIpAddress, $command->authenticatedUserId,
+            ));
+
+            return $this->issue(new IssueScopedAccessGrant(
+                (string) Str::uuid(),
+                $old->customer_account_id,
+                $old->role_id,
+                $old->permission_ids,
+                ScopedGrantScope::fromStored($old->scope_kind, $old->scope_company_id, $old->scope_project_id, $old->scope_tender_id, $old->scope_contract_id),
+                now(),
+                Carbon::parse($old->effective_until),
+                $command->actorCustomerAccountId,
+                [],
+                $restrictions,
+                $command->reason,
+                $command->actorIpAddress,
+                $command->authenticatedUserId,
+            ));
+        });
     }
 
     public function narrow(NarrowScopedAccessGrant $command): ScopedAccessGrant

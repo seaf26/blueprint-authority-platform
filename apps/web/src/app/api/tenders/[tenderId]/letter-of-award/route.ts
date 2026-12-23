@@ -16,5 +16,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ ten
   return sessionCommand(request, `/api/v1/tenders/${tenderId}/letter-of-award`, {
     bid_id: { check: isUuid },
     reason: { check: isText(2000) },
+    differs_reason: {
+      check: (value) => value === null || (typeof value === "string" && value.length <= 2000),
+      optional: true,
+    },
   });
 }

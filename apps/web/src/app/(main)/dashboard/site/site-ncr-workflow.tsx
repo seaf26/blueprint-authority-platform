@@ -6,19 +6,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { type Blocker, BlockerHelp } from "@/components/blocker-help";
+import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
-import { useAgentFill } from "@/lib/agent-fill";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { markAgentFormSent, useAgentFill } from "@/lib/agent-fill";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
-import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { keepSiteList, queueOutboxItem, readSiteList } from "@/lib/offline/client";
 
 import { apiDateTime } from "./api-date-time.mjs";
@@ -33,7 +34,6 @@ import { ncrRaiseOutboxItem, ncrResponseOutboxItem } from "./site-offline-items.
 import { siteOutboxCopy } from "./site-outbox-copy";
 import { SavedOnSiteLine, useSavedOnSite } from "./site-saved-on-site";
 
-import { FileDropInput } from "@/components/file-drop-input";
 type Ncr = {
   ref: { recordId: string; businessVersion: number };
   contractId: string;
@@ -83,7 +83,10 @@ const isoNow = () => apiDateTime(Date.now()) ?? "";
 /** A 403 that is the role saying no, not a stale page (the session check answers `invalid`); only then is anyone told. */
 async function refusedForRole(response: Response): Promise<boolean> {
   if (response.status !== 403) return false;
-  const body = (await response.clone().json().catch(() => null)) as { status?: string } | null;
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { status?: string } | null;
   return body?.status !== "invalid";
 }
 const failureMessage = (status: number, forbidden: string, conflict: string, fallback: string) => {
@@ -127,6 +130,23 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
   const [refusal, setRefusal] = useState<Blocker | null>(null);
   const blockerCopy = executionBlockerCopy[locale];
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
+  const [raiseDisciplines, setRaiseDisciplines] = useState<string[]>([]);
+  useEffect(() => {
+    if (!UUID.test(contractId)) return;
+    let alive = true;
+    void fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/raise-options`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => {
+        if (!alive || !Array.isArray(body?.disciplines)) return;
+        const allowed = (body.disciplines as unknown[]).filter((name): name is string => typeof name === "string");
+        setRaiseDisciplines(allowed);
+        if (allowed[0] && !allowed.includes("Structural")) setDiscipline(allowed[0] as Discipline);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [contractId]);
   const [items, setItems] = useState<Ncr[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const seenCursors = useRef<Set<string>>(new Set());
@@ -200,7 +220,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       setPinPicture(picture);
     });
     window.requestAnimationFrame(() =>
-      document.getElementById("site-ncr-workflow")?.querySelector("form:last-of-type")?.scrollIntoView({ block: "start" }),
+      document
+        .getElementById("site-ncr-workflow")
+        ?.querySelector("form:last-of-type")
+        ?.scrollIntoView({ block: "start" }),
     );
   }, [state, contractId, locale, navigation]);
 
@@ -261,7 +284,12 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         const body = (await response.json().catch(() => null)) as ListResult | null;
         if (alive && !alive()) return;
         if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
-        if (!response.ok || !Array.isArray(body?.items) || (body.nextCursor !== null && typeof body.nextCursor !== "string")) return setState("unavailable");
+        if (
+          !response.ok ||
+          !Array.isArray(body?.items) ||
+          (body.nextCursor !== null && typeof body.nextCursor !== "string")
+        )
+          return setState("unavailable");
         // Spec 347: the first page is kept on the phone for reading without signal.
         void keepSiteList(`ncrs:${contractId}`, body.items);
         setNcrsKeptAt(null);
@@ -291,7 +319,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         cache: "no-store",
       });
       const body = (await response.json().catch(() => null)) as ListResult | null;
-      if (!response.ok || !Array.isArray(body?.items) || (body.nextCursor !== null && typeof body.nextCursor !== "string")) {
+      if (
+        !response.ok ||
+        !Array.isArray(body?.items) ||
+        (body.nextCursor !== null && typeof body.nextCursor !== "string")
+      ) {
         setMessage(copy.history.loadMoreFailed);
         return;
       }
@@ -304,11 +336,14 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
       const incoming = body.items ?? [];
       setItems((current) => {
         const existing = new Set(current.map((item) => item.ref.recordId));
-        return [...current, ...incoming.filter((item) => {
-          if (existing.has(item.ref.recordId)) return false;
-          existing.add(item.ref.recordId);
-          return true;
-        })];
+        return [
+          ...current,
+          ...incoming.filter((item) => {
+            if (existing.has(item.ref.recordId)) return false;
+            existing.add(item.ref.recordId);
+            return true;
+          }),
+        ];
       });
       setNextCursor(body.nextCursor ?? null);
     } catch {
@@ -428,6 +463,7 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         return;
       }
       setMessage(copy.messages.raiseSucceeded);
+      markAgentFormSent({ form: "ncr", contractId, label: "" });
       clearRaise();
       await refresh();
     } catch (error) {
@@ -504,7 +540,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         },
       );
       if (await refusedForRole(response)) {
-        setRefusal({ kind: "site.ncr-needs-contractor", subjectId: contractId, reason: blockerCopy.ncrRespondNeedsContractor });
+        setRefusal({
+          kind: "site.ncr-needs-contractor",
+          subjectId: contractId,
+          reason: blockerCopy.ncrRespondNeedsContractor,
+        });
         return;
       }
       if (!response.ok) {
@@ -634,19 +674,29 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     setMessage("");
     setRefusal(null);
     try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(ncr.ref.recordId)}/deadline`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
-        body: JSON.stringify({
-          businessVersion: ncr.ref.businessVersion,
-          commandId: crypto.randomUUID(),
-          revisionId: crypto.randomUUID(),
-          deadlineAt: deadlineAtIso,
-          reason,
-        }),
-      });
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(ncr.ref.recordId)}/deadline`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+          body: JSON.stringify({
+            businessVersion: ncr.ref.businessVersion,
+            commandId: crypto.randomUUID(),
+            revisionId: crypto.randomUUID(),
+            deadlineAt: deadlineAtIso,
+            reason,
+          }),
+        },
+      );
       if (!response.ok) {
-        setMessage(failureMessage(response.status, copy.messages.deadlineForbidden, copy.messages.deadlineConflict, copy.messages.deadlineFailed));
+        setMessage(
+          failureMessage(
+            response.status,
+            copy.messages.deadlineForbidden,
+            copy.messages.deadlineConflict,
+            copy.messages.deadlineFailed,
+          ),
+        );
         return;
       }
       setMessage(copy.messages.deadlineChanged);
@@ -659,8 +709,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
     }
   }
 
+  // Owner decision 9 Dec 2026 (hide unusable): a part this account cannot use is left out, not shown as a refusal.
+  if (state === "hidden") return null;
   if (state !== "ready") {
-    const status = state === "loading" ? copy.loading : state === "hidden" ? copy.hidden : copy.unavailable;
+    const status = state === "loading" ? copy.loading : copy.unavailable;
     return (
       <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
         <CardHeader>
@@ -681,7 +733,11 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        {navigation.hasUnsavedChanges ? <p role="status" className="text-sm text-muted-foreground">{copy.unsavedChanges}</p> : null}
+        {navigation.hasUnsavedChanges ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {copy.unsavedChanges}
+          </p>
+        ) : null}
         {ncrsKeptAt ? (
           <p role="status" className="text-sm text-muted-foreground">
             {outboxCopy.listFromPhone.replace("{when}", formatProjectDateTime(ncrsKeptAt, locale, timeZone))}
@@ -713,7 +769,9 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                   deadlineAt: formatProjectDateTime(item.deadlineAt, locale, timeZone),
                 })}
               </p>
-              <p className="text-muted-foreground">{copy.history.originalDeadline}: {formatProjectDateTime(item.originalDeadlineAt, locale, timeZone)}</p>
+              <p className="text-muted-foreground">
+                {copy.history.originalDeadline}: {formatProjectDateTime(item.originalDeadlineAt, locale, timeZone)}
+              </p>
               <div>
                 <p className="text-muted-foreground">
                   {interpolate(copy.history.evidenceCount, {
@@ -730,7 +788,10 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                           downloadLabel={previewCopy.openOrDownloadFile}
                           failedLabel={previewCopy.previewFailed}
                           href={`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(item.ref.recordId)}/evidence/${entry.kind}/${encodeURIComponent(entry.fileVersionId)}`}
-                          label={previewCopy.evidenceFor.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1))}
+                          label={previewCopy.evidenceFor.replace(
+                            "{number}",
+                            new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
+                          )}
                           loadingLabel={previewCopy.previewLoading}
                           previewLabel={previewCopy.previewFile}
                           unsupportedLabel={previewCopy.previewUnsupported}
@@ -745,10 +806,22 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                   <h3 className="font-medium">{copy.history.deadlineHistory}</h3>
                   <ol className="space-y-2">
                     {item.deadlineRevisions.map((revision) => (
-                      <li key={`${revision.ref.recordId}:${revision.ref.businessVersion}`} className="rounded-md bg-muted/40 p-3 text-sm">
-                        <p>{formatProjectDateTime(revision.previousDeadlineAt, locale, timeZone)} → {formatProjectDateTime(revision.revisedDeadlineAt, locale, timeZone)}</p>
-                        <p className="mt-1 text-muted-foreground">{copy.history.deadlineReason}: <bdi dir="auto">{revision.reason}</bdi></p>
-                        <p className="mt-1 text-xs text-muted-foreground">{copy.history.deadlineAuthority}: <bdi dir="ltr">{revision.authorityRole}</bdi> · <bdi dir="ltr">{revision.decidedByAccountId}</bdi> · {formatProjectDateTime(revision.decidedAt, locale, timeZone)}</p>
+                      <li
+                        key={`${revision.ref.recordId}:${revision.ref.businessVersion}`}
+                        className="rounded-md bg-muted/40 p-3 text-sm"
+                      >
+                        <p>
+                          {formatProjectDateTime(revision.previousDeadlineAt, locale, timeZone)} →{" "}
+                          {formatProjectDateTime(revision.revisedDeadlineAt, locale, timeZone)}
+                        </p>
+                        <p className="mt-1 text-muted-foreground">
+                          {copy.history.deadlineReason}: <bdi dir="auto">{revision.reason}</bdi>
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {copy.history.deadlineAuthority}: <bdi dir="ltr">{revision.authorityRole}</bdi> ·{" "}
+                          <bdi dir="ltr">{revision.decidedByAccountId}</bdi> ·{" "}
+                          {formatProjectDateTime(revision.decidedAt, locale, timeZone)}
+                        </p>
                       </li>
                     ))}
                   </ol>
@@ -763,10 +836,22 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
                       onSubmit={(event) => void changeDeadline(item, event)}
                     >
                       <h3 className="font-medium">{copy.deadlineChange.title}</h3>
-                      <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
-                      <Label>{copy.deadlineChange.deadline}<Input name="deadlineAt" type="datetime-local" required disabled={busy} /></Label>
-                      <Label>{copy.deadlineChange.reason}<Textarea name="reason" required maxLength={10000} disabled={busy} /></Label>
-                      <Button type="submit" disabled={busy}>{busy ? copy.deadlineChange.saving : copy.deadlineChange.submit}</Button>
+                      <ProjectTimeZoneNote
+                        locale={locale}
+                        timeZone={timeZone}
+                        className="text-muted-foreground text-xs"
+                      />
+                      <Label>
+                        {copy.deadlineChange.deadline}
+                        <Input name="deadlineAt" type="datetime-local" required disabled={busy} />
+                      </Label>
+                      <Label>
+                        {copy.deadlineChange.reason}
+                        <Textarea name="reason" required maxLength={10000} disabled={busy} />
+                      </Label>
+                      <Button type="submit" disabled={busy}>
+                        {busy ? copy.deadlineChange.saving : copy.deadlineChange.submit}
+                      </Button>
                     </form>
                   ) : null}
                   <form
@@ -828,190 +913,199 @@ export function SiteNcrWorkflow({ locale, timeZone }: { locale: DashboardLocale;
             {loadingMore ? copy.history.loadingMore : copy.history.loadMore}
           </Button>
         ) : null}
-        <form
-          className="flex flex-col gap-3 border-t pt-5"
-          onChange={() => navigation.markDirty("site-ncr-raise")}
-          onSubmit={(event) => void raise(event)}
-          onInvalidCapture={() => setManualOpen(true)}
-        >
-          <h3 className="font-medium">{copy.raise.title}</h3>
-          <p className="text-muted-foreground text-sm">{copy.raise.description}</p>
-          {fromPin ? (
-            <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-              {fromPin}
-            </p>
-          ) : null}
-          {UUID.test(contractId) ? (
-            <SiteInspectionAssistant<NcrDraft>
-              contractId={contractId}
-              locale={locale}
-              csrf={csrf()}
-              photo={observationFile?.type.startsWith("image/") ? observationFile : null}
-              onPhoto={takeAssistantPhoto}
-              onDraft={applyAssistantDraft}
-              onAvailability={setAssistantOn}
-              onFallback={() => setManualOpen(true)}
-              endpoint="site-issue-assistant/ncr"
-              words={assistantWords}
-              currentForm={() => ({
-                discipline: disciplineChosen ? discipline : "",
-                severity,
-                location,
-                description,
-                correctiveAction,
-                deadline,
-              })}
-              testId="site-ncr-assistant"
-            />
-          ) : null}
-          {showReview ? (
-            <AssistantReviewCard
-              id="site-ncr-review"
-              words={assistantWords}
-              observations={assistantNotes?.observations ?? []}
-              onEdit={editRaiseField}
-              rows={[
-                { field: "site-ncr-discipline", label: copy.raise.discipline, value: copy.raise.disciplines[discipline] },
-                {
-                  field: "site-ncr-severity",
-                  label: copy.raise.severity,
-                  value:
-                    assistantWords.severities[severity.trim() as keyof typeof assistantWords.severities] ??
-                    severity.trim(),
-                },
-                { field: "site-ncr-location", label: copy.raise.location, value: location.trim() },
-                { field: "site-ncr-description", label: copy.raise.descriptionLabel, value: description.trim() },
-                { field: "site-ncr-corrective", label: copy.raise.correctiveAction, value: correctiveAction.trim() },
-                {
-                  field: "site-ncr-deadline",
-                  label: copy.raise.deadline,
-                  value: deadlineText(deadline),
-                  missing: assistantWords.noDeadline,
-                },
-              ]}
-            />
-          ) : null}
-          {manualHidden ? (
-            <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>
-              {showReview ? assistantWords.editAll : assistantWords.byHand}
-            </Button>
-          ) : null}
-          <div hidden={manualHidden} className="flex flex-col gap-3">
-          <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Label>
-              {copy.raise.discipline}
-              <NativeSelect
-                id="site-ncr-discipline"
-                value={discipline}
-                onChange={(event) => {
-                  setDiscipline(event.target.value as Discipline);
-                  setDisciplineChosen(true);
-                  navigation.markDirty("site-ncr-raise");
-                }}
-                disabled={busy}
-              >
-                {disciplines.map((value) => (
-                  <option key={value} value={value}>
-                    {copy.raise.disciplines[value]}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
-            <Label>
-              {copy.raise.severity}
-              <Input
-                id="site-ncr-severity"
-                value={severity}
-                onChange={(event) => {
-                  setSeverity(event.target.value);
-                  navigation.markDirty("site-ncr-raise");
-                }}
-                maxLength={32}
-                required
-                disabled={busy}
-              />
-            </Label>
-            <Label>
-              {copy.raise.location}
-              <Input
-                id="site-ncr-location"
-                value={location}
-                onChange={(event) => {
-                  setLocation(event.target.value);
-                  navigation.markDirty("site-ncr-raise");
-                }}
-                maxLength={255}
-                required
-                disabled={busy}
-              />
-            </Label>
-            <Label>
-              {copy.raise.deadline}
-              <Input
-                id="site-ncr-deadline"
-                type="datetime-local"
-                value={deadline}
-                onChange={(event) => {
-                  setDeadline(event.target.value);
-                  navigation.markDirty("site-ncr-raise");
-                }}
-                required
-                disabled={busy}
-              />
-            </Label>
-          </div>
-          <Label>
-            {copy.raise.descriptionLabel}
-            <Textarea
-              id="site-ncr-description"
-              value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
-                navigation.markDirty("site-ncr-raise");
-              }}
-              maxLength={10000}
-              required
-              disabled={busy}
-            />
-          </Label>
-          <Label>
-            {copy.raise.correctiveAction}
-            <Textarea
-              id="site-ncr-corrective"
-              value={correctiveAction}
-              onChange={(event) => {
-                setCorrectiveAction(event.target.value);
-                navigation.markDirty("site-ncr-raise");
-              }}
-              maxLength={10000}
-              required
-              disabled={busy}
-            />
-          </Label>
-          <Label>
-            {copy.raise.observationEvidence}
-            <FileDropInput
-              type="file"
-              required={!observationFile}
-              disabled={busy}
-              onChange={(event) => {
-                setObservationFile(event.target.files?.[0] ?? pinPicture);
-                navigation.markDirty("site-ncr-raise");
-              }}
-            />
-            {observationFile && observationFile === pinPicture ? (
-              <PinPicturePreview
-                file={observationFile}
-                caption={markupHandoffCopy[locale].pictureAttached.replace("{name}", observationFile.name)}
+        {/* Owner request 20 Dec 2026: only someone the raise command accepts (the Resident Engineer) sees this form. */}
+        {raiseDisciplines.length > 0 ? (
+          <form
+            className="flex flex-col gap-3 border-t pt-5"
+            onChange={() => navigation.markDirty("site-ncr-raise")}
+            onSubmit={(event) => void raise(event)}
+            onInvalidCapture={() => setManualOpen(true)}
+          >
+            <h3 className="font-medium">{copy.raise.title}</h3>
+            <p className="text-muted-foreground text-sm">{copy.raise.description}</p>
+            {fromPin ? (
+              <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+                {fromPin}
+              </p>
+            ) : null}
+            {UUID.test(contractId) ? (
+              <SiteInspectionAssistant<NcrDraft>
+                contractId={contractId}
+                locale={locale}
+                csrf={csrf()}
+                photo={observationFile?.type.startsWith("image/") ? observationFile : null}
+                onPhoto={takeAssistantPhoto}
+                onDraft={applyAssistantDraft}
+                onAvailability={setAssistantOn}
+                onFallback={() => setManualOpen(true)}
+                endpoint="site-issue-assistant/ncr"
+                words={assistantWords}
+                currentForm={() => ({
+                  discipline: disciplineChosen ? discipline : "",
+                  severity,
+                  location,
+                  description,
+                  correctiveAction,
+                  deadline,
+                })}
+                testId="site-ncr-assistant"
               />
             ) : null}
-          </Label>
-          </div>
-          <Button type="submit" hidden={manualHidden && !showReview} disabled={busy || state !== "ready"}>
-            {busy ? copy.raise.saving : copy.raise.submit}
-          </Button>
-        </form>
+            {showReview ? (
+              <AssistantReviewCard
+                id="site-ncr-review"
+                words={assistantWords}
+                observations={assistantNotes?.observations ?? []}
+                onEdit={editRaiseField}
+                rows={[
+                  {
+                    field: "site-ncr-discipline",
+                    label: copy.raise.discipline,
+                    value: copy.raise.disciplines[discipline],
+                  },
+                  {
+                    field: "site-ncr-severity",
+                    label: copy.raise.severity,
+                    value:
+                      assistantWords.severities[severity.trim() as keyof typeof assistantWords.severities] ??
+                      severity.trim(),
+                  },
+                  { field: "site-ncr-location", label: copy.raise.location, value: location.trim() },
+                  { field: "site-ncr-description", label: copy.raise.descriptionLabel, value: description.trim() },
+                  { field: "site-ncr-corrective", label: copy.raise.correctiveAction, value: correctiveAction.trim() },
+                  {
+                    field: "site-ncr-deadline",
+                    label: copy.raise.deadline,
+                    value: deadlineText(deadline),
+                    missing: assistantWords.noDeadline,
+                  },
+                ]}
+              />
+            ) : null}
+            {manualHidden ? (
+              <Button type="button" variant="link" className="self-start px-0" onClick={() => setManualOpen(true)}>
+                {showReview ? assistantWords.editAll : assistantWords.byHand}
+              </Button>
+            ) : null}
+            <div hidden={manualHidden} className="flex flex-col gap-3">
+              <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <Label>
+                  {copy.raise.discipline}
+                  <NativeSelect
+                    id="site-ncr-discipline"
+                    value={discipline}
+                    onChange={(event) => {
+                      setDiscipline(event.target.value as Discipline);
+                      setDisciplineChosen(true);
+                      navigation.markDirty("site-ncr-raise");
+                    }}
+                    disabled={busy}
+                  >
+                    {disciplines
+                      .filter((value) => raiseDisciplines.includes(value))
+                      .map((value) => (
+                        <option key={value} value={value}>
+                          {copy.raise.disciplines[value]}
+                        </option>
+                      ))}
+                  </NativeSelect>
+                </Label>
+                <Label>
+                  {copy.raise.severity}
+                  <Input
+                    id="site-ncr-severity"
+                    value={severity}
+                    onChange={(event) => {
+                      setSeverity(event.target.value);
+                      navigation.markDirty("site-ncr-raise");
+                    }}
+                    maxLength={32}
+                    required
+                    disabled={busy}
+                  />
+                </Label>
+                <Label>
+                  {copy.raise.location}
+                  <Input
+                    id="site-ncr-location"
+                    value={location}
+                    onChange={(event) => {
+                      setLocation(event.target.value);
+                      navigation.markDirty("site-ncr-raise");
+                    }}
+                    maxLength={255}
+                    required
+                    disabled={busy}
+                  />
+                </Label>
+                <Label>
+                  {copy.raise.deadline}
+                  <Input
+                    id="site-ncr-deadline"
+                    type="datetime-local"
+                    value={deadline}
+                    onChange={(event) => {
+                      setDeadline(event.target.value);
+                      navigation.markDirty("site-ncr-raise");
+                    }}
+                    required
+                    disabled={busy}
+                  />
+                </Label>
+              </div>
+              <Label>
+                {copy.raise.descriptionLabel}
+                <Textarea
+                  id="site-ncr-description"
+                  value={description}
+                  onChange={(event) => {
+                    setDescription(event.target.value);
+                    navigation.markDirty("site-ncr-raise");
+                  }}
+                  maxLength={10000}
+                  required
+                  disabled={busy}
+                />
+              </Label>
+              <Label>
+                {copy.raise.correctiveAction}
+                <Textarea
+                  id="site-ncr-corrective"
+                  value={correctiveAction}
+                  onChange={(event) => {
+                    setCorrectiveAction(event.target.value);
+                    navigation.markDirty("site-ncr-raise");
+                  }}
+                  maxLength={10000}
+                  required
+                  disabled={busy}
+                />
+              </Label>
+              <Label>
+                {copy.raise.observationEvidence}
+                <FileDropInput
+                  type="file"
+                  required={!observationFile}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setObservationFile(event.target.files?.[0] ?? pinPicture);
+                    navigation.markDirty("site-ncr-raise");
+                  }}
+                />
+                {observationFile && observationFile === pinPicture ? (
+                  <PinPicturePreview
+                    file={observationFile}
+                    caption={markupHandoffCopy[locale].pictureAttached.replace("{name}", observationFile.name)}
+                  />
+                ) : null}
+              </Label>
+            </div>
+            <Button type="submit" hidden={manualHidden && !showReview} disabled={busy || state !== "ready"}>
+              {busy ? copy.raise.saving : copy.raise.submit}
+            </Button>
+          </form>
+        ) : null}
         <div className="flex items-center gap-3">
           <Button type="button" variant="outline" disabled={busy} onClick={() => void refresh()}>
             {copy.raise.refresh}

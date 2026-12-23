@@ -9,6 +9,7 @@ import {
   CheckCheckIcon,
   FilePenLineIcon,
   FolderPlusIcon,
+  IdCardIcon,
   type LucideIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
@@ -117,6 +118,8 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "access-ended": UserMinusIcon,
   "blocker-help": TriangleAlertIcon,
   "equipment-paper": TruckIcon,
+  "person-paper": IdCardIcon,
+  "person-correction": IdCardIcon,
 };
 
 function RowIcon({ kind }: { kind: BellKind }) {

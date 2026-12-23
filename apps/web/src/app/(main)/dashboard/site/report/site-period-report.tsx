@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
-import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { useSearchParams } from "next/navigation";
 
 import { createPortal } from "react-dom";
 
+import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,12 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 import { dailyReportSheetCopy } from "@/lib/site/daily-report-sheet";
 
 import { SiteEvidencePreview } from "../site-evidence-preview";
+import {
+  createSiteMeetingFallback,
+  deriveSitePeriodReport,
+  formatSiteReportDate,
+} from "../site-period-report-model.mjs";
 import { SiteVoiceNotesPlayer } from "../site-voice-notes";
-import { createSiteMeetingFallback, deriveSitePeriodReport, formatSiteReportDate } from "../site-period-report-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Queue<T> = { status: "loading" | "ready" | "inaccessible" | "unavailable"; items: T[] };
@@ -34,8 +38,18 @@ type OpenAction = {
   state: "open";
   dueDate: string;
 };
-type MeetingHistory = { ref: { recordId: string; businessVersion: number }; meetingDate: string; meetingType: string; openActions: OpenAction[] };
-type Meeting = { ref: { recordId: string; businessVersion: number }; meetingDate: string; meetingType: string; actions: Action[] };
+type MeetingHistory = {
+  ref: { recordId: string; businessVersion: number };
+  meetingDate: string;
+  meetingType: string;
+  openActions: OpenAction[];
+};
+type Meeting = {
+  ref: { recordId: string; businessVersion: number };
+  meetingDate: string;
+  meetingType: string;
+  actions: Action[];
+};
 type Action = {
   ref: { recordId: string; businessVersion: number };
   title: string;
@@ -104,6 +118,7 @@ type PeriodReport = {
   ncrs: Ncr[];
   rfis: ReportRfi[];
   unavailableSections: string[];
+  refusedSections: string[];
   incompleteSections: string[];
 };
 type DetailFailureSections = { reportDetails: boolean; meetingDetails: boolean };
@@ -161,10 +176,17 @@ async function readAllNcrPages(path: string): Promise<Queue<Ncr>> {
       const query: string = cursor === null ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
       const response: Response = await fetch(`${path}${query}`, { cache: "no-store" });
       if ([401, 403, 404].includes(response.status)) return { status: "inaccessible", items: [] };
-      const result: { status?: unknown; items?: unknown; nextCursor?: string | null } | null = await response.json().catch(() => null);
-      if (!response.ok || result?.status !== "ready" || !Array.isArray(result.items) ||
-        (result.nextCursor !== null && typeof result.nextCursor !== "string")) return { status: "unavailable", items: [] };
-      items.push(...result.items as Ncr[]);
+      const result: { status?: unknown; items?: unknown; nextCursor?: string | null } | null = await response
+        .json()
+        .catch(() => null);
+      if (
+        !response.ok ||
+        result?.status !== "ready" ||
+        !Array.isArray(result.items) ||
+        (result.nextCursor !== null && typeof result.nextCursor !== "string")
+      )
+        return { status: "unavailable", items: [] };
+      items.push(...(result.items as Ncr[]));
       cursor = result.nextCursor ?? null;
       if (cursor !== null && (seenCursors.has(cursor) || !cursor)) return { status: "unavailable", items: [] };
       if (cursor !== null) seenCursors.add(cursor);
@@ -220,37 +242,56 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
     let failedMeetingDetail = false;
     const selectedRfis = [...routingRfis.items, ...responseRfis.items].filter((item, index, items) => {
       const date = item.submittedAt.slice(0, 10);
-      return items.findIndex((candidate) => candidate.id === item.id) === index &&
-        /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= startDate && date <= endDate;
+      return (
+        items.findIndex((candidate) => candidate.id === item.id) === index &&
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        date >= startDate &&
+        date <= endDate
+      );
     });
-    const rfiDetails = await Promise.all(selectedRfis.map(async (item) => {
-      try {
-        const query = new URLSearchParams({ projectId });
-        const response = await fetch(
-          `${base}/site-rfis/${encodeURIComponent(item.id)}?${query.toString()}`,
-          { cache: "no-store" },
-        );
-        const result = await response.json().catch(() => null);
-        const rfi = result?.rfi;
-        const validAttachments = (value: unknown): value is RfiAttachment[] =>
-          Array.isArray(value) && value.every((entry) => entry && typeof entry === "object" &&
-            UUID.test(entry.fileVersionId ?? "") && typeof entry.filename === "string" && entry.filename.trim()) &&
+    const rfiDetails = await Promise.all(
+      selectedRfis.map(async (item) => {
+        try {
+          const query = new URLSearchParams({ projectId });
+          const response = await fetch(`${base}/site-rfis/${encodeURIComponent(item.id)}?${query.toString()}`, {
+            cache: "no-store",
+          });
+          const result = await response.json().catch(() => null);
+          const rfi = result?.rfi;
+          const validAttachments = (value: unknown): value is RfiAttachment[] =>
+            Array.isArray(value) &&
+            value.every(
+              (entry) =>
+                entry &&
+                typeof entry === "object" &&
+                UUID.test(entry.fileVersionId ?? "") &&
+                typeof entry.filename === "string" &&
+                entry.filename.trim(),
+            ) &&
             new Set(value.map((entry) => entry.fileVersionId)).size === value.length;
-        if (
-          !response.ok || result?.status !== "ready" || rfi?.id !== item.id ||
-          rfi?.businessVersion !== item.businessVersion || rfi?.scope?.projectId !== projectId ||
-          rfi?.scope?.contractId !== contractId || !validAttachments(rfi.questionAttachments) ||
-          !validAttachments(rfi.answerAttachments)
-        ) {
+          if (
+            !response.ok ||
+            result?.status !== "ready" ||
+            rfi?.id !== item.id ||
+            rfi?.businessVersion !== item.businessVersion ||
+            rfi?.scope?.projectId !== projectId ||
+            rfi?.scope?.contractId !== contractId ||
+            !validAttachments(rfi.questionAttachments) ||
+            !validAttachments(rfi.answerAttachments)
+          ) {
+            failedDetail = true;
+            return [item.id, { questionAttachments: [], answerAttachments: [] }] as const;
+          }
+          return [
+            item.id,
+            { questionAttachments: rfi.questionAttachments, answerAttachments: rfi.answerAttachments },
+          ] as const;
+        } catch {
           failedDetail = true;
           return [item.id, { questionAttachments: [], answerAttachments: [] }] as const;
         }
-        return [item.id, { questionAttachments: rfi.questionAttachments, answerAttachments: rfi.answerAttachments }] as const;
-      } catch {
-        failedDetail = true;
-        return [item.id, { questionAttachments: [], answerAttachments: [] }] as const;
-      }
-    }));
+      }),
+    );
     const evidenceByRfi = new Map(rfiDetails);
     const enrichRfis = (queue: Queue<Rfi>): Queue<Rfi> => ({
       ...queue,
@@ -281,7 +322,8 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
             const result = await response.json().catch(() => null);
             const evidenceFileVersionIds = result?.inspection?.evidenceFileVersionIds;
             if (
-              !response.ok || result?.status !== "ready" ||
+              !response.ok ||
+              result?.status !== "ready" ||
               result.inspection?.ref?.recordId !== item.id ||
               !Array.isArray(evidenceFileVersionIds) ||
               evidenceFileVersionIds.some((id: unknown) => typeof id !== "string" || !UUID.test(id)) ||
@@ -311,14 +353,14 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
         meetingDetails.items.map(async (summary) => {
           const fallback: Meeting = createSiteMeetingFallback(summary);
           try {
-            const response = await fetch(
-              `${base}/site-meeting-minutes/${encodeURIComponent(summary.ref.recordId)}`,
-              { cache: "no-store" },
-            );
+            const response = await fetch(`${base}/site-meeting-minutes/${encodeURIComponent(summary.ref.recordId)}`, {
+              cache: "no-store",
+            });
             const result = await response.json().catch(() => null);
             const item = result?.item;
             if (
-              !response.ok || result?.status !== "ready" ||
+              !response.ok ||
+              result?.status !== "ready" ||
               item?.ref?.recordId !== summary.ref.recordId ||
               item?.ref?.businessVersion !== summary.ref.businessVersion ||
               item?.contractId !== contractId ||
@@ -335,21 +377,30 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
             for (const action of item.actions) {
               const evidence = action?.completionEvidenceFileVersionIds;
               const ref = action?.ref;
-              const validDate = typeof action?.dueDate === "string" &&
+              const validDate =
+                typeof action?.dueDate === "string" &&
                 /^\d{4}-\d{2}-\d{2}$/.test(action.dueDate) &&
                 Number.isFinite(Date.parse(`${action.dueDate}T00:00:00Z`)) &&
                 new Date(`${action.dueDate}T00:00:00Z`).toISOString().slice(0, 10) === action.dueDate;
-              const validCompletedAt = action?.completedAt === null ||
+              const validCompletedAt =
+                action?.completedAt === null ||
                 (typeof action?.completedAt === "string" &&
                   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(action.completedAt) &&
                   Number.isFinite(Date.parse(action.completedAt)));
               if (
-                ref?.recordType !== "site-meeting-action" || !UUID.test(ref.recordId ?? "") ||
-                !Number.isSafeInteger(ref.businessVersion) || ref.businessVersion < 1 ||
-                actionIds.has(ref.recordId) || typeof action?.title !== "string" || !action.title.trim() ||
-                !validDate || !["open", "completed"].includes(action.state) ||
-                !Array.isArray(evidence) || evidence.some((id: unknown) => typeof id !== "string" || !UUID.test(id)) ||
-                new Set(evidence).size !== evidence.length || !validCompletedAt ||
+                ref?.recordType !== "site-meeting-action" ||
+                !UUID.test(ref.recordId ?? "") ||
+                !Number.isSafeInteger(ref.businessVersion) ||
+                ref.businessVersion < 1 ||
+                actionIds.has(ref.recordId) ||
+                typeof action?.title !== "string" ||
+                !action.title.trim() ||
+                !validDate ||
+                !["open", "completed"].includes(action.state) ||
+                !Array.isArray(evidence) ||
+                evidence.some((id: unknown) => typeof id !== "string" || !UUID.test(id)) ||
+                new Set(evidence).size !== evidence.length ||
+                !validCompletedAt ||
                 (action.state === "open" && (action.completedAt !== null || evidence.length !== 0)) ||
                 (action.state === "completed" && (action.completedAt === null || evidence.length === 0))
               ) {
@@ -434,18 +485,21 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
 
   const currentData = dataScope === scope ? data : emptyReportData();
   const report = useMemo(
-    () => deriveSitePeriodReport(
-      currentData,
-      startDate,
-      endDate,
-      dataScope === scope ? detailFailureSections : noDetailFailures,
-    ) as PeriodReport,
+    () =>
+      deriveSitePeriodReport(
+        currentData,
+        startDate,
+        endDate,
+        dataScope === scope ? detailFailureSections : noDetailFailures,
+      ) as PeriodReport,
     [currentData, dataScope, detailFailureSections, endDate, scope, startDate],
   );
   const context = `projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`;
   const formatDate = (value: string) => formatSiteReportDate(value, locale, timeZone);
   const status = Object.values(currentData).some((queue) => queue.status === "loading");
-  const hasPartial = detailFailures || Object.values(currentData).some((queue) => queue.status !== "ready");
+  const hasPartial =
+    detailFailures ||
+    Object.values(currentData).some((queue) => queue.status !== "ready" && queue.status !== "inaccessible");
   const printPaper = (
     <ReportPaper
       copy={copy}
@@ -481,7 +535,11 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
             { label: dashboardMessages[locale].siteCommandCenter.title, href: `/dashboard/site?${context}` },
             { label: copy.title },
           ]}
-          meta={<span className="text-muted-foreground text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</span>}
+          meta={
+            <span className="text-muted-foreground text-xs">
+              {copy.contract.replace("{id}", contractId.slice(0, 8))}
+            </span>
+          }
         />
       </div>
       <Card data-site-print-hide>
@@ -565,21 +623,22 @@ function ReportPaper({
   const canOpenInspections = useCanOpenSiteInspections();
   const sourceUnavailable = (...sources: string[]) =>
     sources.some((source) => report.unavailableSections.includes(source));
+  // A section whose sources this person may not read at all is left out (show only what the viewer can use).
+  const refused = (...sources: string[]) => sources.every((source) => report.refusedSections.includes(source));
   const issuesIncomplete =
     sourceUnavailable("reports", "routingRfis", "responseRfis", "ncrs") || report.incompleteSections.includes("issues");
-  const section = (title: string, children: React.ReactNode, empty = false, incomplete = false) => (
-    <section className="border-t py-4">
-      <h2 className="mb-2 text-lg font-semibold">{title}</h2>
-      {incomplete ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          {copy.sourcesIncomplete}
-        </p>
-      ) : null}
-      {empty ? (
-        incomplete ? null : <p className="text-muted-foreground text-sm">{copy.noRecords}</p>
-      ) : children}
-    </section>
-  );
+  const section = (title: string, children: React.ReactNode, empty = false, incomplete = false, hidden = false) =>
+    hidden ? null : (
+      <section className="border-t py-4">
+        <h2 className="mb-2 text-lg font-semibold">{title}</h2>
+        {incomplete ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            {copy.sourcesIncomplete}
+          </p>
+        ) : null}
+        {empty ? incomplete ? null : <p className="text-muted-foreground text-sm">{copy.noRecords}</p> : children}
+      </section>
+    );
   const reportTitle = report.invalidRange
     ? copy.invalidRange
     : `${copy.title} · ${formatDate(report.startDate ?? "")} – ${formatDate(report.endDate ?? "")}`;
@@ -659,6 +718,7 @@ function ReportPaper({
         </div>,
         report.progressReports.length === 0,
         sourceUnavailable("reports") || report.incompleteSections.includes("progressReports"),
+        refused("reports"),
       )}
       {section(
         copy.issues,
@@ -678,7 +738,11 @@ function ReportPaper({
                   <p className="mt-2 text-sm">
                     {ncrCopy.raise.severity}: <bdi dir="auto">{item.severity}</bdi>
                     <span className="mx-2">·</span>
-                    {ncrCopy.raise.discipline}: <bdi dir="auto">{ncrCopy.raise.disciplines[item.discipline as keyof typeof ncrCopy.raise.disciplines] ?? item.discipline}</bdi>
+                    {ncrCopy.raise.discipline}:{" "}
+                    <bdi dir="auto">
+                      {ncrCopy.raise.disciplines[item.discipline as keyof typeof ncrCopy.raise.disciplines] ??
+                        item.discipline}
+                    </bdi>
                     <span className="mx-2">·</span>
                     {ncrCopy.raise.location}: <bdi dir="auto">{item.location}</bdi>
                   </p>
@@ -710,6 +774,7 @@ function ReportPaper({
         </div>,
         report.issues.length === 0 && report.ncrs.length === 0,
         issuesIncomplete,
+        refused("reports", "routingRfis", "responseRfis", "ncrs"),
       )}
       {section(
         copy.inspections,
@@ -719,7 +784,9 @@ function ReportPaper({
               <RecordLine
                 title={item.activity}
                 detail={`${copy.submitted.replace("{date}", formatDate(item.submitted_at))}${item.due_at ? ` · ${copy.due.replace("{date}", formatDate(item.due_at))}` : ""}`}
-                href={canOpenInspections ? `/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}` : null}
+                href={
+                  canOpenInspections ? `/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}` : null
+                }
                 label={copy.openWorkflow}
               />
               {item.evidenceFileVersionIds.length ? (
@@ -744,6 +811,7 @@ function ReportPaper({
         </div>,
         report.inspections.length === 0,
         sourceUnavailable("inspections"),
+        refused("inspections"),
       )}
       {section(
         copy.actions,
@@ -774,6 +842,7 @@ function ReportPaper({
         </div>,
         report.actions.length === 0,
         sourceUnavailable("meetingDetails") || report.incompleteSections.includes("actions"),
+        refused("meetingDetails"),
       )}
       {section(
         copy.drawings,
@@ -801,6 +870,7 @@ function ReportPaper({
         </div>,
         report.drawings.length === 0,
         sourceUnavailable("drawings"),
+        refused("drawings"),
       )}
       {section(
         copy.rfis,
@@ -813,8 +883,10 @@ function ReportPaper({
                 href={`/dashboard/site?${context}#site-rfi-${item.queue}-${encodeURIComponent(item.id)}`}
                 label={copy.openWorkflow}
               />
-              {[...item.questionAttachments.map((attachment) => ({ ...attachment, kind: "question" as const })),
-                ...item.answerAttachments.map((attachment) => ({ ...attachment, kind: "answer" as const }))].map((attachment) => (
+              {[
+                ...item.questionAttachments.map((attachment) => ({ ...attachment, kind: "question" as const })),
+                ...item.answerAttachments.map((attachment) => ({ ...attachment, kind: "answer" as const })),
+              ].map((attachment) => (
                 <SiteEvidencePreview
                   key={`${attachment.kind}:${attachment.fileVersionId}`}
                   closeLabel={previewCopy.closePreview}
@@ -832,6 +904,7 @@ function ReportPaper({
         </div>,
         report.rfis.length === 0,
         sourceUnavailable("routingRfis", "responseRfis"),
+        refused("routingRfis", "responseRfis"),
       )}
       <p className="text-muted-foreground border-t pt-3 text-xs">
         {copy.project.replace("{id}", projectId)} · {copy.contract.replace("{id}", contractId)}
@@ -847,7 +920,11 @@ function List({ values, empty }: { values: string[]; empty: string }) {
       {values.map((value) => {
         const occurrence = seen.get(value) ?? 0;
         seen.set(value, occurrence + 1);
-        return <li key={`${value}-${occurrence}`} dir="auto">{value}</li>;
+        return (
+          <li key={`${value}-${occurrence}`} dir="auto">
+            {value}
+          </li>
+        );
       })}
     </ul>
   ) : (
@@ -856,11 +933,25 @@ function List({ values, empty }: { values: string[]; empty: string }) {
 }
 
 /** With no `href` (a record this person cannot open) the line has no link. */
-function RecordLine({ title, detail, href, label }: { title: string; detail: string; href: string | null; label: string }) {
+function RecordLine({
+  title,
+  detail,
+  href,
+  label,
+}: {
+  title: string;
+  detail: string;
+  href: string | null;
+  label: string;
+}) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm">
-      <span className="font-medium" dir="auto">{title}</span>
-      <span className="text-muted-foreground" dir="auto">{detail}</span>
+      <span className="font-medium" dir="auto">
+        {title}
+      </span>
+      <span className="text-muted-foreground" dir="auto">
+        {detail}
+      </span>
       {href === null ? null : (
         <Link className="underline" href={href}>
           {label}

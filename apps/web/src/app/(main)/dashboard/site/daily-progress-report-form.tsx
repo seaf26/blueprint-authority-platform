@@ -6,12 +6,13 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { FileDropInput } from "@/components/file-drop-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VoiceTextarea } from "@/components/voice-textarea";
-import { useAgentFill } from "@/lib/agent-fill";
+import { markAgentFormSent, useAgentFill } from "@/lib/agent-fill";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
@@ -41,7 +42,6 @@ import {
   siteVoiceNoteCopy,
 } from "./site-voice-notes";
 
-import { FileDropInput } from "@/components/file-drop-input";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const values = (value: string) =>
   value
@@ -378,6 +378,7 @@ export function DailyProgressReportForm({
           ...current,
         ]);
         setMessage(copy.messages.submitSucceeded);
+        markAgentFormSent({ form: "daily-report", contractId, label: "" });
         return;
       }
       if (result?.status === "incomplete" || Array.isArray(result?.missing)) {

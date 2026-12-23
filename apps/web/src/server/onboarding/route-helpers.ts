@@ -10,6 +10,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const isText = (max: number) => (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 export const isEmail = (value: unknown) => typeof value === "string" && value.length <= 255 && EMAIL.test(value);
 export const isUuid = (value: unknown) => typeof value === "string" && UUID.test(value);
+export const isObject = (value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value);
+export const isVersion = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
 export const isOneOf = (allowed: readonly string[]) => (value: unknown) => typeof value === "string" && allowed.includes(value);
 export const isListOf = (item: (value: unknown) => boolean, min: number, max: number) => (value: unknown) =>
   Array.isArray(value) && value.length >= min && value.length <= max && value.every(item);
@@ -84,13 +86,14 @@ export async function publicCommand(request: Request, path: string, spec: FieldS
   return respond(await onboardingPublicRequest(path, parsed, clientAddress(request)));
 }
 
-/** A signed-in multipart command: a bounded document plus exact text fields. */
+/** A signed-in multipart command: a bounded document (which may be left out only when asked for) plus exact text fields. */
 export async function sessionMultipartCommand(
   request: Request,
   path: string,
   fileField: string,
   maxBytes: number,
   fields: Record<string, (value: string) => boolean>,
+  options: { fileOptional?: boolean } = {},
 ): Promise<NextResponse> {
   if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
   const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
@@ -105,9 +108,11 @@ export async function sessionMultipartCommand(
   const allowed = new Set([fileField, ...Object.keys(fields)]);
   for (const key of incoming.keys()) if (!allowed.has(key)) return NextResponse.json({ status: "invalid" }, { status: 422 });
   const file = incoming.get(fileField);
-  if (!(file instanceof File) || file.size === 0 || file.size > maxBytes) return NextResponse.json({ status: "invalid" }, { status: 422 });
   const outgoing = new FormData();
-  outgoing.set(fileField, file, file.name);
+  if (file !== null || !options.fileOptional) {
+    if (!(file instanceof File) || file.size === 0 || file.size > maxBytes) return NextResponse.json({ status: "invalid" }, { status: 422 });
+    outgoing.set(fileField, file, file.name);
+  }
   for (const [name, check] of Object.entries(fields)) {
     const value = incoming.get(name);
     if (typeof value !== "string" || !check(value)) return NextResponse.json({ status: "invalid" }, { status: 422 });

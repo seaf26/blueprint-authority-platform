@@ -320,7 +320,8 @@ body:has([data-landing-page]) [data-preview-notice] {
     overflow: hidden !important;
   }
 
-  body > *:not([data-print-root]):not([data-site-print-root]) {
+  /* The site paper forms print from their own root (styles/print-forms.css); hiding it here gave a blank page. */
+  body > *:not([data-print-root]):not([data-site-print-root]):not([data-form-print-root]) {
     display: none !important;
   }
 

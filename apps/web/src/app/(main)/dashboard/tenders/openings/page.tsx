@@ -30,26 +30,32 @@ export default async function Page() {
   const result = await myTenderOpenings(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
-  const openingPresentation = result.status === "ready"
-    ? await Promise.all(result.openings.map(async (opening) => {
-        const projectResult = await permittedProjectDetails(handle, opening.projectId);
-        const projectLocale = projectResult.status === "ready"
-          ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
-          : locale;
-        const projectCopy = dashboardMessages[projectLocale].tenderOpenings;
-        return {
-          ...opening,
-          locale: projectLocale,
-          timeZone: projectResult.status === "ready" ? projectResult.project.settings.timezone : "UTC",
-          copy: projectCopy,
-          roleLabel: {
-            "owner-procurement-manager": projectCopy.roles.procurementManager,
-            "owner-tender-committee-chair": projectCopy.roles.committeeChair,
-            "owner-tender-committee-member": projectCopy.roles.committeeMember,
-          }[opening.viewerRole] ?? projectCopy.roles.committee,
-        };
-      }))
-    : [];
+  const openingPresentation =
+    result.status === "ready"
+      ? await Promise.all(
+          result.openings.map(async (opening) => {
+            const projectResult = await permittedProjectDetails(handle, opening.projectId);
+            const projectLocale =
+              projectResult.status === "ready"
+                ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
+                : locale;
+            const projectCopy = dashboardMessages[projectLocale].tenderOpenings;
+            return {
+              ...opening,
+              locale: projectLocale,
+              timeZone: projectResult.status === "ready" ? projectResult.project.settings.timezone : "UTC",
+              copy: projectCopy,
+              projectLabel: projectResult.status === "ready" ? projectResult.project.label : null,
+              roleLabel:
+                {
+                  "owner-procurement-manager": projectCopy.roles.procurementManager,
+                  "owner-tender-committee-chair": projectCopy.roles.committeeChair,
+                  "owner-tender-committee-member": projectCopy.roles.committeeMember,
+                }[opening.viewerRole] ?? projectCopy.roles.committee,
+            };
+          }),
+        )
+      : [];
 
   let openingContent: ReactNode;
   if (result.status === "ready" && result.openings.length === 0) {
@@ -67,20 +73,27 @@ export default async function Page() {
         {openingPresentation.map((opening) => (
           <Card key={opening.tenderId} lang={opening.locale} dir={opening.locale === "ar" ? "rtl" : "ltr"}>
             <CardHeader>
-              <CardTitle>{opening.packageNumber}</CardTitle>
+              {/* Tenders have no title of their own: name the card by its project, with the tender code under it. */}
+              <CardTitle>{opening.projectLabel ?? opening.packageNumber}</CardTitle>
+              {opening.projectLabel ? (
+                <p className="text-muted-foreground text-xs font-medium" dir="ltr">
+                  {opening.packageNumber}
+                </p>
+              ) : null}
               <CardDescription>
                 {interpolate(opening.copy.scheduled, {
-                  date: opening.openingAt ? formatProjectDateTime(opening.openingAt, opening.locale, opening.timeZone ?? "UTC") : "—",
+                  date: opening.openingAt
+                    ? formatProjectDateTime(opening.openingAt, opening.locale, opening.timeZone ?? "UTC")
+                    : "—",
                   role: opening.roleLabel,
                 })}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs" dir="ltr">
-                {interpolate(opening.copy.tender, { id: opening.tenderId })}
-              </p>
               <Button asChild>
-                <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>{opening.copy.open}</Link>
+                <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>
+                  {opening.copy.open}
+                </Link>
               </Button>
               {opening.canReadStatus ? (
                 <Button asChild variant="outline">

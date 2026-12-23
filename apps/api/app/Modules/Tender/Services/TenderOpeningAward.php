@@ -69,6 +69,10 @@ final readonly class TenderOpeningAward
         $blockers = $this->openingBlockers($package, $config, $session !== null, count($attendeeIds));
         $isChair = $config !== null && $config->chair_customer_account_id === $actor->id;
         $isAttendee = in_array($actor->id, $attendeeIds, true);
+        $recommendationRow = $session === null ? null : $this->latestRecommendation($tenderId);
+        $recommendation = $recommendationRow === null ? null : $this->presentRecommendation($recommendationRow, $attendeeIds, $config);
+        $awardOpen = $loa === null || $loa->state === 'declined';
+        $minutesFinal = $minutes !== null && $minutes['final'];
 
         return ['status' => 'ok', 'data' => [
             'tender_id' => $tenderId,
@@ -85,13 +89,17 @@ final readonly class TenderOpeningAward
             'bids' => $bids,
             'minutes' => $minutes,
             'letter_of_award' => $loa === null ? null : $this->presentLetter($loa, true),
+            'recommendation' => $recommendation,
             'viewer' => [
                 'account_id' => $actor->id,
                 'can_open' => $session === null && $isChair && $context['committee'] && $blockers === [],
                 'can_record_minutes' => $session !== null && $isChair && $context['committee'] && ($loa === null || $loa->state === 'declined'),
                 'can_confirm_minutes' => $session !== null && $isAttendee && $context['committee'] && $minutes !== null && ! in_array($actor->id, array_column(array_filter($minutes['confirmations']), 'account_id'), true),
                 'can_view_prices' => $session !== null && $context['committee'],
-                'can_award' => $session !== null && $context['ceo'] && $minutes !== null && $minutes['final'] && ($loa === null || $loa->state === 'declined'),
+                'can_award' => $session !== null && $context['ceo'] && $minutesFinal && $awardOpen,
+                'can_recommend' => $session !== null && $isChair && $context['committee'] && $minutesFinal && $awardOpen,
+                'can_respond_recommendation' => $recommendation !== null && $isAttendee && ! $isChair && $context['committee'] && $awardOpen
+                    && ! in_array($actor->id, array_column($recommendation['responses'], 'account_id'), true),
             ],
         ]];
     }
@@ -286,10 +294,10 @@ final readonly class TenderOpeningAward
     }
 
     /** @return array{status:string,data?:array<string,mixed>} */
-    public function award(User $user, string $tenderId, string $bidId, string $reason): array
+    public function award(User $user, string $tenderId, string $bidId, string $reason, ?string $differsReason = null): array
     {
         /** @var array{status:string,data?:array<string,mixed>} $result */
-        $result = DB::transaction(function () use ($user, $tenderId, $bidId, $reason): array {
+        $result = DB::transaction(function () use ($user, $tenderId, $bidId, $reason, $differsReason): array {
             $context = $this->ownerContext($user, $tenderId, true);
             if (is_string($context)) {
                 return ['status' => $context];
@@ -336,9 +344,17 @@ final readonly class TenderOpeningAward
             if ($entry === null) {
                 return ['status' => 'invalid-bid'];
             }
+            // The CEO may award any bid; going against the committee's recommendation needs a reason of its own.
+            $recommendation = $this->latestRecommendation($tenderId);
+            $differs = $recommendation !== null && $recommendation->sealed_bid_id !== $bidId;
+            $differsReason = $differsReason === null ? '' : trim($differsReason);
+            if ($differs && mb_strlen($differsReason) < 3) {
+                return ['status' => 'differs-reason-required'];
+            }
             $now = CarbonImmutable::now('UTC');
             $id = (string) Str::uuid();
             DB::table('tender_letters_of_award')->insert([
+                'recommendation_id' => $recommendation?->id, 'differs_reason' => $differs ? $differsReason : null,
                 'id' => $id, 'tender_package_id' => $tenderId, 'session_id' => $session->id, 'minutes_id' => $minutes->id, 'sealed_bid_id' => $bidId,
                 'company_id' => $bid->company_id, 'amount_minor' => $entry['total_minor'], 'currency' => $entry['currency'], 'reason' => $reason,
                 'awarded_by_customer_account_id' => $actor->id, 'state' => 'issued', 'business_version' => 1, 'record_version' => 1,
@@ -412,6 +428,130 @@ final readonly class TenderOpeningAward
         });
 
         return $result;
+    }
+
+    /**
+     * The committee chair recommends one opened bid with a reason, after the minutes are final and before an award.
+     * Recommending again makes a new version; the members answer that version afresh.
+     *
+     * @return array{status:string,data?:array<string,mixed>}
+     */
+    public function recommend(User $user, string $tenderId, string $bidId, string $reason): array
+    {
+        /** @var array{status:string,data?:array<string,mixed>} $result */
+        $result = DB::transaction(function () use ($user, $tenderId, $bidId, $reason): array {
+            $context = $this->ownerContext($user, $tenderId, true);
+            if (is_string($context)) {
+                return ['status' => $context];
+            }
+            ['config' => $config, 'actor' => $actor, 'role' => $role, 'package' => $package] = $context;
+            if (! $context['committee'] || $config === null || $config->chair_customer_account_id !== $actor->id) {
+                return ['status' => 'denied'];
+            }
+            $session = DB::table('tender_opening_sessions')->where('tender_package_id', $tenderId)->lockForUpdate()->first();
+            if ($session === null) {
+                return ['status' => 'not-opened'];
+            }
+            $minutes = DB::table('tender_opening_minutes')->where('session_id', $session->id)->orderByDesc('version')->first();
+            $confirmed = $minutes === null ? [] : DB::table('tender_opening_minute_confirmations')->where('minutes_id', $minutes->id)->pluck('customer_account_id')->all();
+            if ($minutes === null || array_diff($this->attendeeIds((string) $config->id), $confirmed) !== []) {
+                return ['status' => 'minutes-not-final'];
+            }
+            $loa = $this->latestLetter($tenderId);
+            if ($loa !== null && $loa->state !== 'declined') {
+                return ['status' => 'award-issued'];
+            }
+            if (! DB::table('tender_opening_session_bids')->where('session_id', $session->id)->where('sealed_bid_id', $bidId)->exists()) {
+                return ['status' => 'invalid-bid'];
+            }
+            $now = CarbonImmutable::now('UTC');
+            $version = (int) DB::table('tender_award_recommendations')->where('tender_package_id', $tenderId)->lockForUpdate()->max('version') + 1;
+            $id = (string) Str::uuid();
+            DB::table('tender_award_recommendations')->insert([
+                'id' => $id, 'tender_package_id' => $tenderId, 'session_id' => $session->id, 'minutes_id' => $minutes->id, 'version' => $version,
+                'sealed_bid_id' => $bidId, 'reason' => $reason, 'recommended_by_customer_account_id' => $actor->id, 'created_at' => $now,
+            ]);
+            $this->event('tender.award.recommended', $id, $package, $actor, $role, ['version' => $version, 'bid_id' => $bidId], $now);
+
+            return ['status' => 'recommended', 'data' => ['recommendation_id' => $id, 'version' => $version]];
+        });
+
+        return $result;
+    }
+
+    /**
+     * A committee attendee other than the chair agrees or disagrees with the latest recommendation, once.
+     *
+     * @return array{status:string,data?:array<string,mixed>}
+     */
+    public function respondToRecommendation(User $user, string $tenderId, string $recommendationId, bool $agrees, ?string $note): array
+    {
+        /** @var array{status:string,data?:array<string,mixed>} $result */
+        $result = DB::transaction(function () use ($user, $tenderId, $recommendationId, $agrees, $note): array {
+            $context = $this->ownerContext($user, $tenderId, true);
+            if (is_string($context)) {
+                return ['status' => $context];
+            }
+            ['config' => $config, 'actor' => $actor, 'role' => $role, 'package' => $package] = $context;
+            if (! $context['committee'] || $config === null || $config->chair_customer_account_id === $actor->id
+                || ! in_array($actor->id, $this->attendeeIds((string) $config->id), true)) {
+                return ['status' => 'denied'];
+            }
+            $latest = $this->latestRecommendation($tenderId);
+            if ($latest === null || $latest->id !== $recommendationId) {
+                return ['status' => 'recommendation-superseded'];
+            }
+            $loa = $this->latestLetter($tenderId);
+            if ($loa !== null && $loa->state !== 'declined') {
+                return ['status' => 'award-issued'];
+            }
+            $now = CarbonImmutable::now('UTC');
+            $inserted = DB::table('tender_award_recommendation_responses')->insertOrIgnore([
+                'id' => (string) Str::uuid(), 'recommendation_id' => $recommendationId, 'customer_account_id' => $actor->id,
+                'agrees' => $agrees, 'note' => $note, 'created_at' => $now,
+            ]);
+            if ($inserted === 0) {
+                return ['status' => 'already-answered'];
+            }
+            $this->event('tender.award.recommendation-answered', $recommendationId, $package, $actor, $role, ['agrees' => $agrees], $now);
+
+            return ['status' => 'answered', 'data' => ['recommendation_id' => $recommendationId, 'agrees' => $agrees]];
+        });
+
+        return $result;
+    }
+
+    private function latestRecommendation(string $tenderId): ?object
+    {
+        return DB::table('tender_award_recommendations')->where('tender_package_id', $tenderId)->orderByDesc('version')->first();
+    }
+
+    /**
+     * @param  list<string>  $attendeeIds
+     * @return array<string,mixed>
+     */
+    private function presentRecommendation(object $row, array $attendeeIds, ?object $config): array
+    {
+        $responses = DB::table('tender_award_recommendation_responses as r')->join('customer_accounts as a', 'a.id', '=', 'r.customer_account_id')
+            ->where('r.recommendation_id', $row->id)->orderBy('r.created_at')->get(['r.customer_account_id', 'a.label', 'r.agrees', 'r.note', 'r.created_at']);
+        $answered = $responses->pluck('customer_account_id')->all();
+        $chairId = $config?->chair_customer_account_id;
+        $waiting = array_values(array_filter($attendeeIds, static fn (string $id): bool => $id !== $chairId && ! in_array($id, $answered, true)));
+        $labels = DB::table('customer_accounts')->whereIn('id', array_merge($waiting, [(string) $row->recommended_by_customer_account_id]))->pluck('label', 'id');
+
+        return [
+            'recommendation_id' => $row->id, 'version' => (int) $row->version, 'bid_id' => $row->sealed_bid_id,
+            'company_label' => (string) DB::table('tender_opening_session_bids as b')->join('companies', 'companies.id', '=', 'b.company_id')
+                ->where('b.session_id', $row->session_id)->where('b.sealed_bid_id', $row->sealed_bid_id)->value('companies.label'),
+            'reason' => $row->reason,
+            'recommended_by' => $labels[$row->recommended_by_customer_account_id] ?? '',
+            'recommended_at' => CarbonImmutable::parse((string) $row->created_at, 'UTC')->toAtomString(),
+            'responses' => $responses->map(static fn (object $r): array => [
+                'account_id' => $r->customer_account_id, 'label' => $r->label, 'agrees' => (bool) $r->agrees, 'note' => $r->note,
+                'answered_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->toAtomString(),
+            ])->all(),
+            'waiting' => array_map(static fn (string $id): array => ['account_id' => $id, 'label' => $labels[$id] ?? $id], $waiting),
+        ];
     }
 
     /**
@@ -568,6 +708,7 @@ final readonly class TenderOpeningAward
         ];
         if ($ownerView) {
             $data['reason'] = $row->reason;
+            $data['differs_reason'] = $row->differs_reason ?? null;
         }
 
         return $data;

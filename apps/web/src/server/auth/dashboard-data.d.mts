@@ -63,6 +63,7 @@ export type ManageableScopedAccessGrant = {
   effectiveUntil: string;
   status: "active";
   recordVersion: number;
+  restrictions: Record<string, unknown>;
 };
 
 export type ManageableScopedAccessGrantsResult =
@@ -3538,6 +3539,7 @@ export type ContractSiteHandover = {
   designatedOwnerProjectManagerId: string;
   designatedContractorSiteManagerId: string;
   designatedResidentEngineerId: string;
+  signerNames: Record<string, string>;
   attachmentReady: boolean;
   signatures: Array<{ roleId: string; actorCustomerAccountId: string; recordedAt: string }>;
   attachments: Array<{
@@ -3778,7 +3780,7 @@ export function downloadContractTerms(
   dependencies: { getSessionCredentials: (handle: string) => Promise<object | null>; refreshTokens: (token: string) => Promise<PassportTokens | null>; rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>; requestContractTerms: (accessToken: string, contractId: string) => Promise<Response>; now?: () => number },
   contractId: string,
 ): Promise<{ status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
-export type ContractProgrammeCommandResult = { status: "saved"; data: Record<string, unknown> | null } | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" };
+export type ContractProgrammeCommandResult = { status: "saved"; data: Record<string, unknown> | null } | { status: "invalid"; code?: string } | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "unavailable" };
 export function submitContractProgrammeCommand(
   sessionHandle: string | null | undefined,
   dependencies: { getSessionCredentials: (handle: string) => Promise<object | null>; refreshTokens: (token: string) => Promise<PassportTokens | null>; rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>; requestContractProgrammeCommand: (accessToken: string, input: object) => Promise<Response>; now?: () => number },
@@ -6304,3 +6306,15 @@ export function requestWithCurrentSession(
   request: (accessToken: string) => Promise<Response>,
 ): Promise<SessionRequestResult>;
 
+
+export function changeScopedAccessGrantDisciplines(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestChangeDisciplines: (accessToken: string, command: object) => Promise<Response>;
+    now?: () => number;
+  },
+  input: { grantId: string; expectedRecordVersion: number; disciplines: string[]; reason: string },
+): Promise<{ status: "changed"; grantId: string; recordVersion: number } | { status: "unauthenticated" | "denied" | "invalid" | "unavailable" }>;

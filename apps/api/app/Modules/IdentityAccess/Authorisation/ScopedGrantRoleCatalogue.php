@@ -8,6 +8,8 @@ namespace App\Modules\IdentityAccess\Authorisation;
  */
 final class ScopedGrantRoleCatalogue
 {
+    private const ANY_CUSTOMER_COMPANY = '*';
+
     /** @var array<string,array{company_type:string,contexts:list<string>}> */
     private const ROLES = [
         'owner-administrator' => ['company_type' => 'Owner', 'contexts' => ['company', 'project', 'tender', 'contract']],
@@ -43,6 +45,8 @@ final class ScopedGrantRoleCatalogue
         'execution-scheduler' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-document-controller' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-quantity-surveyor' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
+        // Spec 368: the company's own staff records. Any customer company may have one, so it names no company type.
+        'hr-officer' => ['company_type' => self::ANY_CUSTOMER_COMPANY, 'contexts' => ['company']],
     ];
 
     /**
@@ -252,6 +256,11 @@ final class ScopedGrantRoleCatalogue
                 'contract.read', 'payments.ipc.qs-certify',
             ],
         ],
+        'hr-officer' => [
+            'company' => [
+                'hr.people.manage',
+            ],
+        ],
     ];
 
     /** @return list<string> */
@@ -271,7 +280,7 @@ final class ScopedGrantRoleCatalogue
     {
         $roles = [];
         foreach (self::ROLES as $roleId => $definition) {
-            if (! in_array($definition['company_type'], $companyTypes, true) || $this->isProtected($roleId)) {
+            if (! $this->fitsCompany($definition['company_type'], $companyTypes) || $this->isProtected($roleId)) {
                 continue;
             }
             foreach ($definition['contexts'] as $scopeKind) {
@@ -292,7 +301,21 @@ final class ScopedGrantRoleCatalogue
 
         return $definition !== null
             && in_array($scopeKind, $definition['contexts'], true)
-            && in_array($definition['company_type'], $companyTypes, true);
+            && $this->fitsCompany($definition['company_type'], $companyTypes);
+    }
+
+    /** @param list<string> $companyTypes */
+    private function fitsCompany(string $roleCompanyType, array $companyTypes): bool
+    {
+        return $roleCompanyType === self::ANY_CUSTOMER_COMPANY
+            ? array_intersect(['Owner', 'Consultant', 'Contractor'], $companyTypes) !== []
+            : in_array($roleCompanyType, $companyTypes, true);
+    }
+
+    /** Roles about the company's own staff, whatever the company's type. They never reach a project. */
+    public function isCompanyStaffRole(string $roleId): bool
+    {
+        return (self::ROLES[$roleId]['company_type'] ?? null) === self::ANY_CUSTOMER_COMPANY;
     }
 
     public function isProtected(string $roleId): bool

@@ -31,8 +31,9 @@ final class BlockerCatalog
         'tender.committee-missing' => ['subject' => 'tender', 'roles' => ['owner-procurement-manager', 'owner-project-manager'], 'path' => 'tender-configure'],
         'tender.attendance-missing' => ['subject' => 'tender', 'roles' => ['owner-tender-committee-chair', 'owner-tender-committee-member'], 'path' => 'tender-opening'],
         'tender.award-not-approved' => ['subject' => 'tender', 'roles' => ['owner-ceo'], 'path' => 'tender-award'],
-        'contract.draft-incomplete' => ['subject' => 'contract', 'roles' => ['owner-procurement-manager', 'owner-project-manager'], 'path' => 'contract-draft'],
-        'contract.inspection-sla-missing' => ['subject' => 'contract', 'roles' => ['owner-project-manager'], 'path' => 'contract-draft'],
+        'contract.draft-incomplete' => ['subject' => 'contract', 'roles' => ['owner-procurement-manager'], 'path' => 'contract-draft'],
+        // Only the owner procurement manager or owner administrator may set the times (ConfigureDraftContractSiteInspectionSla).
+        'contract.inspection-sla-missing' => ['subject' => 'contract', 'roles' => ['owner-procurement-manager', 'owner-administrator'], 'path' => 'contract-draft'],
         'contract.handover-not-signed' => ['subject' => 'contract', 'roles' => ['owner-project-manager', 'execution-resident-engineer'], 'path' => 'handover'],
         'payments.ipc-waiting-re' => ['subject' => 'contract', 'roles' => ['execution-resident-engineer'], 'path' => 'payments'],
         'payments.ipc-waiting-qs' => ['subject' => 'contract', 'roles' => ['execution-quantity-surveyor'], 'path' => 'payments'],

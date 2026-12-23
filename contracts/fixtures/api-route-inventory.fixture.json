@@ -2053,6 +2053,16 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/recommendation",
+      "name": "tender.opening-session.recommendation.record"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer",
+      "name": "tender.opening-session.recommendation.answer"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/opening/attendance",
       "name": "tender.opening.attendance"
     },
@@ -2105,6 +2115,71 @@
       "method": "PUT",
       "uri": "api/v1/company/rate-items/{itemId}",
       "name": "company-rates.items.update"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/people",
+      "name": "company-people.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/people-papers/{paperId}/content",
+      "name": "company-people.papers.content"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/people/settings",
+      "name": "company-people.settings.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/people/{personId}",
+      "name": "company-people.show"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/people",
+      "name": "company-people.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/people-corrections/{correctionId}/commands:decide",
+      "name": "company-people.corrections.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/people-papers/{paperId}/commands:remove",
+      "name": "company-people.papers.remove"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/people-papers/{paperId}/commands:show-number",
+      "name": "company-people.papers.show-number"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/people/{personId}/corrections",
+      "name": "company-people.corrections.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/people/{personId}/papers",
+      "name": "company-people.papers.store"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/people-papers/{paperId}",
+      "name": "company-people.papers.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/people/settings",
+      "name": "company-people.settings.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/people/{personId}",
+      "name": "company-people.update"
     },
     {
       "method": "PUT",

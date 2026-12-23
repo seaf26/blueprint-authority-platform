@@ -1187,12 +1187,14 @@ export function TenderPublicationForm({
           <Button type="button" variant="outline" disabled={step === 0 || pending} onClick={() => goTo(step - 1)}>
             {words.back}
           </Button>
+          {/* Separate keys: without them React reuses the Next button as the Publish button mid-click, and the
+              click on Next at the Dates step then submits the form and publishes before the review is seen. */}
           {step < STEP_COUNT - 1 ? (
-            <Button type="button" onClick={next}>
+            <Button key="next" type="button" onClick={next}>
               {words.next}
             </Button>
           ) : (
-            <Button type="submit" disabled={pending}>
+            <Button key="publish" type="submit" disabled={pending}>
               {pending ? copy.publishing : copy.publish}
             </Button>
           )}

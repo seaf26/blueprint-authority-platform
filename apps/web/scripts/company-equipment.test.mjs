@@ -133,7 +133,7 @@ test("the bell opens the Equipment page for a machine in the company yard, which
     bell.indexOf('item.kind === "equipment-paper"', bell.indexOf("function bellHref")) <
       bell.indexOf("UUID.test(item.projectId)"),
   );
-  assert.match(bell, /"blocker-help",\s*"equipment-paper",\s*\]\.includes/);
+  assert.match(bell, /"blocker-help",\s*"equipment-paper",[^\]]*\]\.includes/);
   const row = await source("app/(main)/dashboard/_components/header/notifications-bell.tsx");
   assert.match(row, /item\.projectLabel \?/);
 });

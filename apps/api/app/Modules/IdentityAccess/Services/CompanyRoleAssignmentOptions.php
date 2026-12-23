@@ -37,6 +37,7 @@ final readonly class CompanyRoleAssignmentOptions
         $ownerRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isOwnerRole($roleId)));
         $designRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresDesignAppointment($roleId)));
         $executionRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresExecutionAppointment($roleId)));
+        $staffRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isCompanyStaffRole($roleId)));
         $contractorRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isContractorRole($roleId)));
 
         $candidates = [
@@ -45,12 +46,23 @@ final readonly class CompanyRoleAssignmentOptions
             ...$this->executionPlaces($company->id, $executionRoles),
             ...$this->contractorPlaces($company, $contractorRoles),
         ];
+        // Spec 368: roles about the company's own staff. The company appears once in the list, with all its roles.
+        $companyPlace = [
+            'kind' => 'company', 'company_id' => $company->id, 'label' => $company->label, 'project_label' => null,
+            'project_id' => null, 'tender_id' => null, 'contract_id' => null,
+        ];
+        $companyRoleIds = $staffRoles;
         $places = [];
         foreach ($candidates as [$place, $candidateRoleIds]) {
             $allowed = array_values(array_filter($candidateRoleIds, fn (string $roleId): bool => isset($roles[$roleId][$place['kind']])));
-            if ($allowed !== []) {
+            if ($place['kind'] === 'company') {
+                $companyRoleIds = [...$allowed, ...$companyRoleIds];
+            } elseif ($allowed !== []) {
                 $places[] = [...$place, 'role_ids' => $allowed];
             }
+        }
+        if ($companyRoleIds !== []) {
+            array_unshift($places, [...$companyPlace, 'role_ids' => array_values(array_unique($companyRoleIds))]);
         }
 
         $people = DB::table('customer_accounts as account')

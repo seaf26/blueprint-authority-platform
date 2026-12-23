@@ -174,6 +174,7 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
   const recorder = useRef<MediaRecorder | null>(null);
   const recorded = useRef<Promise<PendingVoiceNote | null> | null>(null);
   const lastRecording = useRef<string | null>(null);
+  const cameraOpening = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -224,8 +225,16 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
     setCamera((current) => (current === "blocked" ? current : "idle"));
   }
 
-  async function openCamera() {
-    if (stream.current || camera === "starting") return;
+  function openCamera(): Promise<void> {
+    if (stream.current) return Promise.resolve();
+    if (cameraOpening.current !== null) return cameraOpening.current;
+    cameraOpening.current = startCamera().finally(() => {
+      cameraOpening.current = null;
+    });
+    return cameraOpening.current;
+  }
+
+  async function startCamera() {
     setCamera("starting");
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({
@@ -235,6 +244,14 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
       if (video.current) {
         video.current.srcObject = stream.current;
         await video.current.play().catch(() => undefined);
+        // Wait for the first frame, so a hold that opened the camera still takes its photo on release.
+        const element = video.current;
+        if (!element.videoWidth)
+          await new Promise<void>((resolve) => {
+            const done = () => resolve();
+            element.addEventListener("loadeddata", done, { once: true });
+            window.setTimeout(done, 3000);
+          });
       }
       setCamera("live");
     } catch {
@@ -287,7 +304,10 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
   /** Records the voice while the button is held, as a voice note for the request (max 2 minutes). */
   function startRecording() {
     const type = recorderType();
-    if (!onRecording || type === null || !navigator.mediaDevices?.getUserMedia) {
+    // Owner report 20 Dec 2026: on Android the recording takes the microphone and speech-to-text then hears
+    // nothing, so there the words win and no voice note is kept from the hold.
+    const micIsShared = speech && /Android/i.test(navigator.userAgent);
+    if (!onRecording || type === null || !navigator.mediaDevices?.getUserMedia || micIsShared) {
       recorded.current = null;
       return;
     }
@@ -361,7 +381,10 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
     holdingNow.current = false;
     setHolding(false);
     const [taken] = await Promise.all([
-      snapped.current ?? (stream.current ? snapFrame(video.current) : Promise.resolve(null)),
+      snapped.current ??
+        (cameraOpening.current ?? Promise.resolve()).then(() =>
+          stream.current ? snapFrame(video.current) : Promise.resolve(null),
+        ),
       stopListening(),
       stopRecording(),
     ]);
@@ -445,7 +468,6 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
   let holdLabel: string = speech ? copy.hold : copy.holdNoSpeech;
   if (holding) holdLabel = copy.listening;
   if (busy) holdLabel = copy.asking;
-  const showTyping = !hasCamera || camera === "blocked" || notHeard || drafted || (!speech && Boolean(photo));
   const lastReply = [...turns].reverse().find((turn) => turn.role === "assistant");
 
   return (
@@ -562,7 +584,7 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
           }}
           onContextMenu={(event) => event.preventDefault()}
           className={cn(
-            "bg-primary text-primary-foreground focus-visible:ring-ring/50 flex min-h-16 touch-none items-center justify-center gap-3 rounded-full px-6 text-base font-semibold shadow-sm transition-transform select-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:outline-none disabled:opacity-60",
+            "bg-background hover:bg-muted focus-visible:ring-ring/50 flex min-h-14 touch-none border items-center justify-center gap-3 rounded-full px-6 text-base font-semibold shadow-sm transition-transform select-none [-webkit-touch-callout:none] focus-visible:ring-3 focus-visible:outline-none disabled:opacity-60",
             holding && "bg-destructive scale-[0.98] text-white",
           )}
         >
@@ -573,10 +595,10 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {hasCamera || photo ? (
+        {photo ? (
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileInput.current?.click()}>
             <ImagePlusIcon aria-hidden />
-            {photo ? copy.changePhoto : copy.addPhoto}
+            {copy.changePhoto}
           </Button>
         ) : null}
         {drafted ? (
@@ -615,39 +637,36 @@ export function SiteInspectionAssistant<D = SiteAssistantDraft>({
         </p>
       ) : null}
 
-      {showTyping ? (
-        <>
-          <Label>
-            {drafted ? copy.correction : copy.message}
-            <VoiceTextarea
-              locale={locale}
-              id={messageId}
-              dir="auto"
-              rows={2}
-              value={message}
-              maxLength={2000}
-              placeholder={drafted ? copy.correctionPlaceholder : copy.messagePlaceholder}
-              disabled={busy}
-              onChange={(event) => setMessage(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                  event.preventDefault();
-                  void ask(message.trim(), photo);
-                }
-              }}
-            />
-          </Label>
-          {!drafted ? <p className="text-muted-foreground text-xs">{copy.voiceTip}</p> : null}
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy || !message.trim()}
-            onClick={() => void ask(message.trim(), photo)}
-          >
-            {busy ? copy.asking : copy.ask}
-          </Button>
-        </>
-      ) : null}
+      {/* Owner 20 Dec 2026: speaking is a choice, not the main way; the box to type in is always there. */}
+      <Label>
+        {drafted ? copy.correction : copy.message}
+        <VoiceTextarea
+          locale={locale}
+          id={messageId}
+          dir="auto"
+          rows={2}
+          value={message}
+          maxLength={2000}
+          placeholder={drafted ? copy.correctionPlaceholder : copy.messagePlaceholder}
+          disabled={busy}
+          onChange={(event) => setMessage(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              void ask(message.trim(), photo);
+            }
+          }}
+        />
+      </Label>
+      {!drafted ? <p className="text-muted-foreground text-xs">{copy.voiceTip}</p> : null}
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={busy || !message.trim()}
+        onClick={() => void ask(message.trim(), photo)}
+      >
+        {busy ? copy.asking : copy.ask}
+      </Button>
 
       {error ? (
         <p role="alert" className="text-destructive text-sm">

@@ -89,6 +89,7 @@ import {
   loadManageableScopedAccessGrants as loadManageableScopedAccessGrantsCommand,
   issueScopedAccessGrant as issueScopedAccessGrantCommand,
   mutateScopedAccessGrant as mutateScopedAccessGrantCommand,
+  changeScopedAccessGrantDisciplines as changeScopedAccessGrantDisciplinesCommand,
   loadDailyProgressReport,
   loadDraftContractSiteInspectionSlaConfiguration,
   loadIssuedTenderDocuments,
@@ -604,6 +605,33 @@ export async function issueScopedAccessGrant(handle: string, input: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
           "Idempotency-Key": commandId,
+        },
+        body: JSON.stringify(command),
+      },
+    ),
+  }, input);
+}
+
+export async function changeScopedAccessGrantDisciplines(handle: string, input: {
+  grantId: string;
+  expectedRecordVersion: number;
+  disciplines: string[];
+  reason: string;
+}) {
+  return changeScopedAccessGrantDisciplinesCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestChangeDisciplines: async (accessToken, command) => fetch(
+      new URL(`/api/v1/access-grants/${encodeURIComponent(input.grantId)}:disciplines`, required("IDENTITY_API_BASE_URL")),
+      {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify(command),
       },
