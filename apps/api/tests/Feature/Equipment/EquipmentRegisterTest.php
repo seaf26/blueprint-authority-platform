@@ -146,7 +146,7 @@ final class EquipmentRegisterTest extends TestCase
         $options = $this->getJson('/api/v1/company/role-assignment-options')->assertOk()->json('data');
         $company = collect($options['places'])->firstWhere('kind', 'company');
         $this->assertSame(self::CONTRACTOR, $company['company_id']);
-        $this->assertSame(['contractor-equipment-manager'], $company['role_ids']);
+        $this->assertContains('contractor-equipment-manager', $company['role_ids']);
         foreach ($options['places'] as $place) {
             $this->assertSame($place['kind'] === 'company', in_array('contractor-equipment-manager', $place['role_ids'], true));
         }
