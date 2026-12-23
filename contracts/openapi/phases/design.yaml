@@ -531,6 +531,29 @@ paths:
         '503':
           $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}:
+    get:
+      operationId: getPermittedDesignDrawing
+      summary: Read a Design drawing and its exact revision references.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      responses:
+        '200':
+          description: Current permitted read model, re-authorised at request time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignReadEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
     put:
       operationId: editDesignDrawing
       summary: Edit a drawing's number, title, type, scale and sheet details (owner decision 16 Dec 2026).
@@ -1240,30 +1263,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/InvalidRequest' }
-  /api/v1/projects/{projectId}/design/drawings/{drawingId}:
-    get:
-      operationId: getPermittedDesignDrawing
-      summary: Read a Design drawing and its exact revision references.
-      security:
-      - BearerAuth: []
-      parameters:
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/DrawingId'
-      responses:
-        '200':
-          description: Current permitted read model, re-authorised at request time.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DesignReadEnvelope'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFoundOrInaccessible'
-        '409':
-          $ref: '#/components/responses/VersionConflict'
-        '503':
-          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/signoff:
     post:
       operationId: recordDesignTechnicalSignoff
