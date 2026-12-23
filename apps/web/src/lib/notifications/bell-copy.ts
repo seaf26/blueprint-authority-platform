@@ -17,7 +17,8 @@ export type BellKind =
   | "access-ended"
   | "blocker-help"
   | "person-paper"
-  | "person-correction";
+  | "person-correction"
+  | "site-store";
 
 export type BellItem = {
   id: string;
@@ -161,6 +162,25 @@ const PEOPLE_TITLES: Record<string, { en: string; ar: string }> = {
   },
 };
 
+/** Spec 366: what waits in the company's own stores. {number} is the request, hand-over or delivery number. */
+const STORE_TITLES: Record<string, { en: string; ar: string }> = {
+  "stock-asked": { en: "Material request {number} is waiting in the store.", ar: "طلب المادة {number} بانتظار التسليم." },
+  "stock-confirm": { en: "Did you receive material hand-over {number}?", ar: "هل استلمت المادة في الصرف {number}؟" },
+  "stock-questioned": {
+    en: "The site did not receive material hand-over {number}.",
+    ar: "الموقع لم يستلم المادة في الصرف {number}.",
+  },
+  "stock-over-plan": {
+    en: "Hand-over {number} gave out more than planned.",
+    ar: "صُرف أكثر من المخطط في الصرف {number}.",
+  },
+  "stock-inspect": {
+    en: "Delivery {number} needs an inspection request.",
+    ar: "التوريد {number} يحتاج إلى طلب فحص.",
+  },
+  "stock-settle": { en: "The consultant answered on delivery {number}.", ar: "ردّ الاستشاري على التوريد {number}." },
+};
+
 export const bellCopy = {
   en: {
     title: "Notifications",
@@ -271,6 +291,9 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
   if (item.kind === "access-ended") {
     return copy.endedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
+  if (item.kind === "site-store") {
+    return (STORE_TITLES[item.code]?.[locale] ?? copy.fallbackTitle).replace("{number}", item.drawingNumber ?? "");
+  }
   if (item.kind === "design-comment") return copy.commentTitle.replace("{drawing}", item.drawingNumber ?? "");
   if (item.kind === "design-revision") {
     return copy.revisionTitle
@@ -297,7 +320,8 @@ export function bellHref(item: BellItem): string | null {
     case "notice":
       return `/api/projects/${item.projectId}/notifications/${item.id}/open`;
     case "added-to-project":
-      return item.targetPath === project ? item.targetPath : null;
+      // A storekeeper is sent to the stores: the project's own pages are closed to that role (spec 366).
+      return item.targetPath === project || item.targetPath === "/dashboard/company/stock" ? item.targetPath : null;
     case "team-chat-message":
       return new RegExp(`^${project}/contracts/${U}/chat$`, "i").test(item.targetPath) ? item.targetPath : null;
     case "team-member-left":
@@ -307,6 +331,10 @@ export function bellHref(item: BellItem): string | null {
     case "blocker-help":
       // The server worked the link out; only same-site dashboard paths are followed.
       return /^\/dashboard\/[A-Za-z0-9/_#-]+(\?(projectId|contractId)=[0-9a-f-]{36}(&contractId=[0-9a-f-]{36})?)?$/i.test(item.targetPath) ? item.targetPath : null;
+    case "site-store":
+      return new RegExp(`^/dashboard/company/stock/${U}#stock-${U}$`, "i").test(item.targetPath)
+        ? item.targetPath
+        : null;
     case "design-comment":
       return new RegExp(`^${project}/design/comments/${U}$`, "i").test(item.targetPath) ? item.targetPath : null;
     case "design-revision":
@@ -339,6 +367,7 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "blocker-help",
         "person-paper",
         "person-correction",
+        "site-store",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&

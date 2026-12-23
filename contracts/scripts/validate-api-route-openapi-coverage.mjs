@@ -26,6 +26,7 @@ const approvedContractFiles = [
   "openapi/tender-prequalification-questionnaire.yaml",
   "openapi/company-people.yaml",
   "openapi/company-rate-library.yaml",
+  "openapi/stock.yaml",
   "openapi/phases/design.yaml",
   "openapi/phases/tender.yaml",
   "openapi/phases/contracts-phase.yaml",

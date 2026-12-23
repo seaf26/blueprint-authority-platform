@@ -48,6 +48,26 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/stock",
+      "name": "stock.overview"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/stock/receipts/{receiptId}/photo",
+      "name": "stock.receipts.photo.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/stock/stores/{storeId}",
+      "name": "stock.stores.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/stock/stores/{storeId}/materials/{materialId}/movements",
+      "name": "stock.movements.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/consultant-companies",
       "name": "identity-access.consultant-companies.index"
     },
@@ -790,6 +810,46 @@
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/site/quality-dashboard",
       "name": "site.quality-dashboard.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/issues/{issueId}/commands:{step}",
+      "name": "stock.issues.step"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/materials",
+      "name": "stock.materials.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/receipts/{receiptId}/commands:{step}",
+      "name": "stock.receipts.step"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/receipts/{receiptId}/photo",
+      "name": "stock.receipts.photo.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores",
+      "name": "stock.stores.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/counts",
+      "name": "stock.counts.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/issues",
+      "name": "stock.issues.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/receipts",
+      "name": "stock.receipts.store"
     },
     {
       "method": "POST",
@@ -2130,6 +2190,21 @@
       "method": "PUT",
       "uri": "api/v1/company/people/{personId}",
       "name": "company-people.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/stock/materials/{materialId}",
+      "name": "stock.materials.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/stock/stores/{storeId}",
+      "name": "stock.stores.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/stock/stores/{storeId}/plans",
+      "name": "stock.plans.update"
     },
     {
       "method": "PUT",

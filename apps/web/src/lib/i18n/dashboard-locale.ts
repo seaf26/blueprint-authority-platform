@@ -35,6 +35,7 @@ export const dashboardMessages = {
       library: "Library",
       companyRates: "Work items & rates",
       companyPriceBuildups: "Price build-ups",
+      stock: "Site stores",
       // UX plan step 6 (owner request 11 Dec 2026): the job guides.
       help: "Help and guides",
       siteForms: "Site forms",
@@ -6146,6 +6147,7 @@ export const dashboardMessages = {
       library: "المكتبة",
       companyRates: "بنود الأعمال والأسعار",
       companyPriceBuildups: "تحليل الأسعار",
+      stock: "مخازن المواقع",
       help: "المساعدة والأدلة",
       siteForms: "النماذج الميدانية",
       siteRecords: "سجلات للطباعة",

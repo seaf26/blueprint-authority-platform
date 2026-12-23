@@ -8,6 +8,7 @@ import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import { stockCopy } from "@/lib/i18n/stock-copy";
 import type { ProjectPart } from "@/navigation/sidebar/project-parts";
 
 import {
@@ -26,6 +27,7 @@ import { BRIEF_LINK, DraftSentence, LeftOffPanel } from "./left-off";
 import type { HomeAction, HomeActions } from "./load-actions";
 import type { ProjectStatus } from "./load-project-status";
 import { TIME_ZONE } from "./load-shared";
+import type { HomeStore } from "./load-stock";
 import { actionsPerDay, briefFacts, stageCounts, statusMix, type WaitingRow, waitingRows } from "./morning-brief.mjs";
 
 const WAITING_CAP = 12;
@@ -68,6 +70,8 @@ type RoleHomeProps = {
   readonly projects: readonly ProjectRow[];
   readonly projectsComplete: boolean;
   readonly now: number;
+  /** Spec 366: the stores this person keeps. */
+  readonly stores: readonly HomeStore[];
 };
 
 type Copy = (typeof roleHomeCopy)["en"];
@@ -86,6 +90,7 @@ export function RoleHome({
   projects,
   projectsComplete,
   now,
+  stores,
 }: RoleHomeProps) {
   const copy = roleHomeCopy[locale];
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
@@ -104,6 +109,8 @@ export function RoleHome({
     kind === "owner" ? OWNER_PROJECT_CAP : PROJECT_CAP,
   );
   const roomy = shownProjects.length <= ROOMY_PROJECTS;
+  // A storekeeper works in a store, not on a project's pages: no empty projects list for them.
+  const storesOnly = stores.length > 0 && projects.length === 0;
 
   const tileCount = (value: number) => numbers.format(value);
 
@@ -140,7 +147,15 @@ export function RoleHome({
             tone={facts.soonCount > 0 ? "warning" : undefined}
             value={tileCount(facts.soonCount)}
           />
-          <Tile href="/dashboard/projects" label={copy.numberTiles.projects} value={projectCount} />
+          {storesOnly ? (
+            <Tile
+              href="/dashboard/company/stock"
+              label={stockCopy[locale].title}
+              value={numbers.format(stores.length)}
+            />
+          ) : (
+            <Tile href="/dashboard/projects" label={copy.numberTiles.projects} value={projectCount} />
+          )}
         </ul>
       </section>
 
@@ -179,41 +194,45 @@ export function RoleHome({
             </section>
           ) : null}
 
-          <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-lg font-semibold" id="home-projects">
-                {copy.projects.title}
-              </h2>
-              <Link
-                className="text-sm font-medium underline-offset-4 hover:underline"
-                href="/dashboard/projects"
-                prefetch={false}
-              >
-                {copy.projects.all}
-              </Link>
-            </div>
-            {shownProjects.length === 0 ? (
-              <EmptyState title={copy.projects.empty} />
-            ) : (
-              <ul className={roomy ? "grid gap-4" : "grid gap-4 xl:grid-cols-2"}>
-                {shownProjects.map((project) => (
-                  <ProjectCard
-                    copy={copy}
-                    key={project.id}
-                    locale={locale}
-                    numbers={numbers}
-                    project={project}
-                    roomy={roomy}
-                  />
-                ))}
-              </ul>
-            )}
-            {moreProjects > 0 ? (
-              <p className="text-muted-foreground text-sm">
-                {interpolate(copy.projects.more, { count: numbers.format(moreProjects) })}
-              </p>
-            ) : null}
-          </section>
+          {stores.length > 0 ? <KeptStores locale={locale} stores={stores} /> : null}
+
+          {storesOnly ? null : (
+            <section aria-labelledby="home-projects" className="flex min-w-0 flex-col gap-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-lg font-semibold" id="home-projects">
+                  {copy.projects.title}
+                </h2>
+                <Link
+                  className="text-sm font-medium underline-offset-4 hover:underline"
+                  href="/dashboard/projects"
+                  prefetch={false}
+                >
+                  {copy.projects.all}
+                </Link>
+              </div>
+              {shownProjects.length === 0 ? (
+                <EmptyState title={copy.projects.empty} />
+              ) : (
+                <ul className={roomy ? "grid gap-4" : "grid gap-4 xl:grid-cols-2"}>
+                  {shownProjects.map((project) => (
+                    <ProjectCard
+                      copy={copy}
+                      key={project.id}
+                      locale={locale}
+                      numbers={numbers}
+                      project={project}
+                      roomy={roomy}
+                    />
+                  ))}
+                </ul>
+              )}
+              {moreProjects > 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  {interpolate(copy.projects.more, { count: numbers.format(moreProjects) })}
+                </p>
+              ) : null}
+            </section>
+          )}
         </div>
 
         {/* Side column: figures, unfinished forms and the person's last actions, each a card only when it has something. */}
@@ -237,6 +256,37 @@ export function RoleHome({
         </aside>
       </div>
     </PageFrame>
+  );
+}
+
+/** Spec 366: the stores this person keeps, one press from Home. */
+function KeptStores({ locale, stores }: { readonly locale: DashboardLocale; readonly stores: readonly HomeStore[] }) {
+  const copy = stockCopy[locale];
+  return (
+    <section aria-labelledby="home-stores" className="flex min-w-0 flex-col gap-3">
+      <h2 className="text-lg font-semibold" id="home-stores">
+        {copy.title}
+      </h2>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {stores.map((store) => (
+          <li className="bg-card flex flex-col items-start gap-3 rounded-xl border p-4 sm:p-5" key={store.id}>
+            <div>
+              <p className="font-semibold">
+                <bdi>{store.name}</bdi>
+              </p>
+              {store.place ? (
+                <p className="text-muted-foreground text-sm">
+                  <bdi>{store.place}</bdi>
+                </p>
+              ) : null}
+            </div>
+            <Link className={buttonVariants({ className: "min-h-11" })} href={store.href} prefetch={false}>
+              {copy.openPage}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

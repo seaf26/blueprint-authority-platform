@@ -24,6 +24,8 @@ export function roleReachedFromGrants(grants, listedProjectIds) {
   const reached = new Map();
   const ordered = [...(grants ?? [])].sort((a, b) => (a?.scope?.kind === "contract" ? 0 : 1) - (b?.scope?.kind === "contract" ? 0 : 1));
   for (const grant of ordered) {
+    // Spec 366: a storekeeper works on the company's Stock page; the project's own pages are closed to that role.
+    if (grant?.roleId === "contractor-storekeeper") continue;
     const scope = grant?.scope;
     const projectId = scope?.projectId;
     if (typeof projectId !== "string" || !UUID.test(projectId) || listed.has(projectId) || reached.has(projectId)) continue;

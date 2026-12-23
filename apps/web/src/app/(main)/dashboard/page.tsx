@@ -25,6 +25,7 @@ import { loadOwnerGroups } from "./_home/load-owner";
 import { loadPaymentGroups } from "./_home/load-payments";
 import { loadProjectStatus, type ProjectStatus } from "./_home/load-project-status";
 import { type HomeSiteContract, loadSiteGroups } from "./_home/load-site";
+import { loadStockHome } from "./_home/load-stock";
 import { parseMyContracts } from "./_home/my-contracts.mjs";
 import { RoleHome } from "./_home/role-home";
 import { parseProjectProfile } from "./projects/[projectId]/project-profile.mjs";
@@ -232,7 +233,7 @@ export default async function Page() {
         if (row.state === "Active" && !siteContracts.some((contract) => contract.contractId === row.contractId))
           siteContracts.push({ projectId: row.projectId, projectLabel: row.projectLabel, contractId: row.contractId });
   }
-  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions] = await Promise.all([
+  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions, stock] = await Promise.all([
     // Site work goes first, so an inspection request waiting on a site engineer leads the list.
     kind === "consultant" || kind === "contractor"
       ? loadSiteGroups(handle, locale, now, kind, account.customer.id, siteContracts)
@@ -246,8 +247,10 @@ export default async function Page() {
         : loadOwnerGroups(handle, locale, now, list),
     // Owner pick 9 Dec 2026: Home shows the person's own last actions, read with actor=me.
     loadMyActions(handle, list),
+    // Spec 366: only a contractor has its own stores.
+    kind === "contractor" ? loadStockHome(handle, locale) : Promise.resolve({ groups: [], kept: [] }),
   ]);
-  const groups = [...siteGroups, ...paymentGroups, ...contractGroups, ...roleGroups];
+  const groups = [...siteGroups, ...stock.groups, ...paymentGroups, ...contractGroups, ...roleGroups];
   // UX gap found 11 Dec 2026: owner and consultant staff who hold only a contract role (treasury, finance, resident
   // engineer) saw "No projects yet". Their projects now show through the contracts they may read, opening on the
   // contract, the same way a contractor's do.
@@ -292,6 +295,7 @@ export default async function Page() {
       projects={[...projectRows, ...reachedProjects]}
       now={now}
       projectsComplete={listComplete}
+      stores={stock.kept}
     />
   );
 }

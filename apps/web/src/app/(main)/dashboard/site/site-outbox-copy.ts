@@ -31,6 +31,10 @@ export const siteOutboxCopy = {
       "ncr-raise": "New NCR",
       "ncr-response": "NCR response",
       "daily-report": "Daily report",
+      "stock-receive": "Delivery to the store",
+      "stock-give": "Material given out",
+      "stock-ask": "Request for material",
+      "stock-confirm": "Material received on site",
     } as Record<string, string>,
     status: {
       waiting: "Waiting for signal",
@@ -80,6 +84,10 @@ export const siteOutboxCopy = {
       "ncr-raise": "تقرير عدم مطابقة جديد",
       "ncr-response": "رد على تقرير عدم مطابقة",
       "daily-report": "تقرير يومي",
+      "stock-receive": "توريد إلى المخزن",
+      "stock-give": "مادة مصروفة",
+      "stock-ask": "طلب مادة",
+      "stock-confirm": "تأكيد استلام مادة",
     } as Record<string, string>,
     status: {
       waiting: "بانتظار الإشارة",
