@@ -79,7 +79,7 @@ final readonly class StockReader
             })->all(),
             'receipts' => $receipts->map(fn (object $row): array => $this->receipt($row, $store, $viewer, $people, $forms))->all(),
             'issues' => $issues->map(fn (object $row): array => $this->issue($row, $store, $viewer, $people, $direct[$row->id] ?? null))->all(),
-            'work' => $store->contract_id === null ? [] : $this->work($user, $store, $materials),
+            'work' => $store->contract_id === null ? [] : $this->work($viewer, $store, $materials),
             'waitingOnMe' => $this->waiting($store, $viewer),
         ]];
     }
@@ -278,14 +278,14 @@ final readonly class StockReader
      * @param  Collection<int,object>  $materials
      * @return list<array<string,mixed>>
      */
-    private function work(User $user, object $store, Collection $materials): array
+    private function work(StockViewer $viewer, object $store, Collection $materials): array
     {
         $version = DB::table('contracts')->where('id', $store->contract_id)->value('business_version');
         $given = DB::table('stock_issues')->where('contract_id', $store->contract_id)->whereIn('state', StockIssues::GIVEN)
             ->groupBy('item_code', 'material_id')->selectRaw('item_code, material_id, SUM(quantity) as quantity')->get()->groupBy('item_code');
         $plans = DB::table('stock_plans')->where('contract_id', $store->contract_id)->get()->groupBy('item_code');
         $library = [];
-        foreach ($this->rates->items($user)['result']['items'] ?? [] as $item) {
+        foreach ($this->rates->materialNeeds($viewer->companyId) as $item) {
             $library[mb_strtolower($item['code'])] = $item;
         }
 

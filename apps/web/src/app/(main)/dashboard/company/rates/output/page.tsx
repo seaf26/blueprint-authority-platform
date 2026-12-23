@@ -52,9 +52,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         title={copy.outputTitle}
         description={copy.outputIntro}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/dashboard/company/rates">{copy.libraryLink}</Link>
-          </Button>
+          data ? (
+            <Button asChild variant="outline">
+              <Link href="/dashboard/company/rates">{copy.libraryLink}</Link>
+            </Button>
+          ) : undefined
         }
       />
       {data ? (
@@ -192,7 +194,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <Card>
           <CardHeader>
             <CardTitle>{copy.outputTitle}</CardTitle>
-            <CardDescription>{copy.failed}</CardDescription>
+            <CardDescription>{copy.closed}</CardDescription>
           </CardHeader>
         </Card>
       )}

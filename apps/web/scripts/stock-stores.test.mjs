@@ -73,6 +73,18 @@ test("no stock screen shows a price, and the owner and consultant never get the 
   assert.match(entry, /roleId: "contractor-storekeeper", permissionId: "stock\.store\.keep"/);
 });
 
+test("storekeepers get no Library in the menu once the server closes the prices to them", async () => {
+  const menu = await source("navigation/sidebar/sidebar-items.ts");
+  const library = menu.slice(menu.indexOf('id: "library"'), menu.indexOf('id: "stock"'));
+  assert.match(library, /hiddenForGrant: \{ roleId: "company-prices", permissionId: "company\.prices\.closed" \}/);
+  const layout = await source("app/(main)/dashboard/layout.tsx");
+  assert.match(layout, /roleId === "contractor-storekeeper"\) &&\s+\(await priceBuildups\(sessionHandle\)\) === null/);
+  assert.match(
+    layout,
+    /pricesClosed \? \[\{ roleId: "company-prices", permissionIds: \["company\.prices\.closed"\] \}\]/,
+  );
+});
+
 test("every kind kept on the phone, and every bell message, has English and Arabic words", async () => {
   const outbox = await source("app/(main)/dashboard/site/site-outbox-copy.ts");
   for (const kind of ["stock-receive", "stock-give", "stock-ask", "stock-confirm"]) {

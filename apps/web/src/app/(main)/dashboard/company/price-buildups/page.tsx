@@ -35,9 +35,11 @@ export default async function Page() {
         title={copy.buildupsTitle}
         description={copy.buildupsIntro}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/dashboard/company/rates">{copy.libraryLink}</Link>
-          </Button>
+          list ? (
+            <Button asChild variant="outline">
+              <Link href="/dashboard/company/rates">{copy.libraryLink}</Link>
+            </Button>
+          ) : undefined
         }
       />
       {list ? (
@@ -46,7 +48,7 @@ export default async function Page() {
         <Card>
           <CardHeader>
             <CardTitle>{copy.buildupsTitle}</CardTitle>
-            <CardDescription>{copy.failed}</CardDescription>
+            <CardDescription>{copy.closed}</CardDescription>
           </CardHeader>
         </Card>
       )}

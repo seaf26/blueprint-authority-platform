@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
  * administrator and people holding a director, contracts manager or estimator role edit them. Nothing here is ever
  * read for, or shown to, another company.
  *
+ * Owner answer 23 Dec 2026 (spec 366): storekeepers do not see unit prices, so the whole library is closed to a person
+ * whose only role is one of CLOSED_ROLES. A second role, or being the company administrator, opens it as before.
+ *
  * Spec 359 (owner answers 17 Dec): the same library is the company's work-items library, grouped Category → Subcategory
  * → Item in Arabic and English, starting from the Egypt starter set. Owners and consultants build BOQs from it too, so
  * their procurement manager, project manager and project director edit it as well.
@@ -27,6 +30,9 @@ final readonly class CompanyRateLibrary
         'contractor-director', 'contractor-contracts-manager', 'contractor-estimator',
         'owner-procurement-manager', 'owner-project-manager', 'consultant-project-director',
     ];
+
+    /** @var list<string> */
+    public const CLOSED_ROLES = ['contractor-storekeeper'];
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
@@ -395,12 +401,35 @@ final readonly class CompanyRateLibrary
             return null;
         }
         $now = now();
-        $canEdit = $this->administration->companyAdministrator($user) !== null
-            || DB::table('scoped_access_grants')->where('customer_account_id', $account->id)->where('company_id', $account->company_id)
-                ->where('status', 'active')->whereIn('role_id', self::EDITOR_ROLES)
-                ->where('effective_from', '<=', $now)->where('effective_until', '>', $now)->exists();
+        $isAdministrator = $this->administration->companyAdministrator($user) !== null;
+        $roles = DB::table('scoped_access_grants')->where('customer_account_id', $account->id)->where('company_id', $account->company_id)
+            ->where('status', 'active')->where('effective_from', '<=', $now)->where('effective_until', '>', $now)
+            ->distinct()->pluck('role_id')->all();
+        if (! $isAdministrator && $roles !== [] && array_diff($roles, self::CLOSED_ROLES) === []) {
+            return null;
+        }
 
-        return ['accountId' => (string) $account->id, 'companyId' => (string) $account->company_id, 'canEdit' => $canEdit];
+        return [
+            'accountId' => (string) $account->id, 'companyId' => (string) $account->company_id,
+            'canEdit' => $isAdministrator || array_intersect($roles, self::EDITOR_ROLES) !== [],
+        ];
+    }
+
+    /**
+     * What each item needs in material, with no price in it, for the store page's suggested plan (spec 366). The caller
+     * has already checked that the person belongs to this company's stores.
+     *
+     * @return list<array{code:string,unit:string,parts:list<array{name:string,unit:string,quantity:float,wastePct:float}>}>
+     */
+    public function materialNeeds(string $companyId): array
+    {
+        return array_map(static fn (array $item): array => [
+            'code' => (string) $item['code'], 'unit' => (string) $item['unit'],
+            'parts' => array_map(static fn (array $part): array => [
+                'name' => (string) ($part['name'] ?? ''), 'unit' => (string) ($part['unit'] ?? ''),
+                'quantity' => (float) ($part['quantity'] ?? 0), 'wastePct' => (float) ($part['wastePct'] ?? 0),
+            ], array_values($item['parts'])),
+        ], array_values($this->itemRows($companyId)));
     }
 
     /**

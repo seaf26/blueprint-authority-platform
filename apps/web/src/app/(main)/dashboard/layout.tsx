@@ -19,6 +19,7 @@ import {
 import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { designViewProjects, listedProjects } from "@/server/auth/listed-projects";
+import { priceBuildups } from "@/server/company-rates";
 import { stockOverview } from "@/server/company-stock";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { getPreference } from "@/server/server-actions";
@@ -123,9 +124,16 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     account.customer.companyTypes.includes("Contractor") &&
     !stockByRole &&
     (await stockOverview(sessionHandle)).status === "ready";
-  const menuGrants = opensStores
-    ? [...accessGrants, { roleId: "company-administrator", permissionIds: ["stock.store.open"] }]
-    : accessGrants;
+  // Owner answer 23 Dec 2026: storekeepers do not see unit prices. A second role can open the library again, so the
+  // server is asked, and only for people who hold the Storekeeper role.
+  const pricesClosed =
+    accessGrants.some((grant) => grant.roleId === "contractor-storekeeper") &&
+    (await priceBuildups(sessionHandle)) === null;
+  const menuGrants = [
+    ...accessGrants,
+    ...(opensStores ? [{ roleId: "company-administrator", permissionIds: ["stock.store.open"] }] : []),
+    ...(pricesClosed ? [{ roleId: "company-prices", permissionIds: ["company.prices.closed"] }] : []),
+  ];
 
   // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too, and open there.
   let projectListComplete = permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null;

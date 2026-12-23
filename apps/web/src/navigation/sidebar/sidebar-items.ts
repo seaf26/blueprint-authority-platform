@@ -32,6 +32,8 @@ interface NavAccessRequirement {
 interface NavVisibility {
   visibleForCompanyTypes?: readonly string[];
   visibleForGrants?: readonly NavAccessRequirement[];
+  /** Left out when the dashboard layout adds this marker: the server refused the page to this person. */
+  hiddenForGrant?: NavAccessRequirement;
 }
 
 export interface NavSubItem extends NavVisibility {
@@ -196,6 +198,8 @@ export const sidebarItems: NavGroup[] = [
         title: "Library",
         icon: Calculator,
         visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
+        // Owner answer 23 Dec 2026: storekeepers do not see the company's unit prices.
+        hiddenForGrant: { roleId: "company-prices", permissionId: "company.prices.closed" },
         subItems: [
           {
             id: "company-rates",
@@ -303,6 +307,15 @@ function isVisible(
   accessGrants: readonly NavAccessGrant[],
 ): boolean {
   if (item.visibleForCompanyTypes && !item.visibleForCompanyTypes.some((type) => companyTypes.includes(type))) {
+    return false;
+  }
+  const { hiddenForGrant } = item;
+  if (
+    hiddenForGrant &&
+    accessGrants.some(
+      (grant) => grant.roleId === hiddenForGrant.roleId && grant.permissionIds.includes(hiddenForGrant.permissionId),
+    )
+  ) {
     return false;
   }
   return (

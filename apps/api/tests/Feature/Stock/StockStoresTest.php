@@ -407,6 +407,41 @@ final class StockStoresTest extends TestCase
         self::assertStringNotContainsString('unitCost', (string) $content->getContent());
     }
 
+    public function test_a_storekeeper_never_sees_the_company_prices_but_still_gets_the_suggested_quantity(): void
+    {
+        $store = $this->siteStore();
+        $this->material('Cement bricks', 'brick');
+        $item = $this->id();
+        DB::table('company_rate_items')->insert(['id' => $item, 'company_id' => self::CONTRACTOR_COMPANY, 'code' => 'd-02', 'description' => 'Walls', 'unit' => 'm2',
+            'parts' => json_encode([['kind' => 'material', 'name' => 'cement bricks', 'unit' => 'brick', 'quantity' => 58, 'wastePct' => 5, 'unitCost' => 2.5]]),
+            'record_version' => 1, 'created_by_account_id' => self::PEOPLE['admin'][0], 'updated_by_account_id' => self::PEOPLE['admin'][0], 'created_at' => now(), 'updated_at' => now()]);
+        $pages = ['rate-items', 'work-categories', 'price-buildups', 'rate-items/output-check', 'price-buildups/'.$this->id()];
+        foreach (['keeper', 'mainKeeper'] as $keeper) {
+            foreach ($pages as $page) {
+                $this->as($keeper)->getJson("/api/v1/company/{$page}")->assertNotFound();
+            }
+            $this->as($keeper)->postJson("/api/v1/company/rate-items/{$item}/commands:remove", ['recordVersion' => 1])->assertNotFound();
+            $page = $this->as($keeper)->getJson(self::PATH."/stores/{$store}")->assertOk();
+            self::assertEquals(121800, $page->json('data.work.0.uses.0.suggested'));
+            self::assertStringNotContainsString('unitCost', (string) $page->getContent());
+        }
+        // Everyone else in the company reads the library as before, also a person with no role at all.
+        foreach (['siteManager', 'siteEngineer', 'director', 'admin', 'plain'] as $other) {
+            $this->as($other)->getJson('/api/v1/company/rate-items')->assertOk()->assertJsonCount(1, 'data.items');
+        }
+        // A Site Engineer who also keeps the store sees prices because of the first job, not after that job ends.
+        $engineer = ScopedAccessGrant::query()->where('customer_account_id', self::PEOPLE['siteEngineer'][0])->firstOrFail();
+        $second = $engineer->replicate()->forceFill(['id' => $this->id(), 'role_id' => 'contractor-storekeeper', 'permission_ids' => ['stock.store.keep']]);
+        $second->save();
+        $this->as('siteEngineer')->getJson('/api/v1/company/rate-items')->assertOk();
+        DB::table('scoped_access_grants')->where('id', $engineer->id)->update(['effective_until' => now()->subMinute()]);
+        $this->as('siteEngineer')->getJson('/api/v1/company/rate-items')->assertNotFound();
+        // The company administrator who also keeps a store still runs the library.
+        $keeping = $second->replicate()->forceFill(['id' => $this->id(), 'customer_account_id' => self::PEOPLE['admin'][0]]);
+        $keeping->save();
+        $this->as('admin')->getJson('/api/v1/company/rate-items')->assertOk()->assertJsonPath('data.canEdit', true);
+    }
+
     public function test_work_saved_with_no_signal_is_kept_and_asks_for_a_count(): void
     {
         $store = $this->siteStore();

@@ -9,7 +9,8 @@ info:
     library, its price build-ups for BOQs, and the output check of its own daily-report activities against the library's
     crew output. Everyone in the company reads; the company administrator and people holding a contractor director,
     contracts manager or estimator role edit. Nothing is ever readable by another company; ids of another company's
-    records answer 404.
+    records answer 404. Spec 366 (owner answer 2026-12-23): a person whose only role is Storekeeper gets 404 for every
+    address here, because storekeepers do not see unit prices.
     Spec 359 (owner answers 2026-12-17): the same library is the work-items library, grouped Category → Subcategory
     (CSI code) → Item in Arabic and English, starting from the Egypt starter set copied into each company on first read.
     Owner procurement managers, owner project managers and consultant project directors edit it too.

@@ -25,6 +25,11 @@ used) are not in this spec.
 The company administrator gives the Storekeeper role on the existing Roles page. `stock.store.keep` is the only
 permission it carries, so a Storekeeper cannot open the contract and its prices.
 
+Owner answer 23 Dec 2026: a Storekeeper does not see the company's unit prices either. "Work items & rates", price
+build-ups and the output check answer 404 to a person whose only role is Storekeeper, and the menu leaves them out. A
+person who also holds another role (a Site Engineer who keeps the store), or is the company administrator, sees them
+because of that. The store page takes only material quantities from the library, never a price.
+
 ## Part 1: stores and materials
 - One main store for the company; one site store for each active contract the company was awarded.
 - A material has an Arabic and/or English name (unique in the company in each language) and one unit. The unit is fixed

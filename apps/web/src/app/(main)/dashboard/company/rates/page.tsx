@@ -42,7 +42,7 @@ export default async function Page() {
         title={copy.libraryTitle}
         description={copy.libraryIntro}
         actions={
-          contractor ? (
+          contractor && library ? (
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
                 <Link href="/dashboard/company/price-buildups">{copy.buildupsLink}</Link>
@@ -60,7 +60,7 @@ export default async function Page() {
         <Card>
           <CardHeader>
             <CardTitle>{copy.libraryTitle}</CardTitle>
-            <CardDescription>{copy.failed}</CardDescription>
+            <CardDescription>{copy.closed}</CardDescription>
           </CardHeader>
         </Card>
       )}
