@@ -9,6 +9,8 @@ const redocly = join(contractRoot, "node_modules", "@redocly", "cli", "bin", "cl
 const approvedContractFiles = [
   "openapi/phases/identity-access.yaml",
   "openapi/access-delegation.yaml",
+  "openapi/tender-access.yaml",
+  "openapi/tender-boq-sheet.yaml",
   "openapi/company-onboarding.yaml",
   "openapi/contract-signing.yaml",
   "openapi/contract-team-chat.yaml",

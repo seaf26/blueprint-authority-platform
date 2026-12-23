@@ -12,6 +12,7 @@ const alternativeRoutes = [
   ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives"],
   ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence"],
   ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit"],
+  ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:delete"],
   ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review"],
   ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments"],
   ["POST", "api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:decide"],
@@ -28,9 +29,12 @@ test("Tender alternative route inventory and OpenAPI contain only the scoped API
 
   const phase = readFileSync(new URL("../openapi/phases/tender.yaml", import.meta.url), "utf8");
   const v1 = readFileSync(new URL("../openapi/v1.yaml", import.meta.url), "utf8");
+  // tender.yaml is pinned, so the newer delete command is documented beside it in tender-boq-sheet.yaml.
+  const boqSheet = readFileSync(new URL("../openapi/tender-boq-sheet.yaml", import.meta.url), "utf8");
   for (const [, uri] of alternativeRoutes) {
     const path = `/${uri}`;
-    assert.ok(phase.includes(path), `Tender phase declares ${path}`);
+    const source = uri.endsWith("/commands:delete") ? boqSheet : phase;
+    assert.ok(source.includes(`${path}:`), `Tender contract declares ${path}`);
     assert.ok(v1.includes(path), `v1 index declares ${path}`);
   }
   assert.match(phase, /Content-Length:[\s\S]*Content-Disposition:[\s\S]*Cache-Control:[\s\S]*Pragma:[\s\S]*X-Content-Type-Options:/);

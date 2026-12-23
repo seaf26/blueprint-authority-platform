@@ -379,12 +379,12 @@ components:
           properties:
             tenderId: { type: string, format: uuid }
             ownerCompany: { type: string }
-            boqTitle: { type: string, nullable: true }
+            boqTitle: { type: [string, 'null'] }
             workParts: { type: array, items: { type: string } }
-            conditions: { type: string, nullable: true }
+            conditions: { type: [string, 'null'] }
             bidBondRequired: { type: boolean }
-            bidBondText: { type: string, nullable: true }
-            questionsCloseAt: { type: string, format: date-time, nullable: true, description: "When questions close, including extensions. Null: not opened." }
+            bidBondText: { type: [string, 'null'] }
+            questionsCloseAt: { type: [string, 'null'], format: date-time, description: "When questions close, including extensions. Null: not opened." }
             questions:
               type: array
               items:

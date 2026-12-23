@@ -452,13 +452,13 @@ components:
       additionalProperties: false
       required: [line, key, code, descriptionAr, descriptionEn, unit, defaultQuantity, categoryAr, categoryEn, subcategoryAr, subcategoryEn, csiCode, notes]
       properties:
-        line: { type: integer, minimum: 1, description: The row number in the sheet, used in problems. }
+        line: { type: integer, minimum: 1, description: 'The row number in the sheet, used in problems.' }
         key: { type: [string, 'null'], maxLength: 36 }
         code: { type: [string, 'null'], maxLength: 40 }
         descriptionAr: { type: [string, 'null'], maxLength: 300 }
         descriptionEn: { type: [string, 'null'], maxLength: 300 }
         unit: { type: [string, 'null'], maxLength: 20 }
-        defaultQuantity: { type: [number, string, 'null'], description: A number, or text such as "1,250.5". }
+        defaultQuantity: { type: [number, string, 'null'], description: 'A number, or text such as "1,250.5".' }
         categoryAr: { type: [string, 'null'], maxLength: 200 }
         categoryEn: { type: [string, 'null'], maxLength: 200 }
         subcategoryAr: { type: [string, 'null'], maxLength: 200 }
