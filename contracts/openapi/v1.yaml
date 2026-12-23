@@ -466,6 +466,26 @@ paths:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes'
   /api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes~1{minutesId}~1commands:confirm'
+  /api/v1/company/people:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people'
+  /api/v1/company/people/settings:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1settings'
+  /api/v1/company/people/{personId}:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1{personId}'
+  /api/v1/company/people/{personId}/papers:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1{personId}~1papers'
+  /api/v1/company/people/{personId}/corrections:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1{personId}~1corrections'
+  /api/v1/company/people-papers/{paperId}:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}'
+  /api/v1/company/people-papers/{paperId}/commands:remove:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1commands:remove'
+  /api/v1/company/people-papers/{paperId}/commands:show-number:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1commands:show-number'
+  /api/v1/company/people-papers/{paperId}/content:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1content'
+  /api/v1/company/people-corrections/{correctionId}/commands:decide:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-corrections~1{correctionId}~1commands:decide'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

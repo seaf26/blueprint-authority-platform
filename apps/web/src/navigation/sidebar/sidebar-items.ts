@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Gavel,
   House,
+  IdCard,
   LifeBuoy,
   ListOrdered,
   type LucideIcon,
@@ -222,6 +223,16 @@ export const sidebarItems: NavGroup[] = [
         icon: Users,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
       },
+      // Spec 368: listed while HR is on, and to the company administrator while it is off (the dashboard layout adds the
+      // marker). What a person sees on the page is decided by the server.
+      {
+        id: "company-people",
+        title: "People",
+        url: "/dashboard/company/people",
+        icon: IdCard,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+        visibleForGrants: [{ roleId: "company-people", permissionId: "company.people.open" }],
+      },
       {
         id: "company-profile",
         title: "Company profile",
@@ -319,6 +330,7 @@ export function sidebarItemsFor(
     "activity-log": messages.activityLog,
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
+    "company-people": messages.companyPeople,
     "company-profile": messages.companyProfile,
     library: messages.library,
     "company-rates": messages.companyRates,

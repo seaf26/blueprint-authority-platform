@@ -9,6 +9,7 @@ import {
   CheckCheckIcon,
   FilePenLineIcon,
   FolderPlusIcon,
+  IdCardIcon,
   type LucideIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
@@ -115,6 +116,8 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "team-member-left": UserMinusIcon,
   "access-ended": UserMinusIcon,
   "blocker-help": TriangleAlertIcon,
+  "person-paper": IdCardIcon,
+  "person-correction": IdCardIcon,
 };
 
 function RowIcon({ kind }: { kind: BellKind }) {
@@ -144,7 +147,12 @@ export function NotificationRow({
           {bellTitle(item, locale)}
         </span>
         <span className="text-muted-foreground mt-0.5 block text-xs">
-          <bdi>{item.projectLabel}</bdi> · {formatWhen(item.occurredAt, locale)}
+          {item.projectLabel ? (
+            <>
+              <bdi>{item.projectLabel}</bdi> ·{" "}
+            </>
+          ) : null}
+          {formatWhen(item.occurredAt, locale)}
         </span>
       </span>
       {unread ? (

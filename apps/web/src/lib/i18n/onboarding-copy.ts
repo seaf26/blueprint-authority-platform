@@ -451,6 +451,7 @@ const en = {
       "execution-scheduler": "Planning Engineer",
       "execution-document-controller": "Supervision Document Controller",
       "execution-quantity-surveyor": "Quantity Surveyor",
+      "hr-officer": "HR Officer",
     },
   },
   designTeam: {
@@ -966,6 +967,7 @@ const ar: OnboardingCopy = {
       "execution-scheduler": "مهندس التخطيط",
       "execution-document-controller": "مراقب وثائق الإشراف",
       "execution-quantity-surveyor": "مهندس الكميات",
+      "hr-officer": "مسؤول الموارد البشرية",
     },
   },
   designTeam: {

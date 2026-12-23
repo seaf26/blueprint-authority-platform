@@ -93,16 +93,22 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     }
   }
 
-  const [access, permittedProjectList, lookResult] = await Promise.all([
+  const [access, permittedProjectList, lookResult, peopleSwitch] = await Promise.all([
     currentAccessGrants(sessionHandle),
     permittedProjects(sessionHandle),
     // Owner decision 2026-12-08: each person's dashboard look is saved to their account.
     onboardingSessionRequest(sessionHandle, "GET", "/api/v1/me/display-preferences"),
+    // Spec 368: the People page is in the menu while HR is on, and for the administrator who can switch it on.
+    onboardingSessionRequest(sessionHandle, "GET", "/api/v1/company/people/settings"),
   ]);
   const accountLook = lookResult.status === "ok" ? parseAccountDisplayPreferences(lookResult.data) : null;
   if (permittedProjectList.status === "unauthenticated") redirect("/auth/v2/login");
   const accessGrants =
     access.status === "ready" ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds })) : [];
+  const people = peopleSwitch.status === "ok" ? (peopleSwitch.data as { enabled?: unknown; canSwitch?: unknown }) : null;
+  if (people?.enabled === true || people?.canSwitch === true) {
+    accessGrants.push({ roleId: "company-people", permissionIds: ["company.people.open"] });
+  }
 
   // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too, and open there.
   let projectListComplete = permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null;

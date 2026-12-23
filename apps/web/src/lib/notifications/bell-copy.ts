@@ -1,5 +1,8 @@
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
+// A plain path with its extension, so the wording can be tested without the bundler.
+import { paperName } from "../company/paper-names.mjs";
+
 /**
  * Navbar notifications (owner request 16 Dec 2026). Wording of each notice, English and Arabic. The titles repeat the
  * ones in the daily digest e-mail and the project inbox so a person reads the same sentence everywhere.
@@ -12,18 +15,26 @@ export type BellKind =
   | "team-chat-message"
   | "team-member-left"
   | "access-ended"
-  | "blocker-help";
+  | "blocker-help"
+  | "person-paper"
+  | "person-correction";
 
 export type BellItem = {
   id: string;
   kind: BellKind;
   code: string;
-  projectId: string;
+  /** null for a line about the company's own people (spec 368): it belongs to no project. */
+  projectId: string | null;
   projectLabel: string;
   roleLabel?: string;
   drawingNumber?: string;
   revisionCode?: string | null;
   personLabel?: string | null;
+  /** Spec 368: the Arabic name, and which paper ends when. */
+  personLabelAr?: string | null;
+  paperKind?: string;
+  paperTitle?: string | null;
+  validUntil?: string;
   /** Team chat items: messages from others not seen yet (owner request 16 Dec 2026). */
   unreadMessages?: number;
   /** Blocker reminders marked urgent by the person who is blocked (owner request 17 Dec 2026). */
@@ -126,6 +137,30 @@ const TITLES: Record<string, { en: string; ar: string }> = {
   },
 };
 
+/** Spec 368: a company's own people. "{paper}" and "{date}" are never sent to a Site Manager. */
+const PEOPLE_TITLES: Record<string, { en: string; ar: string }> = {
+  "person-paper-ending": { en: "{person}: {paper} ends on {date}.", ar: "{person}: تنتهي {paper} في {date}." },
+  "person-paper-ended": { en: "{person}: {paper} ended on {date}.", ar: "{person}: انتهت {paper} في {date}." },
+  "my-paper-ending": {
+    en: "Your {paper} ends on {date}. Bring the new one to HR.",
+    ar: "تنتهي {paper} لديك في {date}. سلّم الورقة الجديدة إلى الموارد البشرية.",
+  },
+  "my-paper-ended": {
+    en: "Your {paper} ended on {date}. Bring the new one to HR.",
+    ar: "انتهت {paper} لديك في {date}. سلّم الورقة الجديدة إلى الموارد البشرية.",
+  },
+  "person-safety-ended": {
+    en: "{person}: a safety paper has ended. Ask HR for the new one.",
+    ar: "{person}: انتهت ورقة سلامة. اطلب الجديدة من الموارد البشرية.",
+  },
+  "correction-asked": { en: "{person} asked to correct their record.", ar: "طلب تصحيح في سجل {person}." },
+  "correction-done": { en: "HR corrected your record.", ar: "صحّحت الموارد البشرية سجلك." },
+  "correction-refused": {
+    en: "HR answered your request without a change.",
+    ar: "ردّت الموارد البشرية على طلبك دون تغيير.",
+  },
+};
+
 export const bellCopy = {
   en: {
     title: "Notifications",
@@ -209,6 +244,20 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{subject}", item.drawingNumber ?? item.projectLabel)
       .replace("{what}", BLOCKER_WHAT[item.code]?.[locale] ?? copy.fallbackTitle);
   }
+  if (item.kind === "person-paper" || item.kind === "person-correction") {
+    const person = (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "";
+    const date = item.validUntil
+      ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
+          new Date(`${item.validUntil}T00:00:00Z`),
+        )
+      : "";
+    const paper = paperName({ kind: item.paperKind ?? "other", title: item.paperTitle ?? null }, locale);
+    // Replaced by a function, so a "$" in a typed title is not read as a pattern.
+    return (PEOPLE_TITLES[item.code]?.[locale] ?? copy.fallbackTitle)
+      .replace("{person}", () => person)
+      .replace("{paper}", () => paper)
+      .replace("{date}", () => date);
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -235,7 +284,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Where a click goes. Project notices use the checked "open" route; the other kinds go to a fixed page of the project. */
 export function bellHref(item: BellItem): string | null {
-  if (!UUID.test(item.projectId) || !UUID.test(item.id)) return null;
+  // A line about the company's own people belongs to no project, so it is checked before the project id.
+  if (item.kind === "person-paper" || item.kind === "person-correction") {
+    return /^\/dashboard\/company\/people(\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(item.targetPath)
+      ? item.targetPath
+      : null;
+  }
+  if (item.projectId === null || !UUID.test(item.projectId) || !UUID.test(item.id)) return null;
   const project = `/dashboard/projects/${item.projectId}`;
   const U = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
   switch (item.kind) {
@@ -282,9 +337,12 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "team-member-left",
         "access-ended",
         "blocker-help",
+        "person-paper",
+        "person-correction",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
-      typeof item.projectId !== "string" ||
+      (typeof item.projectId !== "string" &&
+        !(item.projectId === null && (item.kind === "person-paper" || item.kind === "person-correction"))) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||
       typeof item.occurredAt !== "string" ||
