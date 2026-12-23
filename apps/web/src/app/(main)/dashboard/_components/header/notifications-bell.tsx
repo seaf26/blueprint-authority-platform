@@ -16,6 +16,7 @@ import {
   TriangleAlertIcon,
   TruckIcon,
   UserMinusIcon,
+  WarehouseIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,7 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "equipment-paper": TruckIcon,
   "person-paper": IdCardIcon,
   "person-correction": IdCardIcon,
+  "site-store": WarehouseIcon,
 };
 
 function RowIcon({ kind }: { kind: BellKind }) {

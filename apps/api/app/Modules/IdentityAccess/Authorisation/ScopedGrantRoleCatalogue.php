@@ -40,6 +40,8 @@ final class ScopedGrantRoleCatalogue
         'contractor-document-controller' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
         // Spec 367: looks after the whole company's machines, which move between projects, so it is given for the company.
         'contractor-equipment-manager' => ['company_type' => 'Contractor', 'contexts' => ['company']],
+        // Spec 366: keeps one contract's site store (contract), or the main store and every site store (company).
+        'contractor-storekeeper' => ['company_type' => 'Contractor', 'contexts' => ['company', 'contract']],
         'execution-resident-engineer' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-site-engineer' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-scheduler' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
@@ -229,6 +231,11 @@ final class ScopedGrantRoleCatalogue
             'company' => [
                 'equipment.manage',
             ],
+        ],
+        // Only the store: no contract.read, so a storekeeper never opens the contract and its prices.
+        'contractor-storekeeper' => [
+            'company' => ['stock.store.keep'],
+            'contract' => ['stock.store.keep'],
         ],
         'execution-resident-engineer' => [
             'contract' => [

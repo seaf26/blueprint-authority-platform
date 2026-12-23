@@ -508,6 +508,32 @@ paths:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1recommendation'
   /api/v1/tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1recommendation~1{recommendationId}~1commands:answer'
+  /api/v1/company/stock:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock'
+  /api/v1/company/stock/stores:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores'
+  /api/v1/company/stock/stores/{storeId}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}'
+  /api/v1/company/stock/materials:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1materials'
+  /api/v1/company/stock/materials/{materialId}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1materials~1{materialId}'
+  /api/v1/company/stock/stores/{storeId}/counts:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1counts'
+  /api/v1/company/stock/stores/{storeId}/plans:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1plans'
+  /api/v1/company/stock/stores/{storeId}/materials/{materialId}/movements:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1materials~1{materialId}~1movements'
+  /api/v1/company/stock/stores/{storeId}/receipts:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1receipts'
+  /api/v1/company/stock/receipts/{receiptId}/photo:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1receipts~1{receiptId}~1photo'
+  /api/v1/company/stock/receipts/{receiptId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1receipts~1{receiptId}~1commands:{step}'
+  /api/v1/company/stock/stores/{storeId}/issues:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1issues'
+  /api/v1/company/stock/issues/{issueId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1issues~1{issueId}~1commands:{step}'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

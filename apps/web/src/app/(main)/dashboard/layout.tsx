@@ -19,6 +19,7 @@ import {
 import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { designViewProjects, listedProjects } from "@/server/auth/listed-projects";
+import { stockOverview } from "@/server/company-stock";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { getPreference } from "@/server/server-actions";
 
@@ -110,6 +111,22 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     accessGrants.push({ roleId: "company-people", permissionIds: ["company.people.open"] });
   }
 
+  // Spec 366: a contractor's company administrator opens the stores but holds no role grant, so the menu is told here.
+  // Asked only for contractor people whose own grants do not already show the page.
+  const stockByRole = accessGrants.some(
+    (grant) =>
+      grant.permissionIds.includes("stock.store.keep") ||
+      (["contractor-director", "contractor-site-manager", "contractor-site-engineer"].includes(grant.roleId) &&
+        grant.permissionIds.includes("contract.read")),
+  );
+  const opensStores =
+    account.customer.companyTypes.includes("Contractor") &&
+    !stockByRole &&
+    (await stockOverview(sessionHandle)).status === "ready";
+  const menuGrants = opensStores
+    ? [...accessGrants, { roleId: "company-administrator", permissionIds: ["stock.store.open"] }]
+    : accessGrants;
+
   // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too, and open there.
   let projectListComplete = permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null;
   const listed =
@@ -170,7 +187,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             collapsible={collapsible}
             locale={locale}
             companyTypes={account.customer.companyTypes}
-            accessGrants={accessGrants}
+            accessGrants={menuGrants}
             projects={pickerProjects.map(({ id, label, reach }) => ({ id, label, reach }))}
             user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
           />
@@ -207,7 +224,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   <SearchDialog
                     locale={locale}
                     companyTypes={account.customer.companyTypes}
-                    accessGrants={accessGrants}
+                    accessGrants={menuGrants}
                   />
                 </div>
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2">

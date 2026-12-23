@@ -289,6 +289,7 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
+use App\Modules\Stock\Http\StockController;
 use App\Modules\Tender\Access\TenderAccessController;
 use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
 use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
@@ -474,6 +475,29 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.update');
         Route::post('company/price-buildups/{buildupId}/commands:remove', [CompanyRateLibraryController::class, 'removeBuildup'])
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.remove');
+        // Spec 366: a contractor company's own stores. Nobody outside the company gets past StockAccess.
+        Route::prefix('company/stock')->name('stock.')->group(function (): void {
+            Route::get('/', [StockController::class, 'overview'])->name('overview');
+            Route::get('stores/{storeId}', [StockController::class, 'store'])->whereUuid('storeId')->name('stores.show');
+            Route::get('stores/{storeId}/materials/{materialId}/movements', [StockController::class, 'movements'])
+                ->whereUuid(['storeId', 'materialId'])->name('movements.index');
+            Route::get('receipts/{receiptId}/photo', [StockController::class, 'photo'])->whereUuid('receiptId')->name('receipts.photo.show');
+            Route::middleware([RequireCompanyMutationEntitlement::class, 'throttle:120,1'])->group(function (): void {
+                Route::post('stores', [StockController::class, 'openStore'])->name('stores.store');
+                Route::put('stores/{storeId}', [StockController::class, 'changeStore'])->whereUuid('storeId')->name('stores.update');
+                Route::post('materials', [StockController::class, 'addMaterial'])->name('materials.store');
+                Route::put('materials/{materialId}', [StockController::class, 'changeMaterial'])->whereUuid('materialId')->name('materials.update');
+                Route::post('stores/{storeId}/counts', [StockController::class, 'count'])->whereUuid('storeId')->name('counts.store');
+                Route::put('stores/{storeId}/plans', [StockController::class, 'plan'])->whereUuid('storeId')->name('plans.update');
+                Route::post('stores/{storeId}/receipts', [StockController::class, 'receive'])->whereUuid('storeId')->name('receipts.store');
+                Route::post('receipts/{receiptId}/photo', [StockController::class, 'addPhoto'])->whereUuid('receiptId')->name('receipts.photo.store');
+                Route::post('receipts/{receiptId}/commands:{step}', [StockController::class, 'receiptStep'])
+                    ->whereUuid('receiptId')->whereIn('step', ['inspect', 'settle', 'take-back'])->name('receipts.step');
+                Route::post('stores/{storeId}/issues', [StockController::class, 'createIssue'])->whereUuid('storeId')->name('issues.store');
+                Route::post('issues/{issueId}/commands:{step}', [StockController::class, 'issueStep'])
+                    ->whereUuid('issueId')->whereIn('step', ['hand-over', 'confirm', 'cancel', 'take-back'])->name('issues.step');
+            });
+        });
         // Spec 355: AI suggests rate-library items for BOQ lines (wording and units only).
         Route::get('company/price-buildups/{buildupId}/rate-suggestions', [BoqRateSuggestionsController::class, 'show'])
             ->whereUuid('buildupId')->name('company-rates.buildups.rate-suggestions.show');

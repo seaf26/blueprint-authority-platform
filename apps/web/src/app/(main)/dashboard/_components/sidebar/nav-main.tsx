@@ -120,6 +120,8 @@ export function NavMain({ items, project }: NavMainProps) {
     if (item.disabled) return false;
     // A project page whose project is not in the menu (it is not in this person's list) still marks Projects.
     if (item.id === "projects-list" && !project && isPathWithinHref(path, "/dashboard/projects")) return true;
+    // One store's own page is still Site stores (spec 366).
+    if (item.id === "stock") return isPathWithinHref(path, item.url);
     return path === item.url || isDashboardNavRouteActive(item.id, path);
   };
 

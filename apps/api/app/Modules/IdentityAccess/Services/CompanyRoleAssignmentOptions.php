@@ -197,9 +197,10 @@ final readonly class CompanyRoleAssignmentOptions
             return [];
         }
         $companyId = $company->id;
-        // Company-wide contractor roles (spec 367, Equipment Manager); the caller keeps only roles given for a company.
+        // The company itself: the storekeeper of its main store (spec 366) and the Equipment Manager (spec 367).
+        // Roles with no company set are filtered out.
         $places = [[[
-            'kind' => 'company', 'company_id' => $company->id, 'label' => $company->label, 'project_label' => null,
+            'kind' => 'company', 'company_id' => $companyId, 'label' => $company->label, 'project_label' => null,
             'project_id' => null, 'tender_id' => null, 'contract_id' => null,
         ], $roleIds]];
         $tenders = DB::table('tender_registrations as registration')

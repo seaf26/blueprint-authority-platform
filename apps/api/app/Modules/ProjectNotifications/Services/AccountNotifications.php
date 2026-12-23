@@ -9,6 +9,7 @@ use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
 use App\Modules\Design\Services\DesignRecentActivity;
 use App\Modules\Equipment\EquipmentWarnings;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Stock\StockReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -40,6 +41,7 @@ final readonly class AccountNotifications
         private ContractTeamChatReadMarks $chatReadMarks,
         private EquipmentWarnings $equipment,
         private CompanyPeopleReminders $peopleReminders,
+        private StockReader $stock,
     ) {}
 
     /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
@@ -169,7 +171,8 @@ final readonly class AccountNotifications
             }
         }
 
-        $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects)];
+        $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects),
+            ...$this->siteStore($accountId, $projects)];
         // Spec 367: a contractor's own machine papers that are running out. Spec 368: papers that end soon and
         // correction requests in the person's own company.
         $account = $this->authority->activeCustomerAccountForId($accountId);
@@ -396,6 +399,31 @@ final readonly class AccountNotifications
         return $items;
     }
 
+    /**
+     * Spec 366: what waits for this person in their own company's site stores. The store works out each time who may
+     * see it, so nobody outside the contractor company ever gets one.
+     *
+     * @param  array<string,string>  $projects
+     * @return list<array<string,mixed>>
+     */
+    private function siteStore(string $accountId, array $projects): array
+    {
+        $items = [];
+        foreach ($projects === [] ? [] : $this->stock->bell($accountId) as $row) {
+            if (isset($projects[$row['projectId']])) {
+                $items[] = [
+                    'id' => $row['id'], 'key' => $row['key'], 'kind' => 'site-store', 'code' => $row['code'],
+                    'projectId' => $row['projectId'], 'projectLabel' => $projects[$row['projectId']],
+                    'drawingNumber' => (string) $row['number'],
+                    'targetPath' => '/dashboard/company/stock/'.rawurlencode($row['storeId']).'#stock-'.rawurlencode($row['id']),
+                    'readAt' => null, 'occurredAt' => $row['at'],
+                ];
+            }
+        }
+
+        return array_slice($items, 0, self::LIMIT_PER_KIND);
+    }
+
     /** @return list<array<string,mixed>> */
     private function addedToProject(string $accountId): array
     {
@@ -432,7 +460,10 @@ final readonly class AccountNotifications
                 'projectId' => (string) $row->project_id,
                 'projectLabel' => (string) $row->label,
                 'roleLabel' => Str::headline((string) $row->role_id),
-                'targetPath' => '/dashboard/projects/'.rawurlencode((string) $row->project_id),
+                // Spec 366: the project's pages are closed to a storekeeper, whose work is in the store.
+                'targetPath' => $row->role_id === 'contractor-storekeeper'
+                    ? '/dashboard/company/stock'
+                    : '/dashboard/projects/'.rawurlencode((string) $row->project_id),
                 'readAt' => $read['grant:'.$row->id] ?? null,
                 'occurredAt' => $row->created_at,
             ];
