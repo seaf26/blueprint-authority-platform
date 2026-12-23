@@ -1,7 +1,7 @@
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 // Plain paths with their extensions, so the wording can be tested without the bundler.
-import { PAPER_TYPES, paperName as machinePaperName, paperTimeLeft } from "../company/machine-papers.mjs";
+import { paperName as machinePaperName, PAPER_TYPES, paperTimeLeft } from "../company/machine-papers.mjs";
 import { paperName } from "../company/paper-names.mjs";
 
 /**
