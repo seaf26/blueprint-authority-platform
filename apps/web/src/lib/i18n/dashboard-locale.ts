@@ -5469,7 +5469,7 @@ export const dashboardMessages = {
         invalid:
           "Choose a chair, include the chair in the committee, and set a valid attendance threshold and opening time.",
         csrf: "Refresh the page to restore your secure session.",
-        saved: "The committee and schedule were saved. Refreshing the opening workspace…",
+        saved: "The committee and schedule were saved.",
         conflict: "The opening setup changed since this page loaded. Refresh and try again.",
         denied: "Your current account does not have permission to configure this Tender.",
         rejected: "The schedule or committee is not valid. The opening time must be after the bid deadline.",
@@ -11421,7 +11421,7 @@ export const dashboardMessages = {
         saving: "جارٍ الحفظ…",
         invalid: "اختر رئيسًا وضمّه إلى اللجنة، وحدد حدًا أدنى صحيحًا للحضور وموعد الفتح.",
         csrf: "حدّث الصفحة لاستعادة الجلسة الآمنة.",
-        saved: "تم حفظ اللجنة والموعد. جارٍ تحديث مساحة الفتح…",
+        saved: "تم حفظ اللجنة والموعد.",
         conflict: "تغير إعداد الفتح منذ تحميل الصفحة. حدّثها ثم حاول مجددًا.",
         denied: "لا يملك حسابك الحالي صلاحية إعداد هذه المناقصة.",
         rejected: "إعداد اللجنة أو الموعد غير صالح. يجب أن يكون موعد الفتح بعد الموعد النهائي لتقديم العروض.",

@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
-import { dashboardMessages, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { projectDateTimeInputToIso, projectDateTimeIsoToInput } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 import {
-  tenderOpeningConfigurationFingerprint,
   type TenderOpeningConfigurationDraft,
+  tenderOpeningConfigurationFingerprint,
 } from "@/lib/tender-opening-configuration-state.mjs";
 
 type Candidate = {
@@ -63,6 +65,18 @@ export function TenderOpeningConfiguration({
   const [requiredAttendance, setRequiredAttendance] = useState(String(initialRequiredAttendance));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [savedNotice, setSavedNotice] = useState(false);
+  const savedNoticeKey = `tender-opening-saved:${tenderId}`;
+  // A save reloads the page, so the confirmation is carried over the reload and shown once.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(savedNoticeKey) === null) return;
+      window.sessionStorage.removeItem(savedNoticeKey);
+      setSavedNotice(true);
+    } catch {
+      // Storage is blocked: the reloaded page still shows the saved committee.
+    }
+  }, [savedNoticeKey]);
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const dirtyKey = `tender-opening-configuration-${tenderId}`;
   const command = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -133,6 +147,8 @@ export function TenderOpeningConfiguration({
     const fingerprint = JSON.stringify(payload);
     if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, id: crypto.randomUUID() };
     const commandId = command.current.id;
+    setMessage("");
+    setSavedNotice(false);
     setPending(true);
     try {
       const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/opening/configurations`, {
@@ -143,7 +159,12 @@ export function TenderOpeningConfiguration({
       if (response.status === 201 || response.status === 200) {
         command.current = null;
         clearDirty(dirtyKey);
-        setMessage(copy.saved);
+        try {
+          window.sessionStorage.setItem(savedNoticeKey, "1");
+        } catch {
+          // Storage is blocked: show the confirmation until the page reloads.
+        }
+        setSavedNotice(true);
         window.location.reload();
       } else if (response.status === 409) {
         command.current = null;
@@ -166,7 +187,11 @@ export function TenderOpeningConfiguration({
 
   return (
     <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-4 rounded-md border p-4">
-      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedChanges}</p> : null}
+      {hasUnsavedChanges ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          {copy.unsavedChanges}
+        </p>
+      ) : null}
       <div>
         <h2 className="font-semibold">{copy.title}</h2>
         <p className="text-muted-foreground text-sm">{copy.description}</p>
@@ -188,7 +213,9 @@ export function TenderOpeningConfiguration({
                   className="mt-1"
                 />
                 <span>
-                  <span className="block font-medium" dir="auto">{candidate.label}</span>
+                  <span className="block font-medium" dir="auto">
+                    {candidate.label}
+                  </span>
                   <span className="text-muted-foreground">
                     {candidate.roleReference === "owner-tender-committee-chair" ? copy.chairEligible : copy.member}
                   </span>
@@ -270,7 +297,24 @@ export function TenderOpeningConfiguration({
           </Button>
         </>
       )}
-      {message ? <p aria-live="polite" className="text-muted-foreground text-sm" role="status">{message}</p> : null}
+      {savedNotice && !message ? (
+        <p
+          className="flex items-center gap-2 rounded-md border border-green-600/40 bg-green-600/10 px-3 py-2 text-sm font-medium text-green-800 dark:text-green-300"
+          role="status"
+        >
+          <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+          {copy.saved}
+        </p>
+      ) : null}
+      {message ? (
+        <p
+          className="border-destructive/40 bg-destructive/10 text-destructive flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium"
+          role="alert"
+        >
+          <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
+          {message}
+        </p>
+      ) : null}
     </section>
   );
 }
