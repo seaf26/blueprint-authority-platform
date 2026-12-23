@@ -80,6 +80,8 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
     void load();
   }, [load]);
 
+  // Owner decision 9 Dec 2026 (hide unusable): a part this account cannot use is left out, not shown as a refusal.
+  if (state === "hidden") return null;
   return (
     <Card>
       <CardHeader>
@@ -93,7 +95,6 @@ export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardL
             {siteOutboxCopy[locale].listFromPhone.replace("{when}", formatProjectDateTime(keptAt, locale, timeZone))}
           </p>
         ) : null}
-        {state === "hidden" ? <p role="status">{copy.inaccessible}</p> : null}
         {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
         {state === "ready" && items.length === 0 ? <p role="status">{copy.empty}</p> : null}
         {state === "ready"

@@ -119,6 +119,50 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/opening-session/recommendation:
+    post:
+      operationId: recommendTenderAward
+      summary: Recommend one opened bid for the award, with a reason (committee chair only).
+      description: >-
+        Owner decision 19 Dec 2026. Allowed once every attendee confirmed the latest minutes and while no Letter of Award is
+        active. Recommending again makes a new version, which the other attendees answer afresh. The CEO sees it before
+        awarding but is not bound by it; it is not printed on the award report.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RecommendRequest' } } }
+      responses:
+        '201':
+          description: Recommendation version recorded.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RecommendedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer:
+    post:
+      operationId: answerTenderAwardRecommendation
+      summary: Agree or disagree with the latest recommendation (committee attendees other than the chair, once).
+      description: Disagreeing needs a note. Only the latest version can be answered; each attendee answers it once.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: tenderId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: recommendationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnswerRecommendationRequest' } } }
+      responses:
+        '200':
+          description: Answer recorded.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RecommendationAnsweredEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/tenders/{tenderId}/letter-of-award:
     get:
       operationId: readTenderLetterOfAward
@@ -263,6 +307,43 @@ components:
       properties:
         bid_id: { type: string, format: uuid }
         reason: { type: string, minLength: 3, maxLength: 2000 }
+        differs_reason: { type: [string, 'null'], maxLength: 2000, description: Required (3+ characters) when the chosen bid is not the committee's latest recommendation. }
+    RecommendRequest:
+      type: object
+      additionalProperties: false
+      required: [bid_id, reason]
+      properties:
+        bid_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
+    RecommendedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [recommendation_id, version]
+          properties:
+            recommendation_id: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+        meta: { $ref: '#/components/schemas/Meta' }
+    AnswerRecommendationRequest:
+      type: object
+      additionalProperties: false
+      required: [agrees]
+      properties:
+        agrees: { type: boolean }
+        note: { type: [string, 'null'], maxLength: 2000 }
+    RecommendationAnsweredEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [recommendation_id, agrees]
+          properties:
+            recommendation_id: { type: string, format: uuid }
+            agrees: { type: boolean }
+        meta: { $ref: '#/components/schemas/Meta' }
     AwardIssuedEnvelope:
       type: object
       required: [data, meta]
@@ -297,6 +378,7 @@ components:
         responded_at: { type: [string, 'null'], format: date-time }
         response_reason: { type: [string, 'null'] }
         reason: { type: string, description: Internal award reason; present only for Owner viewers. }
+        differs_reason: { type: [string, 'null'], description: "Why the CEO differed from the committee recommendation; present only for Owner viewers." }
     LetterOfAwardEnvelope:
       type: object
       required: [data, meta]
@@ -374,9 +456,40 @@ components:
               oneOf:
                 - { type: 'null' }
                 - { $ref: '#/components/schemas/LetterOfAward' }
+            recommendation:
+              type: [object, 'null']
+              description: The committee chair's latest award recommendation and the other attendees' answers.
+              required: [recommendation_id, version, bid_id, company_label, reason, recommended_by, recommended_at, responses, waiting]
+              properties:
+                recommendation_id: { type: string, format: uuid }
+                version: { type: integer, minimum: 1 }
+                bid_id: { type: string, format: uuid }
+                company_label: { type: string }
+                reason: { type: string }
+                recommended_by: { type: string }
+                recommended_at: { type: string, format: date-time }
+                responses:
+                  type: array
+                  items:
+                    type: object
+                    required: [account_id, label, agrees, note, answered_at]
+                    properties:
+                      account_id: { type: string, format: uuid }
+                      label: { type: string }
+                      agrees: { type: boolean }
+                      note: { type: [string, 'null'] }
+                      answered_at: { type: string, format: date-time }
+                waiting:
+                  type: array
+                  items:
+                    type: object
+                    required: [account_id, label]
+                    properties:
+                      account_id: { type: string, format: uuid }
+                      label: { type: string }
             viewer:
               type: object
-              required: [account_id, can_open, can_record_minutes, can_confirm_minutes, can_view_prices, can_award]
+              required: [account_id, can_open, can_record_minutes, can_confirm_minutes, can_view_prices, can_award, can_recommend, can_respond_recommendation]
               properties:
                 account_id: { type: string, format: uuid }
                 can_open: { type: boolean }
@@ -384,4 +497,6 @@ components:
                 can_confirm_minutes: { type: boolean }
                 can_view_prices: { type: boolean }
                 can_award: { type: boolean }
+                can_recommend: { type: boolean }
+                can_respond_recommendation: { type: boolean }
         meta: { $ref: '#/components/schemas/Meta' }

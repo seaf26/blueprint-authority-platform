@@ -46,6 +46,7 @@ import {
 } from "@/lib/company/work-items-excel";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { workItemsCopy } from "@/lib/i18n/work-items-copy";
+import { unitLabel } from "@/lib/units/unit-label";
 
 const box = "h-9 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-70";
 
@@ -1403,7 +1404,7 @@ export function RatesWorkspace({
                         <td className="px-2 py-2.5">
                           {item.unit ? (
                             <span className="bg-muted rounded px-1.5 py-0.5 text-xs whitespace-nowrap" dir="auto">
-                              {item.unit}
+                              {unitLabel(item.unit, locale)}
                             </span>
                           ) : null}
                         </td>

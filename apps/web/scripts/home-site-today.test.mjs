@@ -81,7 +81,7 @@ test("the contractor sees requests sent back and open NCRs only", () => {
 test("Home puts Site work ahead of the other lists", () => {
   const page = readFileSync(new URL("../src/app/(main)/dashboard/page.tsx", import.meta.url), "utf8");
   // Site work first, then payment claims (UX plan step 2), then the other lists.
-  assert.match(page, /const groups = \[\.\.\.siteGroups, \.\.\.paymentGroups, \.\.\.contractGroups, \.\.\.roleGroups\]/);
+  assert.match(page, /const groups = \[\.\.\.siteGroups, \.\.\.stock\.groups, \.\.\.paymentGroups, \.\.\.contractGroups, \.\.\.roleGroups\]/);
 });
 
 test("only the person's own open staff tasks show, linked to the task on the Staff tasks page", () => {

@@ -112,41 +112,41 @@ export default async function Page({
           { id: "site-meeting-minutes", node: <SiteMeetingMinutes locale={locale} timeZone={timeZone} /> },
         ]}
       />
-      <section aria-labelledby="site-review-title" className="grid gap-6 border-b pb-6">
+      <section aria-labelledby="site-review-title" className="hidden gap-6 border-b pb-6 has-[>section>*]:grid">
         <h2 className="text-lg font-semibold" id="site-review-title">
           {groups.review}
         </h2>
-        <section id="site-drawing-review">
+        <section id="site-drawing-review" className="empty:hidden">
           <SiteContractorDrawingEscalations locale={locale} timeZone={timeZone} />
           <SiteContractorDrawingReviewQueue locale={locale} timeZone={timeZone} />
         </section>
-        <section id="site-rfi-routing">
+        <section id="site-rfi-routing" className="empty:hidden">
           <SiteRfiRoutingQueue locale={locale} timeZone={timeZone} />
         </section>
-        <section id="site-rfi-response">
+        <section id="site-rfi-response" className="empty:hidden">
           <SiteRfiResponseQueue locale={locale} />
         </section>
-        <section id="site-ncr-workflow">
+        <section id="site-ncr-workflow" className="empty:hidden">
           <SiteNcrWorkflow locale={locale} timeZone={timeZone} />
         </section>
-        <section id="site-inspection-queue">
+        <section id="site-inspection-queue" className="empty:hidden">
           <SiteInspectionQueue locale={locale} timeZone={timeZone} />
         </section>
       </section>
       {/* UX plan step 4 (owner request 11 Dec 2026): disputing a grade, resubmitting and answering an NCR start here,
           so the history shows at once instead of behind a fold. */}
-      <section aria-labelledby="site-history-title" className="border-b py-3">
+      <section aria-labelledby="site-history-title" className="hidden border-b py-3 has-[>div>section>*]:block">
         <h2 id="site-history-title" className="py-2 text-base font-semibold">
           {groups.history}
         </h2>
         <div className="grid grid-cols-1 gap-6 pt-5">
-          <section id="site-contractor-drawing-history">
+          <section id="site-contractor-drawing-history" className="empty:hidden">
             <SiteContractorDrawingHistory locale={locale} timeZone={timeZone} />
           </section>
-          <section id="site-rfi-history">
+          <section id="site-rfi-history" className="empty:hidden">
             <SiteRfiHistory locale={locale} timeZone={timeZone} />
           </section>
-          <section id="site-inspection-history">
+          <section id="site-inspection-history" className="empty:hidden">
             <SiteInspectionHistory locale={locale} timeZone={timeZone} />
           </section>
         </div>

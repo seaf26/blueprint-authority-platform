@@ -104,6 +104,18 @@ final class RoleReachedProjectListTest extends TestCase
             ->assertJsonPath('data.0.reach', ['kind' => 'contract', 'contract_id' => self::CONTRACT]);
     }
 
+    /** Spec 366: a storekeeper works on the company's Stock page; the project's own pages are closed to that role. */
+    public function test_a_storekeeper_role_alone_does_not_list_the_project(): void
+    {
+        $this->account('keeper', self::WINNER);
+        $this->grant('keeper', self::WINNER, 'contractor-storekeeper', ['stock.store.keep'], 'contract');
+        Passport::actingAs($this->users['keeper']);
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->grant('keeper', self::WINNER, 'contractor-site-engineer', ['contract.read'], 'contract');
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', self::PROJECT);
+    }
+
     public function test_bidders_see_the_project_while_the_tender_is_open(): void
     {
         foreach (['winner', 'loser', 'chair'] as $key) {

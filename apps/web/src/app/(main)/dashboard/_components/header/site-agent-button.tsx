@@ -42,9 +42,12 @@ import { Button } from "@/components/ui/button";
 import { InputGroupButton } from "@/components/ui/input-group";
 import { Message, MessageContent } from "@/components/ui/message";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { type AgentFillForm, requestAgentFill } from "@/lib/agent-fill";
+import { AGENT_SENT_EVENT, type AgentFillForm, requestAgentFill } from "@/lib/agent-fill";
+import { askKey, readKeptChat, writeKeptChat } from "@/lib/ai/ask-history";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
+
+import { useViewerAccountId } from "../viewer-access";
 
 /**
  * Spec 357 (owner decision 15 Dec 2026): the site agent. An "Agent" button in the top bar on every page opens a side
@@ -62,7 +65,7 @@ type Step = {
   draft: Record<string, unknown> | null;
   observations: string[];
 };
-type StepState = "waiting" | "filled" | "skipped";
+type StepState = "waiting" | "filled" | "sent" | "skipped";
 
 export const siteAgentCopy = {
   en: {
@@ -80,7 +83,9 @@ export const siteAgentCopy = {
     nothing: "There is nothing here I can prepare yet.",
     confirm: "Confirm",
     skip: "Skip",
-    filled: "Filled in. Check it and press Send in the form.",
+    filled: "Filled in, not sent yet. Check the form and press Send.",
+    sent: "Sent.",
+    sentNumber: "Sent: No. {number}.",
     openAgain: "Open the form",
     skipped: "Skipped.",
     stepFailed: "This form could not be prepared. Fill it in yourself or try again.",
@@ -122,7 +127,9 @@ export const siteAgentCopy = {
     nothing: "لا يوجد هنا ما أستطيع تجهيزه بعد.",
     confirm: "تأكيد",
     skip: "تخطَّ",
-    filled: "تم ملء النموذج. راجعه واضغط إرسال في النموذج.",
+    filled: "تم ملء النموذج ولم يُرسل بعد. راجعه واضغط إرسال.",
+    sent: "تم الإرسال.",
+    sentNumber: "تم الإرسال: رقم {number}.",
     openAgain: "افتح النموذج",
     skipped: "تم التخطي.",
     stepFailed: "تعذّر تجهيز هذا النموذج. املأه بنفسك أو حاول مرة أخرى.",
@@ -169,12 +176,34 @@ export const AGENT_FORM_ANCHORS: Record<Form, string> = {
 /** A plan line's mark: filled is done, the next form to check is current, failed and skipped are crossed out. */
 function planStatus(step: Step, state: StepState, isNext: boolean): PlanStepStatus {
   if (step.status !== "ready") return "error";
-  if (state === "filled") return "done";
+  if (state === "filled" || state === "sent") return "done";
   if (state === "skipped") return "skipped";
   return isNext ? "running" : "pending";
 }
 
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+type KeptPlan = {
+  reply: string;
+  steps: Step[];
+  contractId: string;
+  request: string;
+  states: StepState[];
+  labels: string[];
+};
+
+function isKeptPlan(value: unknown): value is KeptPlan {
+  const plan = value as Partial<KeptPlan> | null;
+  return (
+    typeof plan?.reply === "string" &&
+    typeof plan.contractId === "string" &&
+    typeof plan.request === "string" &&
+    Array.isArray(plan.steps) &&
+    Array.isArray(plan.states) &&
+    Array.isArray(plan.labels) &&
+    plan.states.length === plan.steps.length
+  );
+}
 
 export function SiteAgentButton({ locale }: { locale: DashboardLocale }) {
   const copy = siteAgentCopy[locale];
@@ -281,7 +310,43 @@ export function SiteAgentWorkspace({
     request: string;
   } | null>(null);
   const [stepStates, setStepStates] = useState<StepState[]>([]);
+  const [sentLabels, setSentLabels] = useState<string[]>([]);
   const photoInput = useRef<HTMLInputElement>(null);
+
+  // Owner request 20 Dec 2026: the last plan stays on this device (until "New request" or sign-out), so reopening the
+  // agent shows what was prepared and what was really sent. The photo is not kept.
+  const accountId = useViewerAccountId();
+  const keptKey = accountId ? askKey(accountId, "site-agent") : null;
+  const keep = (
+    plan: { reply: string; steps: Step[]; contractId: string; request: string } | null,
+    states: StepState[],
+    labels: string[],
+  ) => {
+    if (keptKey) writeKeptChat(keptKey, plan ? [{ ...plan, states, labels }] : []);
+  };
+  const restore = () => {
+    if (!keptKey) return;
+    const [kept] = readKeptChat(keptKey, isKeptPlan);
+    if (!kept || !places.some((item) => item.contractId === kept.contractId)) return;
+    setResult({
+      reply: kept.reply,
+      steps: kept.steps,
+      contractId: kept.contractId,
+      photo: null,
+      request: kept.request,
+    });
+    setStepStates(kept.states);
+    setSentLabels(kept.labels);
+  };
+  const restoreRef = useRef(restore);
+  restoreRef.current = restore;
+  // Opening the panel shows the kept plan; a form sent while it is open updates it at once.
+  useEffect(() => {
+    restoreRef.current();
+    const again = () => restoreRef.current();
+    window.addEventListener(AGENT_SENT_EVENT, again);
+    return () => window.removeEventListener(AGENT_SENT_EVENT, again);
+  }, [keptKey]);
 
   // The contract on screen, when the person may use the agent there; otherwise their first.
   const onScreen = search.get("contractId");
@@ -319,7 +384,10 @@ export function SiteAgentWorkspace({
         return;
       }
       setResult({ reply: data.reply, steps: data.steps, contractId: place.contractId, photo, request: text });
-      setStepStates(data.steps.map(() => "waiting"));
+      const fresh: StepState[] = data.steps.map(() => "waiting");
+      setStepStates(fresh);
+      setSentLabels([]);
+      keep({ reply: data.reply, steps: data.steps, contractId: place.contractId, request: text }, fresh, []);
       onRemaining(Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0);
     } catch {
       setProblem(copy.failed.other);
@@ -355,8 +423,10 @@ export function SiteAgentWorkspace({
 
   function confirm(index: number) {
     const step = result?.steps[index];
-    if (!step || step.status !== "ready") return;
-    setStepStates((states) => states.map((state, at) => (at === index ? "filled" : state)));
+    if (!step || step.status !== "ready" || !result) return;
+    const next = result.steps.map((_, at) => (at === index ? "filled" : (stepStates[at] ?? "waiting")));
+    setStepStates(next);
+    keep(result, next, sentLabels);
     openForm(step, true);
   }
 
@@ -365,8 +435,10 @@ export function SiteAgentWorkspace({
     : -1;
 
   function startAgain() {
+    keep(null, [], []);
     setResult(null);
     setStepStates([]);
+    setSentLabels([]);
     setRequest("");
     setPhoto(null);
     setProblem("");
@@ -456,7 +528,7 @@ export function SiteAgentWorkspace({
                           state={
                             step.status !== "ready"
                               ? "failed"
-                              : state === "filled"
+                              : state === "filled" || state === "sent"
                                 ? "accepted"
                                 : state === "skipped"
                                   ? "rejected"
@@ -479,8 +551,23 @@ export function SiteAgentWorkspace({
                             <ConfirmationOutcome icon={<TriangleAlertIcon aria-hidden />} tone="error">
                               {step.status === "limit-reached" ? copy.stepLimit : copy.stepFailed}
                             </ConfirmationOutcome>
-                          ) : state === "filled" ? (
+                          ) : state === "sent" ? (
                             <ConfirmationOutcome icon={<CheckIcon aria-hidden className="text-primary" />}>
+                              <span>
+                                {sentLabels[index]
+                                  ? copy.sentNumber.replace("{number}", sentLabels[index] ?? "")
+                                  : copy.sent}
+                              </span>
+                              <button
+                                className="underline underline-offset-2"
+                                onClick={() => openForm(step, false)}
+                                type="button"
+                              >
+                                {copy.openAgain}
+                              </button>
+                            </ConfirmationOutcome>
+                          ) : state === "filled" ? (
+                            <ConfirmationOutcome icon={<TriangleAlertIcon aria-hidden />} tone="muted">
                               <span>{copy.filled}</span>
                               <button
                                 className="underline underline-offset-2"
@@ -501,11 +588,11 @@ export function SiteAgentWorkspace({
                                 {copy.confirm}
                               </Button>
                               <Button
-                                onClick={() =>
-                                  setStepStates((states) =>
-                                    states.map((value, at) => (at === index ? "skipped" : value)),
-                                  )
-                                }
+                                onClick={() => {
+                                  const next = stepStates.map((value, at) => (at === index ? "skipped" : value));
+                                  setStepStates(next);
+                                  keep(result, next, sentLabels);
+                                }}
                                 size="sm"
                                 type="button"
                                 variant="ghost"

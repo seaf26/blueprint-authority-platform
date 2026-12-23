@@ -16,6 +16,7 @@ export const technicalReviewLayoutCopy: Record<
     askTitle: string;
     askCount: string;
     askNone: string;
+    signedOut: string;
   }
 > = {
   en: {
@@ -31,6 +32,8 @@ export const technicalReviewLayoutCopy: Record<
     askTitle: "Ask the bidder a question",
     askCount: "{count} asked",
     askNone: "No questions asked about this bid yet.",
+    signedOut:
+      "You are no longer signed in, so this was not saved. This happens when another account signs in on this browser. Sign in again and save.",
   },
   ar: {
     stepsLabel: "طريقة مراجعة العطاء",
@@ -45,5 +48,7 @@ export const technicalReviewLayoutCopy: Record<
     askTitle: "اسأل مقدّم العطاء",
     askCount: "أسئلة: {count}",
     askNone: "لم تُطرح أسئلة عن هذا العطاء بعد.",
+    signedOut:
+      "لم تعد مسجّل الدخول، لذلك لم يُحفظ. يحدث هذا عند دخول حساب آخر على هذا المتصفح. سجّل الدخول مرة أخرى ثم احفظ.",
   },
 };

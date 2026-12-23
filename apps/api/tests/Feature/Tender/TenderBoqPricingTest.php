@@ -273,6 +273,14 @@ final class TenderBoqPricingTest extends TestCase
             ->assertJsonPath('data.bids.0.adjustedTotal', '51355.00');
         $this->assertDatabaseCount('tender_price_access_audits', 1);
 
+        // The contract draft starts from the awarded bid's sealed lines and rates (owner request 19 Dec 2026).
+        $awarded = app(\App\Modules\Tender\BoqSheet\TenderBoqComparison::class)->awardedBidLines(self::TENDER, $bidId);
+        $this->assertNotNull($awarded);
+        $this->assertSame(self::ITEM, $awarded['sections'][0]['lines'][0]['id']);
+        $this->assertSame('125.5', rtrim(rtrim($awarded['rates'][self::ITEM], '0'), '.'));
+        $this->assertSame('40', rtrim(rtrim(str_contains($awarded['rates'][self::ITEM_TWO], '.') ? $awarded['rates'][self::ITEM_TWO] : $awarded['rates'][self::ITEM_TWO].'.', '0'), '.'));
+        $this->assertNull(app(\App\Modules\Tender\BoqSheet\TenderBoqComparison::class)->awardedBidLines(self::TENDER, '00000000-0000-4000-8000-000000000000'));
+
         Passport::actingAs($member);
         $this->getJson($comparison)->assertOk()
             ->assertJsonPath('data.viewer.lineByLine', true)

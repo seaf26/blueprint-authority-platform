@@ -127,6 +127,7 @@ export default async function Page({ params }: Props) {
         { label: copy.amount, value: formatMinor(letter.amountMinor, letter.currency, locale) },
         { label: copy.awardedAt, value: when(letter.awardedAt) },
         { label: copy.reason, value: letter.reason ?? "—" },
+        ...(letter.differsReason ? [{ label: copy.differsReason, value: letter.differsReason }] : []),
         { label: copy.letterState, value: copy.letterStates[letter.state] },
         ...(letter.respondedAt ? [{ label: copy.respondedAt, value: when(letter.respondedAt) }] : []),
         ...(letter.responseReason ? [{ label: copy.responseReason, value: letter.responseReason }] : []),

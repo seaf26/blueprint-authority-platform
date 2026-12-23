@@ -37,6 +37,8 @@ export interface ProjectRouteInput {
   hideTeamChat?: boolean;
   /** True once the server says this person is site staff on the chosen contract (owner decision 11 Dec 2026). */
   showStaffTasks?: boolean;
+  /** True once the server says this person is the contract's Resident Engineer, who reads shared machine papers (spec 367). */
+  showMachinePapers?: boolean;
   /** True once the server says this person may build the project's BOQ sheets (spec 358, owner request 18 Dec 2026). */
   showBoqSheets?: boolean;
   /** Contract page ids the server has refused to this person; those links are left out (owner decision 9 and 16 Dec 2026). */
@@ -65,7 +67,7 @@ function siteUrl(path: string, projectId: string, contractId?: string) {
 
 export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
   const copy = dashboardMessages[locale].nav;
-  const { projectId, contractId, companyTypes, showStaffTasks, showBoqSheets } = input;
+  const { projectId, contractId, companyTypes, showStaffTasks, showMachinePapers, showBoqSheets } = input;
   const refused = new Set(input.refusedContractPages ?? []);
   const reach = input.reach ?? { kind: "project" };
   const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
@@ -152,6 +154,15 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
           { id: "site-risks", title: copy.siteRisks, url: siteUrl("/risks", projectId, contractId) },
           ...(showStaffTasks && contractId
             ? [{ id: "site-staff-tasks", title: copy.siteStaffTasks, url: siteUrl("/tasks", projectId, contractId) }]
+            : []),
+          ...(showMachinePapers && contractId
+            ? [
+                {
+                  id: "site-machine-papers",
+                  title: copy.siteMachinePapers,
+                  url: siteUrl("/machine-papers", projectId, contractId),
+                },
+              ]
             : []),
           { id: "site-changes", title: copy.siteChanges, url: siteUrl("/changes", projectId, contractId) },
         ]

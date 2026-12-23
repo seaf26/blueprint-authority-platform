@@ -1,0 +1,347 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority equipment contract
+  version: 0.1.0-equipment
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 367 (owner decisions 2026-12-23). A contractor's private machine list and each machine's papers. Everyone in the
+    company reads; the Equipment Manager changes, or the Contractor Director and the company administrator while nobody
+    holds that role. The Resident Engineer of the contract a machine is on reads only the papers the contractor shared,
+    without the rent or the rental company. Everyone else, the owner company included, gets 404. No money is held here,
+    and nothing is written to the project activity log.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/equipment:
+    get:
+      operationId: listCompanyEquipment
+      summary: The company's machines with their current papers, and whether this person may change them.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The list., content: { application/json: { schema: { $ref: '#/components/schemas/EquipmentEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCompanyMachine
+      summary: Add a machine. Codes are unique in the company (409 DUPLICATE_CODE).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MachineCommand' } } } }
+      responses:
+        '200': { description: The saved machine., content: { application/json: { schema: { $ref: '#/components/schemas/MachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment/{machineId}:
+    put:
+      operationId: changeCompanyMachine
+      summary: >-
+        Change a machine, or take it off the list (onList false). Sending it to a project is refused with 409 PAPER_EXPIRED
+        while a "must have" paper has ended. Leaving a project ends the sharing of its papers there.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/MachineId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MachineCommand' } } } }
+      responses:
+        '200': { description: The saved machine., content: { application/json: { schema: { $ref: '#/components/schemas/MachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment/{machineId}/papers:
+    post:
+      operationId: addMachinePaper
+      summary: Add a paper with its photo or PDF (up to 10 MB), or renew one with replaces_paper_id. The old file is kept.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/MachineId' } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, paper_type, title, holder_name, valid_until, must_have, replaces_paper_id]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream, description: 'PDF, JPEG, PNG or WebP, checked by content.' }
+                paper_type: { $ref: '#/components/schemas/PaperType' }
+                title: { type: string, maxLength: 120, description: 'Required for "other"; otherwise empty.' }
+                holder_name: { type: string, maxLength: 120, description: "The operator's name; required for an operator's licence, otherwise empty." }
+                valid_until: { type: string, format: date }
+                must_have: { type: string, enum: ['0', '1'] }
+                replaces_paper_id: { type: string, description: 'The current paper this one renews, or empty.' }
+      responses:
+        '200': { description: The machine with its papers., content: { application/json: { schema: { $ref: '#/components/schemas/MachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-papers/{paperId}:
+    put:
+      operationId: changeMachinePaper
+      summary: Correct a current paper's details (not its file).
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paper, recordVersion]
+              properties:
+                paper: { $ref: '#/components/schemas/PaperInput' }
+                recordVersion: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: The machine with its papers., content: { application/json: { schema: { $ref: '#/components/schemas/MachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-papers/{paperId}/commands:remove:
+    post:
+      operationId: removeMachinePaper
+      summary: Take a paper off the machine and end its sharing.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion]
+              properties: { recordVersion: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: The machine with its papers., content: { application/json: { schema: { $ref: '#/components/schemas/MachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-papers/{paperId}/commands:share:
+    post:
+      operationId: shareMachinePaper
+      summary: >-
+        Show a paper to the Resident Engineer of the contract the machine is on, or stop. Insurance is never shared, and a
+        machine in the company yard has nobody to share with (422).
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion, shared]
+              properties:
+                recordVersion: { type: integer, minimum: 1 }
+                shared: { type: boolean }
+      responses:
+        '200': { description: The machine with its papers., content: { application/json: { schema: { $ref: '#/components/schemas/MachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-papers/{paperId}/content:
+    get:
+      operationId: openMachinePaper
+      summary: The paper's photo or PDF, old copies included, for people of the company.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+      responses:
+        '200': { $ref: '#/components/responses/PaperFile' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/shared-equipment-papers:
+    get:
+      operationId: listSharedMachinePapers
+      summary: For the contract's Resident Engineer, the machine papers the contractor shared.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ContractId' } ]
+      responses:
+        '200': { description: Machines with at least one shared paper., content: { application/json: { schema: { $ref: '#/components/schemas/SharedPapersEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/shared-equipment-papers/{paperId}/content:
+    get:
+      operationId: openSharedMachinePaper
+      summary: One shared paper's photo or PDF, for the contract's Resident Engineer.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/PaperId' } ]
+      responses:
+        '200': { $ref: '#/components/responses/PaperFile' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  parameters:
+    MachineId: { name: machineId, in: path, required: true, schema: { type: string, format: uuid } }
+    PaperId: { name: paperId, in: path, required: true, schema: { type: string, format: uuid } }
+    ContractId: { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    PaperFile:
+      description: The file, shown in place and never cached.
+      content:
+        application/pdf: { schema: { type: string, contentMediaType: application/pdf } }
+        image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } }
+        image/png: { schema: { type: string, contentMediaType: image/png } }
+        image/webp: { schema: { type: string, contentMediaType: image/webp } }
+    Error:
+      description: A stable code and a plain message.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, retryable]
+                properties:
+                  code: { type: string, enum: [VERSION_CONFLICT, DUPLICATE_CODE, PAPER_EXPIRED, PAPER_LIMIT_REACHED, VALIDATION_FAILED, FORBIDDEN, FILE_UNAVAILABLE, EQUIPMENT_NOT_FOUND] }
+                  message: { type: string }
+                  retryable: { type: boolean }
+  schemas:
+    PaperType: { type: string, enum: [machine-licence, inspection, insurance, operator-licence, other] }
+    MachineInput:
+      type: object
+      additionalProperties: false
+      required: [code, name, ownership, rentedFrom, rentEndsOn, contractId, placeNote, status, onList]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        ownership: { type: string, enum: [owned, rented] }
+        rentedFrom: { type: [string, 'null'], maxLength: 160 }
+        rentEndsOn: { type: [string, 'null'], format: date }
+        contractId: { type: [string, 'null'], format: uuid, description: 'One of the company''s active contracts; null is the company yard.' }
+        placeNote: { type: [string, 'null'], maxLength: 160 }
+        status: { type: string, enum: [working, stopped, free] }
+        onList: { type: boolean }
+    MachineCommand:
+      type: object
+      additionalProperties: false
+      required: [machine, recordVersion]
+      properties:
+        machine: { $ref: '#/components/schemas/MachineInput' }
+        recordVersion: { type: integer, minimum: 0, description: '0 to create.' }
+    PaperInput:
+      type: object
+      additionalProperties: false
+      required: [type, title, holderName, validUntil, mustHave]
+      properties:
+        type: { $ref: '#/components/schemas/PaperType' }
+        title: { type: [string, 'null'], maxLength: 120 }
+        holderName: { type: [string, 'null'], maxLength: 120 }
+        validUntil: { type: string, format: date }
+        mustHave: { type: boolean, description: 'Set by the company. The app never guesses what the law requires.' }
+    Paper:
+      type: object
+      required: [id, type, title, holderName, validUntil, daysLeft, mustHave, mediaType, filename, canShare, shared, recordVersion, oldCopies]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/PaperType' }
+        title: { type: [string, 'null'] }
+        holderName: { type: [string, 'null'] }
+        validUntil: { type: string, format: date }
+        daysLeft: { type: integer, description: '0 on the last day, below 0 once it has ended (Egypt date).' }
+        mustHave: { type: boolean }
+        mediaType: { type: string }
+        filename: { type: string }
+        canShare: { type: boolean }
+        shared: { type: string, enum: ['yes', 'no', 'old'], description: '"old" means the Resident Engineer still sees the copy before this renewal.' }
+        recordVersion: { type: integer, minimum: 1 }
+        oldCopies:
+          type: array
+          items:
+            type: object
+            required: [id, validUntil]
+            properties:
+              id: { type: string, format: uuid }
+              validUntil: { type: string, format: date }
+    Machine:
+      type: object
+      required: [id, code, name, ownership, rentedFrom, rentEndsOn, contractId, project, placeNote, status, onList, recordVersion, blocked, papers]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        ownership: { type: string, enum: [owned, rented] }
+        rentedFrom: { type: [string, 'null'] }
+        rentEndsOn: { type: [string, 'null'], format: date }
+        contractId: { type: [string, 'null'], format: uuid }
+        project: { type: [string, 'null'] }
+        placeNote: { type: [string, 'null'] }
+        status: { type: string, enum: [working, stopped, free] }
+        onList: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+        blocked: { type: boolean, description: 'A "must have" paper has ended, so the machine may not be booked or sent.' }
+        papers: { type: array, items: { $ref: '#/components/schemas/Paper' } }
+    MachineEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/Machine' } }
+    EquipmentEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, canEdit, managers, canGiveRole, sites, machines]
+          properties:
+            today: { type: string, format: date }
+            canEdit: { type: boolean }
+            managers: { type: array, items: { type: string }, description: 'Names of the current Equipment Managers.' }
+            canGiveRole: { type: boolean }
+            sites:
+              type: array
+              items:
+                type: object
+                required: [contractId, projectId, project]
+                properties:
+                  contractId: { type: string, format: uuid }
+                  projectId: { type: string, format: uuid }
+                  project: { type: string }
+            machines: { type: array, items: { $ref: '#/components/schemas/Machine' } }
+    SharedPapersEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, machines]
+          properties:
+            today: { type: string, format: date }
+            machines:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [name, code, papers]
+                properties:
+                  name: { type: string }
+                  code: { type: string }
+                  papers:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, type, title, holderName, validUntil, daysLeft, mediaType]
+                      properties:
+                        id: { type: string, format: uuid }
+                        type: { $ref: '#/components/schemas/PaperType' }
+                        title: { type: [string, 'null'] }
+                        holderName: { type: [string, 'null'] }
+                        validUntil: { type: string, format: date }
+                        daysLeft: { type: integer }
+                        mediaType: { type: string }

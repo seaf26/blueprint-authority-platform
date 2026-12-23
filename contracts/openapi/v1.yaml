@@ -466,6 +466,74 @@ paths:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes'
   /api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm:
     $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1minutes~1{minutesId}~1commands:confirm'
+  /api/v1/company/equipment:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment'
+  /api/v1/company/equipment/{machineId}:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}'
+  /api/v1/company/equipment/{machineId}/papers:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}~1papers'
+  /api/v1/company/equipment-papers/{paperId}:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}'
+  /api/v1/company/equipment-papers/{paperId}/commands:remove:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}~1commands:remove'
+  /api/v1/company/equipment-papers/{paperId}/commands:share:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}~1commands:share'
+  /api/v1/company/equipment-papers/{paperId}/content:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-papers~1{paperId}~1content'
+  /api/v1/contracts/{contractId}/shared-equipment-papers:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1shared-equipment-papers'
+  /api/v1/contracts/{contractId}/shared-equipment-papers/{paperId}/content:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1shared-equipment-papers~1{paperId}~1content'
+  /api/v1/company/people:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people'
+  /api/v1/company/people/settings:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1settings'
+  /api/v1/company/people/{personId}:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1{personId}'
+  /api/v1/company/people/{personId}/papers:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1{personId}~1papers'
+  /api/v1/company/people/{personId}/corrections:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people~1{personId}~1corrections'
+  /api/v1/company/people-papers/{paperId}:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}'
+  /api/v1/company/people-papers/{paperId}/commands:remove:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1commands:remove'
+  /api/v1/company/people-papers/{paperId}/commands:show-number:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1commands:show-number'
+  /api/v1/company/people-papers/{paperId}/content:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1content'
+  /api/v1/company/people-corrections/{correctionId}/commands:decide:
+    $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-corrections~1{correctionId}~1commands:decide'
+  /api/v1/tenders/{tenderId}/opening-session/recommendation:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1recommendation'
+  /api/v1/tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1recommendation~1{recommendationId}~1commands:answer'
+  /api/v1/company/stock:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock'
+  /api/v1/company/stock/stores:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores'
+  /api/v1/company/stock/stores/{storeId}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}'
+  /api/v1/company/stock/materials:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1materials'
+  /api/v1/company/stock/materials/{materialId}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1materials~1{materialId}'
+  /api/v1/company/stock/stores/{storeId}/counts:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1counts'
+  /api/v1/company/stock/stores/{storeId}/plans:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1plans'
+  /api/v1/company/stock/stores/{storeId}/materials/{materialId}/movements:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1materials~1{materialId}~1movements'
+  /api/v1/company/stock/stores/{storeId}/receipts:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1receipts'
+  /api/v1/company/stock/receipts/{receiptId}/photo:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1receipts~1{receiptId}~1photo'
+  /api/v1/company/stock/receipts/{receiptId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1receipts~1{receiptId}~1commands:{step}'
+  /api/v1/company/stock/stores/{storeId}/issues:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1issues'
+  /api/v1/company/stock/issues/{issueId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1issues~1{issueId}~1commands:{step}'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

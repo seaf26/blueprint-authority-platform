@@ -34,6 +34,9 @@ export function isDashboardNavRouteActive(id, pathname) {
   if (id === "site-command-center") {
     return isPathWithinHref(path, "/dashboard/site");
   }
+  if (id === "company-people") {
+    return isPathWithinHref(path, "/dashboard/company/people");
+  }
   if (id === "tender-setup") {
     return (
       isPathWithinHref(path, "/dashboard/tenders/setup") ||

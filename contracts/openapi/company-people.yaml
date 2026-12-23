@@ -1,0 +1,405 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company people and papers contract
+  version: 0.1.0-company-people
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 368 (owner decisions 2026-12-23), HR part 1. A company's own people and their papers. Everyone in the company
+    reads names and jobs. Only the HR Officer and the person read the record, the papers and their numbers, and every
+    opening of a paper or a number is recorded. Nothing is ever readable by another company, the project owner included;
+    ids of records the caller may not open answer 404. The company administrator switches HR on and off and gives the HR
+    Officer role, which by itself opens no record.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/people:
+    get:
+      operationId: listCompanyPeople
+      summary: The company's people as this caller may see them, and what the caller may do.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addCompanyPerson
+      summary: HR Officer. Add a person, with or without a sign-in.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PersonCommand' } } } }
+      responses: &record
+        '200': { $ref: '#/components/responses/PersonRecord' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/people/settings:
+    get:
+      operationId: readCompanyPeopleSwitch
+      summary: Whether HR is on for the caller's company, and whether the caller may switch it.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled, canSwitch]
+                    properties: { enabled: { type: boolean }, canSwitch: { type: boolean } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: switchCompanyPeople
+      summary: Company administrator. Switch HR on or off; off hides everything and deletes nothing.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, recordVersion]
+              properties: { enabled: { type: boolean }, recordVersion: { $ref: '#/components/schemas/Version' } }
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/people/{personId}:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    get:
+      operationId: readCompanyPerson
+      summary: HR Officer or the person. The record, papers without their numbers, corrections and the last 100 history lines.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/PersonRecord' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: changeCompanyPerson
+      summary: HR Officer. Change the record; leftOn marks someone who left. Records are never deleted.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PersonCommand' } } } }
+      responses: *record
+  /api/v1/company/people/{personId}/papers:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      operationId: addCompanyPersonPaper
+      summary: >-
+        HR Officer. Add a paper, or replace a current one of the same kind (replaces_paper_id). At least a file, a number
+        or an end date. PDF, JPEG or PNG by content, 5 MB at most.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, title, number, valid_until, is_safety, replaces_paper_id]
+              properties:
+                kind: { $ref: '#/components/schemas/PaperKind' }
+                title: { type: string, maxLength: 120, description: 'Needed for "other"; empty when there is none.' }
+                number: { type: string, maxLength: 60 }
+                valid_until: { type: string, description: 'YYYY-MM-DD, or empty.' }
+                is_safety: { type: string, enum: ['0', '1'], description: 'Counts only for "other"; safety training always is one.' }
+                replaces_paper_id: { type: string, description: "The replaced paper's id, or empty." }
+                file: { type: string, format: binary }
+      responses: *record
+  /api/v1/company/people/{personId}/corrections:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      operationId: askCompanyPersonCorrection
+      summary: The person only. Ask HR to correct something; three open requests at most (409 TOO_MANY_OPEN).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties: { message: { type: string, minLength: 1, maxLength: 1000 } }
+      responses: *record
+  /api/v1/company/people-papers/{paperId}:
+    parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+    put:
+      operationId: changeCompanyPersonPaper
+      summary: HR Officer. Correct a current paper's title, number or end date; a null number keeps the one on file.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paper, recordVersion]
+              properties:
+                paper:
+                  type: object
+                  additionalProperties: false
+                  required: [title, number, validUntil, isSafety]
+                  properties:
+                    title: { type: [string, 'null'], maxLength: 120 }
+                    number: { type: [string, 'null'], maxLength: 60 }
+                    validUntil: { $ref: '#/components/schemas/Day' }
+                    isSafety: { type: boolean }
+                recordVersion: { $ref: '#/components/schemas/Version' }
+      responses: *record
+  /api/v1/company/people-papers/{paperId}/commands:remove:
+    parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+    post:
+      operationId: removeCompanyPersonPaper
+      summary: HR Officer. Erase a paper's file and number for good; the paper it had replaced counts again.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion]
+              properties: { recordVersion: { $ref: '#/components/schemas/Version' } }
+      responses: *record
+  /api/v1/company/people-papers/{paperId}/commands:show-number:
+    parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+    post:
+      operationId: showCompanyPersonPaperNumber
+      summary: HR Officer or the person. The paper's number; the opening is recorded.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The number.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data: { type: object, additionalProperties: false, required: [number], properties: { number: { type: string } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/people-papers/{paperId}/content:
+    parameters: [ { $ref: '#/components/parameters/PaperId' } ]
+    get:
+      operationId: openCompanyPersonPaper
+      summary: HR Officer or the person. The paper's file, never cached; the opening is recorded.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/people-corrections/{correctionId}/commands:decide:
+    parameters:
+      - { name: correctionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decideCompanyPersonCorrection
+      summary: HR Officer. Answer an open request; a refusal needs a reason.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, recordVersion]
+              properties:
+                decision:
+                  type: object
+                  additionalProperties: false
+                  required: [state, answer]
+                  properties:
+                    state: { type: string, enum: [done, refused] }
+                    answer: { type: [string, 'null'], maxLength: 500 }
+                recordVersion: { $ref: '#/components/schemas/Version' }
+      responses: *record
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    PersonId: { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    PaperId: { name: paperId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    People:
+      description: The people list.
+      content: { application/json: { schema: { $ref: '#/components/schemas/PeopleEnvelope' } } }
+    PersonRecord:
+      description: One person's record.
+      content: { application/json: { schema: { $ref: '#/components/schemas/PersonRecordEnvelope' } } }
+  schemas:
+    Version: { type: integer, minimum: 0 }
+    Day: { type: [string, 'null'], format: date }
+    PaperKind:
+      type: string
+      enum: [national-id, work-contract, syndicate-card, safety-training, driving-licence, health-certificate, other]
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } }
+    PersonCommand:
+      type: object
+      additionalProperties: false
+      required: [person, recordVersion]
+      properties:
+        person:
+          type: object
+          additionalProperties: false
+          description: At least one name and one job title.
+          required: [nameAr, nameEn, jobAr, jobEn, projectId, startedOn, leftOn, accountId]
+          properties:
+            nameAr: { type: [string, 'null'], maxLength: 160 }
+            nameEn: { type: [string, 'null'], maxLength: 160 }
+            jobAr: { type: [string, 'null'], maxLength: 120 }
+            jobEn: { type: [string, 'null'], maxLength: 120 }
+            projectId: { type: [string, 'null'], format: uuid }
+            startedOn: { $ref: '#/components/schemas/Day' }
+            leftOn: { $ref: '#/components/schemas/Day' }
+            accountId: { type: [string, 'null'], format: uuid, description: The person's sign-in in this company. }
+        recordVersion: { $ref: '#/components/schemas/Version' }
+    Choice:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties: { id: { type: string, format: uuid }, label: { type: string } }
+    PersonLine:
+      type: object
+      additionalProperties: false
+      description: Names and jobs for everyone; the other fields for the HR Officer only, except safetyEnded (Site Manager).
+      required: [id, nameAr, nameEn, jobAr, jobEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+        projectLabel: { type: [string, 'null'] }
+        startedOn: { $ref: '#/components/schemas/Day' }
+        leftOn: { $ref: '#/components/schemas/Day' }
+        hasLeft: { type: boolean }
+        hasSignIn: { type: boolean }
+        endedPapers: { type: integer }
+        endingPapers: { type: integer }
+        openCorrections: { type: integer }
+        safetyEnded: { type: boolean }
+    PeopleEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [enabled, canSwitch, canManage, settingsVersion, myPersonId, people, projects, accounts]
+          properties:
+            enabled: { type: boolean }
+            canSwitch: { type: boolean }
+            canManage: { type: boolean }
+            settingsVersion: { $ref: '#/components/schemas/Version' }
+            myPersonId: { type: [string, 'null'], format: uuid }
+            people: { type: array, items: { $ref: '#/components/schemas/PersonLine' } }
+            projects: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+            accounts: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+    PersonRecordEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [canManage, isMe, person, papers, corrections, history]
+          properties:
+            canManage: { type: boolean }
+            isMe: { type: boolean }
+            person:
+              type: object
+              additionalProperties: false
+              required: [id, nameAr, nameEn, jobAr, jobEn, projectId, projectLabel, startedOn, leftOn, hasLeft, accountId, accountLabel, recordVersion]
+              properties:
+                id: { type: string, format: uuid }
+                nameAr: { type: [string, 'null'] }
+                nameEn: { type: [string, 'null'] }
+                jobAr: { type: [string, 'null'] }
+                jobEn: { type: [string, 'null'] }
+                projectId: { type: [string, 'null'], format: uuid }
+                projectLabel: { type: [string, 'null'] }
+                startedOn: { $ref: '#/components/schemas/Day' }
+                leftOn: { $ref: '#/components/schemas/Day' }
+                hasLeft: { type: boolean }
+                accountId: { type: [string, 'null'], format: uuid }
+                accountLabel: { type: [string, 'null'] }
+                recordVersion: { $ref: '#/components/schemas/Version' }
+            papers:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, kind, title, isSafety, hasNumber, validUntil, status, isCurrent, fileName, fileMediaType, recordVersion, addedAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  kind: { $ref: '#/components/schemas/PaperKind' }
+                  title: { type: [string, 'null'] }
+                  isSafety: { type: boolean }
+                  hasNumber: { type: boolean }
+                  validUntil: { $ref: '#/components/schemas/Day' }
+                  status: { type: string, enum: [valid, ending, ended, no-date] }
+                  isCurrent: { type: boolean }
+                  fileName: { type: [string, 'null'] }
+                  fileMediaType: { type: [string, 'null'] }
+                  recordVersion: { $ref: '#/components/schemas/Version' }
+                  addedAt: { type: string }
+            corrections:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, message, state, answer, recordVersion, askedAt, decidedAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  message: { type: string }
+                  state: { type: string, enum: [open, done, refused] }
+                  answer: { type: [string, 'null'] }
+                  recordVersion: { $ref: '#/components/schemas/Version' }
+                  askedAt: { type: string }
+                  decidedAt: { type: [string, 'null'] }
+            history:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, action, by, paperKind, paperTitle, fields, at]
+                properties:
+                  id: { type: string }
+                  action: { type: string }
+                  by: { type: [string, 'null'] }
+                  paperKind: { type: [string, 'null'] }
+                  paperTitle: { type: [string, 'null'] }
+                  fields: { type: array, items: { type: string } }
+                  at: { type: string }

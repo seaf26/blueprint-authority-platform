@@ -50,7 +50,16 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'configuration.initial_deadline',
                 'configuration.opening_at',
             ])
-            ->map(static fn (object $row): array => (array) $row)
+            // The opening time can be moved later in the opening setup (new versions appended): show the latest one.
+            ->map(static function (object $row): array {
+                $latest = DB::table('tender_opening_configurations')->where('tender_package_id', $row->tender_id)
+                    ->orderByDesc('business_version')->value('opening_at');
+                if ($latest !== null) {
+                    $row->opening_at = $latest;
+                }
+
+                return (array) $row;
+            })
             ->all();
     }
 

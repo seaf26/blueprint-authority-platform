@@ -11,13 +11,16 @@ const ready = (items) => ({ status: "ready", items });
 
 test("date-only report dates stay on their recorded calendar day in any project timezone", () => {
   const reportDate = "2026-11-01";
-  const expectedEnglish = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
-    .format(new Date(`${reportDate}T00:00:00Z`));
+  const expectedEnglish = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${reportDate}T00:00:00Z`),
+  );
   const leapDate = "2024-02-29";
-  const expectedLeapDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
-    .format(new Date(`${leapDate}T00:00:00Z`));
-  const expectedArabic = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "UTC" })
-    .format(new Date(`${reportDate}T00:00:00Z`));
+  const expectedLeapDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${leapDate}T00:00:00Z`),
+  );
+  const expectedArabic = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${reportDate}T00:00:00Z`),
+  );
 
   assert.equal(formatSiteReportDate(reportDate, "en", "America/Los_Angeles"), expectedEnglish);
   assert.equal(formatSiteReportDate(reportDate, "en", "Pacific/Kiritimati"), expectedEnglish);
@@ -28,8 +31,9 @@ test("date-only report dates stay on their recorded calendar day in any project 
 
 test("report timestamps continue using the configured project timezone", () => {
   const recordedAt = "2026-11-01T00:30:00Z";
-  const expected = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "America/Los_Angeles" })
-    .format(new Date(recordedAt));
+  const expected = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "America/Los_Angeles" }).format(
+    new Date(recordedAt),
+  );
 
   assert.equal(formatSiteReportDate(recordedAt, "en", "America/Los_Angeles"), expected);
 });
@@ -51,20 +55,34 @@ test("includes both endpoints in the period and groups progress, issues, inspect
           detail: { content: { completedActivities: ["Old"] } },
         },
       ]),
-      inspections: ready([{
-        id: "i1",
-        activity: "Rebar inspection",
-        submitted_at: "2026-11-01T09:00:00Z",
-        evidenceFileVersionIds: ["inspection-evidence-1"],
-      }]),
-      routingRfis: ready([{
-        id: "route-1", businessVersion: 1, subject: "Route this RFI", submittedAt: "2026-11-01T10:00:00Z",
-        questionAttachments: [{ fileVersionId: "rfi-question-file", filename: "question.pdf" }], answerAttachments: [],
-      }]),
-      responseRfis: ready([{
-        id: "response-1", businessVersion: 2, subject: "Answer this RFI", submittedAt: "2026-11-02T10:00:00Z",
-        questionAttachments: [], answerAttachments: [{ fileVersionId: "rfi-answer-file", filename: "answer.pdf" }],
-      }]),
+      inspections: ready([
+        {
+          id: "i1",
+          activity: "Rebar inspection",
+          submitted_at: "2026-11-01T09:00:00Z",
+          evidenceFileVersionIds: ["inspection-evidence-1"],
+        },
+      ]),
+      routingRfis: ready([
+        {
+          id: "route-1",
+          businessVersion: 1,
+          subject: "Route this RFI",
+          submittedAt: "2026-11-01T10:00:00Z",
+          questionAttachments: [{ fileVersionId: "rfi-question-file", filename: "question.pdf" }],
+          answerAttachments: [],
+        },
+      ]),
+      responseRfis: ready([
+        {
+          id: "response-1",
+          businessVersion: 2,
+          subject: "Answer this RFI",
+          submittedAt: "2026-11-02T10:00:00Z",
+          questionAttachments: [],
+          answerAttachments: [{ fileVersionId: "rfi-answer-file", filename: "answer.pdf" }],
+        },
+      ]),
       ncrs: ready([
         {
           ref: { recordId: "n1", businessVersion: 1 },
@@ -125,7 +143,10 @@ test("includes both endpoints in the period and groups progress, issues, inspect
   );
   assert.deepEqual(report.completedActivities, ["Pouring"]);
   assert.deepEqual(report.issues, ["Pump delay", "Route this RFI", "Answer this RFI"]);
-  assert.deepEqual(report.ncrs.map(({ ref }) => ref.recordId), ["n1"]);
+  assert.deepEqual(
+    report.ncrs.map(({ ref }) => ref.recordId),
+    ["n1"],
+  );
   assert.equal(report.ncrs[0].severity, "Major");
   assert.equal(report.ncrs[0].location, "Grid A-4");
   assert.equal(report.ncrs[0].correctiveAction, "Repair and submit evidence");
@@ -133,7 +154,10 @@ test("includes both endpoints in the period and groups progress, issues, inspect
   assert.equal(report.inspections.length, 1);
   assert.deepEqual(report.inspections[0].evidenceFileVersionIds, ["inspection-evidence-1"]);
   assert.equal(report.actions.length, 2);
-  assert.deepEqual(report.actions.map(({ ref }) => ref.recordId), ["a1", "a2"]);
+  assert.deepEqual(
+    report.actions.map(({ ref }) => ref.recordId),
+    ["a1", "a2"],
+  );
   assert.deepEqual(report.actions[1].completionEvidenceFileVersionIds, ["meeting-evidence-1"]);
   assert.deepEqual(
     report.rfis.map(({ id, queue }) => ({ id, queue })),
@@ -142,7 +166,9 @@ test("includes both endpoints in the period and groups progress, issues, inspect
       { id: "response-1", queue: "response" },
     ],
   );
-  assert.deepEqual(report.rfis[0].questionAttachments, [{ fileVersionId: "rfi-question-file", filename: "question.pdf" }]);
+  assert.deepEqual(report.rfis[0].questionAttachments, [
+    { fileVersionId: "rfi-question-file", filename: "question.pdf" },
+  ]);
   assert.deepEqual(report.rfis[1].answerAttachments, [{ fileVersionId: "rfi-answer-file", filename: "answer.pdf" }]);
   assert.deepEqual(report.supportingFiles, [{ reportId: "r1", fileVersionId: "file-1" }]);
 });
@@ -162,7 +188,9 @@ test("retains unavailable-source information instead of reporting a false zero",
     "2026-11-01",
     "2026-11-01",
   );
-  assert.deepEqual(report.unavailableSections, ["reports", "inspections"]);
+  // A failed source marks its section incomplete; a source the person may not read is left out (owner request 20 Dec).
+  assert.deepEqual(report.unavailableSections, ["reports"]);
+  assert.deepEqual(report.refusedSections, ["inspections"]);
   assert.deepEqual(report.progressReports, []);
 });
 
@@ -173,12 +201,18 @@ test("marks only affected empty report sections incomplete in English and Arabic
   );
   const locale = readFileSync(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
 
-  assert.match(page, /const sourceUnavailable = \(\.\.\.sources: string\[\]\) =>\s+sources\.some\(\(source\) => report\.unavailableSections\.includes\(source\)\)/);
+  assert.match(
+    page,
+    /const sourceUnavailable = \(\.\.\.sources: string\[\]\) =>\s+sources\.some\(\(source\) => report\.unavailableSections\.includes\(source\)\)/,
+  );
   assert.match(page, /sourceUnavailable\("reports", "routingRfis", "responseRfis", "ncrs"\)/);
   assert.match(page, /incomplete \? null : <p className="text-muted-foreground text-sm">\{copy\.noRecords\}<\/p>/);
   assert.match(page, /item\.content \? \(/);
   assert.match(page, /copy\.detailUnavailable/);
-  assert.match(locale, /sourcesIncomplete: "This section is incomplete because one or more sources could not be read\."/);
+  assert.match(
+    locale,
+    /sourcesIncomplete: "This section is incomplete because one or more sources could not be read\."/,
+  );
   assert.match(locale, /sourcesIncomplete: "هذا القسم غير مكتمل لتعذر قراءة مصدر أو أكثر\."/);
   assert.match(locale, /detailUnavailable: "A daily report detail could not be loaded\."/);
   assert.match(locale, /detailUnavailable: "تعذر تحميل تفاصيل أحد التقارير اليومية\."/);
@@ -193,25 +227,29 @@ test("models unread report and meeting summaries as incomplete while preserving 
     ref: { recordId: "meeting-1", businessVersion: 2 },
     meetingDate: "2026-11-01",
     meetingType: "Site coordination",
-    openActions: [{
-      ref: { recordId: "action-1", businessVersion: 4 },
-      title: "Submit updated coordination drawing",
-      ownerAccountId: "owner-account-1",
-      state: "open",
-      dueDate: "2026-11-02",
-    }],
+    openActions: [
+      {
+        ref: { recordId: "action-1", businessVersion: 4 },
+        title: "Submit updated coordination drawing",
+        ownerAccountId: "owner-account-1",
+        state: "open",
+        dueDate: "2026-11-02",
+      },
+    ],
   };
   const fallbackMeeting = createSiteMeetingFallback(meetingSummary);
   const emptyActionsSummary = { ...meetingSummary, openActions: [] };
   const emptyFallbackMeeting = createSiteMeetingFallback(emptyActionsSummary);
   const report = deriveSitePeriodReport(
     {
-      reports: ready([{
-        ref: { recordId: "report-1", businessVersion: 3 },
-        reportDate: "2026-11-01",
-        submittedAt: "2026-11-01T09:00:00Z",
-        detail: null,
-      }]),
+      reports: ready([
+        {
+          ref: { recordId: "report-1", businessVersion: 3 },
+          reportDate: "2026-11-01",
+          submittedAt: "2026-11-01T09:00:00Z",
+          detail: null,
+        },
+      ]),
       inspections: ready([]),
       routingRfis: ready([]),
       responseRfis: ready([]),
@@ -225,13 +263,17 @@ test("models unread report and meeting summaries as incomplete while preserving 
   );
 
   assert.deepEqual(report.incompleteSections, ["progressReports", "issues", "actions"]);
-  assert.deepEqual(report.progressReports.map(({ ref }) => ref.recordId), ["report-1"]);
+  assert.deepEqual(
+    report.progressReports.map(({ ref }) => ref.recordId),
+    ["report-1"],
+  );
   assert.equal(report.progressReports[0].content, null);
   assert.deepEqual(report.issues, []);
   assert.deepEqual(report.ncrs, []);
-  assert.deepEqual(report.actions.map(({ ref, title }) => ({ id: ref.recordId, title })), [
-    { id: "action-1", title: "Submit updated coordination drawing" },
-  ]);
+  assert.deepEqual(
+    report.actions.map(({ ref, title }) => ({ id: ref.recordId, title })),
+    [{ id: "action-1", title: "Submit updated coordination drawing" }],
+  );
   assert.match(page, /failedReportDetail = true/);
   assert.match(page, /failedMeetingDetail = true/);
   assert.match(page, /createSiteMeetingFallback\(summary\)/);
@@ -328,7 +370,10 @@ test("inspection report previews use exact scoped inspection evidence and surfac
   assert.match(page, /site-inspections\/\$\{encodeURIComponent\(item\.id\)\}/);
   assert.match(page, /result\.inspection\?\.ref\?\.recordId !== item\.id/);
   assert.match(page, /new Set\(evidenceFileVersionIds\)\.size !== evidenceFileVersionIds\.length/);
-  assert.match(page, /site-inspections\/\$\{encodeURIComponent\(item\.id\)\}\/evidence\/\$\{encodeURIComponent\(fileVersionId\)\}/);
+  assert.match(
+    page,
+    /site-inspections\/\$\{encodeURIComponent\(item\.id\)\}\/evidence\/\$\{encodeURIComponent\(fileVersionId\)\}/,
+  );
   assert.match(page, /failedDetail = true/);
   assert.match(page, /<SiteEvidencePreview/);
 });
@@ -349,7 +394,10 @@ test("meeting action detail is version-bound and previews exact completion evide
   assert.match(page, /item\?\.meetingDate !== summary\.meetingDate/);
   assert.match(page, /item\?\.meetingType !== summary\.meetingType/);
   assert.match(page, /completionEvidenceFileVersionIds/);
-  assert.match(page, /site-meeting-minutes\/\$\{encodeURIComponent\(item\.meeting\.ref\.recordId\)\}\/actions\/\$\{encodeURIComponent\(item\.ref\.recordId\)\}\/evidence/);
+  assert.match(
+    page,
+    /site-meeting-minutes\/\$\{encodeURIComponent\(item\.meeting\.ref\.recordId\)\}\/actions\/\$\{encodeURIComponent\(item\.ref\.recordId\)\}\/evidence/,
+  );
   assert.match(model, /inRange\(action\.completedAt, startDate, endDate\)/);
 });
 

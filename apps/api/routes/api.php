@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
+use App\Modules\CompanyPeople\Http\CompanyPeopleController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
 use App\Modules\CompanySubscriptions\Http\Controllers\ActivateCompanySubscriptionController;
@@ -94,6 +95,7 @@ use App\Modules\Design\Http\Controllers\UnfreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\UpdateDesignDrawingSheetDetailsController;
 use App\Modules\Design\Http\Controllers\UploadDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterController;
+use App\Modules\Equipment\Http\EquipmentController;
 use App\Modules\Foundation\Http\Controllers\HealthController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountActivationController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
@@ -110,6 +112,7 @@ use App\Modules\IdentityAccess\Http\Controllers\DisplayPreferencesController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController;
 use App\Modules\IdentityAccess\Http\Controllers\NarrowScopedAccessGrantController;
+use App\Modules\IdentityAccess\Http\Controllers\ChangeScopedAccessGrantDisciplinesController;
 use App\Modules\IdentityAccess\Http\Controllers\PasswordStatusController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
@@ -286,6 +289,7 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
+use App\Modules\Stock\Http\StockController;
 use App\Modules\Tender\Access\TenderAccessController;
 use App\Modules\Tender\BoqSheet\TenderBoqComparisonController;
 use App\Modules\Tender\BoqSheet\TenderBoqPricingController;
@@ -388,6 +392,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.opening-session.minutes.record');
         Route::post('tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm', [TenderOpeningAwardController::class, 'confirmMinutes'])
             ->whereUuid('tenderId')->whereUuid('minutesId')->name('tender.opening-session.minutes.confirm');
+        Route::post('tenders/{tenderId}/opening-session/recommendation', [TenderOpeningAwardController::class, 'recommend'])
+            ->whereUuid('tenderId')->name('tender.opening-session.recommendation.record');
+        Route::post('tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer', [TenderOpeningAwardController::class, 'answerRecommendation'])
+            ->whereUuid('tenderId')->whereUuid('recommendationId')->name('tender.opening-session.recommendation.answer');
         Route::get('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'letter'])
             ->whereUuid('tenderId')->name('tender.letter-of-award.show');
         Route::post('tenders/{tenderId}/letter-of-award', [TenderOpeningAwardController::class, 'award'])
@@ -467,11 +475,79 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.update');
         Route::post('company/price-buildups/{buildupId}/commands:remove', [CompanyRateLibraryController::class, 'removeBuildup'])
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.remove');
+        // Spec 366: a contractor company's own stores. Nobody outside the company gets past StockAccess.
+        Route::prefix('company/stock')->name('stock.')->group(function (): void {
+            Route::get('/', [StockController::class, 'overview'])->name('overview');
+            Route::get('stores/{storeId}', [StockController::class, 'store'])->whereUuid('storeId')->name('stores.show');
+            Route::get('stores/{storeId}/materials/{materialId}/movements', [StockController::class, 'movements'])
+                ->whereUuid(['storeId', 'materialId'])->name('movements.index');
+            Route::get('receipts/{receiptId}/photo', [StockController::class, 'photo'])->whereUuid('receiptId')->name('receipts.photo.show');
+            Route::middleware([RequireCompanyMutationEntitlement::class, 'throttle:120,1'])->group(function (): void {
+                Route::post('stores', [StockController::class, 'openStore'])->name('stores.store');
+                Route::put('stores/{storeId}', [StockController::class, 'changeStore'])->whereUuid('storeId')->name('stores.update');
+                Route::post('materials', [StockController::class, 'addMaterial'])->name('materials.store');
+                Route::put('materials/{materialId}', [StockController::class, 'changeMaterial'])->whereUuid('materialId')->name('materials.update');
+                Route::post('stores/{storeId}/counts', [StockController::class, 'count'])->whereUuid('storeId')->name('counts.store');
+                Route::put('stores/{storeId}/plans', [StockController::class, 'plan'])->whereUuid('storeId')->name('plans.update');
+                Route::post('stores/{storeId}/receipts', [StockController::class, 'receive'])->whereUuid('storeId')->name('receipts.store');
+                Route::post('receipts/{receiptId}/photo', [StockController::class, 'addPhoto'])->whereUuid('receiptId')->name('receipts.photo.store');
+                Route::post('receipts/{receiptId}/commands:{step}', [StockController::class, 'receiptStep'])
+                    ->whereUuid('receiptId')->whereIn('step', ['inspect', 'settle', 'take-back'])->name('receipts.step');
+                Route::post('stores/{storeId}/issues', [StockController::class, 'createIssue'])->whereUuid('storeId')->name('issues.store');
+                Route::post('issues/{issueId}/commands:{step}', [StockController::class, 'issueStep'])
+                    ->whereUuid('issueId')->whereIn('step', ['hand-over', 'confirm', 'cancel', 'take-back'])->name('issues.step');
+            });
+        });
         // Spec 355: AI suggests rate-library items for BOQ lines (wording and units only).
         Route::get('company/price-buildups/{buildupId}/rate-suggestions', [BoqRateSuggestionsController::class, 'show'])
             ->whereUuid('buildupId')->name('company-rates.buildups.rate-suggestions.show');
         Route::post('company/price-buildups/{buildupId}/rate-suggestions', [BoqRateSuggestionsController::class, 'suggest'])
             ->whereUuid('buildupId')->middleware('throttle:20,1')->name('company-rates.buildups.rate-suggestions.create');
+        // Spec 367: a contractor's own machines and their papers; the Resident Engineer reads only the shared papers.
+        Route::get('company/equipment', [EquipmentController::class, 'index'])->name('equipment.index');
+        Route::post('company/equipment', [EquipmentController::class, 'storeMachine'])
+            ->middleware('throttle:60,1')->name('equipment.machines.store');
+        Route::put('company/equipment/{machineId}', [EquipmentController::class, 'updateMachine'])
+            ->whereUuid('machineId')->middleware('throttle:60,1')->name('equipment.machines.update');
+        Route::post('company/equipment/{machineId}/papers', [EquipmentController::class, 'storePaper'])
+            ->whereUuid('machineId')->middleware('throttle:30,1')->name('equipment.papers.store');
+        Route::put('company/equipment-papers/{paperId}', [EquipmentController::class, 'updatePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('equipment.papers.update');
+        Route::post('company/equipment-papers/{paperId}/commands:remove', [EquipmentController::class, 'removePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('equipment.papers.remove');
+        Route::post('company/equipment-papers/{paperId}/commands:share', [EquipmentController::class, 'sharePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('equipment.papers.share');
+        Route::get('company/equipment-papers/{paperId}/content', [EquipmentController::class, 'paperContent'])
+            ->whereUuid('paperId')->name('equipment.papers.content');
+        Route::get('contracts/{contractId}/shared-equipment-papers', [EquipmentController::class, 'sharedIndex'])
+            ->whereUuid('contractId')->name('equipment.shared-papers.index');
+        Route::get('contracts/{contractId}/shared-equipment-papers/{paperId}/content', [EquipmentController::class, 'sharedContent'])
+            ->whereUuid(['contractId', 'paperId'])->name('equipment.shared-papers.content');
+        // Spec 368: HR part 1. A company's own people and their papers; nothing here is readable by another company.
+        Route::get('company/people', [CompanyPeopleController::class, 'index'])->name('company-people.index');
+        Route::post('company/people', [CompanyPeopleController::class, 'store'])
+            ->middleware('throttle:60,1')->name('company-people.store');
+        Route::get('company/people/settings', [CompanyPeopleController::class, 'settings'])->name('company-people.settings.show');
+        Route::put('company/people/settings', [CompanyPeopleController::class, 'updateSettings'])
+            ->middleware('throttle:10,1')->name('company-people.settings.update');
+        Route::get('company/people/{personId}', [CompanyPeopleController::class, 'show'])
+            ->whereUuid('personId')->name('company-people.show');
+        Route::put('company/people/{personId}', [CompanyPeopleController::class, 'update'])
+            ->whereUuid('personId')->middleware('throttle:60,1')->name('company-people.update');
+        Route::post('company/people/{personId}/papers', [CompanyPeopleController::class, 'storePaper'])
+            ->whereUuid('personId')->middleware('throttle:30,1')->name('company-people.papers.store');
+        Route::post('company/people/{personId}/corrections', [CompanyPeopleController::class, 'askCorrection'])
+            ->whereUuid('personId')->middleware('throttle:10,1')->name('company-people.corrections.store');
+        Route::put('company/people-papers/{paperId}', [CompanyPeopleController::class, 'updatePaper'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.update');
+        Route::post('company/people-papers/{paperId}/commands:remove', [CompanyPeopleController::class, 'removePaper'])
+            ->whereUuid('paperId')->middleware('throttle:30,1')->name('company-people.papers.remove');
+        Route::post('company/people-papers/{paperId}/commands:show-number', [CompanyPeopleController::class, 'showNumber'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.show-number');
+        Route::get('company/people-papers/{paperId}/content', [CompanyPeopleController::class, 'paperContent'])
+            ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.content');
+        Route::post('company/people-corrections/{correctionId}/commands:decide', [CompanyPeopleController::class, 'decideCorrection'])
+            ->whereUuid('correctionId')->middleware('throttle:60,1')->name('company-people.corrections.decide');
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])
             ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');
@@ -490,6 +566,8 @@ Route::prefix('v1')->group(function (): void {
             ->name('identity-access.scoped-access-grants.issue');
         Route::patch('access-grants/{grantId}:narrow', NarrowScopedAccessGrantController::class)
             ->whereUuid('grantId')->name('identity-access.scoped-access-grants.narrow');
+        Route::post('access-grants/{grantId}:disciplines', ChangeScopedAccessGrantDisciplinesController::class)
+            ->whereUuid('grantId')->name('identity-access.scoped-access-grants.disciplines');
         Route::post('access-grants/{grantId}:revoke', RevokeScopedAccessGrantController::class)
             ->whereUuid('grantId')->name('identity-access.scoped-access-grants.revoke');
         Route::post('projects', CreateProjectController::class)->name('projects.create');
@@ -1274,6 +1352,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('gradeDisputeId')->name('site.grade-disputes.history');
         Route::post('site/ncrs', RaiseManualSiteNcrController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.raise');
+        Route::get('contracts/{contractId}/site/ncr-raise-options', \App\Modules\Site\Http\Controllers\SiteNcrRaiseOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.ncrs.raise-options');
         Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)
             ->whereUuid('contractId')
             ->name('site.ncrs.index');

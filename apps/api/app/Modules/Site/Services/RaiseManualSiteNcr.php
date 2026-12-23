@@ -31,6 +31,32 @@ final readonly class RaiseManualSiteNcr
     ) {}
 
     /**
+     * Owner request 20 Dec 2026: the disciplines this person may raise a manual NCR in, so the page shows the
+     * Raise form only to someone the raise command would accept.
+     *
+     * @return list<string>
+     */
+    public function raisableDisciplines(User $user, string $contractId): array
+    {
+        $actor = $this->authority->customerAccountFor($user);
+        $contract = $this->contracts->contractForSite($contractId);
+        if ($actor === null || $contract === null || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
+            || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null
+            || $this->contracts->activeExecutionAppointmentId($actor->company_id, $contract->projectId, $contract->id, now()) === null) {
+            return [];
+        }
+        $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
+
+        return array_values(array_filter(
+            ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'],
+            fn (string $discipline): bool => $this->access->allows(new ScopedAccessRequest(
+                $actor->id, 'site.ncr.raise', $scope, AppointmentRequirement::Execution, now(), self::ROLES,
+                phase: 'Execution', discipline: $discipline, recordState: 'open',
+            )),
+        ));
+    }
+
+    /**
      * @param  array{command_id:string,ncr_id:string,contract_id:string,discipline:string,location:string,description:string,severity:string,corrective_action:string,deadline:string,evidence_file_version_ids:list<string>}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */

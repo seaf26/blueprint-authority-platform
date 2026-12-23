@@ -20,6 +20,9 @@ final readonly class RoleReachedProjects
     /** Letter-of-award states that close the tender for the bidders that did not win. */
     private const AWARDED_STATES = ['issued', 'accepted'];
 
+    /** Roles that open no page of the project itself (spec 366: a storekeeper works on the company's Stock page). */
+    private const ROLES_WITHOUT_PROJECT_PAGES = ['contractor-storekeeper'];
+
     public function __construct(private ProjectReadReferenceReader $projects) {}
 
     /**
@@ -32,6 +35,7 @@ final readonly class RoleReachedProjects
         $reached = [];
         $roleGrants = $grants
             ->filter(fn (ScopedAccessGrant $grant): bool => in_array($grant->scope_kind, ['contract', 'tender'], true)
+                && ! in_array($grant->role_id, self::ROLES_WITHOUT_PROJECT_PAGES, true)
                 && is_string($grant->scope_project_id) && $grant->scope_project_id !== '')
             ->sortBy(fn (ScopedAccessGrant $grant): string => ($grant->scope_kind === 'contract' ? '0' : '1').$grant->id)
             ->values();

@@ -5,11 +5,14 @@ import {
   FolderOpen,
   Gavel,
   House,
+  IdCard,
   LifeBuoy,
   ListOrdered,
   type LucideIcon,
   ShieldCheck,
+  Truck,
   Users,
+  Warehouse,
 } from "lucide-react";
 
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
@@ -209,6 +212,22 @@ export const sidebarItems: NavGroup[] = [
           },
         ],
       },
+      // Spec 366: a contractor's own stores. Listed only for the roles that can open the page; the company
+      // administrator, who has no role grant, is added by the dashboard layout.
+      {
+        id: "stock",
+        title: "Site stores",
+        url: "/dashboard/company/stock",
+        icon: Warehouse,
+        visibleForCompanyTypes: ["Contractor"],
+        visibleForGrants: [
+          { roleId: "contractor-storekeeper", permissionId: "stock.store.keep" },
+          { roleId: "contractor-director", permissionId: "contract.read" },
+          { roleId: "contractor-site-manager", permissionId: "contract.read" },
+          { roleId: "contractor-site-engineer", permissionId: "contract.read" },
+          { roleId: "company-administrator", permissionId: "stock.store.open" },
+        ],
+      },
     ],
   },
   {
@@ -222,12 +241,30 @@ export const sidebarItems: NavGroup[] = [
         icon: Users,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
       },
+      // Spec 368: listed while HR is on, and to the company administrator while it is off (the dashboard layout adds the
+      // marker). What a person sees on the page is decided by the server.
+      {
+        id: "company-people",
+        title: "People",
+        url: "/dashboard/company/people",
+        icon: IdCard,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+        visibleForGrants: [{ roleId: "company-people", permissionId: "company.people.open" }],
+      },
       {
         id: "company-profile",
         title: "Company profile",
         url: "/dashboard/company/profile",
         icon: Building2,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+      },
+      // Spec 367 (owner decisions 23 Dec 2026): a contractor's own machines, never shown to another company.
+      {
+        id: "company-equipment",
+        title: "Equipment",
+        url: "/dashboard/company/equipment",
+        icon: Truck,
+        visibleForCompanyTypes: ["Contractor"],
       },
       {
         id: "access-administration",
@@ -306,6 +343,7 @@ export function sidebarItemsFor(
     "site-concrete": messages.siteConcrete,
     "site-risks": messages.siteRisks,
     "site-staff-tasks": messages.siteStaffTasks,
+    "site-machine-papers": messages.siteMachinePapers,
     "site-changes": messages.siteChanges,
     payments: messages.payments,
     tenders: messages.myTenders,
@@ -319,10 +357,13 @@ export function sidebarItemsFor(
     "activity-log": messages.activityLog,
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
+    "company-people": messages.companyPeople,
     "company-profile": messages.companyProfile,
+    "company-equipment": messages.companyEquipment,
     library: messages.library,
     "company-rates": messages.companyRates,
     "company-price-buildups": messages.companyPriceBuildups,
+    stock: messages.stock,
     "platform-companies": messages.platformCompanies,
     help: messages.help,
   };

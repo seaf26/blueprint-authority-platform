@@ -886,6 +886,143 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "contractor-storekeeper",
+    company: "Contractor",
+    roles: ["contractor-storekeeper"],
+    title: t("Storekeeper", "أمين المخزن"),
+    who: t(
+      "You keep one store: you count what is there, receive deliveries and give material out to the work.",
+      "تتولى مخزنًا واحدًا: تجرد الموجود، وتستلم التوريدات، وتصرف المواد للأعمال.",
+    ),
+    where: [
+      t("Site stores in the menu: your store and what it holds.", "مخازن المواقع في القائمة: مخزنك وما يوجد فيه."),
+      t("The bell: requests from the site and answers from the consultant.", "الجرس: طلبات الموقع وردود الاستشاري."),
+    ],
+    tasks: [
+      {
+        title: t("Start your store on the first day", "بدء العمل في مخزنك أول يوم"),
+        steps: [
+          t("Open Site stores, then your store.", "افتح مخازن المواقع ثم مخزنك."),
+          t(
+            "Press Count what is here, choose a material and write what you counted. Do this for each material.",
+            "اضغط «جرد الموجود»، واختر المادة، واكتب الكمية التي عددتها. كرّر ذلك لكل مادة.",
+          ),
+        ],
+      },
+      {
+        title: t("Receive a delivery", "استلام توريد"),
+        steps: [
+          t("Press Receive a delivery and choose the material.", "اضغط «استلام توريد» واختر المادة."),
+          t(
+            "Write the quantity on the delivery note, what you counted, and what you refused and why.",
+            "اكتب الكمية في إذن التوريد، والكمية التي عددتها، وما رفضته وسبب رفضه.",
+          ),
+          t(
+            "Photograph the delivery note and save. Only the good quantity enters the store.",
+            "صوّر إذن التوريد واحفظ. لا يدخل المخزن إلا الكمية السليمة.",
+          ),
+        ],
+      },
+      {
+        title: t("Give out material", "صرف مادة"),
+        steps: [
+          t(
+            "Open the request from the site and press Hand over, or press Give out material if nobody asked in the app.",
+            "افتح طلب الموقع واضغط «تسليم»، أو اضغط «صرف مادة» إذا لم يُرسل طلب في التطبيق.",
+          ),
+          t(
+            "If it is more than planned, write why. The Site Manager will see it.",
+            "إذا كانت الكمية أكثر من المخطط، فاكتب السبب. سيراه مدير الموقع.",
+          ),
+          t("The site engineer confirms on their own phone.", "يؤكد مهندس الموقع الاستلام من هاتفه."),
+        ],
+      },
+      {
+        title: t("Undo a wrong entry", "التراجع عن حركة خاطئة"),
+        steps: [
+          t(
+            "Find the entry, press Undo this entry and write why. Both entries stay in the history.",
+            "ابحث عن الحركة، واضغط «التراجع عن هذه الحركة»، واكتب السبب. تبقى الحركتان في السجل.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "If the signal drops while your store is open, keep working. What you save stays on the phone and is sent later.",
+        "إذا انقطعت الشبكة ومخزنك مفتوح، فأكمل عملك. ما تحفظه يبقى على الهاتف ويُرسل لاحقًا.",
+      ),
+      t(
+        "Only your own company sees the stores. The owner and the consultant do not.",
+        "لا يرى المخازن إلا موظفو شركتك. لا يراها المالك ولا الاستشاري.",
+      ),
+    ],
+  },
+  {
+    id: "contractor-equipment",
+    company: "Contractor",
+    roles: ["contractor-equipment-manager"],
+    title: t("Contractor equipment manager", "مدير المعدات لدى المقاول"),
+    who: t(
+      "You keep your company's list of machines and the papers each one needs, and renew them before they end.",
+      "تحتفظ بقائمة معدات شركتك والأوراق التي تحتاجها كل معدة، وتجددها قبل انتهائها.",
+    ),
+    where: [
+      t(
+        "Company > Equipment: every machine, where it is, and its papers.",
+        "الشركة > المعدات: كل معدة ومكانها وأوراقها.",
+      ),
+      t(
+        "The bell warns you 30 days before a paper ends, 7 days before, and on its last day.",
+        "ينبهك الجرس قبل انتهاء الورقة بـ ٣٠ يومًا، وقبلها بـ ٧ أيام، وفي آخر يوم لها.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Add a machine", "إضافة معدة"),
+        steps: [
+          t("In the menu, open Equipment, then Add machine.", "من القائمة افتح المعدات ثم «إضافة معدة»."),
+          t(
+            "Enter its name and code, whether it is owned or rented, and where it is now. Save.",
+            "أدخل اسمها وكودها، وهل هي مملوكة أم مستأجرة، ومكانها الآن. احفظ.",
+          ),
+        ],
+      },
+      {
+        title: t("Add or renew a paper", "إضافة ورقة أو تجديدها"),
+        steps: [
+          t(
+            "On the machine, press Add paper, or Renew on a paper that is ending.",
+            "على المعدة اضغط «إضافة ورقة»، أو «تجديد» على ورقة قاربت على الانتهاء.",
+          ),
+          t(
+            "Choose a photo or PDF of the paper, enter the date it is valid until, and save.",
+            "اختر صورة الورقة أو ملف PDF، وأدخل تاريخ انتهاء صلاحيتها، ثم احفظ.",
+          ),
+          t(
+            "Tick the box if the machine must have this paper. If such a paper ends, the machine cannot be sent to a project until you renew it.",
+            "علّم المربع إذا كانت الورقة إلزامية للمعدة. إذا انتهت ورقة إلزامية، لا يمكن إرسال المعدة إلى مشروع حتى تجددها.",
+          ),
+        ],
+      },
+      {
+        title: t("Show a safety paper to the Resident Engineer", "عرض ورقة سلامة على المهندس المقيم"),
+        steps: [
+          t(
+            "On a machine that is at a site, press Share next to the paper. Stop sharing hides it again.",
+            "على معدة موجودة في موقع اضغط «مشاركة» بجانب الورقة. «إيقاف المشاركة» يخفيها من جديد.",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Only your company sees the list. The Resident Engineer sees only the papers you share.",
+        "لا يرى القائمة إلا شركتك. ويرى المهندس المقيم الأوراق التي تشاركها فقط.",
+      ),
+    ],
+  },
+  {
     id: "platform-admin",
     company: "Platform",
     roles: ["platform-tender-operations"],
@@ -1037,6 +1174,14 @@ export const GUIDE_SCREENS: Readonly<Record<string, GuideText>> = {
   ),
   "contractor-estimator": t("Rate library: your company's private rates.", "مكتبة الأسعار: أسعار شركتك الخاصة."),
   "contractor-site": t("Site forms: one button for each paper form.", "النماذج الميدانية: زر لكل نموذج ورقي."),
+  "contractor-storekeeper": t(
+    "Your store: what waits for you, then what the store holds.",
+    "مخزنك: ما ينتظرك، ثم ما يوجد في المخزن.",
+  ),
+  "contractor-equipment": t(
+    "Equipment: your machines, where they are, and their papers.",
+    "المعدات: معداتك ومكانها وأوراقها.",
+  ),
   "platform-admin": t(
     "Customer companies: add a company and its first administrator.",
     "الشركات العميلة: إضافة شركة ومسؤولها الأول.",

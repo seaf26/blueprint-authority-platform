@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\BlockerHelp\Services\BlockerHelp;
+use App\Modules\Equipment\EquipmentWarnings;
 use App\Modules\ProjectNotifications\Services\DailyDigests;
 use App\Modules\Site\Services\NotifySiteQualityReports;
 use App\Modules\Site\Services\ScanSiteItpOverdue;
@@ -18,6 +19,11 @@ Artisan::command('notifications:send-daily-digests', function (DailyDigests $dig
     $sent = $digests->sendDue();
     $this->info("Daily digests: {$sent['queued']} queued, {$sent['empty']} with nothing to send, {$sent['no_email']} without an e-mail address.");
 })->purpose('Send the opt-in daily digest e-mails that are due (08:00 project time, never when empty)');
+
+Artisan::command('equipment:send-paper-warnings', function (EquipmentWarnings $warnings): void {
+    $sent = $warnings->sendDue();
+    $this->info("Machine paper warnings: {$sent['queued']} queued, {$sent['empty']} with nothing new, {$sent['no_email']} without an e-mail address.");
+})->purpose('Send the 08:00 machine paper warnings to people who turned the daily e-mail on (spec 367)');
 
 Artisan::command('blocker-help:deliver-chat', function (BlockerHelp $blockers): void {
     // Not "$help": a closure argument named help would receive the --help option.

@@ -168,11 +168,31 @@ export function SiteInspectionSlaForm({ locale, configuration }: Props) {
           </p>
           <fieldset className="space-y-3">
             <legend className="font-medium">{copy.workItems}</legend>
-            <p className="text-muted-foreground text-sm">{copy.workItemsHint}</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-muted-foreground text-sm">{copy.workItemsHint}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => {
+                  commandId.current = "";
+                  markDirty("site-inspection-sla");
+                  setClassifications((current) =>
+                    Object.fromEntries(Object.keys(current).map((id) => [id, current[id] || "standard"])),
+                  );
+                }}
+              >
+                {copy.allStandard}
+              </Button>
+            </div>
             {configuration.workItems.map((item) => (
               <div key={item.id} className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_13rem] sm:items-center">
-                <p className="text-sm font-medium" dir="auto">
-                  {item.itemCode} · {item.label}
+                <p className="flex items-baseline gap-3 text-start text-sm">
+                  <span className="text-muted-foreground shrink-0 font-mono tabular-nums" dir="ltr">
+                    {item.itemCode}
+                  </span>
+                  <bdi className="font-medium">{item.label}</bdi>
                 </p>
                 <label className="sr-only" htmlFor={`classification-${item.id}`}>
                   {`${copy.workItems}: ${item.itemCode}`}

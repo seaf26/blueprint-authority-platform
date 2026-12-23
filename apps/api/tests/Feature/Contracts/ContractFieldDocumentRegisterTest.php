@@ -185,7 +185,8 @@ final class ContractFieldDocumentRegisterTest extends TestCase
             'scope_tender_id' => null,
             'owning_record_type' => 'shop-drawing',
             'owning_record_id' => $drawingId,
-            'owning_business_version' => 2,
+            // The file is saved when the shop drawing is sent (version 1); approval moved the drawing to version 2.
+            'owning_business_version' => 1,
             'lifecycle' => 'original',
             'replaces_file_version_id' => null,
             'source_design_evidence_ref' => null,

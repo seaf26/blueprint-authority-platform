@@ -37,20 +37,32 @@ final readonly class CompanyRoleAssignmentOptions
         $ownerRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isOwnerRole($roleId)));
         $designRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresDesignAppointment($roleId)));
         $executionRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresExecutionAppointment($roleId)));
+        $staffRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isCompanyStaffRole($roleId)));
         $contractorRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isContractorRole($roleId)));
 
         $candidates = [
             ...$this->ownerPlaces($company, $ownerRoles),
             ...$this->designPlaces($company->id, $designRoles),
             ...$this->executionPlaces($company->id, $executionRoles),
-            ...$this->contractorPlaces($company->id, $contractorRoles),
+            ...$this->contractorPlaces($company, $contractorRoles),
         ];
+        // Spec 368: roles about the company's own staff. The company appears once in the list, with all its roles.
+        $companyPlace = [
+            'kind' => 'company', 'company_id' => $company->id, 'label' => $company->label, 'project_label' => null,
+            'project_id' => null, 'tender_id' => null, 'contract_id' => null,
+        ];
+        $companyRoleIds = $staffRoles;
         $places = [];
         foreach ($candidates as [$place, $candidateRoleIds]) {
             $allowed = array_values(array_filter($candidateRoleIds, fn (string $roleId): bool => isset($roles[$roleId][$place['kind']])));
-            if ($allowed !== []) {
+            if ($place['kind'] === 'company') {
+                $companyRoleIds = [...$allowed, ...$companyRoleIds];
+            } elseif ($allowed !== []) {
                 $places[] = [...$place, 'role_ids' => $allowed];
             }
+        }
+        if ($companyRoleIds !== []) {
+            array_unshift($places, [...$companyPlace, 'role_ids' => array_values(array_unique($companyRoleIds))]);
         }
 
         $people = DB::table('customer_accounts as account')
@@ -179,12 +191,18 @@ final readonly class CompanyRoleAssignmentOptions
      * @param  list<string>  $roleIds
      * @return list<array{0:array<string,?string>,1:list<string>}>
      */
-    private function contractorPlaces(string $companyId, array $roleIds): array
+    private function contractorPlaces(Company $company, array $roleIds): array
     {
         if ($roleIds === []) {
             return [];
         }
-        $places = [];
+        $companyId = $company->id;
+        // The company itself: the storekeeper of its main store (spec 366) and the Equipment Manager (spec 367).
+        // Roles with no company set are filtered out.
+        $places = [[[
+            'kind' => 'company', 'company_id' => $companyId, 'label' => $company->label, 'project_label' => null,
+            'project_id' => null, 'tender_id' => null, 'contract_id' => null,
+        ], $roleIds]];
         $tenders = DB::table('tender_registrations as registration')
             ->join('tender_packages as tender', 'tender.id', '=', 'registration.tender_package_id')
             ->join('projects', 'projects.id', '=', 'tender.project_id')

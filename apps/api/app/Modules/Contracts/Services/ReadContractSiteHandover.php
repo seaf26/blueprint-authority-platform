@@ -4,6 +4,7 @@ namespace App\Modules\Contracts\Services;
 
 use App\Models\User;
 use App\Modules\Contracts\Repositories\Contracts\ContractSiteHandoverRepository;
+use Illuminate\Support\Facades\DB;
 
 final readonly class ReadContractSiteHandover
 {
@@ -32,6 +33,13 @@ final readonly class ReadContractSiteHandover
             ];
         }
 
+        // Owner request 19 Dec 2026: the sign-off cards name the three people, not only their roles.
+        $signerNames = DB::table('customer_accounts')->whereIn('id', array_filter([
+            $handover['designated_owner_project_manager_id'],
+            $handover['designated_contractor_site_manager_id'],
+            $handover['created_by_customer_account_id'],
+        ]))->pluck('label', 'id')->map(fn ($label): string => (string) $label)->all();
+
         return [
             'contract_id' => $contractId,
             'contract_state' => $contract['state'],
@@ -50,6 +58,7 @@ final readonly class ReadContractSiteHandover
                 'designated_owner_project_manager_id' => $handover['designated_owner_project_manager_id'],
                 'designated_contractor_site_manager_id' => $handover['designated_contractor_site_manager_id'],
                 'designated_resident_engineer_id' => $handover['created_by_customer_account_id'],
+                'signer_names' => (object) $signerNames,
                 'signatures' => $this->handovers->signatures($handover['id']),
                 'attachments' => $this->handovers->attachments($handover['id']),
                 'attachment_ready' => $this->handovers->hasEligibleCurrentAttachment(

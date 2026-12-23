@@ -55,6 +55,7 @@ export function deriveSitePeriodReport(data, startDate, endDate, detailFailures 
     return {
       invalidRange: true,
       unavailableSections: [],
+      refusedSections: [],
       incompleteSections: [],
       progressReports: [],
       completedActivities: [],
@@ -86,7 +87,8 @@ export function deriveSitePeriodReport(data, startDate, endDate, detailFailures 
   const actions = values(data.meetingDetails).flatMap((meeting) =>
     (Array.isArray(meeting.actions) ? meeting.actions : [])
       .filter(
-        (action) => inRange(action.dueDate, startDate, endDate) ||
+        (action) =>
+          inRange(action.dueDate, startDate, endDate) ||
           inRange(action.completedAt, startDate, endDate) ||
           inRange(meeting.meetingDate, startDate, endDate),
       )
@@ -108,8 +110,13 @@ export function deriveSitePeriodReport(data, startDate, endDate, detailFailures 
       fileVersionId,
     })),
   );
+  // Owner request 20 Dec 2026: a source this person may not read is left out of the report (refused); only a source
+  // that failed to load makes a section "incomplete" (unavailable). Neither is ever counted as zero.
   const unavailableSections = Object.entries(data)
-    .filter(([, result]) => result?.status === "unavailable" || result?.status === "inaccessible")
+    .filter(([, result]) => result?.status === "unavailable")
+    .map(([name]) => name);
+  const refusedSections = Object.entries(data)
+    .filter(([, result]) => result?.status === "inaccessible")
     .map(([name]) => name);
   const incompleteSections = [
     ...(detailFailures.reportDetails ? ["progressReports", "issues"] : []),
@@ -130,6 +137,7 @@ export function deriveSitePeriodReport(data, startDate, endDate, detailFailures 
     rfis,
     supportingFiles,
     unavailableSections,
+    refusedSections,
     incompleteSections,
   };
 }

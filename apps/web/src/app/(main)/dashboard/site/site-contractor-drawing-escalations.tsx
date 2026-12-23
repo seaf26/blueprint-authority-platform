@@ -58,6 +58,8 @@ export function SiteContractorDrawingEscalations({ locale, timeZone }: { locale:
     };
   }, [contractId]);
 
+  // Owner decision 9 Dec 2026 (hide unusable): a part this account cannot use is left out, not shown as a refusal.
+  if (state === "inaccessible") return null;
   return (
     <Card id="site-drawing-escalations" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
@@ -66,7 +68,6 @@ export function SiteContractorDrawingEscalations({ locale, timeZone }: { locale:
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {state === "loading" ? <p role="status">{copy.loading}</p> : null}
-        {state === "inaccessible" ? <p role="status">{copy.inaccessible}</p> : null}
         {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
         {state === "ready" && items.length === 0 ? <p>{copy.empty}</p> : null}
         {state === "ready"

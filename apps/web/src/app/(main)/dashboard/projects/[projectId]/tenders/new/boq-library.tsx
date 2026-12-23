@@ -15,6 +15,7 @@ import { categoryTitle, inLanguage, itemDescription, matches, type WorkCategory 
 import { type BoqLibraryCopy, boqLibraryCopy } from "@/lib/i18n/boq-library-copy";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
+import { unitLabel } from "@/lib/units/unit-label";
 
 export type WorkLibrary =
   | { status: "loading" }
@@ -256,7 +257,7 @@ export function LibraryPicker({
                       {itemDescription(locale, item)}
                     </span>
                     <span className="text-muted-foreground shrink-0 text-xs leading-6" dir="auto">
-                      {item.unit}
+                      {unitLabel(item.unit, locale)}
                     </span>
                   </label>
                 ))}
@@ -265,7 +266,7 @@ export function LibraryPicker({
           </div>
         </>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-background sticky bottom-0 -mb-5 pt-2 pb-5 flex flex-wrap items-center gap-2">
         <Button
           type="button"
           disabled={ticked.length === 0}
@@ -276,7 +277,7 @@ export function LibraryPicker({
                 .filter((item): item is RateItem => Boolean(item))
                 .map((item) => ({
                   description: itemDescription(locale, item).slice(0, 2000),
-                  unit: item.unit.slice(0, 20),
+                  unit: unitLabel(item.unit, locale).slice(0, 20),
                 })),
             )
           }
@@ -380,7 +381,7 @@ export function SectionPicker({
           .filter((row) => row.subcategoryId === item.id && ticked.includes(row.id))
           .map((row) => ({
             description: itemDescription(locale, row).slice(0, 2000),
-            unit: row.unit.slice(0, 20),
+            unit: unitLabel(row.unit, locale).slice(0, 20),
           })),
       }))
       .filter((group) => group.lines.length > 0),
@@ -573,7 +574,7 @@ export function SectionPicker({
                           className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 text-xs leading-5"
                           dir="auto"
                         >
-                          {item.unit}
+                          {unitLabel(item.unit, locale)}
                         </span>
                       </label>
                     ))}
@@ -613,7 +614,7 @@ export function SectionPicker({
           </ul>
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-background sticky bottom-0 -mb-5 pt-2 pb-5 flex flex-wrap items-center gap-2">
         <Button
           type="button"
           disabled={!category && groups.length === 0}
@@ -779,7 +780,7 @@ export function SaveToLibrary({
           {state.text}
         </p>
       ) : null}
-      <div className="flex gap-2">
+      <div className="bg-background sticky bottom-0 -mb-5 pt-2 pb-5 flex gap-2">
         <Button type="button" disabled={state.kind === "saving"} onClick={() => void save()}>
           {state.kind === "saving" ? words.saving : words.save}
         </Button>

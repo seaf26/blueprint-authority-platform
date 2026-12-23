@@ -1,0 +1,610 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company stock contract
+  version: 0.1.0-stock
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 366 (owner, 23 Dec 2026). A contractor company's own stores: materials, deliveries and hand-overs to BOQ items.
+    Quantities only, never a price. The owner company, the consultant and other companies get 404 for every address.
+    A balance changes only by an added movement; corrections are a second, reversing movement.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/stock:
+    get:
+      operationId: readCompanyStock
+      summary: "The company's stores, materials and balances this person may see."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockOverviewEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores:
+    post:
+      operationId: openStockStore
+      summary: "Company administrator: open the main store, or the site store of an active contract."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockStoreCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}:
+    get:
+      operationId: readStockStore
+      summary: "One store: balances, deliveries, hand-overs, and planned quantities by BOQ item."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockStoreEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: changeStockStore
+      summary: "Company administrator: rename, or close when empty (version-checked)."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockStoreChange' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/materials:
+    post:
+      operationId: addStockMaterial
+      summary: "Add a material; names are unique in the company in each language."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockMaterialCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/materials/{materialId}:
+    put:
+      operationId: changeStockMaterial
+      summary: "Rename or switch off a material (version-checked). The unit stays once used."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: materialId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockMaterialChange' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/counts:
+    post:
+      operationId: countStockMaterial
+      summary: "Opening count of a material, and a new count after the balance went below zero."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockCountCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockCountEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/plans:
+    put:
+      operationId: planStockMaterial
+      summary: "Site Manager or Director: planned quantity of a material for a BOQ item. Null removes it."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockPlanCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockPlanEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/materials/{materialId}/movements:
+    get:
+      operationId: listStockMovements
+      summary: "Every movement of a material in a store, newest first."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: materialId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockMovementsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/receipts:
+    post:
+      operationId: receiveStockDelivery
+      summary: "Storekeeper: write down a delivery. The id is made by the phone, so a resend files once."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockReceiptCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/receipts/{receiptId}/photo:
+    get:
+      operationId: openStockDeliveryNote
+      summary: "The photo of the delivery note."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: receiptId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The delivery note., content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } }, image/webp: { schema: { type: string, format: binary } }, application/pdf: { schema: { type: string, format: binary } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addStockDeliveryNote
+      summary: "The person who received the delivery adds one photo of the delivery note."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: receiptId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/StockPhotoUpload' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/receipts/{receiptId}/commands:{step}:
+    post:
+      operationId: stepStockDelivery
+      summary: "inspect: Site Engineer drafts form MDI. settle: Storekeeper acts on the consultant's answer. take-back: reverse with a reason."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: receiptId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: step, in: path, required: true, schema: { type: string, enum: [inspect, settle, take-back] } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockReceiptStep' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/issues:
+    post:
+      operationId: createStockIssue
+      summary: "Ask for material for a BOQ item, or hand it over without a request."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockIssueCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/issues/{issueId}/commands:{step}:
+    post:
+      operationId: stepStockIssue
+      summary: "hand-over (Storekeeper), confirm (the site, never the giver), cancel, take-back."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: issueId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: step, in: path, required: true, schema: { type: string, enum: [hand-over, confirm, cancel, take-back] } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockIssueStep' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Error:
+      description: Refused, with a fixed code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/StockError' } } }
+  schemas:
+    StockError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: object, required: [code, message, retryable], properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean }, details: { type: object } } }
+    StockStoreCommand:
+      type: object
+      additionalProperties: false
+      required: [kind, contractId, name, location]
+      properties:
+        kind: { type: string, enum: [main, site] }
+        contractId: { type: [string, 'null'], format: uuid }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        location: { type: [string, 'null'], maxLength: 200 }
+    StockStoreChange:
+      type: object
+      additionalProperties: false
+      required: [name, location, active, recordVersion]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        location: { type: [string, 'null'], maxLength: 200 }
+        active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    StockMaterialCommand:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn, unit, active]
+      properties:
+        nameAr: { type: [string, 'null'], maxLength: 160 }
+        nameEn: { type: [string, 'null'], maxLength: 160 }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        active: { type: boolean }
+    StockMaterialChange:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn, unit, active, recordVersion]
+      properties:
+        nameAr: { type: [string, 'null'], maxLength: 160 }
+        nameEn: { type: [string, 'null'], maxLength: 160 }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    StockCountCommand:
+      type: object
+      additionalProperties: false
+      required: [id, materialId, quantity]
+      properties:
+        id: { type: string, format: uuid }
+        materialId: { type: string, format: uuid }
+        quantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+    StockPlanCommand:
+      type: object
+      additionalProperties: false
+      required: [workItemId, materialId, quantity, recordVersion]
+      properties:
+        workItemId: { type: string, format: uuid }
+        materialId: { type: string, format: uuid }
+        quantity: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000000000 }
+        recordVersion: { type: integer, minimum: 0 }
+    StockDirect:
+      type: object
+      additionalProperties: false
+      required: [issueId, workItemId, workArea, reason]
+      properties:
+        issueId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        workArea: { type: [string, 'null'], maxLength: 160 }
+        reason: { type: [string, 'null'], maxLength: 300 }
+    StockReceiptCommand:
+      type: object
+      additionalProperties: false
+      required: [id, materialId, noteNumber, supplier, noteQuantity, countedQuantity, refusedQuantity, refusedReason, needsInspection, direct, savedOnSiteAt]
+      properties:
+        id: { type: string, format: uuid }
+        materialId: { type: string, format: uuid }
+        noteNumber: { type: [string, 'null'], maxLength: 60 }
+        supplier: { type: [string, 'null'], maxLength: 160 }
+        noteQuantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+        countedQuantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+        refusedQuantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+        refusedReason: { type: [string, 'null'], maxLength: 300 }
+        needsInspection: { type: boolean }
+        direct: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StockDirect' } ] }
+        savedOnSiteAt: { type: [string, 'null'], format: date-time }
+    StockPhotoUpload:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+    StockReceiptStep:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+        reason: { type: [string, 'null'], maxLength: 300 }
+    StockIssueCommand:
+      type: object
+      additionalProperties: false
+      required: [id, mode, materialId, workItemId, workArea, quantity, reason, savedOnSiteAt]
+      properties:
+        id: { type: string, format: uuid }
+        mode: { type: string, enum: [ask, give] }
+        materialId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        workArea: { type: [string, 'null'], maxLength: 160 }
+        quantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+        reason: { type: [string, 'null'], maxLength: 300 }
+        savedOnSiteAt: { type: [string, 'null'], format: date-time }
+    StockIssueStep:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+        commandId: { type: string, format: uuid }
+        quantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+        reason: { type: [string, 'null'], maxLength: 300 }
+        savedOnSiteAt: { type: [string, 'null'], format: date-time }
+        received: { type: boolean }
+    StockSaved:
+      type: object
+      additionalProperties: false
+      required: [id, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        recordVersion: { type: integer, minimum: 1 }
+        formId: { type: string, format: uuid }
+    StockSavedEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockSaved' }
+    StockCounted:
+      type: object
+      additionalProperties: false
+      required: [materialId, quantity]
+      properties:
+        materialId: { type: string, format: uuid }
+        quantity: { type: number }
+    StockCountEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockCounted' }
+    StockPlan:
+      type: object
+      additionalProperties: false
+      required: [itemCode, materialId, quantity, recordVersion]
+      properties:
+        itemCode: { type: string }
+        materialId: { type: string, format: uuid }
+        quantity: { type: [number, 'null'] }
+        recordVersion: { type: integer, minimum: 0 }
+    StockPlanEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockPlan' }
+    StockStore:
+      type: object
+      additionalProperties: false
+      required: [id, kind, name, location, active, projectId, projectLabel, contractId, keepers, recordVersion, can]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [main, site] }
+        name: { type: string }
+        location: { type: [string, 'null'] }
+        active: { type: boolean }
+        projectId: { type: [string, 'null'], format: uuid }
+        projectLabel: { type: [string, 'null'] }
+        contractId: { type: [string, 'null'], format: uuid }
+        keepers: { type: array, items: { type: string } }
+        recordVersion: { type: integer, minimum: 1 }
+        can: { type: object, additionalProperties: false, required: [keep, ask, plan, change], properties: { keep: { type: boolean }, ask: { type: boolean }, plan: { type: boolean }, change: { type: boolean } } }
+        waitingOnMe: { type: integer, minimum: 0 }
+    StockMaterial:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, unit, active, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        unit: { type: string }
+        active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    StockBalance:
+      type: object
+      additionalProperties: false
+      required: [storeId, quantity, needsCount, onHold]
+      properties:
+        storeId: { type: string, format: uuid }
+        quantity: { type: [number, 'null'] }
+        needsCount: { type: boolean }
+        onHold: { type: number }
+    StockMaterialBalances:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, unit, active, recordVersion, balances]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        unit: { type: string }
+        active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+        balances: { type: array, items: { $ref: '#/components/schemas/StockBalance' } }
+    StockPlace:
+      type: object
+      additionalProperties: false
+      required: [kind, contractId, projectLabel]
+      properties:
+        kind: { type: string, enum: [main, site] }
+        contractId: { type: [string, 'null'], format: uuid }
+        projectLabel: { type: [string, 'null'] }
+    StockOverview:
+      type: object
+      additionalProperties: false
+      required: [stores, materials, places, can]
+      properties:
+        stores: { type: array, items: { $ref: '#/components/schemas/StockStore' } }
+        materials: { type: array, items: { $ref: '#/components/schemas/StockMaterialBalances' } }
+        places: { type: array, items: { $ref: '#/components/schemas/StockPlace' } }
+        can: { type: object, additionalProperties: false, required: [openStores, editMaterials], properties: { openStores: { type: boolean }, editMaterials: { type: boolean } } }
+    StockOverviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockOverview' }
+    StockStoreMaterial:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, unit, active, recordVersion, quantity, needsCount, canCount, counted]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        unit: { type: string }
+        active: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+        quantity: { type: [number, 'null'] }
+        needsCount: { type: boolean }
+        canCount: { type: boolean }
+        counted: { type: boolean }
+    StockReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, number, materialId, state, noteNumber, supplier, noteQuantity, countedQuantity, refusedQuantity, refusedReason, goodQuantity, direct, hasPhoto, receivedBy, receivedAt, savedOnSiteAt, takenBackReason, inspection, recordVersion, formId, can]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1 }
+        materialId: { type: string, format: uuid }
+        state: { type: string, enum: [on-hold, in-store, refused, taken-back] }
+        noteNumber: { type: [string, 'null'] }
+        supplier: { type: [string, 'null'] }
+        noteQuantity: { type: number }
+        countedQuantity: { type: number }
+        refusedQuantity: { type: number }
+        refusedReason: { type: [string, 'null'] }
+        goodQuantity: { type: number }
+        direct: { type: boolean }
+        hasPhoto: { type: boolean }
+        receivedBy: { type: [string, 'null'] }
+        receivedAt: { type: [string, 'null'], format: date-time }
+        savedOnSiteAt: { type: [string, 'null'], format: date-time }
+        takenBackReason: { type: [string, 'null'] }
+        inspection: { enum: [not-sent, waiting, accepted, refused, null] }
+        recordVersion: { type: integer, minimum: 1 }
+        formId: { type: [string, 'null'], format: uuid }
+        can: { type: object, additionalProperties: false, required: [inspect, settle, takeBack, photo], properties: { inspect: { type: boolean }, settle: { type: boolean }, takeBack: { type: boolean }, photo: { type: boolean } } }
+    StockIssue:
+      type: object
+      additionalProperties: false
+      required: [id, number, materialId, workItemId, itemCode, workArea, state, askedQuantity, quantity, overPlan, overPlanReason, askedBy, askedAt, handedBy, handedAt, confirmedBy, confirmedAt, questionReason, takenBackReason, savedOnSiteAt, delivery, recordVersion, can]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1 }
+        materialId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        itemCode: { type: string }
+        workArea: { type: [string, 'null'] }
+        state: { type: string, enum: [asked, handed-over, confirmed, questioned, cancelled, taken-back] }
+        askedQuantity: { type: [number, 'null'] }
+        quantity: { type: [number, 'null'] }
+        overPlan: { type: boolean }
+        overPlanReason: { type: [string, 'null'] }
+        askedBy: { type: [string, 'null'] }
+        askedAt: { type: [string, 'null'], format: date-time }
+        handedBy: { type: [string, 'null'] }
+        handedAt: { type: [string, 'null'], format: date-time }
+        confirmedBy: { type: [string, 'null'] }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        questionReason: { type: [string, 'null'] }
+        takenBackReason: { type: [string, 'null'] }
+        savedOnSiteAt: { type: [string, 'null'], format: date-time }
+        delivery:
+          description: The delivery that went straight to the work with this hand-over. It is undone there.
+          oneOf:
+            - { type: 'null' }
+            - { type: object, additionalProperties: false, required: [id, number], properties: { id: { type: string, format: uuid }, number: { type: integer, minimum: 1 } } }
+        recordVersion: { type: integer, minimum: 1 }
+        can: { type: object, additionalProperties: false, required: [handOver, confirm, cancel, takeBack], properties: { handOver: { type: boolean }, confirm: { type: boolean }, cancel: { type: boolean }, takeBack: { type: boolean } } }
+    StockUse:
+      type: object
+      additionalProperties: false
+      required: [materialId, planned, planVersion, given, suggested]
+      properties:
+        materialId: { type: string, format: uuid }
+        planned: { type: [number, 'null'] }
+        planVersion: { type: integer, minimum: 0 }
+        given: { type: number }
+        suggested: { type: [number, 'null'] }
+    StockWork:
+      type: object
+      additionalProperties: false
+      required: [id, code, description, unit, quantity, uses]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        description: { type: string }
+        unit: { type: [string, 'null'] }
+        quantity: { type: [number, 'null'] }
+        uses: { type: array, items: { $ref: '#/components/schemas/StockUse' } }
+    StockWaiting:
+      type: object
+      additionalProperties: false
+      required: [id, code, number, at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, enum: [stock-asked, stock-confirm, stock-questioned, stock-over-plan, stock-inspect, stock-settle] }
+        number: { type: integer, minimum: 1 }
+        at: { type: string, format: date-time }
+    StockStorePage:
+      type: object
+      additionalProperties: false
+      required: [store, materials, receipts, issues, work, waitingOnMe]
+      properties:
+        store: { $ref: '#/components/schemas/StockStore' }
+        materials: { type: array, items: { $ref: '#/components/schemas/StockStoreMaterial' } }
+        receipts: { type: array, items: { $ref: '#/components/schemas/StockReceipt' } }
+        issues: { type: array, items: { $ref: '#/components/schemas/StockIssue' } }
+        work: { type: array, items: { $ref: '#/components/schemas/StockWork' } }
+        waitingOnMe: { type: array, items: { $ref: '#/components/schemas/StockWaiting' } }
+    StockStoreEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockStorePage' }
+    StockMovement:
+      type: object
+      additionalProperties: false
+      required: [id, kind, quantity, balanceAfter, receiptNumber, issueNumber, itemCode, reason, by, at]
+      properties:
+        id: { type: integer, minimum: 1 }
+        kind: { type: string, enum: [opening, receipt, issue, take-back] }
+        quantity: { type: number }
+        balanceAfter: { type: number }
+        receiptNumber: { type: [integer, 'null'] }
+        issueNumber: { type: [integer, 'null'] }
+        itemCode: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        by: { type: [string, 'null'] }
+        at: { type: string, format: date-time }
+    StockMovements:
+      type: object
+      additionalProperties: false
+      required: [material, store, movements]
+      properties:
+        material: { $ref: '#/components/schemas/StockMaterial' }
+        store: { $ref: '#/components/schemas/StockStore' }
+        movements: { type: array, items: { $ref: '#/components/schemas/StockMovement' } }
+    StockMovementsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockMovements' }
