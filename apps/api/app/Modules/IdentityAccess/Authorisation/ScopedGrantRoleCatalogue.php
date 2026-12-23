@@ -20,8 +20,8 @@ final class ScopedGrantRoleCatalogue
         'owner-document-controller' => ['company_type' => 'Owner', 'contexts' => ['project']],
         'owner-finance' => ['company_type' => 'Owner', 'contexts' => ['project', 'contract']],
         'owner-technical-evaluator' => ['company_type' => 'Owner', 'contexts' => ['tender']],
-        'owner-tender-committee-chair' => ['company_type' => 'Owner', 'contexts' => ['tender']],
-        'owner-tender-committee-member' => ['company_type' => 'Owner', 'contexts' => ['tender']],
+        'owner-tender-committee-chair' => ['company_type' => 'Owner', 'contexts' => ['company', 'tender']],
+        'owner-tender-committee-member' => ['company_type' => 'Owner', 'contexts' => ['company', 'tender']],
         'owner-auditor' => ['company_type' => 'Owner', 'contexts' => ['project', 'tender', 'contract']],
         'consultant-project-director' => ['company_type' => 'Consultant', 'contexts' => ['project']],
         // Roles the Design endpoints actually check for consultant staff.
@@ -134,11 +134,21 @@ final class ScopedGrantRoleCatalogue
             ],
         ],
         'owner-tender-committee-chair' => [
+            // Owner decision 23 Dec 2026: a standing committee. Given for the whole company, the role reaches every
+            // tender of the company, existing and new (CompanyWideRoleSync gives each tender its own grant).
+            'company' => [
+                'tender.evaluation.score', 'tender.opening.attend',
+            ],
             'tender' => [
                 'tender.evaluation.score', 'tender.opening.attend',
             ],
         ],
         'owner-tender-committee-member' => [
+            // Owner decision 23 Dec 2026: a standing committee. Given for the whole company, the role reaches every
+            // tender of the company, existing and new (CompanyWideRoleSync gives each tender its own grant).
+            'company' => [
+                'tender.evaluation.score', 'tender.opening.attend',
+            ],
             'tender' => [
                 'tender.evaluation.score', 'tender.opening.attend',
             ],

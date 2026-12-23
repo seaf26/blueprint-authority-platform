@@ -184,6 +184,11 @@ final readonly class ScopedAccessGrantService
     {
         $permissionIds = $this->roles->defaultPermissions($roleId, 'tender');
         $account = $this->accounts->find($publisherCustomerAccountId);
+        if ($account !== null) {
+            // The company's whole-company roles (a standing tender committee, the CEO) cover the new tender at once.
+            $publisherCompanyId = (string) $account->company_id;
+            $this->database->afterCommit(fn () => $this->companyWideRoles->syncCompany($publisherCompanyId));
+        }
         if ($permissionIds === [] || $account === null || $account->status !== 'active') {
             return null;
         }
