@@ -18,6 +18,11 @@ final readonly class CompanyPeopleAccess
 
     public const PERMISSION = 'hr.people.manage';
 
+    /** Spec 371: who takes the roll call on site, and who of them closes the day. */
+    public const ROLL_CALL_ROLES = ['contractor-site-engineer', 'contractor-site-manager', 'execution-site-engineer', 'execution-resident-engineer'];
+
+    public const CLOSING_ROLES = ['contractor-site-manager', 'execution-resident-engineer'];
+
     /** Dates on papers are read by the date in Egypt, whatever the time zone of the server. */
     public const TIME_ZONE = 'Africa/Cairo';
 
@@ -66,10 +71,21 @@ final readonly class CompanyPeopleAccess
      */
     public function siteManagerProjects(string $accountId, string $companyId): array
     {
+        return $this->roleProjects($accountId, $companyId, ['contractor-site-manager']);
+    }
+
+    /**
+     * Projects where the person holds one of these roles for this company now.
+     *
+     * @param  list<string>  $roles
+     * @return list<string>
+     */
+    public function roleProjects(string $accountId, string $companyId, array $roles): array
+    {
         $now = now();
 
         return DB::table('scoped_access_grants')->where('customer_account_id', $accountId)->where('company_id', $companyId)
-            ->where('role_id', 'contractor-site-manager')->whereNotNull('scope_project_id')
+            ->whereIn('role_id', $roles)->whereNotNull('scope_project_id')
             ->where('status', 'active')->whereNull('revoked_at')
             ->where('effective_from', '<=', $now)->where('effective_until', '>', $now)
             ->distinct()->pluck('scope_project_id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
@@ -78,6 +94,12 @@ final readonly class CompanyPeopleAccess
     public function today(): CarbonImmutable
     {
         return CarbonImmutable::now(self::TIME_ZONE)->startOfDay();
+    }
+
+    /** The first moment after a day in Egypt, in UTC. */
+    public function startOfNextDay(string $day): string
+    {
+        return CarbonImmutable::parse($day, self::TIME_ZONE)->startOfDay()->addDay()->utc()->toDateTimeString();
     }
 
     /**

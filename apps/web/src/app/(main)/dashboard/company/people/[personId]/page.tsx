@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
@@ -6,8 +7,10 @@ import type { Metadata } from "next";
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/app/status-badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type PeopleData, type PersonRecord, personJob, personName } from "@/lib/company/people";
+import { companyAttendanceCopy } from "@/lib/i18n/company-attendance-copy";
 import { companyPeopleCopy } from "@/lib/i18n/company-people-copy";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
@@ -72,6 +75,16 @@ export default async function PersonPage({ params }: { params: Promise<{ personI
         breadcrumb={breadcrumb}
         title={<bdi>{personName(record.person, locale)}</bdi>}
         description={<bdi>{personJob(record.person, locale)}</bdi>}
+        actions={
+          // Spec 371: the same two people may open both pages, HR and the person.
+          <Link
+            className={buttonVariants({ variant: "outline", className: "min-h-11 px-3 md:min-h-9" })}
+            href={`/dashboard/company/attendance/${record.person.id}`}
+            prefetch={false}
+          >
+            {companyAttendanceCopy[locale].title}
+          </Link>
+        }
         meta={record.person.hasLeft ? <StatusBadge status="pending">{copy.left}</StatusBadge> : undefined}
       />
       <PersonWorkspace

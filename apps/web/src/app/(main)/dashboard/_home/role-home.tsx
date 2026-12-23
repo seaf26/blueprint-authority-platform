@@ -4,6 +4,7 @@ import { PageFrame } from "@/components/app/page-frame";
 import { STATUS_LABELS, StatusBadge } from "@/components/app/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { buttonVariants } from "@/components/ui/button";
+import type { AttendanceOverview } from "@/lib/company/attendance";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -23,6 +24,7 @@ import { activityActionKey, activityRecordHref } from "../projects/[projectId]/a
 import type { HomeGroup, HomeKind } from "../role-home.mjs";
 import { capItems } from "../role-home.mjs";
 import { AiHelpersRow } from "./ai-helpers-row";
+import { HomeAttendance } from "./home-attendance";
 import { BRIEF_LINK, DraftSentence, LeftOffPanel } from "./left-off";
 import type { HomeAction, HomeActions } from "./load-actions";
 import type { ProjectStatus } from "./load-project-status";
@@ -72,6 +74,8 @@ type RoleHomeProps = {
   readonly now: number;
   /** Spec 366: the stores this person keeps. */
   readonly stores: readonly HomeStore[];
+  /** Spec 371: null when the person has no attendance to see. */
+  readonly attendance: AttendanceOverview | null;
 };
 
 type Copy = (typeof roleHomeCopy)["en"];
@@ -91,6 +95,7 @@ export function RoleHome({
   projectsComplete,
   now,
   stores,
+  attendance,
 }: RoleHomeProps) {
   const copy = roleHomeCopy[locale];
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
@@ -193,6 +198,8 @@ export function RoleHome({
               {facts.someUnavailable ? <p className="text-muted-foreground text-sm">{copy.needs.unavailable}</p> : null}
             </section>
           ) : null}
+
+          {attendance ? <HomeAttendance locale={locale} overview={attendance} /> : null}
 
           {stores.length > 0 ? <KeptStores locale={locale} stores={stores} /> : null}
 

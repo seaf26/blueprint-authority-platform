@@ -17,6 +17,7 @@ import {
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import type { ProjectStageKey } from "./_components/project-parts";
+import { loadHomeAttendance } from "./_home/home-attendance";
 import { loadMyActions } from "./_home/load-actions";
 import { loadConsultantGroups } from "./_home/load-consultant";
 import { type HomeContract, loadContractTaskGroups } from "./_home/load-contract-tasks";
@@ -233,7 +234,7 @@ export default async function Page() {
         if (row.state === "Active" && !siteContracts.some((contract) => contract.contractId === row.contractId))
           siteContracts.push({ projectId: row.projectId, projectLabel: row.projectLabel, contractId: row.contractId });
   }
-  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions, stock] = await Promise.all([
+  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions, stock, attendance] = await Promise.all([
     // Site work goes first, so an inspection request waiting on a site engineer leads the list.
     kind === "consultant" || kind === "contractor"
       ? loadSiteGroups(handle, locale, now, kind, account.customer.id, siteContracts)
@@ -249,6 +250,8 @@ export default async function Page() {
     loadMyActions(handle, list),
     // Spec 366: only a contractor has its own stores.
     kind === "contractor" ? loadStockHome(handle, locale) : Promise.resolve({ groups: [], kept: [] }),
+    // Spec 371: the person's own day, and days left open at the places they close.
+    loadHomeAttendance(handle),
   ]);
   const groups = [...siteGroups, ...stock.groups, ...paymentGroups, ...contractGroups, ...roleGroups];
   // UX gap found 11 Dec 2026: owner and consultant staff who hold only a contract role (treasury, finance, resident
@@ -288,6 +291,7 @@ export default async function Page() {
     <RoleHome
       accountId={account.customer.id}
       actions={actions}
+      attendance={attendance}
       companyLabel={account.customer.label}
       groups={groups}
       kind={kind}

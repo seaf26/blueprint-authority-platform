@@ -2178,6 +2178,56 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/attendance",
+      "name": "company-attendance.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/attendance/codes",
+      "name": "company-attendance.codes.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/attendance/people/{personId}/months/{month}",
+      "name": "company-attendance.months.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/attendance/places/{placeId}/days/{day}",
+      "name": "company-attendance.days.show"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/attendance/commands:import",
+      "name": "company-attendance.import"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/attendance/commands:press",
+      "name": "company-attendance.press"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/attendance/marks/{markId}/commands:give-reason",
+      "name": "company-attendance.marks.give-reason"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/attendance/places/{placeId}/days/{day}/commands:close",
+      "name": "company-attendance.days.close"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/attendance/places/{placeId}/days/{day}/people/{personId}/commands:correct",
+      "name": "company-attendance.days.correct"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/attendance/places/{placeId}/days/{day}/marks",
+      "name": "company-attendance.days.mark"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/people",
       "name": "company-people.index"
     },

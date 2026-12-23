@@ -63,7 +63,7 @@ export function FormDialog({
   readonly open: boolean;
   readonly onClose: () => void;
   readonly locale: DashboardLocale;
-  readonly copy: CompanyPeopleCopy;
+  readonly copy: Pick<CompanyPeopleCopy, "save" | "saving" | "cancel">;
   readonly title: string;
   readonly hint?: string;
   readonly error: string | null;

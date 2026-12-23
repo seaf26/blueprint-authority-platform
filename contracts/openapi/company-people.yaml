@@ -36,7 +36,7 @@ paths:
   /api/v1/company/people/settings:
     get:
       operationId: readCompanyPeopleSwitch
-      summary: Whether HR is on for the caller's company, and whether the caller may switch it.
+      summary: Whether HR is on for the caller's company, whether the caller may switch it, and whether the menu shows Attendance (spec 371).
       security: [ { BearerAuth: [] } ]
       responses:
         '200':
@@ -51,8 +51,8 @@ paths:
                   data:
                     type: object
                     additionalProperties: false
-                    required: [enabled, canSwitch]
-                    properties: { enabled: { type: boolean }, canSwitch: { type: boolean } }
+                    required: [enabled, canSwitch, attendance]
+                    properties: { enabled: { type: boolean }, canSwitch: { type: boolean }, attendance: { type: boolean } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
     put:

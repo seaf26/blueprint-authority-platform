@@ -3,6 +3,7 @@
 namespace App\Modules\ProjectNotifications\Services;
 
 use App\Models\User;
+use App\Modules\CompanyAttendance\AttendanceReminders;
 use App\Modules\CompanyPeople\CompanyPeopleReminders;
 use App\Modules\Contracts\Services\ContractTeamChat;
 use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
@@ -41,6 +42,7 @@ final readonly class AccountNotifications
         private ContractTeamChatReadMarks $chatReadMarks,
         private EquipmentWarnings $equipment,
         private CompanyPeopleReminders $peopleReminders,
+        private AttendanceReminders $attendance,
         private StockReader $stock,
     ) {}
 
@@ -174,10 +176,11 @@ final readonly class AccountNotifications
         $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects),
             ...$this->siteStore($accountId, $projects)];
         // Spec 367: a contractor's own machine papers that are running out. Spec 368: papers that end soon and
-        // correction requests in the person's own company.
+        // correction requests in the person's own company. Spec 371: days to close, absences to explain, corrections.
         $account = $this->authority->activeCustomerAccountForId($accountId);
         if ($account !== null) {
-            $items = [...$items, ...$this->equipment->bellItems($account), ...$this->peopleReminders->bellItems($account)];
+            $items = [...$items, ...$this->equipment->bellItems($account), ...$this->peopleReminders->bellItems($account),
+                ...$this->attendance->bellItems($account)];
         }
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')

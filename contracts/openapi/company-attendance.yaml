@@ -1,0 +1,418 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company attendance contract
+  version: 0.1.0-company-attendance
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 371 (owner decisions 2026-12-23), HR part 2. Attendance of a company's own people, while HR is on (spec 368). A
+    place is a project the company's people work at, or "office". No field holds a location, and none may be added. Site
+    engineers mark the open days of their own projects; the Site Manager (a consultant's Resident Engineer) also closes
+    them; the HR Officer has every place and is the only one who corrects a closed day, always with a reason. Reasons are
+    readable by the HR Officer and the person only. Nothing is ever readable by another company, the project owner
+    included; anything the caller may not open answers 404. Clock times are times in Egypt.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/attendance:
+    get:
+      operationId: readCompanyAttendance
+      summary: The caller's own day, and the places the caller marks.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Overview' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/commands:press:
+    post:
+      operationId: pressCompanyAttendance
+      summary: Office people. "I am in" or "I am leaving", at the server's time.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties: { action: { type: string, enum: [in, out] } }
+      responses:
+        '200': { $ref: '#/components/responses/Overview' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/places/{placeId}/days/{day}:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    get:
+      operationId: readCompanyAttendanceDay
+      summary: The list of a place on a day. A site engineer gets no people once the day is closed.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/places/{placeId}/days/{day}/marks:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    put:
+      operationId: markCompanyAttendance
+      summary: The roll call. All marks are saved or none; sending the same marks again changes nothing.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [marks]
+              properties:
+                marks:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [personId, status, cameAt, leftAt, savedOnPhoneAt, recordVersion]
+                    properties:
+                      personId: { type: string, format: uuid }
+                      status: { $ref: '#/components/schemas/Status' }
+                      cameAt: { $ref: '#/components/schemas/Clock' }
+                      leftAt: { $ref: '#/components/schemas/Clock' }
+                      savedOnPhoneAt:
+                        type: [string, 'null']
+                        description: When the phone kept this without signal (UTC). For information only; an impossible time is left out.
+                      recordVersion: { type: integer, minimum: 0, description: The version last seen; 0 for a new mark. }
+      responses: &day
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/places/{placeId}/days/{day}/commands:close:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    post:
+      operationId: closeCompanyAttendanceDay
+      summary: Site Manager, Resident Engineer or HR Officer. Close the day once everyone on the list is marked.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recordVersion]
+              properties: { recordVersion: { type: integer, minimum: 0 } }
+      responses: *day
+  /api/v1/company/attendance/places/{placeId}/days/{day}/people/{personId}/commands:correct:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' }, { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      operationId: correctCompanyAttendance
+      summary: HR Officer. Change a mark of a closed day, with a reason; the old values stay on record.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [correction, recordVersion]
+              properties:
+                correction:
+                  type: object
+                  additionalProperties: false
+                  required: [status, cameAt, leftAt, reason]
+                  properties:
+                    status: { $ref: '#/components/schemas/Status' }
+                    cameAt: { $ref: '#/components/schemas/Clock' }
+                    leftAt: { $ref: '#/components/schemas/Clock' }
+                    reason: { type: string, minLength: 1, maxLength: 500 }
+                recordVersion: { type: integer, minimum: 0 }
+      responses: *day
+  /api/v1/company/attendance/people/{personId}/months/{month}:
+    parameters:
+      - { $ref: '#/components/parameters/PersonId' }
+      - { name: month, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+    get:
+      operationId: readCompanyPersonAttendance
+      summary: HR Officer or the person. One month, newest day first.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Month' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/marks/{markId}/commands:give-reason:
+    parameters: [ { name: markId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    post:
+      operationId: explainCompanyAbsence
+      summary: The person, once, or the HR Officer. Why someone was absent; encrypted.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, recordVersion]
+              properties: { reason: { type: string, minLength: 1, maxLength: 500 }, recordVersion: { type: integer, minimum: 0 } }
+      responses:
+        '200': { $ref: '#/components/responses/Month' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/codes:
+    get:
+      operationId: listCompanyAttendanceCodes
+      summary: HR Officer. Numbers on the fingerprint machine already matched to a person, and the people to match.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The numbers and the people.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [codes, people]
+                    properties:
+                      codes: { type: array, items: { $ref: '#/components/schemas/Code' } }
+                      people: { type: array, items: { $ref: '#/components/schemas/PersonName' } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/attendance/commands:import:
+    post:
+      operationId: importCompanyAttendance
+      summary: HR Officer. Days read in the browser from the fingerprint machine's file. The file itself is never sent.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [codes, rows]
+              properties:
+                codes: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Code' } }
+                rows:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [code, day, cameAt, leftAt]
+                    properties:
+                      code: { type: string, maxLength: 40 }
+                      day: { type: string, format: date }
+                      cameAt: { $ref: '#/components/schemas/Clock' }
+                      leftAt: { $ref: '#/components/schemas/Clock' }
+      responses:
+        '200':
+          description: What happened to the rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [added, updated, same, kept, closed, skipped]
+                    properties:
+                      added: { type: integer }
+                      updated: { type: integer, description: Days an earlier file had left incomplete. }
+                      same: { type: integer }
+                      kept: { type: integer, description: Days a person had already entered; not replaced. }
+                      closed: { type: integer }
+                      skipped: { type: integer, description: 'Unknown number, or a day that cannot be accepted.' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    PlaceId: { name: placeId, in: path, required: true, description: 'The id of a project, or office.', schema: { type: string } }
+    Day: { name: day, in: path, required: true, schema: { type: string, format: date } }
+    PersonId: { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Overview:
+      description: The caller's own day and places.
+      content: { application/json: { schema: { $ref: '#/components/schemas/OverviewEnvelope' } } }
+    Day:
+      description: One place on one day.
+      content: { application/json: { schema: { $ref: '#/components/schemas/DayEnvelope' } } }
+    Month:
+      description: One person's month.
+      content: { application/json: { schema: { $ref: '#/components/schemas/MonthEnvelope' } } }
+  schemas:
+    Status: { type: string, enum: [present, absent, leave] }
+    Clock: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$', description: A time out that is not after the time in belongs to the next day. }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } }
+    Code:
+      type: object
+      additionalProperties: false
+      required: [code, personId]
+      properties: { code: { type: string, maxLength: 40 }, personId: { type: string, format: uuid } }
+    Place:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties: { id: { type: string }, label: { type: [string, 'null'] } }
+    PersonName:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, jobAr, jobEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+    Mark:
+      type: object
+      additionalProperties: false
+      required: [id, status, cameAt, leftAt, source, by, savedOnPhoneAt, receivedAt, reasonGiven, reason, recordVersion, earlier]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/Status' }
+        cameAt: { $ref: '#/components/schemas/Clock' }
+        leftAt: { $ref: '#/components/schemas/Clock' }
+        source: { type: string, enum: [roll-call, self, machine, correction] }
+        by: { type: [string, 'null'] }
+        savedOnPhoneAt: { type: [string, 'null'] }
+        receivedAt: { type: string }
+        reasonGiven: { type: boolean }
+        reason: { type: [string, 'null'], description: HR Officer and the person only. }
+        recordVersion: { type: integer }
+        earlier:
+          type: array
+          description: What it said before each correction, newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [status, cameAt, leftAt, by, at, reason]
+            properties:
+              status: { type: [string, 'null'], enum: [present, absent, leave, null] }
+              cameAt: { $ref: '#/components/schemas/Clock' }
+              leftAt: { $ref: '#/components/schemas/Clock' }
+              by: { type: [string, 'null'] }
+              at: { type: string }
+              reason: { type: [string, 'null'], description: HR Officer and the person only. }
+    OverviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [today, firstDay, canManage, me, places]
+          properties:
+            today: { type: string, format: date }
+            firstDay: { type: string, format: date, description: The oldest day a roll call reaches. }
+            canManage: { type: boolean }
+            me:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [personId, mark, canPress]
+              properties:
+                personId: { type: string, format: uuid }
+                mark: { oneOf: [ { $ref: '#/components/schemas/Mark' }, { type: 'null' } ] }
+                canPress: { type: boolean }
+            places:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, label, canClose, waitingDays]
+                properties:
+                  id: { type: string }
+                  label: { type: [string, 'null'] }
+                  canClose: { type: boolean }
+                  waitingDays: { type: array, items: { type: string, format: date } }
+    DayEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [place, day, today, state, recordVersion, closedAt, closedBy, canMark, canClose, canCorrect, people]
+          properties:
+            place: { $ref: '#/components/schemas/Place' }
+            day: { type: string, format: date }
+            today: { type: string, format: date }
+            state: { type: string, enum: [open, closed] }
+            recordVersion: { type: integer, minimum: 0 }
+            closedAt: { type: [string, 'null'] }
+            closedBy: { type: [string, 'null'] }
+            canMark: { type: boolean }
+            canClose: { type: boolean }
+            canCorrect: { type: boolean }
+            people:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, nameAr, nameEn, jobAr, jobEn, hasSignIn, safetyEnded, mark]
+                properties:
+                  id: { type: string, format: uuid }
+                  nameAr: { type: [string, 'null'] }
+                  nameEn: { type: [string, 'null'] }
+                  jobAr: { type: [string, 'null'] }
+                  jobEn: { type: [string, 'null'] }
+                  hasSignIn: { type: boolean }
+                  safetyEnded: { type: boolean, description: True only for a contractor's Site Manager and the HR Officer. }
+                  mark: { oneOf: [ { $ref: '#/components/schemas/Mark' }, { type: 'null' } ] }
+    MonthEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [person, month, today, canManage, isMe, days]
+          properties:
+            person: { $ref: '#/components/schemas/PersonName' }
+            month: { type: string }
+            today: { type: string, format: date }
+            canManage: { type: boolean }
+            isMe: { type: boolean }
+            days:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [day, place, closed, mark]
+                properties:
+                  day: { type: string, format: date }
+                  place: { $ref: '#/components/schemas/Place' }
+                  closed: { type: boolean }
+                  mark: { $ref: '#/components/schemas/Mark' }

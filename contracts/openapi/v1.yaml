@@ -534,6 +534,26 @@ paths:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1issues'
   /api/v1/company/stock/issues/{issueId}/commands:{step}:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1issues~1{issueId}~1commands:{step}'
+  /api/v1/company/attendance:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance'
+  /api/v1/company/attendance/commands:press:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1commands:press'
+  /api/v1/company/attendance/places/{placeId}/days/{day}:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1places~1{placeId}~1days~1{day}'
+  /api/v1/company/attendance/places/{placeId}/days/{day}/marks:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1places~1{placeId}~1days~1{day}~1marks'
+  /api/v1/company/attendance/places/{placeId}/days/{day}/commands:close:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1places~1{placeId}~1days~1{day}~1commands:close'
+  /api/v1/company/attendance/places/{placeId}/days/{day}/people/{personId}/commands:correct:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1places~1{placeId}~1days~1{day}~1people~1{personId}~1commands:correct'
+  /api/v1/company/attendance/people/{personId}/months/{month}:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1people~1{personId}~1months~1{month}'
+  /api/v1/company/attendance/marks/{markId}/commands:give-reason:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1marks~1{markId}~1commands:give-reason'
+  /api/v1/company/attendance/codes:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1codes'
+  /api/v1/company/attendance/commands:import:
+    $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1commands:import'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

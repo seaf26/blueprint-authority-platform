@@ -66,7 +66,7 @@ final readonly class CompanyPeople
     }
 
     /**
-     * Only the switch: whether the side menu shows the page.
+     * Only the switch: whether the side menu shows People, and Attendance (spec 371).
      *
      * @return array<string,mixed>
      */
@@ -74,8 +74,11 @@ final readonly class CompanyPeople
     {
         $member = $this->access->member($user);
 
-        return $member === null ? ['status' => 'inaccessible']
-            : ['status' => 'ok', 'data' => ['enabled' => $member['enabled'], 'canSwitch' => $member['canSwitch']]];
+        return $member === null ? ['status' => 'inaccessible'] : ['status' => 'ok', 'data' => [
+            'enabled' => $member['enabled'], 'canSwitch' => $member['canSwitch'],
+            'attendance' => $member['enabled'] && ($member['canManage'] || $member['personId'] !== null
+                || $this->access->roleProjects($member['accountId'], $member['companyId'], CompanyPeopleAccess::ROLL_CALL_ROLES) !== []),
+        ]];
     }
 
     /** @return array<string,mixed> */

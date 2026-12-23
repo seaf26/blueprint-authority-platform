@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import {
   BellIcon,
+  CalendarCheckIcon,
   CheckCheckIcon,
   FilePenLineIcon,
   FolderPlusIcon,
@@ -121,6 +122,7 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "equipment-paper": TruckIcon,
   "person-paper": IdCardIcon,
   "person-correction": IdCardIcon,
+  attendance: CalendarCheckIcon,
   "site-store": WarehouseIcon,
 };
 

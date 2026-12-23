@@ -35,6 +35,7 @@ export const siteOutboxCopy = {
       "stock-give": "Material given out",
       "stock-ask": "Request for material",
       "stock-confirm": "Material received on site",
+      attendance: "Attendance",
     } as Record<string, string>,
     status: {
       waiting: "Waiting for signal",
@@ -88,6 +89,7 @@ export const siteOutboxCopy = {
       "stock-give": "مادة مصروفة",
       "stock-ask": "طلب مادة",
       "stock-confirm": "تأكيد استلام مادة",
+      attendance: "الحضور",
     } as Record<string, string>,
     status: {
       waiting: "بانتظار الإشارة",

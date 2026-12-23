@@ -3,6 +3,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 // Plain paths with their extensions, so the wording can be tested without the bundler.
 import { paperName as machinePaperName, PAPER_TYPES, paperTimeLeft } from "../company/machine-papers.mjs";
 import { paperName } from "../company/paper-names.mjs";
+import { oneLanguage } from "../i18n/one-language.mjs";
 
 /**
  * Navbar notifications (owner request 16 Dec 2026). Wording of each notice, English and Arabic. The titles repeat the
@@ -20,6 +21,7 @@ export type BellKind =
   | "equipment-paper"
   | "person-paper"
   | "person-correction"
+  | "attendance"
   | "site-store";
 
 export type BellItem = {
@@ -38,6 +40,8 @@ export type BellItem = {
   paperKind?: string;
   paperTitle?: string | null;
   validUntil?: string;
+  /** Spec 371: the day an attendance line is about; projectLabel is the place, empty for the office. */
+  day?: string;
   /** Team chat items: messages from others not seen yet (owner request 16 Dec 2026). */
   unreadMessages?: number;
   /** Blocker reminders marked urgent by the person who is blocked (owner request 17 Dec 2026). */
@@ -167,6 +171,26 @@ const PEOPLE_TITLES: Record<string, { en: string; ar: string }> = {
   },
 };
 
+/** Spec 371: attendance. No line names another person, a time or a reason. */
+const ATTENDANCE_TITLES: Record<string, { en: string; ar: string }> = {
+  "attendance-site-open": {
+    en: "{place}: attendance of {day} is not closed yet.",
+    ar: "{place}: لم يُغلق حضور يوم {day} بعد.",
+  },
+  "attendance-office-open": {
+    en: "Office: attendance of {day} is not closed yet.",
+    ar: "المكتب: لم يُغلق حضور يوم {day} بعد.",
+  },
+  "attendance-absent": {
+    en: "You are marked absent on {day}. Tell HR why.",
+    ar: "سُجّل غيابك يوم {day}. أخبر الموارد البشرية بالسبب.",
+  },
+  "attendance-corrected": {
+    en: "HR corrected your attendance of {day}.",
+    ar: "صحّحت الموارد البشرية حضورك يوم {day}.",
+  },
+};
+
 /** Spec 366: what waits in the company's own stores. {number} is the request, hand-over or delivery number. */
 const STORE_TITLES: Record<string, { en: string; ar: string }> = {
   "stock-asked": { en: "Material request {number} is waiting in the store.", ar: "طلب المادة {number} بانتظار التسليم." },
@@ -292,6 +316,16 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{paper}", () => paper)
       .replace("{date}", () => date);
   }
+  if (item.kind === "attendance") {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(item.day ?? "")
+      ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
+          new Date(`${item.day}T00:00:00Z`),
+        )
+      : "";
+    return (ATTENDANCE_TITLES[item.code]?.[locale] ?? copy.fallbackTitle)
+      .replace("{place}", () => oneLanguage(item.projectLabel, locale) ?? "")
+      .replace("{day}", () => day);
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -328,6 +362,13 @@ export function bellHref(item: BellItem): string | null {
   // A line about the company's own people belongs to no project, so it is checked before the project id.
   if (item.kind === "person-paper" || item.kind === "person-correction") {
     return /^\/dashboard\/company\/people(\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(item.targetPath)
+      ? item.targetPath
+      : null;
+  }
+  if (item.kind === "attendance") {
+    return /^\/dashboard\/company\/attendance(\?place=(office|[0-9a-f-]{36})&day=\d{4}-\d{2}-\d{2}|\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\?month=\d{4}-\d{2})$/i.test(
+      item.targetPath,
+    )
       ? item.targetPath
       : null;
   }
@@ -386,11 +427,14 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "equipment-paper",
         "person-paper",
         "person-correction",
+        "attendance",
         "site-store",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&
-        !(item.projectId === null && (item.kind === "person-paper" || item.kind === "person-correction"))) ||
+        !(
+          item.projectId === null && ["person-paper", "person-correction", "attendance"].includes(item.kind as string)
+        )) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||
       typeof item.occurredAt !== "string" ||

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
+use App\Modules\CompanyAttendance\Http\CompanyAttendanceController;
 use App\Modules\CompanyPeople\Http\CompanyPeopleController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
@@ -548,6 +549,24 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('paperId')->middleware('throttle:60,1')->name('company-people.papers.content');
         Route::post('company/people-corrections/{correctionId}/commands:decide', [CompanyPeopleController::class, 'decideCorrection'])
             ->whereUuid('correctionId')->middleware('throttle:60,1')->name('company-people.corrections.decide');
+        // Spec 371: HR part 2, attendance of the company's own people. No location, and nothing for another company.
+        Route::prefix('company/attendance')->name('company-attendance.')->group(function (): void {
+            Route::get('/', [CompanyAttendanceController::class, 'index'])->name('index');
+            Route::post('commands:press', [CompanyAttendanceController::class, 'press'])->middleware('throttle:20,1')->name('press');
+            Route::get('codes', [CompanyAttendanceController::class, 'codes'])->name('codes.index');
+            Route::post('commands:import', [CompanyAttendanceController::class, 'import'])->middleware('throttle:30,1')->name('import');
+            Route::get('people/{personId}/months/{month}', [CompanyAttendanceController::class, 'month'])
+                ->whereUuid('personId')->where('month', '\d{4}-\d{2}')->name('months.show');
+            Route::post('marks/{markId}/commands:give-reason', [CompanyAttendanceController::class, 'giveReason'])
+                ->whereUuid('markId')->middleware('throttle:30,1')->name('marks.give-reason');
+            Route::prefix('places/{placeId}/days/{day}')->where(['placeId' => 'office|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', 'day' => '\d{4}-\d{2}-\d{2}'])->group(function (): void {
+                Route::get('/', [CompanyAttendanceController::class, 'showDay'])->name('days.show');
+                Route::put('marks', [CompanyAttendanceController::class, 'mark'])->middleware('throttle:60,1')->name('days.mark');
+                Route::post('commands:close', [CompanyAttendanceController::class, 'close'])->middleware('throttle:30,1')->name('days.close');
+                Route::post('people/{personId}/commands:correct', [CompanyAttendanceController::class, 'correct'])
+                    ->whereUuid('personId')->middleware('throttle:60,1')->name('days.correct');
+            });
+        });
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])
             ->whereUuid('contractId')->name('identity-access.contracts.letterhead');
         Route::get('company/members', [CompanyInvitationsController::class, 'members'])->name('identity-access.company.members');

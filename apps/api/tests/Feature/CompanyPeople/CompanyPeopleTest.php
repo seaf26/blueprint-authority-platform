@@ -84,8 +84,8 @@ final class CompanyPeopleTest extends TestCase
         $this->putJson(self::PATH.'/settings', ['enabled' => false, 'recordVersion' => 0])->assertConflict();
 
         $personId = $this->addPerson();
-        $this->as('admin')->getJson(self::PATH.'/settings')->assertOk()->assertExactJson(['data' => ['enabled' => true, 'canSwitch' => true]]);
-        $this->as('colleague')->getJson(self::PATH.'/settings')->assertOk()->assertExactJson(['data' => ['enabled' => true, 'canSwitch' => false]]);
+        $this->as('admin')->getJson(self::PATH.'/settings')->assertOk()->assertExactJson(['data' => ['enabled' => true, 'canSwitch' => true, 'attendance' => false]]);
+        $this->as('colleague')->getJson(self::PATH.'/settings')->assertOk()->assertExactJson(['data' => ['enabled' => true, 'canSwitch' => false, 'attendance' => false]]);
         $this->as('admin')->putJson(self::PATH.'/settings', ['enabled' => false, 'recordVersion' => 1])->assertOk();
         $this->as('hr')->getJson(self::PATH)->assertOk()->assertJsonPath('data.canManage', false)->assertJsonPath('data.people', []);
         $this->getJson(self::PATH.'/'.$personId)->assertNotFound();

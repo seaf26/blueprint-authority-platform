@@ -1,6 +1,7 @@
 import {
   Building2,
   Calculator,
+  CalendarCheck,
   CreditCard,
   FolderOpen,
   Gavel,
@@ -255,6 +256,15 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
         visibleForGrants: [{ roleId: "company-people", permissionId: "company.people.open" }],
       },
+      // Spec 371: attendance on site and in the office; the marker is added by the dashboard layout.
+      {
+        id: "company-attendance",
+        title: "Attendance",
+        url: "/dashboard/company/attendance",
+        icon: CalendarCheck,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+        visibleForGrants: [{ roleId: "company-attendance", permissionId: "company.attendance.open" }],
+      },
       {
         id: "company-profile",
         title: "Company profile",
@@ -371,6 +381,7 @@ export function sidebarItemsFor(
     "access-administration": messages.roleAccess,
     "company-members": messages.companyMembers,
     "company-people": messages.companyPeople,
+    "company-attendance": messages.companyAttendance,
     "company-profile": messages.companyProfile,
     "company-equipment": messages.companyEquipment,
     library: messages.library,
