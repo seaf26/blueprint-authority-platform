@@ -1,6 +1,22 @@
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 /** Spec 301, design C "Snap and speak" (owner choice 8 Dec 2026): words for the Site Assistant on the inspection request form. */
+/** Owner request 20 Dec 2026: a shorter inspection request form on phones. */
+export const inspectionFormCopy = {
+  en: {
+    moreDetails: "More details (optional)",
+    moreDetailsHelp: "Inspection type, proposed dates and voice notes.",
+    photoReady: "Photo attached",
+    drawing: "Drawing",
+  },
+  ar: {
+    moreDetails: "تفاصيل إضافية (اختياري)",
+    moreDetailsHelp: "نوع الفحص والمواعيد المقترحة والملاحظات الصوتية.",
+    photoReady: "تم إرفاق الصورة",
+    drawing: "اللوحة",
+  },
+} as const;
+
 export const siteAssistantCopy = {
   en: {
     title: "Snap and speak",

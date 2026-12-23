@@ -2013,6 +2013,16 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/recommendation",
+      "name": "tender.opening-session.recommendation.record"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer",
+      "name": "tender.opening-session.recommendation.answer"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/opening/attendance",
       "name": "tender.opening.attendance"
     },

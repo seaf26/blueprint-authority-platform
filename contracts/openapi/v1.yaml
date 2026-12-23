@@ -486,6 +486,10 @@ paths:
     $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-papers~1{paperId}~1content'
   /api/v1/company/people-corrections/{correctionId}/commands:decide:
     $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people-corrections~1{correctionId}~1commands:decide'
+  /api/v1/tenders/{tenderId}/opening-session/recommendation:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1recommendation'
+  /api/v1/tenders/{tenderId}/opening-session/recommendation/{recommendationId}/commands:answer:
+    $ref: './tender-award.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening-session~1recommendation~1{recommendationId}~1commands:answer'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

@@ -913,3 +913,25 @@ export async function planSiteAgentRequest(
     remainingThisMonth: Number.isSafeInteger(data.remainingThisMonth) ? data.remainingThisMonth : 0,
   };
 }
+
+/** Owner request 20 Dec 2026: the disciplines the current person may raise a manual NCR in; none hides the form. */
+export async function siteNcrRaiseDisciplines(
+  handle: string,
+  contractId: string,
+): Promise<Failure | { status: "ready"; disciplines: string[] }> {
+  if (!UUID.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(handle, dependencies, (token) =>
+    fetch(apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/site/ncr-raise-options`), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (!result.response.ok) return { status: "unavailable" };
+  const list = (await result.response.json().catch(() => null))?.data?.disciplines;
+  if (!Array.isArray(list) || list.some((name) => typeof name !== "string")) return { status: "unavailable" };
+  return { status: "ready", disciplines: list as string[] };
+}

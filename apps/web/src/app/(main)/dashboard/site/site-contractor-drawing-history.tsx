@@ -118,6 +118,8 @@ export function SiteContractorDrawingHistory({ locale, timeZone }: { locale: Das
     }
   }
 
+  // Owner decision 9 Dec 2026 (hide unusable): a part this account cannot use is left out, not shown as a refusal.
+  if (state === "inaccessible") return null;
   return (
     <Card>
       <CardHeader>
@@ -126,7 +128,6 @@ export function SiteContractorDrawingHistory({ locale, timeZone }: { locale: Das
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {state === "loading" ? <p>{copy.loading}</p> : null}
-        {state === "inaccessible" ? <p>{copy.inaccessible}</p> : null}
         {state === "unavailable" ? <p>{copy.unavailable}</p> : null}
         {state === "ready" && items.length === 0 ? <p>{copy.empty}</p> : null}
         {state === "ready"

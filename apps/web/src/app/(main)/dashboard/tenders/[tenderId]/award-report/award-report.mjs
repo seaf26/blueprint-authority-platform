@@ -80,6 +80,7 @@ function parseLetter(value) {
       state: value.state,
       awardedAt: isTime(value.awarded_at) ? value.awarded_at : null,
       reason: optionalText(value.reason),
+      differsReason: optionalText(value.differs_reason),
       respondedAt: isTime(value.responded_at) ? value.responded_at : null,
       responseReason: optionalText(value.response_reason),
     },

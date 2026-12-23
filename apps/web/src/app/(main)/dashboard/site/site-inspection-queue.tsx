@@ -6,8 +6,6 @@ import Link from "next/link";
 import { useCanOpenSiteInspections } from "@/app/(main)/dashboard/_components/viewer-access";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { PageFrame } from "@/components/app/page-frame";
-import { PageHeader } from "@/components/app/page-header";
 import { BlockerHelp } from "@/components/blocker-help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -196,7 +194,8 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
   };
   if (!contractId || !UUID.test(contractId))
     return <Status locale={locale} title={copy.invalidScopeTitle} detail={copy.invalidScopeDetail} />;
-  if (state === "denied") return <Status locale={locale} title={copy.accessDeniedTitle} detail={copy.accessDeniedDetail} />;
+  // Owner decision 9 Dec 2026 (hide unusable): a part this account cannot use is left out, not shown as a refusal.
+  if (state === "denied") return null;
   if (state === "loading" || state === "idle")
     return <Status locale={locale} title={copy.loadingTitle} detail={copy.loadingDetail} />;
   if (state === "unavailable")
@@ -204,8 +203,11 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
   if (!items.length)
     return <Status locale={locale} title={copy.emptyTitle} detail={claimMessage || copy.emptyDetail} />;
   return (
-    <PageFrame locale={locale}>
-      <PageHeader locale={locale} title={copy.title} description={copy.description} />
+    <div className="grid gap-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <div className="grid gap-1">
+        <h3 className="font-semibold">{copy.title}</h3>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
+      </div>
       <div>
         <fieldset className="flex flex-wrap items-center gap-2">
           <legend className="text-sm font-medium">{copy.queueSortLabel}</legend>
@@ -370,12 +372,12 @@ export function SiteInspectionQueue({ locale, timeZone }: { locale: DashboardLoc
           </CardHeader>
         </Card>
       ))}
-    </PageFrame>
+    </div>
   );
 }
 function Status({ detail, locale, title }: { detail: string; locale: DashboardLocale; title: string }) {
   return (
-    <div className="mx-auto w-full max-w-5xl" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>

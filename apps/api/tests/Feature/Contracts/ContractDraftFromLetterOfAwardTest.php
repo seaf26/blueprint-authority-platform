@@ -197,6 +197,43 @@ final class ContractDraftFromLetterOfAwardTest extends TestCase
         self::assertSame(0, DB::table('contracts')->count());
     }
 
+    public function test_a_whole_company_role_covers_the_new_contract_and_goes_when_removed(): void
+    {
+        // Owner decision 19 Dec 2026: CEO for the whole company covers every project, tender and contract.
+        $source = (string) Str::uuid();
+        DB::table('scoped_access_grants')->insert([
+            'id' => $source, 'customer_account_id' => $this->accounts['ceo'], 'company_id' => $this->ownerCompany, 'role_id' => 'owner-ceo',
+            'permission_ids' => json_encode(['project.create']), 'context' => json_encode([]),
+            'restrictions' => json_encode(['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']]),
+            'scope_kind' => 'company', 'scope_company_id' => $this->ownerCompany, 'effective_from' => now()->subHour(), 'effective_until' => now()->addYear(),
+            'grantor_customer_account_id' => $this->accounts['ceo'], 'issuance_kind' => 'ordinary', 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        Passport::actingAs($this->procurement);
+        $contractId = $this->createRequest()->assertCreated()->json('data.contract_id');
+
+        // Creating the contract gave the CEO the role on it, on the tender and on the project, without anyone asking.
+        $derived = DB::table('scoped_access_grants')->where('derived_from_grant_id', $source)->where('status', 'active');
+        self::assertTrue((clone $derived)->where('scope_kind', 'contract')->where('scope_contract_id', $contractId)->where('role_id', 'owner-ceo')->exists());
+        self::assertTrue((clone $derived)->where('scope_kind', 'tender')->where('scope_tender_id', $this->tender)->exists());
+        self::assertTrue((clone $derived)->where('scope_kind', 'project')->where('scope_project_id', $this->project)->exists());
+        $this->grant('procurement', 'owner-procurement-manager', 'contract.draft.manage', 'contract', $this->tender, $contractId);
+        Passport::actingAs($this->ceo);
+        $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertOk();
+
+        // Running the sync again adds nothing twice; the contractor company's records are not touched.
+        app(\App\Modules\IdentityAccess\Services\CompanyWideRoleSync::class)->syncAll();
+        self::assertSame(1, (clone $derived)->where('scope_kind', 'contract')->count());
+        self::assertFalse(DB::table('scoped_access_grants')->where('derived_from_grant_id', $source)->where('company_id', $this->contractorCompany)->exists());
+
+        // Removing the whole-company role removes what it gave.
+        DB::table('scoped_access_grants')->where('id', $source)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        app(\App\Modules\IdentityAccess\Services\CompanyWideRoleSync::class)->syncCompany($this->ownerCompany);
+        self::assertSame(0, DB::table('scoped_access_grants')->where('derived_from_grant_id', $source)->where('status', 'active')->count());
+        $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertForbidden();
+    }
+
     private function createRequest(): TestResponse
     {
         return $this->post("/api/v1/tenders/{$this->tender}/contract-draft", [

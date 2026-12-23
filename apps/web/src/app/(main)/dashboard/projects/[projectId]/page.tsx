@@ -6,16 +6,20 @@ import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
+import { ShortRef } from "@/components/short-ref";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ShortRef } from "@/components/short-ref";
 import {
   type DashboardLocale,
   dashboardMessages,
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
+import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
+import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import { projectPartsFor } from "@/navigation/sidebar/project-parts";
+import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
 import {
   currentCustomer,
   draftContractSiteInspectionSlaConfiguration,
@@ -25,27 +29,25 @@ import {
   projectDesignTenderReadiness,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
+import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+
+import {
+  type AppointmentRow,
+  ConsultantAppointmentsPanel,
+  type ConsultantCompany,
+} from "../../_components/consultant-appointments-panel";
+import { NumberTile } from "../../_components/number-tile";
+import { type PartLines, PartTiles, StageBar, statusLines } from "../../_components/project-parts";
+import { ChooseSoleContract } from "../../_components/work-context";
+import { loadProjectStatus } from "../../_home/load-project-status";
+import { homeKindFor } from "../../role-home.mjs";
 import {
   DESIGN_DISCIPLINES,
   disciplineFreezeState,
   knownProjectStage,
   openFreezeBlockers,
 } from "../portfolio-overview.mjs";
-
-import { onboardingMessages } from "@/lib/i18n/onboarding-copy";
-import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
-
-import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
-import { projectPartsFor } from "@/navigation/sidebar/project-parts";
-import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
-
-import { loadProjectStatus } from "../../_home/load-project-status";
-import { NumberTile } from "../../_components/number-tile";
-import { type PartLines, PartTiles, StageBar, statusLines } from "../../_components/project-parts";
-import { homeKindFor } from "../../role-home.mjs";
-
-import { ChooseSoleContract } from "../../_components/work-context";
-import { type AppointmentRow, ConsultantAppointmentsPanel, type ConsultantCompany } from "../../_components/consultant-appointments-panel";
 import { parseDesignMetrics } from "./design/design-metrics.mjs";
 import { DesignProgressSummary } from "./design/design-progress-panel";
 import { AskYourProjectLink } from "./project-ask-box";
@@ -53,7 +55,6 @@ import { ProjectLocaleControl } from "./project-locale-control";
 import { parseProjectProfile } from "./project-profile.mjs";
 import { ProjectProfileCard } from "./project-profile-card";
 import { ProjectRegionalSettingsControl } from "./project-regional-settings-control";
-import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -105,6 +106,12 @@ export default async function Page({ params, searchParams }: PageProps) {
   copy = dashboardMessages[locale].workspace.projectOverview;
   const contractsResult = await projectContracts(handle, projectId);
   if (contractsResult.status === "unauthenticated") redirect("/auth/v2/login");
+  // Owner request 20 Dec 2026: someone who works on one contract of this project (a site engineer) but may not open the
+  // project page itself goes straight to that contract instead of "Project unavailable".
+  if (result.status === "inaccessible" && contractsResult.status === "ready") {
+    const sole = soleContractOf(contractsResult.contracts);
+    if (sole) redirect(`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(sole)}`);
+  }
 
   return (
     <PageFrame locale={locale}>
@@ -114,7 +121,10 @@ export default async function Page({ params, searchParams }: PageProps) {
       <PageHeader
         locale={locale}
         breadcrumb={[
-          { label: dashboardMessages[locale].workspace.projectList.yourProjects, href: `/dashboard/projects${scopeQuery}` },
+          {
+            label: dashboardMessages[locale].workspace.projectList.yourProjects,
+            href: `/dashboard/projects${scopeQuery}`,
+          },
           { label: result.status === "ready" ? <bdi dir="auto">{result.project.label}</bdi> : copy.title },
         ]}
         title={result.status === "ready" ? <bdi dir="auto">{result.project.label}</bdi> : copy.title}
@@ -161,14 +171,26 @@ async function ProjectOverviewContent({
   const [designAppointments, consultantCompanies, readinessResult, metricsResult, profileResult, workloadResult] =
     result.status === "ready"
       ? await Promise.all([
-          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`),
+          onboardingSessionRequest(
+            handle,
+            "GET",
+            `/api/v1/projects/${encodeURIComponent(result.project.id)}/design-appointments`,
+          ),
           onboardingSessionRequest(handle, "GET", "/api/v1/consultant-companies"),
           projectDesignTenderReadiness(handle, result.project.id),
-          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/metrics`),
+          onboardingSessionRequest(
+            handle,
+            "GET",
+            `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/metrics`,
+          ),
           // Stitch M1 project profile; the API leaves the budget out for people outside the owner's company.
           onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/profile`),
           // Stitch team workload: answers only for the company's managers (owner decision 2026-12-06).
-          onboardingSessionRequest(handle, "GET", `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/team-workload`),
+          onboardingSessionRequest(
+            handle,
+            "GET",
+            `/api/v1/projects/${encodeURIComponent(result.project.id)}/design/team-workload`,
+          ),
         ])
       : [null, null, null, null, null, null];
   const canSeeWorkload = workloadResult?.status === "ok";
@@ -239,7 +261,9 @@ async function ProjectOverviewContent({
   const parts = account
     ? projectPartsFor(locale, {
         projectId: result.project.id,
-        contractId: contracts ? soleContractOf(contractsResult.status === "ready" ? contractsResult.contracts : []) : undefined,
+        contractId: contracts
+          ? soleContractOf(contractsResult.status === "ready" ? contractsResult.contracts : [])
+          : undefined,
         contractCount: contracts?.length ?? null,
         companyTypes,
       })
@@ -349,313 +373,346 @@ async function ProjectOverviewContent({
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
         <div className="flex min-w-0 flex-col gap-6">
-      {parts.length > 0 ? (
-        <section aria-labelledby="overview-where" className="bg-card flex flex-col gap-5 rounded-lg border p-5 md:p-6">
-          <h2 className="text-lg font-semibold" id="overview-where">
-            {copy.whereTitle}
-          </h2>
-          {stage ? <StageBar copy={cardCopy} numbers={numbers} stage={stage} /> : null}
-          <PartTiles copy={cardCopy} lines={lines} parts={parts} projectLabel={result.project.label} />
-        </section>
-      ) : null}
+          {parts.length > 0 ? (
+            <section
+              aria-labelledby="overview-where"
+              className="bg-card flex flex-col gap-5 rounded-lg border p-5 md:p-6"
+            >
+              <h2 className="text-lg font-semibold" id="overview-where">
+                {copy.whereTitle}
+              </h2>
+              {stage ? <StageBar copy={cardCopy} numbers={numbers} stage={stage} /> : null}
+              <PartTiles copy={cardCopy} lines={lines} parts={parts} projectLabel={result.project.label} />
+            </section>
+          ) : null}
 
-      {/* Spec 353: shows only for managers while the AI assistant is on. */}
-      <AskYourProjectLink locale={locale} projectId={result.project.id} />
+          {/* Spec 353: shows only for managers while the AI assistant is on. */}
+          <AskYourProjectLink locale={locale} projectId={result.project.id} />
 
+          {shownMetrics || canSeeWorkload || parts.length === 0 ? (
+            <Card id="drawings" className="scroll-mt-16">
+              <CardHeader>
+                <CardTitle>{copy.design}</CardTitle>
+                <CardDescription>{copy.designDescription}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <DesignProgressSummary locale={locale} metrics={shownMetrics} />
+                <Button asChild>
+                  <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design${scopeQuery}`}>
+                    {copy.openDrawings}
+                  </Link>
+                </Button>
+                {canSeeWorkload ? (
+                  <Button asChild variant="outline" className="ms-2">
+                    <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design/workload`}>
+                      {dashboardMessages[locale].teamWorkload.openLink}
+                    </Link>
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
 
-      {shownMetrics || canSeeWorkload || parts.length === 0 ? (
-        <Card id="drawings" className="scroll-mt-16">
-          <CardHeader>
-            <CardTitle>{copy.design}</CardTitle>
-            <CardDescription>{copy.designDescription}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <DesignProgressSummary locale={locale} metrics={shownMetrics} />
-            <Button asChild>
-              <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design${scopeQuery}`}>
-                {copy.openDrawings}
-              </Link>
-            </Button>
-            {canSeeWorkload ? (
-              <Button asChild variant="outline" className="ms-2">
-                <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design/workload`}>
-                  {dashboardMessages[locale].teamWorkload.openLink}
+          <Card id="tender" className="scroll-mt-16">
+            <CardHeader>
+              <CardTitle>{copy.tender}</CardTitle>
+              <CardDescription>{copy.tenderDescription}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link
+                  href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/${homeKindFor(companyTypes) === "owner" ? "tenders" : "tenders/new"}`}
+                >
+                  {homeKindFor(companyTypes) === "owner" ? copy.openTenders : copy.prepareTender}
                 </Link>
               </Button>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
+              <Button asChild variant="outline">
+                <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/documents`}>
+                  {copy.manageDocuments}
+                </Link>
+              </Button>
+              {questionTenders.map((tender) => (
+                <Button asChild key={tender.tenderId} variant={tender.waiting > 0 ? "default" : "outline"}>
+                  <Link
+                    href={`/dashboard/tenders/${encodeURIComponent(tender.tenderId)}/documents?projectId=${encodeURIComponent(tender.projectId)}#clarifications`}
+                  >
+                    {interpolate(copy.bidderQuestions, { tender: tender.packageNumber, count: String(tender.waiting) })}
+                  </Link>
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
 
-      <Card id="tender" className="scroll-mt-16">
-        <CardHeader>
-          <CardTitle>{copy.tender}</CardTitle>
-          <CardDescription>{copy.tenderDescription}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link
-              href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/${homeKindFor(companyTypes) === "owner" ? "tenders" : "tenders/new"}`}
-            >
-              {homeKindFor(companyTypes) === "owner" ? copy.openTenders : copy.prepareTender}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/documents`}>
-              {copy.manageDocuments}
-            </Link>
-          </Button>
-          {questionTenders.map((tender) => (
-            <Button asChild key={tender.tenderId} variant={tender.waiting > 0 ? "default" : "outline"}>
-              <Link
-                href={`/dashboard/tenders/${encodeURIComponent(tender.tenderId)}/documents?projectId=${encodeURIComponent(tender.projectId)}#clarifications`}
-              >
-                {interpolate(copy.bidderQuestions, { tender: tender.packageNumber, count: String(tender.waiting) })}
-              </Link>
-            </Button>
-          ))}
-        </CardContent>
-      </Card>
-
-      <Card id="contracts" className="scroll-mt-16">
-        <CardHeader>
-          <CardTitle>{copy.contracts}</CardTitle>
-          <CardDescription>{copy.contractsDescription}</CardDescription>
-          <CardAction>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/site-quality`}>
-                {copy.siteQualityDashboard}
-              </Link>
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {contractsResult.status === "ready" && contractsResult.contracts.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{copy.noContracts}</p>
-          ) : null}
-          {contractsResult.status === "ready"
-            ? contractsResult.contracts.map((contract) => (
-                <div key={contract.id} className="space-y-3 rounded-md border p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1">
-                    <p className="font-medium">
-                      <Link
-                        className="underline-offset-4 hover:underline"
-                        href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}`}
-                        dir="auto">
-                        {interpolate(copy.contract, { id: contract.id.slice(0, 8), version: contract.businessVersion })}
-                      </Link>
-                    </p>
-                    <p className="text-muted-foreground text-xs" dir="auto">
-                      {interpolate(copy.programme, {
-                        state: copy.contractStates[contract.state],
-                        status: copy.programmeStatuses[contract.programmeStatus],
-                      })}
-                    </p>
-                  </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={contract.siteActivation === "Available" ? "default" : "secondary"}>
-                        {`${copy.site} ${contract.siteActivation === "Available" ? copy.siteAvailable : copy.siteLocked}`}
-                      </Badge>
-                      <Button asChild size="sm">
-                        <Link
-                          href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}`}
-                        >
-                          {copy.openContract}
-                        </Link>
-                      </Button>
+          <Card id="contracts" className="scroll-mt-16">
+            <CardHeader>
+              <CardTitle>{copy.contracts}</CardTitle>
+              <CardDescription>{copy.contractsDescription}</CardDescription>
+              <CardAction>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/site-quality`}>
+                    {copy.siteQualityDashboard}
+                  </Link>
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {contractsResult.status === "ready" && contractsResult.contracts.length === 0 ? (
+                <p className="text-muted-foreground text-sm">{copy.noContracts}</p>
+              ) : null}
+              {contractsResult.status === "ready"
+                ? contractsResult.contracts.map((contract) => (
+                    <div key={contract.id} className="space-y-3 rounded-md border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <p className="font-medium">
+                            <Link
+                              className="underline-offset-4 hover:underline"
+                              href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}`}
+                              dir="auto"
+                            >
+                              {interpolate(copy.contract, {
+                                id: contract.id.slice(0, 8),
+                                version: contract.businessVersion,
+                              })}
+                            </Link>
+                          </p>
+                          <p className="text-muted-foreground text-xs" dir="auto">
+                            {interpolate(copy.programme, {
+                              state: copy.contractStates[contract.state],
+                              status: copy.programmeStatuses[contract.programmeStatus],
+                            })}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={contract.siteActivation === "Available" ? "default" : "secondary"}>
+                            {`${copy.site} ${contract.siteActivation === "Available" ? copy.siteAvailable : copy.siteLocked}`}
+                          </Badge>
+                          <Button asChild size="sm">
+                            <Link
+                              href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}`}
+                            >
+                              {copy.openContract}
+                            </Link>
+                          </Button>
+                        </div>
+                      </div>
+                      {/* UX plan step 4 (owner request 11 Dec 2026): the contract's pages show at once, not behind a fold. */}
+                      <div>
+                        <p className="text-muted-foreground text-sm font-medium">{copy.moreForContract}</p>
+                        <div className="flex flex-wrap gap-2 pt-3">
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/handover`}
+                            >
+                              {copy.handover}
+                            </Link>
+                          </Button>
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/programme`}
+                            >
+                              {copy.contractProgramme}
+                            </Link>
+                          </Button>
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/draft`}
+                            >
+                              {onboardingMessages[locale].contractDraft.title}
+                            </Link>
+                          </Button>
+                          {contract.state === "Draft" || contract.state === "Active" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/appointments`}
+                              >
+                                {onboardingMessages[locale].appointments.execution.open}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {contract.state === "Active" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/completion`}
+                              >
+                                {copy.contractCompletion}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {draftSlaConfigurations.get(contract.id)?.status === "ready" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/site-inspection-sla`}
+                              >
+                                {dashboardMessages[locale].workspace.siteInspectionSla.configure}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {contract.state === "Active" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/site-inspection-sla/history`}
+                              >
+                                {dashboardMessages[locale].workspace.siteInspectionSlaHistory.open}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {contract.state === "Active" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/penalty-candidates`}
+                              >
+                                {dashboardMessages[locale].workspace.penaltyCandidates.open}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/team`}
+                              >
+                                {dashboardMessages[locale].nav.contractTeam}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/payments`}
+                              >
+                                {copy.quantityClaim}
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={`/dashboard/site?contractId=${encodeURIComponent(contract.id)}&projectId=${encodeURIComponent(result.project.id)}`}
+                              >
+                                {dashboardMessages[locale].nav.siteCommandCenter}
+                              </Link>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  {/* UX plan step 4 (owner request 11 Dec 2026): the contract's pages show at once, not behind a fold. */}
-                  <div>
-                    <p className="text-muted-foreground text-sm font-medium">
-                      {copy.moreForContract}
+                  ))
+                : null}
+              {contractsResult.status === "denied" || contractsResult.status === "inaccessible" ? (
+                <p className="text-muted-foreground text-sm">{copy.contractAccessDenied}</p>
+              ) : null}
+              {contractsResult.status === "unavailable" ? (
+                <p className="text-muted-foreground text-sm">{copy.contractLoadFailed}</p>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-20">
+          {profile && result.status === "ready" ? (
+            <ProjectProfileCard
+              locale={locale}
+              projectId={result.project.id}
+              profile={profile}
+              defaultCurrency={result.project.settings.currency}
+            />
+          ) : null}
+
+          {designAppointments?.status === "ok" && result.status === "ready" ? (
+            <ConsultantAppointmentsPanel
+              kind="design"
+              targetId={result.project.id}
+              locale={locale}
+              copy={onboardingMessages[locale]}
+              appointments={(designAppointments.data as { items?: AppointmentRow[] } | null)?.items ?? []}
+              companies={
+                consultantCompanies?.status === "ok"
+                  ? ((consultantCompanies.data as { items?: ConsultantCompany[] } | null)?.items ?? [])
+                  : []
+              }
+            />
+          ) : null}
+
+          <Card id="settings" className="scroll-mt-16">
+            <CardHeader>
+              <CardTitle>{copy.regionalSettings}</CardTitle>
+              <CardDescription>{copy.regionalSettingsDescription}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <details>
+                <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
+                  {copy.showSettings}
+                </summary>
+                <div className="grid items-start gap-x-8 gap-y-6 pt-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <p className="text-muted-foreground text-xs">{copy.presentationLanguage}</p>
+                    <p className="text-sm font-medium">
+                      {locale === "ar" ? copy.languageArabic : copy.languageEnglish}
                     </p>
-                    <div className="flex flex-wrap gap-2 pt-3">
-                      <Button asChild size="sm" variant="outline">
-                        <Link
-                          href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/handover`}
-                        >
-                          {copy.handover}
-                        </Link>
-                      </Button>
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/programme`}>
-                          {copy.contractProgramme}
-                        </Link>
-                      </Button>
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/draft`}>
-                          {onboardingMessages[locale].contractDraft.title}
-                        </Link>
-                      </Button>
-                      {contract.state === "Draft" || contract.state === "Active" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/appointments`}>
-                            {onboardingMessages[locale].appointments.execution.open}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {contract.state === "Active" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/completion`}>
-                            {copy.contractCompletion}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {draftSlaConfigurations.get(contract.id)?.status === "ready" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link
-                            href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/site-inspection-sla`}
-                          >
-                            {dashboardMessages[locale].workspace.siteInspectionSla.configure}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {contract.state === "Active" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/site-inspection-sla/history`}>
-                            {dashboardMessages[locale].workspace.siteInspectionSlaHistory.open}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {contract.state === "Active" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/penalty-candidates`}>
-                            {dashboardMessages[locale].workspace.penaltyCandidates.open}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {contract.state === "Active" && contract.siteActivation === "Available" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link
-                            href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/team`}
-                          >
-                            {dashboardMessages[locale].nav.contractTeam}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {contract.state === "Active" && contract.siteActivation === "Available" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link
-                            href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/payments`}
-                          >
-                            {copy.quantityClaim}
-                          </Link>
-                        </Button>
-                      ) : null}
-                      {contract.state === "Active" && contract.siteActivation === "Available" ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link
-                            href={`/dashboard/site?contractId=${encodeURIComponent(contract.id)}&projectId=${encodeURIComponent(result.project.id)}`}
-                          >
-                            {dashboardMessages[locale].nav.siteCommandCenter}
-                          </Link>
-                        </Button>
-                      ) : null}
-                    </div>
+                    {result.project.settings.canManage ? (
+                      <ProjectLocaleControl
+                        key={result.project.settings.settingsVersion}
+                        projectId={result.project.id}
+                        settingsVersion={result.project.settings.settingsVersion}
+                        locale={result.project.settings.savedUiLocale}
+                        copy={copy}
+                      />
+                    ) : (
+                      <p className="text-sm font-medium">
+                        {(result.project.settings.savedUiLocale ?? locale) === "ar"
+                          ? copy.languageArabic
+                          : copy.languageEnglish}
+                      </p>
+                    )}
+                  </div>
+                  {result.project.settings.canManage ? (
+                    <ProjectRegionalSettingsControl
+                      key={result.project.settings.settingsVersion}
+                      projectId={result.project.id}
+                      settingsVersion={result.project.settings.settingsVersion}
+                      timezone={result.project.settings.timezone}
+                      currency={result.project.settings.currency}
+                      country={result.project.settings.country}
+                      copy={copy}
+                    />
+                  ) : (
+                    <>
+                      <div className="space-y-1">
+                        <p className="text-muted-foreground text-xs">{copy.timezone}</p>
+                        <p className="text-sm font-medium" dir="ltr">
+                          {result.project.settings.timezone ?? copy.regionalUnset}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-muted-foreground text-xs">{copy.country}</p>
+                        <p className="text-sm font-medium" dir="ltr">
+                          {result.project.settings.country ?? copy.regionalUnset}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-muted-foreground text-xs">{copy.currency}</p>
+                        <p className="text-sm font-medium" dir="ltr">
+                          {result.project.settings.currency ?? copy.regionalUnset}
+                        </p>
+                      </div>
+                    </>
+                  )}
+                  <div className="space-y-1 border-t pt-4">
+                    <p className="text-muted-foreground text-xs">{copy.settingsVersion}</p>
+                    <Badge variant="secondary">v{result.project.settings.settingsVersion}</Badge>
+                  </div>
+                  <div className="space-y-1 border-t pt-4">
+                    <p className="text-muted-foreground text-xs">{copy.projectId}</p>
+                    <p className="text-sm">
+                      <ShortRef id={result.project.id} /> · {copy.recordVersion}{" "}
+                      <bdi dir="ltr">{result.project.recordVersion}</bdi>
+                    </p>
                   </div>
                 </div>
-              ))
-            : null}
-          {contractsResult.status === "denied" || contractsResult.status === "inaccessible" ? (
-            <p className="text-muted-foreground text-sm">{copy.contractAccessDenied}</p>
-          ) : null}
-          {contractsResult.status === "unavailable" ? (
-            <p className="text-muted-foreground text-sm">{copy.contractLoadFailed}</p>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      </div>
-
-      <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-20">
-      {profile && result.status === "ready" ? (
-        <ProjectProfileCard
-          locale={locale}
-          projectId={result.project.id}
-          profile={profile}
-          defaultCurrency={result.project.settings.currency}
-        />
-      ) : null}
-
-      {designAppointments?.status === "ok" && result.status === "ready" ? (
-        <ConsultantAppointmentsPanel
-          kind="design"
-          targetId={result.project.id}
-          locale={locale}
-          copy={onboardingMessages[locale]}
-          appointments={(designAppointments.data as { items?: AppointmentRow[] } | null)?.items ?? []}
-          companies={consultantCompanies?.status === "ok" ? ((consultantCompanies.data as { items?: ConsultantCompany[] } | null)?.items ?? []) : []}
-        />
-      ) : null}
-
-      <Card id="settings" className="scroll-mt-16">
-        <CardHeader>
-          <CardTitle>{copy.regionalSettings}</CardTitle>
-          <CardDescription>{copy.regionalSettingsDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <details>
-            <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
-              {copy.showSettings}
-            </summary>
-            <div className="grid items-start gap-x-8 gap-y-6 pt-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <p className="text-muted-foreground text-xs">{copy.presentationLanguage}</p>
-                <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>
-                {result.project.settings.canManage ? <ProjectLocaleControl
-                  key={result.project.settings.settingsVersion}
-                  projectId={result.project.id}
-                  settingsVersion={result.project.settings.settingsVersion}
-                  locale={result.project.settings.savedUiLocale}
-                  copy={copy}
-                /> : <p className="text-sm font-medium">{(result.project.settings.savedUiLocale ?? locale) === "ar" ? copy.languageArabic : copy.languageEnglish}</p>}
-              </div>
-              {result.project.settings.canManage ? <ProjectRegionalSettingsControl
-                key={result.project.settings.settingsVersion}
-                projectId={result.project.id}
-                settingsVersion={result.project.settings.settingsVersion}
-                timezone={result.project.settings.timezone}
-                currency={result.project.settings.currency}
-                country={result.project.settings.country}
-                copy={copy}
-              /> : <>
-                <div className="space-y-1">
-                  <p className="text-muted-foreground text-xs">{copy.timezone}</p>
-                  <p className="text-sm font-medium" dir="ltr">
-                    {result.project.settings.timezone ?? copy.regionalUnset}
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-muted-foreground text-xs">{copy.country}</p>
-                  <p className="text-sm font-medium" dir="ltr">
-                    {result.project.settings.country ?? copy.regionalUnset}
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-muted-foreground text-xs">{copy.currency}</p>
-                  <p className="text-sm font-medium" dir="ltr">
-                    {result.project.settings.currency ?? copy.regionalUnset}
-                  </p>
-                </div>
-              </>}
-              <div className="space-y-1 border-t pt-4">
-                <p className="text-muted-foreground text-xs">{copy.settingsVersion}</p>
-                <Badge variant="secondary">v{result.project.settings.settingsVersion}</Badge>
-              </div>
-              <div className="space-y-1 border-t pt-4">
-                <p className="text-muted-foreground text-xs">{copy.projectId}</p>
-                <p className="text-sm">
-                  <ShortRef id={result.project.id} /> · {copy.recordVersion}{" "}
-                  <bdi dir="ltr">{result.project.recordVersion}</bdi>
-                </p>
-              </div>
-            </div>
-          </details>
-        </CardContent>
-      </Card>
-      </aside>
+              </details>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </>
   );

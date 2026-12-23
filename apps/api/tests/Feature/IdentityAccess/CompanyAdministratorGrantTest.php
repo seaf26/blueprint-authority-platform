@@ -3,6 +3,7 @@
 namespace Tests\Feature\IdentityAccess;
 
 use App\Models\User;
+use App\Modules\IdentityAccess\DTOs\ChangeScopedAccessGrantDisciplines;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
@@ -143,6 +144,42 @@ final class CompanyAdministratorGrantTest extends TestCase
 
         $revoked = $this->service()->revoke(new RevokeScopedAccessGrant($grant->id, $this->ownerAdmin, $narrowed->record_version, 'left the project', '192.0.2.1'));
         self::assertSame('revoked', $revoked->status);
+    }
+
+    public function test_an_administrator_changes_a_site_engineers_disciplines_in_one_step(): void
+    {
+        $command = $this->command($this->contractorAdmin, $this->contractorColleague, 'contractor-site-engineer', ['contract.read'], ScopedGrantScope::contract($this->project, $this->contract));
+        $grant = $this->service()->issue(new IssueScopedAccessGrant(
+            $command->id, $command->customerAccountId, $command->roleId, $command->permissionIds, $command->scope, $command->effectiveFrom, $command->effectiveUntil,
+            $command->actorCustomerAccountId, [], ['phases' => ['ALL_PHASES'], 'disciplines' => ['Structural'], 'recordStates' => ['ALL_RECORD_STATES']], 'site team', '192.0.2.1',
+        ));
+
+        $changed = $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
+            $grant->id, $this->contractorAdmin, $grant->record_version, ['Structural', 'Architectural'], 'finishing works', '192.0.2.1',
+        ));
+
+        self::assertSame(['Architectural', 'Structural'], $changed->restrictions['disciplines']);
+        self::assertSame('active', $changed->status);
+        self::assertSame($grant->scope_contract_id, $changed->scope_contract_id);
+        self::assertSame($grant->effective_until->toIso8601String(), $changed->effective_until->toIso8601String());
+        self::assertSame('revoked', ScopedAccessGrant::query()->findOrFail($grant->id)->status);
+        // Same disciplines again, an outdated version, or a role without disciplines is refused.
+        $this->assertDenied(fn () => $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
+            $changed->id, $this->contractorAdmin, $changed->record_version, ['Architectural', 'Structural'], 'again', '192.0.2.1',
+        )));
+        $this->assertDenied(fn () => $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
+            $grant->id, $this->contractorAdmin, $grant->record_version, ['Plumbing'], 'old one', '192.0.2.1',
+        )));
+        $manager = $this->service()->issue($this->command($this->contractorAdmin, $this->contractorColleague, 'contractor-site-manager', ['contract.read'], ScopedGrantScope::contract($this->project, $this->contract)));
+        $this->assertDenied(fn () => $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
+            $manager->id, $this->contractorAdmin, $manager->record_version, ['Plumbing'], 'not an engineer', '192.0.2.1',
+        )));
+        // Another company's administrator cannot change it.
+        $otherAdmin = $this->account($this->otherOwnerCompany, ['COMPANY_ADMINISTRATOR']);
+        $this->assertDenied(fn () => $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
+            $changed->id, $otherAdmin, $changed->record_version, ['Plumbing'], 'not mine', '192.0.2.1',
+        )));
+        self::assertSame('active', ScopedAccessGrant::query()->findOrFail($changed->id)->status);
     }
 
     public function test_an_administrator_lists_the_managed_grants_of_their_own_company_only(): void

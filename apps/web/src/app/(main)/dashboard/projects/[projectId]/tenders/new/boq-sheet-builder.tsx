@@ -36,6 +36,7 @@ import { type BoqSheetCopy, boqSheetCopy } from "@/lib/i18n/boq-sheet-copy";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
 import { csrfToken } from "@/lib/onboarding-client";
+import { unitLabel } from "@/lib/units/unit-label";
 
 import {
   activeCategories,
@@ -414,7 +415,7 @@ function SheetEditor({
     library.status === "ready" &&
     library.items.some(
       (item) =>
-        item.unit.trim() === line.unit.trim() &&
+        unitLabel(item.unit, "en") === unitLabel(line.unit, "en") &&
         [item.description, item.descriptionAr, item.descriptionEn].some(
           (text) => (text ?? "").trim() === line.description.trim(),
         ),
@@ -429,7 +430,9 @@ function SheetEditor({
   // biome-ignore lint/correctness/useExhaustiveDependencies: schedule only touches refs
   const saveNow = useCallback(async (): Promise<SheetMeta | null> => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    if (savingRef.current !== null) await savingRef.current;
+    // Loop: while this call waited, another waiter (the autosave timer) may have started a newer save.
+    // Returning before that one ends would hand back an out-of-date record version.
+    while (savingRef.current !== null) await savingRef.current;
     if (!dirtyRef.current && metaRef.current) return metaRef.current;
     const run = (async () => {
       dirtyRef.current = false;

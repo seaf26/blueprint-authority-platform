@@ -12,6 +12,8 @@ import { executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Check } from "lucide-react";
 import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
 import { buildHandoverRevisionPayload } from "@/lib/contract-handover-revision.mjs";
 import { interpolate } from "@/lib/i18n/dashboard-locale";
@@ -94,6 +96,10 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
   const [attachmentPending, setAttachmentPending] = useState(false);
   const [revisionPending, setRevisionPending] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  // Owner request 19 Dec 2026: recording and revising open in a window, not inline under the record.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [uploadKey, setUploadKey] = useState(0);
   const [message, setMessage] = useState("");
   const [revisionMessage, setRevisionMessage] = useState("");
   const [createPending, setCreatePending] = useState(false);
@@ -170,6 +176,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       createCommandId.current = "";
       clearDirty("handover:create");
       setCreateMessage(copy.createSuccess);
+      setCreateOpen(false);
       router.refresh();
     } catch {
       setCreateMessage(copy.createUnconfirmed);
@@ -215,6 +222,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       attachmentCommandId.current = "";
       setAttachmentFile(null);
       if (attachmentFileInputRef.current) attachmentFileInputRef.current.value = "";
+      setUploadKey((key) => key + 1);
       clearDirty("handover:attachment");
       setMessage(copy.attachmentSuccess);
       router.refresh();
@@ -317,6 +325,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       revisionCommandId.current = "";
       clearDirty("handover:revision");
       setRevisionMessage(copy.revisionSuccess);
+      setReviseOpen(false);
       router.refresh();
     } catch {
       setRevisionMessage(copy.revisionUnconfirmed);
@@ -328,23 +337,23 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
   let signoffContent: React.ReactNode;
   if (result.contract.state !== "Active") {
     signoffContent = (
-      <p className="text-muted-foreground border-t pt-4 text-sm">
+      <p className="text-muted-foreground text-sm">
         {copy.signBlocked}
       </p>
     );
   } else if (!signerRole) {
     signoffContent = (
-      <p className="text-muted-foreground border-t pt-4 text-sm">
+      <p className="text-muted-foreground text-sm">
         {copy.notDesignatedSigner}
       </p>
     );
   } else if (handover?.signatures.some((signature) => signature.roleId === signerRole)) {
-    signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm">{copy.alreadySigned}</p>;
+    signoffContent = <p className="text-muted-foreground text-sm">{copy.alreadySigned}</p>;
   } else if (!handover?.attachmentReady) {
-    signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm" role="status">{copy.signAttachmentRequired}</p>;
+    signoffContent = <p className="text-muted-foreground text-sm" role="status">{copy.signAttachmentRequired}</p>;
   } else {
     signoffContent = (
-      <div className="grid gap-3 border-t pt-4 text-sm">
+      <div className="grid gap-3 text-sm">
         <p className="text-muted-foreground">{signCopy.description}</p>
         {signMessage ? (
           <p role="status" aria-live="polite">
@@ -364,18 +373,54 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     );
   }
 
+  function openRevise() {
+    if (!handover) return;
+    // Start from the version on screen, so nothing has to be typed again.
+    setRevisionFields({
+      inspectionDate: handover.inspectionDate,
+      effectiveDate: handover.effectiveDate,
+      siteConditions: handover.siteConditions,
+      constraints: handover.constraints,
+      observations: handover.observations,
+    });
+    revisionCommandId.current = "";
+    setRevisionMessage("");
+    setReviseOpen(true);
+  }
+
+  const isResidentEngineer = signerRole === "execution-resident-engineer";
+  const designatedFor: Record<string, string | undefined> = {
+    "owner-project-manager": handover?.designatedOwnerProjectManagerId,
+    "contractor-site-manager": handover?.designatedContractorSiteManagerId,
+    "execution-resident-engineer": handover?.designatedResidentEngineerId,
+  };
+  const contractActive = result.contract.state === "Active";
+  const signedCount = handover?.signatures.length ?? 0;
+  const steps = [
+    { title: copy.stepRecord, hint: copy.stepRecordHint, done: Boolean(handover) },
+    { title: copy.stepEvidence, hint: copy.stepEvidenceHint, done: Boolean(handover?.attachmentReady) },
+    { title: copy.stepSign, hint: copy.stepSignHint, done: signedCount >= 3, count: `${formatNumber(signedCount, locale)} / ${formatNumber(3, locale)}` },
+  ];
+  const currentStep = steps.findIndex((step) => !step.done);
+  const updateRevision = (field: keyof typeof revisionFields, value: string) => {
+    revisionCommandId.current = "";
+    markDirty("handover:revision");
+    setRevisionFields((fields) => ({ ...fields, [field]: value }));
+  };
+  const updateCreate = (field: keyof typeof createFields, value: string) => {
+    createCommandId.current = "";
+    markDirty("handover:create");
+    setCreateFields((fields) => ({ ...fields, [field]: value }));
+  };
+
   return (
     <>
       {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle>{copy.contractStatus}</CardTitle>
-              <CardDescription>
-                {copy.contractStatusDescription}
-              </CardDescription>
-            </div>
+            <CardTitle>{copy.stepsTitle}</CardTitle>
             <Badge variant={result.contract.siteActivation === "Available" ? "default" : "secondary"}>
               {interpolate(copy.siteStatus, {
                 status: result.contract.siteActivation === "Available" ? copy.siteAvailable : copy.siteLocked,
@@ -383,43 +428,83 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <Status label={copy.contractLabel} value={result.contract.state === "Active" ? copy.contractActive : copy.contractDraft} />
-          <Status label={copy.programmeBaselineLabel} value={result.contract.programmeStatus === "BaselineLocked" ? copy.baselineLocked : copy.baselinePending} />
-          <Status label={copy.contractVersionLabel} value={interpolate(copy.versionValue, { version: formatNumber(handover?.contractBusinessVersion, locale) })} />
+        <CardContent className="grid gap-4">
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {steps.map((step, index) => (
+              <li
+                key={step.title}
+                className={`flex gap-3 rounded-lg border p-3 ${index === currentStep ? "border-foreground" : ""}`}
+              >
+                <span
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium ${step.done ? "bg-foreground text-background" : ""}`}
+                  aria-hidden="true"
+                >
+                  {step.done ? <Check className="size-4" /> : formatNumber(index + 1, locale)}
+                </span>
+                <span className="grid gap-0.5">
+                  <span className="text-sm font-medium">
+                    {step.title}
+                    {step.count && !step.done ? <span className="text-muted-foreground font-normal"> · {step.count}</span> : null}
+                  </span>
+                  <span className="text-muted-foreground text-xs">{step.hint}</span>
+                  <span className="text-xs font-medium">
+                    {step.done ? copy.stepDone : index === currentStep ? copy.stepNow : copy.stepLater}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs">
+            <span>{copy.contractLabel}: <span className="text-foreground font-medium">{contractActive ? copy.contractActive : copy.contractDraft}</span></span>
+            <span>{copy.programmeBaselineLabel}: <span className="text-foreground font-medium">{result.contract.programmeStatus === "BaselineLocked" ? copy.baselineLocked : copy.baselinePending}</span></span>
+            {handover ? (
+              <span>{copy.contractVersionLabel}: <span className="text-foreground font-medium">{interpolate(copy.versionValue, { version: formatNumber(handover.contractBusinessVersion, locale) })}</span></span>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 
       {handover ? (
         <Card>
           <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <CardTitle>{interpolate(copy.handoverVersion, { version: formatNumber(handover.businessVersion, locale) })}</CardTitle>
                 <CardDescription>{copy.handoverVersionDescription}</CardDescription>
               </div>
-              <Badge variant="secondary">{interpolate(copy.signatureCount, { count: formatNumber(handover.signatures.length, locale) })}</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{interpolate(copy.signatureCount, { count: formatNumber(signedCount, locale) })}</Badge>
+                {contractActive && isResidentEngineer ? (
+                  <Button type="button" variant="outline" size="sm" onClick={openRevise}>
+                    {copy.reviseButton}
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Status label={copy.inspectionDate} value={localDate(handover.inspectionDate, locale)} />
-              <Status label={copy.effectiveDate} value={localDate(handover.effectiveDate, locale)} />
-              <Status label={copy.siteConditions} value={handover.siteConditions} />
-              <Status label={copy.constraints} value={handover.constraints} />
-              <Status label={copy.observations} value={handover.observations} />
-            </div>
-            <div className="space-y-2 border-t pt-4">
-              <h2 className="text-sm font-medium">{copy.supportingEvidence}</h2>
+          <CardContent className="grid gap-6">
+            <section className="grid gap-3">
+              <h2 className="text-sm font-semibold">{copy.detailsTitle}</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Status label={copy.inspectionDate} value={localDate(handover.inspectionDate, locale)} />
+                <Status label={copy.effectiveDate} value={localDate(handover.effectiveDate, locale)} />
+              </div>
+              <div className="grid gap-3">
+                <TextBlock label={copy.siteConditions} value={handover.siteConditions} />
+                <TextBlock label={copy.constraints} value={handover.constraints} />
+                <TextBlock label={copy.observations} value={handover.observations} />
+              </div>
+            </section>
+
+            <section className="grid gap-3 border-t pt-5">
+              <h2 className="text-sm font-semibold">{copy.supportingEvidence}</h2>
               {!handover.attachmentReady ? <p className="text-muted-foreground text-sm" role="status">{copy.attachmentRequired}</p> : null}
               {handover.attachments.length ? (
-                <ul className="space-y-2">
+                <ul className="grid gap-2">
                   {handover.attachments.map((attachment) => (
                     <li key={attachment.fileVersionId} className="rounded-md border p-3 text-sm">
                       <p className="font-medium break-words" dir="auto">{attachment.filename}</p>
                       <p className="text-muted-foreground text-xs">
-                        <bdi dir="ltr">{attachment.mediaType}</bdi>
-                        <span aria-hidden="true"> · </span>
                         <bdi dir="auto">{localDateTime(attachment.recordedAt, locale, timeZone)}</bdi>
                         <span aria-hidden="true"> · </span>
                         <ShortRef id={attachment.fileVersionId} />
@@ -440,21 +525,19 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                   ))}
                 </ul>
               ) : (
-                <p className="text-muted-foreground text-sm">
-                  {copy.noEvidence}
-                </p>
+                <p className="text-muted-foreground text-sm">{copy.noEvidence}</p>
               )}
-              {result.contract.state === "Active" &&
-              signerRole === "execution-resident-engineer" &&
-              handover.signatures.length === 0 ? (
-                <div className="space-y-2 rounded-md border p-3">
+              {contractActive && isResidentEngineer && signedCount === 0 ? (
+                <div className="grid gap-2 rounded-md border border-dashed p-3">
                   <label className="text-sm font-medium" htmlFor="handover-attachment">
                     {copy.addPrivateEvidence}
                   </label>
                   <FileDropInput
+                    key={uploadKey}
                     id="handover-attachment"
                     ref={attachmentFileInputRef}
                     type="file"
+                    accept="application/pdf,image/*"
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0] ?? null;
                       setAttachmentFile(file);
@@ -464,273 +547,133 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                     }}
                     disabled={attachmentPending}
                   />
-                  <Button onClick={uploadAttachment} disabled={attachmentPending || !attachmentFile}>
-                    {attachmentPending ? copy.uploading : copy.attachExactVersion}
-                  </Button>
-                  {message ? (
-                    <p className="text-muted-foreground text-sm" role="status">
-                      {message}
-                    </p>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button type="button" onClick={uploadAttachment} disabled={attachmentPending || !attachmentFile}>
+                      {attachmentPending ? copy.uploading : copy.attachExactVersion}
+                    </Button>
+                    {message ? <p className="text-muted-foreground text-sm" role="status">{message}</p> : null}
+                  </div>
                   <p className="text-muted-foreground text-xs">{copy.attachmentPrivacy}</p>
                 </div>
               ) : null}
-              {handover.signatures.length > 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  {copy.attachmentReadOnly}
-                </p>
+              {signedCount > 0 ? <p className="text-muted-foreground text-xs">{copy.attachmentReadOnly}</p> : null}
+            </section>
+
+            <section className="grid gap-3 border-t pt-5">
+              <h2 className="text-sm font-semibold">{copy.signOffTitle}</h2>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {Object.entries(roleLabels).map(([role, label]) => {
+                  const signature = handover.signatures.find((item) => item.roleId === role);
+                  const designatedId = signature?.actorCustomerAccountId ?? designatedFor[role];
+                  const name = designatedId ? handover.signerNames?.[designatedId] : undefined;
+                  return (
+                    <div key={role} className="grid gap-2 rounded-md border p-3">
+                      <span className="grid gap-0.5">
+                        {name ? <bdi className="text-sm font-medium" dir="auto">{name}</bdi> : null}
+                        <span className={name ? "text-muted-foreground text-xs" : "text-sm font-medium"}>{label}</span>
+                      </span>
+                      <Badge variant={signature ? "default" : "secondary"} className="w-fit">
+                        {signature ? interpolate(copy.signedAt, { date: localDateTime(signature.recordedAt, locale, timeZone) }) : copy.pending}
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+              {signoffContent}
+              {result.contract.programmeStatus === "PendingApproval" && result.contract.siteActivation === "Available" ? (
+                <p className="text-muted-foreground text-sm">{copy.siteAvailableWithPendingBaseline}</p>
               ) : null}
-            </div>
-            <div className="space-y-2 border-t pt-4">
-              <h2 className="text-sm font-medium">{copy.requiredParties}</h2>
-              {Object.entries(roleLabels).map(([role, label]) => {
-                const signature = handover.signatures.find((item) => item.roleId === role);
-                return (
-                  <div key={role} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
-                    <span className="text-sm">{label}</span>
-                    <Badge variant={signature ? "default" : "secondary"}>
-                      {signature ? interpolate(copy.signedAt, { date: localDateTime(signature.recordedAt, locale, timeZone) }) : copy.pending}
-                    </Badge>
-                  </div>
-                );
-              })}
-            </div>
-            {result.contract.state === "Active" && signerRole === "execution-resident-engineer" ? (
-              <form className="space-y-4 border-t pt-4" onSubmit={revise}>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-medium">{copy.revisionTitle}</h2>
-                  <p className="text-muted-foreground text-sm">
-                    {copy.revisionDescription}
-                  </p>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label
-                    className="flex flex-col gap-1 text-sm font-medium"
-                    htmlFor="handover-revision-inspection-date"
-                  >
-                    {copy.inspectionDate}
-                    <input
-                      id="handover-revision-inspection-date"
-                      className="rounded-md border bg-transparent px-3 py-2 text-sm"
-                      type="date"
-                      value={revisionFields.inspectionDate}
-                      onChange={(event) => {
-                        revisionCommandId.current = "";
-                        markDirty("handover:revision");
-                        setRevisionFields((fields) => ({ ...fields, inspectionDate: event.currentTarget.value }));
-                      }}
-                      disabled={revisionPending}
-                      required
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-effective-date">
-                    {copy.effectiveDate}
-                    <input
-                      id="handover-revision-effective-date"
-                      className="rounded-md border bg-transparent px-3 py-2 text-sm"
-                      type="date"
-                      value={revisionFields.effectiveDate}
-                    onChange={(event) => {
-                      revisionCommandId.current = "";
-                      markDirty("handover:revision");
-                      setRevisionFields((fields) => ({ ...fields, effectiveDate: event.currentTarget.value }));
-                    }}
-                      disabled={revisionPending}
-                      required
-                    />
-                  </label>
-                </div>
-                <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-site-conditions">
-                  {copy.siteConditions}
-                  <textarea
-                    id="handover-revision-site-conditions"
-                    className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
-                    value={revisionFields.siteConditions}
-                    onChange={(event) => {
-                      revisionCommandId.current = "";
-                      markDirty("handover:revision");
-                      setRevisionFields((fields) => ({ ...fields, siteConditions: event.currentTarget.value }));
-                    }}
-                    disabled={revisionPending}
-                    maxLength={10000}
-                    required
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-constraints">
-                  {copy.constraints}
-                  <textarea
-                    id="handover-revision-constraints"
-                    className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
-                    value={revisionFields.constraints}
-                    onChange={(event) => {
-                      revisionCommandId.current = "";
-                      markDirty("handover:revision");
-                      setRevisionFields((fields) => ({ ...fields, constraints: event.currentTarget.value }));
-                    }}
-                    disabled={revisionPending}
-                    maxLength={10000}
-                    required
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-observations">
-                  {copy.observations}
-                  <textarea
-                    id="handover-revision-observations"
-                    className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
-                    value={revisionFields.observations}
-                    onChange={(event) => {
-                      revisionCommandId.current = "";
-                      markDirty("handover:revision");
-                      setRevisionFields((fields) => ({ ...fields, observations: event.currentTarget.value }));
-                    }}
-                    disabled={revisionPending}
-                    maxLength={10000}
-                    required
-                  />
-                </label>
-                <div className="space-y-2">
-                  <Button type="submit" disabled={revisionPending}>
-                    {revisionPending ? copy.recordingRevision : copy.createRevision}
-                  </Button>
-                  {revisionMessage ? (
-                    <p className="text-muted-foreground text-sm" role="status">
-                      {revisionMessage}
-                    </p>
-                  ) : null}
-                </div>
-              </form>
-            ) : null}
-            {signoffContent}
-            {result.contract.programmeStatus === "PendingApproval" && result.contract.siteActivation === "Available" ? (
-              <p className="text-muted-foreground border-t pt-4 text-sm">
-                {copy.siteAvailableWithPendingBaseline}
-              </p>
-            ) : null}
+            </section>
           </CardContent>
         </Card>
       ) : (
         <Card>
           <CardHeader>
             <CardTitle>{copy.noHandoverTitle}</CardTitle>
-            <CardDescription>
-              {copy.noHandoverDescription}
-            </CardDescription>
+            <CardDescription>{copy.noHandoverDescription}</CardDescription>
           </CardHeader>
-          <CardContent>
-            {(() => {
-              if (result.contract.state !== "Active")
-                return (
-                  <p className="text-muted-foreground text-sm">
-                    {copy.createInactive}
-                  </p>
-                );
-              if (!eligibleSigners)
-                return (
-                  <p className="text-muted-foreground text-sm">
-                    {copy.createUnavailable}
-                  </p>
-                );
-              if (
-                eligibleSigners.ownerProjectManagers.length === 0 ||
-                eligibleSigners.contractorSiteManagers.length === 0
-              )
-                return (
-                  <p className="text-muted-foreground text-sm">
-                    {copy.missingEligibleSigners}
-                  </p>
-                );
-              return (
-                <form className="space-y-4" onSubmit={create}>
-                  <p className="text-muted-foreground text-sm">
-                    {copy.createDescription}
-                  </p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <HandoverDateInput
-                      id="handover-create-inspection-date"
-                      label={copy.inspectionDate}
-                      value={createFields.inspectionDate}
-                      disabled={createPending}
-                      onChange={(value) => {
-                        createCommandId.current = "";
-                        markDirty("handover:create");
-                        setCreateFields((fields) => ({ ...fields, inspectionDate: value }));
-                      }}
-                    />
-                    <HandoverDateInput
-                      id="handover-create-effective-date"
-                      label={copy.effectiveDate}
-                      value={createFields.effectiveDate}
-                      disabled={createPending}
-                      onChange={(value) => {
-                        createCommandId.current = "";
-                        markDirty("handover:create");
-                        setCreateFields((fields) => ({ ...fields, effectiveDate: value }));
-                      }}
-                    />
-                  </div>
-                  <HandoverSignerSelect
-                    id="handover-create-owner-pm"
-                    label={copy.ownerProjectManager}
-                    value={createFields.designatedOwnerProjectManagerId}
-                    disabled={createPending}
-                    signers={eligibleSigners.ownerProjectManagers}
-                    placeholder={copy.selectCurrentSigner}
-                    onChange={(value) => {
-                      createCommandId.current = "";
-                      markDirty("handover:create");
-                      setCreateFields((fields) => ({ ...fields, designatedOwnerProjectManagerId: value }));
-                    }}
-                  />
-                  <HandoverSignerSelect
-                    id="handover-create-contractor-sm"
-                    label={copy.contractorSiteManager}
-                    value={createFields.designatedContractorSiteManagerId}
-                    disabled={createPending}
-                    signers={eligibleSigners.contractorSiteManagers}
-                    placeholder={copy.selectCurrentSigner}
-                    onChange={(value) => {
-                      createCommandId.current = "";
-                      markDirty("handover:create");
-                      setCreateFields((fields) => ({ ...fields, designatedContractorSiteManagerId: value }));
-                    }}
-                  />
-                  {(
-                    [
-                      ["siteConditions", copy.siteConditions],
-                      ["constraints", copy.constraints],
-                      ["observations", copy.observations],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <HandoverTextField
-                      key={field}
-                      id={`handover-create-${field}`}
-                      label={label}
-                      value={createFields[field]}
-                      disabled={createPending}
-                      onChange={(value) => {
-                        createCommandId.current = "";
-                        markDirty("handover:create");
-                        setCreateFields((fields) => ({ ...fields, [field]: value }));
-                      }}
-                    />
-                  ))}
-                  <div className="space-y-2">
-                    <Button type="submit" disabled={createPending}>
-                      {createPending ? copy.recordingHandover : copy.recordHandover}
-                    </Button>
-                    {createMessage ? (
-                      <p className="text-muted-foreground text-sm" role="status">
-                        {createMessage}
-                      </p>
-                    ) : null}
-                  </div>
-                </form>
-              );
-            })()}
+          <CardContent className="grid gap-3">
+            {!contractActive ? (
+              <p className="text-muted-foreground text-sm">{copy.createInactive}</p>
+            ) : !eligibleSigners ? (
+              <p className="text-muted-foreground text-sm">{copy.createUnavailable}</p>
+            ) : eligibleSigners.ownerProjectManagers.length === 0 || eligibleSigners.contractorSiteManagers.length === 0 ? (
+              <p className="text-muted-foreground text-sm">{copy.missingEligibleSigners}</p>
+            ) : (
+              <div>
+                <Button type="button" onClick={() => setCreateOpen(true)}>{copy.openRecordForm}</Button>
+              </div>
+            )}
+            {createMessage && !createOpen ? <p className="text-muted-foreground text-sm" role="status">{createMessage}</p> : null}
           </CardContent>
         </Card>
       )}
+
+      {eligibleSigners ? (
+        <Dialog open={createOpen} onOpenChange={(open) => !createPending && setCreateOpen(open)}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{copy.openRecordForm}</DialogTitle>
+              <DialogDescription>{copy.createDescription}</DialogDescription>
+            </DialogHeader>
+            <form id="handover-create-form" className="grid gap-4" onSubmit={create}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <HandoverDateInput id="handover-create-inspection-date" label={copy.inspectionDate} value={createFields.inspectionDate} disabled={createPending} onChange={(value) => updateCreate("inspectionDate", value)} />
+                <HandoverDateInput id="handover-create-effective-date" label={copy.effectiveDate} value={createFields.effectiveDate} disabled={createPending} onChange={(value) => updateCreate("effectiveDate", value)} />
+                <HandoverSignerSelect id="handover-create-owner-pm" label={copy.ownerProjectManager} value={createFields.designatedOwnerProjectManagerId} disabled={createPending} signers={eligibleSigners.ownerProjectManagers} placeholder={copy.selectCurrentSigner} onChange={(value) => updateCreate("designatedOwnerProjectManagerId", value)} />
+                <HandoverSignerSelect id="handover-create-contractor-sm" label={copy.contractorSiteManager} value={createFields.designatedContractorSiteManagerId} disabled={createPending} signers={eligibleSigners.contractorSiteManagers} placeholder={copy.selectCurrentSigner} onChange={(value) => updateCreate("designatedContractorSiteManagerId", value)} />
+              </div>
+              <HandoverTextField id="handover-create-siteConditions" label={copy.siteConditions} value={createFields.siteConditions} disabled={createPending} onChange={(value) => updateCreate("siteConditions", value)} />
+              <HandoverTextField id="handover-create-constraints" label={copy.constraints} value={createFields.constraints} disabled={createPending} onChange={(value) => updateCreate("constraints", value)} />
+              <HandoverTextField id="handover-create-observations" label={copy.observations} value={createFields.observations} disabled={createPending} onChange={(value) => updateCreate("observations", value)} />
+              {createMessage ? <p className="text-muted-foreground text-sm" role="status">{createMessage}</p> : null}
+            </form>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={createPending} onClick={() => setCreateOpen(false)}>{copy.cancel}</Button>
+              <Button type="submit" form="handover-create-form" disabled={createPending}>
+                {createPending ? copy.recordingHandover : copy.recordHandover}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+
+      {handover && isResidentEngineer ? (
+        <Dialog open={reviseOpen} onOpenChange={(open) => !revisionPending && setReviseOpen(open)}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{copy.revisionTitle}</DialogTitle>
+              <DialogDescription>{copy.revisionDescription}</DialogDescription>
+            </DialogHeader>
+            <form id="handover-revision-form" className="grid gap-4" onSubmit={revise}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <HandoverDateInput id="handover-revision-inspection-date" label={copy.inspectionDate} value={revisionFields.inspectionDate} disabled={revisionPending} onChange={(value) => updateRevision("inspectionDate", value)} />
+                <HandoverDateInput id="handover-revision-effective-date" label={copy.effectiveDate} value={revisionFields.effectiveDate} disabled={revisionPending} onChange={(value) => updateRevision("effectiveDate", value)} />
+              </div>
+              <HandoverTextField id="handover-revision-site-conditions" label={copy.siteConditions} value={revisionFields.siteConditions} disabled={revisionPending} onChange={(value) => updateRevision("siteConditions", value)} />
+              <HandoverTextField id="handover-revision-constraints" label={copy.constraints} value={revisionFields.constraints} disabled={revisionPending} onChange={(value) => updateRevision("constraints", value)} />
+              <HandoverTextField id="handover-revision-observations" label={copy.observations} value={revisionFields.observations} disabled={revisionPending} onChange={(value) => updateRevision("observations", value)} />
+              {revisionMessage ? <p className="text-muted-foreground text-sm" role="status">{revisionMessage}</p> : null}
+            </form>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={revisionPending} onClick={() => setReviseOpen(false)}>{copy.cancel}</Button>
+              <Button type="submit" form="handover-revision-form" disabled={revisionPending}>
+                {revisionPending ? copy.recordingRevision : copy.createRevision}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </>
+  );
+}
+
+function TextBlock({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid gap-1 rounded-md bg-muted/40 p-3">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words" dir="auto">{value}</p>
+    </div>
   );
 }
 

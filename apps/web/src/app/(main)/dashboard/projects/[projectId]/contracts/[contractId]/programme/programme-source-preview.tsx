@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
@@ -12,7 +12,8 @@ type Preview =
   | null
   | { status: "loading" | "failed" | "denied" | "unavailable" | "unsupported" }
   | { status: "pdf" | "image"; url: string; mediaType?: string }
-  | { status: "text"; text: string };
+  | { status: "text"; text: string }
+  | { status: "activities" };
 
 export function ProgrammeSourcePreview({
   contractId,
@@ -20,12 +21,15 @@ export function ProgrammeSourcePreview({
   version,
   fileVersionId,
   locale,
+  activitiesView,
 }: {
   contractId: string;
   programmeId: string;
   version: number;
   fileVersionId: string;
   locale: Locale;
+  /** Owner request 19 Dec 2026: a P6 (.xer/.xml) or CSV file has no viewer, so show the activities read from it. */
+  activitiesView?: ReactNode;
 }) {
   const copy = programmeCopy[locale];
   const [preview, setPreview] = useState<Preview>(null);
@@ -53,6 +57,7 @@ export function ProgrammeSourcePreview({
       if (response.status === 503) { setPreview({ status: "unavailable" }); return; }
       if (!response.ok || response.headers.get("content-type") !== "application/octet-stream" || response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff") throw new Error("Programme source preview failed");
       const file = await readBoundedPrivateFilePreview(response);
+      if (activitiesView && (file.status !== "ready" || (file.format !== "pdf" && file.format !== "image"))) { setPreview({ status: "activities" }); return; }
       if (file.status !== "ready") { setPreview({ status: "unsupported" }); return; }
       if (file.format === "pdf") {
         const url = URL.createObjectURL(new Blob([file.bytes], { type: "application/pdf" }));
@@ -84,6 +89,7 @@ export function ProgrammeSourcePreview({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="mx-auto h-auto max-w-full object-contain" src={preview.url} alt={copy.previewTitle} onError={() => setPreview({ status: "unsupported" })} />
         </div> : null}
+        {preview.status === "activities" ? <div className="grid gap-2"><p className="text-sm text-muted-foreground">{copy.previewActivities}</p>{activitiesView}</div> : null}
         {preview.status === "text" ? <pre dir="auto" className="max-h-[min(70vh,800px)] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted/40 p-4 text-sm">{preview.text}</pre> : null}
       </div> : null}
     </div>

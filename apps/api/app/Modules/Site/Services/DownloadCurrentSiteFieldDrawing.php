@@ -67,15 +67,20 @@ final readonly class DownloadCurrentSiteFieldDrawing
             return ['status' => 'inaccessible'];
         }
 
-        $version = $this->versions->findOriginalVersionForExactOwnerScope(
-            $fieldDocument->fileVersionId,
-            $contract->projectId,
-            $contract->awardedCompanyId,
-            $contract->id,
-            'shop-drawing',
-            $fieldDocument->shopDrawingId,
-            $fieldDocument->shopDrawingBusinessVersion,
-        );
+        // The file is attached when the shop drawing is sent (business version 1); approving it for field moves the
+        // drawing to a later version, so the file is looked up under either (owner report 20 Dec 2026).
+        $version = null;
+        foreach (array_unique([$fieldDocument->shopDrawingBusinessVersion, 1]) as $businessVersion) {
+            $version ??= $this->versions->findOriginalVersionForExactOwnerScope(
+                $fieldDocument->fileVersionId,
+                $contract->projectId,
+                $contract->awardedCompanyId,
+                $contract->id,
+                'shop-drawing',
+                $fieldDocument->shopDrawingId,
+                $businessVersion,
+            );
+        }
         if ($version === null) {
             return ['status' => 'inaccessible'];
         }

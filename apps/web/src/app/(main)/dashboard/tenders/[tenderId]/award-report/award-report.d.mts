@@ -22,6 +22,8 @@ export type AwardLetter = {
   state: "issued" | "accepted" | "declined";
   awardedAt: string | null;
   reason: string | null;
+  /** Why the CEO did not award the committee's recommended bid; null when he followed it or there was none. */
+  differsReason?: string | null;
   respondedAt: string | null;
   responseReason: string | null;
 };

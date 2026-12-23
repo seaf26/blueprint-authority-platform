@@ -52,7 +52,7 @@ export function AccessAdministrationWorkspace({
           </CardDescription>
         </CardHeader>
         {typeof roleOptions === "object" ? (
-          <CardContent><GiveRoleForm locale={locale} options={roleOptions} onRoleGiven={setIssuedGrant} /></CardContent>
+          <CardContent><GiveRoleForm locale={locale} options={roleOptions} held={initialManageableGrants.map((grant) => ({ accountId: grant.targetAccountId, roleId: grant.roleId, scope: grant.scope, grantId: grant.grantId, recordVersion: grant.recordVersion, disciplines: Array.isArray(grant.restrictions?.disciplines) ? (grant.restrictions.disciplines as string[]) : undefined }))} onRoleGiven={setIssuedGrant} /></CardContent>
         ) : null}
       </Card>
       {typeof roleOptions === "object" && typeof roleOptions.committee_ai_review === "boolean" ? (
