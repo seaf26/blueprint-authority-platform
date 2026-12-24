@@ -14,6 +14,7 @@ Pick what you need and click it:
 |---|---|
 | Understand what the project is and who uses it | [1. What the project is](#what) |
 | Understand how it is built and its parts | [2. How it is built (architecture)](#architecture) |
+| Just see it working, with nothing to install | [The easy way: try it on the live site](#try-live) |
 | Run it on your own computer from zero | [3. Set it up on your own computer](#setup) |
 | Work with the same data as the live site | [Same data as production](#production-data) |
 | Start it again on another day | [Every day after that](#every-day) |
@@ -31,6 +32,7 @@ Pick what you need and click it:
   - [How permissions work](#permissions)
   - [A few rules the code follows](#rules)
   - [How a change reaches the live site](#release)
+- [The easy way: try it on the live site (no setup)](#try-live)
 - [3. Set it up on your own computer, step by step](#setup)
   - [Step 1: Install five programs (once)](#step-1)
   - [Step 2: Download the project](#step-2)
@@ -173,6 +175,32 @@ flowchart LR
 ```
 
 Every push to `main` goes live by itself. Details are in [go-live-runbook.md](docs/go-live-runbook.md).
+
+---
+
+<a id="try-live"></a>
+
+## The easy way: try it on the live site (no setup)
+
+If you only want to see the system working, you do not need to install anything. It is easier to open the live (production) project:
+
+1. Open **https://srv1821736.hstgr.cloud**
+2. Sign in with one of the practice accounts. The accounts and their passwords are in [`test-plan.html`](https://github.com/seaf26/blueprint-authority-setup-data/blob/main/test-plan.html) in the setup-data repository. Download the file and open it in a browser.
+3. If you want a ready scenario to follow, use [`5-minute-scenario.html`](https://github.com/seaf26/blueprint-authority-setup-data/blob/main/5-minute-scenario.html) from the same repository. It walks through one tender from start to finish, scene by scene, with what to click in each one.
+
+**The scenario, only if you want to test it.** Open one browser window (a separate browser profile) for each account:
+
+| Scene | Window | Side | Sign in as | What happens |
+|---|---|---|---|---|
+| 1 | 1 | Public | nobody (not signed in) | The public website and its 3D building. |
+| 2 | 2 | Owner | Sanabel company admin | Gives roles and names the tender committee (chair and member). |
+| 3 | 3 | Owner | Sherif Ashour, `procurement@sanabel.example.test` | Builds the BOQ from the library, creates and publishes an invite-only tender, saves the committee. |
+| 4 | 4 | Contractor | Tarek Shalaby Jr, `director@sahm.example.test` | Uploads the six company documents and sends them for review. |
+| 5 | 5 | Contractor | Mahmoud Eid, `estimator@sahm.example.test` | Prices the BOQ from his company's library, seals and submits the bid. |
+| 6 | 6 | Owner | Laila Saad, `chair@sanabel.example.test` | Opens an earlier tender: prices side by side and the AI price review. |
+| 7 | 7 | Contractor | Omar Zaki, `siteeng@sahm.example.test` | Sends an inspection request from site. |
+
+Good to know: the scenario was written as a script for a 5-minute recording, so it also has lines to read aloud; you can ignore them. The tender in it has real deadlines minutes apart, so scenes 3 to 5 must be done in order and without long breaks. Scenes 1, 6 and 7 can be tried on their own at any time.
 
 ---
 
