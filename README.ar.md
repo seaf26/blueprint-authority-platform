@@ -499,6 +499,8 @@ php artisan identity-access:bootstrap-platform-admin you@example.com --name="You
 
 **الطريقة السريعة:** حزمة البيانات محفوظة في مستودع منفصل اسمه `seaf26/blueprint-authority-setup-data` ومعها ملفات إعدادات جاهزة، فتعمل مساعدات الذكاء الاصطناعي وعارض لوحات AutoCAD أيضًا. إذا أعطاك المالك صلاحية عليه، افتح https://github.com/seaf26/blueprint-authority-setup-data واتبع الخطوات في ملف README الخاص به بدلًا من باقي هذا القسم.
 
+**المفاتيح السرية:** أرسل سيف ملفًا على واتساب إلى الرقم 01551183965. الملف فيه كل المفاتيح السرية وهو نسخة من ملف `.env` الخاص بالموقع الحي. لا تستخدمه كملف `.env` كامل عندك لأنه مضبوط على الخادم الحي. انسخ منه فقط القيم التي تحتاجها إلى `apps/api/.env`: `ANTHROPIC_API_KEY` و `AUTODESK_CLIENT_ID` و `AUTODESK_CLIENT_SECRET` و `AUTODESK_BUCKET`، ثم اجعل `SITE_ASSISTANT_ENABLED=true` و `AUTODESK_VIEWER_ENABLED=true`، واحفظ، وأعد تشغيل `php artisan serve`. أبقِ هذا الملف خاصًا ولا تضعه أبدًا في GitHub.
+
 **أولًا، احصل على حزمة البيانات من مالك المشروع.** هي غير موجودة على GitHub أبدًا. المالك يرسلها لك بشكل خاص. تحتوي على:
 
 | العنصر | ما هو |
