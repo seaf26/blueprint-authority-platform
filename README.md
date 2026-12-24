@@ -6,6 +6,8 @@
 
 It is built for the Egyptian market. English and Arabic are equal: every page works in both, and Arabic pages run right to left.
 
+https://github.com/user-attachments/assets/04ab2226-b66c-40fe-9891-6b72a9be29a9
+
 ## Agenda
 
 Pick what you need and click it:
