@@ -1,5 +1,7 @@
 # Blueprint Authority: دليل المشروع
 
+<div dir="rtl">
+
 [English](PROJECT-GUIDE.md) · **العربية**
 
 هذا الدليل ثلاثة أجزاء:
@@ -48,15 +50,19 @@ Blueprint Authority موقع يدير مشروع البناء من أول لوح
 - **الـ API** هو المطبخ: يقوم بالعمل الحقيقي ويطبّق كل القواعد.
 - **قاعدة البيانات** هي المخزن: لا يدخله إلا المطبخ.
 
+</div>
+
 ```mermaid
 flowchart LR
-    P["Person<br/>(browser or phone)"] --> W["Web app<br/>apps/web · Next.js"]
-    W -->|"asks, on the person's behalf"| A["API<br/>apps/api · Laravel"]
-    A --> D[("MySQL<br/>database")]
-    A --> F["Uploaded files<br/>(private storage)"]
-    A -.->|"live server only"| R["Redis<br/>(background jobs)"]
-    A -.->|"optional"| X["Email · AI helper<br/>· drawing viewer"]
+ P["Person<br/>(browser or phone)"] --> W["Web app<br/>apps/web · Next.js"]
+ W -->|"asks, on the person's behalf"| A["API<br/>apps/api · Laravel"]
+ A --> D[("MySQL<br/>database")]
+ A --> F["Uploaded files<br/>(private storage)"]
+ A -.->|"live server only"| R["Redis<br/>(background jobs)"]
+ A -.->|"optional"| X["Email · AI helper<br/>· drawing viewer"]
 ```
+
+<div dir="rtl">
 
 1. الشخص يفتح صفحة، و**تطبيق الويب** يبنيها.
 2. لأي بيانات، تطبيق الويب يسأل **الـ API**. المتصفح لا يكلّم الـ API مباشرة ولا يحمل رمز الدخول؛ تطبيق الويب يحتفظ به عنده. (المبرمجون يسمّون هذا نمط BFF.)
@@ -109,11 +115,15 @@ flowchart LR
 
 ### كيف يصل التغيير إلى الموقع الحي
 
+</div>
+
 ```mermaid
 flowchart LR
-    C["Change pushed to<br/>main on GitHub"] --> G["GitHub Actions<br/>deploy.yml"]
-    G --> S["Live server:<br/>build · back up ·<br/>update database · restart"]
+ C["Change pushed to<br/>main on GitHub"] --> G["GitHub Actions<br/>deploy.yml"]
+ G --> S["Live server:<br/>build · back up ·<br/>update database · restart"]
 ```
+
+<div dir="rtl">
 
 كل دفع إلى `main` ينزل على الموقع الحي تلقائيًا. التفاصيل في [go-live-runbook.md](go-live-runbook.md).
 
@@ -145,21 +155,29 @@ flowchart LR
 
 تأكد أن كل شيء موجود. افتح الطرفية ونفّذ هذه الأوامر واحدًا واحدًا. كل أمر يجب أن يطبع رقم إصدار، لا رسالة خطأ:
 
+</div>
+
 ```
 git --version
 ```
+
 ```
 docker --version
 ```
+
 ```
 php --version
 ```
+
 ```
 composer --version
 ```
+
 ```
 node --version
 ```
+
+<div dir="rtl">
 
 `php` يجب أن يكون 8.3 أو أحدث، و `node` يجب أن يكون 22 أو أحدث.
 
@@ -167,15 +185,21 @@ node --version
 
 اختر مجلدًا له، مثل Documents. في الطرفية:
 
+</div>
+
 ```
 cd Documents
 ```
+
 ```
 git clone https://github.com/seaf26/blueprint-authority-platform.git
 ```
+
 ```
 cd blueprint-authority-platform
 ```
+
+<div dir="rtl">
 
 إذا طلب GitHub تسجيل الدخول، استخدم حسابًا أُعطي صلاحية على المشروع.
 
@@ -185,9 +209,13 @@ cd blueprint-authority-platform
 
 داخل مجلد المشروع:
 
+</div>
+
 ```
 docker compose -p blueprint-foundation -f docker-compose.foundation.yml up -d mysql
 ```
+
+<div dir="rtl">
 
 أول مرة ينزّل MySQL ويأخذ بضع دقائق. ينشئ قاعدة بيانات فارغة اسمها `blueprint_authority_test` على المنفذ `33306`.
 
@@ -195,19 +223,29 @@ docker compose -p blueprint-foundation -f docker-compose.foundation.yml up -d my
 
 ادخل مجلد الـ API:
 
+</div>
+
 ```
 cd apps/api
 ```
 
+<div dir="rtl">
+
 **4أ. نزّل ما يحتاجه الـ API:**
+
+</div>
 
 ```
 composer install
 ```
 
+<div dir="rtl">
+
 **4ب. أنشئ ملف إعدادات الـ API.** في مجلد `apps/api` ملف اسمه `.env.example`. اعمل نسخة منه في نفس المجلد وسمِّ النسخة `.env` (فقط `.env` بدون أي شيء قبل النقطة).
 
 **4ج. عدّل `.env`.** افتحه في Visual Studio Code أو Notepad. ابحث عن كل سطر من هذه وغيّره ليطابق:
+
+</div>
 
 ```
 APP_URL=http://127.0.0.1:8000
@@ -218,18 +256,28 @@ QUEUE_CONNECTION=sync
 CACHE_STORE=file
 ```
 
+<div dir="rtl">
+
 ثم أضف هذين السطرين في آخر الملف:
+
+</div>
 
 ```
 WEB_APP_URL=http://localhost:3000
 IDENTITY_ACCESS_BFF_SHARED_SECRET=
 ```
 
+<div dir="rtl">
+
 **4د. اصنع قيمتين سريتين.** نفّذ هذا الأمر **مرتين**. كل مرة يطبع نصًا عشوائيًا طويلًا:
+
+</div>
 
 ```
 php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
 ```
+
+<div dir="rtl">
 
 - الصق النص **الأول** بعد `IDENTITY_ACCESS_BFF_SHARED_SECRET=` في `.env`، واحفظه في ورقة ملاحظات؛ ستحتاجه في الخطوة 5.
 - الصق النص **الثاني** بعد `TENDER_FINANCIAL_ENVELOPE_KEY=` في `.env`. (هذا المفتاح يقفل أسعار المتقدمين. بدونه يفشل ختم العطاء.)
@@ -238,37 +286,57 @@ php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
 
 **4هـ. أنشئ مفتاح التطبيق:**
 
+</div>
+
 ```
 php artisan key:generate
 ```
 
+<div dir="rtl">
+
 **4و. أنشئ جداول قاعدة البيانات.** يأخذ من دقيقتين إلى خمس:
+
+</div>
 
 ```
 php artisan migrate
 ```
 
+<div dir="rtl">
+
 كل سطر يجب أن ينتهي بكلمة `DONE`.
 
 **4ز. أنشئ مفاتيح تسجيل الدخول:**
+
+</div>
 
 ```
 php artisan passport:keys
 ```
 
+<div dir="rtl">
+
 **4ح. أنشئ عميل تسجيل الدخول لتطبيق الويب:**
+
+</div>
 
 ```
 php artisan passport:client --password --name="Blueprint web app"
 ```
 
+<div dir="rtl">
+
 يطبع **Client ID** و **Client Secret**. انسخهما إلى ورقة الملاحظات الآن. السر يظهر مرة واحدة فقط.
 
 **4ط. شغّل الـ API:**
 
+</div>
+
 ```
 php artisan serve
 ```
+
+<div dir="rtl">
 
 يقول `Server running on [http://127.0.0.1:8000]`. **اترك هذه النافذة مفتوحة.** الـ API يتوقف إذا أغلقتها.
 
@@ -278,17 +346,27 @@ php artisan serve
 
 افتح نافذة طرفية **ثانية** (واترك الأولى تعمل). اذهب إلى مجلد تطبيق الويب داخل مجلد المشروع:
 
+</div>
+
 ```
 cd Documents/blueprint-authority-platform/apps/web
 ```
 
+<div dir="rtl">
+
 **5أ. نزّل ما يحتاجه تطبيق الويب** (بضع دقائق):
+
+</div>
 
 ```
 npm ci
 ```
 
+<div dir="rtl">
+
 **5ب. أنشئ ملف إعدادات الويب.** في مجلد `apps/web` أنشئ ملفًا جديدًا اسمه `.env.local` وضع فيه هذه الأسطر الخمسة، واملأ القيم الثلاث من ورقة ملاحظاتك:
+
+</div>
 
 ```
 IDENTITY_API_BASE_URL=http://127.0.0.1:8000
@@ -298,13 +376,19 @@ PASSPORT_BFF_CLIENT_SECRET=<the Client Secret from step 4h>
 PASSPORT_BFF_REDIRECT_URI=http://localhost:3000/api/auth/callback
 ```
 
+<div dir="rtl">
+
 قيمة `IDENTITY_ACCESS_BFF_SHARED_SECRET` يجب أن تكون **متطابقة تمامًا** في `apps/api/.env` و `apps/web/.env.local`. بها يتعرّف التطبيقان على بعضهما.
 
 **5ج. شغّل تطبيق الويب:**
 
+</div>
+
 ```
 npm run dev
 ```
+
+<div dir="rtl">
 
 عندما يقول `Ready` افتح **http://localhost:3000** في المتصفح. يجب أن ترى الصفحة الرئيسية لـ Blueprint Authority. **اترك هذه النافذة مفتوحة أيضًا.**
 
@@ -314,12 +398,17 @@ npm run dev
 
 افتح نافذة طرفية **ثالثة**، اذهب إلى `apps/api`، ونفّذ هذا ببريدك واسمك:
 
+</div>
+
 ```
 cd Documents/blueprint-authority-platform/apps/api
 ```
+
 ```
 php artisan identity-access:bootstrap-platform-admin you@example.com --name="Your Name"
 ```
+
+<div dir="rtl">
 
 على جهازك لا يُرسل بريد حقيقي. الدعوة تُكتب في ملف بدلًا من ذلك:
 
@@ -351,23 +440,33 @@ php artisan identity-access:bootstrap-platform-admin you@example.com --name="You
 
 **بعد الخطوة 3 (تشغيل قاعدة البيانات)، حمّل البيانات الحية.** داخل مجلد المشروع نفّذ هذه الأوامر الثلاثة. غيّر المسار في الأمر الأول إلى مكان ملفك:
 
+</div>
+
 ```
 docker compose -p blueprint-foundation -f docker-compose.foundation.yml cp ../blueprint-data/database.sql.gz mysql:/tmp/database.sql.gz
 ```
+
 ```
 docker compose -p blueprint-foundation -f docker-compose.foundation.yml exec mysql mysql -uroot -e "CREATE DATABASE IF NOT EXISTS blueprint_authority CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 ```
+
 ```
 docker compose -p blueprint-foundation -f docker-compose.foundation.yml exec mysql sh -c "gunzip -c /tmp/database.sql.gz | mysql -uroot --default-character-set=utf8mb4 blueprint_authority"
 ```
+
+<div dir="rtl">
 
 الأمر الأخير يأخذ دقيقة أو دقيقتين ولا يطبع شيئًا إذا نجح.
 
 **في الخطوة 4ج** استخدم اسم قاعدة البيانات هذا بدلًا من السابق:
 
+</div>
+
 ```
 DB_DATABASE=blueprint_authority
 ```
+
+<div dir="rtl">
 
 **في الخطوة 4د** اصنع النص العشوائي الأول لـ `IDENTITY_ACCESS_BFF_SHARED_SECRET` كما هو. لكن في `TENDER_FINANCIAL_ENVELOPE_KEY` الصق **المفتاح الذي أعطاك إياه المالك**، لا مفتاحًا جديدًا.
 
@@ -377,9 +476,13 @@ DB_DATABASE=blueprint_authority
 
 **بدل الخطوة 4ز** لا تنفّذ `passport:keys`. فُكّ أرشيف التخزين داخل مجلد `storage` الخاص بالـ API. من داخل `apps/api`:
 
+</div>
+
 ```
 tar -xzf ../../../blueprint-data/uploaded-files-storage.tar.gz -C storage
 ```
+
+<div dir="rtl">
 
 (استخدم الاسم والمكان الحقيقيين لأرشيفك.) هذا يجلب الملفات المرفوعة ومفاتيح تسجيل الدخول.
 
@@ -400,20 +503,36 @@ tar -xzf ../../../blueprint-data/uploaded-files-storage.tar.gz -C storage
 
 1. شغّل **Docker Desktop** وانتظر حتى يعمل.
 2. في الطرفية الأولى، داخل مجلد المشروع:
-   ```
-   docker compose -p blueprint-foundation -f docker-compose.foundation.yml up -d mysql
-   ```
+</div>
+
+```
+docker compose -p blueprint-foundation -f docker-compose.foundation.yml up -d mysql
+```
+
+<div dir="rtl">
+
 3. في الطرفية الأولى، ثم:
-   ```
-   cd apps/api
-   ```
-   ```
-   php artisan serve
-   ```
+</div>
+
+```
+cd apps/api
+```
+
+```
+php artisan serve
+```
+
+<div dir="rtl">
+
 4. في الطرفية الثانية، داخل `apps/web`:
-   ```
-   npm run dev
-   ```
+</div>
+
+```
+npm run dev
+```
+
+<div dir="rtl">
+
 5. افتح http://localhost:3000.
 
 للإيقاف اضغط `Ctrl + C` في كل طرفية. بياناتك تبقى في قاعدة البيانات للمرة القادمة.
@@ -422,24 +541,33 @@ tar -xzf ../../../blueprint-data/uploaded-files-storage.tar.gz -C storage
 
 عندما يتغيّر المشروع على GitHub، أوقف التطبيقين (`Ctrl + C`)، ثم داخل مجلد المشروع:
 
+</div>
+
 ```
 git pull
 ```
+
 ```
 cd apps/api
 ```
+
 ```
 composer install
 ```
+
 ```
 php artisan migrate
 ```
+
 ```
 cd ../web
 ```
+
 ```
 npm ci
 ```
+
+<div dir="rtl">
 
 ثم شغّل التطبيقين من جديد.
 
@@ -486,3 +614,5 @@ npm ci
 | **المنفذ (Port)** | باب مرقّم على جهازك. تطبيق الويب يستخدم 3000، والـ API 8000، وقاعدة البيانات 33306. |
 | **RFI** | طلب استفسار: سؤال من الموقع إلى الاستشاري. |
 | **الطرفية (Terminal)** | النافذة التي تكتب فيها الأوامر. |
+
+</div>
