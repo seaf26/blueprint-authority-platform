@@ -408,7 +408,7 @@ You are now the platform administrator. From here you create companies (an owner
 
 Steps 1 to 6 give you an **empty** practice database. If you should work with **the same projects, tenders, accounts and files as the live site**, follow this section as well. It tells you what to do differently in each step.
 
-**The quick way:** the data package is kept in a separate repository, `seaf26/blueprint-authority-setup-data`, with ready-made settings files, so the AI helpers and the AutoCAD drawing viewer work too. If the owner has given you access to it, open https://github.com/seaf26/blueprint-authority-setup-data and follow the steps in its README instead of the rest of this section.
+**The quick way:** the data package is kept in a separate repository, `seaf26/blueprint-authority-setup-data`, with ready-made settings files, so the AI helpers and the AutoCAD drawing viewer work too. If the owner has given you access to it, open https://github.com/seaf26/blueprint-authority-setup-data and follow the steps in its README instead of the rest of this section. That repository also has `test-plan.html`: the test plan (in Arabic) with the practice accounts and their passwords, and step-by-step tests to follow.
 
 **The secret keys:** Saif sent a file on WhatsApp to the number 01551183965. It holds all the secret keys and is a copy of the live site's `.env` file. Do not use it as your whole `.env`, because it is set for the live server. Copy from it only the values you need into `apps/api/.env`: `ANTHROPIC_API_KEY`, `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` and `AUTODESK_BUCKET`, then set `SITE_ASSISTANT_ENABLED=true` and `AUTODESK_VIEWER_ENABLED=true`, save, and restart `php artisan serve`. Keep that file private and never put it in GitHub.
 
