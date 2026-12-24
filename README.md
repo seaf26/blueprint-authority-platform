@@ -442,7 +442,25 @@ Steps 1 to 6 give you an **empty** practice database. If you should work with **
 
 **The quick way:** the data package is kept in a separate repository, `seaf26/blueprint-authority-setup-data`, with ready-made settings files, so the AI helpers and the AutoCAD drawing viewer work too. If the owner has given you access to it, open https://github.com/seaf26/blueprint-authority-setup-data and follow the steps in its README instead of the rest of this section. That repository also has `test-plan.html`: the test plan (in Arabic) with the practice accounts and their passwords, and step-by-step tests to follow.
 
-**The secret keys:** Saif sent a file on WhatsApp to the number 01551183965. It holds all the secret keys and is a copy of the live site's `.env` file. Do not use it as your whole `.env`, because it is set for the live server. Copy from it only the values you need into `apps/api/.env`: `ANTHROPIC_API_KEY`, `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` and `AUTODESK_BUCKET`, then set `SITE_ASSISTANT_ENABLED=true` and `AUTODESK_VIEWER_ENABLED=true`, save, and restart `php artisan serve`. Keep that file private and never put it in GitHub.
+**The secret keys (the `production.env` file).** Saif Jamil sent you a file called `production.env` on WhatsApp, to the number 01551183965. It is a copy of the live server's `.env` file and holds all the secret keys. The keys for the AI helpers and the AutoCAD drawing viewer are not kept in GitHub, so this file is where you get them.
+
+**Do not use it as your whole `.env`.** It is written for the live server, and several of its lines are wrong on your own computer:
+
+- **Database:** it points to the live server's database address and password. Yours is at a different address with no password, so nothing would load.
+- **Redis:** it tells the app to use Redis for sessions, cache and background jobs. You do not have Redis running, so the app would stop with errors.
+- **Website address:** it says the site is at `https://srv1821736.hstgr.cloud`, so links and sign-in would send you to the live site instead of `localhost`.
+- **Sign-in:** it only allows sign-in over HTTPS. Your copy runs on plain `http://localhost`, so you would not stay signed in.
+- **Real emails:** it has the real mailbox switched on, so any invitation or notification you trigger while testing would go out as a real email.
+
+**What to do with it:**
+
+1. Use the ready-made `api.env` from the setup-data repository as your `apps/api/.env` (it is already set for your computer).
+2. Open `production.env` in Notepad or Visual Studio Code and find these four lines: `ANTHROPIC_API_KEY`, `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` and `AUTODESK_BUCKET`.
+3. In `apps/api/.env`, replace the four lines with the same names by those four lines.
+4. In `apps/api/.env`, also set `SITE_ASSISTANT_ENABLED=true` and `AUTODESK_VIEWER_ENABLED=true`.
+5. Save, then stop `php artisan serve` with `Ctrl + C` and start it again.
+
+Keep `production.env` private: do not forward it, and never put it in GitHub.
 
 **First, get the data package from the project owner.** It is never on GitHub. The owner sends it to you privately. It contains:
 
