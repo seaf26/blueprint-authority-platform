@@ -200,6 +200,8 @@ If you only want to see the system working, you do not need to install anything.
 | 6 | 6 | Owner | Laila Saad, `chair@sanabel.example.test` | Opens an earlier tender: prices side by side and the AI price review. |
 | 7 | 7 | Contractor | Omar Zaki, `siteeng@sahm.example.test` | Sends an inspection request from site. |
 
+The scenario says the files to upload are "in the Blueprint Authority folder on the Desktop". For you they are in the [`scenario-files`](https://github.com/seaf26/blueprint-authority-setup-data/tree/main/scenario-files) folder of the setup-data repository.
+
 Good to know: the scenario was written as a script for a 5-minute recording, so it also has lines to read aloud; you can ignore them. The tender in it has real deadlines minutes apart, so scenes 3 to 5 must be done in order and without long breaks. Scenes 1, 6 and 7 can be tried on their own at any time.
 
 ---
