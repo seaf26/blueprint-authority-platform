@@ -408,6 +408,8 @@ You are now the platform administrator. From here you create companies (an owner
 
 Steps 1 to 6 give you an **empty** practice database. If you should work with **the same projects, tenders, accounts and files as the live site**, follow this section as well. It tells you what to do differently in each step.
 
+**The quick way:** the data package is kept in a separate repository, `seaf26/blueprint-authority-setup-data`, with ready-made settings files, so the AI helpers and the AutoCAD drawing viewer work too. If the owner has given you access to it, open https://github.com/seaf26/blueprint-authority-setup-data and follow the steps in its README instead of the rest of this section.
+
 **First, get the data package from the project owner.** It is never on GitHub. The owner sends it to you privately. It contains:
 
 | Item | What it is |
