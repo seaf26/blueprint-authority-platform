@@ -201,10 +201,11 @@ If you only want to see the system working, you do not need to install anything.
 | 5 | 5 | Contractor | Mahmoud Eid, `estimator@sahm.example.test`<br>Password: `Bp-4jM571IYlJqbmpZv` | Prices the BOQ from his company's library, seals and submits the bid. |
 | 6 | 6 | Owner | Laila Saad, `chair@sanabel.example.test`<br>Password: `Bp-8pOO3TGyHl2weut0` | Opens an earlier tender: prices side by side and the AI price review. |
 | 7 | 7 | Contractor | Omar Zaki, `siteeng@sahm.example.test`<br>Password: `Bp-v263RCX4U33Uvg0a` | Sends an inspection request from site. |
+| 8 | 8 | Owner | Adel Kamel (CEO), `ceo@sanabel.example.test`<br>Password: `Bp-70QccaZlt70qf6NW` | Opens the project's Design page and views the drawing `ZH-A-101` (Ground floor plan). An extra scene, not in the 5-minute recording. |
 
 The scenario says the files to upload are "in the Blueprint Authority folder on the Desktop". For you they are in the [`scenario-files`](https://github.com/seaf26/blueprint-authority-setup-data/tree/main/scenario-files) folder of the setup-data repository.
 
-Good to know: the scenario was written as a script for a 5-minute recording, so it also has lines to read aloud; you can ignore them. The tender in it has real deadlines minutes apart, so scenes 3 to 5 must be done in order and without long breaks. Scenes 1, 6 and 7 can be tried on their own at any time.
+Good to know: the scenario was written as a script for a 5-minute recording, so it also has lines to read aloud; you can ignore them. The tender in it has real deadlines minutes apart, so scenes 3 to 5 must be done in order and without long breaks. Scenes 1, 6, 7 and 8 can be tried on their own at any time.
 
 ---
 
