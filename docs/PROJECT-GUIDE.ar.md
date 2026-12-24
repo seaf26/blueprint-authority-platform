@@ -503,6 +503,7 @@ tar -xzf ../../../blueprint-data/uploaded-files-storage.tar.gz -C storage
 
 1. شغّل **Docker Desktop** وانتظر حتى يعمل.
 2. في الطرفية الأولى، داخل مجلد المشروع:
+
 </div>
 
 ```
@@ -512,6 +513,7 @@ docker compose -p blueprint-foundation -f docker-compose.foundation.yml up -d my
 <div dir="rtl">
 
 3. في الطرفية الأولى، ثم:
+
 </div>
 
 ```
@@ -525,6 +527,7 @@ php artisan serve
 <div dir="rtl">
 
 4. في الطرفية الثانية، داخل `apps/web`:
+
 </div>
 
 ```
