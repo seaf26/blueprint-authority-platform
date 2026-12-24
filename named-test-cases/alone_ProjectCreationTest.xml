@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests\Feature\Projects\ProjectCreationTest" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" tests="4" assertions="66" errors="0" failures="0" skipped="0" time="68.727683">
+    <testcase name="test_owner_creates_a_non_operational_project_atomically_and_exact_retry_replays" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="30" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="29" time="66.280725"/>
+    <testcase name="test_project_creation_rejects_missing_authority_and_body_supplied_scope_without_writes" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="72" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="7" time="0.047880"/>
+    <testcase name="test_owner_can_set_optional_regional_settings_during_creation_and_retry_fingerprint_includes_them" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="86" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="14" time="2.322703"/>
+    <testcase name="test_project_creation_rejects_invalid_optional_regional_settings_without_writes" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="118" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="16" time="0.076375"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="apps\api\phpunit.xml" tests="8" assertions="144" errors="0" failures="0" skipped="0" time="110.267176">
+    <testsuite name="Unit" tests="1" assertions="10" errors="0" failures="0" skipped="0" time="0.154193">
+      <testsuite name="Tests\Unit\Payments\IpcMoneyPreviewTest" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" tests="1" assertions="10" errors="0" failures="0" skipped="0" time="0.154193">
+        <testcase name="test_gross_retention_and_net_add_up_and_incomplete_pricing_is_flagged" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" line="37" class="Tests\Unit\Payments\IpcMoneyPreviewTest" classname="Tests.Unit.Payments.IpcMoneyPreviewTest" assertions="10" time="0.154193"/>
+      </testsuite>
+    </testsuite>
+    <testsuite name="Feature" tests="7" assertions="134" errors="0" failures="0" skipped="0" time="110.112983">
+      <testsuite name="Tests\Feature\Contracts\ContractSiteHandoverTest" file="apps\api\tests\Feature\Contracts\ContractSiteHandoverTest.php" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="78.886974">
+        <testcase name="test_a_signer_cannot_sign_for_another_party_or_repeat_a_signature" file="apps\api\tests\Feature\Contracts\ContractSiteHandoverTest.php" line="671" class="Tests\Feature\Contracts\ContractSiteHandoverTest" classname="Tests.Feature.Contracts.ContractSiteHandoverTest" assertions="7" time="78.886974"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\ControlledEvidence\ExportScopedEvidenceFileVersionTest" file="apps\api\tests\Feature\ControlledEvidence\ExportScopedEvidenceFileVersionTest.php" tests="1" assertions="2" errors="0" failures="0" skipped="0" time="2.574452">
+        <testcase name="test_guessed_foreign_company_file_is_concealed_without_a_delivery_audit" file="apps\api\tests\Feature\ControlledEvidence\ExportScopedEvidenceFileVersionTest.php" line="142" class="Tests\Feature\ControlledEvidence\ExportScopedEvidenceFileVersionTest" classname="Tests.Feature.ControlledEvidence.ExportScopedEvidenceFileVersionTest" assertions="2" time="2.574452"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\FirstReleaseCycleTest" file="apps\api\tests\Feature\FirstReleaseCycleTest.php" tests="1" assertions="91" errors="0" failures="0" skipped="0" time="26.318978">
+        <testcase name="test_the_cycle_from_onboarding_to_an_unlocked_site" file="apps\api\tests\Feature\FirstReleaseCycleTest.php" line="62" class="Tests\Feature\FirstReleaseCycleTest" classname="Tests.Feature.FirstReleaseCycleTest" assertions="91" time="26.318978"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" tests="3" assertions="31" errors="0" failures="0" skipped="0" time="0.621588">
+        <testcase name="test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1255" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="20" time="0.353836"/>
+        <testcase name="test_financial_envelope_cipher_uses_a_fresh_96_bit_nonce_for_each_seal" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1866" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="3" time="0.101379"/>
+        <testcase name="test_bid_envelope_upload_is_idempotent_and_does_not_allow_replacement" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1924" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="0.166372"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\Tender\TenderPackagePublicationTest" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" tests="1" assertions="3" errors="0" failures="0" skipped="0" time="1.710991">
+        <testcase name="test_unauthorized_actor_cannot_publish" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="589" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="3" time="1.710991"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

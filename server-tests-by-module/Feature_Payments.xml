@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="76" assertions="717" errors="11" failures="23" skipped="0" time="171.561799">
+    <testsuite name="Tests\Feature\Payments\CertifyIpcQuantityTest" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" tests="53" assertions="416" errors="7" failures="22" skipped="0" time="170.178628">
+      <testcase name="test_contractor_claim_history_read_fixture_excludes_another_company_under_the_same_contract" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="40" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="5" time="96.855807"/>
+      <testcase name="test_payment_due_date_is_unavailable_until_the_owner_instruction_exists_and_needs_a_session" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="105" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="7" time="0.289357"/>
+      <testcase name="test_rival_with_persisted_exact_contract_read_grant_cannot_download_pinned_ipc_payment_evidence" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="123" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.178489">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_rival_with_persisted_exact_contract_read_grant_cannot_download_pinned_ipc_payment_evidence&#13;
+Expected response status code [201] but received 404.
+Failed asserting that 404 is identical to 201.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:137</failure>
+      </testcase>
+      <testcase name="test_re_can_return_to_qs_with_immutable_comments_then_contractor_submits_a_linked_revision_for_review_again" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="316" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="12" time="0.126469">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_re_can_return_to_qs_with_immutable_comments_then_contractor_submits_a_linked_revision_for_review_again&#13;
+Failed asserting that null is not null.
+&#13;
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:340</failure>
+      </testcase>
+      <testcase name="test_appointed_contract_scoped_qs_reduces_a_submitted_ipc_and_an_identical_retry_replays_it" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="542" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="5" time="0.090034">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_appointed_contract_scoped_qs_reduces_a_submitted_ipc_and_an_identical_retry_replays_it&#13;
+Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'10.000000000'
++'9.000000000'
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:579</failure>
+      </testcase>
+      <testcase name="test_multi_line_reduction_requires_exact_line_positions_and_persists_each_reason" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="642" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="12" time="0.103369"/>
+      <testcase name="test_quantity_dispute_submission_fails_closed_when_contract_action_capability_is_unset" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="705" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="2" time="0.113590">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_quantity_dispute_submission_fails_closed_when_contract_action_capability_is_unset&#13;
+Expected response status code [403] but received 400.
+Failed asserting that 400 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:724</failure>
+      </testcase>
+      <testcase name="test_contractor_dispute_options_expose_file_version_ids_without_internal_evidence_pins" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="730" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="7" time="0.102456"/>
+      <testcase name="test_quantity_dispute_query_exception_does_not_replay_a_receipt_after_login_identity_is_lost" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="765" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="6" time="0.095092"/>
+      <testcase name="test_independent_appointed_re_certifies_qs_claim_and_retry_preserves_the_first_clock_origin" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="812" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="7" time="0.095894">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_independent_appointed_re_certifies_qs_claim_and_retry_preserves_the_first_clock_origin&#13;
+Failed asserting that null is not null.
+&#13;
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:853</failure>
+      </testcase>
+      <testcase name="test_re_certification_rejects_a_qs_decision_for_a_different_concurrency_version" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="893" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="6" time="0.079190"/>
+      <testcase name="test_re_certification_history_requires_current_contract_read_and_keeps_the_recorded_contract_version_without_writes" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="925" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="26" time="0.145319">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_re_certification_history_requires_current_contract_read_and_keeps_the_recorded_contract_version_without_writes&#13;
+Expected response status code [404] but received 200.
+Failed asserting that 200 is identical to 404.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:151
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:962</failure>
+      </testcase>
+      <testcase name="test_owner_ceo_locks_the_exact_qs_and_re_certified_claim_as_an_unpaid_instruction_and_replays_it" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="969" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.117807">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_ceo_locks_the_exact_qs_and_re_certified_claim_as_an_unpaid_instruction_and_replays_it&#13;
+Expected response status code [202] but received 403.
+Failed asserting that 403 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:991</failure>
+      </testcase>
+      <testcase name="test_owner_payment_status_history_projects_only_the_exact_payable_and_verified_installment_totals_as_statuses" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1035" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.100675">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_payment_status_history_projects_only_the_exact_payable_and_verified_installment_totals_as_statuses&#13;
+Expected response status code [202] but received 403.
+Failed asserting that 403 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:36
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1043</failure>
+      </testcase>
+      <testsuite name="Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_payment_status_history_fails_closed_for_wrong_currency_or_ipc_version" tests="2" assertions="6" errors="0" failures="2" skipped="0" time="0.185857">
+        <testcase name="test_owner_payment_status_history_fails_closed_for_wrong_currency_or_ipc_version with data set &quot;currency comparison is exact&quot;" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1127" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.087071">
+          <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_payment_status_history_fails_closed_for_wrong_currency_or_ipc_version with data set "currency comparison is exact"&#13;
+Expected response status code [202] but received 403.
+Failed asserting that 403 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:36
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1135</failure>
+        </testcase>
+        <testcase name="test_owner_payment_status_history_fails_closed_for_wrong_currency_or_ipc_version with data set &quot;IPC business version is exact&quot;" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1127" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.098787">
+          <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_payment_status_history_fails_closed_for_wrong_currency_or_ipc_version with data set "IPC business version is exact"&#13;
+Expected response status code [202] but received 403.
+Failed asserting that 403 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:36
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1135</failure>
+        </testcase>
+      </testsuite>
+      <testcase name="test_owner_dispute_records_reason_routes_to_re_and_blocks_instruction_until_immutable_response" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1188" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="7" time="0.108405">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_dispute_records_reason_routes_to_re_and_blocks_instruction_until_immutable_response&#13;
+Expected response status code [201] but received 403.
+Failed asserting that 403 is identical to 201.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1204</failure>
+      </testcase>
+      <testcase name="test_owner_finance_requires_its_explicit_capability_and_the_owner_stage_denies_missing_or_stale_consultant_sources_without_writes" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1333" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.060879">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_finance_requires_its_explicit_capability_and_the_owner_stage_denies_missing_or_stale_consultant_sources_without_writes&#13;
+Expected response status code [409] but received 403.
+Failed asserting that 403 is identical to 409.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:191
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1340</failure>
+      </testcase>
+      <testcase name="test_separately_authorised_owner_finance_locks_an_unpaid_instruction" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1365" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="8" time="0.120126">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_separately_authorised_owner_finance_locks_an_unpaid_instruction&#13;
+Expected response status code [202] but received 403.
+Failed asserting that 403 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1378</failure>
+      </testcase>
+      <testcase name="test_owner_adds_the_missing_payable_once_to_an_instruction_approved_without_one" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1383" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="22" time="0.230022"/>
+      <testcase name="test_re_certification_requires_qs_source_current_scope_and_separate_actor_without_partial_writes" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1443" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="22" time="0.110157"/>
+      <testcase name="test_re_queue_is_exact_pending_only_and_omits_actor_ids" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1468" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="17" time="0.148040"/>
+      <testcase name="test_re_can_preview_only_the_exact_qs_evidence_pinned_to_the_pending_line" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1514" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="0" time="0.070972">
+        <error type="Illuminate\Database\UniqueConstraintViolationException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_re_can_preview_only_the_exact_qs_evidence_pinned_to_the_pending_line&#13;
+Illuminate\Database\UniqueConstraintViolationException: SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'a1000000-0000-0000-0000-000000000003' for key 'company_subscriptions.company_subscription_one_per_company' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: insert into `company_subscriptions` (`id`, `company_id`, `current_plan_version_id`, `state`, `business_version`, `record_version`, `created_at`, `updated_at`) values (5c5cc7e1-f907-45cd-bea1-0291a5e45d69, a1000000-0000-0000-0000-000000000003, 04504231-c0ef-42f5-99ce-d1b9b1ad3217, active, 1, 1, 2026-12-24 14:42:26, 2026-12-24 14:42:26))
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\MySqlConnection.php:44
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4262
+apps\api\tests\Support\SeedsCompanyOperationalSubscription.php:39
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1518</error>
+      </testcase>
+      <testcase name="test_re_qs_evidence_stream_requires_the_current_evidence_company_after_queue_authorization" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1561" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="24" time="0.190032"/>
+      <testcase name="test_qs_evidence_upload_rejects_a_customer_account_switch_before_receipt_write" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1658" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.103129">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_qs_evidence_upload_rejects_a_customer_account_switch_before_receipt_write&#13;
+Expected response status code [404] but received 201.
+Failed asserting that 201 is identical to 404.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:151
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1708</failure>
+      </testcase>
+      <testcase name="test_qs_source_evidence_preview_rejects_a_guessed_file_version_not_pinned_to_the_claim_line" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1716" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="4" time="0.146422"/>
+      <testcase name="test_qs_source_evidence_preview_does_not_audit_a_private_stream_without_a_determinable_length" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1729" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="2" time="0.091787">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_qs_source_evidence_preview_does_not_audit_a_private_stream_without_a_determinable_length&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Payment IPC claim history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `payment_ipc_claim_lines` set `evidence_refs` = [{"fileVersionId":"bdad8d73-3cfc-4ce9-a9d6-a741c05a08c1","fileId":"d959ddb1-b713-4541-a5d8-4eb5e8e7e54a","objectVersionId":"968f7dd8-1c1f-45c5-9a1b-e48be04beb25","checksumSha256":"1a7c9a237959180f9aea7b1346571ddfa7057b0c814558cf2908b7c97d3bb426","scope":{"projectId":"a2000000-0000-0000-0000-000000000001","companyId":"a1000000-0000-0000-0000-000000000003","contractId":"a3000000-0000-0000-0000-000000000001"},"owningBusinessVersion":{"recordType":"ipc-claim-line","recordId":"aa000000-0000-0000-0000-000000000001","businessVersion":1}}] where `id` = aa000000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1745</error>
+      </testcase>
+      <testcase name="test_re_and_owner_qs_decision_evidence_do_not_audit_an_unstatable_stream" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1782" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="11" time="0.152818">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_re_and_owner_qs_decision_evidence_do_not_audit_an_unstatable_stream&#13;
+Expected response status code [503] but received 404.
+Failed asserting that 404 is identical to 503.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1843</failure>
+      </testcase>
+      <testcase name="test_owner_can_preview_only_exact_qs_evidence_for_a_pending_claim_and_revocation_hides_it" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1856" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="4" time="0.149066">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_can_preview_only_exact_qs_evidence_for_a_pending_claim_and_revocation_hides_it&#13;
+Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1886</failure>
+      </testcase>
+      <testcase name="test_quantity_dispute_evidence_route_hides_guessed_disputes_and_wrong_audience" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1907" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.111492"/>
+      <testcase name="test_rival_with_exact_contract_read_cannot_fetch_pinned_quantity_dispute_evidence" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="1924" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.110281">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_rival_with_exact_contract_read_cannot_fetch_pinned_quantity_dispute_evidence&#13;
+Expected response status code [200] but received 404.
+Failed asserting that 404 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:1996</failure>
+      </testcase>
+      <testcase name="test_contractor_dispute_option_evidence_route_hides_guessed_or_unpinned_file_versions" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2142" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="2" time="0.108832"/>
+      <testcase name="test_awarded_contractor_can_preview_consultant_inspection_evidence_pinned_to_its_dispute_option" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2152" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.082353">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_awarded_contractor_can_preview_consultant_inspection_evidence_pinned_to_its_dispute_option&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Payment IPC claim history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `payment_ipc_claim_lines` set `evidence_refs` = [{"fileVersionId":"af000000-0000-4000-8000-000000000041","fileId":"af000000-0000-4000-8000-000000000043","objectVersionId":"ipc-dispute-option-source-af000000-0000-4000-8000-000000000041","checksumSha256":"11f704eb408fcffcfd224f79dfc83fafeba2d1d2b58f32e122b23313e80f54c3","scope":{"projectId":"a2000000-0000-0000-0000-000000000001","companyId":"a1000000-0000-0000-0000-000000000003","contractId":"a3000000-0000-0000-0000-000000000001"},"owningBusinessVersion":{"recordType":"inspection-evidence","recordId":"ad000000-0000-0000-0000-000000000001","businessVersion":1}}] where `id` = aa000000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2413
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2156</error>
+      </testcase>
+      <testcase name="test_contractor_dispute_option_rejects_inspection_evidence_pinned_to_a_different_company_than_the_accepted_quantity" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2207" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.075620">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_contractor_dispute_option_rejects_inspection_evidence_pinned_to_a_different_company_than_the_accepted_quantity&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Payment IPC claim history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `payment_ipc_claim_lines` set `evidence_refs` = [{"fileVersionId":"af000000-0000-4000-8000-000000000041","fileId":"af000000-0000-4000-8000-000000000043","objectVersionId":"ipc-dispute-option-source-af000000-0000-4000-8000-000000000041","checksumSha256":"11f704eb408fcffcfd224f79dfc83fafeba2d1d2b58f32e122b23313e80f54c3","scope":{"projectId":"a2000000-0000-0000-0000-000000000001","companyId":"a1000000-0000-0000-0000-000000000001","contractId":"a3000000-0000-0000-0000-000000000001"},"owningBusinessVersion":{"recordType":"inspection-evidence","recordId":"ad000000-0000-0000-0000-000000000001","businessVersion":1}}] where `id` = aa000000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2413
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2211</error>
+      </testcase>
+      <testcase name="test_contractor_dispute_option_evidence_rejects_a_foreign_company_shop_drawing_without_audit" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2247" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.110948">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_contractor_dispute_option_evidence_rejects_a_foreign_company_shop_drawing_without_audit&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Payment IPC claim history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `payment_ipc_claim_lines` set `evidence_refs` = [{"fileVersionId":"af000000-0000-4000-8000-000000000042","fileId":"af000000-0000-4000-8000-000000000044","objectVersionId":"ipc-dispute-option-source-af000000-0000-4000-8000-000000000042","checksumSha256":"11f704eb408fcffcfd224f79dfc83fafeba2d1d2b58f32e122b23313e80f54c3","scope":{"projectId":"a2000000-0000-0000-0000-000000000001","companyId":"a1000000-0000-0000-0000-000000000006","contractId":"a3000000-0000-0000-0000-000000000001"},"owningBusinessVersion":{"recordType":"shop-drawing","recordId":"bb000000-0000-4000-8000-000000000041","businessVersion":1}}] where `id` = aa000000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2413
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2267</error>
+      </testcase>
+      <testcase name="test_contractor_dispute_option_evidence_rejects_a_tampered_source_binding_before_stream_open_or_audit" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2291" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.081473">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_contractor_dispute_option_evidence_rejects_a_tampered_source_binding_before_stream_open_or_audit&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Payment IPC claim history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `payment_ipc_claim_lines` set `evidence_refs` = [{"fileVersionId":"af000000-0000-4000-8000-000000000042","fileId":"af000000-0000-4000-8000-000000000044","objectVersionId":"ipc-dispute-option-source-af000000-0000-4000-8000-000000000042","checksumSha256":"0000000000000000000000000000000000000000000000000000000000000000","scope":{"projectId":"a2000000-0000-0000-0000-000000000001","companyId":"a1000000-0000-0000-0000-000000000001","contractId":"a3000000-0000-0000-0000-000000000001"},"owningBusinessVersion":{"recordType":"shop-drawing","recordId":"bb000000-0000-4000-8000-000000000041","businessVersion":1}}] where `id` = aa000000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2413
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2295</error>
+      </testcase>
+      <testcase name="test_rival_contractor_with_exact_contract_dispute_grant_cannot_fetch_awarded_contractors_pinned_dispute_option_evidence" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2465" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="15" time="0.152845"/>
+      <testcase name="test_contractor_dispute_option_evidence_does_not_audit_an_unstatable_private_stream" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2544" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.154746">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_contractor_dispute_option_evidence_does_not_audit_an_unstatable_private_stream&#13;
+Expected response status code [503] but received 404.
+Failed asserting that 404 is identical to 503.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2604</failure>
+      </testcase>
+      <testcase name="test_owner_queue_lists_only_re_certified_uninstructed_quantities_without_financial_data" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2617" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.095896">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_queue_lists_only_re_certified_uninstructed_quantities_without_financial_data&#13;
+Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2624</failure>
+      </testcase>
+      <testcase name="test_owner_queue_and_instruction_deny_an_owner_actor_who_made_the_qs_or_re_decision" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2660" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="2" time="0.099035">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_queue_and_instruction_deny_an_owner_actor_who_made_the_qs_or_re_decision&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Payment IPC QS history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `payment_ipc_claim_qs_decisions` set `qs_customer_account_id` = a5000000-0000-0000-0000-000000000005 where `claim_id` = a4000000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2671</error>
+      </testcase>
+      <testcase name="test_owner_queue_marks_legacy_qs_decisions_without_line_breakdown" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2692" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.080901">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_owner_queue_marks_legacy_qs_decisions_without_line_breakdown&#13;
+Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2699</failure>
+      </testcase>
+      <testcase name="test_qs_and_re_queues_preserve_an_open_grade_b_condition_without_blocking_certification" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2703" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="12" time="0.086318"/>
+      <testcase name="test_qs_command_rejects_wrong_actor_scope_appointment_target_quantity_and_unexplained_reduction_without_writes" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2741" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="45" time="0.126227"/>
+      <testcase name="test_full_quantity_certification_accepts_no_reason_and_outbox_failure_rolls_back_all_qs_writes" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2783" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="2" time="0.166601">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_full_quantity_certification_accepts_no_reason_and_outbox_failure_rolls_back_all_qs_writes&#13;
+Failed asserting that 1 is identical to 0.
+&#13;
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:3466
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:2795</failure>
+      </testcase>
+      <testcase name="test_qs_decision_requires_the_current_completed_three_party_handover" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2805" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="6" time="67.141905"/>
+      <testcase name="test_appointed_qs_lists_only_the_exact_contracts_pending_submitted_quantity_claims" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2822" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="14" time="0.079168"/>
+      <testcase name="test_contract_read_scoped_qs_history_retains_exact_immutable_results_after_contract_version_changes" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2848" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="37" time="0.366369"/>
+      <testcase name="test_qs_queue_denies_a_revoked_contract_grant_or_execution_appointment" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="2993" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="6" time="0.105307"/>
+      <testcase name="test_qs_queue_includes_the_exact_signed_contract_item_baseline_without_financial_fields" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="3006" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="10" time="0.107301"/>
+      <testcase name="test_qs_queue_shows_only_prior_exact_line_qs_certifications_before_current_submission" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="3024" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="5" time="0.087217"/>
+      <testcase name="test_qs_queue_requires_the_current_completed_handover_and_does_not_disclose_another_contract" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="3112" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="4" time="0.082705"/>
+      <testcase name="test_qs_queue_excludes_a_claim_after_its_qs_decision_is_committed" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="3125" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="3" time="0.087966"/>
+      <testcase name="test_variation_proposal_and_separate_approvals_remain_outside_ipc_until_work_start_source_exists" file="apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php" line="3139" class="Tests\Feature\Payments\CertifyIpcQuantityTest" classname="Tests.Feature.Payments.CertifyIpcQuantityTest" assertions="1" time="0.115863">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\CertifyIpcQuantityTest::test_variation_proposal_and_separate_approvals_remain_outside_ipc_until_work_start_source_exists&#13;
+Expected response status code [201] but received 403.
+Failed asserting that 403 is identical to 201.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+apps\api\tests\Feature\Payments\CertifyIpcQuantityTest.php:3173</failure>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" tests="7" assertions="103" errors="0" failures="0" skipped="0" time="0.289122">
+      <testcase name="test_awarded_contractor_can_preview_only_a_file_pinned_to_a_verified_installment" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="33" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="24" time="0.065315"/>
+      <testcase name="test_unrelated_company_is_denied_before_file_metadata_or_audit_reads" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="85" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="4" time="0.055388"/>
+      <testcase name="test_payment_evidence_http_route_conceals_a_rival_company_with_grant_shaped_authority" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="111" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="25" time="0.034142"/>
+      <testcase name="test_payment_evidence_http_route_denies_rival_with_persisted_exact_contract_read_grant_before_file_or_audit_access" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="174" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="28" time="0.042385"/>
+      <testcase name="test_owner_finance_cannot_preview_an_unpinned_payment_transfer_or_read_its_metadata" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="288" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="12" time="0.030404"/>
+      <testcase name="test_awarded_contractor_cannot_preview_an_uploaded_transfer_until_an_installment_pins_it" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="320" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="6" time="0.030371"/>
+      <testcase name="test_owner_cannot_preview_payable_evidence_until_the_exact_file_is_recorded_as_approved_payable" file="apps\api\tests\Feature\Payments\DownloadIpcPaymentEvidenceTest.php" line="351" class="Tests\Feature\Payments\DownloadIpcPaymentEvidenceTest" classname="Tests.Feature.Payments.DownloadIpcPaymentEvidenceTest" assertions="4" time="0.031117"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Payments\PaymentInstallmentAuthorizationTest" file="apps\api\tests\Feature\Payments\PaymentInstallmentAuthorizationTest.php" tests="3" assertions="48" errors="0" failures="0" skipped="0" time="0.146430">
+      <testcase name="test_verification_requires_the_explicit_exact_contract_finance_permission" file="apps\api\tests\Feature\Payments\PaymentInstallmentAuthorizationTest.php" line="24" class="Tests\Feature\Payments\PaymentInstallmentAuthorizationTest" classname="Tests.Feature.Payments.PaymentInstallmentAuthorizationTest" assertions="9" time="0.042114"/>
+      <testcase name="test_exact_installment_replay_returns_its_stored_partial_result_after_later_settlement" file="apps\api\tests\Feature\Payments\PaymentInstallmentAuthorizationTest.php" line="58" class="Tests\Feature\Payments\PaymentInstallmentAuthorizationTest" classname="Tests.Feature.Payments.PaymentInstallmentAuthorizationTest" assertions="23" time="0.048817"/>
+      <testcase name="test_a_first_verified_installment_writes_only_columns_that_exist" file="apps\api\tests\Feature\Payments\PaymentInstallmentAuthorizationTest.php" line="147" class="Tests\Feature\Payments\PaymentInstallmentAuthorizationTest" classname="Tests.Feature.Payments.PaymentInstallmentAuthorizationTest" assertions="16" time="0.055499"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Payments\ReadContractorIpcClaimHistoryTest" file="apps\api\tests\Feature\Payments\ReadContractorIpcClaimHistoryTest.php" tests="2" assertions="11" errors="1" failures="0" skipped="0" time="0.090222">
+      <testcase name="test_awarded_contractor_reads_only_its_contract_claim_review_stages_without_payment_fields" file="apps\api\tests\Feature\Payments\ReadContractorIpcClaimHistoryTest.php" line="18" class="Tests\Feature\Payments\ReadContractorIpcClaimHistoryTest" classname="Tests.Feature.Payments.ReadContractorIpcClaimHistoryTest" assertions="5" time="0.056660">
+        <error type="ErrorException">Tests\Feature\Payments\ReadContractorIpcClaimHistoryTest::test_awarded_contractor_reads_only_its_contract_claim_review_stages_without_payment_fields&#13;
+ErrorException: Undefined property: stdClass::$state
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Bootstrap\HandleExceptions.php:262
+apps\api\app\Modules\Payments\Services\ReadContractorIpcClaimHistory.php:119
+apps\api\app\Modules\Payments\Services\ReadContractorIpcClaimHistory.php:69
+apps\api\tests\Feature\Payments\ReadContractorIpcClaimHistoryTest.php:71</error>
+      </testcase>
+      <testcase name="test_non_awarded_company_cannot_read_contractor_claim_history" file="apps\api\tests\Feature\Payments\ReadContractorIpcClaimHistoryTest.php" line="86" class="Tests\Feature\Payments\ReadContractorIpcClaimHistoryTest" classname="Tests.Feature.Payments.ReadContractorIpcClaimHistoryTest" assertions="6" time="0.033562"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Payments\ReadIpcPaymentPositionEventIdTest" file="apps\api\tests\Feature\Payments\ReadIpcPaymentPositionEventIdTest.php" tests="1" assertions="16" errors="0" failures="0" skipped="0" time="0.030785">
+      <testcase name="test_payment_position_exposes_event_id_separately_from_verified_transfer_id" file="apps\api\tests\Feature\Payments\ReadIpcPaymentPositionEventIdTest.php" line="18" class="Tests\Feature\Payments\ReadIpcPaymentPositionEventIdTest" classname="Tests.Feature.Payments.ReadIpcPaymentPositionEventIdTest" assertions="16" time="0.030785"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Payments\SiteGradeAcceptedQuantityIpcJourneyTest" file="apps\api\tests\Feature\Payments\SiteGradeAcceptedQuantityIpcJourneyTest.php" tests="1" assertions="57" errors="1" failures="0" skipped="0" time="0.215066">
+      <testcase name="test_persisted_grade_a_and_open_grade_b_sources_flow_through_the_real_reader_into_an_idempotent_ipc_claim" file="apps\api\tests\Feature\Payments\SiteGradeAcceptedQuantityIpcJourneyTest.php" line="92" class="Tests\Feature\Payments\SiteGradeAcceptedQuantityIpcJourneyTest" classname="Tests.Feature.Payments.SiteGradeAcceptedQuantityIpcJourneyTest" assertions="57" time="0.215066">
+        <error type="TypeError">Tests\Feature\Payments\SiteGradeAcceptedQuantityIpcJourneyTest::test_persisted_grade_a_and_open_grade_b_sources_flow_through_the_real_reader_into_an_idempotent_ipc_claim&#13;
+TypeError: array_column(): Argument #1 ($array) must be of type array, null given
+&#13;
+apps\api\tests\Feature\Payments\SiteGradeAcceptedQuantityIpcJourneyTest.php:216</error>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Payments\SubmitIpcClaimTest" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" tests="9" assertions="66" errors="2" failures="1" skipped="0" time="0.611547">
+      <testcase name="test_payments_owns_immutable_ipc_claim_source_rows_and_command_receipts" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="30" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="4" time="0.064304"/>
+      <testcase name="test_ipc_submission_rejects_an_unmodelled_variation_order_before_any_claim_effect" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="38" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="6" time="0.081825"/>
+      <testcase name="test_ipc_submission_rejects_a_partial_server_draft_reference_before_any_claim_effect" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="62" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="7" time="0.044551"/>
+      <testcase name="test_ipc_submission_cannot_bypass_the_saved_draft" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="83" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="6" time="0.042825"/>
+      <testcase name="test_contractor_without_current_payment_submit_grant_is_denied" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="102" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="7" time="0.085695">
+        <error type="Mockery\Exception\InvalidCountException">Tests\Feature\Payments\SubmitIpcClaimTest::test_contractor_without_current_payment_submit_grant_is_denied&#13;
+Mockery\Exception\InvalidCountException: Method contractForSiteForUpdate('95000000-0000-0000-0000-000000000001') from Mockery_1_App_Modules_Contracts_Repositories_Contracts_SiteContractSourceReader should be called&#13;
+ exactly 1 times but called 0 times.
+&#13;
+apps\api\vendor\mockery\mockery\library\Mockery\CountValidator\Exact.php:34
+apps\api\vendor\mockery\mockery\library\Mockery\Expectation.php:755
+apps\api\vendor\mockery\mockery\library\Mockery\ExpectationDirector.php:204
+apps\api\vendor\mockery\mockery\library\Mockery\Container.php:432
+apps\api\vendor\mockery\mockery\library\Mockery\Container.php:365
+apps\api\vendor\mockery\mockery\library\Mockery.php:175
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithTestCaseLifecycle.php:153
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Testing\TestCase.php:95</error>
+      </testcase>
+      <testcase name="test_exact_claim_replay_fails_closed_when_a_versioned_site_source_reference_disagrees_with_its_line_snapshot" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="139" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="4" time="0.056382"/>
+      <testcase name="test_ipc_submission_is_denied_without_current_login_identity_at_transaction_recheck" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="185" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="9" time="0.060796"/>
+      <testcase name="test_authorized_contractor_submits_exact_a_and_b_sources_and_replay_is_idempotent" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="238" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="15" time="0.055823">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Payments\SubmitIpcClaimTest::test_authorized_contractor_submits_exact_a_and_b_sources_and_replay_is_idempotent&#13;
+Expected response status code [422] but received 403.
+Failed asserting that 403 is identical to 422.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:221
+apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php:289</failure>
+      </testcase>
+      <testcase name="test_site_payment_source_reader_requires_current_complete_grade_b_evidence_pins" file="apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php" line="460" class="Tests\Feature\Payments\SubmitIpcClaimTest" classname="Tests.Feature.Payments.SubmitIpcClaimTest" assertions="8" time="0.119345">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Payments\SubmitIpcClaimTest::test_site_payment_source_reader_requires_current_complete_grade_b_evidence_pins&#13;
+Illuminate\Database\QueryException: SQLSTATE[45000]: &lt;&lt;Unknown error&gt;&gt;: 1644 Site accepted grade/quantity history is immutable (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: update `site_inspection_grade_ab_decisions` set `inspection_photo_evidence_refs` = [{"scope":{"companyId":"93200000-0000-0000-0000-000000000003","projectId":"94200000-0000-0000-0000-000000000001","contractId":"95200000-0000-0000-0000-000000000001"},"fileId":"98200000-0000-0000-0000-000000000002","fileVersionId":"98200000-0000-0000-0000-000000000001","checksumSha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","objectVersionId":"inspection-photo-v1","owningBusinessVersion":{"recordId":"97600000-0000-0000-0000-000000000001","recordType":"inspection-evidence","businessVersion":2}}] where `id` = 97700000-0000-0000-0000-000000000001)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:616
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:568
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4422
+apps\api\tests\Feature\Payments\SubmitIpcClaimTest.php:513</error>
+      </testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>

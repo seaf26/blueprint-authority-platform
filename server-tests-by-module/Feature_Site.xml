@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="87" assertions="1015" errors="3" failures="7" skipped="0" time="416.411398">
+    <testsuite name="Tests\Feature\Site\ContractStaffTasksTest" file="apps\api\tests\Feature\Site\ContractStaffTasksTest.php" tests="5" assertions="64" errors="0" failures="0" skipped="0" time="117.128592">
+      <testcase name="test_the_site_manager_gives_a_task_to_own_staff_who_sees_it_and_marks_it_done" file="apps\api\tests\Feature\Site\ContractStaffTasksTest.php" line="134" class="Tests\Feature\Site\ContractStaffTasksTest" classname="Tests.Feature.Site.ContractStaffTasksTest" assertions="21" time="116.590333"/>
+      <testcase name="test_tasks_stay_inside_the_company_and_only_managers_give_them" file="apps\api\tests\Feature\Site\ContractStaffTasksTest.php" line="158" class="Tests\Feature\Site\ContractStaffTasksTest" classname="Tests.Feature.Site.ContractStaffTasksTest" assertions="14" time="0.119710"/>
+      <testcase name="test_bad_input_and_outside_links_are_refused" file="apps\api\tests\Feature\Site\ContractStaffTasksTest.php" line="178" class="Tests\Feature\Site\ContractStaffTasksTest" classname="Tests.Feature.Site.ContractStaffTasksTest" assertions="6" time="0.083922"/>
+      <testcase name="test_the_manager_moves_the_due_date_cancels_and_reopens_and_stale_versions_conflict" file="apps\api\tests\Feature\Site\ContractStaffTasksTest.php" line="190" class="Tests\Feature\Site\ContractStaffTasksTest" classname="Tests.Feature.Site.ContractStaffTasksTest" assertions="12" time="0.159578"/>
+      <testcase name="test_files_go_with_the_task_and_with_the_result_and_only_task_people_open_them" file="apps\api\tests\Feature\Site\ContractStaffTasksTest.php" line="205" class="Tests\Feature\Site\ContractStaffTasksTest" classname="Tests.Feature.Site.ContractStaffTasksTest" assertions="11" time="0.175049"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\ContractorDrawingSeriesMigrationTest" file="apps\api\tests\Feature\Site\ContractorDrawingSeriesMigrationTest.php" tests="1" assertions="2" errors="1" failures="0" skipped="0" time="128.799184">
+      <testcase name="test_series_migration_backfills_duplicate_legacy_drawing_numbers_as_one_ordered_series" file="apps\api\tests\Feature\Site\ContractorDrawingSeriesMigrationTest.php" line="26" class="Tests\Feature\Site\ContractorDrawingSeriesMigrationTest" classname="Tests.Feature.Site.ContractorDrawingSeriesMigrationTest" assertions="2" time="128.799184">
+        <error type="Illuminate\Database\QueryException">Tests\Feature\Site\ContractorDrawingSeriesMigrationTest::test_series_migration_backfills_duplicate_legacy_drawing_numbers_as_one_ordered_series&#13;
+Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 1452 Cannot add or update a child row: a foreign key constraint fails (`blueprint_authority_report_check_test`.`#sql-1f50_15c`, CONSTRAINT `scd_submitter_fk` FOREIGN KEY (`submitted_by_customer_account_id`) REFERENCES `customer_accounts` (`id`) ON DELETE RESTRI (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: blueprint_authority_report_check_test, SQL: alter table `site_contractor_drawings` add constraint `scd_parent_review_fk` foreign key (`parent_review_id`) references `site_contractor_drawing_reviews` (`id`) on delete restrict)
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:856
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:813
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Connection.php:592
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Schema\Blueprint.php:121
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Schema\Builder.php:702
+apps\api\vendor\laravel\framework\src\Illuminate\Database\Schema\Builder.php:510
+apps\api\vendor\laravel\framework\src\Illuminate\Support\Facades\Facade.php:363
+apps\api\database\migrations\2026_10_28_090100_create_site_contractor_drawing_reviews.php:34
+apps\api\tests\Feature\Site\ContractorDrawingSeriesMigrationTest.php:71</error>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\DailyProgressReportTest" file="apps\api\tests\Feature\Site\DailyProgressReportTest.php" tests="2" assertions="59" errors="0" failures="0" skipped="0" time="84.278914">
+      <testcase name="test_daily_report_storage_is_available_for_the_site_module" file="apps\api\tests\Feature\Site\DailyProgressReportTest.php" line="25" class="Tests\Feature\Site\DailyProgressReportTest" classname="Tests.Feature.Site.DailyProgressReportTest" assertions="2" time="84.040263"/>
+      <testcase name="test_unappointed_foreign_consultant_cannot_stream_a_pinned_daily_report_photo_or_create_a_delivery_audit" file="apps\api\tests\Feature\Site\DailyProgressReportTest.php" line="31" class="Tests\Feature\Site\DailyProgressReportTest" classname="Tests.Feature.Site.DailyProgressReportTest" assertions="57" time="0.238651"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\MeetingMinutesWorkflowTest" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" tests="13" assertions="184" errors="1" failures="1" skipped="0" time="78.540550">
+      <testcase name="test_resident_engineer_issues_immutable_minutes_with_open_action_audit_and_outbox" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="176" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="28" time="1.099886"/>
+      <testcase name="test_notification_preferences_are_not_mutated_after_the_login_mapping_is_removed" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="218" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="6" time="1.001205"/>
+      <testcase name="test_daily_report_command_center_list_is_scoped_to_authorized_issued_contract_reports" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="238" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="5" time="1.528893"/>
+      <testcase name="test_expired_subscription_keeps_scoped_reads_but_blocks_site_mutations" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="280" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="9" time="0.644082"/>
+      <testcase name="test_current_contract_scoped_meeting_history_returns_only_safe_summaries_and_conceals_wrong_or_revoked_scope" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="328" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="17" time="1.094007"/>
+      <testcase name="test_assigned_action_owner_completes_once_with_owned_exact_evidence_and_server_time" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="353" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="20" time="1.046051">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\MeetingMinutesWorkflowTest::test_assigned_action_owner_completes_once_with_owned_exact_evidence_and_server_time&#13;
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+ Array &amp;0 [
++    'recordId' =&gt; '81000000-0000-0000-0000-000000000012',
+     'recordType' =&gt; 'site-meeting-action',
+-    'recordId' =&gt; '81000000-0000-0000-0000-000000000012',
+     'businessVersion' =&gt; 1,
+ ]
+&#13;
+apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php:411</failure>
+      </testcase>
+      <testcase name="test_competing_mysql_action_completions_commit_once_without_duplicate_audit_or_outbox" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="638" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="4" time="0.778799">
+        <error type="ErrorException">Tests\Feature\Site\MeetingMinutesWorkflowTest::test_competing_mysql_action_completions_commit_once_without_duplicate_audit_or_outbox&#13;
+ErrorException: stream_socket_pair(): Failed to create sockets: [10042]: An unknown, invalid, or unsupported option or level was specified in a getsockopt or setsockopt call
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Bootstrap\HandleExceptions.php:262
+apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php:982
+apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php:657</error>
+      </testcase>
+      <testcase name="test_completed_action_evidence_download_requires_current_scoped_meeting_read_and_exact_version_membership" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="670" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="20" time="65.686643"/>
+      <testcase name="test_completed_action_evidence_download_rechecks_the_login_account_after_the_scoped_read" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="713" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="12" time="0.691238"/>
+      <testcase name="test_completed_action_evidence_with_an_unstatable_stream_returns_unavailable_without_audit" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="745" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="13" time="0.661700"/>
+      <testcase name="test_action_completion_rejects_an_otherwise_matching_evidence_version_without_the_current_contract_scope" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="795" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="5" time="0.907057"/>
+      <testcase name="test_issuing_minutes_rejects_an_otherwise_matching_issued_file_without_the_current_contract_scope" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="825" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="4" time="1.038946"/>
+      <testcase name="test_changed_decision_creates_a_linked_follow_up_without_changing_the_original" file="apps\api\tests\Feature\Site\MeetingMinutesWorkflowTest.php" line="856" class="Tests\Feature\Site\MeetingMinutesWorkflowTest" classname="Tests.Feature.Site.MeetingMinutesWorkflowTest" assertions="41" time="2.362043"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest" file="apps\api\tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest.php" tests="3" assertions="10" errors="0" failures="0" skipped="0" time="0.180863">
+      <testcase name="test_projection_is_scoped_to_actor_company_project_contract_revision_and_live_grants" file="apps\api\tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest.php" line="19" class="Tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest" classname="Tests.Feature.Site.SiteContractorDrawingReviewQueueProjectionCacheTest" assertions="7" time="0.075065"/>
+      <testcase name="test_invalidating_one_contract_does_not_clear_another_contract_projection" file="apps\api\tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest.php" line="33" class="Tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest" classname="Tests.Feature.Site.SiteContractorDrawingReviewQueueProjectionCacheTest" assertions="2" time="0.060138"/>
+      <testcase name="test_empty_candidate_lists_are_valid_cached_projections" file="apps\api\tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest.php" line="45" class="Tests\Feature\Site\SiteContractorDrawingReviewQueueProjectionCacheTest" classname="Tests.Feature.Site.SiteContractorDrawingReviewQueueProjectionCacheTest" assertions="1" time="0.045660"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\SiteRfiTest" file="apps\api\tests\Feature\Site\SiteRfiTest.php" tests="43" assertions="508" errors="0" failures="5" skipped="0" time="5.259022">
+      <testcase name="test_owner_ceo_project_report_includes_open_manual_and_grade_d_ncrs_with_explicit_unassigned_severity" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="130" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="78" time="0.271795"/>
+      <testcase name="test_site_rfi_storage_is_available_for_immutable_question_routing_answer_and_command_history" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="424" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="5" time="0.084533"/>
+      <testcase name="test_owner_project_manager_with_project_and_contract_reads_can_configure_the_project_quality_alert" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="433" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="4" time="0.099734"/>
+      <testcase name="test_resident_engineer_can_raise_an_independent_manual_ncr_with_exact_evidence_and_idempotency" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="464" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="11" time="0.154946">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\SiteRfiTest::test_resident_engineer_can_raise_an_independent_manual_ncr_with_exact_evidence_and_idempotency&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Site\SiteRfiTest.php:485</failure>
+      </testcase>
+      <testcase name="test_scoped_ncr_list_paginates_authorised_rows_after_unauthorised_candidates_without_leaking_them" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="664" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="17" time="0.395226"/>
+      <testcase name="test_ncr_deadline_change_rechecks_login_identity_before_loading_or_mutating_the_source" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="728" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="7" time="0.101984"/>
+      <testcase name="test_manual_ncr_deadline_retry_returns_its_exact_historical_revision_after_a_later_change" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="773" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="4" time="0.097718">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\SiteRfiTest::test_manual_ncr_deadline_retry_returns_its_exact_historical_revision_after_a_later_change&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Site\SiteRfiTest.php:816</failure>
+      </testcase>
+      <testcase name="test_rival_contractor_cannot_download_an_awarded_contractors_pinned_inspection_evidence" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="828" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="16" time="0.115816"/>
+      <testcase name="test_manual_ncr_evidence_download_requires_exact_record_membership_and_current_read_grant" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="910" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="16" time="0.161468">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\SiteRfiTest::test_manual_ncr_evidence_download_requires_exact_record_membership_and_current_read_grant&#13;
+Expected response status code [404] but received 200.
+Failed asserting that 200 is identical to 404.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:151
+apps\api\tests\Feature\Site\SiteRfiTest.php:962</failure>
+      </testcase>
+      <testcase name="test_manual_ncr_evidence_with_an_unstatable_private_stream_returns_unavailable_without_audit" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1006" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="11" time="0.138485"/>
+      <testcase name="test_manual_ncr_rejects_nonexact_evidence_inactive_grant_and_bad_wire_fields" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1057" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="5" time="0.138091"/>
+      <testcase name="test_contractor_rfi_options_expose_only_current_approved_drawings_without_file_authority" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1080" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="9" time="0.138712"/>
+      <testcase name="test_contractor_cannot_submit_an_rfi_before_site_handover_unlocks_the_contract" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1097" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="2" time="0.097860"/>
+      <testcase name="test_contractor_rfi_submit_requires_the_exact_completed_three_party_handover" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1108" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="2" time="0.082772"/>
+      <testcase name="test_contractor_rfi_submission_denies_a_superseded_design_drawing_source" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1119" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="2" time="0.082138"/>
+      <testcase name="test_contractor_rfi_submission_honors_the_grants_discipline_restriction" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1130" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="2" time="0.087928"/>
+      <testcase name="test_rfi_and_ncr_assistants_are_off_by_default_and_send_nothing" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1142" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="7" time="0.116248"/>
+      <testcase name="test_rfi_and_ncr_assistants_follow_the_forms_own_people" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1155" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="13" time="0.100534"/>
+      <testcase name="test_rfi_assistant_drafts_from_the_forms_own_drawings_and_records_use" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1182" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="14" time="0.096748"/>
+      <testcase name="test_ncr_assistant_keeps_to_the_engineers_disciplines_and_never_guesses_a_deadline" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1218" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="13" time="0.088353"/>
+      <testcase name="test_digest_warns_about_an_unanswered_rfi_in_plain_words_from_the_persons_own_registers" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1251" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="14" time="0.158321"/>
+      <testcase name="test_ask_your_project_is_off_by_default_and_only_for_managers" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1307" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="11" time="0.182004"/>
+      <testcase name="test_ask_your_project_answers_from_the_managers_records_and_drops_unknown_sources" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1324" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="19" time="0.098977"/>
+      <testcase name="test_assistant_helpers_follow_each_helpers_own_access" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1365" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="25" time="0.247096"/>
+      <testcase name="test_site_agent_plans_only_the_persons_own_forms_and_sends_nothing" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1410" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="24" time="0.166103"/>
+      <testcase name="test_contractor_submits_an_immutable_rfi_question_with_server_authorship_idempotency_audit_and_outbox" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1625" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="22" time="0.107933"/>
+      <testcase name="test_document_controller_routes_a_submitted_rfi_only_to_an_execution_appointed_engineer" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1681" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="3" time="0.108114">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\SiteRfiTest::test_document_controller_routes_a_submitted_rfi_only_to_an_execution_appointed_engineer&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Site\SiteRfiTest.php:1692</failure>
+      </testcase>
+      <testcase name="test_source_bound_notification_fails_closed_when_its_rfi_version_is_stale" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1766" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="16" time="0.106102"/>
+      <testcase name="test_site_notification_read_denies_contract_scoped_grant_without_recipient_account_binding" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1803" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="18" time="0.120345"/>
+      <testcase name="test_document_controller_cannot_route_after_the_current_handover_is_removed" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1877" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="1" time="0.076086"/>
+      <testcase name="test_design_consultant_cannot_answer_after_the_current_handover_is_removed" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1886" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="1" time="0.086703"/>
+      <testcase name="test_document_controller_can_list_submitted_questions_and_only_current_eligible_assignees" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1895" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="8" time="0.105550"/>
+      <testcase name="test_contractor_question_attachment_is_an_exact_immutable_rfi_pin" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1914" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="5" time="0.098959"/>
+      <testcase name="test_exact_appointed_design_consultant_issues_an_immutable_answer_against_current_revision" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="1926" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="12" time="0.112116">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\SiteRfiTest::test_exact_appointed_design_consultant_issues_an_immutable_answer_against_current_revision&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Site\SiteRfiTest.php:1954</failure>
+      </testcase>
+      <testcase name="test_answer_requires_the_exact_current_design_revision_linked_to_the_rfi_drawing" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2124" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="1" time="0.078855"/>
+      <testcase name="test_answer_attachment_upload_requires_the_rfi_exact_current_drawing_and_discipline" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2133" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="2" time="0.072961"/>
+      <testcase name="test_design_consultant_cannot_answer_outside_the_current_drawing_discipline_grant" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2144" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="1" time="0.061677"/>
+      <testcase name="test_design_response_options_show_only_routed_questions_and_their_exact_current_design_source" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2154" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="9" time="0.081984"/>
+      <testcase name="test_rfi_history_read_is_scoped_to_the_submitting_contractor_with_current_read_grant" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2175" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="11" time="0.075053"/>
+      <testcase name="test_contractor_rfi_history_shows_only_its_own_currently_readable_questions_and_formal_answers" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2207" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="10" time="0.145346"/>
+      <testcase name="test_rfi_attachment_download_requires_history_access_exact_reference_and_records_site_audit" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2230" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="46" time="0.150871"/>
+      <testcase name="test_rfi_attachment_with_an_unstatable_private_stream_returns_unavailable_without_audit" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2322" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="9" time="0.085478"/>
+      <testcase name="test_design_rfi_read_needs_the_exact_current_design_appointment_even_with_a_broad_grant" file="apps\api\tests\Feature\Site\SiteRfiTest.php" line="2363" class="Tests\Feature\Site\SiteRfiTest" classname="Tests.Feature.Site.SiteRfiTest" assertions="2" time="0.081298"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\SiteSavedOnSiteTest" file="apps\api\tests\Feature\Site\SiteSavedOnSiteTest.php" tests="3" assertions="22" errors="0" failures="0" skipped="0" time="0.265215">
+      <testcase name="test_the_sender_records_the_phone_time_once_and_contract_parties_read_it" file="apps\api\tests\Feature\Site\SiteSavedOnSiteTest.php" line="103" class="Tests\Feature\Site\SiteSavedOnSiteTest" classname="Tests.Feature.Site.SiteSavedOnSiteTest" assertions="11" time="0.106177"/>
+      <testcase name="test_only_the_sender_may_record_it_and_only_for_a_sent_record" file="apps\api\tests\Feature\Site\SiteSavedOnSiteTest.php" line="118" class="Tests\Feature\Site\SiteSavedOnSiteTest" classname="Tests.Feature.Site.SiteSavedOnSiteTest" assertions="5" time="0.077660"/>
+      <testcase name="test_a_time_after_arrival_or_older_than_a_phone_keeps_work_is_refused" file="apps\api\tests\Feature\Site\SiteSavedOnSiteTest.php" line="129" class="Tests\Feature\Site\SiteSavedOnSiteTest" classname="Tests.Feature.Site.SiteSavedOnSiteTest" assertions="6" time="0.081378"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Site\SiteTeamApprovalTest" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" tests="17" assertions="166" errors="1" failures="1" skipped="0" time="1.959059">
+      <testcase name="test_commencement_rechecks_the_login_account_mapping_inside_the_transaction" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="91" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="5" time="0.081900"/>
+      <testcase name="test_cv_upload_is_pinned_and_replayed_with_site_audit_and_outbox" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="111" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="13" time="0.113553"/>
+      <testcase name="test_awarded_contractor_and_assigned_consultant_can_read_contract_scoped_team_change_queue" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="130" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="11" time="0.167331"/>
+      <testcase name="test_approved_addition_is_included_in_the_composed_current_team" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="150" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="10" time="0.127864"/>
+      <testcase name="test_team_change_request_replays_same_command_and_rejects_changed_payload" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="170" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="8" time="0.106439">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Site\SiteTeamApprovalTest::test_team_change_request_replays_same_command_and_rejects_changed_payload&#13;
+Expected response status code [409] but received 503.
+Failed asserting that 503 is identical to 409.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:191
+apps\api\tests\Feature\Site\SiteTeamApprovalTest.php:188</failure>
+      </testcase>
+      <testcase name="test_assigned_consultant_can_download_the_exact_proposed_cv_and_delivery_is_audited" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="203" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="34" time="0.135400"/>
+      <testcase name="test_a_person_team_version_cannot_receive_a_second_cv_version_one" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="260" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="7" time="0.108326"/>
+      <testcase name="test_cv_versions_increase_monotonically_for_the_same_person_across_team_versions" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="271" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="14" time="0.112929"/>
+      <testcase name="test_uploaded_cv_file_version_cannot_be_mutated" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="297" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="2" time="0.092888"/>
+      <testcase name="test_approval_is_required_before_commencement_and_success_binds_exact_approval" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="308" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="15" time="0.114852">
+        <error type="ErrorException">Tests\Feature\Site\SiteTeamApprovalTest::test_approval_is_required_before_commencement_and_success_binds_exact_approval&#13;
+ErrorException: Undefined array key "payload"
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Bootstrap\HandleExceptions.php:262
+apps\api\tests\Feature\Site\SiteTeamApprovalTest.php:332
+apps\api\vendor\symfony\polyfill-php84\Php84.php:96
+apps\api\vendor\symfony\polyfill-php84\bootstrap.php:37
+apps\api\vendor\laravel\framework\src\Illuminate\Collections\Arr.php:323
+apps\api\vendor\laravel\framework\src\Illuminate\Collections\Collection.php:456
+apps\api\tests\Feature\Site\SiteTeamApprovalTest.php:332</error>
+      </testcase>
+      <testcase name="test_replacement_request_must_target_a_current_contract_team_member" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="420" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="4" time="0.084852"/>
+      <testcase name="test_addition_cannot_reuse_a_current_contract_team_member_id" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="435" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="4" time="0.107486"/>
+      <testcase name="test_team_change_request_requires_an_explicit_nullable_replacement_target" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="451" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="4" time="0.103642"/>
+      <testcase name="test_roster_member_from_another_company_cannot_be_used_as_replacement_target" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="463" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="4" time="0.109986"/>
+      <testcase name="test_approved_replacement_replaces_only_the_selected_current_team_member" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="486" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="7" time="0.124211"/>
+      <testcase name="test_only_one_pending_replacement_can_target_a_current_member" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="510" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="6" time="0.136600"/>
+      <testcase name="test_consultant_rejection_and_cv_scope_mismatch_never_authorize_start" file="apps\api\tests\Feature\Site\SiteTeamApprovalTest.php" line="528" class="Tests\Feature\Site\SiteTeamApprovalTest" classname="Tests.Feature.Site.SiteTeamApprovalTest" assertions="18" time="0.130802"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

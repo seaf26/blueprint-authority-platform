@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="9" assertions="69" errors="0" failures="0" skipped="0" time="65.443836">
+    <testsuite name="Tests\Feature\Notifications\AccountNotificationsTest" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" tests="6" assertions="37" errors="0" failures="0" skipped="0" time="64.179916">
+      <testcase name="test_a_person_added_to_a_project_sees_it_and_can_mark_it_read" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" line="52" class="Tests\Feature\Notifications\AccountNotificationsTest" classname="Tests.Feature.Notifications.AccountNotificationsTest" assertions="14" time="63.309670"/>
+      <testcase name="test_adding_yourself_or_an_old_grant_is_not_news" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" line="74" class="Tests\Feature\Notifications\AccountNotificationsTest" classname="Tests.Feature.Notifications.AccountNotificationsTest" assertions="4" time="0.419920"/>
+      <testcase name="test_read_all_marks_everything_and_never_touches_another_person" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" line="86" class="Tests\Feature\Notifications\AccountNotificationsTest" classname="Tests.Feature.Notifications.AccountNotificationsTest" assertions="4" time="0.155150"/>
+      <testcase name="test_someone_elses_item_cannot_be_marked_and_bad_bodies_are_refused" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" line="99" class="Tests\Feature\Notifications\AccountNotificationsTest" classname="Tests.Feature.Notifications.AccountNotificationsTest" assertions="3" time="0.077302"/>
+      <testcase name="test_new_design_comments_and_revisions_reach_only_people_who_may_read_them" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" line="109" class="Tests\Feature\Notifications\AccountNotificationsTest" classname="Tests.Feature.Notifications.AccountNotificationsTest" assertions="11" time="0.117263"/>
+      <testcase name="test_it_needs_a_signed_in_person" file="apps\api\tests\Feature\Notifications\AccountNotificationsTest.php" line="172" class="Tests\Feature\Notifications\AccountNotificationsTest" classname="Tests.Feature.Notifications.AccountNotificationsTest" assertions="1" time="0.100611"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Notifications\DailyDigestTest" file="apps\api\tests\Feature\Notifications\DailyDigestTest.php" tests="3" assertions="32" errors="0" failures="0" skipped="0" time="1.263920">
+      <testcase name="test_each_person_turns_the_digest_on_for_themselves" file="apps\api\tests\Feature\Notifications\DailyDigestTest.php" line="100" class="Tests\Feature\Notifications\DailyDigestTest" classname="Tests.Feature.Notifications.DailyDigestTest" assertions="14" time="0.373705"/>
+      <testcase name="test_the_digest_goes_once_a_day_after_eight_and_never_when_empty" file="apps\api\tests\Feature\Notifications\DailyDigestTest.php" line="117" class="Tests\Feature\Notifications\DailyDigestTest" classname="Tests.Feature.Notifications.DailyDigestTest" assertions="14" time="0.831319"/>
+      <testcase name="test_turning_it_off_stops_the_next_digest" file="apps\api\tests\Feature\Notifications\DailyDigestTest.php" line="153" class="Tests\Feature\Notifications\DailyDigestTest" classname="Tests.Feature.Notifications.DailyDigestTest" assertions="4" time="0.058896"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

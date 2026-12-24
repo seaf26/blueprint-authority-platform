@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests\Feature\FirstReleaseCycleTest" file="apps\api\tests\Feature\FirstReleaseCycleTest.php" tests="1" assertions="91" errors="0" failures="0" skipped="0" time="97.176256">
+    <testcase name="test_the_cycle_from_onboarding_to_an_unlocked_site" file="apps\api\tests\Feature\FirstReleaseCycleTest.php" line="62" class="Tests\Feature\FirstReleaseCycleTest" classname="Tests.Feature.FirstReleaseCycleTest" assertions="91" time="97.176256"/>
+  </testsuite>
+</testsuites>

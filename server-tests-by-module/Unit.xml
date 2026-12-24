@@ -1,0 +1,933 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="147" assertions="2618" errors="0" failures="1" skipped="0" time="3.186716">
+    <testsuite name="Tests\Unit\CompanyRates\RateLibraryValuesTest" file="apps\api\tests\Unit\CompanyRates\RateLibraryValuesTest.php" tests="4" assertions="42" errors="0" failures="0" skipped="0" time="0.033890">
+      <testcase name="test_item_is_tidied_and_costed" file="apps\api\tests\Unit\CompanyRates\RateLibraryValuesTest.php" line="26" class="Tests\Unit\CompanyRates\RateLibraryValuesTest" classname="Tests.Unit.CompanyRates.RateLibraryValuesTest" assertions="7" time="0.016517"/>
+      <testcase name="test_item_rejects_bad_values" file="apps\api\tests\Unit\CompanyRates\RateLibraryValuesTest.php" line="39" class="Tests\Unit\CompanyRates\RateLibraryValuesTest" classname="Tests.Unit.CompanyRates.RateLibraryValuesTest" assertions="12" time="0.001363"/>
+      <testcase name="test_buildup_prices_lines_with_overhead_then_profit" file="apps\api\tests\Unit\CompanyRates\RateLibraryValuesTest.php" line="56" class="Tests\Unit\CompanyRates\RateLibraryValuesTest" classname="Tests.Unit.CompanyRates.RateLibraryValuesTest" assertions="13" time="0.001190"/>
+      <testcase name="test_daily_report_activity_rows_accept_output_columns" file="apps\api\tests\Unit\CompanyRates\RateLibraryValuesTest.php" line="83" class="Tests\Unit\CompanyRates\RateLibraryValuesTest" classname="Tests.Unit.CompanyRates.RateLibraryValuesTest" assertions="10" time="0.014820"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest" file="apps\api\tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest.php" tests="3" assertions="8" errors="0" failures="0" skipped="0" time="0.006862">
+      <testcase name="test_malformed_json_is_unavailable" file="apps\api\tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest.php" line="10" class="Tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest" classname="Tests.Unit.Contracts.AcceptedLetterOfAwardReferenceTest" assertions="1" time="0.002125"/>
+      <testcase name="test_contracts_and_tender_record_names_are_accepted_with_exact_revision_facts" file="apps\api\tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest.php" line="15" class="Tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest" classname="Tests.Unit.Contracts.AcceptedLetterOfAwardReferenceTest" assertions="2" time="0.003588"/>
+      <testcase name="test_unknown_types_invalid_ids_versions_and_conflicting_aliases_are_rejected" file="apps\api\tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest.php" line="38" class="Tests\Unit\Contracts\AcceptedLetterOfAwardReferenceTest" classname="Tests.Unit.Contracts.AcceptedLetterOfAwardReferenceTest" assertions="5" time="0.001149"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Contracts\ContractHandoverAttachmentDeliveryCompletionTest" file="apps\api\tests\Unit\Contracts\ContractHandoverAttachmentDeliveryCompletionTest.php" tests="1" assertions="2" errors="0" failures="0" skipped="0" time="0.363529">
+      <testcase name="test_only_complete_unaborted_stream_records_delivery_completion" file="apps\api\tests\Unit\Contracts\ContractHandoverAttachmentDeliveryCompletionTest.php" line="28" class="Tests\Unit\Contracts\ContractHandoverAttachmentDeliveryCompletionTest" classname="Tests.Unit.Contracts.ContractHandoverAttachmentDeliveryCompletionTest" assertions="2" time="0.363529"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" tests="6" assertions="12" errors="0" failures="0" skipped="0" time="0.018090">
+      <testcase name="test_preserves_dynamically_named_disciplines_milestones_resources_and_supplied_cash_flow" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" line="11" class="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" classname="Tests.Unit.Contracts.ContractProgrammeActivitySetTest" assertions="4" time="0.011421"/>
+      <testcase name="test_unapproved_duration_and_calendar_terms_remain_unset_in_the_versioned_activity" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" line="26" class="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" classname="Tests.Unit.Contracts.ContractProgrammeActivitySetTest" assertions="4" time="0.001316"/>
+      <testcase name="test_rejects_supplied_duration_above_the_supported_integer_bound" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" line="40" class="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" classname="Tests.Unit.Contracts.ContractProgrammeActivitySetTest" assertions="1" time="0.001440"/>
+      <testcase name="test_rejects_predecessors_outside_the_programme_version" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" line="49" class="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" classname="Tests.Unit.Contracts.ContractProgrammeActivitySetTest" assertions="1" time="0.001413"/>
+      <testcase name="test_rejects_cyclic_activity_dependencies" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" line="55" class="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" classname="Tests.Unit.Contracts.ContractProgrammeActivitySetTest" assertions="1" time="0.001338"/>
+      <testcase name="test_rejects_invalid_or_reversed_schedule_dates" file="apps\api\tests\Unit\Contracts\ContractProgrammeActivitySetTest.php" line="64" class="Tests\Unit\Contracts\ContractProgrammeActivitySetTest" classname="Tests.Unit.Contracts.ContractProgrammeActivitySetTest" assertions="1" time="0.001161"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest.php" tests="4" assertions="4" errors="0" failures="0" skipped="0" time="0.018253">
+      <testcase name="test_failed_stream_is_not_a_zero_byte_completed_delivery" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest.php" line="15" class="Tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest" classname="Tests.Unit.ControlledEvidence.PrivateEvidenceDeliveryCompletionTest" assertions="1" time="0.014561"/>
+      <testcase name="test_partial_stream_is_not_a_completed_delivery" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest.php" line="25" class="Tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest" classname="Tests.Unit.ControlledEvidence.PrivateEvidenceDeliveryCompletionTest" assertions="1" time="0.001371"/>
+      <testcase name="test_aborted_connection_is_not_a_completed_delivery" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest.php" line="35" class="Tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest" classname="Tests.Unit.ControlledEvidence.PrivateEvidenceDeliveryCompletionTest" assertions="1" time="0.001161"/>
+      <testcase name="test_exact_complete_stream_is_recorded" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest.php" line="45" class="Tests\Unit\ControlledEvidence\PrivateEvidenceDeliveryCompletionTest" classname="Tests.Unit.ControlledEvidence.PrivateEvidenceDeliveryCompletionTest" assertions="1" time="0.001161"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\ControlledEvidence\PrivateEvidenceStreamCompletionTest" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceStreamCompletionTest.php" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.011052">
+      <testcase name="test_only_exact_complete_non_aborted_stream_is_accepted" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceStreamCompletionTest.php" line="10" class="Tests\Unit\ControlledEvidence\PrivateEvidenceStreamCompletionTest" classname="Tests.Unit.ControlledEvidence.PrivateEvidenceStreamCompletionTest" assertions="7" time="0.011052"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\ControlledEvidence\PrivateEvidenceStreamHeadSafetyTest" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceStreamHeadSafetyTest.php" tests="1" assertions="360" errors="0" failures="0" skipped="0" time="0.012322">
+      <testcase name="test_all_private_file_streams_close_head_responses_without_completion" file="apps\api\tests\Unit\ControlledEvidence\PrivateEvidenceStreamHeadSafetyTest.php" line="9" class="Tests\Unit\ControlledEvidence\PrivateEvidenceStreamHeadSafetyTest" classname="Tests.Unit.ControlledEvidence.PrivateEvidenceStreamHeadSafetyTest" assertions="360" time="0.012322"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Design\DesignRevisionEvidenceIdentityMigrationTest" file="apps\api\tests\Unit\Design\DesignRevisionEvidenceIdentityMigrationTest.php" tests="2" assertions="11" errors="0" failures="0" skipped="0" time="0.677140">
+      <testcase name="test_it_repairs_a_partially_installed_trigger_pair_and_preserves_lifecycle_updates" file="apps\api\tests\Unit\Design\DesignRevisionEvidenceIdentityMigrationTest.php" line="62" class="Tests\Unit\Design\DesignRevisionEvidenceIdentityMigrationTest" classname="Tests.Unit.Design.DesignRevisionEvidenceIdentityMigrationTest" assertions="9" time="0.634639"/>
+      <testcase name="test_it_propagates_unrelated_trigger_creation_errors" file="apps\api\tests\Unit\Design\DesignRevisionEvidenceIdentityMigrationTest.php" line="92" class="Tests\Unit\Design\DesignRevisionEvidenceIdentityMigrationTest" classname="Tests.Unit.Design.DesignRevisionEvidenceIdentityMigrationTest" assertions="2" time="0.042501"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Design\DesignTransmittalReviewSlaMigrationTest" file="apps\api\tests\Unit\Design\DesignTransmittalReviewSlaMigrationTest.php" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.001528">
+      <testcase name="test_foreign_key_names_fit_mysql_identifier_limits" file="apps\api\tests\Unit\Design\DesignTransmittalReviewSlaMigrationTest.php" line="9" class="Tests\Unit\Design\DesignTransmittalReviewSlaMigrationTest" classname="Tests.Unit.Design.DesignTransmittalReviewSlaMigrationTest" assertions="7" time="0.001528"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Design\LocalDesignConceptPreviewGrantSafetyTest" file="apps\api\tests\Unit\Design\LocalDesignConceptPreviewGrantSafetyTest.php" tests="2" assertions="17" errors="0" failures="0" skipped="0" time="0.022673">
+      <testcase name="test_concept_permissions_are_limited_to_the_local_design_preview_roles" file="apps\api\tests\Unit\Design\LocalDesignConceptPreviewGrantSafetyTest.php" line="9" class="Tests\Unit\Design\LocalDesignConceptPreviewGrantSafetyTest" classname="Tests.Unit.Design.LocalDesignConceptPreviewGrantSafetyTest" assertions="9" time="0.021015"/>
+      <testcase name="test_seed_reruns_only_upgrade_the_known_older_preview_permission_sets" file="apps\api\tests\Unit\Design\LocalDesignConceptPreviewGrantSafetyTest.php" line="26" class="Tests\Unit\Design\LocalDesignConceptPreviewGrantSafetyTest" classname="Tests.Unit.Design.LocalDesignConceptPreviewGrantSafetyTest" assertions="8" time="0.001657"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\ExampleTest" file="apps\api\tests\Unit\ExampleTest.php" tests="1" assertions="1" errors="0" failures="0" skipped="0" time="0.001126">
+      <testcase name="test_that_true_is_true" file="apps\api\tests\Unit\ExampleTest.php" line="12" class="Tests\Unit\ExampleTest" classname="Tests.Unit.ExampleTest" assertions="1" time="0.001126"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" tests="22" assertions="44" errors="0" failures="0" skipped="0" time="0.046163">
+      <testsuite name="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest::test_current_actor_with_an_active_exact_grant_is_allowed_for_each_action_family" tests="5" assertions="10" errors="0" failures="0" skipped="0" time="0.016801">
+        <testcase name="test_current_actor_with_an_active_exact_grant_is_allowed_for_each_action_family with data set &quot;submit&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="19" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.011792"/>
+        <testcase name="test_current_actor_with_an_active_exact_grant_is_allowed_for_each_action_family with data set &quot;review&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="19" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001456"/>
+        <testcase name="test_current_actor_with_an_active_exact_grant_is_allowed_for_each_action_family with data set &quot;approve&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="19" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001128"/>
+        <testcase name="test_current_actor_with_an_active_exact_grant_is_allowed_for_each_action_family with data set &quot;sign&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="19" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001161"/>
+        <testcase name="test_current_actor_with_an_active_exact_grant_is_allowed_for_each_action_family with data set &quot;export&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="19" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001264"/>
+      </testsuite>
+      <testsuite name="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest::test_execution_guard_runs_the_api_service_callback_only_when_current_action_is_allowed" tests="5" assertions="10" errors="0" failures="0" skipped="0" time="0.006837">
+        <testcase name="test_execution_guard_runs_the_api_service_callback_only_when_current_action_is_allowed with data set &quot;submit&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="49" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001846"/>
+        <testcase name="test_execution_guard_runs_the_api_service_callback_only_when_current_action_is_allowed with data set &quot;review&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="49" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001151"/>
+        <testcase name="test_execution_guard_runs_the_api_service_callback_only_when_current_action_is_allowed with data set &quot;approve&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="49" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001465"/>
+        <testcase name="test_execution_guard_runs_the_api_service_callback_only_when_current_action_is_allowed with data set &quot;sign&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="49" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001247"/>
+        <testcase name="test_execution_guard_runs_the_api_service_callback_only_when_current_action_is_allowed with data set &quot;export&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="49" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001128"/>
+      </testsuite>
+      <testcase name="test_execution_guard_denies_by_default_without_invoking_the_api_service_callback" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="68" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001130"/>
+      <testcase name="test_execution_guard_never_invokes_the_callback_for_a_record_duty_separation_denial" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="86" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="3" time="0.010028"/>
+      <testsuite name="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest::test_current_actor_is_denied_when_no_active_exact_grant_matches" tests="5" assertions="10" errors="0" failures="0" skipped="0" time="0.005818">
+        <testcase name="test_current_actor_is_denied_when_no_active_exact_grant_matches with data set &quot;revoked&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="108" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001304"/>
+        <testcase name="test_current_actor_is_denied_when_no_active_exact_grant_matches with data set &quot;other actor&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="108" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001124"/>
+        <testcase name="test_current_actor_is_denied_when_no_active_exact_grant_matches with data set &quot;other company&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="108" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001124"/>
+        <testcase name="test_current_actor_is_denied_when_no_active_exact_grant_matches with data set &quot;other scope&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="108" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001124"/>
+        <testcase name="test_current_actor_is_denied_when_no_active_exact_grant_matches with data set &quot;other action&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="108" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001141"/>
+      </testsuite>
+      <testcase name="test_record_specific_duty_denial_overrides_multiple_permissive_grants" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="137" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001136"/>
+      <testcase name="test_duty_denial_for_a_different_record_does_not_block_the_current_record" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="154" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="1" time="0.001104"/>
+      <testsuite name="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest::test_design_decision_actor_is_denied_for_the_dependent_shop_review" tests="2" assertions="4" errors="0" failures="0" skipped="0" time="0.002221">
+        <testcase name="test_design_decision_actor_is_denied_for_the_dependent_shop_review with data set &quot;technical signer&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="170" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001116"/>
+        <testcase name="test_design_decision_actor_is_denied_for_the_dependent_shop_review with data set &quot;chief executive approver&quot;" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="170" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001105"/>
+      </testsuite>
+      <testcase name="test_platform_principal_cannot_use_a_matching_project_grant" file="apps\api\tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest.php" line="202" class="Tests\Unit\Foundation\Authorization\ActionAuthorizationServiceTest" classname="Tests.Unit.Foundation.Authorization.ActionAuthorizationServiceTest" assertions="2" time="0.001089"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Foundation\OutboxRelayScheduleTest" file="apps\api\tests\Unit\Foundation\OutboxRelayScheduleTest.php" tests="2" assertions="7" errors="0" failures="0" skipped="0" time="0.535065">
+      <testcase name="test_overdue_site_notifications_are_scheduled_every_minute_without_overlap" file="apps\api\tests\Unit\Foundation\OutboxRelayScheduleTest.php" line="11" class="Tests\Unit\Foundation\OutboxRelayScheduleTest" classname="Tests.Unit.Foundation.OutboxRelayScheduleTest" assertions="3" time="0.499687"/>
+      <testcase name="test_outbox_relay_is_scheduled_once_per_minute_with_cluster_safe_locks" file="apps\api\tests\Unit\Foundation\OutboxRelayScheduleTest.php" line="22" class="Tests\Unit\Foundation\OutboxRelayScheduleTest" classname="Tests.Unit.Foundation.OutboxRelayScheduleTest" assertions="4" time="0.035377"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest" file="apps\api\tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest.php" tests="3" assertions="5" errors="0" failures="0" skipped="0" time="0.003508">
+      <testcase name="test_it_reconciles_the_migration_cache_when_the_test_database_changes" file="apps\api\tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest.php" line="25" class="Tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest" classname="Tests.Unit.Foundation.RefreshDatabaseMigrationCacheTest" assertions="3" time="0.001216"/>
+      <testcase name="test_it_reruns_migrations_when_the_configured_database_has_no_migrations_table" file="apps\api\tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest.php" line="44" class="Tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest" classname="Tests.Unit.Foundation.RefreshDatabaseMigrationCacheTest" assertions="1" time="0.001154"/>
+      <testcase name="test_it_reruns_migrations_when_the_test_database_is_missing_a_current_migration" file="apps\api\tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest.php" line="56" class="Tests\Unit\Foundation\RefreshDatabaseMigrationCacheTest" classname="Tests.Unit.Foundation.RefreshDatabaseMigrationCacheTest" assertions="1" time="0.001138"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\IdentityAccess\AccountSignatureImageTest" file="apps\api\tests\Unit\IdentityAccess\AccountSignatureImageTest.php" tests="1" assertions="9" errors="0" failures="0" skipped="0" time="0.034470">
+      <testcase name="only_transparent_pngs_of_a_sensible_size_are_accepted" file="apps\api\tests\Unit\IdentityAccess\AccountSignatureImageTest.php" line="12" class="Tests\Unit\IdentityAccess\AccountSignatureImageTest" classname="Tests.Unit.IdentityAccess.AccountSignatureImageTest" assertions="9" time="0.034470"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\IdentityAccess\ScopedGrantRoleCatalogueTest" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantRoleCatalogueTest.php" tests="1" assertions="4" errors="0" failures="0" skipped="0" time="0.001945">
+      <testcase name="test_consultant_project_director_is_a_consultant_project_role_requiring_design_appointment" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantRoleCatalogueTest.php" line="10" class="Tests\Unit\IdentityAccess\ScopedGrantRoleCatalogueTest" classname="Tests.Unit.IdentityAccess.ScopedGrantRoleCatalogueTest" assertions="4" time="0.001945"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\IdentityAccess\ScopedGrantScopeTest" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantScopeTest.php" tests="4" assertions="4" errors="0" failures="0" skipped="0" time="0.005501">
+      <testsuite name="Tests\Unit\IdentityAccess\ScopedGrantScopeTest::test_from_stored_rejects_scope_ids_outside_the_declared_kind" tests="4" assertions="4" errors="0" failures="0" skipped="0" time="0.005501">
+        <testcase name="test_from_stored_rejects_scope_ids_outside_the_declared_kind with data set &quot;company scope with a project ID&quot;" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantScopeTest.php" line="13" class="Tests\Unit\IdentityAccess\ScopedGrantScopeTest" classname="Tests.Unit.IdentityAccess.ScopedGrantScopeTest" assertions="1" time="0.001992"/>
+        <testcase name="test_from_stored_rejects_scope_ids_outside_the_declared_kind with data set &quot;project scope with a tender ID&quot;" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantScopeTest.php" line="13" class="Tests\Unit\IdentityAccess\ScopedGrantScopeTest" classname="Tests.Unit.IdentityAccess.ScopedGrantScopeTest" assertions="1" time="0.001207"/>
+        <testcase name="test_from_stored_rejects_scope_ids_outside_the_declared_kind with data set &quot;tender scope with a contract ID&quot;" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantScopeTest.php" line="13" class="Tests\Unit\IdentityAccess\ScopedGrantScopeTest" classname="Tests.Unit.IdentityAccess.ScopedGrantScopeTest" assertions="1" time="0.001143"/>
+        <testcase name="test_from_stored_rejects_scope_ids_outside_the_declared_kind with data set &quot;contract scope with a tender ID&quot;" file="apps\api\tests\Unit\IdentityAccess\ScopedGrantScopeTest.php" line="13" class="Tests\Unit\IdentityAccess\ScopedGrantScopeTest" classname="Tests.Unit.IdentityAccess.ScopedGrantScopeTest" assertions="1" time="0.001160"/>
+      </testsuite>
+    </testsuite>
+    <testsuite name="Tests\Unit\Payments\IpcMoneyPreviewTest" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" tests="4" assertions="24" errors="0" failures="0" skipped="0" time="0.013483">
+      <testcase name="test_line_amounts_round_half_up_to_whole_minor_units" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" line="11" class="Tests\Unit\Payments\IpcMoneyPreviewTest" classname="Tests.Unit.Payments.IpcMoneyPreviewTest" assertions="5" time="0.007955"/>
+      <testcase name="test_payment_is_due_the_contract_payment_period_after_certification" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" line="20" class="Tests\Unit\Payments\IpcMoneyPreviewTest" classname="Tests.Unit.Payments.IpcMoneyPreviewTest" assertions="5" time="0.003036"/>
+      <testcase name="test_basis_point_shares_round_half_up" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" line="29" class="Tests\Unit\Payments\IpcMoneyPreviewTest" classname="Tests.Unit.Payments.IpcMoneyPreviewTest" assertions="4" time="0.001283"/>
+      <testcase name="test_gross_retention_and_net_add_up_and_incomplete_pricing_is_flagged" file="apps\api\tests\Unit\Payments\IpcMoneyPreviewTest.php" line="37" class="Tests\Unit\Payments\IpcMoneyPreviewTest" classname="Tests.Unit.Payments.IpcMoneyPreviewTest" assertions="10" time="0.001209"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" tests="6" assertions="16" errors="0" failures="0" skipped="0" time="0.014197">
+      <testcase name="an_unset_approved_payable_keeps_payment_unavailable_and_due_date_null" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" line="13" class="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" classname="Tests.Unit.Payments.IpcPaymentSettlementProjectionTest" assertions="5" time="0.008137"/>
+      <testcase name="partial_payment_requires_a_verified_installment_and_retains_the_exact_balance" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" line="25" class="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" classname="Tests.Unit.Payments.IpcPaymentSettlementProjectionTest" assertions="4" time="0.001439"/>
+      <testcase name="paid_requires_exact_full_verified_settlement_and_no_balance" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" line="36" class="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" classname="Tests.Unit.Payments.IpcPaymentSettlementProjectionTest" assertions="3" time="0.001124"/>
+      <testcase name="unpaid_owner_approval_does_not_create_a_paid_projection" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" line="46" class="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" classname="Tests.Unit.Payments.IpcPaymentSettlementProjectionTest" assertions="1" time="0.001208"/>
+      <testcase name="transfer_amount_above_the_remaining_balance_is_rejected" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" line="52" class="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" classname="Tests.Unit.Payments.IpcPaymentSettlementProjectionTest" assertions="2" time="0.001127"/>
+      <testcase name="corrupted_overpayment_totals_fail_closed" file="apps\api\tests\Unit\Payments\IpcPaymentSettlementProjectionTest.php" line="59" class="Tests\Unit\Payments\IpcPaymentSettlementProjectionTest" classname="Tests.Unit.Payments.IpcPaymentSettlementProjectionTest" assertions="1" time="0.001163"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest" file="apps\api\tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest.php" tests="4" assertions="39" errors="0" failures="0" skipped="0" time="0.030841">
+      <testcase name="test_it_projects_a_breach_as_awaiting_rules_without_creating_financial_state" file="apps\api\tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest.php" line="12" class="Tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest" classname="Tests.Unit.Penalties.ConsultantSlaPenaltyCandidateProjectionTest" assertions="11" time="0.019985"/>
+      <testcase name="test_it_reports_verified_outage_extension_and_actual_grade_response_time" file="apps\api\tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest.php" line="33" class="Tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest" classname="Tests.Unit.Penalties.ConsultantSlaPenaltyCandidateProjectionTest" assertions="20" time="0.001520"/>
+      <testcase name="test_it_links_exact_rule_provenance_but_keeps_the_candidate_pending_review" file="apps\api\tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest.php" line="52" class="Tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest" classname="Tests.Unit.Penalties.ConsultantSlaPenaltyCandidateProjectionTest" assertions="6" time="0.008178"/>
+      <testcase name="test_it_keeps_a_candidate_awaiting_rules_when_the_contract_pins_a_different_tender_version" file="apps\api\tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest.php" line="80" class="Tests\Unit\Penalties\ConsultantSlaPenaltyCandidateProjectionTest" classname="Tests.Unit.Penalties.ConsultantSlaPenaltyCandidateProjectionTest" assertions="2" time="0.001159"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest" file="apps\api\tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest.php" tests="4" assertions="10" errors="0" failures="0" skipped="0" time="0.193663">
+      <testcase name="test_it_reads_penalties_owned_rules_version_metadata_from_the_phase_integration_fixture" file="apps\api\tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest.php" line="41" class="Tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest" classname="Tests.Unit.Penalties.EloquentPenaltyRulesVersionProvenanceSourceTest" assertions="5" time="0.068945"/>
+      <testcase name="test_it_fails_closed_for_missing_or_duplicate_penalties_sources" file="apps\api\tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest.php" line="55" class="Tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest" classname="Tests.Unit.Penalties.EloquentPenaltyRulesVersionProvenanceSourceTest" assertions="2" time="0.041340"/>
+      <testcase name="test_it_fails_closed_for_non_integer_business_versions" file="apps\api\tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest.php" line="69" class="Tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest" classname="Tests.Unit.Penalties.EloquentPenaltyRulesVersionProvenanceSourceTest" assertions="1" time="0.047748"/>
+      <testcase name="test_the_penalties_source_is_immutable_after_registration" file="apps\api\tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest.php" line="77" class="Tests\Unit\Penalties\EloquentPenaltyRulesVersionProvenanceSourceTest" classname="Tests.Unit.Penalties.EloquentPenaltyRulesVersionProvenanceSourceTest" assertions="2" time="0.035631"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest" file="apps\api\tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest.php" tests="4" assertions="19" errors="0" failures="0" skipped="0" time="0.026806">
+      <testcase name="test_it_fails_closed_when_penalties_has_not_stored_the_rules_version" file="apps\api\tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest.php" line="14" class="Tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest" classname="Tests.Unit.Penalties.PenaltyRulesProvenanceResolverTest" assertions="2" time="0.022868"/>
+      <testcase name="test_it_derives_the_rules_record_and_business_version_from_the_stored_penalties_source" file="apps\api\tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest.php" line="24" class="Tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest" classname="Tests.Unit.Penalties.PenaltyRulesProvenanceResolverTest" assertions="5" time="0.001477"/>
+      <testcase name="test_it_fails_closed_for_stale_cross_project_or_mismatched_immutable_provenance" file="apps\api\tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest.php" line="37" class="Tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest" classname="Tests.Unit.Penalties.PenaltyRulesProvenanceResolverTest" assertions="10" time="0.001248"/>
+      <testcase name="test_it_fails_closed_when_tender_has_no_issued_penalty_rules_file" file="apps\api\tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest.php" line="55" class="Tests\Unit\Penalties\PenaltyRulesProvenanceResolverTest" classname="Tests.Unit.Penalties.PenaltyRulesProvenanceResolverTest" assertions="2" time="0.001213"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Penalties\PendingEventIdentityMigrationTest" file="apps\api\tests\Unit\Penalties\PendingEventIdentityMigrationTest.php" tests="1" assertions="3" errors="0" failures="0" skipped="0" time="0.001513">
+      <testcase name="test_migration_does_not_import_the_global_runtime_exception" file="apps\api\tests\Unit\Penalties\PendingEventIdentityMigrationTest.php" line="9" class="Tests\Unit\Penalties\PendingEventIdentityMigrationTest" classname="Tests.Unit.Penalties.PendingEventIdentityMigrationTest" assertions="3" time="0.001513"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Preview\LocalDashboardPreviewSeederTest" file="apps\api\tests\Unit\Preview\LocalDashboardPreviewSeederTest.php" tests="1" assertions="9" errors="0" failures="0" skipped="0" time="0.008136">
+      <testcase name="test_orchestrator_is_loopback_only_and_runs_module_seeders_in_dependency_order" file="apps\api\tests\Unit\Preview\LocalDashboardPreviewSeederTest.php" line="9" class="Tests\Unit\Preview\LocalDashboardPreviewSeederTest" classname="Tests.Unit.Preview.LocalDashboardPreviewSeederTest" assertions="9" time="0.008136"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\ProjectNotifications\DigestWarningSignalsTest" file="apps\api\tests\Unit\ProjectNotifications\DigestWarningSignalsTest.php" tests="3" assertions="21" errors="0" failures="0" skipped="0" time="0.166025">
+      <testcase name="test_each_rule_finds_only_what_it_should_worst_first" file="apps\api\tests\Unit\ProjectNotifications\DigestWarningSignalsTest.php" line="15" class="Tests\Unit\ProjectNotifications\DigestWarningSignalsTest" classname="Tests.Unit.ProjectNotifications.DigestWarningSignalsTest" assertions="11" time="0.067008"/>
+      <testcase name="test_fixed_wording_is_plain_in_english_and_arabic" file="apps\api\tests\Unit\ProjectNotifications\DigestWarningSignalsTest.php" line="67" class="Tests\Unit\ProjectNotifications\DigestWarningSignalsTest" classname="Tests.Unit.ProjectNotifications.DigestWarningSignalsTest" assertions="3" time="0.033557"/>
+      <testcase name="test_the_email_puts_warnings_first_escaped_and_says_when_ai_wrote_them" file="apps\api\tests\Unit\ProjectNotifications\DigestWarningSignalsTest.php" line="79" class="Tests\Unit\ProjectNotifications\DigestWarningSignalsTest" classname="Tests.Unit.ProjectNotifications.DigestWarningSignalsTest" assertions="7" time="0.065461"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Projects\CompleteProjectDocumentContentDeliveryTest" file="apps\api\tests\Unit\Projects\CompleteProjectDocumentContentDeliveryTest.php" tests="2" assertions="2" errors="0" failures="0" skipped="0" time="0.026353">
+      <testcase name="test_failed_or_short_stream_is_not_recorded_as_complete" file="apps\api\tests\Unit\Projects\CompleteProjectDocumentContentDeliveryTest.php" line="12" class="Tests\Unit\Projects\CompleteProjectDocumentContentDeliveryTest" classname="Tests.Unit.Projects.CompleteProjectDocumentContentDeliveryTest" assertions="1" time="0.025079"/>
+      <testcase name="test_stream_is_recorded_complete_only_when_the_full_expected_byte_count_is_sent" file="apps\api\tests\Unit\Projects\CompleteProjectDocumentContentDeliveryTest.php" line="37" class="Tests\Unit\Projects\CompleteProjectDocumentContentDeliveryTest" classname="Tests.Unit.Projects.CompleteProjectDocumentContentDeliveryTest" assertions="1" time="0.001274"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\RequestLookupMemoTest" file="apps\api\tests\Unit\RequestLookupMemoTest.php" tests="2" assertions="10" errors="0" failures="0" skipped="0" time="0.002513">
+      <testcase name="test_it_loads_once_per_key_including_null_until_forgotten" file="apps\api\tests\Unit\RequestLookupMemoTest.php" line="10" class="Tests\Unit\RequestLookupMemoTest" classname="Tests.Unit.RequestLookupMemoTest" assertions="4" time="0.001300"/>
+      <testcase name="test_only_writes_to_remembered_tables_empty_the_memory" file="apps\api\tests\Unit\RequestLookupMemoTest.php" line="29" class="Tests\Unit\RequestLookupMemoTest" classname="Tests.Unit.RequestLookupMemoTest" assertions="6" time="0.001213"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\AskYourProjectCitationsTest" file="apps\api\tests\Unit\Site\AskYourProjectCitationsTest.php" tests="3" assertions="6" errors="0" failures="0" skipped="0" time="0.136791">
+      <testcase name="test_markers_are_numbered_in_order_and_match_the_sources" file="apps\api\tests\Unit\Site\AskYourProjectCitationsTest.php" line="19" class="Tests\Unit\Site\AskYourProjectCitationsTest" classname="Tests.Unit.Site.AskYourProjectCitationsTest" assertions="2" time="0.044568"/>
+      <testcase name="test_unknown_markers_are_removed_and_listed_sources_still_come_back" file="apps\api\tests\Unit\Site\AskYourProjectCitationsTest.php" line="31" class="Tests\Unit\Site\AskYourProjectCitationsTest" classname="Tests.Unit.Site.AskYourProjectCitationsTest" assertions="2" time="0.045929"/>
+      <testcase name="test_an_answer_without_markers_is_unchanged" file="apps\api\tests\Unit\Site\AskYourProjectCitationsTest.php" line="39" class="Tests\Unit\Site\AskYourProjectCitationsTest" classname="Tests.Unit.Site.AskYourProjectCitationsTest" assertions="2" time="0.046294"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\ConcreteQuantityTrackerTest" file="apps\api\tests\Unit\Site\ConcreteQuantityTrackerTest.php" tests="1" assertions="13" errors="0" failures="0" skipped="0" time="0.014097">
+      <testcase name="test_cubic_units" file="apps\api\tests\Unit\Site\ConcreteQuantityTrackerTest.php" line="11" class="Tests\Unit\Site\ConcreteQuantityTrackerTest" classname="Tests.Unit.Site.ConcreteQuantityTrackerTest" assertions="13" time="0.014097"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\DailyReportSheetsNormalizeTest" file="apps\api\tests\Unit\Site\DailyReportSheetsNormalizeTest.php" tests="2" assertions="13" errors="0" failures="0" skipped="0" time="0.002572">
+      <testcase name="test_it_trims_text_and_drops_blank_rows" file="apps\api\tests\Unit\Site\DailyReportSheetsNormalizeTest.php" line="23" class="Tests\Unit\Site\DailyReportSheetsNormalizeTest" classname="Tests.Unit.Site.DailyReportSheetsNormalizeTest" assertions="4" time="0.001336"/>
+      <testcase name="test_it_refuses_unknown_or_missing_fields_and_bad_values" file="apps\api\tests\Unit\Site\DailyReportSheetsNormalizeTest.php" line="33" class="Tests\Unit\Site\DailyReportSheetsNormalizeTest" classname="Tests.Unit.Site.DailyReportSheetsNormalizeTest" assertions="9" time="0.001236"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest" file="apps\api\tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest.php" tests="3" assertions="33" errors="0" failures="1" skipped="0" time="0.121261">
+      <testcase name="test_local_preview_data_cannot_fabricate_design_approval_or_unlock_site" file="apps\api\tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest.php" line="9" class="Tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest" classname="Tests.Unit.Site.LocalSiteAcceptancePreviewSeederSafetyTest" assertions="12" time="0.018561"/>
+      <testcase name="test_payment_preview_identities_are_separate_and_limited_to_their_review_permissions" file="apps\api\tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest.php" line="29" class="Tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest" classname="Tests.Unit.Site.LocalSiteAcceptancePreviewSeederSafetyTest" assertions="9" time="0.092446">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest::test_payment_preview_identities_are_separate_and_limited_to_their_review_permissions&#13;
+Failed asserting that '&lt;?php\n
+\n
+namespace Database\Seeders;\n
+\n
+use App\Models\User;\n
+use App\Modules\Contracts\Seeders\LocalSiteTeamPreviewContractSeeder;\n
+use Illuminate\Database\Seeder;\n
+use Illuminate\Support\Carbon;\n
+use Illuminate\Support\Env;\n
+use Illuminate\Support\Facades\DB;\n
+use Illuminate\Support\Facades\Hash;\n
+use RuntimeException;\n
+\n
+/** Synthetic, local-only Site workflow data for authenticated browser review. */\n
+final class LocalSiteAcceptancePreviewSeeder extends Seeder\n
+{\n
+    private const CONSULTANT_COMPANY_ID = 'c3000000-0000-4000-8000-000000000001';\n
+\n
+    private const CONSULTANT_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000002';\n
+\n
+    private const CONTRACTOR_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000003';\n
+\n
+    private const OWNER_ACCOUNT_ID = LocalSiteTeamPreviewContractSeeder::OWNER_ACCOUNT_ID;\n
+\n
+    private const QS_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000004';\n
+\n
+    private const RESIDENT_ENGINEER_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000005';\n
+\n
+    private const OWNER_FINANCE_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000006';\n
+\n
+    private const WORK_ITEM_ID = 'c3000000-0000-4000-8000-000000000010';\n
+\n
+    private const DRAWING_ID = 'c3000000-0000-4000-8000-000000000013';\n
+\n
+    private const APPOINTMENT_ID = 'c3000000-0000-4000-8000-000000000014';\n
+\n
+    private const DESIGN_DRAWING_ID = 'c3000000-0000-4000-8000-000000000051';\n
+\n
+    private const DESIGN_REVISION_ID = 'c3000000-0000-4000-8000-000000000052';\n
+\n
+    private const DESIGN_FILE_VERSION_ID = 'c3000000-0000-4000-8000-000000000053';\n
+\n
+    private const SHOP_DRAWING_FILE_VERSION_ID = 'c3000000-0000-4000-8000-000000000054';\n
+\n
+    private const TERMS_FILE_VERSION_ID = 'c2000000-0000-4000-8000-000000000004';\n
+\n
+    private const CONSULTANT_GRANT_ID = 'c3000000-0000-4000-8000-000000000031';\n
+\n
+    private const CONTRACTOR_GRANT_ID = 'c3000000-0000-4000-8000-000000000032';\n
+\n
+    private const CONTRACTOR_PROGRAMME_GRANT_ID = 'c3000000-0000-4000-8000-000000000060';\n
+\n
+    private const CONSULTANT_PROGRAMME_GRANT_ID = 'c3000000-0000-4000-8000-000000000061';\n
+\n
+    private const QS_PAYMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000062';\n
+\n
+    private const RESIDENT_ENGINEER_PAYMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000063';\n
+\n
+    private const OWNER_FINANCE_PAYMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000064';\n
+\n
+    private const CONTRACTOR_PAYMENT_RECEIPT_GRANT_ID = 'c3000000-0000-4000-8000-000000000068';\n
+\n
+    private const OWNER_FINANCE_INSTALLMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000069';\n
+\n
+    private const CONSULTANT_NCR_CLOSE_GRANT_ID = 'c3000000-0000-4000-8000-000000000065';\n
+\n
+    private const CONTRACTOR_NCR_RESPOND_GRANT_ID = 'c3000000-0000-4000-8000-000000000066';\n
+\n
+    private const RESIDENT_ENGINEER_NCR_RAISE_GRANT_ID = 'c3000000-0000-4000-8000-000000000067';\n
+\n
+    public function run(bool $accountsOnly = false): void\n
+    {\n
+        if (! app()-&gt;environment('local') || DB::connection()-&gt;getDriverName() !== 'mysql'\n
+            || DB::connection()-&gt;getDatabaseName() !== 'blueprint_authority_platform_local'\n
+            || ! in_array(DB::connection()-&gt;getConfig('host'), ['localhost', '127.0.0.1', '::1'], true)) {\n
+            throw new RuntimeException('Site acceptance preview seeding requires APP_ENV=local and the blueprint_authority_platform_local MySQL database.');\n
+        }\n
+\n
+        $password = Env::get('SITE_PREVIEW_PASSWORD');\n
+        if (! is_string($password) || strlen($password) &lt; 16) {\n
+            throw new RuntimeException('Set SITE_PREVIEW_PASSWORD to a private password of at least 16 characters before seeding.');\n
+        }\n
+\n
+        DB::transaction(function () use ($password, $accountsOnly): void {\n
+            $contract = DB::table('contracts')-&gt;where('id', LocalSiteTeamPreviewContractSeeder::CONTRACT_ID)-&gt;first();\n
+            $project = DB::table('projects')-&gt;where('id', LocalSiteTeamPreviewContractSeeder::PROJECT_ID)-&gt;first();\n
+            $contractor = DB::table('companies')-&gt;where('id', LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID)-&gt;first();\n
+            $owner = DB::table('customer_accounts')-&gt;where('id', self::OWNER_ACCOUNT_ID)-&gt;first();\n
+\n
+            if ($project === null || $project-&gt;owner_company_id !== LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID\n
+                || $contract === null || $contract-&gt;project_id !== $project-&gt;id\n
+                || $contract-&gt;owner_company_id !== LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID\n
+                || $contract-&gt;awarded_company_id !== LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID\n
+                || $contract-&gt;state !== 'Active' || $contract-&gt;terms_file_version_id !== self::TERMS_FILE_VERSION_ID\n
+                || $contractor === null || $owner === null\n
+                || $owner-&gt;company_id !== LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID) {\n
+                throw new RuntimeException('The expected synthetic preview project, owner, contractor, and active Contract must exist unchanged.');\n
+            }\n
+\n
+            $this-&gt;ensurePreviewContractRemainsLocked($contract);\n
+            $this-&gt;assertPaymentPreviewQueuesRemainEmpty();\n
+\n
+            $this-&gt;ensureCompany();\n
+            $this-&gt;ensureAccounts($password);\n
+            $this-&gt;ensureOwnerPreviewPassword($password);\n
+            $this-&gt;ensureGrant(self::CONSULTANT_GRANT_ID, self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-site-engineer', [\n
+                'contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a', 'site.ir.grade-b', 'site.ir.grade-c', 'site.ir.grade-d',\n
+            ]);\n
+            $this-&gt;ensureGrant(self::CONTRACTOR_GRANT_ID, self::CONTRACTOR_ACCOUNT_ID, LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, 'contractor-site-manager', [\n
+                'contract.read', 'site.ir.submit', 'site.ir.dispute', 'site.daily-report.read',\n
+            ]);\n
+            $this-&gt;ensureGrant(self::QS_PAYMENT_GRANT_ID, self::QS_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-quantity-surveyor', [\n
+                'contract.read', 'payments.ipc.qs-certify',\n
+            ]);\n
+            $this-&gt;ensureGrant(self::RESIDENT_ENGINEER_PAYMENT_GRANT_ID, self::RESIDENT_ENGINEER_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer', [\n
+                'contract.read', 'payments.ipc.re-certify',\n
+            ]);\n
+            $this-&gt;ensureGrant(\n
+                self::OWNER_FINANCE_PAYMENT_GRANT_ID,\n
+                self::OWNER_FINANCE_ACCOUNT_ID,\n
+                LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID,\n
+                'owner-finance',\n
+                ['contract.read', 'ipc.owner-approve'],\n
+                ['Payment'],\n
+                ['re-certified'],\n
+            );\n
+            $this-&gt;ensureGrant(\n
+                self::OWNER_FINANCE_INSTALLMENT_GRANT_ID,\n
+                self::OWNER_FINANCE_ACCOUNT_ID,\n
+                LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID,\n
+                'owner-finance',\n
+                ['contract.read', 'payment.installment.verify'],\n
+                ['Payment'],\n
+                ['OwnerApproved', 'PartiallyPaid', 'Paid'],\n
+            );\n
+            $this-&gt;ensureGrant(\n
+                self::CONTRACTOR_PAYMENT_RECEIPT_GRANT_ID,\n
+                self::CONTRACTOR_ACCOUNT_ID,\n
+                LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID,\n
+                'contractor-director',\n
+                ['contract.read', 'payment.receipt.confirm'],\n
+                ['Payment'],\n
+                ['PartiallyPaid', 'Paid'],\n
+            );\n
+            $this-&gt;ensureGrant(self::CONSULTANT_NCR_CLOSE_GRANT_ID, self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-site-engineer', ['site.ncr.close']);\n
+            $this-&gt;ensureGrant(self::CONTRACTOR_NCR_RESPOND_GRANT_ID, self::CONTRACTOR_ACCOUNT_ID, LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, 'contractor-site-manager', ['site.ncr.respond']);\n
+            $this-&gt;ensureGrant(self::RESIDENT_ENGINEER_NCR_RAISE_GRANT_ID, self::RESIDENT_ENGINEER_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer', ['site.ncr.raise']);\n
+            $this-&gt;ensureProgrammeGrant(self::CONTRACTOR_PROGRAMME_GRANT_ID, self::CONTRACTOR_ACCOUNT_ID, LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, 'contractor-site-manager', ['contract.programme.read', 'contract.programme.submit', 'contract.progress.submit']);\n
+            $this-&gt;ensureProgrammeGrant(self::CONSULTANT_PROGRAMME_GRANT_ID, self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer', ['contract.programme.read', 'contract.programme.review']);\n
+\n
+            if ($accountsOnly) {\n
+                return;\n
+            }\n
+\n
+            $this-&gt;ensureAppointment();\n
+            $this-&gt;ensureWorkItem();\n
+            $this-&gt;ensureDesignPrerequisite();\n
+            $this-&gt;ensureDrawing();\n
+        });\n
+    }\n
+\n
+    private function ensureCompany(): void\n
+    {\n
+        $company = DB::table('companies')-&gt;where('id', self::CONSULTANT_COMPANY_ID)-&gt;first();\n
+        if ($company !== null) {\n
+            $types = $this-&gt;decodeJson($company-&gt;company_types);\n
+            if ($company-&gt;label !== 'Synthetic Local Preview Consultant' || $types !== ['Consultant']\n
+                || $company-&gt;status !== 'active' || (int) $company-&gt;record_version !== 1) {\n
+                throw new RuntimeException('The deterministic synthetic Site preview Consultant company ID conflicts with another company.');\n
+            }\n
+\n
+            return;\n
+        }\n
+        DB::table('companies')-&gt;insert([\n
+            'id' =&gt; self::CONSULTANT_COMPANY_ID,\n
+            'label' =&gt; 'Synthetic Local Preview Consultant',\n
+            'company_types' =&gt; json_encode(['Consultant'], JSON_THROW_ON_ERROR),\n
+            'status' =&gt; 'active',\n
+            'record_version' =&gt; 1,\n
+            'created_at' =&gt; now(),\n
+            'updated_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    private function ensureAccounts(string $password): void\n
+    {\n
+        $this-&gt;ensureLogin('preview.consultant@example.test', 'Synthetic Site Reviewer', self::CONSULTANT_COMPANY_ID, self::CONSULTANT_ACCOUNT_ID, $password);\n
+        $this-&gt;ensureLogin('preview.contractor@example.test', 'Synthetic Site Manager', LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, self::CONTRACTOR_ACCOUNT_ID, $password);\n
+        $this-&gt;ensureLogin('preview.qs@example.test', 'Synthetic Quantity Surveyor', self::CONSULTANT_COMPANY_ID, self::QS_ACCOUNT_ID, $password);\n
+        $this-&gt;ensureLogin('preview.resident-engineer@example.test', 'Synthetic Resident Engineer', self::CONSULTANT_COMPANY_ID, self::RESIDENT_ENGINEER_ACCOUNT_ID, $password);\n
+        $this-&gt;ensureLogin('preview.owner-finance@example.test', 'Synthetic Owner Finance', LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID, self::OWNER_FINANCE_ACCOUNT_ID, $password);\n
+    }\n
+\n
+    private function ensureLogin(string $email, string $name, string $companyId, string $accountId, string $password): void\n
+    {\n
+        $account = DB::table('customer_accounts')-&gt;where('id', $accountId)-&gt;first();\n
+        if ($account === null) {\n
+            $this-&gt;insertIfAbsent('customer_accounts', $accountId, [\n
+                'id' =&gt; $accountId, 'company_id' =&gt; $companyId, 'label' =&gt; $name.' (Synthetic Local Preview)',\n
+                'status' =&gt; 'active', 'record_version' =&gt; 1, 'created_at' =&gt; now(), 'updated_at' =&gt; now(),\n
+            ]);\n
+        } elseif ($account-&gt;company_id !== $companyId || $account-&gt;label !== $name.' (Synthetic Local Preview)'\n
+            || $account-&gt;status !== 'active' || (int) $account-&gt;record_version !== 1) {\n
+            throw new RuntimeException('A deterministic Site preview account ID conflicts with an existing account.');\n
+        }\n
+\n
+        $user = User::query()-&gt;where('email', $email)-&gt;first();\n
+        $created = $user === null;\n
+        if ($user === null) {\n
+            $user = User::query()-&gt;create(['name' =&gt; $name.' (Synthetic Local Preview)', 'email' =&gt; $email, 'password' =&gt; Hash::make($password)]);\n
+        } elseif ($user-&gt;name !== $name.' (Synthetic Local Preview)') {\n
+            throw new RuntimeException('A synthetic Site preview login email is already used by another user.');\n
+        }\n
+\n
+        $identity = DB::table('customer_account_login_identities')-&gt;where('customer_account_id', $accountId)-&gt;first();\n
+        if ($identity !== null) {\n
+            if ((int) $identity-&gt;user_id !== (int) $user-&gt;id) {\n
+                throw new RuntimeException('A deterministic Site preview account is linked to a different login identity.');\n
+            }\n
+\n
+            $user-&gt;forceFill(['password' =&gt; Hash::make($password)])-&gt;save();\n
+\n
+            return;\n
+        }\n
+        if (! $created) {\n
+            throw new RuntimeException('A synthetic Site preview login email already exists without its deterministic preview account link.');\n
+        }\n
+        if (DB::table('customer_account_login_identities')-&gt;where('user_id', $user-&gt;id)-&gt;exists()) {\n
+            throw new RuntimeException('A synthetic Site preview login is already linked to another customer account.');\n
+        }\n
+        DB::table('customer_account_login_identities')-&gt;insert(['customer_account_id' =&gt; $accountId, 'user_id' =&gt; $user-&gt;id, 'created_at' =&gt; now(), 'updated_at' =&gt; now()]);\n
+    }\n
+\n
+    private function ensureOwnerPreviewPassword(string $password): void\n
+    {\n
+        $identity = DB::table('customer_account_login_identities')\n
+            -&gt;where('customer_account_id', self::OWNER_ACCOUNT_ID)\n
+            -&gt;first();\n
+        if ($identity === null) {\n
+            return;\n
+        }\n
+\n
+        $user = User::query()-&gt;find($identity-&gt;user_id);\n
+        if ($user === null || ! str_ends_with(strtolower($user-&gt;email), '.test')\n
+            || ! str_contains(strtolower($user-&gt;name), 'preview')) {\n
+            throw new RuntimeException('The Owner preview identity is not a verified synthetic local login.');\n
+        }\n
+\n
+        $user-&gt;forceFill(['password' =&gt; Hash::make($password)])-&gt;save();\n
+    }\n
+\n
+    /** @param list&lt;string&gt; $permissions */\n
+    private function ensureGrant(\n
+        string $id,\n
+        string $accountId,\n
+        string $companyId,\n
+        string $role,\n
+        array $permissions,\n
+        array $phases = ['Execution'],\n
+        array $recordStates = ['ALL_RECORD_STATES'],\n
+    ): void {\n
+        // A site engineer's role names their disciplines; "all disciplines" brings no inspection requests (12 Dec 2026).\n
+        $disciplines = $role === 'execution-site-engineer'\n
+            ? ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing']\n
+            : ['ALL_DISCIPLINES'];\n
+        $restrictions = ['phases' =&gt; $phases, 'disciplines' =&gt; $disciplines, 'recordStates' =&gt; $recordStates];\n
+        $existing = DB::table('scoped_access_grants')-&gt;where('id', $id)-&gt;first();\n
+        if ($existing !== null) {\n
+            if ($existing-&gt;customer_account_id !== $accountId || $existing-&gt;company_id !== $companyId\n
+                || $existing-&gt;role_id !== $role || $existing-&gt;scope_kind !== 'contract'\n
+                || $existing-&gt;scope_project_id !== LocalSiteTeamPreviewContractSeeder::PROJECT_ID\n
+                || $existing-&gt;scope_contract_id !== LocalSiteTeamPreviewContractSeeder::CONTRACT_ID\n
+                || $this-&gt;decodeJson($existing-&gt;permission_ids) !== $permissions\n
+                || $this-&gt;decodeJson($existing-&gt;context) !== []\n
+                || $this-&gt;decodeJson($existing-&gt;restrictions) !== $restrictions\n
+                || $existing-&gt;scope_company_id !== null || $existing-&gt;scope_tender_id !== null\n
+                || (int) $existing-&gt;grant_version !== 1 || (int) $existing-&gt;record_version !== 1\n
+                || $existing-&gt;grantor_customer_account_id !== self::OWNER_ACCOUNT_ID\n
+                || $existing-&gt;issuance_kind !== 'ordinary'\n
+                || $existing-&gt;status !== 'active' || $existing-&gt;revoked_at !== null\n
+                || Carbon::parse($existing-&gt;effective_from)-&gt;isFuture()\n
+                || ! Carbon::parse($existing-&gt;effective_until)-&gt;isFuture()) {\n
+                throw new RuntimeException('A deterministic Site preview access grant ID conflicts with another record.');\n
+            }\n
+\n
+            return;\n
+        }\n
+\n
+        $now = now();\n
+        DB::table('scoped_access_grants')-&gt;insert([\n
+            'id' =&gt; $id, 'customer_account_id' =&gt; $accountId, 'company_id' =&gt; $companyId, 'role_id' =&gt; $role,\n
+            'permission_ids' =&gt; json_encode($permissions, JSON_THROW_ON_ERROR), 'context' =&gt; json_encode([], JSON_THROW_ON_ERROR),\n
+            'restrictions' =&gt; json_encode($restrictions, JSON_THROW_ON_ERROR),\n
+            'scope_kind' =&gt; 'contract', 'scope_company_id' =&gt; null, 'scope_project_id' =&gt; LocalSiteTeamPreviewContractSeeder::PROJECT_ID,\n
+            'scope_tender_id' =&gt; null, 'scope_contract_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACT_ID,\n
+            'effective_from' =&gt; $now-&gt;copy()-&gt;subMinute(), 'effective_until' =&gt; $now-&gt;copy()-&gt;addYears(2),\n
+            'grantor_customer_account_id' =&gt; self::OWNER_ACCOUNT_ID, 'grant_version' =&gt; 1, 'record_version' =&gt; 1,\n
+            'status' =&gt; 'active', 'revoked_at' =&gt; null, 'created_at' =&gt; $now, 'updated_at' =&gt; $now,\n
+        ]);\n
+    }\n
+\n
+    /** @param list&lt;string&gt; $permissions */\n
+    private function ensureProgrammeGrant(string $id, string $accountId, string $companyId, string $role, array $permissions): void\n
+    {\n
+        $existing = DB::table('scoped_access_grants')-&gt;where('id', $id)-&gt;first();\n
+        $restrictions = ['phases' =&gt; ['Contracts'], 'disciplines' =&gt; ['ALL_DISCIPLINES'], 'recordStates' =&gt; ['ALL_RECORD_STATES']];\n
+        if ($existing !== null) {\n
+            if ($existing-&gt;customer_account_id !== $accountId || $existing-&gt;company_id !== $companyId || $existing-&gt;role_id !== $role\n
+                || $existing-&gt;scope_kind !== 'contract' || $existing-&gt;scope_project_id !== LocalSiteTeamPreviewContractSeeder::PROJECT_ID\n
+                || $existing-&gt;scope_contract_id !== LocalSiteTeamPreviewContractSeeder::CONTRACT_ID\n
+                || $this-&gt;decodeJson($existing-&gt;permission_ids) !== $permissions || $this-&gt;decodeJson($existing-&gt;context) !== []\n
+                || $this-&gt;decodeJson($existing-&gt;restrictions) !== $restrictions || $existing-&gt;scope_company_id !== null || $existing-&gt;scope_tender_id !== null\n
+                || $existing-&gt;grantor_customer_account_id !== self::OWNER_ACCOUNT_ID || $existing-&gt;status !== 'active' || $existing-&gt;revoked_at !== null\n
+                || Carbon::parse($existing-&gt;effective_from)-&gt;isFuture() || ! Carbon::parse($existing-&gt;effective_until)-&gt;isFuture()) {\n
+                throw new RuntimeException('A deterministic synthetic programme preview grant ID conflicts with another record.');\n
+            }\n
+\n
+            return;\n
+        }\n
+        $now = now();\n
+        DB::table('scoped_access_grants')-&gt;insert([\n
+            'id' =&gt; $id, 'customer_account_id' =&gt; $accountId, 'company_id' =&gt; $companyId, 'role_id' =&gt; $role,\n
+            'permission_ids' =&gt; json_encode($permissions, JSON_THROW_ON_ERROR), 'context' =&gt; json_encode([], JSON_THROW_ON_ERROR),\n
+            'restrictions' =&gt; json_encode($restrictions, JSON_THROW_ON_ERROR), 'scope_kind' =&gt; 'contract', 'scope_company_id' =&gt; null,\n
+            'scope_project_id' =&gt; LocalSiteTeamPreviewContractSeeder::PROJECT_ID, 'scope_tender_id' =&gt; null,\n
+            'scope_contract_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACT_ID, 'effective_from' =&gt; $now-&gt;copy()-&gt;subMinute(),\n
+            'effective_until' =&gt; $now-&gt;copy()-&gt;addYears(2), 'grantor_customer_account_id' =&gt; self::OWNER_ACCOUNT_ID,\n
+            'grant_version' =&gt; 1, 'record_version' =&gt; 1, 'status' =&gt; 'active', 'revoked_at' =&gt; null,\n
+            'created_at' =&gt; $now, 'updated_at' =&gt; $now,\n
+        ]);\n
+    }\n
+\n
+    private function ensureAppointment(): void\n
+    {\n
+        $this-&gt;insertIfAbsent('execution_appointments', self::APPOINTMENT_ID, [\n
+            'id' =&gt; self::APPOINTMENT_ID, 'project_id' =&gt; LocalSiteTeamPreviewContractSeeder::PROJECT_ID,\n
+            'contract_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACT_ID, 'company_id' =&gt; self::CONSULTANT_COMPANY_ID,\n
+            'effective_from' =&gt; now()-&gt;subMinute(), 'effective_until' =&gt; now()-&gt;addYears(2), 'status' =&gt; 'active',\n
+            'record_version' =&gt; 1, 'created_at' =&gt; now(), 'updated_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    private function ensurePreviewContractRemainsLocked(object $contract): void\n
+    {\n
+        $expectedAward = [\n
+            'recordType' =&gt; 'synthetic.local-preview-award',\n
+            'recordId' =&gt; 'c2000000-0000-4000-8000-000000000003',\n
+            'businessVersion' =&gt; 1,\n
+            'synthetic' =&gt; true,\n
+        ];\n
+        $expectedHandover = ['recordType' =&gt; 'site-handover', 'recordId' =&gt; 'c3000000-0000-4000-8000-000000000011', 'businessVersion' =&gt; 1];\n
+        $award = $this-&gt;decodeJson($contract-&gt;accepted_loa_ref);\n
+        $handover = $this-&gt;decodeJson($contract-&gt;required_handover_ref);\n
+\n
+        if ($this-&gt;canonicalizeJson($award) !== $this-&gt;canonicalizeJson($expectedAward)\n
+            || ! in_array($contract-&gt;site_activation, ['Locked', 'Available'], true)\n
+            || ($handover !== null &amp;&amp; $this-&gt;canonicalizeJson($handover) !== $this-&gt;canonicalizeJson($expectedHandover))) {\n
+            throw new RuntimeException('The deterministic local Site preview Contract no longer matches its synthetic award and activation markers.');\n
+        }\n
+\n
+        if ($contract-&gt;site_activation !== 'Locked' || $handover !== null) {\n
+            DB::table('contracts')-&gt;where('id', LocalSiteTeamPreviewContractSeeder::CONTRACT_ID)-&gt;update([\n
+                'site_activation' =&gt; 'Locked',\n
+                'required_handover_ref' =&gt; null,\n
+                'updated_at' =&gt; now(),\n
+            ]);\n
+        }\n
+    }\n
+\n
+    private function assertPaymentPreviewQueuesRemainEmpty(): void\n
+    {\n
+        if (DB::table('payment_ipc_claims')\n
+            -&gt;where('contract_id', LocalSiteTeamPreviewContractSeeder::CONTRACT_ID)\n
+            -&gt;exists()) {\n
+            throw new RuntimeException('The local Payment preview requires empty IPC queues until a current activated Site source chain is available.');\n
+        }\n
+    }\n
+\n
+    private function ensureWorkItem(): void\n
+    {\n
+        $contractId = LocalSiteTeamPreviewContractSeeder::CONTRACT_ID;\n
+        $this-&gt;insertIfAbsent('contract_work_items', self::WORK_ITEM_ID, [\n
+            'id' =&gt; self::WORK_ITEM_ID, 'project_id' =&gt; LocalSiteTeamPreviewContractSeeder::PROJECT_ID, 'contract_id' =&gt; $contractId,\n
+            'contract_business_version' =&gt; 1, 'source_file_version_id' =&gt; self::TERMS_FILE_VERSION_ID,\n
+            'source_locator' =&gt; 'SYNTHETIC LOCAL PREVIEW / BOQ / STR-01', 'item_code' =&gt; 'SYN-PREVIEW-STR-01',\n
+            'description' =&gt; 'SYNTHETIC LOCAL PREVIEW: reinforced concrete sample work item.', 'discipline' =&gt; 'Structural',\n
+            'unit' =&gt; 'm3', 'contracted_quantity' =&gt; 100, 'location' =&gt; 'Synthetic Grid A1', 'record_version' =&gt; 1,\n
+            'created_at' =&gt; now(), 'updated_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    private function ensureDrawing(): void\n
+    {\n
+        $contractId = LocalSiteTeamPreviewContractSeeder::CONTRACT_ID;\n
+        $this-&gt;resetSyntheticDrawingToSubmitted();\n
+        $this-&gt;insertIfAbsent('site_contractor_drawings', self::DRAWING_ID, [\n
+            'id' =&gt; self::DRAWING_ID, 'project_id' =&gt; LocalSiteTeamPreviewContractSeeder::PROJECT_ID, 'contract_id' =&gt; $contractId,\n
+            'contract_business_version' =&gt; 1, 'contractor_company_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID,\n
+            'design_drawing_id' =&gt; self::DESIGN_DRAWING_ID, 'design_revision_id' =&gt; self::DESIGN_REVISION_ID,\n
+            'design_revision_business_version' =&gt; 1, 'design_file_version_id' =&gt; self::DESIGN_FILE_VERSION_ID,\n
+            'file_version_id' =&gt; self::SHOP_DRAWING_FILE_VERSION_ID,\n
+            'evidence_ref' =&gt; json_encode($this-&gt;shopDrawingEvidenceRef(), JSON_THROW_ON_ERROR),\n
+            'discipline' =&gt; 'Structural', 'drawing_number' =&gt; 'SYN-PREVIEW-01',\n
+            'title' =&gt; 'SYNTHETIC LOCAL PREVIEW: sample structural drawing', 'status' =&gt; 'submitted',\n
+            'submitted_by_customer_account_id' =&gt; self::CONTRACTOR_ACCOUNT_ID, 'reviewed_by_customer_account_id' =&gt; null,\n
+            'review_reason' =&gt; null,\n
+            'submitted_at' =&gt; now(), 'reviewed_at' =&gt; null, 'business_version' =&gt; 1, 'record_version' =&gt; 1,\n
+            'created_at' =&gt; now(), 'updated_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    private function resetSyntheticDrawingToSubmitted(): void\n
+    {\n
+        $drawing = DB::table('site_contractor_drawings')-&gt;where('id', self::DRAWING_ID)-&gt;first();\n
+        if ($drawing === null || $drawing-&gt;status === 'submitted') {\n
+            return;\n
+        }\n
+\n
+        if ($drawing-&gt;project_id !== LocalSiteTeamPreviewContractSeeder::PROJECT_ID\n
+            || $drawing-&gt;contract_id !== LocalSiteTeamPreviewContractSeeder::CONTRACT_ID\n
+            || $drawing-&gt;contractor_company_id !== LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID\n
+            || $drawing-&gt;design_drawing_id !== self::DESIGN_DRAWING_ID\n
+            || $drawing-&gt;design_revision_id !== self::DESIGN_REVISION_ID\n
+            || $drawing-&gt;file_version_id !== self::SHOP_DRAWING_FILE_VERSION_ID\n
+            || $drawing-&gt;title !== 'SYNTHETIC LOCAL PREVIEW: sample structural drawing'\n
+            || $drawing-&gt;status !== 'approved-for-field'\n
+            || $drawing-&gt;submitted_by_customer_account_id !== self::CONTRACTOR_ACCOUNT_ID\n
+            || $drawing-&gt;reviewed_by_customer_account_id !== self::CONSULTANT_ACCOUNT_ID\n
+            || $drawing-&gt;review_reason !== 'SYNTHETIC LOCAL PREVIEW: fixture only; no design approval is represented.'\n
+            || (int) $drawing-&gt;business_version !== 1 || (int) $drawing-&gt;record_version !== 1) {\n
+            throw new RuntimeException('The deterministic Site preview drawing has changed; refusing to rewrite a non-preview review.');\n
+        }\n
+\n
+        DB::table('site_contractor_drawings')-&gt;where('id', self::DRAWING_ID)-&gt;update([\n
+            'status' =&gt; 'submitted',\n
+            'reviewed_by_customer_account_id' =&gt; null,\n
+            'review_reason' =&gt; null,\n
+            'reviewed_at' =&gt; null,\n
+            'updated_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    private function ensureDesignPrerequisite(): void\n
+    {\n
+        $projectId = LocalSiteTeamPreviewContractSeeder::PROJECT_ID;\n
+        $approvalRemoved = $this-&gt;removeSyntheticDesignApproval();\n
+        $this-&gt;resetSyntheticDesignRevisionToDraft($approvalRemoved);\n
+        $designEvidence = [\n
+            'fileVersionId' =&gt; self::DESIGN_FILE_VERSION_ID,\n
+            'fileId' =&gt; 'c3000000-0000-4000-8000-000000000055',\n
+            'objectVersionId' =&gt; 'synthetic-local-preview-design-v1',\n
+            'checksumSha256' =&gt; hash('sha256', 'synthetic local preview design source'),\n
+            'owningBusinessVersion' =&gt; ['recordType' =&gt; 'design-drawing-revision', 'recordId' =&gt; self::DESIGN_REVISION_ID, 'businessVersion' =&gt; 1],\n
+        ];\n
+        $this-&gt;insertIfAbsent('design_drawings', self::DESIGN_DRAWING_ID, [\n
+            'id' =&gt; self::DESIGN_DRAWING_ID, 'project_id' =&gt; $projectId, 'discipline' =&gt; 'Structural',\n
+            'drawing_number' =&gt; 'SYN-DESIGN-01', 'drawing_number_normalized' =&gt; 'SYN-DESIGN-01',\n
+            'title' =&gt; 'SYNTHETIC LOCAL PREVIEW: structural design source', 'drawing_type' =&gt; 'Construction',\n
+            'scale' =&gt; null, 'status' =&gt; 'draft', 'command_id' =&gt; 'c3000000-0000-4000-8000-000000000056',\n
+            'command_fingerprint' =&gt; hash('sha256', 'synthetic-local-preview-design-register'),\n
+            'registered_by_customer_account_id' =&gt; self::CONSULTANT_ACCOUNT_ID, 'record_version' =&gt; 1,\n
+            'business_revision' =&gt; 1, 'registered_at' =&gt; now(), 'created_at' =&gt; now(), 'updated_at' =&gt; now(),\n
+        ]);\n
+        $this-&gt;insertIfAbsent('controlled_file_versions', 'site-preview-design-source', [\n
+            'id' =&gt; 'site-preview-design-source', 'file_version_id' =&gt; self::DESIGN_FILE_VERSION_ID,\n
+            'file_id' =&gt; $designEvidence['fileId'], 'filename' =&gt; 'synthetic-design-source.pdf', 'media_type' =&gt; 'application/pdf',\n
+            'uploader_actor_id' =&gt; self::CONSULTANT_ACCOUNT_ID, 'uploader_company_id' =&gt; self::CONSULTANT_COMPANY_ID,\n
+            'server_recorded_at' =&gt; now(), 'object_version_id' =&gt; $designEvidence['objectVersionId'],\n
+            'checksum_sha256' =&gt; $designEvidence['checksumSha256'], 'project_id' =&gt; $projectId,\n
+            'owning_record_type' =&gt; 'design-drawing-revision', 'owning_record_id' =&gt; self::DESIGN_REVISION_ID,\n
+            'owning_business_version' =&gt; 1, 'lifecycle' =&gt; 'original', 'created_at' =&gt; now(),\n
+        ]);\n
+        $this-&gt;insertIfAbsent('design_drawing_revisions', self::DESIGN_REVISION_ID, [\n
+            'id' =&gt; self::DESIGN_REVISION_ID, 'project_id' =&gt; $projectId, 'drawing_id' =&gt; self::DESIGN_DRAWING_ID,\n
+            'discipline' =&gt; 'Structural', 'revision_code' =&gt; 'SYN', 'revision_code_normalized' =&gt; 'SYN',\n
+            'file_version_id' =&gt; self::DESIGN_FILE_VERSION_ID, 'evidence_ref' =&gt; json_encode(['fileVersionId' =&gt; self::DESIGN_FILE_VERSION_ID], JSON_THROW_ON_ERROR),\n
+            'recorded_by_customer_account_id' =&gt; self::CONSULTANT_ACCOUNT_ID, 'uploader_company_id' =&gt; self::CONSULTANT_COMPANY_ID,\n
+            'evidence_uploader_actor_id' =&gt; self::CONSULTANT_ACCOUNT_ID, 'evidence_uploaded_at' =&gt; now(), 'status' =&gt; 'draft',\n
+            'record_version' =&gt; 1, 'business_revision' =&gt; 1, 'command_id' =&gt; 'c3000000-0000-4000-8000-000000000057',\n
+            'command_fingerprint' =&gt; hash('sha256', 'synthetic-local-preview-design-revision'), 'recorded_at' =&gt; now(), 'created_at' =&gt; now(), 'updated_at' =&gt; now(),\n
+        ]);\n
+        $this-&gt;insertIfAbsent('controlled_file_versions', 'site-preview-shop-drawing', [\n
+            'id' =&gt; 'site-preview-shop-drawing', 'file_version_id' =&gt; self::SHOP_DRAWING_FILE_VERSION_ID,\n
+            'file_id' =&gt; 'c3000000-0000-4000-8000-000000000060', 'filename' =&gt; 'synthetic-shop-drawing.pdf', 'media_type' =&gt; 'application/pdf',\n
+            'uploader_actor_id' =&gt; self::CONTRACTOR_ACCOUNT_ID,\n
+            'uploader_company_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID,\n
+            'server_recorded_at' =&gt; now(), 'object_version_id' =&gt; 'synthetic-local-preview-shop-v1',\n
+            'checksum_sha256' =&gt; hash('sha256', 'synthetic local preview shop drawing'), 'project_id' =&gt; $projectId,\n
+            'scope_company_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID,\n
+            'scope_contract_id' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACT_ID,\n
+            'owning_record_type' =&gt; 'shop-drawing', 'owning_record_id' =&gt; self::DRAWING_ID,\n
+            'owning_business_version' =&gt; 1, 'lifecycle' =&gt; 'original',\n
+            'source_design_evidence_ref' =&gt; json_encode($designEvidence, JSON_THROW_ON_ERROR),\n
+            'created_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    private function removeSyntheticDesignApproval(): bool\n
+    {\n
+        $decision = DB::table('design_revision_ceo_decisions')-&gt;where('id', 'c3000000-0000-4000-8000-000000000058')-&gt;first();\n
+        if ($decision === null) {\n
+            return false;\n
+        }\n
+\n
+        $expectedResult = ['synthetic' =&gt; true, 'reason' =&gt; 'Local Site workflow preview prerequisite'];\n
+        if ($decision-&gt;project_id !== LocalSiteTeamPreviewContractSeeder::PROJECT_ID\n
+            || $decision-&gt;drawing_id !== self::DESIGN_DRAWING_ID\n
+            || $decision-&gt;revision_id !== self::DESIGN_REVISION_ID\n
+            || $decision-&gt;owner_company_id !== LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID\n
+            || $decision-&gt;technical_signer_customer_account_id !== self::CONSULTANT_ACCOUNT_ID\n
+            || $decision-&gt;decided_by_customer_account_id !== self::OWNER_ACCOUNT_ID\n
+            || $decision-&gt;decision !== 'approved'\n
+            || $decision-&gt;reason !== 'SYNTHETIC LOCAL PREVIEW prerequisite only; no real design approval is represented.'\n
+            || (int) $decision-&gt;source_business_version !== 1 || (int) $decision-&gt;result_record_version !== 1\n
+            || $decision-&gt;command_id !== 'c3000000-0000-4000-8000-000000000059'\n
+            || $decision-&gt;command_fingerprint !== hash('sha256', 'synthetic-local-preview-design-approval')\n
+            || $this-&gt;canonicalizeJson($this-&gt;decodeJson($decision-&gt;result)) !== $this-&gt;canonicalizeJson($expectedResult)) {\n
+            throw new RuntimeException('The deterministic design decision is not the known synthetic fixture; refusing to delete it.');\n
+        }\n
+\n
+        DB::table('design_revision_ceo_decisions')-&gt;where('id', $decision-&gt;id)-&gt;delete();\n
+\n
+        return true;\n
+    }\n
+\n
+    private function resetSyntheticDesignRevisionToDraft(bool $syntheticApprovalRemoved): void\n
+    {\n
+        $revision = DB::table('design_drawing_revisions')-&gt;where('id', self::DESIGN_REVISION_ID)-&gt;first();\n
+        if ($revision === null || $revision-&gt;status === 'draft') {\n
+            return;\n
+        }\n
+\n
+        if (! $syntheticApprovalRemoved || $revision-&gt;project_id !== LocalSiteTeamPreviewContractSeeder::PROJECT_ID\n
+            || $revision-&gt;drawing_id !== self::DESIGN_DRAWING_ID\n
+            || $revision-&gt;recorded_by_customer_account_id !== self::CONSULTANT_ACCOUNT_ID\n
+            || $revision-&gt;command_id !== 'c3000000-0000-4000-8000-000000000057'\n
+            || $revision-&gt;command_fingerprint !== hash('sha256', 'synthetic-local-preview-design-revision')\n
+            || $revision-&gt;status !== 'approved' || (int) $revision-&gt;record_version !== 1\n
+            || (int) $revision-&gt;business_revision !== 1) {\n
+            throw new RuntimeException('The deterministic design revision has changed; refusing to rewrite a non-preview approval.');\n
+        }\n
+\n
+        DB::table('design_drawing_revisions')-&gt;where('id', self::DESIGN_REVISION_ID)-&gt;update([\n
+            'status' =&gt; 'draft',\n
+            'updated_at' =&gt; now(),\n
+        ]);\n
+    }\n
+\n
+    /** @return array&lt;string,mixed&gt; */\n
+    private function shopDrawingEvidenceRef(): array\n
+    {\n
+        return [\n
+            'fileVersionId' =&gt; self::SHOP_DRAWING_FILE_VERSION_ID,\n
+            'fileId' =&gt; 'c3000000-0000-4000-8000-000000000060',\n
+            'objectVersionId' =&gt; 'synthetic-local-preview-shop-v1',\n
+            'checksumSha256' =&gt; hash('sha256', 'synthetic local preview shop drawing'),\n
+            'scope' =&gt; [\n
+                'projectId' =&gt; LocalSiteTeamPreviewContractSeeder::PROJECT_ID,\n
+                'companyId' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID,\n
+                'contractId' =&gt; LocalSiteTeamPreviewContractSeeder::CONTRACT_ID,\n
+            ],\n
+            'owningBusinessVersion' =&gt; ['recordType' =&gt; 'shop-drawing', 'recordId' =&gt; self::DRAWING_ID, 'businessVersion' =&gt; 1],\n
+        ];\n
+    }\n
+\n
+    /** @param array&lt;string, mixed&gt; $values */\n
+    private function insertIfAbsent(string $table, string $id, array $values): void\n
+    {\n
+        $existing = DB::table($table)-&gt;where('id', $id)-&gt;first();\n
+        if ($existing === null) {\n
+            DB::table($table)-&gt;insert($values);\n
+\n
+            return;\n
+        }\n
+        foreach ($values as $key =&gt; $value) {\n
+            if ($this-&gt;isGeneratedTemporalField($key)) {\n
+                $stored = $existing-&gt;{$key};\n
+                if (($stored === null) !== ($value === null)) {\n
+                    throw new RuntimeException('A deterministic Site preview fixture has a missing temporal value in '.$table.'.');\n
+                }\n
+\n
+                if ($stored !== null) {\n
+                    $timestamp = Carbon::parse($stored);\n
+                    if ($key === 'due_at' &amp;&amp; ! $timestamp-&gt;isFuture()) {\n
+                        throw new RuntimeException('A deterministic Site preview fixture has a non-future deadline in '.$table.'.');\n
+                    }\n
+                    if ($key === 'effective_from' &amp;&amp; $timestamp-&gt;isAfter(now())) {\n
+                        throw new RuntimeException('A deterministic Site preview fixture has a future effective start in '.$table.'.');\n
+                    }\n
+                    if ($key === 'effective_until' &amp;&amp; ! $timestamp-&gt;isFuture()) {\n
+                        throw new RuntimeException('A deterministic Site preview fixture has an expired effective window in '.$table.'.');\n
+                    }\n
+                }\n
+\n
+                continue;\n
+            }\n
+\n
+            if (! $this-&gt;sameStoredValue($existing-&gt;{$key}, $value)) {\n
+                throw new RuntimeException('A deterministic Site preview fixture ID conflicts with another record in '.$table.'.');\n
+            }\n
+        }\n
+    }\n
+\n
+    private function isGeneratedTemporalField(string $field): bool\n
+    {\n
+        return in_array($field, ['created_at', 'updated_at', 'server_recorded_at', 'effective_from', 'effective_until', 'submitted_at', 'reviewed_at', 'registered_at', 'recorded_at', 'evidence_uploaded_at', 'decided_at', 'due_at', 'inspection_date', 'effective_date'], true);\n
+    }\n
+\n
+    private function sameStoredValue(mixed $actual, mixed $expected): bool\n
+    {\n
+        if ($expected === null || $actual === null) {\n
+            return $actual === $expected;\n
+        }\n
+\n
+        if (is_numeric($expected)) {\n
+            return is_numeric($actual) &amp;&amp; (float) $actual === (float) $expected;\n
+        }\n
+\n
+        if (is_string($actual) &amp;&amp; is_string($expected)) {\n
+            $actualJson = json_decode($actual, true);\n
+            $expectedJson = json_decode($expected, true);\n
+            if (json_last_error() === JSON_ERROR_NONE) {\n
+                $actualIsJson = true;\n
+            } else {\n
+                $actualIsJson = false;\n
+            }\n
+\n
+            json_decode($expected, true);\n
+            $expectedIsJson = json_last_error() === JSON_ERROR_NONE;\n
+            if ($actualIsJson &amp;&amp; $expectedIsJson) {\n
+                return $this-&gt;canonicalizeJson($actualJson) === $this-&gt;canonicalizeJson($expectedJson);\n
+            }\n
+        }\n
+\n
+        return $actual === $expected;\n
+    }\n
+\n
+    private function canonicalizeJson(mixed $value): mixed\n
+    {\n
+        if (! is_array($value)) {\n
+            return $value;\n
+        }\n
+\n
+        foreach ($value as $key =&gt; $nested) {\n
+            $value[$key] = $this-&gt;canonicalizeJson($nested);\n
+        }\n
+\n
+        if (! array_is_list($value)) {\n
+            ksort($value);\n
+        }\n
+\n
+        return $value;\n
+    }\n
+\n
+    /** @return array&lt;string|int, mixed&gt;|null */\n
+    private function decodeJson(mixed $value): ?array\n
+    {\n
+        if ($value === null) {\n
+            return null;\n
+        }\n
+\n
+        $decoded = is_array($value) ? $value : json_decode((string) $value, true, flags: JSON_THROW_ON_ERROR);\n
+\n
+        return is_array($decoded) ? $decoded : null;\n
+    }\n
+}\n
+' [ASCII](length: 38286) contains "$restrictions = ['phases' =&gt; $phases, 'disciplines' =&gt; ['ALL_DISCIPLINES'], 'recordStates' =&gt; $recordStates];" [ASCII](length: 109).
+&#13;
+apps\api\tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest.php:42</failure>
+      </testcase>
+      <testcase name="test_payment_preview_queues_stay_empty_until_a_current_site_source_exists" file="apps\api\tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest.php" line="45" class="Tests\Unit\Site\LocalSiteAcceptancePreviewSeederSafetyTest" classname="Tests.Unit.Site.LocalSiteAcceptancePreviewSeederSafetyTest" assertions="12" time="0.010254"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\LocalSiteTeamPreviewSeederAlignmentTest" file="apps\api\tests\Unit\Site\LocalSiteTeamPreviewSeederAlignmentTest.php" tests="1" assertions="8" errors="0" failures="0" skipped="0" time="0.014607">
+      <testcase name="test_site_team_preview_seeds_its_account_and_site_grants_before_the_roster" file="apps\api\tests\Unit\Site\LocalSiteTeamPreviewSeederAlignmentTest.php" line="9" class="Tests\Unit\Site\LocalSiteTeamPreviewSeederAlignmentTest" classname="Tests.Unit.Site.LocalSiteTeamPreviewSeederAlignmentTest" assertions="8" time="0.014607"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\ProjectSiteQualityAlertsTest" file="apps\api\tests\Unit\Site\ProjectSiteQualityAlertsTest.php" tests="2" assertions="7" errors="0" failures="0" skipped="0" time="0.010301">
+      <testcase name="test_emits_grade_d_and_over_ten_percent_sla_alerts_with_source_refs" file="apps\api\tests\Unit\Site\ProjectSiteQualityAlertsTest.php" line="10" class="Tests\Unit\Site\ProjectSiteQualityAlertsTest" classname="Tests.Unit.Site.ProjectSiteQualityAlertsTest" assertions="6" time="0.009100"/>
+      <testcase name="test_ten_percent_exactly_does_not_trigger_the_strict_overdue_alert" file="apps\api\tests\Unit\Site\ProjectSiteQualityAlertsTest.php" line="35" class="Tests\Unit\Site\ProjectSiteQualityAlertsTest" classname="Tests.Unit.Site.ProjectSiteQualityAlertsTest" assertions="1" time="0.001201"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\RiskInputTest" file="apps\api\tests\Unit\Site\RiskInputTest.php" tests="3" assertions="22" errors="0" failures="0" skipped="0" time="0.027787">
+      <testcase name="test_a_good_risk_is_cleaned" file="apps\api\tests\Unit\Site\RiskInputTest.php" line="21" class="Tests\Unit\Site\RiskInputTest" classname="Tests.Unit.Site.RiskInputTest" assertions="5" time="0.025279"/>
+      <testcase name="test_bad_values_are_refused" file="apps\api\tests\Unit\Site\RiskInputTest.php" line="31" class="Tests\Unit\Site\RiskInputTest" classname="Tests.Unit.Site.RiskInputTest" assertions="12" time="0.001357"/>
+      <testcase name="test_score_bands" file="apps\api\tests\Unit\Site\RiskInputTest.php" line="46" class="Tests\Unit\Site\RiskInputTest" classname="Tests.Unit.Site.RiskInputTest" assertions="5" time="0.001151"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteCommittedEventEnvelopeTest" file="apps\api\tests\Unit\Site\SiteCommittedEventEnvelopeTest.php" tests="1" assertions="4" errors="0" failures="0" skipped="0" time="0.009392">
+      <testcase name="test_it_applies_the_pinned_site_producer_without_losing_submission_evidence_fields" file="apps\api\tests\Unit\Site\SiteCommittedEventEnvelopeTest.php" line="10" class="Tests\Unit\Site\SiteCommittedEventEnvelopeTest" classname="Tests.Unit.Site.SiteCommittedEventEnvelopeTest" assertions="4" time="0.009392"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteDisciplineTranslationTest" file="apps\api\tests\Unit\Site\SiteDisciplineTranslationTest.php" tests="4" assertions="30" errors="0" failures="0" skipped="0" time="0.220407">
+      <testcase name="test_every_design_package_reaches_the_agreed_site_trades" file="apps\api\tests\Unit\Site\SiteDisciplineTranslationTest.php" line="17" class="Tests\Unit\Site\SiteDisciplineTranslationTest" classname="Tests.Unit.Site.SiteDisciplineTranslationTest" assertions="7" time="0.035261"/>
+      <testcase name="test_covers_accepts_only_the_mapped_trades" file="apps\api\tests\Unit\Site\SiteDisciplineTranslationTest.php" line="28" class="Tests\Unit\Site\SiteDisciplineTranslationTest" classname="Tests.Unit.Site.SiteDisciplineTranslationTest" assertions="12" time="0.031589"/>
+      <testcase name="test_one_to_one_codes_are_renamed_and_mep_keeps_its_code" file="apps\api\tests\Unit\Site\SiteDisciplineTranslationTest.php" line="44" class="Tests\Unit\Site\SiteDisciplineTranslationTest" classname="Tests.Unit.Site.SiteDisciplineTranslationTest" assertions="6" time="0.046021"/>
+      <testcase name="test_site_reads_contract_work_items_and_design_revisions_under_site_names" file="apps\api\tests\Unit\Site\SiteDisciplineTranslationTest.php" line="52" class="Tests\Unit\Site\SiteDisciplineTranslationTest" classname="Tests.Unit.Site.SiteDisciplineTranslationTest" assertions="5" time="0.107536"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteFormValuesTest" file="apps\api\tests\Unit\Site\SiteFormValuesTest.php" tests="4" assertions="1399" errors="0" failures="0" skipped="0" time="0.048474">
+      <testcase name="test_every_form_definition_is_well_formed" file="apps\api\tests\Unit\Site\SiteFormValuesTest.php" line="11" class="Tests\Unit\Site\SiteFormValuesTest" classname="Tests.Unit.Site.SiteFormValuesTest" assertions="1343" time="0.044284"/>
+      <testcase name="test_values_are_checked_and_tidied" file="apps\api\tests\Unit\Site\SiteFormValuesTest.php" line="42" class="Tests\Unit\Site\SiteFormValuesTest" classname="Tests.Unit.Site.SiteFormValuesTest" assertions="16" time="0.001681"/>
+      <testcase name="test_checklists_numbers_and_choice_columns" file="apps\api\tests\Unit\Site\SiteFormValuesTest.php" line="73" class="Tests\Unit\Site\SiteFormValuesTest" classname="Tests.Unit.Site.SiteFormValuesTest" assertions="9" time="0.001251"/>
+      <testcase name="test_boq_item_values_and_the_new_quality_forms" file="apps\api\tests\Unit\Site\SiteFormValuesTest.php" line="97" class="Tests\Unit\Site\SiteFormValuesTest" classname="Tests.Unit.Site.SiteFormValuesTest" assertions="31" time="0.001258"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest.php" tests="3" assertions="6" errors="0" failures="0" skipped="0" time="0.011229">
+      <testcase name="test_it_returns_only_the_exact_request_contract_and_company_instruction" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest.php" line="10" class="Tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest" classname="Tests.Unit.Site.SiteInspectionCoordinationInstructionProjectionTest" assertions="2" time="0.008488"/>
+      <testcase name="test_it_omits_other_company_text_when_any_source_scope_does_not_match" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest.php" line="36" class="Tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest" classname="Tests.Unit.Site.SiteInspectionCoordinationInstructionProjectionTest" assertions="3" time="0.001412"/>
+      <testcase name="test_it_ignores_malformed_or_unrecognized_decisions" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest.php" line="50" class="Tests\Unit\Site\SiteInspectionCoordinationInstructionProjectionTest" classname="Tests.Unit.Site.SiteInspectionCoordinationInstructionProjectionTest" assertions="1" time="0.001329"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteInspectionCoordinationReplayTest" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationReplayTest.php" tests="2" assertions="6" errors="0" failures="0" skipped="0" time="0.021189">
+      <testcase name="test_pair_must_still_be_present_at_the_exact_source_versions" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationReplayTest.php" line="10" class="Tests\Unit\Site\SiteInspectionCoordinationReplayTest" classname="Tests.Unit.Site.SiteInspectionCoordinationReplayTest" assertions="4" time="0.010972"/>
+      <testcase name="test_receipt_must_match_the_exact_decision_and_current_source_pair" file="apps\api\tests\Unit\Site\SiteInspectionCoordinationReplayTest.php" line="35" class="Tests\Unit\Site\SiteInspectionCoordinationReplayTest" classname="Tests.Unit.Site.SiteInspectionCoordinationReplayTest" assertions="2" time="0.010217"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteInspectionOverlapMatcherTest" file="apps\api\tests\Unit\Site\SiteInspectionOverlapMatcherTest.php" tests="2" assertions="4" errors="0" failures="0" skipped="0" time="0.017024">
+      <testcase name="test_it_treats_shared_endpoints_as_overlapping_and_orders_the_pair_stably" file="apps\api\tests\Unit\Site\SiteInspectionOverlapMatcherTest.php" line="10" class="Tests\Unit\Site\SiteInspectionOverlapMatcherTest" classname="Tests.Unit.Site.SiteInspectionOverlapMatcherTest" assertions="3" time="0.015875"/>
+      <testcase name="test_it_excludes_same_company_different_location_and_nonintersecting_windows" file="apps\api\tests\Unit\Site\SiteInspectionOverlapMatcherTest.php" line="27" class="Tests\Unit\Site\SiteInspectionOverlapMatcherTest" classname="Tests.Unit.Site.SiteInspectionOverlapMatcherTest" assertions="1" time="0.001150"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteItpTest" file="apps\api\tests\Unit\Site\SiteItpTest.php" tests="5" assertions="46" errors="0" failures="0" skipped="0" time="0.029219">
+      <testcase name="test_lines_are_checked_and_cleaned" file="apps\api\tests\Unit\Site\SiteItpTest.php" line="22" class="Tests\Unit\Site\SiteItpTest" classname="Tests.Unit.Site.SiteItpTest" assertions="10" time="0.015627"/>
+      <testcase name="test_bad_lines_are_refused" file="apps\api\tests\Unit\Site\SiteItpTest.php" line="42" class="Tests\Unit\Site\SiteItpTest" classname="Tests.Unit.Site.SiteItpTest" assertions="14" time="0.001291"/>
+      <testcase name="test_each_pour_and_overdue" file="apps\api\tests\Unit\Site\SiteItpTest.php" line="60" class="Tests\Unit\Site\SiteItpTest" classname="Tests.Unit.Site.SiteItpTest" assertions="12" time="0.009717"/>
+      <testcase name="test_per_volume_counts_each_block_or_part" file="apps\api\tests\Unit\Site\SiteItpTest.php" line="84" class="Tests\Unit\Site\SiteItpTest" classname="Tests.Unit.Site.SiteItpTest" assertions="3" time="0.001213"/>
+      <testcase name="test_once_and_every_days" file="apps\api\tests\Unit\Site\SiteItpTest.php" line="94" class="Tests\Unit\Site\SiteItpTest" classname="Tests.Unit.Site.SiteItpTest" assertions="7" time="0.001371"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteQualityMonthlyReportTest" file="apps\api\tests\Unit\Site\SiteQualityMonthlyReportTest.php" tests="2" assertions="12" errors="0" failures="0" skipped="0" time="0.011583">
+      <testcase name="test_cube_strength_is_failing_load_over_area" file="apps\api\tests\Unit\Site\SiteQualityMonthlyReportTest.php" line="11" class="Tests\Unit\Site\SiteQualityMonthlyReportTest" classname="Tests.Unit.Site.SiteQualityMonthlyReportTest" assertions="5" time="0.010234"/>
+      <testcase name="test_class_strength_is_read_only_when_clear" file="apps\api\tests\Unit\Site\SiteQualityMonthlyReportTest.php" line="20" class="Tests\Unit\Site\SiteQualityMonthlyReportTest" classname="Tests.Unit.Site.SiteQualityMonthlyReportTest" assertions="7" time="0.001349"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Site\SiteQualityReportPeriodTest" file="apps\api\tests\Unit\Site\SiteQualityReportPeriodTest.php" tests="2" assertions="7" errors="0" failures="0" skipped="0" time="0.013605">
+      <testcase name="test_rejects_calendar_dates_that_would_be_normalized" file="apps\api\tests\Unit\Site\SiteQualityReportPeriodTest.php" line="10" class="Tests\Unit\Site\SiteQualityReportPeriodTest" classname="Tests.Unit.Site.SiteQualityReportPeriodTest" assertions="3" time="0.012319"/>
+      <testcase name="test_accepts_367_inclusive_dates_and_converts_project_days_to_utc" file="apps\api\tests\Unit\Site\SiteQualityReportPeriodTest.php" line="17" class="Tests\Unit\Site\SiteQualityReportPeriodTest" classname="Tests.Unit.Site.SiteQualityReportPeriodTest" assertions="4" time="0.001286"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\BackfillTenderPrequalificationRequirementsVersionTest" file="apps\api\tests\Unit\Tender\BackfillTenderPrequalificationRequirementsVersionTest.php" tests="2" assertions="20" errors="0" failures="0" skipped="0" time="0.069126">
+      <testcase name="test_it_links_legacy_attempts_and_decisions_to_their_exact_configuration_and_restores_append_only_triggers" file="apps\api\tests\Unit\Tender\BackfillTenderPrequalificationRequirementsVersionTest.php" line="58" class="Tests\Unit\Tender\BackfillTenderPrequalificationRequirementsVersionTest" classname="Tests.Unit.Tender.BackfillTenderPrequalificationRequirementsVersionTest" assertions="10" time="0.036951"/>
+      <testcase name="test_it_fails_before_dropping_triggers_or_mutating_rows_when_an_attempt_has_no_configuration" file="apps\api\tests\Unit\Tender\BackfillTenderPrequalificationRequirementsVersionTest.php" line="95" class="Tests\Unit\Tender\BackfillTenderPrequalificationRequirementsVersionTest" classname="Tests.Unit.Tender.BackfillTenderPrequalificationRequirementsVersionTest" assertions="10" time="0.032174"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\EloquentIssuedTenderPenaltyRulesProvenanceReaderTest" file="apps\api\tests\Unit\Tender\EloquentIssuedTenderPenaltyRulesProvenanceReaderTest.php" tests="2" assertions="11" errors="0" failures="0" skipped="0" time="0.069695">
+      <testcase name="test_it_reads_the_exact_issued_penalty_file_from_the_phase_integration_fixture" file="apps\api\tests\Unit\Tender\EloquentIssuedTenderPenaltyRulesProvenanceReaderTest.php" line="62" class="Tests\Unit\Tender\EloquentIssuedTenderPenaltyRulesProvenanceReaderTest" classname="Tests.Unit.Tender.EloquentIssuedTenderPenaltyRulesProvenanceReaderTest" assertions="7" time="0.033870"/>
+      <testcase name="test_it_fails_closed_for_missing_duplicate_or_mismatched_penalty_pin_evidence" file="apps\api\tests\Unit\Tender\EloquentIssuedTenderPenaltyRulesProvenanceReaderTest.php" line="78" class="Tests\Unit\Tender\EloquentIssuedTenderPenaltyRulesProvenanceReaderTest" classname="Tests.Unit.Tender.EloquentIssuedTenderPenaltyRulesProvenanceReaderTest" assertions="4" time="0.035825"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\FinancialEnvelopeRevisionMigrationTest" file="apps\api\tests\Unit\Tender\FinancialEnvelopeRevisionMigrationTest.php" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.001687">
+      <testcase name="test_replacement_history_index_exists_before_the_draft_unique_index_is_removed" file="apps\api\tests\Unit\Tender\FinancialEnvelopeRevisionMigrationTest.php" line="9" class="Tests\Unit\Tender\FinancialEnvelopeRevisionMigrationTest" classname="Tests.Unit.Tender.FinancialEnvelopeRevisionMigrationTest" assertions="7" time="0.001687"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest" file="apps\api\tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest.php" tests="3" assertions="37" errors="0" failures="0" skipped="0" time="0.014235">
+      <testcase name="test_preview_grants_are_tender_scoped_and_leave_site_grants_unchanged" file="apps\api\tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest.php" line="9" class="Tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderRegistrationPreviewGrantSeederSafetyTest" assertions="14" time="0.011221"/>
+      <testcase name="test_registration_representative_must_be_active_and_in_the_synthetic_contractor_company" file="apps\api\tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest.php" line="31" class="Tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderRegistrationPreviewGrantSeederSafetyTest" assertions="5" time="0.001432"/>
+      <testcase name="test_tender_registration_and_status_preview_grants_are_separate_and_minimal" file="apps\api\tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest.php" line="43" class="Tests\Unit\Tender\LocalTenderRegistrationPreviewGrantSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderRegistrationPreviewGrantSeederSafetyTest" assertions="18" time="0.001582"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest" file="apps\api\tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest.php" tests="5" assertions="185" errors="0" failures="0" skipped="0" time="0.019109">
+      <testcase name="test_second_local_bidder_is_isolated_qualified_acknowledged_and_has_a_technical_only_immutable_receipt" file="apps\api\tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest.php" line="9" class="Tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderSecondBidderPreviewSeederSafetyTest" assertions="29" time="0.012328"/>
+      <testcase name="test_preview_seed_reruns_only_narrow_the_two_known_gated_tender_permissions" file="apps\api\tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest.php" line="46" class="Tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderSecondBidderPreviewSeederSafetyTest" assertions="5" time="0.001375"/>
+      <testcase name="test_alternative_preview_package_is_additive_and_reuses_the_qualified_contractor_with_only_exact_tender_scoped_access" file="apps\api\tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest.php" line="57" class="Tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderSecondBidderPreviewSeederSafetyTest" assertions="81" time="0.002132"/>
+      <testcase name="test_deterministic_child_rows_accept_only_matching_reruns_and_fail_closed_on_conflicts" file="apps\api\tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest.php" line="158" class="Tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderSecondBidderPreviewSeederSafetyTest" assertions="54" time="0.001821"/>
+      <testcase name="test_addendum_source_chain_and_acknowledgement_are_exact_and_seed_reruns_reject_conflicts" file="apps\api\tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest.php" line="218" class="Tests\Unit\Tender\LocalTenderSecondBidderPreviewSeederSafetyTest" classname="Tests.Unit.Tender.LocalTenderSecondBidderPreviewSeederSafetyTest" assertions="16" time="0.001452"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\PrequalificationQuestionnaireValuesTest" file="apps\api\tests\Unit\Tender\PrequalificationQuestionnaireValuesTest.php" tests="3" assertions="42" errors="0" failures="0" skipped="0" time="0.018553">
+      <testcase name="test_starter_list_is_valid_and_bilingual" file="apps\api\tests\Unit\Tender\PrequalificationQuestionnaireValuesTest.php" line="11" class="Tests\Unit\Tender\PrequalificationQuestionnaireValuesTest" classname="Tests.Unit.Tender.PrequalificationQuestionnaireValuesTest" assertions="25" time="0.016015"/>
+      <testcase name="test_questions_keep_keys_and_reject_bad_shapes" file="apps\api\tests\Unit\Tender\PrequalificationQuestionnaireValuesTest.php" line="25" class="Tests\Unit\Tender\PrequalificationQuestionnaireValuesTest" classname="Tests.Unit.Tender.PrequalificationQuestionnaireValuesTest" assertions="9" time="0.001304"/>
+      <testcase name="test_answers_are_checked_against_the_questions" file="apps\api\tests\Unit\Tender\PrequalificationQuestionnaireValuesTest.php" line="43" class="Tests\Unit\Tender\PrequalificationQuestionnaireValuesTest" classname="Tests.Unit.Tender.PrequalificationQuestionnaireValuesTest" assertions="8" time="0.001234"/>
+    </testsuite>
+    <testsuite name="Tests\Unit\Tender\SubmittedBidReceiptBindingTest" file="apps\api\tests\Unit\Tender\SubmittedBidReceiptBindingTest.php" tests="1" assertions="3" errors="0" failures="0" skipped="0" time="0.008126">
+      <testcase name="test_receipt_is_bound_to_its_tender_company_actor_and_package_version" file="apps\api\tests\Unit\Tender\SubmittedBidReceiptBindingTest.php" line="10" class="Tests\Unit\Tender\SubmittedBidReceiptBindingTest" classname="Tests.Unit.Tender.SubmittedBidReceiptBindingTest" assertions="3" time="0.008126"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests\Feature\Projects\ProjectProfileTest" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" tests="3" assertions="66" errors="0" failures="0" skipped="0" time="83.806253">
+    <testcase name="test_owner_ceo_sets_the_profile_and_each_change_is_kept_once" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" line="53" class="Tests\Feature\Projects\ProjectProfileTest" classname="Tests.Feature.Projects.ProjectProfileTest" assertions="31" time="83.628867"/>
+    <testcase name="test_only_the_owner_company_sees_the_budget_and_only_its_ceo_or_pm_can_edit" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" line="86" class="Tests\Feature\Projects\ProjectProfileTest" classname="Tests.Feature.Projects.ProjectProfileTest" assertions="16" time="0.099382"/>
+    <testcase name="test_profile_values_outside_the_rules_are_refused_without_writes" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" line="111" class="Tests\Feature\Projects\ProjectProfileTest" classname="Tests.Feature.Projects.ProjectProfileTest" assertions="19" time="0.078004"/>
+  </testsuite>
+</testsuites>

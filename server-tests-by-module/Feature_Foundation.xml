@@ -1,0 +1,3019 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="35" assertions="198" errors="0" failures="4" skipped="0" time="148.657431">
+    <testsuite name="Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest" file="apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php" tests="4" assertions="60" errors="0" failures="2" skipped="0" time="1.754651">
+      <testcase name="test_committed_public_api_inventory_matches_laravel_routes" file="apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php" line="10" class="Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest" classname="Tests.Feature.Foundation.ApiRouteOpenApiInventoryTest" assertions="1" time="1.586094">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest::test_committed_public_api_inventory_matches_laravel_routes&#13;
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+     ],
+     1 =&gt; Array &amp;2 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/agent',
+-        'name' =&gt; 'agent.show',
+-    ],
+-    2 =&gt; Array &amp;3 [
+-        'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/assistant/helpers',
+-        'name' =&gt; 'assistant.helpers.show',
+-    ],
+-    3 =&gt; Array &amp;4 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/billing/subscription',
+         'name' =&gt; 'company-subscriptions.current',
+     ],
+-    4 =&gt; Array &amp;5 [
++    2 =&gt; Array &amp;3 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/invitations',
+         'name' =&gt; 'identity-access.invitations.index',
+     ],
+-    5 =&gt; Array &amp;6 [
++    3 =&gt; Array &amp;4 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/members',
+         'name' =&gt; 'identity-access.company.members',
+     ],
+-    6 =&gt; Array &amp;7 [
++    4 =&gt; Array &amp;5 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/price-buildups',
+         'name' =&gt; 'company-rates.buildups.index',
+     ],
+-    7 =&gt; Array &amp;8 [
++    5 =&gt; Array &amp;6 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/price-buildups/{buildupId}',
+         'name' =&gt; 'company-rates.buildups.show',
+     ],
+-    8 =&gt; Array &amp;9 [
++    6 =&gt; Array &amp;7 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/company/price-buildups/{buildupId}/rate-suggestions',
+-        'name' =&gt; 'company-rates.buildups.rate-suggestions.show',
+-    ],
+-    9 =&gt; Array &amp;10 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/profile',
+         'name' =&gt; 'identity-access.company.profile.show',
+     ],
+-    10 =&gt; Array &amp;11 [
++    7 =&gt; Array &amp;8 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/rate-items',
+         'name' =&gt; 'company-rates.items.index',
+     ],
+-    11 =&gt; Array &amp;12 [
++    8 =&gt; Array &amp;9 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/company/rate-items/output-check',
+         'name' =&gt; 'company-rates.output-check',
+     ],
+-    12 =&gt; Array &amp;13 [
++    9 =&gt; Array &amp;10 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/company/role-assignment-options',
+-        'name' =&gt; 'identity-access.company.role-assignment-options',
+-    ],
+-    13 =&gt; Array &amp;14 [
+-        'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/company/work-categories',
+-        'name' =&gt; 'company-rates.categories.index',
+-    ],
+-    14 =&gt; Array &amp;15 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/consultant-companies',
+         'name' =&gt; 'identity-access.consultant-companies.index',
+     ],
+-    15 =&gt; Array &amp;16 [
++    10 =&gt; Array &amp;11 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contractor-companies',
+         'name' =&gt; 'tender.contractor-companies.index',
+     ],
+-    16 =&gt; Array &amp;17 [
++    11 =&gt; Array &amp;12 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts',
+         'name' =&gt; 'contracts.mine',
+     ],
+-    17 =&gt; Array &amp;18 [
++    12 =&gt; Array &amp;13 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}',
+         'name' =&gt; 'contracts.show',
+     ],
+-    18 =&gt; Array &amp;19 [
++    13 =&gt; Array &amp;14 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/completion-workspace',
+         'name' =&gt; 'contracts.completion.read',
+     ],
+-    19 =&gt; Array &amp;20 [
++    14 =&gt; Array &amp;15 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/completion/evidence/{fileVersionId}/content',
+         'name' =&gt; 'contracts.completion.evidence.content',
+     ],
+-    20 =&gt; Array &amp;21 [
++    15 =&gt; Array &amp;16 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/draft',
+         'name' =&gt; 'contracts.draft.show',
+     ],
+-    21 =&gt; Array &amp;22 [
++    16 =&gt; Array &amp;17 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration',
+         'name' =&gt; 'contracts.site-inspection-sla.configuration',
+     ],
+-    22 =&gt; Array &amp;23 [
++    17 =&gt; Array &amp;18 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/execution-appointments',
+         'name' =&gt; 'contracts.execution-appointments.index',
+     ],
+-    23 =&gt; Array &amp;24 [
++    18 =&gt; Array &amp;19 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents',
+         'name' =&gt; 'contracts.field-documents.index',
+     ],
+-    24 =&gt; Array &amp;25 [
++    19 =&gt; Array &amp;20 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/history',
+         'name' =&gt; 'contracts.field-documents.history',
+     ],
+-    25 =&gt; Array &amp;26 [
++    20 =&gt; Array &amp;21 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/compare-sources',
+-        'name' =&gt; 'site.field-documents.compare-sources',
+-    ],
+-    26 =&gt; Array &amp;27 [
+-        'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/compare-sources/{kind}/{sourceId}/content',
+-        'name' =&gt; 'site.field-documents.compare-sources.content',
+-    ],
+-    27 =&gt; Array &amp;28 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/content',
+         'name' =&gt; 'site.field-documents.content',
+     ],
+-    28 =&gt; Array &amp;29 [
++    21 =&gt; Array &amp;22 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups',
+-        'name' =&gt; 'site.field-documents.markups.index',
+-    ],
+-    29 =&gt; Array &amp;30 [
+-        'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/raise-options',
+-        'name' =&gt; 'site.field-documents.raise-options',
+-    ],
+-    30 =&gt; Array &amp;31 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes',
+         'name' =&gt; 'site.field-documents.site-notes.index',
+     ],
+-    31 =&gt; Array &amp;32 [
++    22 =&gt; Array &amp;23 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}',
+         'name' =&gt; 'payments.ipc-evidence.download',
+     ],
+-    32 =&gt; Array &amp;33 [
++    23 =&gt; Array &amp;24 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date',
+-        'name' =&gt; 'payments.ipc-payment-due-date.read',
+-    ],
+-    33 =&gt; Array &amp;34 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-position',
+         'name' =&gt; 'payments.ipc-payment-position.read',
+     ],
+-    34 =&gt; Array &amp;35 [
++    24 =&gt; Array &amp;25 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/letterhead',
+         'name' =&gt; 'identity-access.contracts.letterhead',
+     ],
+-    35 =&gt; Array &amp;36 [
++    25 =&gt; Array &amp;26 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claim-drafts',
+         'name' =&gt; 'payments.ipc-claim-drafts.list',
+     ],
+-    36 =&gt; Array &amp;37 [
++    26 =&gt; Array &amp;27 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claim-options',
+         'name' =&gt; 'payments.ipc-claims.options',
+     ],
+-    37 =&gt; Array &amp;38 [
++    27 =&gt; Array &amp;28 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/contractor-history',
+         'name' =&gt; 'payments.ipc-claims.contractor-history',
+     ],
+-    38 =&gt; Array &amp;39 [
++    28 =&gt; Array &amp;29 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue',
+         'name' =&gt; 'payments.ipc-claims.owner-queue',
+     ],
+-    39 =&gt; Array &amp;40 [
++    29 =&gt; Array &amp;30 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue/{claimId}/lines/{lineId}/evidence/{fileVersionId}',
+         'name' =&gt; 'payments.ipc-claims.owner-qs-evidence.download',
+     ],
+-    40 =&gt; Array &amp;41 [
++    30 =&gt; Array &amp;31 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/qs-history',
+         'name' =&gt; 'payments.ipc-claims.qs-history',
+     ],
+-    41 =&gt; Array &amp;42 [
++    31 =&gt; Array &amp;32 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue',
+         'name' =&gt; 'payments.ipc-claims.qs-queue',
+     ],
+-    42 =&gt; Array &amp;43 [
++    32 =&gt; Array &amp;33 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue/{claimId}/lines/{lineId}/source-evidence/{fileVersionId}',
+         'name' =&gt; 'payments.ipc-claims.contractor-source-evidence.download',
+     ],
+-    43 =&gt; Array &amp;44 [
++    33 =&gt; Array &amp;34 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/re-queue',
+         'name' =&gt; 'payments.ipc-claims.re-queue',
+     ],
+-    44 =&gt; Array &amp;45 [
++    34 =&gt; Array &amp;35 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/evidence/{fileVersionId}',
+         'name' =&gt; 'payments.ipc-claims.qs-evidence.download',
+     ],
+-    45 =&gt; Array &amp;46 [
++    35 =&gt; Array &amp;36 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/money-preview',
+-        'name' =&gt; 'payments.ipc-money-preview',
+-    ],
+-    46 =&gt; Array &amp;47 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-owner-disputes',
+         'name' =&gt; 'payments.ipc-owner-disputes.index',
+     ],
+-    47 =&gt; Array &amp;48 [
++    36 =&gt; Array &amp;37 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-owner-disputes/re-queue',
+         'name' =&gt; 'payments.ipc-owner-disputes.re-queue',
+     ],
+-    48 =&gt; Array &amp;49 [
++    37 =&gt; Array &amp;38 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes',
+         'name' =&gt; 'payments.ipc-quantity-disputes.owner-queue',
+     ],
+-    49 =&gt; Array &amp;50 [
++    38 =&gt; Array &amp;39 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/contractor-options/{claimId}/lines/{lineId}/evidence/{source}/{fileVersionId}',
+         'name' =&gt; 'payments.ipc-quantity-disputes.contractor-option-evidence.download',
+     ],
+-    50 =&gt; Array &amp;51 [
++    39 =&gt; Array &amp;40 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{audience}-queue',
+         'name' =&gt; 'payments.ipc-quantity-disputes.actor-queue',
+     ],
+-    51 =&gt; Array &amp;52 [
++    40 =&gt; Array &amp;41 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{audience}/{disputeId}/evidence/{source}/{fileVersionId}',
+         'name' =&gt; 'payments.ipc-quantity-disputes.evidence.download',
+     ],
+-    52 =&gt; Array &amp;53 [
++    41 =&gt; Array &amp;42 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-re-certification-history',
+         'name' =&gt; 'payments.ipc-re-certification-history',
+     ],
+-    53 =&gt; Array &amp;54 [
++    42 =&gt; Array &amp;43 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-status-history',
+         'name' =&gt; 'payments.ipc-status-history',
+     ],
+-    54 =&gt; Array &amp;55 [
++    43 =&gt; Array &amp;44 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/penalties/consultant-sla-candidates',
+         'name' =&gt; 'penalties.consultant-sla-candidates',
+     ],
+-    55 =&gt; Array &amp;56 [
++    44 =&gt; Array &amp;45 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/penalties/milestone-date-variance-sources',
+         'name' =&gt; 'penalties.milestone-date-variance-sources',
+     ],
+-    56 =&gt; Array &amp;57 [
++    45 =&gt; Array &amp;46 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/penalties/ncr-response-deadline-candidates',
+         'name' =&gt; 'penalties.ncr-response-deadline-candidates',
+     ],
+-    57 =&gt; Array &amp;58 [
++    46 =&gt; Array &amp;47 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/penalties/rules/{fileVersionId}/content',
+         'name' =&gt; 'penalties.rules-source.download',
+     ],
+-    58 =&gt; Array &amp;59 [
++    47 =&gt; Array &amp;48 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/penalties/shop-drawing-rejection-candidates',
+         'name' =&gt; 'penalties.shop-drawing-rejection-candidates',
+     ],
+-    59 =&gt; Array &amp;60 [
++    48 =&gt; Array &amp;49 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/programme',
+         'name' =&gt; 'contracts.programme.show',
+     ],
+-    60 =&gt; Array &amp;61 [
++    49 =&gt; Array &amp;50 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file/{fileVersionId}',
+         'name' =&gt; 'contracts.programme.source.download',
+     ],
+-    61 =&gt; Array &amp;62 [
++    50 =&gt; Array &amp;51 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handover',
+         'name' =&gt; 'contracts.site-handover.show',
+     ],
+-    62 =&gt; Array &amp;63 [
++    51 =&gt; Array &amp;52 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handover/eligible-signers',
+         'name' =&gt; 'contracts.site-handover.eligible-signers',
+     ],
+-    63 =&gt; Array &amp;64 [
++    52 =&gt; Array &amp;53 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handovers/{handoverId}/versions/{businessVersion}/attachments/{fileVersionId}/content',
+         'name' =&gt; 'contracts.site-handovers.attachments.content',
+     ],
+-    64 =&gt; Array &amp;65 [
++    53 =&gt; Array &amp;54 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/concrete',
+         'name' =&gt; 'site.concrete.show',
+     ],
+-    65 =&gt; Array &amp;66 [
++    54 =&gt; Array &amp;55 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/consultant-sla/breaches',
+         'name' =&gt; 'site.consultant-sla.breaches',
+     ],
+-    66 =&gt; Array &amp;67 [
++    55 =&gt; Array &amp;56 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawing-disputes/{disputeId}/evidence/{fileVersionId}/content',
+         'name' =&gt; 'site.contractor-drawing-disputes.evidence.download',
+     ],
+-    67 =&gt; Array &amp;68 [
++    56 =&gt; Array &amp;57 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawing-escalations',
+         'name' =&gt; 'site.contractor-drawings.escalations',
+     ],
+-    68 =&gt; Array &amp;69 [
++    57 =&gt; Array &amp;58 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawing-history',
+         'name' =&gt; 'site.contractor-drawings.history',
+     ],
+-    69 =&gt; Array &amp;70 [
++    58 =&gt; Array &amp;59 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawing-options',
+         'name' =&gt; 'site.contractor-drawings.submission-options',
+     ],
+-    70 =&gt; Array &amp;71 [
++    59 =&gt; Array &amp;60 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/evidence/{fileVersionId}/content',
+         'name' =&gt; 'site.contractor-drawings.evidence.download',
+     ],
+-    71 =&gt; Array &amp;72 [
++    60 =&gt; Array &amp;61 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawings/review-queue',
+         'name' =&gt; 'site.contractor-drawings.review-queue',
+     ],
+-    72 =&gt; Array &amp;73 [
++    61 =&gt; Array &amp;62 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}',
+         'name' =&gt; 'site.contractor-drawings.show',
+     ],
+-    73 =&gt; Array &amp;74 [
++    62 =&gt; Array &amp;63 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/source/{fileVersionId}/content',
+         'name' =&gt; 'site.contractor-drawings.submission-source',
+     ],
+-    74 =&gt; Array &amp;75 [
++    63 =&gt; Array &amp;64 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-report-assistant',
+-        'name' =&gt; 'site.daily-reports.assistant.show',
+-    ],
+-    75 =&gt; Array &amp;76 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-report-drafts',
+         'name' =&gt; 'site.daily-reports.drafts',
+     ],
+-    76 =&gt; Array &amp;77 [
++    64 =&gt; Array &amp;65 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-reports',
+         'name' =&gt; 'site.daily-reports.history',
+     ],
+-    77 =&gt; Array &amp;78 [
++    65 =&gt; Array &amp;66 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet',
+         'name' =&gt; 'site.daily-reports.sheet.show',
+     ],
+-    78 =&gt; Array &amp;79 [
++    66 =&gt; Array &amp;67 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}',
+         'name' =&gt; 'site.daily-reports.photos.download',
+     ],
+-    79 =&gt; Array &amp;80 [
++    67 =&gt; Array &amp;68 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms',
+         'name' =&gt; 'site.forms.index',
+     ],
+-    80 =&gt; Array &amp;81 [
++    68 =&gt; Array &amp;69 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms/{formId}',
+         'name' =&gt; 'site.forms.show',
+     ],
+-    81 =&gt; Array &amp;82 [
++    69 =&gt; Array &amp;70 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}',
+         'name' =&gt; 'site.grade-d-ncrs.response-evidence.download',
+     ],
+-    82 =&gt; Array &amp;83 [
++    70 =&gt; Array &amp;71 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspection-assistant',
+         'name' =&gt; 'site.inspections.assistant.show',
+     ],
+-    83 =&gt; Array &amp;84 [
++    71 =&gt; Array &amp;72 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspection-options',
+         'name' =&gt; 'site.inspections.submission-options',
+     ],
+-    84 =&gt; Array &amp;85 [
++    72 =&gt; Array &amp;73 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/queue',
+         'name' =&gt; 'site.inspections.queue',
+     ],
+-    85 =&gt; Array &amp;86 [
++    73 =&gt; Array &amp;74 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/to-send',
+         'name' =&gt; 'site.inspections.to-send',
+     ],
+-    86 =&gt; Array &amp;87 [
++    74 =&gt; Array &amp;75 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/{inspectionId}/correction-follow-ups/{correctionId}/evidence/{fileVersionId}',
+         'name' =&gt; 'site.inspections.correction-evidence.download',
+     ],
+-    87 =&gt; Array &amp;88 [
++    75 =&gt; Array &amp;76 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}',
+         'name' =&gt; 'site.inspections.evidence.download',
+     ],
+-    88 =&gt; Array &amp;89 [
++    76 =&gt; Array &amp;77 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/itp',
+         'name' =&gt; 'site.itp.index',
+     ],
+-    89 =&gt; Array &amp;90 [
++    77 =&gt; Array &amp;78 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/itp/compliance',
+         'name' =&gt; 'site.itp.compliance',
+     ],
+-    90 =&gt; Array &amp;91 [
++    78 =&gt; Array &amp;79 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/itp/{planId}',
+         'name' =&gt; 'site.itp.show',
+     ],
+-    91 =&gt; Array &amp;92 [
++    79 =&gt; Array &amp;80 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/meeting-minutes',
+         'name' =&gt; 'site.meeting-minutes.history',
+     ],
+-    92 =&gt; Array &amp;93 [
++    80 =&gt; Array &amp;81 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence/{fileVersionId}',
+         'name' =&gt; 'site.meeting-minutes.actions.evidence.download',
+     ],
+-    93 =&gt; Array &amp;94 [
++    81 =&gt; Array &amp;82 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/my-inspection-requests',
+         'name' =&gt; 'site.inspections.mine',
+     ],
+-    94 =&gt; Array &amp;95 [
++    82 =&gt; Array &amp;83 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/ncr-assistant',
+-        'name' =&gt; 'site.ncrs.assistant.show',
+-    ],
+-    95 =&gt; Array &amp;96 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/ncrs',
+         'name' =&gt; 'site.ncrs.index',
+     ],
+-    96 =&gt; Array &amp;97 [
++    83 =&gt; Array &amp;84 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{fileVersionId}',
+         'name' =&gt; 'site.ncrs.evidence.download',
+     ],
+-    97 =&gt; Array &amp;98 [
++    84 =&gt; Array &amp;85 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/notifications',
+         'name' =&gt; 'site.notifications.index',
+     ],
+-    98 =&gt; Array &amp;99 [
++    85 =&gt; Array &amp;86 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/notifications/stream',
+         'name' =&gt; 'site.notifications.stream',
+     ],
+-    99 =&gt; Array &amp;100 [
++    86 =&gt; Array &amp;87 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/quality-report',
+         'name' =&gt; 'site.quality-report.show',
+     ],
+-    100 =&gt; Array &amp;101 [
++    87 =&gt; Array &amp;88 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/registers/inspection-requests',
+         'name' =&gt; 'site.registers.inspection-requests',
+     ],
+-    101 =&gt; Array &amp;102 [
++    88 =&gt; Array &amp;89 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/registers/meeting-minutes',
+         'name' =&gt; 'site.registers.meeting-minutes',
+     ],
+-    102 =&gt; Array &amp;103 [
++    89 =&gt; Array &amp;90 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/registers/rfis',
+         'name' =&gt; 'site.registers.rfis',
+     ],
+-    103 =&gt; Array &amp;104 [
++    90 =&gt; Array &amp;91 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/registers/shop-drawings',
+         'name' =&gt; 'site.registers.shop-drawings',
+     ],
+-    104 =&gt; Array &amp;105 [
++    91 =&gt; Array &amp;92 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-assistant',
+-        'name' =&gt; 'site.rfis.assistant.show',
+-    ],
+-    105 =&gt; Array &amp;106 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-history',
+         'name' =&gt; 'site.rfis.history',
+     ],
+-    106 =&gt; Array &amp;107 [
++    92 =&gt; Array &amp;93 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-options',
+         'name' =&gt; 'site.rfis.submission-options',
+     ],
+-    107 =&gt; Array &amp;108 [
++    93 =&gt; Array &amp;94 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-response-options',
+         'name' =&gt; 'site.rfis.response-options',
+     ],
+-    108 =&gt; Array &amp;109 [
++    94 =&gt; Array &amp;95 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-routing-options',
+         'name' =&gt; 'site.rfis.routing-options',
+     ],
+-    109 =&gt; Array &amp;110 [
++    95 =&gt; Array &amp;96 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfis/{rfiId}/attachments/{kind}/{fileVersionId}',
+         'name' =&gt; 'site.rfis.attachments.download',
+     ],
+-    110 =&gt; Array &amp;111 [
++    96 =&gt; Array &amp;97 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/risks',
+         'name' =&gt; 'site.risks.index',
+     ],
+-    111 =&gt; Array &amp;112 [
++    97 =&gt; Array &amp;98 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/saved-on-site',
+-        'name' =&gt; 'site.saved-on-site.index',
+-    ],
+-    112 =&gt; Array &amp;113 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/staff-tasks',
+         'name' =&gt; 'site.staff-tasks.index',
+     ],
+-    113 =&gt; Array &amp;114 [
++    98 =&gt; Array &amp;99 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files/{fileVersionId}',
+         'name' =&gt; 'site.staff-tasks.files.show',
+     ],
+-    114 =&gt; Array &amp;115 [
++    99 =&gt; Array &amp;100 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/team-changes',
+         'name' =&gt; 'site.team-changes.list',
+     ],
+-    115 =&gt; Array &amp;116 [
++    100 =&gt; Array &amp;101 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/team-changes/{changeId}/cv',
+         'name' =&gt; 'site.team-changes.cv.download',
+     ],
+-    116 =&gt; Array &amp;117 [
++    101 =&gt; Array &amp;102 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}',
+         'name' =&gt; 'site.voice-notes.index',
+     ],
+-    117 =&gt; Array &amp;118 [
++    102 =&gt; Array &amp;103 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}/{fileVersionId}',
+         'name' =&gt; 'site.voice-notes.show',
+     ],
+-    118 =&gt; Array &amp;119 [
++    103 =&gt; Array &amp;104 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/work-items',
+         'name' =&gt; 'site.forms.work-items',
+     ],
+-    119 =&gt; Array &amp;120 [
++    104 =&gt; Array &amp;105 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/team-chat',
+         'name' =&gt; 'contracts.team-chat.read',
+     ],
+-    120 =&gt; Array &amp;121 [
++    105 =&gt; Array &amp;106 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/team-chat/typing',
+-        'name' =&gt; 'contracts.team-chat.typing.read',
+-    ],
+-    121 =&gt; Array &amp;122 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/terms/content',
+         'name' =&gt; 'contracts.terms.content',
+     ],
+-    122 =&gt; Array &amp;123 [
++    106 =&gt; Array &amp;107 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/variation-orders',
+         'name' =&gt; 'payments.variation-orders.index',
+     ],
+-    123 =&gt; Array &amp;124 [
++    107 =&gt; Array &amp;108 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/health',
+         'name' =&gt; 'foundation.health',
+     ],
+-    124 =&gt; Array &amp;125 [
++    108 =&gt; Array &amp;109 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/me',
+         'name' =&gt; 'identity-access.me',
+     ],
+-    125 =&gt; Array &amp;126 [
++    109 =&gt; Array &amp;110 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/me/access-grants',
+         'name' =&gt; 'identity-access.me.access-grants',
+     ],
+-    126 =&gt; Array &amp;127 [
++    110 =&gt; Array &amp;111 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/me/company-setup',
+-        'name' =&gt; 'identity-access.me.company-setup.show',
+-    ],
+-    127 =&gt; Array &amp;128 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/me/daily-digest',
+         'name' =&gt; 'notifications.daily-digest.show',
+     ],
+-    128 =&gt; Array &amp;129 [
++    111 =&gt; Array &amp;112 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/me/display-preferences',
+         'name' =&gt; 'identity-access.me.display-preferences.show',
+     ],
+-    129 =&gt; Array &amp;130 [
++    112 =&gt; Array &amp;113 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/me/notifications',
+         'name' =&gt; 'me.notifications.index',
+     ],
+-    130 =&gt; Array &amp;131 [
++    113 =&gt; Array &amp;114 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/me/password-status',
+-        'name' =&gt; 'identity-access.me.password-status',
+-    ],
+-    131 =&gt; Array &amp;132 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/me/signature',
+         'name' =&gt; 'identity-access.me.signature.show',
+     ],
+-    132 =&gt; Array &amp;133 [
++    114 =&gt; Array &amp;115 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/me/two-step',
+-        'name' =&gt; 'identity-access.me.two-step.show',
+-    ],
+-    133 =&gt; Array &amp;134 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/platform/companies',
+         'name' =&gt; 'identity-access.platform.companies.index',
+     ],
+-    134 =&gt; Array &amp;135 [
++    115 =&gt; Array &amp;116 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects',
+         'name' =&gt; 'identity-access.projects.index',
+     ],
+-    135 =&gt; Array &amp;136 [
++    116 =&gt; Array &amp;117 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}',
+         'name' =&gt; 'identity-access.projects.show',
+     ],
+-    136 =&gt; Array &amp;137 [
++    117 =&gt; Array &amp;118 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/activity',
+         'name' =&gt; 'projects.activity',
+     ],
+-    137 =&gt; Array &amp;138 [
++    118 =&gt; Array &amp;119 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/ask',
+-        'name' =&gt; 'projects.ask.show',
+-    ],
+-    138 =&gt; Array &amp;139 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets',
+         'name' =&gt; 'tender.boq-sheets.index',
+     ],
+-    139 =&gt; Array &amp;140 [
++    119 =&gt; Array &amp;120 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets/{sheetId}',
+         'name' =&gt; 'tender.boq-sheets.show',
+     ],
+-    140 =&gt; Array &amp;141 [
++    120 =&gt; Array &amp;121 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/contracts',
+         'name' =&gt; 'contracts.index',
+     ],
+-    141 =&gt; Array &amp;142 [
++    121 =&gt; Array &amp;122 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design-appointments',
+         'name' =&gt; 'design.appointments.index',
+     ],
+-    142 =&gt; Array &amp;143 [
++    122 =&gt; Array &amp;123 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/approval-log',
+         'name' =&gt; 'design.approval-log.index',
+     ],
+-    143 =&gt; Array &amp;144 [
++    123 =&gt; Array &amp;124 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/comments',
+         'name' =&gt; 'design.comments.index',
+     ],
+-    144 =&gt; Array &amp;145 [
++    124 =&gt; Array &amp;125 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/comments/{commentId}',
+         'name' =&gt; 'design.comments.show',
+     ],
+-    145 =&gt; Array &amp;146 [
++    125 =&gt; Array &amp;126 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/concept-gate',
+         'name' =&gt; 'design.concept-gate.show',
+     ],
+-    146 =&gt; Array &amp;147 [
++    126 =&gt; Array &amp;127 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/concepts',
+         'name' =&gt; 'design.concepts.index',
+     ],
+-    147 =&gt; Array &amp;148 [
++    127 =&gt; Array &amp;128 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/concepts/{conceptId}/files/{fileVersionId}/content',
+         'name' =&gt; 'design.concepts.files.content',
+     ],
+-    148 =&gt; Array &amp;149 [
++    128 =&gt; Array &amp;129 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/dependencies',
+         'name' =&gt; 'design.dependencies.index',
+     ],
+-    149 =&gt; Array &amp;150 [
++    129 =&gt; Array &amp;130 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/dependencies/eligible-responsibles',
+         'name' =&gt; 'design.dependencies.eligible-responsibles',
+     ],
+-    150 =&gt; Array &amp;151 [
++    130 =&gt; Array &amp;131 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/disciplines',
+         'name' =&gt; 'design.disciplines.catalog',
+     ],
+-    151 =&gt; Array &amp;152 [
++    131 =&gt; Array &amp;132 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/disciplines/lead-candidates',
+-        'name' =&gt; 'design.disciplines.lead-candidates',
+-    ],
+-    152 =&gt; Array &amp;153 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawing-prefix',
+         'name' =&gt; 'design.drawing-prefix.show',
+     ],
+-    153 =&gt; Array &amp;154 [
++    132 =&gt; Array &amp;133 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawing-removals',
+-        'name' =&gt; 'design.drawings.removals.pending',
+-    ],
+-    154 =&gt; Array &amp;155 [
+-        'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawing-revisions',
+-        'name' =&gt; 'design.drawing-revisions.batch',
+-    ],
+-    155 =&gt; Array &amp;156 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings',
+         'name' =&gt; 'design.drawings.index',
+     ],
+-    156 =&gt; Array &amp;157 [
++    133 =&gt; Array &amp;134 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/manage',
+-        'name' =&gt; 'design.drawings.manage.show',
+-    ],
+-    157 =&gt; Array &amp;158 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions',
+         'name' =&gt; 'design.drawing-revisions.index',
+     ],
+-    158 =&gt; Array &amp;159 [
++    134 =&gt; Array &amp;135 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/evidence',
+         'name' =&gt; 'design.drawing-revisions.evidence.download',
+     ],
+-    159 =&gt; Array &amp;160 [
++    135 =&gt; Array &amp;136 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes',
+         'name' =&gt; 'design.drawing-revisions.site-notes.index',
+     ],
+-    160 =&gt; Array &amp;161 [
++    136 =&gt; Array &amp;137 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/viewer',
+         'name' =&gt; 'design.drawing-revisions.viewer',
+     ],
+-    161 =&gt; Array &amp;162 [
++    137 =&gt; Array &amp;138 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/metrics',
+         'name' =&gt; 'design.metrics.show',
+     ],
+-    162 =&gt; Array &amp;163 [
++    138 =&gt; Array &amp;139 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/register',
+         'name' =&gt; 'design.register.show',
+     ],
+-    163 =&gt; Array &amp;164 [
++    139 =&gt; Array &amp;140 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/review-queue',
+         'name' =&gt; 'design.review-queue.index',
+     ],
+-    164 =&gt; Array &amp;165 [
++    140 =&gt; Array &amp;141 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/reviewers',
+         'name' =&gt; 'design.reviewers.index',
+     ],
+-    165 =&gt; Array &amp;166 [
++    141 =&gt; Array &amp;142 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/revision-decision-queue',
+         'name' =&gt; 'design.revisions.ceo-queue',
+     ],
+-    166 =&gt; Array &amp;167 [
++    142 =&gt; Array &amp;143 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/search',
+         'name' =&gt; 'design.search',
+     ],
+-    167 =&gt; Array &amp;168 [
++    143 =&gt; Array &amp;144 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/team-workload',
+         'name' =&gt; 'design.team-workload.show',
+     ],
+-    168 =&gt; Array &amp;169 [
++    144 =&gt; Array &amp;145 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/tender-readiness',
+         'name' =&gt; 'design.tender-readiness',
+     ],
+-    169 =&gt; Array &amp;170 [
++    145 =&gt; Array &amp;146 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals',
+         'name' =&gt; 'design.transmittals.index',
+     ],
+-    170 =&gt; Array &amp;171 [
++    146 =&gt; Array &amp;147 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/receipt-inbox',
+         'name' =&gt; 'design.transmittals.receipt-inbox',
+     ],
+-    171 =&gt; Array &amp;172 [
++    147 =&gt; Array &amp;148 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/{transmittalId}',
+         'name' =&gt; 'design.transmittals.show',
+     ],
+-    172 =&gt; Array &amp;173 [
++    148 =&gt; Array &amp;149 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content',
+         'name' =&gt; 'design.transmittals.files.content',
+     ],
+-    173 =&gt; Array &amp;174 [
++    149 =&gt; Array &amp;150 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/documents',
+         'name' =&gt; 'projects.documents.index',
+     ],
+-    174 =&gt; Array &amp;175 [
++    150 =&gt; Array &amp;151 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/documents/{documentId}/versions/{businessVersion}/files/{fileVersionId}/content',
+         'name' =&gt; 'projects.documents.content',
+     ],
+-    175 =&gt; Array &amp;176 [
++    151 =&gt; Array &amp;152 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/evidence/{fileVersionId}/content',
+         'name' =&gt; 'controlled-evidence.exact-content',
+     ],
+-    176 =&gt; Array &amp;177 [
++    152 =&gt; Array &amp;153 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/notifications',
+         'name' =&gt; 'projects.notifications.index',
+     ],
+-    177 =&gt; Array &amp;178 [
++    153 =&gt; Array &amp;154 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/notifications/stream',
+         'name' =&gt; 'projects.notifications.stream',
+     ],
+-    178 =&gt; Array &amp;179 [
++    154 =&gt; Array &amp;155 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/notifications/{notificationId}',
+         'name' =&gt; 'projects.notifications.show',
+     ],
+-    179 =&gt; Array &amp;180 [
++    155 =&gt; Array &amp;156 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/profile',
+         'name' =&gt; 'projects.profile.show',
+     ],
+-    180 =&gt; Array &amp;181 [
++    156 =&gt; Array &amp;157 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/site/inspection-coordination',
+         'name' =&gt; 'site.inspection-coordination.index',
+     ],
+-    181 =&gt; Array &amp;182 [
++    157 =&gt; Array &amp;158 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/site/quality-dashboard',
+         'name' =&gt; 'site.quality-dashboard.index',
+     ],
+-    182 =&gt; Array &amp;183 [
++    158 =&gt; Array &amp;159 [
++        'method' =&gt; 'POST',
++        'uri' =&gt; 'api/v1/projects/{projectId}/tender-access-intents',
++        'name' =&gt; 'tender.access-intents.store',
++    ],
++    159 =&gt; Array &amp;160 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions',
+         'name' =&gt; 'tender.criteria-versions.index',
+     ],
+-    183 =&gt; Array &amp;184 [
++    160 =&gt; Array &amp;161 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/tenders',
+         'name' =&gt; 'tender.project-tenders.index',
+     ],
+-    184 =&gt; Array &amp;185 [
++    161 =&gt; Array &amp;162 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/projects/{projectId}/tenders/{tenderId}/access',
+         'name' =&gt; 'tender.access.show',
+     ],
+-    185 =&gt; Array &amp;186 [
++    162 =&gt; Array &amp;163 [
++        'method' =&gt; 'POST',
++        'uri' =&gt; 'api/v1/projects/{projectId}/tenders/{tenderId}/invitations',
++        'name' =&gt; 'tender.invitations.store',
++    ],
++    163 =&gt; Array &amp;164 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/daily-reports/{dailyReportId}',
+         'name' =&gt; 'site.daily-reports.show',
+     ],
+-    186 =&gt; Array &amp;187 [
++    164 =&gt; Array &amp;165 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/form-definitions',
+         'name' =&gt; 'site.forms.definitions',
+     ],
+-    187 =&gt; Array &amp;188 [
++    165 =&gt; Array &amp;166 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/grade-disputes/{gradeDisputeId}/history',
+         'name' =&gt; 'site.grade-disputes.history',
+     ],
+-    188 =&gt; Array &amp;189 [
++    166 =&gt; Array &amp;167 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}',
+         'name' =&gt; 'site.inspections.show',
+     ],
+-    189 =&gt; Array &amp;190 [
++    167 =&gt; Array &amp;168 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/dispute-context',
+         'name' =&gt; 'site.inspections.grade-dispute-context',
+     ],
+-    190 =&gt; Array &amp;191 [
++    168 =&gt; Array &amp;169 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/dispute-receipts',
+         'name' =&gt; 'site.inspections.grade-dispute-receipts',
+     ],
+-    191 =&gt; Array &amp;192 [
++    169 =&gt; Array &amp;170 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/meeting-minutes/{meetingMinutesId}',
+         'name' =&gt; 'site.meeting-minutes.show',
+     ],
+-    192 =&gt; Array &amp;193 [
++    170 =&gt; Array &amp;171 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/site/rfis/{rfiId}',
+         'name' =&gt; 'site.rfis.show',
+     ],
+-    193 =&gt; Array &amp;194 [
++    171 =&gt; Array &amp;172 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tender-setup/work-fields',
+         'name' =&gt; 'tender.setup.work-fields.index',
+     ],
+-    194 =&gt; Array &amp;195 [
++    172 =&gt; Array &amp;173 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tender-work-fields',
+         'name' =&gt; 'tender.work-fields.index',
+     ],
+-    195 =&gt; Array &amp;196 [
++    173 =&gt; Array &amp;174 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/my-clarifications-to-answer',
+-        'name' =&gt; 'tender.clarifications.to-answer',
+-    ],
+-    196 =&gt; Array &amp;197 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/my-evaluation-tenders',
+         'name' =&gt; 'tender.prequalification.my-evaluations',
+     ],
+-    197 =&gt; Array &amp;198 [
++    174 =&gt; Array &amp;175 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/my-openings',
+         'name' =&gt; 'tender.opening.my-openings',
+     ],
+-    198 =&gt; Array &amp;199 [
++    175 =&gt; Array &amp;176 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/my-registrations',
+         'name' =&gt; 'tender.prequalification.my-registrations',
+     ],
+-    199 =&gt; Array &amp;200 [
++    176 =&gt; Array &amp;177 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/my-technical-review-tenders',
+         'name' =&gt; 'tender.technical-review.index',
+     ],
+-    200 =&gt; Array &amp;201 [
++    177 =&gt; Array &amp;178 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/opportunities',
+         'name' =&gt; 'tender.opportunities.index',
+     ],
+-    201 =&gt; Array &amp;202 [
++    178 =&gt; Array &amp;179 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/addenda/workspace',
+         'name' =&gt; 'tender.addenda.workspace',
+     ],
+-    202 =&gt; Array &amp;203 [
++    179 =&gt; Array &amp;180 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/my',
+         'name' =&gt; 'tender.bids.mine',
+     ],
+-    203 =&gt; Array &amp;204 [
++    180 =&gt; Array &amp;181 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/my/evidence/{fileVersionId}/download',
+         'name' =&gt; 'tender.bids.mine.evidence.download',
+     ],
+-    204 =&gt; Array &amp;205 [
++    181 =&gt; Array &amp;182 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives',
+         'name' =&gt; 'tender.alternatives.index',
+     ],
+-    205 =&gt; Array &amp;206 [
++    182 =&gt; Array &amp;183 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence/{fileVersionId}/content',
+         'name' =&gt; 'tender.alternatives.evidence.content',
+     ],
+-    206 =&gt; Array &amp;207 [
++    183 =&gt; Array &amp;184 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv',
+         'name' =&gt; 'tender.bid-team.cv.download',
+     ],
+-    207 =&gt; Array &amp;208 [
++    184 =&gt; Array &amp;185 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/technical-document',
+         'name' =&gt; 'tender.technical-bid.download',
+     ],
+-    208 =&gt; Array &amp;209 [
++    185 =&gt; Array &amp;186 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/boq-title',
+-        'name' =&gt; 'tender.boq-title.show',
+-    ],
+-    209 =&gt; Array &amp;210 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/clarifications',
+         'name' =&gt; 'tender.clarifications.index',
+     ],
+-    210 =&gt; Array &amp;211 [
++    186 =&gt; Array &amp;187 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/clarifications/{clarificationId}',
+         'name' =&gt; 'tender.clarifications.show',
+     ],
+-    211 =&gt; Array &amp;212 [
++    187 =&gt; Array &amp;188 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/committee-clarifications/history',
+         'name' =&gt; 'tender.bidder-clarifications.history',
+     ],
+-    212 =&gt; Array &amp;213 [
++    188 =&gt; Array &amp;189 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/committee-clarifications/mine',
+         'name' =&gt; 'tender.bidder-clarifications.mine',
+     ],
+-    213 =&gt; Array &amp;214 [
++    189 =&gt; Array &amp;190 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/documents',
+         'name' =&gt; 'tender.documents.show',
+     ],
+-    214 =&gt; Array &amp;215 [
++    190 =&gt; Array &amp;191 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/documents/{fileVersionId}/download',
+         'name' =&gt; 'tender.documents.download',
+     ],
+-    215 =&gt; Array &amp;216 [
++    191 =&gt; Array &amp;192 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/documents/{fileVersionId}/viewer',
+-        'name' =&gt; 'tender.documents.viewer',
+-    ],
+-    216 =&gt; Array &amp;217 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/evaluation-configuration',
+         'name' =&gt; 'tender.evaluation.configuration-workspace',
+     ],
+-    217 =&gt; Array &amp;218 [
++    192 =&gt; Array &amp;193 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/letter-of-award',
+         'name' =&gt; 'tender.letter-of-award.show',
+     ],
+-    218 =&gt; Array &amp;219 [
++    193 =&gt; Array &amp;194 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/my-bid/boq-prices',
+         'name' =&gt; 'tender.boq-prices.show',
+     ],
+-    219 =&gt; Array &amp;220 [
++    194 =&gt; Array &amp;195 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/my-bid/boq-prices/library-matches',
+-        'name' =&gt; 'tender.boq-prices.library-matches',
+-    ],
+-    220 =&gt; Array &amp;221 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening',
+         'name' =&gt; 'tender.opening.workspace',
+     ],
+-    221 =&gt; Array &amp;222 [
++    195 =&gt; Array &amp;196 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session',
+         'name' =&gt; 'tender.opening-session.show',
+     ],
+-    222 =&gt; Array &amp;223 [
++    196 =&gt; Array &amp;197 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session/bids/{bidId}/financial-offer',
+         'name' =&gt; 'tender.opening-session.financial-offer',
+     ],
+-    223 =&gt; Array &amp;224 [
++    197 =&gt; Array &amp;198 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session/boq-comparison',
+         'name' =&gt; 'tender.boq-comparison.show',
+     ],
+-    224 =&gt; Array &amp;225 [
++    198 =&gt; Array &amp;199 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session/price-review',
+-        'name' =&gt; 'tender.price-review.show',
+-    ],
+-    225 =&gt; Array &amp;226 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification',
+         'name' =&gt; 'tender.prequalification.show',
+     ],
+-    226 =&gt; Array &amp;227 [
++    199 =&gt; Array &amp;200 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/answers',
+         'name' =&gt; 'tender.prequalification-answers.show',
+     ],
+-    227 =&gt; Array &amp;228 [
++    200 =&gt; Array &amp;201 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/evaluation',
+         'name' =&gt; 'tender.prequalification.evaluation-queue',
+     ],
+-    228 =&gt; Array &amp;229 [
++    201 =&gt; Array &amp;202 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/evaluation/answers',
+         'name' =&gt; 'tender.prequalification-answers.evaluation',
+     ],
+-    229 =&gt; Array &amp;230 [
++    202 =&gt; Array &amp;203 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download',
+         'name' =&gt; 'tender.prequalification-evidence.download',
+     ],
+-    230 =&gt; Array &amp;231 [
++    203 =&gt; Array &amp;204 [
+         'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/questions',
+         'name' =&gt; 'tender.prequalification-questions.show',
+     ],
+-    231 =&gt; Array &amp;232 [
++    204 =&gt; Array &amp;205 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/summary',
+-        'name' =&gt; 'tender.prequalification-summary.show',
+-    ],
+-    232 =&gt; Array &amp;233 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/status',
+         'name' =&gt; 'tender.status.show',
+     ],
+-    233 =&gt; Array &amp;234 [
++    205 =&gt; Array &amp;206 [
+         'method' =&gt; 'GET',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/summary',
+-        'name' =&gt; 'tender.summary.show',
+-    ],
+-    234 =&gt; Array &amp;235 [
+-        'method' =&gt; 'GET',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/technical-review',
+         'name' =&gt; 'tender.technical-review.show',
+     ],
+-    235 =&gt; Array &amp;236 [
++    206 =&gt; Array &amp;207 [
+         'method' =&gt; 'PATCH',
+         'uri' =&gt; 'api/v1/access-grants/{grantId}:narrow',
+         'name' =&gt; 'identity-access.scoped-access-grants.narrow',
+     ],
+-    236 =&gt; Array &amp;237 [
++    207 =&gt; Array &amp;208 [
+         'method' =&gt; 'PATCH',
+         'uri' =&gt; 'api/v1/tender-work-fields/{workFieldId}',
+         'name' =&gt; 'tender.work-fields.update',
+     ],
+-    237 =&gt; Array &amp;238 [
++    208 =&gt; Array &amp;209 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/access-grants',
+         'name' =&gt; 'identity-access.scoped-access-grants.issue',
+     ],
+-    238 =&gt; Array &amp;239 [
++    209 =&gt; Array &amp;210 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/access-grants/{grantId}:revoke',
+         'name' =&gt; 'identity-access.scoped-access-grants.revoke',
+     ],
+-    239 =&gt; Array &amp;240 [
++    210 =&gt; Array &amp;211 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/auth/forgot-password',
+         'name' =&gt; 'identity-access.password.forgot',
+     ],
+-    240 =&gt; Array &amp;241 [
++    211 =&gt; Array &amp;212 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/auth/reset-password',
+         'name' =&gt; 'identity-access.password.reset',
+     ],
+-    241 =&gt; Array &amp;242 [
++    212 =&gt; Array &amp;213 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/auth/sign-in/start',
+-        'name' =&gt; 'identity-access.sign-in.start',
+-    ],
+-    242 =&gt; Array &amp;243 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/auth/sign-in/verify',
+-        'name' =&gt; 'identity-access.sign-in.verify',
+-    ],
+-    243 =&gt; Array &amp;244 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/billing/subscription/paymob/callback',
+         'name' =&gt; 'company-subscriptions.paymob.callback',
+     ],
+-    244 =&gt; Array &amp;245 [
++    213 =&gt; Array &amp;214 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/invitations',
+         'name' =&gt; 'identity-access.invitations.store',
+     ],
+-    245 =&gt; Array &amp;246 [
++    214 =&gt; Array &amp;215 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/invitations/{invitationId}/commands:resend',
+         'name' =&gt; 'identity-access.invitations.resend',
+     ],
+-    246 =&gt; Array &amp;247 [
++    215 =&gt; Array &amp;216 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/invitations/{invitationId}/commands:revoke',
+         'name' =&gt; 'identity-access.invitations.revoke',
+     ],
+-    247 =&gt; Array &amp;248 [
++    216 =&gt; Array &amp;217 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/price-buildups',
+         'name' =&gt; 'company-rates.buildups.store',
+     ],
+-    248 =&gt; Array &amp;249 [
++    217 =&gt; Array &amp;218 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/price-buildups/{buildupId}/commands:remove',
+         'name' =&gt; 'company-rates.buildups.remove',
+     ],
+-    249 =&gt; Array &amp;250 [
++    218 =&gt; Array &amp;219 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/company/price-buildups/{buildupId}/rate-suggestions',
+-        'name' =&gt; 'company-rates.buildups.rate-suggestions.create',
+-    ],
+-    250 =&gt; Array &amp;251 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/profile/logo',
+         'name' =&gt; 'identity-access.company.profile.logo.upload',
+     ],
+-    251 =&gt; Array &amp;252 [
++    219 =&gt; Array &amp;220 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/profile/logo/commands:remove',
+         'name' =&gt; 'identity-access.company.profile.logo.remove',
+     ],
+-    252 =&gt; Array &amp;253 [
++    220 =&gt; Array &amp;221 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/rate-items',
+         'name' =&gt; 'company-rates.items.store',
+     ],
+-    253 =&gt; Array &amp;254 [
++    221 =&gt; Array &amp;222 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/company/rate-items/commands:import',
+-        'name' =&gt; 'company-rates.items.import',
+-    ],
+-    254 =&gt; Array &amp;255 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/company/rate-items/commands:move',
+-        'name' =&gt; 'company-rates.items.move',
+-    ],
+-    255 =&gt; Array &amp;256 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/company/rate-items/{itemId}/commands:remove',
+         'name' =&gt; 'company-rates.items.remove',
+     ],
+-    256 =&gt; Array &amp;257 [
++    222 =&gt; Array &amp;223 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/company/work-categories',
+-        'name' =&gt; 'company-rates.categories.store',
+-    ],
+-    257 =&gt; Array &amp;258 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/company/work-subcategories',
+-        'name' =&gt; 'company-rates.subcategories.store',
+-    ],
+-    258 =&gt; Array &amp;259 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/agent/plans',
+-        'name' =&gt; 'agent.plan',
+-    ],
+-    259 =&gt; Array &amp;260 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/commands:configure-site-inspection-sla',
+         'name' =&gt; 'contracts.site-inspection-sla.configure',
+     ],
+-    260 =&gt; Array &amp;261 [
++    223 =&gt; Array &amp;224 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/completion-certificates',
+         'name' =&gt; 'contracts.completion-certificates.issue',
+     ],
+-    261 =&gt; Array &amp;262 [
++    224 =&gt; Array &amp;225 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/completion-certificates/{certificateId}/commands:countersign',
+         'name' =&gt; 'contracts.completion-certificates.countersign',
+     ],
+-    262 =&gt; Array &amp;263 [
++    225 =&gt; Array &amp;226 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/defects',
+         'name' =&gt; 'contracts.defects.report',
+     ],
+-    263 =&gt; Array &amp;264 [
++    226 =&gt; Array &amp;227 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/defects/{defectId}/commands:decide-closure',
+         'name' =&gt; 'contracts.defects.closure-decision',
+     ],
+-    264 =&gt; Array &amp;265 [
++    227 =&gt; Array &amp;228 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/defects/{defectId}/commands:record-correction',
+         'name' =&gt; 'contracts.defects.correction',
+     ],
+-    265 =&gt; Array &amp;266 [
++    228 =&gt; Array &amp;229 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/execution-appointments',
+         'name' =&gt; 'contracts.execution-appointments.store',
+     ],
+-    266 =&gt; Array &amp;267 [
++    229 =&gt; Array &amp;230 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/execution-appointments/{appointmentId}/commands:end',
+         'name' =&gt; 'contracts.execution-appointments.end',
+     ],
+-    267 =&gt; Array &amp;268 [
++    230 =&gt; Array &amp;231 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups',
+-        'name' =&gt; 'site.field-documents.markups.store',
+-    ],
+-    268 =&gt; Array &amp;269 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/discard',
+-        'name' =&gt; 'site.field-documents.markups.discard',
+-    ],
+-    269 =&gt; Array &amp;270 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}/commands/share',
+-        'name' =&gt; 'site.field-documents.markups.share',
+-    ],
+-    270 =&gt; Array &amp;271 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes',
+         'name' =&gt; 'site.field-documents.site-notes.store',
+     ],
+-    271 =&gt; Array &amp;272 [
++    231 =&gt; Array &amp;232 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/site-notes/{noteId}/commands/withdraw',
+         'name' =&gt; 'site.field-documents.site-notes.withdraw',
+     ],
+-    272 =&gt; Array &amp;273 [
++    232 =&gt; Array &amp;233 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment',
+         'name' =&gt; 'payments.ipc-installments.record-verified-payment',
+     ],
+-    273 =&gt; Array &amp;274 [
++    233 =&gt; Array &amp;234 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/set-approved-payable',
+         'name' =&gt; 'payments.ipc-approved-payable.set',
+     ],
+-    274 =&gt; Array &amp;275 [
++    234 =&gt; Array &amp;235 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/approved-payable',
+         'name' =&gt; 'payments.ipc-evidence.approved-payable.upload',
+     ],
+-    275 =&gt; Array &amp;276 [
++    235 =&gt; Array &amp;236 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/payment-transfer',
+         'name' =&gt; 'payments.ipc-evidence.payment-transfer.upload',
+     ],
+-    276 =&gt; Array &amp;277 [
++    236 =&gt; Array &amp;237 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}/commands:discard',
+         'name' =&gt; 'payments.ipc-claim-drafts.discard',
+     ],
+-    277 =&gt; Array &amp;278 [
++    237 =&gt; Array &amp;238 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims',
+         'name' =&gt; 'payments.ipc-claims.submit',
+     ],
+-    278 =&gt; Array &amp;279 [
++    238 =&gt; Array &amp;239 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify',
+         'name' =&gt; 'payments.ipc-claims.qs-certify',
+     ],
+-    279 =&gt; Array &amp;280 [
++    239 =&gt; Array &amp;240 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify',
+         'name' =&gt; 'payments.ipc-claims.re-certify',
+     ],
+-    280 =&gt; Array &amp;281 [
++    240 =&gt; Array &amp;241 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:return-to-qs',
+         'name' =&gt; 'payments.ipc-claims.return-to-qs',
+     ],
+-    281 =&gt; Array &amp;282 [
++    241 =&gt; Array &amp;242 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/qs-evidence',
+         'name' =&gt; 'payments.ipc-claims.qs-evidence.upload',
+     ],
+-    282 =&gt; Array &amp;283 [
++    242 =&gt; Array &amp;243 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/owner-dispute',
+         'name' =&gt; 'payments.ipc-owner-disputes.create',
+     ],
+-    283 =&gt; Array &amp;284 [
++    243 =&gt; Array &amp;244 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-owner-disputes/{disputeId}/re-review',
+         'name' =&gt; 'payments.ipc-owner-disputes.re-review',
+     ],
+-    284 =&gt; Array &amp;285 [
++    244 =&gt; Array &amp;245 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes',
+         'name' =&gt; 'payments.ipc-quantity-disputes.submit',
+     ],
+-    285 =&gt; Array &amp;286 [
++    245 =&gt; Array &amp;246 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/escalate',
+         'name' =&gt; 'payments.ipc-quantity-disputes.escalate',
+     ],
+-    286 =&gt; Array &amp;287 [
++    246 =&gt; Array &amp;247 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-evidence',
+         'name' =&gt; 'payments.ipc-quantity-disputes.re-evidence.upload',
+     ],
+-    287 =&gt; Array &amp;288 [
++    247 =&gt; Array &amp;248 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-review',
+         'name' =&gt; 'payments.ipc-quantity-disputes.re-review',
+     ],
+-    288 =&gt; Array &amp;289 [
++    248 =&gt; Array &amp;249 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/resolve',
+         'name' =&gt; 'payments.ipc-quantity-disputes.resolve',
+     ],
+-    289 =&gt; Array &amp;290 [
++    249 =&gt; Array &amp;250 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/programme/drafts',
+         'name' =&gt; 'contracts.programme.drafts.save',
+     ],
+-    290 =&gt; Array &amp;291 [
++    250 =&gt; Array &amp;251 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/programme/{programmeId}/commands:review',
+         'name' =&gt; 'contracts.programme.review',
+     ],
+-    291 =&gt; Array &amp;292 [
++    251 =&gt; Array &amp;252 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/programme/{programmeId}/commands:submit',
+         'name' =&gt; 'contracts.programme.submit',
+     ],
+-    292 =&gt; Array &amp;293 [
++    252 =&gt; Array &amp;253 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file',
+         'name' =&gt; 'contracts.programme.source.upload',
+     ],
+-    293 =&gt; Array &amp;294 [
++    253 =&gt; Array &amp;254 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/signatures',
+         'name' =&gt; 'contracts.signatures.record',
+     ],
+-    294 =&gt; Array &amp;295 [
++    254 =&gt; Array &amp;255 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handovers',
+         'name' =&gt; 'contracts.site-handovers.store',
+     ],
+-    295 =&gt; Array &amp;296 [
++    255 =&gt; Array &amp;256 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handovers/{handoverId}/attachments',
+         'name' =&gt; 'contracts.site-handovers.attachments.upload',
+     ],
+-    296 =&gt; Array &amp;297 [
++    256 =&gt; Array &amp;257 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:revise',
+         'name' =&gt; 'contracts.site-handovers.revise',
+     ],
+-    297 =&gt; Array &amp;298 [
++    257 =&gt; Array &amp;258 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:sign',
+         'name' =&gt; 'contracts.site-handovers.sign',
+     ],
+-    298 =&gt; Array &amp;299 [
++    258 =&gt; Array &amp;259 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/commands:verify-outage',
+         'name' =&gt; 'site.outages.verify',
+     ],
+-    299 =&gt; Array &amp;300 [
++    259 =&gt; Array &amp;260 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/disputes',
+         'name' =&gt; 'site.contractor-drawings.disputes.submit',
+     ],
+-    300 =&gt; Array &amp;301 [
++    260 =&gt; Array &amp;261 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence',
+         'name' =&gt; 'site.contractor-drawings.evidence.upload',
+     ],
+-    301 =&gt; Array &amp;302 [
++    261 =&gt; Array &amp;262 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-report-assistant/drafts',
+-        'name' =&gt; 'site.daily-reports.assistant.draft',
+-    ],
+-    302 =&gt; Array &amp;303 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/photos',
+         'name' =&gt; 'site.daily-reports.photos.upload',
+     ],
+-    303 =&gt; Array &amp;304 [
++    262 =&gt; Array &amp;263 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms',
+         'name' =&gt; 'site.forms.store',
+     ],
+-    304 =&gt; Array &amp;305 [
++    263 =&gt; Array &amp;264 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms/{formId}/commands:close',
+         'name' =&gt; 'site.forms.close',
+     ],
+-    305 =&gt; Array &amp;306 [
++    264 =&gt; Array &amp;265 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms/{formId}/commands:reply',
+         'name' =&gt; 'site.forms.reply',
+     ],
+-    306 =&gt; Array &amp;307 [
++    265 =&gt; Array &amp;266 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms/{formId}/commands:submit',
+         'name' =&gt; 'site.forms.submit',
+     ],
+-    307 =&gt; Array &amp;308 [
++    266 =&gt; Array &amp;267 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}',
+         'name' =&gt; 'site.grade-d-ncrs.response-evidence.upload',
+     ],
+-    308 =&gt; Array &amp;309 [
++    267 =&gt; Array &amp;268 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspection-assistant/drafts',
+         'name' =&gt; 'site.inspections.assistant.draft',
+     ],
+-    309 =&gt; Array &amp;310 [
++    268 =&gt; Array &amp;269 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence',
+         'name' =&gt; 'site.inspections.evidence.upload',
+     ],
+-    310 =&gt; Array &amp;311 [
++    269 =&gt; Array &amp;270 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:claim',
+         'name' =&gt; 'site.inspections.claim',
+     ],
+-    311 =&gt; Array &amp;312 [
++    270 =&gt; Array &amp;271 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:reassign',
+         'name' =&gt; 'site.inspections.reassign',
+     ],
+-    312 =&gt; Array &amp;313 [
++    271 =&gt; Array &amp;272 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:send',
+         'name' =&gt; 'site.inspections.send',
+     ],
+-    313 =&gt; Array &amp;314 [
++    272 =&gt; Array &amp;273 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/itp',
+         'name' =&gt; 'site.itp.store',
+     ],
+-    314 =&gt; Array &amp;315 [
++    273 =&gt; Array &amp;274 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/itp/{planId}/commands:issue',
+         'name' =&gt; 'site.itp.issue',
+     ],
+-    315 =&gt; Array &amp;316 [
++    274 =&gt; Array &amp;275 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence',
+         'name' =&gt; 'site.meeting-minutes.actions.evidence.upload',
+     ],
+-    316 =&gt; Array &amp;317 [
++    275 =&gt; Array &amp;276 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/ncr-assistant/drafts',
+-        'name' =&gt; 'site.ncrs.assistant.draft',
+-    ],
+-    317 =&gt; Array &amp;318 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/ncrs/{ncrId}/commands:change-deadline',
+         'name' =&gt; 'site.ncrs.deadline.change',
+     ],
+-    318 =&gt; Array &amp;319 [
++    276 =&gt; Array &amp;277 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{recordId}',
+         'name' =&gt; 'site.ncrs.evidence.upload',
+     ],
+-    319 =&gt; Array &amp;320 [
++    277 =&gt; Array &amp;278 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/notifications/commands:read-all',
+         'name' =&gt; 'site.notifications.read-all',
+     ],
+-    320 =&gt; Array &amp;321 [
++    278 =&gt; Array &amp;279 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read',
+         'name' =&gt; 'site.notifications.read',
+     ],
+-    321 =&gt; Array &amp;322 [
++    279 =&gt; Array &amp;280 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/outages/{outageId}/evidence',
+         'name' =&gt; 'site.outages.evidence.upload',
+     ],
+-    322 =&gt; Array &amp;323 [
++    280 =&gt; Array &amp;281 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection',
+         'name' =&gt; 'site.rfis.reinspection.submit',
+     ],
+-    323 =&gt; Array &amp;324 [
++    281 =&gt; Array &amp;282 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfi-assistant/drafts',
+-        'name' =&gt; 'site.rfis.assistant.draft',
+-    ],
+-    324 =&gt; Array &amp;325 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments',
+         'name' =&gt; 'site.rfis.answer-attachments.upload',
+     ],
+-    325 =&gt; Array &amp;326 [
++    282 =&gt; Array &amp;283 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/rfis/{rfiId}/question-attachments',
+         'name' =&gt; 'site.rfis.question-attachments.upload',
+     ],
+-    326 =&gt; Array &amp;327 [
++    283 =&gt; Array &amp;284 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/risks',
+         'name' =&gt; 'site.risks.store',
+     ],
+-    327 =&gt; Array &amp;328 [
++    284 =&gt; Array &amp;285 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/site/saved-on-site/{recordType}/{recordId}',
+-        'name' =&gt; 'site.saved-on-site.store',
+-    ],
+-    328 =&gt; Array &amp;329 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/staff-tasks',
+         'name' =&gt; 'site.staff-tasks.store',
+     ],
+-    329 =&gt; Array &amp;330 [
++    285 =&gt; Array &amp;286 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/staff-tasks/{taskId}/files',
+         'name' =&gt; 'site.staff-tasks.files.store',
+     ],
+-    330 =&gt; Array &amp;331 [
++    286 =&gt; Array &amp;287 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/team-changes',
+         'name' =&gt; 'site.team-changes.request',
+     ],
+-    331 =&gt; Array &amp;332 [
++    287 =&gt; Array &amp;288 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/team-members/{memberId}/commands:commence',
+         'name' =&gt; 'site.team-members.commence',
+     ],
+-    332 =&gt; Array &amp;333 [
++    288 =&gt; Array &amp;289 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/team-members/{memberId}/cv',
+         'name' =&gt; 'site.team-members.cv.upload',
+     ],
+-    333 =&gt; Array &amp;334 [
++    289 =&gt; Array &amp;290 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/voice-notes/{recordType}/{recordId}',
+         'name' =&gt; 'site.voice-notes.store',
+     ],
+-    334 =&gt; Array &amp;335 [
++    290 =&gt; Array &amp;291 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/team-chat/messages',
+         'name' =&gt; 'contracts.team-chat.messages.post',
+     ],
+-    335 =&gt; Array &amp;336 [
++    291 =&gt; Array &amp;292 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/team-chat/typing',
+-        'name' =&gt; 'contracts.team-chat.typing.set',
+-    ],
+-    336 =&gt; Array &amp;337 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/variation-orders',
+         'name' =&gt; 'payments.variation-orders.create',
+     ],
+-    337 =&gt; Array &amp;338 [
++    292 =&gt; Array &amp;293 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/variation-orders/{variationOrderId}/commands:revise',
+         'name' =&gt; 'payments.variation-orders.revise',
+     ],
+-    338 =&gt; Array &amp;339 [
++    293 =&gt; Array &amp;294 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/variation-orders/{variationOrderId}/commands:{decisionRole}',
+         'name' =&gt; 'payments.variation-orders.decide',
+     ],
+-    339 =&gt; Array &amp;340 [
++    294 =&gt; Array &amp;295 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/weekly-progress',
+         'name' =&gt; 'contracts.weekly-progress.submit',
+     ],
+-    340 =&gt; Array &amp;341 [
++    295 =&gt; Array &amp;296 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/invitations/accept',
+         'name' =&gt; 'identity-access.invitations.accept',
+     ],
+-    341 =&gt; Array &amp;342 [
++    296 =&gt; Array &amp;297 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt',
+         'name' =&gt; 'payments.ipc-payment-receipt.confirm',
+     ],
+-    342 =&gt; Array &amp;343 [
++    297 =&gt; Array &amp;298 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/ipc-versions/{ipcVersionId}/commands/owner-approve',
+         'name' =&gt; 'payments.ipc.owner-approve',
+     ],
+-    343 =&gt; Array &amp;344 [
++    298 =&gt; Array &amp;299 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/me/company-setup/commands:finish',
+-        'name' =&gt; 'identity-access.me.company-setup.finish',
+-    ],
+-    344 =&gt; Array &amp;345 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/me/notifications/commands:read-all',
+         'name' =&gt; 'me.notifications.read-all',
+     ],
+-    345 =&gt; Array &amp;346 [
++    299 =&gt; Array &amp;300 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/me/notifications/{notificationId}/commands:read',
+         'name' =&gt; 'me.notifications.read',
+     ],
+-    346 =&gt; Array &amp;347 [
++    300 =&gt; Array &amp;301 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/me/password',
+         'name' =&gt; 'identity-access.me.password.update',
+     ],
+-    347 =&gt; Array &amp;348 [
++    301 =&gt; Array &amp;302 [
++        'method' =&gt; 'GET',
++        'uri' =&gt; 'api/v1/me/password-status',
++        'name' =&gt; 'identity-access.me.password-status',
++    ],
++    302 =&gt; Array &amp;303 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/me/signature/commands:remove',
+         'name' =&gt; 'identity-access.me.signature.remove',
+     ],
+-    348 =&gt; Array &amp;349 [
++    303 =&gt; Array &amp;304 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/me/two-step/code',
+-        'name' =&gt; 'identity-access.me.two-step.code',
+-    ],
+-    349 =&gt; Array &amp;350 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/platform/companies',
+         'name' =&gt; 'identity-access.platform.companies.store',
+     ],
+-    350 =&gt; Array &amp;351 [
++    304 =&gt; Array &amp;305 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/platform/companies/{companyId}/subscription:activate',
+         'name' =&gt; 'company-subscriptions.platform.activate',
+     ],
+-    351 =&gt; Array &amp;352 [
++    305 =&gt; Array &amp;306 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/platform/tender-setup-authorities',
+         'name' =&gt; 'identity-access.platform-tender-setup-authorities.issue',
+     ],
+-    352 =&gt; Array &amp;353 [
++    306 =&gt; Array &amp;307 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/platform/tender-setup-authorities/{grantId}:revoke',
+         'name' =&gt; 'identity-access.platform-tender-setup-authorities.revoke',
+     ],
+-    353 =&gt; Array &amp;354 [
++    307 =&gt; Array &amp;308 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects',
+         'name' =&gt; 'projects.create',
+     ],
+-    354 =&gt; Array &amp;355 [
++    308 =&gt; Array &amp;309 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/ask',
+-        'name' =&gt; 'projects.ask',
+-    ],
+-    355 =&gt; Array &amp;356 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/blocker-help',
+-        'name' =&gt; 'projects.blocker-help',
+-    ],
+-    356 =&gt; Array &amp;357 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets',
+         'name' =&gt; 'tender.boq-sheets.store',
+     ],
+-    357 =&gt; Array &amp;358 [
++    309 =&gt; Array &amp;310 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets/{sheetId}/commands:delete',
+-        'name' =&gt; 'tender.boq-sheets.delete',
+-    ],
+-    358 =&gt; Array &amp;359 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets/{sheetId}/commands:issue',
+         'name' =&gt; 'tender.boq-sheets.issue',
+     ],
+-    359 =&gt; Array &amp;360 [
++    310 =&gt; Array &amp;311 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets/{sheetId}/commands:restore',
+-        'name' =&gt; 'tender.boq-sheets.restore',
+-    ],
+-    360 =&gt; Array &amp;361 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design-appointments',
+         'name' =&gt; 'design.appointments.store',
+     ],
+-    361 =&gt; Array &amp;362 [
++    311 =&gt; Array &amp;312 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design-appointments/{appointmentId}/commands:end',
+         'name' =&gt; 'design.appointments.end',
+     ],
+-    362 =&gt; Array &amp;363 [
++    312 =&gt; Array &amp;313 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/comments/{commentId}/commands/close',
+         'name' =&gt; 'design.comments.close',
+     ],
+-    363 =&gt; Array &amp;364 [
++    313 =&gt; Array &amp;314 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/comments/{commentId}/commands/dispute',
+         'name' =&gt; 'design.comments.dispute',
+     ],
+-    364 =&gt; Array &amp;365 [
++    314 =&gt; Array &amp;315 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/comments/{commentId}/commands/resolve',
+         'name' =&gt; 'design.comments.resolve',
+     ],
+-    365 =&gt; Array &amp;366 [
++    315 =&gt; Array &amp;316 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond',
+         'name' =&gt; 'design.comments.respond',
+     ],
+-    366 =&gt; Array &amp;367 [
++    316 =&gt; Array &amp;317 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/concept-gate',
+         'name' =&gt; 'design.concept-gate.configure',
+     ],
+-    367 =&gt; Array &amp;368 [
++    317 =&gt; Array &amp;318 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/concepts',
+         'name' =&gt; 'design.concepts.submit',
+     ],
+-    368 =&gt; Array &amp;369 [
++    318 =&gt; Array &amp;319 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/concepts/{conceptId}/decisions',
+         'name' =&gt; 'design.concepts.decide',
+     ],
+-    369 =&gt; Array &amp;370 [
++    319 =&gt; Array &amp;320 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/dependencies',
+         'name' =&gt; 'design.dependencies.store',
+     ],
+-    370 =&gt; Array &amp;371 [
++    320 =&gt; Array &amp;321 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/dependencies/{dependencyId}/commands/close',
+         'name' =&gt; 'design.dependencies.close',
+     ],
+-    371 =&gt; Array &amp;372 [
++    321 =&gt; Array &amp;322 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/freeze',
+         'name' =&gt; 'design.disciplines.freeze',
+     ],
+-    372 =&gt; Array &amp;373 [
++    322 =&gt; Array &amp;323 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/unfreeze',
+         'name' =&gt; 'design.disciplines.unfreeze',
+     ],
+-    373 =&gt; Array &amp;374 [
++    323 =&gt; Array &amp;324 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawing-prefix',
+         'name' =&gt; 'design.drawing-prefix.configure',
+     ],
+-    374 =&gt; Array &amp;375 [
++    324 =&gt; Array &amp;325 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings',
+         'name' =&gt; 'design.drawings.register',
+     ],
+-    375 =&gt; Array &amp;376 [
++    325 =&gt; Array &amp;326 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-{decision}',
+         'name' =&gt; 'design.revisions.ceo-decision',
+     ],
+-    376 =&gt; Array &amp;377 [
++    326 =&gt; Array &amp;327 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/decide-removal',
+-        'name' =&gt; 'design.drawings.removal.decide',
+-    ],
+-    377 =&gt; Array &amp;378 [
+-        'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/request-removal',
+-        'name' =&gt; 'design.drawings.removal.request',
+-    ],
+-    378 =&gt; Array &amp;379 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/signoff',
+         'name' =&gt; 'design.revisions.signoff',
+     ],
+-    379 =&gt; Array &amp;380 [
++    327 =&gt; Array &amp;328 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/submit',
+         'name' =&gt; 'design.drawing.submit',
+     ],
+-    380 =&gt; Array &amp;381 [
++    328 =&gt; Array &amp;329 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions',
+         'name' =&gt; 'design.drawing-revisions.reserve',
+     ],
+-    381 =&gt; Array &amp;382 [
++    329 =&gt; Array &amp;330 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence',
+         'name' =&gt; 'design.drawing-revisions.attach-evidence',
+     ],
+-    382 =&gt; Array &amp;383 [
++    330 =&gt; Array &amp;331 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/upload-evidence',
+         'name' =&gt; 'design.drawing-revisions.upload-evidence',
+     ],
+-    383 =&gt; Array &amp;384 [
++    331 =&gt; Array &amp;332 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes',
+         'name' =&gt; 'design.drawing-revisions.site-notes.store',
+     ],
+-    384 =&gt; Array &amp;385 [
++    332 =&gt; Array &amp;333 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/site-notes/{noteId}/commands/withdraw',
+         'name' =&gt; 'design.drawing-revisions.site-notes.withdraw',
+     ],
+-    385 =&gt; Array &amp;386 [
++    333 =&gt; Array &amp;334 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/exports',
+         'name' =&gt; 'design.exports.record',
+     ],
+-    386 =&gt; Array &amp;387 [
++    334 =&gt; Array &amp;335 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/revisions/{revisionId}/comments',
+         'name' =&gt; 'design.comments.raise',
+     ],
+-    387 =&gt; Array &amp;388 [
++    335 =&gt; Array &amp;336 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals',
+         'name' =&gt; 'design.transmittals.store',
+     ],
+-    388 =&gt; Array &amp;389 [
++    336 =&gt; Array &amp;337 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/issue',
+         'name' =&gt; 'design.transmittals.issue',
+     ],
+-    389 =&gt; Array &amp;390 [
++    337 =&gt; Array &amp;338 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/receive',
+         'name' =&gt; 'design.transmittals.receive',
+     ],
+-    390 =&gt; Array &amp;391 [
++    338 =&gt; Array &amp;339 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter',
+         'name' =&gt; 'design.transmittals.upload-cover-letter',
+     ],
+-    391 =&gt; Array &amp;392 [
++    339 =&gt; Array &amp;340 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/documents',
+         'name' =&gt; 'projects.documents.store',
+     ],
+-    392 =&gt; Array &amp;393 [
++    340 =&gt; Array &amp;341 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/exports',
+         'name' =&gt; 'projects.exports.record',
+     ],
+-    393 =&gt; Array &amp;394 [
++    341 =&gt; Array &amp;342 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/notifications/commands:read-all',
+         'name' =&gt; 'projects.notifications.read-all',
+     ],
+-    394 =&gt; Array &amp;395 [
++    342 =&gt; Array &amp;343 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/notifications/{notificationId}/commands:read',
+         'name' =&gt; 'projects.notifications.read',
+     ],
+-    395 =&gt; Array &amp;396 [
++    343 =&gt; Array &amp;344 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/site/inspection-coordination',
+         'name' =&gt; 'site.inspection-coordination.record',
+     ],
+-    396 =&gt; Array &amp;397 [
++    344 =&gt; Array &amp;345 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/site/quality-alert-rules',
+         'name' =&gt; 'site.quality-alert-rules.configure',
+     ],
+-    397 =&gt; Array &amp;398 [
++    345 =&gt; Array &amp;346 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/tender-access-intents',
+-        'name' =&gt; 'tender.access-intents.store',
+-    ],
+-    398 =&gt; Array &amp;399 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions',
+         'name' =&gt; 'tender.criteria-versions.create',
+     ],
+-    399 =&gt; Array &amp;400 [
++    346 =&gt; Array &amp;347 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/projects/{projectId}/tenders/commands/publish',
+         'name' =&gt; 'tender.packages.publish',
+     ],
+-    400 =&gt; Array &amp;401 [
++    347 =&gt; Array &amp;348 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/tenders/{tenderId}/invitations',
+-        'name' =&gt; 'tender.invitations.store',
+-    ],
+-    401 =&gt; Array &amp;402 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/session/logout',
+         'name' =&gt; 'identity-access.session.logout',
+     ],
+-    402 =&gt; Array &amp;403 [
++    348 =&gt; Array &amp;349 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/contractor-drawings',
+         'name' =&gt; 'site.contractor-drawings.submit',
+     ],
+-    403 =&gt; Array &amp;404 [
++    349 =&gt; Array &amp;350 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/contractor-drawings/{drawingId}/commands:review',
+         'name' =&gt; 'site.contractor-drawings.review',
+     ],
+-    404 =&gt; Array &amp;405 [
++    350 =&gt; Array &amp;351 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/daily-reports',
+         'name' =&gt; 'site.daily-reports.submit',
+     ],
+-    405 =&gt; Array &amp;406 [
++    351 =&gt; Array &amp;352 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/daily-reports/{dailyReportId}/commands:revise',
+         'name' =&gt; 'site.daily-reports.revise',
+     ],
+-    406 =&gt; Array &amp;407 [
++    352 =&gt; Array &amp;353 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/grade-d-ncrs/{ncrId}/commands:respond',
+         'name' =&gt; 'site.grade-d-ncrs.respond',
+     ],
+-    407 =&gt; Array &amp;408 [
++    353 =&gt; Array &amp;354 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/grade-d-ncrs/{ncrId}/commands:review',
+         'name' =&gt; 'site.grade-d-ncrs.review',
+     ],
+-    408 =&gt; Array &amp;409 [
++    354 =&gt; Array &amp;355 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/grade-disputes/{gradeDisputeId}/commands:{action}',
+         'name' =&gt; 'site.grade-disputes.action',
+     ],
+-    409 =&gt; Array &amp;410 [
++    355 =&gt; Array &amp;356 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/inspection-requests',
+         'name' =&gt; 'site.inspections.submit',
+     ],
+-    410 =&gt; Array &amp;411 [
++    356 =&gt; Array &amp;357 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/commands:dispute-grade',
+         'name' =&gt; 'site.inspections.grade-dispute',
+     ],
+-    411 =&gt; Array &amp;412 [
++    357 =&gt; Array &amp;358 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction',
+         'name' =&gt; 'site.inspections.correction-resubmit',
+     ],
+-    412 =&gt; Array &amp;413 [
++    358 =&gt; Array &amp;359 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/correction-evidence',
+         'name' =&gt; 'site.inspections.correction-evidence.upload',
+     ],
+-    413 =&gt; Array &amp;414 [
++    359 =&gt; Array &amp;360 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/grades',
+         'name' =&gt; 'site.inspections.grade-c',
+     ],
+-    414 =&gt; Array &amp;415 [
++    360 =&gt; Array &amp;361 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/inspection-requests/{inspectionRequestId}/inspection-photos',
+         'name' =&gt; 'site.inspections.photos.upload',
+     ],
+-    415 =&gt; Array &amp;416 [
++    361 =&gt; Array &amp;362 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/meeting-minutes',
+         'name' =&gt; 'site.meeting-minutes.issue',
+     ],
+-    416 =&gt; Array &amp;417 [
++    362 =&gt; Array &amp;363 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/commands:complete',
+         'name' =&gt; 'site.meeting-minutes.actions.complete',
+     ],
+-    417 =&gt; Array &amp;418 [
++    363 =&gt; Array &amp;364 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/meeting-minutes/{meetingMinutesId}/follow-ups',
+         'name' =&gt; 'site.meeting-minutes.follow-ups.issue',
+     ],
+-    418 =&gt; Array &amp;419 [
++    364 =&gt; Array &amp;365 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/ncrs',
+         'name' =&gt; 'site.ncrs.raise',
+     ],
+-    419 =&gt; Array &amp;420 [
++    365 =&gt; Array &amp;366 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/ncrs/{ncrId}/commands:respond',
+         'name' =&gt; 'site.ncrs.respond',
+     ],
+-    420 =&gt; Array &amp;421 [
++    366 =&gt; Array &amp;367 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/ncrs/{ncrId}/commands:review',
+         'name' =&gt; 'site.ncrs.review',
+     ],
+-    421 =&gt; Array &amp;422 [
++    367 =&gt; Array &amp;368 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/rfis',
+         'name' =&gt; 'site.rfis.submit',
+     ],
+-    422 =&gt; Array &amp;423 [
++    368 =&gt; Array &amp;369 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/rfis/{rfiId}/commands:answer',
+         'name' =&gt; 'site.rfis.answer',
+     ],
+-    423 =&gt; Array &amp;424 [
++    369 =&gt; Array &amp;370 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/rfis/{rfiId}/commands:assign',
+         'name' =&gt; 'site.rfis.assign',
+     ],
+-    424 =&gt; Array &amp;425 [
++    370 =&gt; Array &amp;371 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/site/team-changes/{changeId}/commands:review',
+         'name' =&gt; 'site.team-changes.review',
+     ],
+-    425 =&gt; Array &amp;426 [
++    371 =&gt; Array &amp;372 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tender-work-fields',
+         'name' =&gt; 'tender.work-fields.create',
+     ],
+-    426 =&gt; Array &amp;427 [
++    372 =&gt; Array &amp;373 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/addenda/commands:publish',
+         'name' =&gt; 'tender.addenda.publish',
+     ],
+-    427 =&gt; Array &amp;428 [
++    373 =&gt; Array &amp;374 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/addenda/{addendumNumber}/commands:acknowledge',
+         'name' =&gt; 'tender.addenda.acknowledge',
+     ],
+-    428 =&gt; Array &amp;429 [
++    374 =&gt; Array &amp;375 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bid-revisions',
+         'name' =&gt; 'tender.bids.revise',
+     ],
+-    429 =&gt; Array &amp;430 [
++    375 =&gt; Array &amp;376 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/draft/evidence',
+         'name' =&gt; 'tender.bids.evidence.upload',
+     ],
+-    430 =&gt; Array &amp;431 [
++    376 =&gt; Array &amp;377 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives',
+         'name' =&gt; 'tender.alternatives.store',
+     ],
+-    431 =&gt; Array &amp;432 [
++    377 =&gt; Array &amp;378 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:decide',
+         'name' =&gt; 'tender.alternatives.decide',
+     ],
+-    432 =&gt; Array &amp;433 [
++    378 =&gt; Array &amp;379 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:request-committee-review',
+         'name' =&gt; 'tender.alternatives.request-review',
+     ],
+-    433 =&gt; Array &amp;434 [
++    379 =&gt; Array &amp;380 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/commands:submit',
+         'name' =&gt; 'tender.alternatives.submit',
+     ],
+-    434 =&gt; Array &amp;435 [
++    380 =&gt; Array &amp;381 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/committee-assessments',
+         'name' =&gt; 'tender.alternatives.assessments.store',
+     ],
+-    435 =&gt; Array &amp;436 [
++    381 =&gt; Array &amp;382 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/alternatives/{alternativeId}/evidence',
+         'name' =&gt; 'tender.alternatives.evidence.upload',
+     ],
+-    436 =&gt; Array &amp;437 [
++    382 =&gt; Array &amp;383 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications',
+         'name' =&gt; 'tender.bidder-clarifications.request',
+     ],
+-    437 =&gt; Array &amp;438 [
++    383 =&gt; Array &amp;384 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments',
+         'name' =&gt; 'tender.technical-assessments.store',
+     ],
+-    438 =&gt; Array &amp;439 [
++    384 =&gt; Array &amp;385 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/clarifications',
+         'name' =&gt; 'tender.clarifications.submit',
+     ],
+-    439 =&gt; Array &amp;440 [
++    385 =&gt; Array &amp;386 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/clarifications/{clarificationId}/commands:answer',
+         'name' =&gt; 'tender.clarifications.answer',
+     ],
+-    440 =&gt; Array &amp;441 [
++    386 =&gt; Array &amp;387 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/commands:extend-deadline',
+         'name' =&gt; 'tender.deadline.extend',
+     ],
+-    441 =&gt; Array &amp;442 [
++    387 =&gt; Array &amp;388 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/commands:register',
+         'name' =&gt; 'tender.registration.store',
+     ],
+-    442 =&gt; Array &amp;443 [
++    388 =&gt; Array &amp;389 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/commands:submit-sealed-bid',
+         'name' =&gt; 'tender.bids.submit',
+     ],
+-    443 =&gt; Array &amp;444 [
++    389 =&gt; Array &amp;390 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses',
+         'name' =&gt; 'tender.bidder-clarifications.responses.store',
+     ],
+-    444 =&gt; Array &amp;445 [
++    390 =&gt; Array &amp;391 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/contract-draft',
+         'name' =&gt; 'contracts.draft.create',
+     ],
+-    445 =&gt; Array &amp;446 [
++    391 =&gt; Array &amp;392 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/evaluation-configurations',
+         'name' =&gt; 'tender.evaluation.configure',
+     ],
+-    446 =&gt; Array &amp;447 [
++    392 =&gt; Array &amp;393 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend',
+         'name' =&gt; 'tender.evaluation.criteria-amend',
+     ],
+-    447 =&gt; Array &amp;448 [
++    393 =&gt; Array &amp;394 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/letter-of-award',
+         'name' =&gt; 'tender.letter-of-award.issue',
+     ],
+-    448 =&gt; Array &amp;449 [
++    394 =&gt; Array &amp;395 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/letter-of-award/commands:respond',
+         'name' =&gt; 'tender.letter-of-award.respond',
+     ],
+-    449 =&gt; Array &amp;450 [
++    395 =&gt; Array &amp;396 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/my-bid/boq-prices/commands:seal',
+         'name' =&gt; 'tender.boq-prices.seal',
+     ],
+-    450 =&gt; Array &amp;451 [
++    396 =&gt; Array &amp;397 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/my-bid/boq-prices/library-matches',
+-        'name' =&gt; 'tender.boq-prices.library-assist',
+-    ],
+-    451 =&gt; Array &amp;452 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session',
+         'name' =&gt; 'tender.opening-session.open',
+     ],
+-    452 =&gt; Array &amp;453 [
++    397 =&gt; Array &amp;398 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session/minutes',
+         'name' =&gt; 'tender.opening-session.minutes.record',
+     ],
+-    453 =&gt; Array &amp;454 [
++    398 =&gt; Array &amp;399 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session/minutes/{minutesId}/commands:confirm',
+         'name' =&gt; 'tender.opening-session.minutes.confirm',
+     ],
+-    454 =&gt; Array &amp;455 [
++    399 =&gt; Array &amp;400 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/opening-session/price-review',
+-        'name' =&gt; 'tender.price-review.create',
+-    ],
+-    455 =&gt; Array &amp;456 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening/attendance',
+         'name' =&gt; 'tender.opening.attendance',
+     ],
+-    456 =&gt; Array &amp;457 [
++    400 =&gt; Array &amp;401 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/opening/configurations',
+         'name' =&gt; 'tender.opening.configure',
+     ],
+-    457 =&gt; Array &amp;458 [
++    401 =&gt; Array &amp;402 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/commands:evaluate',
+         'name' =&gt; 'tender.prequalification.evaluate',
+     ],
+-    458 =&gt; Array &amp;459 [
++    402 =&gt; Array &amp;403 [
+         'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/commands:submit',
+         'name' =&gt; 'tender.prequalification.submit',
+     ],
+-    459 =&gt; Array &amp;460 [
++    403 =&gt; Array &amp;404 [
+         'method' =&gt; 'POST',
+-        'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/summary',
+-        'name' =&gt; 'tender.prequalification-summary.create',
+-    ],
+-    460 =&gt; Array &amp;461 [
+-        'method' =&gt; 'POST',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence',
+         'name' =&gt; 'tender.prequalification-evidence.upload',
+     ],
+-    461 =&gt; Array &amp;462 [
++    404 =&gt; Array &amp;405 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/company/price-buildups/{buildupId}',
+         'name' =&gt; 'company-rates.buildups.update',
+     ],
+-    462 =&gt; Array &amp;463 [
++    405 =&gt; Array &amp;406 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/company/profile',
+         'name' =&gt; 'identity-access.company.profile.update',
+     ],
+-    463 =&gt; Array &amp;464 [
++    406 =&gt; Array &amp;407 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/company/rate-items/{itemId}',
+         'name' =&gt; 'company-rates.items.update',
+     ],
+-    464 =&gt; Array &amp;465 [
++    407 =&gt; Array &amp;408 [
+         'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/company/two-step',
+-        'name' =&gt; 'identity-access.company.two-step.update',
+-    ],
+-    465 =&gt; Array &amp;466 [
+-        'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/company/work-categories/{categoryId}',
+-        'name' =&gt; 'company-rates.categories.update',
+-    ],
+-    466 =&gt; Array &amp;467 [
+-        'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/company/work-subcategories/{subcategoryId}',
+-        'name' =&gt; 'company-rates.subcategories.update',
+-    ],
+-    467 =&gt; Array &amp;468 [
+-        'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/completion',
+         'name' =&gt; 'contracts.completion.configure',
+     ],
+-    468 =&gt; Array &amp;469 [
++    408 =&gt; Array &amp;409 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/draft/boq',
+         'name' =&gt; 'contracts.draft.boq.set',
+     ],
+-    469 =&gt; Array &amp;470 [
++    409 =&gt; Array &amp;410 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/draft/commercial-terms',
+         'name' =&gt; 'contracts.draft.terms.set',
+     ],
+-    470 =&gt; Array &amp;471 [
++    410 =&gt; Array &amp;411 [
+         'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/markups/{markupId}',
+-        'name' =&gt; 'site.field-documents.markups.update',
+-    ],
+-    471 =&gt; Array &amp;472 [
+-        'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}',
+         'name' =&gt; 'payments.ipc-claim-drafts.save',
+     ],
+-    472 =&gt; Array &amp;473 [
++    411 =&gt; Array &amp;412 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/concrete/tolerance',
+         'name' =&gt; 'site.concrete.tolerance',
+     ],
+-    473 =&gt; Array &amp;474 [
++    412 =&gt; Array &amp;413 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet',
+         'name' =&gt; 'site.daily-reports.sheet.update',
+     ],
+-    474 =&gt; Array &amp;475 [
++    413 =&gt; Array &amp;414 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/forms/{formId}',
+         'name' =&gt; 'site.forms.update',
+     ],
+-    475 =&gt; Array &amp;476 [
++    414 =&gt; Array &amp;415 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/itp/{planId}',
+         'name' =&gt; 'site.itp.update',
+     ],
+-    476 =&gt; Array &amp;477 [
++    415 =&gt; Array &amp;416 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/notification-preferences',
+         'name' =&gt; 'site.notifications.preferences.update',
+     ],
+-    477 =&gt; Array &amp;478 [
++    416 =&gt; Array &amp;417 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/risks/{riskId}',
+         'name' =&gt; 'site.risks.update',
+     ],
+-    478 =&gt; Array &amp;479 [
++    417 =&gt; Array &amp;418 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/contracts/{contractId}/site/staff-tasks/{taskId}',
+         'name' =&gt; 'site.staff-tasks.update',
+     ],
+-    479 =&gt; Array &amp;480 [
++    418 =&gt; Array &amp;419 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/me/daily-digest',
+         'name' =&gt; 'notifications.daily-digest.update',
+     ],
+-    480 =&gt; Array &amp;481 [
++    419 =&gt; Array &amp;420 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/me/display-preferences',
+         'name' =&gt; 'identity-access.me.display-preferences.update',
+     ],
+-    481 =&gt; Array &amp;482 [
++    420 =&gt; Array &amp;421 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/me/signature',
+         'name' =&gt; 'identity-access.me.signature.update',
+     ],
+-    482 =&gt; Array &amp;483 [
++    421 =&gt; Array &amp;422 [
+         'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/me/two-step',
+-        'name' =&gt; 'identity-access.me.two-step.update',
+-    ],
+-    483 =&gt; Array &amp;484 [
+-        'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/boq-sheets/{sheetId}',
+         'name' =&gt; 'tender.boq-sheets.update',
+     ],
+-    484 =&gt; Array &amp;485 [
++    422 =&gt; Array &amp;423 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/disciplines/{discipline}/lead',
+         'name' =&gt; 'design.disciplines.assign-lead',
+     ],
+-    485 =&gt; Array &amp;486 [
++    423 =&gt; Array &amp;424 [
+         'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}',
+-        'name' =&gt; 'design.drawings.update',
+-    ],
+-    486 =&gt; Array &amp;487 [
+-        'method' =&gt; 'PUT',
+-        'uri' =&gt; 'api/v1/projects/{projectId}/design/drawings/{drawingId}/sheet-details',
+-        'name' =&gt; 'design.drawings.sheet-details.update',
+-    ],
+-    487 =&gt; Array &amp;488 [
+-        'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/design/transmittals/review-sla/commands/configure',
+         'name' =&gt; 'design.transmittals.review-sla.configure',
+     ],
+-    488 =&gt; Array &amp;489 [
++    424 =&gt; Array &amp;425 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/profile',
+         'name' =&gt; 'projects.profile.update',
+     ],
+-    489 =&gt; Array &amp;490 [
++    425 =&gt; Array &amp;426 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/settings/locale',
+         'name' =&gt; 'projects.settings.locale',
+     ],
+-    490 =&gt; Array &amp;491 [
++    426 =&gt; Array &amp;427 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/settings/regional',
+         'name' =&gt; 'projects.settings.regional',
+     ],
+-    491 =&gt; Array &amp;492 [
++    427 =&gt; Array &amp;428 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-active-version',
+         'name' =&gt; 'tender.criteria-versions.activate',
+     ],
+-    492 =&gt; Array &amp;493 [
++    428 =&gt; Array &amp;429 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/my-bid/boq-prices',
+         'name' =&gt; 'tender.boq-prices.update',
+     ],
+-    493 =&gt; Array &amp;494 [
++    429 =&gt; Array &amp;430 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/answers',
+         'name' =&gt; 'tender.prequalification-answers.update',
+     ],
+-    494 =&gt; Array &amp;495 [
++    430 =&gt; Array &amp;431 [
+         'method' =&gt; 'PUT',
+         'uri' =&gt; 'api/v1/tenders/{tenderId}/prequalification/questions',
+         'name' =&gt; 'tender.prequalification-questions.update',
+     ],
+ ]
+&#13;
+apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php:12</failure>
+      </testcase>
+      <testcase name="test_unverified_tender_email_reply_ingress_is_not_a_public_api_route_or_openapi_operation" file="apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php" line="15" class="Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest" classname="Tests.Feature.Foundation.ApiRouteOpenApiInventoryTest" assertions="4" time="0.072259"/>
+      <testcase name="test_price_opening_award_and_loa_routes_are_exactly_the_approved_committee_ceo_and_contractor_set" file="apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php" line="28" class="Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest" classname="Tests.Feature.Foundation.ApiRouteOpenApiInventoryTest" assertions="1" time="0.030001">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest::test_price_opening_award_and_loa_routes_are_exactly_the_approved_committee_ceo_and_contractor_set&#13;
+Only the approved price, award and LOA routes may exist on Tender.
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+-Array &amp;0 []
++Array &amp;0 [
++    0 =&gt; 'tender.boq-prices.show',
++    1 =&gt; 'tender.boq-prices.library-matches',
++    2 =&gt; 'tender.price-review.show',
++    3 =&gt; 'tender.boq-prices.seal',
++    4 =&gt; 'tender.boq-prices.library-assist',
++    5 =&gt; 'tender.price-review.create',
++    6 =&gt; 'tender.boq-prices.update',
++]
+&#13;
+apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php:43</failure>
+      </testcase>
+      <testcase name="test_tender_and_site_review_operations_are_present_in_openapi" file="apps\api\tests\Feature\Foundation\ApiRouteOpenApiInventoryTest.php" line="53" class="Tests\Feature\Foundation\ApiRouteOpenApiInventoryTest" classname="Tests.Feature.Foundation.ApiRouteOpenApiInventoryTest" assertions="54" time="0.066296"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" tests="10" assertions="26" errors="0" failures="0" skipped="0" time="72.079216">
+      <testsuite name="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest::test_passport_current_customer_with_a_current_database_grant_can_execute_each_action_family" tests="5" assertions="10" errors="0" failures="0" skipped="0" time="68.086597">
+        <testcase name="test_passport_current_customer_with_a_current_database_grant_can_execute_each_action_family with data set &quot;submit&quot;" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="56" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="62.365206"/>
+        <testcase name="test_passport_current_customer_with_a_current_database_grant_can_execute_each_action_family with data set &quot;review&quot;" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="56" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="1.612561"/>
+        <testcase name="test_passport_current_customer_with_a_current_database_grant_can_execute_each_action_family with data set &quot;approve&quot;" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="56" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="1.343967"/>
+        <testcase name="test_passport_current_customer_with_a_current_database_grant_can_execute_each_action_family with data set &quot;sign&quot;" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="56" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="1.214696"/>
+        <testcase name="test_passport_current_customer_with_a_current_database_grant_can_execute_each_action_family with data set &quot;export&quot;" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="56" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="1.550167"/>
+      </testsuite>
+      <testcase name="test_missing_passport_authentication_denies_by_default_without_executing_the_service_callback" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="85" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="3" time="0.644723"/>
+      <testcase name="test_unmapped_passport_user_is_denied_without_executing_the_service_callback" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="101" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="0.797358"/>
+      <testcase name="test_mapped_passport_user_without_a_current_grant_is_denied" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="117" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="2" time="1.124516"/>
+      <testcase name="test_expired_revoked_and_out_of_scope_current_database_grants_are_denied" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="133" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="6" time="1.011892"/>
+      <testcase name="test_record_specific_duty_separation_overrides_combined_current_database_grants_for_the_approved_dependent_shop_drawing" file="apps\api\tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest.php" line="158" class="Tests\Feature\Foundation\Authorization\CurrentActionExecutionGuardTest" classname="Tests.Feature.Foundation.Authorization.CurrentActionExecutionGuardTest" assertions="3" time="0.414129"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" tests="6" assertions="27" errors="0" failures="1" skipped="0" time="0.293498">
+      <testcase name="test_committed_audit_event_is_stored_with_server_recorded_time_and_exact_scope" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" line="15" class="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" classname="Tests.Feature.Foundation.SharedAuditEventPersistenceTest" assertions="11" time="0.086384"/>
+      <testcase name="test_audit_events_reject_updates_and_deletes_at_database_level" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" line="38" class="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" classname="Tests.Feature.Foundation.SharedAuditEventPersistenceTest" assertions="2" time="0.054144"/>
+      <testcase name="test_audit_events_reject_a_duplicate_source_record_version_with_a_new_event_id" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" line="58" class="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" classname="Tests.Feature.Foundation.SharedAuditEventPersistenceTest" assertions="4" time="0.036429"/>
+      <testcase name="test_audit_write_requires_an_enclosing_domain_transaction_and_rolls_back_with_it" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" line="82" class="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" classname="Tests.Feature.Foundation.SharedAuditEventPersistenceTest" assertions="1" time="0.031450">
+        <failure type="PHPUnit\Framework\AssertionFailedError">Tests\Feature\Foundation\SharedAuditEventPersistenceTest::test_audit_write_requires_an_enclosing_domain_transaction_and_rolls_back_with_it&#13;
+Audit event writer must not commit independently.
+&#13;
+apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php:87</failure>
+      </testcase>
+      <testcase name="test_invalid_event_versions_and_mixed_scope_are_rejected_before_persistence" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" line="105" class="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" classname="Tests.Feature.Foundation.SharedAuditEventPersistenceTest" assertions="8" time="0.036605"/>
+      <testcase name="test_event_payload_rejects_undeclared_private_fields" file="apps\api\tests\Feature\Foundation\SharedAuditEventPersistenceTest.php" line="127" class="Tests\Feature\Foundation\SharedAuditEventPersistenceTest" classname="Tests.Feature.Foundation.SharedAuditEventPersistenceTest" assertions="1" time="0.048486"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Foundation\UtcApiTimestampsTest" file="apps\api\tests\Feature\Foundation\UtcApiTimestampsTest.php" tests="4" assertions="19" errors="0" failures="0" skipped="0" time="0.222497">
+      <testcase name="test_raw_database_times_in_api_answers_are_marked_as_utc" file="apps\api\tests\Feature\Foundation\UtcApiTimestampsTest.php" line="12" class="Tests\Feature\Foundation\UtcApiTimestampsTest" classname="Tests.Feature.Foundation.UtcApiTimestampsTest" assertions="11" time="0.098979"/>
+      <testcase name="test_stream_payloads_mark_raw_times_as_utc_the_same_way" file="apps\api\tests\Feature\Foundation\UtcApiTimestampsTest.php" line="43" class="Tests\Feature\Foundation\UtcApiTimestampsTest" classname="Tests.Feature.Foundation.UtcApiTimestampsTest" assertions="4" time="0.040694"/>
+      <testcase name="test_the_database_session_reads_and_writes_times_in_utc" file="apps\api\tests\Feature\Foundation\UtcApiTimestampsTest.php" line="56" class="Tests\Feature\Foundation\UtcApiTimestampsTest" classname="Tests.Feature.Foundation.UtcApiTimestampsTest" assertions="2" time="0.029356"/>
+      <testcase name="test_answers_without_raw_times_are_left_byte_for_byte" file="apps\api\tests\Feature\Foundation\UtcApiTimestampsTest.php" line="67" class="Tests\Feature\Foundation\UtcApiTimestampsTest" classname="Tests.Feature.Foundation.UtcApiTimestampsTest" assertions="2" time="0.053468"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Foundation\WorkflowEventInboxTest" file="apps\api\tests\Feature\Foundation\WorkflowEventInboxTest.php" tests="2" assertions="10" errors="0" failures="0" skipped="0" time="0.091777">
+      <testcase name="test_event_consumer_runs_database_effect_once_for_repeated_delivery" file="apps\api\tests\Feature\Foundation\WorkflowEventInboxTest.php" line="14" class="Tests\Feature\Foundation\WorkflowEventInboxTest" classname="Tests.Feature.Foundation.WorkflowEventInboxTest" assertions="5" time="0.059084"/>
+      <testcase name="test_failed_consumer_transaction_rolls_back_receipt_so_delivery_can_retry" file="apps\api\tests\Feature\Foundation\WorkflowEventInboxTest.php" line="45" class="Tests\Feature\Foundation\WorkflowEventInboxTest" classname="Tests.Feature.Foundation.WorkflowEventInboxTest" assertions="5" time="0.032693"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Foundation\WorkflowOutboxRelayTest" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" tests="8" assertions="47" errors="0" failures="1" skipped="0" time="0.695502">
+      <testcase name="test_relay_publishes_each_pending_outbox_event_once_with_a_stable_event_id" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="18" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="8" time="0.367344"/>
+      <testcase name="test_outbox_event_is_not_acknowledged_when_no_internal_consumer_is_registered" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="38" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="3" time="0.056300"/>
+      <testcase name="test_unhandled_site_event_stays_pending_when_no_internal_consumer_is_registered" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="48" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="6" time="0.046888"/>
+      <testcase name="test_explicit_in_app_delivery_records_a_fail_closed_attempt_and_deduplicates_the_event_receipt" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="62" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="9" time="0.038695"/>
+      <testcase name="test_guessed_or_stale_generic_notice_source_is_suppressed_without_materializing_or_mutating_a_notice" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="94" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="2" time="0.056651">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Foundation\WorkflowOutboxRelayTest::test_guessed_or_stale_generic_notice_source_is_suppressed_without_materializing_or_mutating_a_notice&#13;
+Failed asserting that a row in the table [in_app_notification_delivery_attempts] matches the attributes {
+    "event_id": "04153167-4946-4b62-9f5b-bfae66767e85",
+    "outcome": "suppressed",
+    "failure_code": "current-authority-unavailable"
+}.
+
+Found similar results: [
+    {
+        "event_id": "04153167-4946-4b62-9f5b-bfae66767e85",
+        "outcome": "failed",
+        "failure_code": "invalid-intent"
+    }
+].
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithDatabase.php:51
+apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php:132</failure>
+      </testcase>
+      <testcase name="test_rolled_back_outbox_insert_is_invisible_to_the_relay" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="137" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="3" time="0.031329"/>
+      <testcase name="test_relay_releases_failed_handoff_for_retry_without_persisting_exception_details" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="157" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="7" time="0.045268"/>
+      <testcase name="test_relay_retries_after_backoff_and_reclaims_an_expired_worker_lease" file="apps\api\tests\Feature\Foundation\WorkflowOutboxRelayTest.php" line="178" class="Tests\Feature\Foundation\WorkflowOutboxRelayTest" classname="Tests.Feature.Foundation.WorkflowOutboxRelayTest" assertions="9" time="0.053028"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Foundation\WorkflowOutboxSkipLockedTest" file="apps\api\tests\Feature\Foundation\WorkflowOutboxSkipLockedTest.php" tests="1" assertions="9" errors="0" failures="0" skipped="0" time="73.520290">
+      <testcase name="test_a_second_mysql_worker_skips_an_event_row_locked_by_the_first_worker" file="apps\api\tests\Feature\Foundation\WorkflowOutboxSkipLockedTest.php" line="17" class="Tests\Feature\Foundation\WorkflowOutboxSkipLockedTest" classname="Tests.Feature.Foundation.WorkflowOutboxSkipLockedTest" assertions="9" time="73.520290"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

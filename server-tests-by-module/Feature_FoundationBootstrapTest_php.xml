@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests\Feature\FoundationBootstrapTest" file="apps\api\tests\Feature\FoundationBootstrapTest.php" tests="4" assertions="7" errors="0" failures="0" skipped="0" time="60.486498">
+    <testcase name="test_health_endpoint_reports_the_foundation_boundary" file="apps\api\tests\Feature\FoundationBootstrapTest.php" line="15" class="Tests\Feature\FoundationBootstrapTest" classname="Tests.Feature.FoundationBootstrapTest" assertions="2" time="60.341699"/>
+    <testcase name="test_health_endpoint_returns_service_unavailable_when_database_is_unreachable" file="apps\api\tests\Feature\FoundationBootstrapTest.php" line="27" class="Tests\Feature\FoundationBootstrapTest" classname="Tests.Feature.FoundationBootstrapTest" assertions="2" time="0.055417"/>
+    <testcase name="test_database_seeder_does_not_create_a_default_account" file="apps\api\tests\Feature\FoundationBootstrapTest.php" line="47" class="Tests\Feature\FoundationBootstrapTest" classname="Tests.Feature.FoundationBootstrapTest" assertions="2" time="0.058860"/>
+    <testcase name="test_outbox_schema_keeps_idempotency_and_scope_metadata" file="apps\api\tests\Feature\FoundationBootstrapTest.php" line="54" class="Tests\Feature\FoundationBootstrapTest" classname="Tests.Feature.FoundationBootstrapTest" assertions="1" time="0.030523"/>
+  </testsuite>
+</testsuites>

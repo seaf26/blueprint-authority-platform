@@ -1,0 +1,814 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="281" assertions="2518" errors="0" failures="51" skipped="2" time="737.542572">
+    <testsuite name="Tests\Feature\Tender\TenderAddendumBidRevisionTest" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" tests="28" assertions="161" errors="0" failures="3" skipped="0" time="64.441891">
+      <testcase name="test_rejects_a_revision_at_the_authoritative_close_without_persisting_a_new_version" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="99" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="5" time="62.243418"/>
+      <testcase name="test_owner_can_append_a_future_deadline_version_without_changing_the_original_cutoff" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="119" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="4" time="0.130921"/>
+      <testcase name="test_deadline_extension_notifies_the_current_registered_representative_and_hides_after_revocation" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="137" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="16" time="0.127075">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderAddendumBidRevisionTest::test_deadline_extension_notifies_the_current_registered_representative_and_hides_after_revocation&#13;
+Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'ready'
++'read'
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php:187</failure>
+      </testcase>
+      <testcase name="test_current_owner_company_type_can_read_the_addendum_workspace" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="208" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="3" time="0.107744"/>
+      <testcase name="test_deadline_extension_denies_if_owner_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="219" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="6" time="0.064702"/>
+      <testcase name="test_revision_appends_a_new_current_version_without_disclosing_or_mutating_the_sealed_envelope" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="249" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="10" time="0.059044"/>
+      <testcase name="test_revision_rejects_the_original_draft_file_instead_of_an_exact_next_version_file" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="271" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="5" time="0.072872"/>
+      <testcase name="test_revision_rejects_a_same_scope_next_version_file_with_the_wrong_evidence_kind" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="286" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="6" time="0.053047"/>
+      <testcase name="test_revision_rejects_a_non_original_same_scope_next_version_file" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="304" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="6" time="0.072656"/>
+      <testcase name="test_revision_rejects_a_technical_file_owned_by_another_bid" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="322" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="6" time="0.081461"/>
+      <testcase name="test_revision_rejects_a_technical_file_not_bound_to_the_next_business_version" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="342" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="6" time="0.053944"/>
+      <testcase name="test_revision_requires_each_addendum_acknowledgement_and_then_advances_from_the_current_head" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="362" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="9" time="0.064666"/>
+      <testcase name="test_addendum_acknowledgement_denies_when_login_identity_changes_before_the_transaction" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="392" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="5" time="0.074938"/>
+      <testcase name="test_addendum_acknowledgement_denies_if_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="417" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="2" time="0.099549">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderAddendumBidRevisionTest::test_addendum_acknowledgement_denies_if_login_identity_disappears_inside_transaction&#13;
+The transaction must remove the login mapping before its identity recheck.
+Failed asserting that false is true.
+&#13;
+apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php:450</failure>
+      </testcase>
+      <testcase name="test_addendum_acknowledgement_rejects_stale_addendum_or_recipient_package_version_without_writes" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="458" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="6" time="0.074204"/>
+      <testcase name="test_addendum_acknowledgement_retry_requires_its_exact_audit_and_outbox_sources" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="492" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="10" time="0.071126"/>
+      <testcase name="test_recipient_addendum_gate_requires_the_exact_acknowledged_addendum_version" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="541" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="2" time="0.045036"/>
+      <testcase name="test_each_recipient_company_needs_its_own_exact_addendum_acknowledgement" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="558" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="4" time="0.044498"/>
+      <testcase name="test_recipient_addendum_gate_requires_the_snapshot_package_business_version" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="605" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="2" time="0.044553"/>
+      <testcase name="test_recipient_addendum_gate_uses_its_immutable_issue_time_package_snapshot" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="622" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="2" time="0.067422"/>
+      <testcase name="test_recipient_rows_without_an_issue_time_package_snapshot_fail_closed" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="638" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="4" time="0.060970"/>
+      <testcase name="test_revision_only_requires_acknowledgements_for_the_addendums_affected_bidder_snapshot" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="650" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="3" time="0.070939"/>
+      <testcase name="test_publishing_a_criteria_addendum_persists_its_registered_bidder_snapshot_and_blocks_unacknowledged_revisions" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="665" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="2" time="0.268671">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderAddendumBidRevisionTest::test_publishing_a_criteria_addendum_persists_its_registered_bidder_snapshot_and_blocks_unacknowledged_revisions&#13;
+Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'replayed'
++'retry-conflict'
+&#13;
+apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php:728</failure>
+      </testcase>
+      <testcase name="test_addendum_publication_denies_if_owner_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="764" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="5" time="0.071393"/>
+      <testcase name="test_addendum_supersession_is_explicit_optional_and_rejects_stale_or_reused_predecessors" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="795" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="17" time="0.101223"/>
+      <testcase name="test_revision_after_original_close_uses_the_latest_deadline_extension" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="864" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="3" time="0.082519"/>
+      <testcase name="test_revision_at_the_exact_latest_deadline_is_closed_but_a_prior_revision_replays_unchanged" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="883" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="9" time="0.083743"/>
+      <testcase name="test_revision_is_rejected_when_bidder_registration_is_no_longer_current" file="apps\api\tests\Feature\Tender\TenderAddendumBidRevisionTest.php" line="923" class="Tests\Feature\Tender\TenderAddendumBidRevisionTest" classname="Tests.Feature.Tender.TenderAddendumBidRevisionTest" assertions="3" time="0.049558"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderAlternativeOptionsTest" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" tests="6" assertions="94" errors="0" failures="4" skipped="0" time="1.002109">
+      <testcase name="test_unstatable_alternative_evidence_returns_retryable_unavailable_without_bytes_or_delivery_audit" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" line="133" class="Tests\Feature\Tender\TenderAlternativeOptionsTest" classname="Tests.Feature.Tender.TenderAlternativeOptionsTest" assertions="4" time="0.189847">
+        <failure type="PHPUnit\Framework\AssertionFailedError">Tests\Feature\Tender\TenderAlternativeOptionsTest::test_unstatable_alternative_evidence_returns_retryable_unavailable_without_bytes_or_delivery_audit&#13;
+Invalid JSON was returned from the route.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1279
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php:169</failure>
+      </testcase>
+      <testcase name="test_contractor_alternative_writes_use_the_latest_extended_deadline_even_from_an_older_snapshot" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" line="194" class="Tests\Feature\Tender\TenderAlternativeOptionsTest" classname="Tests.Feature.Tender.TenderAlternativeOptionsTest" assertions="3" time="0.125942">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderAlternativeOptionsTest::test_contractor_alternative_writes_use_the_latest_extended_deadline_even_from_an_older_snapshot&#13;
+Expected response status code [201] but received 409.
+Failed asserting that 409 is identical to 201.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php:222</failure>
+      </testcase>
+      <testcase name="test_stale_package_bid_and_revoked_contractor_writes_have_no_side_effects" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" line="272" class="Tests\Feature\Tender\TenderAlternativeOptionsTest" classname="Tests.Feature.Tender.TenderAlternativeOptionsTest" assertions="18" time="0.129468"/>
+      <testcase name="test_stale_committee_referral_does_not_append_history_audit_or_outbox" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" line="333" class="Tests\Feature\Tender\TenderAlternativeOptionsTest" classname="Tests.Feature.Tender.TenderAlternativeOptionsTest" assertions="8" time="0.206231"/>
+      <testcase name="test_exact_alternative_evidence_records_completion_only_after_full_stream" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" line="362" class="Tests\Feature\Tender\TenderAlternativeOptionsTest" classname="Tests.Feature.Tender.TenderAlternativeOptionsTest" assertions="6" time="0.109865">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderAlternativeOptionsTest::test_exact_alternative_evidence_records_completion_only_after_full_stream&#13;
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+ Array &amp;0 [
+-    0 =&gt; 'started',
+-    1 =&gt; 'completed',
++    0 =&gt; 'completed',
++    1 =&gt; 'started',
+ ]
+&#13;
+apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php:381</failure>
+      </testcase>
+      <testcase name="test_enabled_alternative_stays_separate_and_moves_through_consultant_committee_and_authority_review" file="apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php" line="387" class="Tests\Feature\Tender\TenderAlternativeOptionsTest" classname="Tests.Feature.Tender.TenderAlternativeOptionsTest" assertions="55" time="0.240756">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderAlternativeOptionsTest::test_enabled_alternative_stays_separate_and_moves_through_consultant_committee_and_authority_review&#13;
+Failed asserting that a row in the table [project_notifications] matches the attributes {
+    "project_id": "ac000000-0000-4000-8000-000000000002",
+    "recipient_customer_account_id": "ac000000-0000-4000-8000-000000000007",
+    "source_type": "tender.alternative.decision",
+    "source_record_id": "6179a6b4-3d7f-40b0-9d9b-4e3d5fb9abf2",
+    "source_business_version": 5
+}.
+
+The table is empty.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithDatabase.php:51
+apps\api\tests\Feature\Tender\TenderAlternativeOptionsTest.php:500</failure>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderBidRevisionConcurrencyTest" file="apps\api\tests\Feature\Tender\TenderBidRevisionConcurrencyTest.php" tests="4" assertions="16" errors="0" failures="0" skipped="2" time="354.789607">
+      <testcase name="test_bid_revision_denies_if_login_account_is_lost_before_transactional_receipt_lookup" file="apps\api\tests\Feature\Tender\TenderBidRevisionConcurrencyTest.php" line="143" class="Tests\Feature\Tender\TenderBidRevisionConcurrencyTest" classname="Tests.Feature.Tender.TenderBidRevisionConcurrencyTest" assertions="6" time="85.778077"/>
+      <testcase name="test_sealed_bid_submission_denies_if_login_account_is_lost_before_transactional_package_lookup" file="apps\api\tests\Feature\Tender\TenderBidRevisionConcurrencyTest.php" line="168" class="Tests\Feature\Tender\TenderBidRevisionConcurrencyTest" classname="Tests.Feature.Tender.TenderBidRevisionConcurrencyTest" assertions="8" time="83.814658"/>
+      <testcase name="test_two_mysql_revision_commands_serialize_and_only_one_advances_the_current_head" file="apps\api\tests\Feature\Tender\TenderBidRevisionConcurrencyTest.php" line="197" class="Tests\Feature\Tender\TenderBidRevisionConcurrencyTest" classname="Tests.Feature.Tender.TenderBidRevisionConcurrencyTest" assertions="1" time="93.599532">
+        <skipped/>
+      </testcase>
+      <testcase name="test_mysql_close_race_rejects_a_revision_that_reaches_the_authoritative_deadline_while_waiting_for_the_package_lock" file="apps\api\tests\Feature\Tender\TenderBidRevisionConcurrencyTest.php" line="260" class="Tests\Feature\Tender\TenderBidRevisionConcurrencyTest" classname="Tests.Feature.Tender.TenderBidRevisionConcurrencyTest" assertions="1" time="91.597340">
+        <skipped/>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderBidderClarificationTest" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" tests="9" assertions="59" errors="0" failures="2" skipped="0" time="98.466404">
+      <testcase name="test_committee_request_denies_if_owner_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="77" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="1" time="97.852735">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderBidderClarificationTest::test_committee_request_denies_if_owner_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 202.
+Failed asserting that 202 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php:92</failure>
+      </testcase>
+      <testcase name="test_bidder_response_denies_if_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="100" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="2" time="0.077383">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderBidderClarificationTest::test_bidder_response_denies_if_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php:118</failure>
+      </testcase>
+      <testcase name="test_requires_explicit_confirmation_for_one_eligible_bidder_and_records_the_reviewed_request" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="126" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="17" time="0.101816"/>
+      <testcase name="test_authenticated_bidder_can_append_a_response_to_its_exact_committee_request" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="153" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="10" time="0.069627"/>
+      <testcase name="test_bidder_can_read_only_its_own_committee_requests_without_private_dispatch_fields" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="189" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="10" time="0.092815"/>
+      <testcase name="test_bidder_cannot_read_another_company_committee_requests" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="206" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="5" time="0.060394"/>
+      <testcase name="test_portal_response_replay_is_idempotent_and_key_reuse_with_changed_text_conflicts" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="224" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="6" time="0.065713"/>
+      <testcase name="test_portal_response_rejects_another_company_and_expired_request_deadline" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="244" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="5" time="0.089756"/>
+      <testcase name="test_portal_response_rejects_client_supplied_bidder_identity" file="apps\api\tests\Feature\Tender\TenderBidderClarificationTest.php" line="268" class="Tests\Feature\Tender\TenderBidderClarificationTest" classname="Tests.Feature.Tender.TenderBidderClarificationTest" assertions="3" time="0.056166"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderBoqPricingTest" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" tests="11" assertions="195" errors="0" failures="0" skipped="0" time="2.410501">
+      <testcase name="test_bidder_reads_the_published_sheet_and_others_get_not_found" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="82" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="11" time="0.263848"/>
+      <testcase name="test_boq_title_is_shown_to_the_registered_bidder_and_owner_only" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="100" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="10" time="0.118090"/>
+      <testcase name="test_contractor_reads_the_summary_before_registering_without_lines_or_prices" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="124" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="11" time="0.123508"/>
+      <testcase name="test_rates_are_saved_encrypted_and_totals_follow_the_rate" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="148" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="16" time="0.174358"/>
+      <testcase name="test_library_fill_offers_own_cost_only_for_the_same_work_and_unit" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="171" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="10" time="0.205600"/>
+      <testcase name="test_seal_names_missing_rates_then_seals_the_priced_excel_and_submits" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="201" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="23" time="0.291372"/>
+      <testcase name="test_after_opening_the_chair_and_procurement_manager_see_every_line_and_members_see_totals" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="249" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="31" time="0.239133"/>
+      <testcase name="test_empty_lines_are_priced_at_the_average_of_the_other_bids" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="293" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="7" time="0.097469"/>
+      <testcase name="test_an_uploaded_priced_excel_is_read_with_the_rate_winning_and_doubts_flagged" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="322" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="10" time="0.198813"/>
+      <testcase name="test_ai_price_review_after_opening_for_chair_procurement_and_ceo_only" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="353" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="54" time="0.286031"/>
+      <testcase name="test_ai_price_review_counts_toward_the_monthly_allowance" file="apps\api\tests\Feature\Tender\TenderBoqPricingTest.php" line="441" class="Tests\Feature\Tender\TenderBoqPricingTest" classname="Tests.Feature.Tender.TenderBoqPricingTest" assertions="12" time="0.412280"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderBoqSheetTest" file="apps\api\tests\Feature\Tender\TenderBoqSheetTest.php" tests="5" assertions="61" errors="0" failures="0" skipped="0" time="7.034785">
+      <testcase name="test_the_procurement_manager_creates_reads_and_saves_a_sheet" file="apps\api\tests\Feature\Tender\TenderBoqSheetTest.php" line="70" class="Tests\Feature\Tender\TenderBoqSheetTest" classname="Tests.Feature.Tender.TenderBoqSheetTest" assertions="17" time="0.930085"/>
+      <testcase name="test_a_deleted_sheet_moves_to_recently_deleted_and_can_be_restored" file="apps\api\tests\Feature\Tender\TenderBoqSheetTest.php" line="99" class="Tests\Feature\Tender\TenderBoqSheetTest" classname="Tests.Feature.Tender.TenderBoqSheetTest" assertions="19" time="2.988545"/>
+      <testcase name="test_bad_values_are_refused" file="apps\api\tests\Feature\Tender\TenderBoqSheetTest.php" line="128" class="Tests\Feature\Tender\TenderBoqSheetTest" classname="Tests.Feature.Tender.TenderBoqSheetTest" assertions="5" time="1.072397"/>
+      <testcase name="test_other_owner_staff_contractors_and_other_projects_get_not_found" file="apps\api\tests\Feature\Tender\TenderBoqSheetTest.php" line="148" class="Tests\Feature\Tender\TenderBoqSheetTest" classname="Tests.Feature.Tender.TenderBoqSheetTest" assertions="10" time="1.145064"/>
+      <testcase name="test_issue_records_the_current_boq_file_and_later_edits_show_as_changed" file="apps\api\tests\Feature\Tender\TenderBoqSheetTest.php" line="164" class="Tests\Feature\Tender\TenderBoqSheetTest" classname="Tests.Feature.Tender.TenderBoqSheetTest" assertions="10" time="0.898693"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderClarificationEmailCorrelationTest" file="apps\api\tests\Feature\Tender\TenderClarificationEmailCorrelationTest.php" tests="4" assertions="42" errors="0" failures="0" skipped="0" time="0.289659">
+      <testcase name="test_ambiguous_quarantine_is_audited_and_published_without_invented_tender_or_request_scope" file="apps\api\tests\Feature\Tender\TenderClarificationEmailCorrelationTest.php" line="14" class="Tests\Feature\Tender\TenderClarificationEmailCorrelationTest" classname="Tests.Feature.Tender.TenderClarificationEmailCorrelationTest" assertions="6" time="0.077513"/>
+      <testcase name="test_quarantine_state_audit_and_outbox_rollback_together" file="apps\api\tests\Feature\Tender\TenderClarificationEmailCorrelationTest.php" line="33" class="Tests\Feature\Tender\TenderClarificationEmailCorrelationTest" classname="Tests.Feature.Tender.TenderClarificationEmailCorrelationTest" assertions="5" time="0.047074"/>
+      <testcase name="test_unauthenticated_and_authenticated_http_callers_cannot_submit_a_claimed_bidder_sender" file="apps\api\tests\Feature\Tender\TenderClarificationEmailCorrelationTest.php" line="55" class="Tests\Feature\Tender\TenderClarificationEmailCorrelationTest" classname="Tests.Feature.Tender.TenderClarificationEmailCorrelationTest" assertions="4" time="0.082789"/>
+      <testcase name="test_internal_correlation_service_associates_and_quarantines_synthetic_replies" file="apps\api\tests\Feature\Tender\TenderClarificationEmailCorrelationTest.php" line="71" class="Tests\Feature\Tender\TenderClarificationEmailCorrelationTest" classname="Tests.Feature.Tender.TenderClarificationEmailCorrelationTest" assertions="27" time="0.082283"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderClarificationEmailDispatchTest" file="apps\api\tests\Feature\Tender\TenderClarificationEmailDispatchTest.php" tests="1" assertions="7" errors="0" failures="0" skipped="0" time="0.056228">
+      <testcase name="test_queues_exactly_one_fake_transport_dispatch_only_after_confirmed_recipient_and_content" file="apps\api\tests\Feature\Tender\TenderClarificationEmailDispatchTest.php" line="12" class="Tests\Feature\Tender\TenderClarificationEmailDispatchTest" classname="Tests.Feature.Tender.TenderClarificationEmailDispatchTest" assertions="7" time="0.056228"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderEvaluationConfigurationTest" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" tests="21" assertions="128" errors="0" failures="5" skipped="0" time="1.668603">
+      <testcase name="test_publishes_versioned_criteria_and_authority_for_the_exact_package" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="68" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="4" time="0.068656">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderEvaluationConfigurationTest::test_publishes_versioned_criteria_and_authority_for_the_exact_package&#13;
+Failed asserting that null is identical to 0.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php:77</failure>
+      </testcase>
+      <testcase name="test_evaluation_assignment_notice_is_bound_to_current_committee_grant_and_configuration_version" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="100" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="2" time="0.073561">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderEvaluationConfigurationTest::test_evaluation_assignment_notice_is_bound_to_current_committee_grant_and_configuration_version&#13;
+Failed asserting that null is not null.
+&#13;
+apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php:105</failure>
+      </testcase>
+      <testcase name="test_owner_procurement_workspace_reads_current_criteria_and_only_scoped_authority_candidates" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="116" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="14" time="0.094993"/>
+      <testcase name="test_new_tender_uses_its_own_package_without_reusing_another_tenders_criteria" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="138" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="7" time="0.222399"/>
+      <testcase name="test_workspace_hides_revoked_candidates_but_preserves_immutable_configured_membership" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="161" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="5" time="0.081370"/>
+      <testcase name="test_workspace_lists_only_issued_addendum_versions_for_criteria_amendment" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="174" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="5" time="0.066423"/>
+      <testcase name="test_owner_procurement_workspace_denies_cross_company_and_non_configurator_accounts" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="187" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="6" time="0.052078"/>
+      <testcase name="test_evaluation_configuration_denies_if_owner_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="211" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="1" time="0.077165">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderEvaluationConfigurationTest::test_evaluation_configuration_denies_if_owner_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php:226</failure>
+      </testcase>
+      <testcase name="test_evaluation_criteria_amendment_denies_if_owner_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="236" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="2" time="0.076291">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderEvaluationConfigurationTest::test_evaluation_criteria_amendment_denies_if_owner_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php:267</failure>
+      </testcase>
+      <testcase name="test_rejects_invalid_weights_scales_or_duplicate_criteria_without_partial_records" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="276" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="8" time="0.070132"/>
+      <testcase name="test_rejects_financial_criteria_without_persisting_configuration" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="301" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="5" time="0.066404"/>
+      <testcase name="test_rejects_financial_scores_without_persisting_configuration" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="315" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="5" time="0.045255"/>
+      <testcase name="test_assigned_committee_reads_a_technical_only_workspace_for_the_exact_package" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="329" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="9" time="0.068552"/>
+      <testcase name="test_assigned_consultant_design_director_lists_only_current_committee_tenders" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="346" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="3" time="0.099049">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderEvaluationConfigurationTest::test_assigned_consultant_design_director_lists_only_current_committee_tenders&#13;
+Failed asserting that null is identical to 'ad000000-0000-4000-8000-000000000003'.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php:393</failure>
+      </testcase>
+      <testcase name="test_amendment_disabled_configuration_rejects_criteria_change_without_new_versions" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="414" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="7" time="0.057532"/>
+      <testcase name="test_alternative_policy_is_versioned_with_the_committee_configuration" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="435" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="4" time="0.079088"/>
+      <testcase name="test_technical_pass_mark_is_optional_bounded_and_versioned_with_the_configuration" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="453" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="7" time="0.071960"/>
+      <testcase name="test_alternative_submission_is_disabled_by_default_without_bid_or_audit_side_effects" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="472" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="6" time="0.067970"/>
+      <testcase name="test_enabled_criteria_amendment_requires_published_addendum_and_notifies_registered_bidders" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="495" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="15" time="0.075232"/>
+      <testcase name="test_financial_criteria_amendment_is_rejected_without_mutating_configuration" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="531" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="7" time="0.073692"/>
+      <testcase name="test_zero_total_weight_amendment_is_rejected_without_mutating_configuration" file="apps\api\tests\Feature\Tender\TenderEvaluationConfigurationTest.php" line="555" class="Tests\Feature\Tender\TenderEvaluationConfigurationTest" classname="Tests.Feature.Tender.TenderEvaluationConfigurationTest" assertions="6" time="0.080800"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest" file="apps\api\tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest.php" tests="3" assertions="10" errors="0" failures="0" skipped="0" time="0.139899">
+      <testcase name="test_projection_is_scoped_by_account_company_project_tender_package_and_grant_version" file="apps\api\tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest.php" line="19" class="Tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest" classname="Tests.Feature.Tender.TenderEvaluationQueueProjectionCacheTest" assertions="7" time="0.043498"/>
+      <testcase name="test_invalidation_removes_only_the_selected_tender_queues" file="apps\api\tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest.php" line="33" class="Tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest" classname="Tests.Feature.Tender.TenderEvaluationQueueProjectionCacheTest" assertions="2" time="0.050676"/>
+      <testcase name="test_valid_empty_queue_is_distinct_from_cache_miss" file="apps\api\tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest.php" line="45" class="Tests\Feature\Tender\TenderEvaluationQueueProjectionCacheTest" classname="Tests.Feature.Tender.TenderEvaluationQueueProjectionCacheTest" assertions="1" time="0.045725"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderFinancialEnvelopeRevisionSchemaTest" file="apps\api\tests\Feature\Tender\TenderFinancialEnvelopeRevisionSchemaTest.php" tests="2" assertions="10" errors="0" failures="0" skipped="0" time="0.228409">
+      <testcase name="test_revision_history_replaces_draft_unique_index_without_losing_its_foreign_key" file="apps\api\tests\Feature\Tender\TenderFinancialEnvelopeRevisionSchemaTest.php" line="14" class="Tests\Feature\Tender\TenderFinancialEnvelopeRevisionSchemaTest" classname="Tests.Feature.Tender.TenderFinancialEnvelopeRevisionSchemaTest" assertions="6" time="0.033773"/>
+      <testcase name="test_retry_restores_the_draft_foreign_key_after_partial_ddl" file="apps\api\tests\Feature\Tender\TenderFinancialEnvelopeRevisionSchemaTest.php" line="29" class="Tests\Feature\Tender\TenderFinancialEnvelopeRevisionSchemaTest" classname="Tests.Feature.Tender.TenderFinancialEnvelopeRevisionSchemaTest" assertions="4" time="0.194636"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" tests="55" assertions="605" errors="0" failures="20" skipped="0" time="95.279195">
+      <testcase name="test_private_bid_evidence_downloads_return_the_documented_unauthenticated_error_envelope" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="75" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="2" time="80.761295">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_private_bid_evidence_downloads_return_the_documented_unauthenticated_error_envelope&#13;
+Failed asserting that two arrays are equal.
+--- Expected
++++ Actual
+@@ @@
+ Array (
+-    'error'
+-    'meta'
++    'message'
+ )
+&#13;
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1247
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:86</failure>
+      </testcase>
+      <testcase name="test_only_a_registered_contractor_with_a_current_pass_reads_the_exact_issued_document_versions" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="90" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="14" time="0.105076"/>
+      <testcase name="test_a_bidder_opens_only_an_issued_drawing_in_the_drawing_viewer" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="107" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="5" time="0.395539"/>
+      <testcase name="test_missing_or_revoked_exact_tender_document_grant_is_concealed" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="122" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="0.085283"/>
+      <testcase name="test_failed_qualification_conceals_issued_documents_and_never_records_a_download_audit" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="129" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="9" time="0.122560"/>
+      <testcase name="test_current_estimator_lists_only_its_own_clarifications_and_loses_the_inbox_when_its_grant_is_revoked" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="206" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="11" time="0.198699"/>
+      <testcase name="test_contractor_requester_cannot_read_own_clarification_detail_after_exact_tender_grant_is_revoked" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="267" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="11" time="0.121939"/>
+      <testcase name="test_asking_tells_only_the_asker_and_the_answerers_and_only_they_may_listen" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="328" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="0.103467"/>
+      <testcase name="test_current_registered_estimator_can_ask_about_an_exact_issued_file_version_idempotently" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="352" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="7" time="0.360228">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_current_registered_estimator_can_ask_about_an_exact_issued_file_version_idempotently&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:391</failure>
+      </testcase>
+      <testcase name="test_clarification_submission_denies_if_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="412" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="1" time="0.098349">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_clarification_submission_denies_if_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:437</failure>
+      </testcase>
+      <testcase name="test_clarification_answer_denies_if_consultant_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="447" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="2" time="0.094285">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_clarification_answer_denies_if_consultant_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 202.
+Failed asserting that 202 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:489</failure>
+      </testcase>
+      <testcase name="test_appointed_project_director_can_record_a_versioned_scope_change_answer" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="499" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="4" time="0.105506">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_appointed_project_director_can_record_a_versioned_scope_change_answer&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:533</failure>
+      </testcase>
+      <testcase name="test_qualified_estimator_acknowledges_one_exact_addendum_version_idempotently" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="576" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="11" time="0.141566">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_qualified_estimator_acknowledges_one_exact_addendum_version_idempotently&#13;
+Expected response status code [200] but received 404.
+Failed asserting that 404 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:610</failure>
+      </testcase>
+      <testcase name="test_current_qualified_estimator_submits_one_immutable_sealed_bid_receipt" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="661" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="35" time="0.221856"/>
+      <testcase name="test_current_bidder_can_preview_only_own_open_draft_technical_file_and_team_cv" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="722" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="31" time="0.477724"/>
+      <testcase name="test_sealed_bid_submission_denies_if_contractor_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="770" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="3" time="0.197177">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_sealed_bid_submission_denies_if_contractor_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 202.
+Failed asserting that 202 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:799</failure>
+      </testcase>
+      <testcase name="test_bid_evidence_upload_denies_if_contractor_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="808" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="1" time="0.118423">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_bid_evidence_upload_denies_if_contractor_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:830</failure>
+      </testcase>
+      <testcase name="test_bid_evidence_upload_discards_stored_object_if_identity_disappears_at_commit_recheck" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="839" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="1" time="0.131583">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_bid_evidence_upload_discards_stored_object_if_identity_disappears_at_commit_recheck&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:871</failure>
+      </testcase>
+      <testcase name="test_financial_envelope_upload_denies_if_contractor_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="881" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="1" time="0.120622">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_financial_envelope_upload_denies_if_contractor_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:902</failure>
+      </testcase>
+      <testcase name="test_revision_technical_upload_denies_if_contractor_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="912" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="5" time="0.354208">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_revision_technical_upload_denies_if_contractor_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:949</failure>
+      </testcase>
+      <testcase name="test_team_cv_upload_denies_if_contractor_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="960" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="1" time="0.108926">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_team_cv_upload_denies_if_contractor_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:985</failure>
+      </testcase>
+      <testcase name="test_sealed_bid_rejects_a_declared_package_version_that_is_not_current" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="994" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="6" time="0.159462"/>
+      <testcase name="test_sealed_bid_retains_named_team_members_and_exact_tender_scoped_cv_versions" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1015" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="41" time="0.294003"/>
+      <testcase name="test_assigned_committee_records_an_exact_version_weighted_technical_assessment_only" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1093" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="44" time="0.503444"/>
+      <testcase name="test_unstatable_bid_private_streams_return_retryable_unavailable_without_bytes_or_download_audits" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1144" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="55" time="0.219460"/>
+      <testcase name="test_technical_assessment_denies_if_evaluator_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1175" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="5" time="0.205869">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_technical_assessment_denies_if_evaluator_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1202</failure>
+      </testcase>
+      <testcase name="test_rival_contractor_evaluation_grant_cannot_read_sealed_bid_technical_evidence_or_team_cv" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1211" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="41" time="0.488503"/>
+      <testcase name="test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1255" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="20" time="0.175675"/>
+      <testcase name="test_contractor_can_append_a_bid_revision_with_a_new_encrypted_financial_envelope" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1343" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="35" time="0.229526"/>
+      <testcase name="test_assigned_evaluator_can_stream_only_the_exact_current_technical_revision" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1431" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="11" time="0.243154">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_assigned_evaluator_can_stream_only_the_exact_current_technical_revision&#13;
+Failed asserting that 0 is greater than 0.
+&#13;
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1457</failure>
+      </testcase>
+      <testcase name="test_bid_revision_denies_if_contractor_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1473" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="5" time="0.435337">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_bid_revision_denies_if_contractor_identity_disappears_inside_transaction&#13;
+Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "The bid id field is required when envelope is revision_technical.",
+    "errors": {
+        "bid_id": [
+            "The bid id field is required when envelope is revision_technical."
+        ]
+    }
+}
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:2449
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1486</failure>
+      </testcase>
+      <testcase name="test_technical_revision_upload_uses_the_latest_extended_deadline" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1518" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="11" time="0.220611"/>
+      <testcase name="test_sealed_bid_submission_uses_the_server_deadline_and_leaves_no_late_receipt_state" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1577" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="0.159249"/>
+      <testcase name="test_draft_bid_evidence_uses_the_latest_deadline_extension_after_the_original_cutoff" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1603" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="9" time="0.189089"/>
+      <testcase name="test_draft_evidence_uploads_are_closed_at_the_exact_latest_deadline" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1644" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="2" time="0.283077">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_draft_evidence_uploads_are_closed_at_the_exact_latest_deadline&#13;
+Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'TENDER_WINDOW_CLOSED'
++'INVALID_REQUEST'
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1675</failure>
+      </testcase>
+      <testcase name="test_revision_financial_upload_is_closed_at_the_exact_latest_deadline_without_writes" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1691" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="11" time="0.178897"/>
+      <testcase name="test_submission_replay_after_the_exact_deadline_returns_the_original_immutable_receipt" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1743" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="3" time="0.148643">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_submission_replay_after_the_exact_deadline_returns_the_original_immutable_receipt&#13;
+Expected response status code [202] but received 404.
+Failed asserting that 404 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:36
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1760</failure>
+      </testcase>
+      <testcase name="test_new_submission_at_the_exact_latest_deadline_is_rejected_without_a_receipt" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1776" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="6" time="0.160548">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_new_submission_at_the_exact_latest_deadline_is_rejected_without_a_receipt&#13;
+Failed asserting that table [tender_package_audits] matches expected entries count of 0. Entries found: 2.
+.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Testing\Concerns\InteractsWithDatabase.php:117
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:1807</failure>
+      </testcase>
+      <testcase name="test_sealed_bid_submission_rejects_a_caller_supplied_receipt_time" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1811" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="5" time="0.094957"/>
+      <testcase name="test_financial_bid_upload_returns_a_tender_envelope_reference_without_controlled_evidence" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1828" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="19" time="0.113448"/>
+      <testcase name="test_financial_envelope_cipher_uses_a_fresh_96_bit_nonce_for_each_seal" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1866" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="3" time="0.243809"/>
+      <testcase name="test_qualification_evaluator_cannot_download_a_sealed_bid_financial_file_by_id" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1879" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="4.314768"/>
+      <testcase name="test_bid_envelope_upload_is_idempotent_and_does_not_allow_replacement" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1924" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="0.153609"/>
+      <testcase name="test_financial_envelope_upload_replays_its_command_and_rejects_a_second_command" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1946" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="8" time="0.175898"/>
+      <testcase name="test_financial_envelope_upload_rejects_changed_bytes_for_a_replayed_command" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1972" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="4" time="0.144422"/>
+      <testcase name="test_financial_envelope_upload_rejects_absent_and_invalid_key_configuration" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="1990" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="9" time="0.232445"/>
+      <testcase name="test_financial_envelope_key_state_is_not_disclosed_before_bid_authorization" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2011" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="5" time="0.077171"/>
+      <testcase name="test_sealed_bid_rejects_a_financial_envelope_outside_the_bidder_draft_scope" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2026" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="7" time="0.131151"/>
+      <testcase name="test_sealed_bid_requires_acknowledgement_of_each_recipient_snapshot_addendum" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2069" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="9" time="0.168454"/>
+      <testcase name="test_sealed_bid_submission_is_not_gated_by_addenda_outside_the_bidder_recipient_snapshot" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2120" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="1" time="0.108487">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_sealed_bid_submission_is_not_gated_by_addenda_outside_the_bidder_recipient_snapshot&#13;
+Expected response status code [201] but received 403.
+Failed asserting that 403 is identical to 201.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:2449
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:2161</failure>
+      </testcase>
+      <testcase name="test_owner_publishes_next_addendum_from_pending_scope_change_with_exact_current_project_file" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2173" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="4" time="0.111838">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderIssuedDocumentsReadTest::test_owner_publishes_next_addendum_from_pending_scope_change_with_exact_current_project_file&#13;
+Expected response status code [200] but received 409.
+Failed asserting that 409 is identical to 200.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:16
+apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php:2202</failure>
+      </testcase>
+      <testcase name="test_owner_addendum_workspace_reads_current_project_documents_and_pending_scope_changes" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2246" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="9" time="0.101625"/>
+      <testcase name="test_currently_qualified_estimator_downloads_only_an_exact_pinned_file_with_an_audit_record" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2280" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="16" time="0.103077"/>
+      <testcase name="test_contractor_cannot_guess_a_competitors_private_prequalification_file_version" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2310" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="3" time="0.178193"/>
+      <testcase name="test_currently_qualified_estimator_cannot_download_an_unpinned_private_file_version" file="apps\api\tests\Feature\Tender\TenderIssuedDocumentsReadTest.php" line="2364" class="Tests\Feature\Tender\TenderIssuedDocumentsReadTest" classname="Tests.Feature.Tender.TenderIssuedDocumentsReadTest" assertions="3" time="0.106986"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderOpeningAndAwardTest" file="apps\api\tests\Feature\Tender\TenderOpeningAndAwardTest.php" tests="5" assertions="111" errors="0" failures="0" skipped="0" time="0.763760">
+      <testcase name="test_the_full_opening_minutes_award_and_letter_of_award_cycle" file="apps\api\tests\Feature\Tender\TenderOpeningAndAwardTest.php" line="83" class="Tests\Feature\Tender\TenderOpeningAndAwardTest" classname="Tests.Feature.Tender.TenderOpeningAndAwardTest" assertions="62" time="0.284756"/>
+      <testcase name="test_opening_is_blocked_until_the_deadline_time_attendance_and_key_conditions_hold" file="apps\api\tests\Feature\Tender\TenderOpeningAndAwardTest.php" line="163" class="Tests\Feature\Tender\TenderOpeningAndAwardTest" classname="Tests.Feature.Tender.TenderOpeningAndAwardTest" assertions="6" time="0.075859"/>
+      <testcase name="test_a_declined_letter_lets_the_ceo_award_another_bid_but_not_the_decliner" file="apps\api\tests\Feature\Tender\TenderOpeningAndAwardTest.php" line="185" class="Tests\Feature\Tender\TenderOpeningAndAwardTest" classname="Tests.Feature.Tender.TenderOpeningAndAwardTest" assertions="12" time="0.110446"/>
+      <testcase name="test_a_bid_below_the_configured_technical_pass_mark_cannot_be_awarded" file="apps\api\tests\Feature\Tender\TenderOpeningAndAwardTest.php" line="211" class="Tests\Feature\Tender\TenderOpeningAndAwardTest" classname="Tests.Feature.Tender.TenderOpeningAndAwardTest" assertions="14" time="0.139088"/>
+      <testcase name="test_the_award_report_print_is_recorded_only_for_people_who_can_read_the_opened_tender" file="apps\api\tests\Feature\Tender\TenderOpeningAndAwardTest.php" line="242" class="Tests\Feature\Tender\TenderOpeningAndAwardTest" classname="Tests.Feature.Tender.TenderOpeningAndAwardTest" assertions="17" time="0.153611"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderOpeningConfigurationTest" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" tests="23" assertions="181" errors="0" failures="2" skipped="0" time="1.936922">
+      <testcase name="test_procurement_configures_an_exact_tender_committee_and_minimum_attendance_before_opening" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="85" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="12" time="0.205088"/>
+      <testcase name="test_opening_schedule_must_follow_the_latest_extended_bid_deadline" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="111" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="5" time="0.070456"/>
+      <testcase name="test_opening_schedule_after_the_latest_extended_bid_deadline_is_accepted" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="128" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="2" time="0.062758"/>
+      <testcase name="test_configuration_cannot_name_an_account_without_current_committee_authority" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="141" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="5" time="0.048447"/>
+      <testcase name="test_designated_chair_needs_the_chair_attendance_role_but_not_bid_open_authority" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="155" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="5" time="0.072618"/>
+      <testcase name="test_configuration_retry_replays_exactly_and_changed_payload_reusing_command_conflicts" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="169" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="8" time="0.079373"/>
+      <testcase name="test_configuration_requires_current_procurement_grant_for_the_exact_tender" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="191" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="4" time="0.075615"/>
+      <testcase name="test_opening_configuration_and_check_in_validation_errors_are_private_no_store" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="207" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="8" time="0.076034"/>
+      <testcase name="test_opening_configuration_denies_if_procurement_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="221" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="1" time="0.053940">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderOpeningConfigurationTest::test_opening_configuration_denies_if_procurement_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php:242</failure>
+      </testcase>
+      <testcase name="test_opening_workspace_reports_quorum_and_financial_protection_without_bid_data" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="251" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="15" time="0.098185"/>
+      <testcase name="test_opening_workspace_fails_closed_when_committee_configuration_is_missing" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="279" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="14" time="0.052244"/>
+      <testcase name="test_attendance_from_an_old_configuration_does_not_satisfy_reconfigured_quorum" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="298" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="17" time="0.085032"/>
+      <testcase name="test_official_opening_stays_disabled_after_schedule_and_quorum_are_satisfied" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="337" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="12" time="0.158934"/>
+      <testcase name="test_workspace_requires_rescheduling_when_a_deadline_extension_passes_the_configured_opening" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="367" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="5" time="0.081167"/>
+      <testcase name="test_tender_has_no_direct_financial_envelope_read_or_open_command_route" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="385" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="1" time="0.043051"/>
+      <testcase name="test_procurement_workspace_lists_only_current_tender_scoped_committee_candidates" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="401" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="7" time="0.144410"/>
+      <testcase name="test_a_non_chair_committee_member_uses_the_member_role_when_the_account_also_has_a_chair_role" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="422" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="7" time="0.075673"/>
+      <testcase name="test_a_configured_dual_role_chair_is_reported_as_chair" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="451" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="3" time="0.059589"/>
+      <testcase name="test_openings_list_includes_only_tenders_with_current_opening_authority" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="471" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="18" time="0.072478"/>
+      <testcase name="test_owner_company_type_can_read_openings_with_current_tender_authority" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="507" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="6" time="0.069142"/>
+      <testcase name="test_only_an_appointed_authenticated_member_can_check_in_at_the_scheduled_opening_time" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="520" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="18" time="0.095154"/>
+      <testcase name="test_current_committee_role_does_not_allow_an_unappointed_account_to_check_in" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="554" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="6" time="0.078485"/>
+      <testcase name="test_opening_check_in_denies_if_committee_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php" line="579" class="Tests\Feature\Tender\TenderOpeningConfigurationTest" classname="Tests.Feature.Tender.TenderOpeningConfigurationTest" assertions="2" time="0.079048">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderOpeningConfigurationTest::test_opening_check_in_denies_if_committee_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderOpeningConfigurationTest.php:606</failure>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderPackagePublicationTest" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" tests="32" assertions="299" errors="0" failures="4" skipped="0" time="99.496775">
+      <testcase name="test_authorized_owner_can_publish_a_complete_version_pinned_tender_package" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="81" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="16" time="4.329998"/>
+      <testcase name="test_publication_pins_the_exact_current_penalty_rules_document_when_selected" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="148" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="5" time="4.275793"/>
+      <testcase name="test_section_package_accepts_one_section_reference_and_rejects_multiple" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="179" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="8" time="4.982664"/>
+      <testcase name="test_publication_requires_the_boq_file_version_field_even_when_null_is_used_for_a_blocker" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="207" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="9" time="1.443626"/>
+      <testcase name="test_package_publication_rejects_boq_line_partition_fields" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="224" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="4" time="2.527729"/>
+      <testcase name="test_each_missing_or_stale_design_freeze_blocks_without_any_issued_effect" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="237" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="33" time="1.491868"/>
+      <testcase name="test_section_tender_still_requires_every_design_freeze_to_be_current" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="254" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="10" time="1.790968"/>
+      <testcase name="test_missing_package_fields_block_without_number_version_audit_or_outbox" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="278" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="2" time="2.425001">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPackagePublicationTest::test_missing_package_fields_block_without_number_version_audit_or_outbox&#13;
+Failed asserting that null is identical to 'TENDER_GUARD_FAILED'.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php:282</failure>
+      </testcase>
+      <testcase name="test_inactive_platform_work_field_blocks_publication_without_issuing_any_records" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="289" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="6" time="1.784060"/>
+      <testcase name="test_tender_publication_rejects_a_project_document_version_that_is_no_longer_current" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="300" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="4" time="1.875811"/>
+      <testcase name="test_duplicate_file_version_across_proposed_package_roles_blocks_without_issuing_any_records" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="310" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="9" time="1.368459"/>
+      <testcase name="test_duplicate_file_versions_between_source_roles_and_design_drawings_block_without_side_effects" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="328" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="30" time="1.285614"/>
+      <testcase name="test_prequalification_windows_must_be_ordered_and_in_the_future" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="370" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="4" time="1.584224"/>
+      <testcase name="test_package_without_a_bid_bond_does_not_require_bid_bond_evidence" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="382" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="6" time="4.279687"/>
+      <testcase name="test_owner_publishes_package_specific_evidence_requirements_and_resubmission_rule" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="403" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="3" time="5.519416"/>
+      <testcase name="test_owner_can_publish_a_package_that_disallows_resubmission" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="420" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="2" time="2.778016"/>
+      <testcase name="test_package_publication_rejects_non_ba_t04_evidence_kinds_and_invalid_formats" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="433" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="9" time="4.284325"/>
+      <testcase name="test_publication_requires_owner_supplied_penalty_terms_without_calculating_them" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="459" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="3" time="0.568674"/>
+      <testcase name="test_published_issue_and_its_pinned_manifest_are_immutable" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="470" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="1" time="3.270730"/>
+      <testcase name="test_unfreeze_blocks_new_publication_without_rewriting_an_already_published_tender_pin" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="488" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="11" time="5.027755"/>
+      <testcase name="test_project_and_foreign_tenant_scopes_cannot_publish" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="527" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="4" time="2.938980"/>
+      <testcase name="test_identical_idempotent_replay_returns_original_result_and_changed_command_conflicts" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="550" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="9" time="3.009871"/>
+      <testcase name="test_publication_retry_denies_when_publisher_login_identity_is_revoked_inside_transaction" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="563" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="2" time="3.439963">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPackagePublicationTest::test_publication_retry_denies_when_publisher_login_identity_is_revoked_inside_transaction&#13;
+Expected response status code [403] but received 200.
+Failed asserting that 200 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php:578</failure>
+      </testcase>
+      <testcase name="test_unauthorized_actor_cannot_publish" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="589" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="3" time="0.767590"/>
+      <testcase name="test_package_publication_denies_if_procurement_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="600" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="1" time="2.925456">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPackagePublicationTest::test_package_publication_denies_if_procurement_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php:614</failure>
+      </testcase>
+      <testcase name="test_package_publication_denies_if_publisher_company_changes_inside_transaction" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="624" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="1" time="3.273530">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPackagePublicationTest::test_package_publication_denies_if_publisher_company_changes_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php:638</failure>
+      </testcase>
+      <testcase name="test_invite_only_tender_is_seen_and_registered_only_by_invited_contractors" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="648" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="23" time="2.874925"/>
+      <testcase name="test_more_companies_can_be_invited_until_prequalification_closes" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="681" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="13" time="2.611705"/>
+      <testcase name="test_a_public_tender_stays_visible_to_every_contractor_and_takes_no_invitations" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="705" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="9" time="2.618792"/>
+      <testcase name="test_owner_invites_an_outside_contractor_by_email_and_it_gets_an_account_with_a_password_to_change" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="720" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="39" time="6.524010"/>
+      <testcase name="test_an_email_of_someone_who_is_not_a_contractor_is_refused_and_invite_more_takes_emails" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="781" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="11" time="6.769767"/>
+      <testcase name="test_the_publisher_gets_their_role_on_the_new_tender_for_as_long_as_their_project_role" file="apps\api\tests\Feature\Tender\TenderPackagePublicationTest.php" line="802" class="Tests\Feature\Tender\TenderPackagePublicationTest" classname="Tests.Feature.Tender.TenderPackagePublicationTest" assertions="9" time="4.847765"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderPrequalificationConfigurationTest" file="apps\api\tests\Feature\Tender\TenderPrequalificationConfigurationTest.php" tests="1" assertions="8" errors="0" failures="0" skipped="0" time="0.141221">
+      <testcase name="test_configuration_persists_two_owner_set_deadlines_and_fixed_required_evidence_kinds" file="apps\api\tests\Feature\Tender\TenderPrequalificationConfigurationTest.php" line="20" class="Tests\Feature\Tender\TenderPrequalificationConfigurationTest" classname="Tests.Feature.Tender.TenderPrequalificationConfigurationTest" assertions="8" time="0.141221"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" tests="6" assertions="43" errors="0" failures="1" skipped="0" time="0.580540">
+      <testcase name="test_registered_contracts_manager_uploads_exact_package_configured_evidence_and_retries_idempotently" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" line="141" class="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" classname="Tests.Feature.Tender.TenderPrequalificationEvidenceUploadTest" assertions="10" time="0.112213"/>
+      <testcase name="test_upload_denies_wrong_registration_scope_role_category_or_mime_without_storing_bytes_or_metadata" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" line="169" class="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" classname="Tests.Feature.Tender.TenderPrequalificationEvidenceUploadTest" assertions="9" time="0.111152"/>
+      <testcase name="test_denied_or_cross_company_registration_upload_does_not_create_evidence" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" line="197" class="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" classname="Tests.Feature.Tender.TenderPrequalificationEvidenceUploadTest" assertions="7" time="0.088719"/>
+      <testcase name="test_upload_denies_and_cleans_staged_file_if_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" line="219" class="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" classname="Tests.Feature.Tender.TenderPrequalificationEvidenceUploadTest" assertions="1" time="0.068805">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest::test_upload_denies_and_cleans_staged_file_if_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php:235</failure>
+      </testcase>
+      <testcase name="test_upload_enforces_the_package_expiry_requirement_without_creating_invalid_evidence" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" line="244" class="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" classname="Tests.Feature.Tender.TenderPrequalificationEvidenceUploadTest" assertions="9" time="0.087120"/>
+      <testcase name="test_reusing_an_upload_idempotency_key_with_different_evidence_conflicts" file="apps\api\tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest.php" line="277" class="Tests\Feature\Tender\TenderPrequalificationEvidenceUploadTest" classname="Tests.Feature.Tender.TenderPrequalificationEvidenceUploadTest" assertions="7" time="0.112531"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" tests="26" assertions="198" errors="0" failures="5" skipped="0" time="1.990228">
+      <testcase name="test_registered_contractor_can_read_its_own_prequalification_requirements_and_exact_evidence_versions" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="225" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="13" time="0.100865"/>
+      <testcase name="test_contractor_history_does_not_expose_legacy_prequalification_scores_or_criteria" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="247" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="7" time="0.079125"/>
+      <testcase name="test_contractor_cannot_read_or_download_a_same_tender_rival_company_evidence_version" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="263" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="7" time="0.064807"/>
+      <testcase name="test_prequalification_read_is_denied_for_a_contractor_without_the_submission_grant" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="319" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="1" time="0.050939"/>
+      <testcase name="test_contractor_dashboard_lists_current_company_registrations_with_current_registration_authority" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="327" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="11" time="0.074590"/>
+      <testcase name="test_owner_evaluator_reads_only_submitted_attempts_for_their_exact_tender_without_private_storage_metadata" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="349" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="17" time="0.081193"/>
+      <testcase name="test_owner_evaluator_can_download_only_an_exact_file_version_pinned_to_a_submitted_attempt" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="415" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="12" time="0.111499"/>
+      <testcase name="test_evaluator_records_pass_fail_against_the_exact_published_package_requirements_version" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="466" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="15" time="0.091344">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPrequalificationSubmissionTest::test_evaluator_records_pass_fail_against_the_exact_published_package_requirements_version&#13;
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+ Array &amp;0 [
+     'project_notification' =&gt; Array &amp;1 [
+         'project_id' =&gt; '77000000-0000-0000-0000-000000000001',
++        'source_type' =&gt; 'tender.prequalification.decision',
++        'source_event_id' =&gt; 'e98b4c11-404d-469a-b610-38965c23ecf2',
++        'source_record_id' =&gt; 'f67d757b-152e-49e2-86e3-a60d747d7c85',
+         'recipient_account_id' =&gt; '67000000-0000-0000-0000-000000000002',
+         'source_business_version' =&gt; 1,
+-        'source_event_id' =&gt; 'e98b4c11-404d-469a-b610-38965c23ecf2',
+-        'source_record_id' =&gt; 'f67d757b-152e-49e2-86e3-a60d747d7c85',
+-        'source_type' =&gt; 'tender.prequalification.decision',
+     ],
+ ]
+&#13;
+apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php:551</failure>
+      </testcase>
+      <testcase name="test_evaluation_denies_if_owner_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="655" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="2" time="0.074555">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPrequalificationSubmissionTest::test_evaluation_denies_if_owner_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 409.
+Failed asserting that 409 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php:687</failure>
+      </testcase>
+      <testcase name="test_evaluator_rejects_legacy_score_and_criteria_fields_without_mutating_a_decision" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="695" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="4" time="0.045428"/>
+      <testcase name="test_only_one_resubmission_is_allowed_after_fail_and_uses_the_configured_resubmission_deadline" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="737" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="6" time="0.090172"/>
+      <testcase name="test_legacy_package_without_a_resubmission_rule_keeps_fail_resubmission_behavior" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="764" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="4" time="0.072295"/>
+      <testcase name="test_resubmission_is_denied_without_a_fail_decision" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="788" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="3" time="0.056875"/>
+      <testcase name="test_resubmission_is_denied_after_a_fail_when_the_published_rule_disallows_it" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="802" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="3" time="0.061057"/>
+      <testcase name="test_evaluator_tender_list_contains_only_published_owner_tenders_with_a_current_exact_grant" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="934" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="8" time="0.087137"/>
+      <testcase name="test_registered_contractor_submits_all_required_current_exact_versions_once" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="952" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="19" time="0.091565"/>
+      <testcase name="test_submission_denies_if_contractor_login_identity_disappears_inside_transaction" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1000" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="1" time="0.074224">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPrequalificationSubmissionTest::test_submission_denies_if_contractor_login_identity_disappears_inside_transaction&#13;
+Expected response status code [403] but received 202.
+Failed asserting that 202 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php:1021</failure>
+      </testcase>
+      <testcase name="test_submission_rejects_expired_missing_duplicate_or_foreign_exact_versions_without_partial_state" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1030" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="7" time="0.064308"/>
+      <testcase name="test_submission_after_deadline_records_late_attempt_without_creating_a_submission" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1053" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="9" time="0.065648"/>
+      <testcase name="test_submission_rejects_missing_required_expiry_before_creating_an_attempt" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1074" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="3" time="0.067211"/>
+      <testcase name="test_submission_rejects_an_expired_date_even_when_that_category_does_not_require_one" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1085" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="4" time="0.058889"/>
+      <testcase name="test_submission_accepts_missing_dates_when_no_category_requires_expiry" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1097" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="2" time="0.057649">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPrequalificationSubmissionTest::test_submission_accepts_missing_dates_when_no_category_requires_expiry&#13;
+Failed asserting that null is identical to 'Pending'.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php:1104</failure>
+      </testcase>
+      <testcase name="test_expiry_date_remains_valid_through_its_calendar_day" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1113" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="2" time="0.075444">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderPrequalificationSubmissionTest::test_expiry_date_remains_valid_through_its_calendar_day&#13;
+Failed asserting that null is identical to 'Pending'.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\AssertableJsonString.php:252
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:882
+apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php:1120</failure>
+      </testcase>
+      <testcase name="test_wrong_role_and_stale_or_conflicting_retries_cannot_change_the_attempt" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1125" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="12" time="0.100846"/>
+      <testcase name="test_prequal_summary_is_off_by_default_and_only_for_the_technical_evaluator" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1159" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="14" time="0.121192"/>
+      <testcase name="test_prequal_summary_describes_one_contractor_and_drops_judgements_and_invented_figures" file="apps\api\tests\Feature\Tender\TenderPrequalificationSubmissionTest.php" line="1182" class="Tests\Feature\Tender\TenderPrequalificationSubmissionTest" classname="Tests.Feature.Tender.TenderPrequalificationSubmissionTest" assertions="12" time="0.071371"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderRegistrationTest" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" tests="11" assertions="58" errors="0" failures="2" skipped="0" time="4.765083">
+      <testcase name="test_current_contractor_registers_once_and_retry_returns_the_original_result" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="97" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="7" time="0.059687">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderRegistrationTest::test_current_contractor_registers_once_and_retry_returns_the_original_result&#13;
+Expected response status code [202] but received 409.
+Failed asserting that 409 is identical to 202.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:36
+apps\api\tests\Feature\Tender\TenderRegistrationTest.php:122</failure>
+      </testcase>
+      <testcase name="test_registration_retry_rejects_a_receipt_detached_from_its_registration_row" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="145" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="7" time="0.055132"/>
+      <testcase name="test_registration_retry_rejects_an_outbox_event_with_changed_scope" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="166" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="7" time="0.057543"/>
+      <testcase name="test_registration_denies_if_contractor_login_identity_disappears_inside_the_transaction" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="185" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="1" time="0.053734">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderRegistrationTest::test_registration_denies_if_contractor_login_identity_disappears_inside_the_transaction&#13;
+Expected response status code [403] but received 202.
+Failed asserting that 202 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderRegistrationTest.php:202</failure>
+      </testcase>
+      <testcase name="test_conflicting_retry_or_a_second_registration_key_cannot_change_the_result" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="211" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="7" time="0.068673"/>
+      <testcase name="test_registration_denies_an_unqualified_company_or_wrong_tender_scope" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="226" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="4" time="0.079663"/>
+      <testcase name="test_registration_requires_the_contractor_contracts_manager_role" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="244" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="3" time="0.067207"/>
+      <testcase name="test_contractor_director_registers_without_a_tender_role_and_gets_contracts_manager" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="260" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="7" time="2.108258"/>
+      <testcase name="test_company_administrator_registers_without_a_tender_role" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="288" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="3" time="2.112068"/>
+      <testcase name="test_contractor_can_discover_only_published_opportunities_without_bid_or_price_data" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="307" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="11" time="0.060924"/>
+      <testcase name="test_opportunity_discovery_is_not_available_to_non_contractors" file="apps\api\tests\Feature\Tender\TenderRegistrationTest.php" line="326" class="Tests\Feature\Tender\TenderRegistrationTest" classname="Tests.Feature.Tender.TenderRegistrationTest" assertions="1" time="0.042194"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderSetupAdministrationTest" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" tests="14" assertions="134" errors="0" failures="3" skipped="0" time="1.012390">
+      <testcase name="test_current_platform_operator_can_create_update_and_retire_a_durable_work_field_without_deleting_it" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="69" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="8" time="0.119527"/>
+      <testcase name="test_tender_setup_denies_if_platform_login_identity_disappears_inside_the_transaction" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="89" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="1" time="0.070058">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderSetupAdministrationTest::test_tender_setup_denies_if_platform_login_identity_disappears_inside_the_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php:104</failure>
+      </testcase>
+      <testcase name="test_tender_setup_denies_if_the_platform_account_changes_company_inside_the_transaction" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="113" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="1" time="0.062405">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderSetupAdministrationTest::test_tender_setup_denies_if_the_platform_account_changes_company_inside_the_transaction&#13;
+Expected response status code [403] but received 201.
+Failed asserting that 201 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php:134</failure>
+      </testcase>
+      <testcase name="test_all_setup_mutations_deny_after_platform_identity_disappears_before_receipt_lookup" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="143" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="3" time="0.074912">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Tender\TenderSetupAdministrationTest::test_all_setup_mutations_deny_after_platform_identity_disappears_before_receipt_lookup&#13;
+Expected response status code [403] but received 200.
+Failed asserting that 200 is identical to 403.
+&#13;
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:46
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:183
+apps\api\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:141
+apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php:190</failure>
+      </testcase>
+      <testcase name="test_current_platform_operator_can_read_the_complete_work_field_catalog_including_retired_entries" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="206" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="13" time="0.095326"/>
+      <testcase name="test_current_platform_operator_can_read_criteria_history_and_active_version_for_only_the_exact_pair" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="223" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="36" time="0.103432"/>
+      <testcase name="test_tender_setup_reads_deny_missing_revoked_wrong_role_and_wrong_scope_authority_without_disclosing_records" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="282" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="14" time="0.070215"/>
+      <testcase name="test_exact_idempotency_replay_preserves_one_mutation_audit_and_outbox_record" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="306" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="9" time="0.052300"/>
+      <testcase name="test_current_platform_operator_creates_immutable_criteria_versions_and_explicitly_selects_one_for_the_exact_project_and_field" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="327" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="9" time="0.076229"/>
+      <testcase name="test_criteria_version_cannot_be_activated_for_a_different_project_or_work_field_than_the_one_it_was_created_for" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="348" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="7" time="0.062968"/>
+      <testcase name="test_criteria_version_origin_binding_is_immutable" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="382" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="4" time="0.070319"/>
+      <testcase name="test_absent_expired_revoked_wrong_role_and_wrong_scope_grants_are_denied_without_writes" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="398" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="20" time="0.060130"/>
+      <testcase name="test_exact_tender_setup_grant_from_a_non_platform_company_is_denied_without_writes" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="419" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="5" time="0.041125"/>
+      <testcase name="test_catalog_only_platform_grant_never_authorizes_tender_publication_evaluation_award_or_bid_opening" file="apps\api\tests\Feature\Tender\TenderSetupAdministrationTest.php" line="435" class="Tests\Feature\Tender\TenderSetupAdministrationTest" classname="Tests.Feature.Tender.TenderSetupAdministrationTest" assertions="4" time="0.053443"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Tender\TenderStatusReadTest" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" tests="14" assertions="98" errors="0" failures="0" skipped="0" time="1.048363">
+      <testcase name="test_completion_evidence_download_actor_foreign_key_has_a_mysql_safe_name" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="93" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="4" time="0.062395"/>
+      <testcase name="test_owner_receives_counts_deadlines_and_pending_items_without_bid_material" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="104" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="18" time="0.098071"/>
+      <testcase name="test_current_owner_company_type_can_read_its_scoped_tender_status" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="126" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="4" time="0.067050"/>
+      <testcase name="test_impossible_required_deadline_makes_status_unavailable_without_partial_projection" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="138" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="4" time="0.053365"/>
+      <testcase name="test_contractor_gets_only_its_registration_and_tender_status" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="160" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="22" time="0.074249"/>
+      <testcase name="test_contractor_status_does_not_project_acknowledgement_for_legacy_recipient_without_package_snapshot" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="186" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="2" time="0.077573"/>
+      <testcase name="test_contractor_status_includes_the_latest_extended_bid_deadline" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="355" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="8" time="0.057661"/>
+      <testcase name="test_contractor_no_bid_status_waits_for_the_latest_effective_deadline" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="382" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="6" time="0.071334"/>
+      <testcase name="test_contracts_manager_and_company_administrator_read_their_company_status" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="422" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="5" time="0.115052"/>
+      <testcase name="test_company_administrator_may_ask_and_read_documents_only_on_a_tender_the_company_registered_for" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="435" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="3" time="0.076456"/>
+      <testcase name="test_revoked_or_wrong_role_grant_cannot_read_status_and_unknown_ids_are_concealed" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="450" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="2" time="0.064485"/>
+      <testcase name="test_another_company_and_an_expired_grant_receive_no_status_projection" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="458" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="4" time="0.064895"/>
+      <testcase name="test_recorded_failure_remains_counted_when_its_evidence_is_no_longer_current" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="483" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="5" time="0.078834"/>
+      <testcase name="test_owner_status_keeps_a_pass_with_evidence_expiring_today_qualified" file="apps\api\tests\Feature\Tender\TenderStatusReadTest.php" line="513" class="Tests\Feature\Tender\TenderStatusReadTest" classname="Tests.Feature.Tender.TenderStatusReadTest" assertions="11" time="0.086944"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

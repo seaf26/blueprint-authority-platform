@@ -1,0 +1,456 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="CLI Arguments" tests="37" assertions="429" errors="19" failures="2" skipped="0" time="88.538685">
+    <testsuite name="Tests\Feature\Projects\ProjectActivityLogTest" file="apps\api\tests\Feature\Projects\ProjectActivityLogTest.php" tests="5" assertions="38" errors="0" failures="0" skipped="0" time="70.478701">
+      <testcase name="test_owner_sees_every_company_except_other_companies_tender_actions" file="apps\api\tests\Feature\Projects\ProjectActivityLogTest.php" line="105" class="Tests\Feature\Projects\ProjectActivityLogTest" classname="Tests.Feature.Projects.ProjectActivityLogTest" assertions="12" time="62.924621"/>
+      <testcase name="test_other_companies_see_only_their_own_actions" file="apps\api\tests\Feature\Projects\ProjectActivityLogTest.php" line="133" class="Tests\Feature\Projects\ProjectActivityLogTest" classname="Tests.Feature.Projects.ProjectActivityLogTest" assertions="5" time="0.537323"/>
+      <testcase name="test_actor_me_keeps_only_the_callers_own_actions" file="apps\api\tests\Feature\Projects\ProjectActivityLogTest.php" line="146" class="Tests\Feature\Projects\ProjectActivityLogTest" classname="Tests.Feature.Projects.ProjectActivityLogTest" assertions="8" time="1.592405"/>
+      <testcase name="test_people_without_a_role_on_the_project_get_not_found" file="apps\api\tests\Feature\Projects\ProjectActivityLogTest.php" line="166" class="Tests\Feature\Projects\ProjectActivityLogTest" classname="Tests.Feature.Projects.ProjectActivityLogTest" assertions="3" time="1.696386"/>
+      <testcase name="test_pages_follow_the_cursor_and_bad_queries_are_refused" file="apps\api\tests\Feature\Projects\ProjectActivityLogTest.php" line="178" class="Tests\Feature\Projects\ProjectActivityLogTest" classname="Tests.Feature.Projects.ProjectActivityLogTest" assertions="10" time="3.727966"/>
+    </testsuite>
+    <testsuite name="Tests\Feature\Projects\ProjectCreationTest" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" tests="4" assertions="0" errors="4" failures="0" skipped="0" time="0.301417">
+      <testcase name="test_owner_creates_a_non_operational_project_atomically_and_exact_retry_replays" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="30" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="0" time="0.149650">
+        <error type="LogicException">Tests\Feature\Projects\ProjectCreationTest::test_owner_creates_a_non_operational_project_atomically_and_exact_retry_replays&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectCreationTest.php:33</error>
+      </testcase>
+      <testcase name="test_project_creation_rejects_missing_authority_and_body_supplied_scope_without_writes" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="72" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="0" time="0.054037">
+        <error type="LogicException">Tests\Feature\Projects\ProjectCreationTest::test_project_creation_rejects_missing_authority_and_body_supplied_scope_without_writes&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectCreationTest.php:75</error>
+      </testcase>
+      <testcase name="test_owner_can_set_optional_regional_settings_during_creation_and_retry_fingerprint_includes_them" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="86" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="0" time="0.062289">
+        <error type="LogicException">Tests\Feature\Projects\ProjectCreationTest::test_owner_can_set_optional_regional_settings_during_creation_and_retry_fingerprint_includes_them&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectCreationTest.php:89</error>
+      </testcase>
+      <testcase name="test_project_creation_rejects_invalid_optional_regional_settings_without_writes" file="apps\api\tests\Feature\Projects\ProjectCreationTest.php" line="118" class="Tests\Feature\Projects\ProjectCreationTest" classname="Tests.Feature.Projects.ProjectCreationTest" assertions="0" time="0.035441">
+        <error type="LogicException">Tests\Feature\Projects\ProjectCreationTest::test_project_creation_rejects_invalid_optional_regional_settings_without_writes&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectCreationTest.php:121</error>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Projects\ProjectDocumentRegisterTest" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" tests="12" assertions="0" errors="12" failures="0" skipped="0" time="0.825037">
+      <testcase name="test_project_tender_publisher_uploads_and_lists_an_exact_private_boq_version" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="102" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.340090">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_tender_publisher_uploads_and_lists_an_exact_private_boq_version&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:104</error>
+      </testcase>
+      <testcase name="test_project_tender_publisher_can_register_an_exact_penalty_rules_document_version" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="142" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.066656">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_tender_publisher_can_register_an_exact_penalty_rules_document_version&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:144</error>
+      </testcase>
+      <testcase name="test_project_tender_publisher_streams_only_the_registered_exact_document_version" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="167" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.037834">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_tender_publisher_streams_only_the_registered_exact_document_version&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:169</error>
+      </testcase>
+      <testcase name="test_project_document_stream_reports_unavailable_storage_without_starting_a_delivery" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="197" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.055138">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_document_stream_reports_unavailable_storage_without_starting_a_delivery&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:199</error>
+      </testcase>
+      <testcase name="test_project_document_stream_rejects_mismatched_document_and_business_versions" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="223" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.046493">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_document_stream_rejects_mismatched_document_and_business_versions&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:225</error>
+      </testcase>
+      <testcase name="test_project_document_stream_denies_guessed_file_ids_across_company_scopes" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="237" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.036277">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_document_stream_denies_guessed_file_ids_across_company_scopes&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:239</error>
+      </testcase>
+      <testcase name="test_project_document_stream_rechecks_current_authority_after_grant_revocation" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="253" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.035167">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_document_stream_rechecks_current_authority_after_grant_revocation&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:255</error>
+      </testcase>
+      <testcase name="test_identical_document_upload_retry_returns_the_same_registered_version" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="275" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.052855">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_identical_document_upload_retry_returns_the_same_registered_version&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:277</error>
+      </testcase>
+      <testcase name="test_new_document_revision_appends_and_marks_only_the_exact_latest_version_current" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="300" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.036270">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_new_document_revision_appends_and_marks_only_the_exact_latest_version_current&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:302</error>
+      </testcase>
+      <testcase name="test_document_identity_and_exact_version_rows_are_database_immutable" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="321" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.035603">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_document_identity_and_exact_version_rows_are_database_immutable&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:323</error>
+      </testcase>
+      <testcase name="test_project_document_upload_rejects_unlisted_kind_and_unknown_fields" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="339" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.035238">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_document_upload_rejects_unlisted_kind_and_unknown_fields&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:341</error>
+      </testcase>
+      <testcase name="test_project_document_list_and_upload_require_current_project_tender_grant" file="apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php" line="356" class="Tests\Feature\Projects\ProjectDocumentRegisterTest" classname="Tests.Feature.Projects.ProjectDocumentRegisterTest" assertions="0" time="0.047416">
+        <error type="LogicException">Tests\Feature\Projects\ProjectDocumentRegisterTest::test_project_document_list_and_upload_require_current_project_tender_grant&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectDocumentRegisterTest.php:358</error>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Projects\ProjectProfileTest" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" tests="3" assertions="0" errors="3" failures="0" skipped="0" time="0.131493">
+      <testcase name="test_owner_ceo_sets_the_profile_and_each_change_is_kept_once" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" line="53" class="Tests\Feature\Projects\ProjectProfileTest" classname="Tests.Feature.Projects.ProjectProfileTest" assertions="0" time="0.037129">
+        <error type="LogicException">Tests\Feature\Projects\ProjectProfileTest::test_owner_ceo_sets_the_profile_and_each_change_is_kept_once&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectProfileTest.php:56</error>
+      </testcase>
+      <testcase name="test_only_the_owner_company_sees_the_budget_and_only_its_ceo_or_pm_can_edit" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" line="86" class="Tests\Feature\Projects\ProjectProfileTest" classname="Tests.Feature.Projects.ProjectProfileTest" assertions="0" time="0.058840">
+        <error type="LogicException">Tests\Feature\Projects\ProjectProfileTest::test_only_the_owner_company_sees_the_budget_and_only_its_ceo_or_pm_can_edit&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectProfileTest.php:89</error>
+      </testcase>
+      <testcase name="test_profile_values_outside_the_rules_are_refused_without_writes" file="apps\api\tests\Feature\Projects\ProjectProfileTest.php" line="111" class="Tests\Feature\Projects\ProjectProfileTest" classname="Tests.Feature.Projects.ProjectProfileTest" assertions="0" time="0.035524">
+        <error type="LogicException">Tests\Feature\Projects\ProjectProfileTest::test_profile_values_outside_the_rules_are_refused_without_writes&#13;
+LogicException: Invalid key supplied
+&#13;
+apps\api\vendor\league\oauth2-server\src\CryptKey.php:77
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:289
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:274
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:1138
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:933
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1078
+apps\api\vendor\laravel\framework\src\Illuminate\Container\Container.php:863
+apps\api\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1058
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:314
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:298
+apps\api\vendor\laravel\passport\src\PassportServiceProvider.php:300
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:116
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:94
+apps\api\vendor\laravel\framework\src\Illuminate\Auth\AuthManager.php:74
+apps\api\vendor\laravel\passport\src\Passport.php:417
+apps\api\tests\Feature\Projects\ProjectProfileTest.php:113</error>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Projects\ProjectReadRuntimeTest" file="apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php" tests="5" assertions="22" errors="0" failures="2" skipped="0" time="5.516724">
+      <testcase name="test_project_detail_reads_the_projects_owned_mysql_record_after_current_identity_authorization" file="apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php" line="53" class="Tests\Feature\Projects\ProjectReadRuntimeTest" classname="Tests.Feature.Projects.ProjectReadRuntimeTest" assertions="10" time="0.561100"/>
+      <testcase name="test_project_detail_hides_missing_and_inaccessible_project_records_the_same_way" file="apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php" line="75" class="Tests\Feature\Projects\ProjectReadRuntimeTest" classname="Tests.Feature.Projects.ProjectReadRuntimeTest" assertions="2" time="0.800858"/>
+      <testcase name="test_project_notification_list_requires_current_project_read_authority" file="apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php" line="91" class="Tests\Feature\Projects\ProjectReadRuntimeTest" classname="Tests.Feature.Projects.ProjectReadRuntimeTest" assertions="3" time="0.836670"/>
+      <testcase name="test_project_notification_stream_emits_access_revoked_after_project_read_is_revoked" file="apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php" line="108" class="Tests\Feature\Projects\ProjectReadRuntimeTest" classname="Tests.Feature.Projects.ProjectReadRuntimeTest" assertions="4" time="1.298001">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Projects\ProjectReadRuntimeTest::test_project_notification_stream_emits_access_revoked_after_project_read_is_revoked&#13;
+Failed asserting that '' [ASCII](length: 0) contains "event: access-revoked
+data: {}" [ASCII](length: 30).
+&#13;
+apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php:132</failure>
+        <system-out>event: access-revoked
+data: {}
+
+</system-out>
+      </testcase>
+      <testcase name="test_project_notification_stream_stops_sending_inbox_after_project_read_is_revoked" file="apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php" line="136" class="Tests\Feature\Projects\ProjectReadRuntimeTest" classname="Tests.Feature.Projects.ProjectReadRuntimeTest" assertions="3" time="2.020095">
+        <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\Projects\ProjectReadRuntimeTest::test_project_notification_stream_stops_sending_inbox_after_project_read_is_revoked&#13;
+Failed asserting that false is not false.
+&#13;
+apps\api\tests\Feature\Projects\ProjectReadRuntimeTest.php:177</failure>
+        <system-out>event: inbox
+data: {"projectId":"70000000-0000-0000-0000-000000000001","items":[{"id":"65000000-0000-0000-0000-000000000019","code":"design-concept-approved","targetPath":"\/dashboard\/projects\/70000000-0000-0000-0000-000000000001\/design#design-concept-approvals","readAt":null,"occurredAt":"2026-11-13T10:00:00Z"}]}
+
+event: access-revoked
+data: {}
+
+</system-out>
+      </testcase>
+    </testsuite>
+    <testsuite name="Tests\Feature\Projects\ProjectUiLocaleTest" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" tests="8" assertions="369" errors="0" failures="0" skipped="0" time="11.285314">
+      <testcase name="test_owner_can_set_project_locale_atomically_without_changing_regional_settings" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="50" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="18" time="2.168069"/>
+      <testcase name="test_stale_version_non_owner_cross_company_and_guessed_project_are_denied_without_writes" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="82" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="7" time="1.442017"/>
+      <testcase name="test_owner_can_set_or_clear_nullable_regional_settings_without_changing_canonical_project_data" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="106" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="18" time="1.136127"/>
+      <testcase name="test_regional_settings_reject_invalid_values_and_stale_or_non_owner_commands_without_writes" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="140" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="10" time="1.194567"/>
+      <testcase name="test_regional_settings_accept_supported_iso_4217_and_iso_3166_codes" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="164" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="10" time="1.393597"/>
+      <testcase name="test_currency_validation_accepts_the_installed_intl_catalog_and_rejects_unknown_codes" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="188" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="296" time="1.261525"/>
+      <testcase name="test_unsupported_locale_is_rejected_and_null_can_restore_user_fallback" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="199" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="6" time="1.174899"/>
+      <testcase name="test_revoked_current_grant_cannot_change_project_locale" file="apps\api\tests\Feature\Projects\ProjectUiLocaleTest.php" line="212" class="Tests\Feature\Projects\ProjectUiLocaleTest" classname="Tests.Feature.Projects.ProjectUiLocaleTest" assertions="4" time="1.514512"/>
+    </testsuite>
+  </testsuite>
+</testsuites>
