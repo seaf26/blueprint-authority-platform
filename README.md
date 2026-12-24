@@ -192,15 +192,15 @@ If you only want to see the system working, you do not need to install anything.
 
 **The scenario, only if you want to test it.** Open one browser window (a separate browser profile) for each account:
 
-| Scene | Window | Side | Sign in as | Password | What happens |
-|---|---|---|---|---|---|
-| 1 | 1 | Public | nobody (not signed in) | none | The public website and its 3D building. |
-| 2 | 2 | Owner | Sanabel company admin, `admin@sanabel.example.test` | `Bp-1Q8rjNJsE1UTZhPr` | Gives roles and names the tender committee (chair and member). |
-| 3 | 3 | Owner | Sherif Ashour, `procurement@sanabel.example.test` | `Bp-BXc4Kc5HPv91tbv2` | Builds the BOQ from the library, creates and publishes an invite-only tender, saves the committee. |
-| 4 | 4 | Contractor | Tarek Shalaby Jr, `director@sahm.example.test` | `Bp-GNS2tI4Ub81114R1` | Uploads the six company documents and sends them for review. |
-| 5 | 5 | Contractor | Mahmoud Eid, `estimator@sahm.example.test` | `Bp-4jM571IYlJqbmpZv` | Prices the BOQ from his company's library, seals and submits the bid. |
-| 6 | 6 | Owner | Laila Saad, `chair@sanabel.example.test` | `Bp-8pOO3TGyHl2weut0` | Opens an earlier tender: prices side by side and the AI price review. |
-| 7 | 7 | Contractor | Omar Zaki, `siteeng@sahm.example.test` | `Bp-v263RCX4U33Uvg0a` | Sends an inspection request from site. |
+| Scene | Window | Side | Sign in as | What happens |
+|---|---|---|---|---|
+| 1 | 1 | Public | nobody (not signed in) | The public website and its 3D building. |
+| 2 | 2 | Owner | Sanabel company admin, `admin@sanabel.example.test`<br>Password: `Bp-1Q8rjNJsE1UTZhPr` | Gives roles and names the tender committee (chair and member). |
+| 3 | 3 | Owner | Sherif Ashour, `procurement@sanabel.example.test`<br>Password: `Bp-BXc4Kc5HPv91tbv2` | Builds the BOQ from the library, creates and publishes an invite-only tender, saves the committee. |
+| 4 | 4 | Contractor | Tarek Shalaby Jr, `director@sahm.example.test`<br>Password: `Bp-GNS2tI4Ub81114R1` | Uploads the six company documents and sends them for review. |
+| 5 | 5 | Contractor | Mahmoud Eid, `estimator@sahm.example.test`<br>Password: `Bp-4jM571IYlJqbmpZv` | Prices the BOQ from his company's library, seals and submits the bid. |
+| 6 | 6 | Owner | Laila Saad, `chair@sanabel.example.test`<br>Password: `Bp-8pOO3TGyHl2weut0` | Opens an earlier tender: prices side by side and the AI price review. |
+| 7 | 7 | Contractor | Omar Zaki, `siteeng@sahm.example.test`<br>Password: `Bp-v263RCX4U33Uvg0a` | Sends an inspection request from site. |
 
 The scenario says the files to upload are "in the Blueprint Authority folder on the Desktop". For you they are in the [`scenario-files`](https://github.com/seaf26/blueprint-authority-setup-data/tree/main/scenario-files) folder of the setup-data repository.
 

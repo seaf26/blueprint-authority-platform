@@ -202,15 +202,15 @@ flowchart LR
 
 **السيناريو، فقط إذا أردت أن تختبره.** افتح نافذة متصفح (ملف متصفح مستقل) لكل حساب:
 
-| المشهد | النافذة | الطرف | سجّل الدخول باسم | كلمة المرور | ماذا يحدث |
-|---|---|---|---|---|---|
-| 1 | 1 | عام | بدون حساب | لا يوجد | الموقع العام ومجسّم المبنى ثلاثي الأبعاد. |
-| 2 | 2 | المالك | مدير شركة Sanabel، `admin@sanabel.example.test` | `Bp-1Q8rjNJsE1UTZhPr` | يعطي الأدوار ويسمّي لجنة المناقصة (رئيس وعضو). |
-| 3 | 3 | المالك | Sherif Ashour، `procurement@sanabel.example.test` | `Bp-BXc4Kc5HPv91tbv2` | يبني المقايسة من المكتبة، ينشئ مناقصة بالدعوة فقط وينشرها، ويحفظ اللجنة. |
-| 4 | 4 | المقاول | Tarek Shalaby Jr، `director@sahm.example.test` | `Bp-GNS2tI4Ub81114R1` | يرفع أوراق الشركة الست ويرسلها للمراجعة. |
-| 5 | 5 | المقاول | Mahmoud Eid، `estimator@sahm.example.test` | `Bp-4jM571IYlJqbmpZv` | يسعّر المقايسة من مكتبة شركته، يختم العطاء ويقدّمه. |
-| 6 | 6 | المالك | Laila Saad، `chair@sanabel.example.test` | `Bp-8pOO3TGyHl2weut0` | تفتح مناقصة سابقة: الأسعار جنبًا إلى جنب ومراجعة الذكاء الاصطناعي للأسعار. |
-| 7 | 7 | المقاول | Omar Zaki، `siteeng@sahm.example.test` | `Bp-v263RCX4U33Uvg0a` | يرسل طلب فحص من الموقع. |
+| المشهد | النافذة | الطرف | سجّل الدخول باسم | ماذا يحدث |
+|---|---|---|---|---|
+| 1 | 1 | عام | بدون حساب | الموقع العام ومجسّم المبنى ثلاثي الأبعاد. |
+| 2 | 2 | المالك | مدير شركة Sanabel، `admin@sanabel.example.test`<br>كلمة المرور: `Bp-1Q8rjNJsE1UTZhPr` | يعطي الأدوار ويسمّي لجنة المناقصة (رئيس وعضو). |
+| 3 | 3 | المالك | Sherif Ashour، `procurement@sanabel.example.test`<br>كلمة المرور: `Bp-BXc4Kc5HPv91tbv2` | يبني المقايسة من المكتبة، ينشئ مناقصة بالدعوة فقط وينشرها، ويحفظ اللجنة. |
+| 4 | 4 | المقاول | Tarek Shalaby Jr، `director@sahm.example.test`<br>كلمة المرور: `Bp-GNS2tI4Ub81114R1` | يرفع أوراق الشركة الست ويرسلها للمراجعة. |
+| 5 | 5 | المقاول | Mahmoud Eid، `estimator@sahm.example.test`<br>كلمة المرور: `Bp-4jM571IYlJqbmpZv` | يسعّر المقايسة من مكتبة شركته، يختم العطاء ويقدّمه. |
+| 6 | 6 | المالك | Laila Saad، `chair@sanabel.example.test`<br>كلمة المرور: `Bp-8pOO3TGyHl2weut0` | تفتح مناقصة سابقة: الأسعار جنبًا إلى جنب ومراجعة الذكاء الاصطناعي للأسعار. |
+| 7 | 7 | المقاول | Omar Zaki، `siteeng@sahm.example.test`<br>كلمة المرور: `Bp-v263RCX4U33Uvg0a` | يرسل طلب فحص من الموقع. |
 
 السيناريو يقول إن الملفات التي تُرفع موجودة في مجلد Blueprint Authority على سطح المكتب. بالنسبة لك هي في مجلد [`scenario-files`](https://github.com/seaf26/blueprint-authority-setup-data/tree/main/scenario-files) في مستودع بيانات التشغيل.
 
