@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
@@ -38,14 +39,18 @@ export default async function HelpPage() {
     <PageFrame locale={locale}>
       <PageHeader locale={locale} title={copy.title} description={copy.description} />
 
-      <Card className="border-foreground">
+      <Card className="border-2 border-blue-600 bg-blue-600/10">
         <CardHeader className="gap-2">
-          <CardTitle className="text-base">
-            <Link className="hover:underline" href="/dashboard/help/docs">
-              {DOC_COPY[locale].title}
-            </Link>
-          </CardTitle>
+          <CardTitle className="text-base">{DOC_COPY[locale].title}</CardTitle>
           <CardDescription>{DOC_COPY[locale].description}</CardDescription>
+          <div>
+            <Button asChild className="min-h-11 bg-blue-600 px-5 text-white hover:bg-blue-500">
+              <Link href="/dashboard/help/docs">
+                {DOC_COPY[locale].openDocs}
+                <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+              </Link>
+            </Button>
+          </div>
         </CardHeader>
       </Card>
 
