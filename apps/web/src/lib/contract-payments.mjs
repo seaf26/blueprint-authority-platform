@@ -1,6 +1,8 @@
-/** The app's one status vocabulary for where an advance or settlement stands. */
+const NOTHING_TO_DO = ["paid", "not-needed", "with-rest", "nothing-held"];
+
+/** The app's one status vocabulary for where an advance, a return of retention or a settlement stands. */
 export function advanceBadge(status) {
-  if (status === "paid" || status === "not-needed") return "approved";
+  if (NOTHING_TO_DO.includes(status)) return "approved";
   return status === "part-paid" ? "in-review" : "pending";
 }
 

@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The advance, the settlements and what has been taken back so far (spec 363, sections 6, 9 and 12). Who sees amounts is
+ * The advance, the settlements, the retention and what has been taken back so far (spec 363, sections 6, 9 and 12). Who sees amounts is
  * the same as on certificates; everyone else who can read the contract sees only where each payment stands.
  */
 final readonly class ReadContractPayments
@@ -25,6 +25,7 @@ final readonly class ReadContractPayments
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private AdvancePaymentReader $advance,
+        private RetentionRelease $retention,
     ) {}
 
     /** @return array{status:string,data?:array<string,mixed>} */
@@ -53,6 +54,7 @@ final readonly class ReadContractPayments
             'due' => $sees && $needed && $advance === null ? ContractPayments::advanceDue($contract->id) : null,
             'payment' => $advance,
         ];
+        $data['retention'] = $this->retention($contract, $rules, $row, $payments, $sees, $mayApprove);
         $data['settlements'] = array_values(array_filter($payments, static fn (array $payment): bool => $payment['kind'] === ContractPayments::SETTLEMENT));
         if ($sees) {
             $unsettled = CertificateCalculation::unsettledMinor($contract->id);
@@ -65,6 +67,34 @@ final readonly class ReadContractPayments
         return ['status' => 'ok', 'data' => $data];
     }
 
+    /**
+     * Each part of the retention: where it stands, what is still missing, and what returning it comes to.
+     *
+     * @param  list<array<string,mixed>>  $payments
+     * @return array<string,mixed>
+     */
+    private function retention(SiteContractSnapshot $contract, ContractPaymentRules $rules, object $row, array $payments, bool $sees, bool $mayApprove): array
+    {
+        $now = $this->retention->parts($rules, $contract->id);
+        $parts = [];
+        foreach (RetentionRelease::SEQUENCES as $name => $sequence) {
+            $part = $now['parts'][$name];
+            $payment = collect($payments)->first(static fn (array $payment): bool => $payment['kind'] === ContractPayments::RETENTION && $payment['sequence'] === $sequence);
+            $parts[$name] = [
+                'status' => $payment['status'] ?? ($part['state'] === 'open' ? 'waiting-approval' : $part['state']),
+                'missing' => $part['missing'],
+                'can_approve' => $part['state'] === 'open' && $mayApprove,
+                'due' => $sees && $part['state'] === 'open' ? ContractPayments::retentionDue($rules, $part['amount_minor'], $row->currency) : null,
+                'payment' => $payment,
+            ];
+        }
+
+        return [
+            'completed_on' => $now['standing']['completed_on'], 'period_ends_on' => $now['standing']['period_ends_on'],
+            'open_defects' => $now['standing']['open_defects'], ...$parts,
+        ];
+    }
+
     /** What the approved certificates have taken so far. @return array<string,int|null> */
     private function position(SiteContractSnapshot $contract, ContractPaymentRules $rules, object $row): array
     {
@@ -73,13 +103,14 @@ final readonly class ReadContractPayments
         $value = ContractDraftAdministration::contentDigest($row)['contract_value_minor'];
         $paid = $this->advance->paidMinor($contract->id);
         $recovered = (int) ($toDate['recovery'] ?? 0);
+        $retention = RetentionRelease::position($contract->id);
 
         return [
             'contract_value_minor' => $value,
             'advance_basis_points' => $rules->advanceBasisPoints, 'recovery_basis_points' => $rules->recoveryBasisPoints,
             'advance_paid_minor' => $paid, 'recovered_minor' => $recovered, 'left_to_recover_minor' => max(0, $paid - $recovered),
             'retention_basis_points' => $rules->retentionBasisPoints, 'completion_release_basis_points' => $rules->completionReleaseBasisPoints,
-            'retention_held_minor' => (int) ($toDate['retention'] ?? 0),
+            'retention_held_minor' => $retention['held'], 'retention_returned_minor' => $retention['returned'],
             'retention_limit_minor' => $rules->retentionLimitBasisPoints === null ? null : Money::basisPointShareMinor($value, $rules->retentionLimitBasisPoints),
         ];
     }
@@ -104,7 +135,7 @@ final readonly class ReadContractPayments
             $status = $paid >= (int) $payable->amount_minor ? 'paid' : ($paid > 0 ? 'part-paid' : 'approved');
 
             return [
-                'id' => (string) $payable->id, 'kind' => (string) $payable->kind, 'status' => $status, 'approved_at' => self::time($payable->approved_at),
+                'id' => (string) $payable->id, 'kind' => (string) $payable->kind, 'sequence' => (int) $payable->sequence, 'status' => $status, 'approved_at' => self::time($payable->approved_at),
                 'can_record_transfer' => $status !== 'paid' && $mayRecord && (string) $payable->approved_by_customer_account_id !== (string) $account->id,
                 ...($sees ? [
                     'base_minor' => (int) $payable->base_minor, 'vat_minor' => (int) $payable->vat_minor,

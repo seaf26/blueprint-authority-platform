@@ -67,16 +67,10 @@ export function certificateRows(calculation, locale, copy) {
       rules.retention_limit_basis_points === null
         ? null
         : shareMinor(calculation.contract_value_minor, rules.retention_limit_basis_points);
-    const full = limit !== null && toDate.retention >= limit;
-    rows.push(
-      row(
-        "retention",
-        copy.rows.retention,
-        full ? copy.rows.retentionDone : rate(rules.retention_basis_points, "work"),
-        (figures) => figures.retention,
-        { takenOff: true },
-      ),
-    );
+    let hint = rate(rules.retention_basis_points, "work");
+    if (limit !== null && toDate.retention >= limit) hint = copy.rows.retentionDone;
+    if (calculation.retention_closed) hint = copy.rows.retentionClosed;
+    rows.push(row("retention", copy.rows.retention, hint, (figures) => figures.retention, { takenOff: true }));
   }
   if (rows.some((line) => line.key === "recovery" || line.key === "retention")) {
     rows.push(row("net", copy.rows.net, null, (figures) => figures.net, { kind: "subtotal" }));

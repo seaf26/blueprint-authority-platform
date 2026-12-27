@@ -46,8 +46,9 @@ final readonly class CertificateCalculation
         $contractValue = ContractDraftAdministration::contentDigest($contract)['contract_value_minor'];
         $advanceDue = Money::basisPointShareMinor($contractValue, $rules->advanceBasisPoints);
         $advancePaid = $advanceDue === 0 ? 0 : $this->advance->paidMinor($contractId);
+        $retentionClosedAt = RetentionRelease::closedAtMinor($contractId, $forUpdate);
         $toDate = CertificateMoney::toDate($rules, $contractValue, $advancePaid,
-            array_sum(array_column($lines, 'amount_to_date_minor')), array_sum(array_column($variationLines, 'amount_to_date_minor')));
+            array_sum(array_column($lines, 'amount_to_date_minor')), array_sum(array_column($variationLines, 'amount_to_date_minor')), $retentionClosedAt);
         $calculation = [
             'certificate_number' => ($latest === null ? 0 : (int) $latest->certificate_number) + 1,
             'currency' => $contract->currency === null ? null : (string) $contract->currency,
@@ -60,6 +61,8 @@ final readonly class CertificateCalculation
             'before' => $previousFigures ?? self::zero(count($rules->deductions)),
             'this_certificate' => CertificateMoney::thisCertificate($toDate, $previousFigures),
             'to_date' => $toDate,
+            // Only on certificates after the retention went back, so the ones before keep their saved form.
+            ...($retentionClosedAt === null ? [] : ['retention_closed' => true]),
         ];
         $digest = hash('sha256', json_encode([(string) $claim->id, (int) $claim->business_version, $calculation], JSON_THROW_ON_ERROR));
         $blocked = match (true) {

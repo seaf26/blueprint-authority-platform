@@ -248,6 +248,38 @@ export function ApproveAdvance({
   );
 }
 
+/** The owner approves returning one part of the retention (spec 363, section 6). */
+export function ApproveRetention({
+  locale,
+  contractId,
+  part,
+  toPayMinor,
+  currency,
+}: Base & { part: "completion" | "rest"; toPayMinor: number; currency: string }) {
+  const copy = contractPaymentCopy[locale];
+  const { busy, message, send } = useContractCommand({ locale, contractId });
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="space-y-3">
+      <Button type="button" disabled={busy} onClick={() => setConfirming(true)}>
+        {busy ? copy.sending : copy.approveReturn}
+      </Button>
+      <Status locale={locale} message={message} />
+      <Confirm
+        locale={locale}
+        open={confirming}
+        title={interpolate(copy.confirmApprove, { amount: formatMoneyMinor(toPayMinor, currency, locale) })}
+        body={part === "rest" ? `${copy.confirmReturnBody} ${copy.confirmReturnRest}` : copy.confirmReturnBody}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          void send("retention", { part, expected_to_pay_minor: toPayMinor });
+        }}
+      />
+    </div>
+  );
+}
+
 export function SettleForm({
   locale,
   contractId,

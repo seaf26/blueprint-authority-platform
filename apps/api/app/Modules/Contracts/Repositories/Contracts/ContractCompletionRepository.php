@@ -53,6 +53,8 @@ interface ContractCompletionRepository
      */
     public function recordEvidenceDelivery(array $facts): void;
 
+    public function openDefectCount(string $contractId): int;
+
     /** @return array<string,mixed>|null */
     public function defectForUpdate(string $contractId, string $defectId): ?array;
 

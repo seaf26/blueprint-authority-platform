@@ -115,6 +115,7 @@ export const ACTIVITY_ACTION_KEYS = Object.freeze([
   "payments.variation-order.owner-value-approve",
   "payments.variation-order.re-scope-approve",
   "payments.contract.advance.approve",
+  "payments.contract.retention.approve",
   "payments.contract.settlement.approve",
   "payments.contract.payment.transfer",
   "payments.contract.payment.receipt",

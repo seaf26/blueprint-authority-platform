@@ -29,6 +29,7 @@ test("every proxy sends only the fields the API takes, and the upload keeps its 
   const base = "src/app/api/contracts/[contractId]/contract-payments";
   for (const [path, upstream] of [
     ["advance", "contract-payments/advance/commands:approve"],
+    ["retention", "contract-payments/retention/commands:approve"],
     ["settlements", "contract-payments/settlements/commands:approve"],
     ["[paymentId]/transfers", "contract-payments/${paymentId}/transfers"],
     ["transfers/[transferId]/confirm-receipt", "contract-payments/transfers/${transferId}/commands:confirm-receipt"],
@@ -51,8 +52,24 @@ test("the page offers each step only when the server says this reader may take i
   const block = read(`${folder}/payment-block.tsx`);
   assert.match(page, /advance\.can_approve && due && currency/);
   assert.match(page, /data\.can_settle && currency/);
+  assert.match(read(`${folder}/retention-returns.tsx`), /part\.can_approve && part\.due && currency/);
   assert.match(block, /payment\.can_record_transfer && left !== null/);
   assert.match(block, /transfer\.can_confirm_receipt/);
+});
+
+test("a part of the retention that needs nobody is not shown as waiting", () => {
+  assert.deepEqual(["blocked", "waiting-approval", "with-rest", "nothing-held"].map(advanceBadge), [
+    "pending",
+    "pending",
+    "approved",
+    "approved",
+  ]);
+});
+
+test("what is missing links to the page that fixes it, and the completion tab links to the retention", () => {
+  const payments = "src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments";
+  assert.match(read(`${payments}/advance/page.tsx`), /completionHref=\{`\$\{contractPath\}\/completion`\}/);
+  assert.match(read(`${payments}/page.tsx`), /payments\/advance#retention/);
 });
 
 test("English and Arabic say the same things", () => {

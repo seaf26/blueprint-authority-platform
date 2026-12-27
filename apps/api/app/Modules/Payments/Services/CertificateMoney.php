@@ -14,9 +14,10 @@ use App\Support\Money;
 final class CertificateMoney
 {
     /**
+     * @param  int|null  $retentionClosedAtMinor  all the retention ever taken, once the rest of it has been returned: no more is taken
      * @return array{boq:int,variations:int,work:int,recovery:int,retention:int,net:int,vat:int,deductions:list<int>,to_pay:int}
      */
-    public static function toDate(ContractPaymentRules $rules, int $contractValueMinor, int $advancePaidMinor, int $boqMinor, int $variationsMinor): array
+    public static function toDate(ContractPaymentRules $rules, int $contractValueMinor, int $advancePaidMinor, int $boqMinor, int $variationsMinor, ?int $retentionClosedAtMinor = null): array
     {
         $work = $boqMinor + $variationsMinor;
         $recovery = min(Money::basisPointShareMinor($work, $rules->recoveryBasisPoints), $advancePaidMinor);
@@ -24,6 +25,7 @@ final class CertificateMoney
         if ($rules->retentionLimitBasisPoints !== null) {
             $retention = min($retention, Money::basisPointShareMinor($contractValueMinor, $rules->retentionLimitBasisPoints));
         }
+        $retention = min($retention, $retentionClosedAtMinor ?? $retention);
         $net = $work - $recovery - $retention;
         $vat = 0;
         if ($rules->vat !== null) {

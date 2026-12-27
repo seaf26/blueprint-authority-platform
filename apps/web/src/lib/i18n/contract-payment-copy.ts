@@ -1,4 +1,4 @@
-import type { AdvanceStatus } from "@/lib/contract-payments.mjs";
+import type { AdvanceStatus, RetentionMissing, RetentionStatus } from "@/lib/contract-payments.mjs";
 
 import type { DashboardLocale } from "./dashboard-locale";
 
@@ -79,6 +79,18 @@ type Copy = {
   leftToRecover: string;
   retention: string;
   retentionHint: string;
+  returnTitle: string;
+  returnHint: string;
+  returnParts: Record<"completion" | "rest", string>;
+  returnPartHints: Record<"completion" | "rest", string>;
+  returnStatuses: Record<Exclude<RetentionStatus, AdvanceStatus> | "not-needed", string>;
+  returnMissing: string;
+  missing: Record<RetentionMissing, string>;
+  openCompletion: string;
+  returned: string;
+  approveReturn: string;
+  confirmReturnBody: string;
+  confirmReturnRest: string;
   held: string;
   limit: string;
   noLimit: string;
@@ -165,7 +177,35 @@ export const contractPaymentCopy: Record<DashboardLocale, Copy> = {
     retention: "Retention",
     retentionHint:
       "Each certificate holds {rate} of its value of work. At completion {release} of what is held is returned, and the rest after the defects period.",
-    held: "Held so far",
+    returnTitle: "Returning the retention",
+    returnHint: "Nothing is returned by itself. The owner approves each payment once the records below are complete.",
+    returnParts: { completion: "Payment at completion", rest: "Last payment" },
+    returnPartHints: {
+      completion: "{release} of what is held on the day it is approved.",
+      rest: "Everything still held, after the defects period.",
+    },
+    returnStatuses: {
+      "not-needed": "Nothing due here",
+      "with-rest": "Goes with the last payment",
+      blocked: "Not open yet",
+      "nothing-held": "Nothing held now",
+    },
+    returnMissing: "Still missing:",
+    missing: {
+      "completion-certificate": "The Resident Engineer has not issued the completion certificate.",
+      "completion-countersign": "The owner's CEO has not countersigned the completion certificate.",
+      "completion-date": "The completion date is still ahead: {date}.",
+      "defects-period": "The owner has not set the length of the defects period.",
+      "defects-period-running": "The defects period runs until {date}.",
+      "open-defects": "Defects still open: {number}.",
+    },
+    openCompletion: "Open completion and defects",
+    returned: "Approved to go back",
+    approveReturn: "Approve returning it",
+    confirmReturnBody:
+      "This approves returning this retention to the contractor. It cannot be undone. A different person in finance then records the bank transfer.",
+    confirmReturnRest: "Certificates approved after this will hold no retention.",
+    held: "Held now",
     limit: "Limit",
     noLimit: "No limit",
     unsettledTitle: "Not settled from certificates",
@@ -268,7 +308,35 @@ export const contractPaymentCopy: Record<DashboardLocale, Copy> = {
     retention: "المحتجز",
     retentionHint:
       "تحتجز كل شهادة {rate} من قيمة أعمالها. عند الاكتمال يُرد {release} من المحتجز، والباقي بعد فترة العيوب.",
-    held: "المحتجز حتى الآن",
+    returnTitle: "رد المحتجز",
+    returnHint: "لا يُرد شيء تلقائيًا. يعتمد المالك كل دفعة حين تكتمل السجلات التالية.",
+    returnParts: { completion: "دفعة الاكتمال", rest: "الدفعة الأخيرة" },
+    returnPartHints: {
+      completion: "{release} من المحتجز يوم اعتمادها.",
+      rest: "كل ما بقي محتجزًا، بعد فترة العيوب.",
+    },
+    returnStatuses: {
+      "not-needed": "لا شيء مستحق هنا",
+      "with-rest": "تُرد مع الدفعة الأخيرة",
+      blocked: "لم يحن موعدها",
+      "nothing-held": "لا محتجز الآن",
+    },
+    returnMissing: "ما زال ناقصًا:",
+    missing: {
+      "completion-certificate": "لم يصدر المهندس المقيم شهادة الإنجاز.",
+      "completion-countersign": "لم يوقّع الرئيس التنفيذي للمالك شهادة الإنجاز.",
+      "completion-date": "تاريخ الإنجاز لم يأتِ بعد: {date}.",
+      "defects-period": "لم يحدد المالك مدة فترة العيوب.",
+      "defects-period-running": "تستمر فترة العيوب حتى {date}.",
+      "open-defects": "عيوب ما زالت مفتوحة: {number}.",
+    },
+    openCompletion: "فتح الإنجاز والعيوب",
+    returned: "المعتمد رده",
+    approveReturn: "اعتماد الرد",
+    confirmReturnBody:
+      "بهذا تعتمد رد هذا المحتجز إلى المقاول. لا يمكن التراجع. يسجل بعدها شخص آخر في المالية التحويل البنكي.",
+    confirmReturnRest: "لن تحتجز الشهادات المعتمدة بعد ذلك أي مبلغ.",
+    held: "المحتجز الآن",
     limit: "الحد",
     noLimit: "بلا حد",
     unsettledTitle: "غير مسوّى من الشهادات",

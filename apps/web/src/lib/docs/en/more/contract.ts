@@ -531,7 +531,7 @@ The **Contractor Director** finds the installment in the payment position and pr
 
 ## What is not available yet
 
-Variations cannot be added to a claim. Advance payment, release of retention and the final account are not handled in the app yet. Retention is calculated and shown, not released.
+The final account is not handled in the app yet. The advance, and returning the retention, are on the **Advance and retention** page. They work only on contracts signed with payment rules. See [returning the retention](changes-completion).
 
 ## Common questions
 
@@ -717,7 +717,21 @@ The closure authority chooses **Accept correction** or **Reject correction**, wr
 
 ## What completion does not do
 
-These records keep evidence only. They do not calculate, release or pay retention, and they do not produce a final account. See [payments](payments) for money and [site quality](site-quality) for non-conformance work during construction.
+These records do not pay anything and do not produce a final account. They decide when the retention can be returned. See [payments](payments) for certificates and [site quality](site-quality) for non-conformance work during construction.
+
+## Returning the retention
+
+This works on contracts signed with payment rules. Open **Payments**, then **Advance and retention**. The card **Returning the retention** shows two payments, and lists what each one still waits for.
+
+| Payment | Opens when | Amount |
+| Payment at completion | The certificate is countersigned, its date has come and the defects duration is set | The contract's completion share of what is held that day |
+| Last payment | The defects period has ended and no defect is open | Everything still held |
+
+1. The Owner CEO or Owner Finance presses **Approve returning it** and confirms the amount.
+2. A different person in Owner Finance records the bank transfer with its proof.
+3. The Contractor Director confirms it arrived.
+
+Each payment is made once and an approval cannot be undone. If the contract works out VAT or a deduction on the amount after retention, it is included here. If the last payment opens before the first was approved, both are returned together. Certificates approved between the two still hold retention. Once the last payment is approved, later certificates hold none.
 
 ## Common questions
 

@@ -17,7 +17,9 @@ import { contractPayments } from "@/server/contract-payments";
 import { projectTimeZone } from "@/server/project-time-zone";
 
 import { ApproveAdvance, SettleForm } from "./contract-payment-forms";
+import { DueLines, Line } from "./money-lines";
 import { PaymentBlock } from "./payment-block";
+import { RetentionReturns } from "./retention-returns";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,28 +110,16 @@ export default async function Page({ params }: Props) {
               {advance.status !== "not-needed" ? (
                 <CardContent className="space-y-5">
                   {due && position ? (
-                    <dl className="max-w-xl divide-y text-sm">
-                      <Line
-                        label={copy.dueAdvance}
-                        hint={interpolate(copy.dueAdvanceOf, {
-                          rate: percent(position.advance_basis_points, locale),
-                          value: money(position.contract_value_minor),
-                        })}
-                      >
-                        {money(due.base_minor)}
-                      </Line>
-                      {due.vat_minor !== 0 ? <Line label={copy.vat}>{money(due.vat_minor)}</Line> : null}
-                      {due.deductions
-                        .filter((deduction) => deduction.minor !== 0)
-                        .map((deduction) => (
-                          <Line key={deduction.name_en} label={locale === "ar" ? deduction.name_ar : deduction.name_en}>
-                            {money(-deduction.minor)}
-                          </Line>
-                        ))}
-                      <Line label={copy.toPay} strong>
-                        {money(due.to_pay_minor)}
-                      </Line>
-                    </dl>
+                    <DueLines
+                      locale={locale}
+                      due={due}
+                      money={money}
+                      label={copy.dueAdvance}
+                      hint={interpolate(copy.dueAdvanceOf, {
+                        rate: percent(position.advance_basis_points, locale),
+                        value: money(position.contract_value_minor),
+                      })}
+                    />
                   ) : null}
                   {advance.status === "waiting-approval" ? (
                     advance.can_approve && due && currency ? (
@@ -158,6 +148,17 @@ export default async function Page({ params }: Props) {
                 </CardContent>
               ) : null}
             </Card>
+            {data.retention ? (
+              <RetentionReturns
+                locale={locale}
+                timeZone={timeZone}
+                contractId={contractId}
+                currency={currency}
+                retention={data.retention}
+                releaseBasisPoints={position?.completion_release_basis_points ?? null}
+                completionHref={`${contractPath}/completion`}
+              />
+            ) : null}
             {unsettled > 0 || settlements.length > 0 ? (
               <Card>
                 <CardHeader>
@@ -241,6 +242,9 @@ export default async function Page({ params }: Props) {
                     <Line label={copy.held} strong>
                       {money(position.retention_held_minor)}
                     </Line>
+                    {position.retention_returned_minor > 0 ? (
+                      <Line label={copy.returned}>{money(position.retention_returned_minor)}</Line>
+                    ) : null}
                     <Line label={copy.limit}>
                       {position.retention_limit_minor === null ? copy.noLimit : money(position.retention_limit_minor)}
                     </Line>
@@ -252,30 +256,6 @@ export default async function Page({ params }: Props) {
         </div>
       )}
     </PageFrame>
-  );
-}
-
-function Line({
-  label,
-  hint,
-  strong,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  strong?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-2">
-      <dt className={strong ? "font-semibold" : "text-muted-foreground"}>
-        {label}
-        {hint ? <span className="block text-muted-foreground text-xs">{hint}</span> : null}
-      </dt>
-      <dd className={strong ? "whitespace-nowrap font-semibold tabular-nums" : "whitespace-nowrap tabular-nums"}>
-        <bdi dir="ltr">{children}</bdi>
-      </dd>
-    </div>
   );
 }
 

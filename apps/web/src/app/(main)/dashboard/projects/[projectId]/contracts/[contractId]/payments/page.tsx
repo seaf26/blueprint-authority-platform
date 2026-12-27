@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/empty-state";
 import { ShortRef } from "@/components/short-ref";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { contractPaymentCopy } from "@/lib/i18n/contract-payment-copy";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectDateInputValue } from "@/lib/i18n/project-date";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
@@ -219,12 +220,29 @@ export default async function Page({ params, searchParams }: Props) {
               result={completionHistory}
               copy={copy.completionHistory}
             />
-            <Card>
-              <CardHeader>
-                <CardTitle>{copy.closeoutGateTitle}</CardTitle>
-                <CardDescription>{copy.closeoutGateDescription}</CardDescription>
-              </CardHeader>
-            </Card>
+            {variations?.has_payment_rules ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{contractPaymentCopy[locale].returnTitle}</CardTitle>
+                  <CardDescription>
+                    {contractPaymentCopy[locale].returnHint}{" "}
+                    <Link
+                      className="text-primary underline underline-offset-4"
+                      href={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}/payments/advance#retention`}
+                    >
+                      {contractPaymentCopy[locale].link}
+                    </Link>
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{copy.closeoutGateTitle}</CardTitle>
+                  <CardDescription>{copy.closeoutGateDescription}</CardDescription>
+                </CardHeader>
+              </Card>
+            )}
           </>
         }
       />

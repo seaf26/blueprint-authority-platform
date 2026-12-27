@@ -928,6 +928,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/retention/commands:approve",
+      "name": "payments.contract-payments.retention.approve"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/contracts/{contractId}/contract-payments/settlements/commands:approve",
       "name": "payments.contract-payments.settlement.approve"
     },

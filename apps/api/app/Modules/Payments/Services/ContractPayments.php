@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Payments of a contract that are not certificates (spec 363, sections 6 and 9): the Owner approves the advance, or settles
- * what was left of a certificate; Owner Finance records the verified bank transfer; the Contractor Director confirms receipt.
+ * Payments of a contract that are not certificates (spec 363, sections 6 and 9): the Owner approves the advance, a return of
+ * retention, or a settlement of what was left of a certificate; Owner Finance records the verified bank transfer; the Contractor Director confirms receipt.
  * Every command holds the contract row, so two people cannot pay the same money twice.
  */
 final readonly class ContractPayments
@@ -25,6 +25,8 @@ final readonly class ContractPayments
     public const ADVANCE = 'advance';
 
     public const SETTLEMENT = 'settlement';
+
+    public const RETENTION = 'retention';
 
     public const RECORD_TYPE = 'contract-payment';
 
@@ -37,6 +39,7 @@ final readonly class ContractPayments
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private FileVersionRepository $files,
+        private RetentionRelease $retention,
     ) {}
 
     /** What the advance of this contract comes to, or null when its rules give none. @return array<string,mixed>|null */
@@ -47,7 +50,19 @@ final readonly class ContractPayments
         if ($rules === null || $rules->advanceBasisPoints === 0) {
             return null;
         }
-        $money = CertificateMoney::advance($rules, ContractDraftAdministration::contentDigest($contract)['contract_value_minor']);
+
+        return self::due($rules, CertificateMoney::advance($rules, ContractDraftAdministration::contentDigest($contract)['contract_value_minor']), $contract->currency);
+    }
+
+    /** What returning this much retention comes to, with the VAT and deductions the certificates left out. @return array<string,mixed> */
+    public static function retentionDue(ContractPaymentRules $rules, int $amountMinor, ?string $currency): array
+    {
+        return self::due($rules, CertificateMoney::retentionRelease($rules, $amountMinor), $currency);
+    }
+
+    /** @param array{amount:int,vat:int,deductions:list<int>,to_pay:int} $money @return array<string,mixed> */
+    private static function due(ContractPaymentRules $rules, array $money, ?string $currency): array
+    {
         $deductions = [];
         foreach ($rules->deductions as $index => $line) {
             $deductions[] = ['name_en' => $line['name_en'], 'name_ar' => $line['name_ar'], 'basis_points' => $line['basis_points'], 'minor' => $money['deductions'][$index]];
@@ -55,7 +70,7 @@ final readonly class ContractPayments
 
         return [
             'base_minor' => $money['amount'], 'vat_minor' => $money['vat'], 'deductions' => $deductions, 'to_pay_minor' => $money['to_pay'],
-            'currency' => $contract->currency === null ? null : (string) $contract->currency,
+            'currency' => $currency,
         ];
     }
 
@@ -92,6 +107,44 @@ final readonly class ContractPayments
             return $this->createPayable($account, $contract, self::ADVANCE, 1, $due['currency'], [
                 'base_minor' => $due['base_minor'], 'vat_minor' => $due['vat_minor'], 'deductions' => $due['deductions'], 'amount_minor' => $due['to_pay_minor'],
                 'reason' => null, 'guarantee_file_version_id' => $guarantee,
+            ], $input['command_id'], $fingerprint);
+        });
+    }
+
+    /** @param array{command_id:string,part:string,expected_to_pay_minor:int} $input @return array{status:string,id?:string} */
+    public function approveRetention(User $user, string $contractId, array $input): array
+    {
+        return $this->locked($user, $contractId, function (object $account, SiteContractSnapshot $contract) use ($input): array {
+            if (! ContractPaymentAuthority::mayApprove($this->access, $account, $contract)) {
+                return ['status' => 'denied'];
+            }
+            $fingerprint = $this->fingerprint($account, $contract->id, self::RETENTION, $input);
+            $replay = $this->replay('payment_contract_payables', $input['command_id'], $fingerprint);
+            if ($replay !== null) {
+                return $replay;
+            }
+            $row = DB::table('contracts')->where('id', $contract->id)->first(['currency', 'retention_basis_points']);
+            $rules = ContractPaymentRules::forContract($contract->id, (int) $row->retention_basis_points);
+            if ($rules === null) {
+                return ['status' => 'retention-not-open'];
+            }
+            $part = $this->retention->parts($rules, $contract->id)['parts'][$input['part']];
+            if ($part['state'] !== 'open') {
+                return ['status' => match ($part['state']) {
+                    'approved' => 'already-approved', 'nothing-held' => 'nothing-held', default => 'retention-not-open',
+                }];
+            }
+            if ($row->currency === null) {
+                return ['status' => 'currency-missing'];
+            }
+            $due = self::retentionDue($rules, $part['amount_minor'], (string) $row->currency);
+            if ($due['to_pay_minor'] !== $input['expected_to_pay_minor']) {
+                return ['status' => 'calculation-changed'];
+            }
+
+            return $this->createPayable($account, $contract, self::RETENTION, RetentionRelease::SEQUENCES[$input['part']], $due['currency'], [
+                'base_minor' => $due['base_minor'], 'vat_minor' => $due['vat_minor'], 'deductions' => $due['deductions'], 'amount_minor' => $due['to_pay_minor'],
+                'reason' => null, 'guarantee_file_version_id' => null,
             ], $input['command_id'], $fingerprint);
         });
     }
@@ -215,7 +268,9 @@ final readonly class ContractPayments
     }
 
     /**
-     * Runs a command while holding the contract row, so what it checked is still true when it saves.
+     * Runs a command while holding the contract row, so what it checked is still true when it saves. The row is taken
+     * before anything else is read: MySQL shows a transaction the data of its first plain read, and one made before waiting
+     * for the row would hide what the person ahead has just saved.
      *
      * @param  Closure(object, SiteContractSnapshot): array{status:string,id?:string}  $command
      * @return array{status:string,id?:string}
@@ -223,8 +278,8 @@ final readonly class ContractPayments
     private function locked(User $user, string $contractId, Closure $command): array
     {
         return DB::transaction(function () use ($user, $contractId, $command): array {
+            $contract = $this->contracts->contractForSiteForUpdate($contractId);
             $account = $this->authority->customerAccountFor($user);
-            $contract = $account === null ? null : $this->contracts->contractForSiteForUpdate($contractId);
             if ($account === null || $contract === null) {
                 return ['status' => 'not-found'];
             }

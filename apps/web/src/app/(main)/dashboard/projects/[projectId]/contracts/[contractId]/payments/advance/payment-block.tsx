@@ -6,7 +6,7 @@ import { formatProjectDate } from "@/lib/i18n/project-date";
 
 import { ConfirmReceipt, TransferForm } from "./contract-payment-forms";
 
-/** One approved advance or settlement: what was paid, each bank transfer, and the next step for this reader. */
+/** One approved advance, return of retention or settlement: what was paid, each bank transfer, and the next step for this reader. */
 export function PaymentBlock({
   locale,
   timeZone,

@@ -25,6 +25,7 @@ const copy = {
     recoveryDone: "Recovered",
     retention: "Retention",
     retentionDone: "Limit",
+    retentionClosed: "Closed",
     net: "Net",
     vat: "VAT",
     toPay: "To pay",

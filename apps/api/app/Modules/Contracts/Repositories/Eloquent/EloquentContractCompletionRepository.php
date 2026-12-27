@@ -116,6 +116,11 @@ final readonly class EloquentContractCompletionRepository implements ContractCom
         DB::table('contract_completion_evidence_download_audits')->insert($facts);
     }
 
+    public function openDefectCount(string $contractId): int
+    {
+        return DB::table('contract_defects')->where('contract_id', $contractId)->where('status', 'open')->count();
+    }
+
     public function defectForUpdate(string $contractId, string $defectId): ?array
     {
         return $this->row(DB::table('contract_defects')->where('contract_id', $contractId)->where('id', $defectId)->lockForUpdate()->first());

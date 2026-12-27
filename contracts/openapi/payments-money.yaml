@@ -111,6 +111,33 @@ paths:
           description: CALCULATION_CHANGED, ALREADY_APPROVED, NO_ADVANCE, CURRENCY_MISSING or VERSION_CONFLICT.
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/retention/commands:approve:
+    post:
+      operationId: approveRetentionRelease
+      summary: Return part of the retention (Owner CEO or Owner Finance).
+      description: >-
+        The completion part opens when the completion certificate is in force; the rest when the defects period has ended and no defect is open.
+        Each part once per contract. Once the rest is approved, later certificates hold no more retention. The amount is worked out again; if it differs from the one shown nothing is saved.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApproveRetentionRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: RETENTION_NOT_OPEN, NOTHING_HELD, ALREADY_APPROVED, CALCULATION_CHANGED, CURRENCY_MISSING or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{contractId}/contract-payments/settlements/commands:approve:
     post:
       operationId: approveContractSettlement
@@ -583,6 +610,7 @@ components:
         before: { $ref: '#/components/schemas/Figures' }
         this_certificate: { $ref: '#/components/schemas/Figures' }
         to_date: { $ref: '#/components/schemas/Figures' }
+        retention_closed: { type: boolean, const: true, description: 'Present once the rest of the retention has been returned: this certificate holds none.' }
         digest: { type: string, pattern: '^[a-f0-9]{64}$' }
         blocked_reason: { type: [string, 'null'], enum: [advance-unpaid, prices-missing, null] }
     SavedEnvelope:
@@ -615,6 +643,14 @@ components:
         command_id: { type: string, format: uuid }
         expected_to_pay_minor: { type: integer, minimum: 1, maximum: 99999999999999 }
         guarantee_file_version_id: { type: [string, 'null'], format: uuid }
+    ApproveRetentionRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, part, expected_to_pay_minor]
+      properties:
+        command_id: { type: string, format: uuid }
+        part: { type: string, enum: [completion, rest] }
+        expected_to_pay_minor: { type: integer, minimum: 1, maximum: 99999999999999 }
     ApproveSettlementRequest:
       type: object
       additionalProperties: false
@@ -663,26 +699,29 @@ components:
                 can_approve: { type: boolean }
                 due:
                   oneOf:
-                    - type: object
-                      required: [base_minor, vat_minor, deductions, to_pay_minor, currency]
-                      properties:
-                        base_minor: { type: integer }
-                        vat_minor: { type: integer }
-                        deductions: { type: array, items: { $ref: '#/components/schemas/Deduction' } }
-                        to_pay_minor: { type: integer }
-                        currency: { type: [string, 'null'] }
+                    - { $ref: '#/components/schemas/PaymentDue' }
                     - { type: 'null' }
                 payment:
                   oneOf:
                     - { $ref: '#/components/schemas/ContractPayment' }
                     - { type: 'null' }
+            retention:
+              type: object
+              additionalProperties: false
+              required: [completed_on, period_ends_on, open_defects, completion, rest]
+              properties:
+                completed_on: { type: [string, 'null'], format: date }
+                period_ends_on: { type: [string, 'null'], format: date, description: The last day a defect can be reported. }
+                open_defects: { type: integer, minimum: 0 }
+                completion: { $ref: '#/components/schemas/RetentionPart' }
+                rest: { $ref: '#/components/schemas/RetentionPart' }
             settlements: { type: array, items: { $ref: '#/components/schemas/ContractPayment' } }
             currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
             unsettled_minor: { type: integer }
             can_settle: { type: boolean }
             position:
               type: object
-              required: [contract_value_minor, advance_basis_points, recovery_basis_points, advance_paid_minor, recovered_minor, left_to_recover_minor, retention_basis_points, completion_release_basis_points, retention_held_minor, retention_limit_minor]
+              required: [contract_value_minor, advance_basis_points, recovery_basis_points, advance_paid_minor, recovered_minor, left_to_recover_minor, retention_basis_points, completion_release_basis_points, retention_held_minor, retention_returned_minor, retention_limit_minor]
               properties:
                 contract_value_minor: { type: integer }
                 advance_basis_points: { type: integer }
@@ -692,8 +731,40 @@ components:
                 left_to_recover_minor: { type: integer, minimum: 0 }
                 retention_basis_points: { type: integer }
                 completion_release_basis_points: { type: integer }
-                retention_held_minor: { type: integer }
+                retention_held_minor: { type: integer, minimum: 0, description: 'Taken by the approved certificates, less what the Owner has approved to return.' }
+                retention_returned_minor: { type: integer, minimum: 0 }
                 retention_limit_minor: { type: [integer, 'null'] }
+    PaymentDue:
+      type: object
+      additionalProperties: false
+      required: [base_minor, vat_minor, deductions, to_pay_minor, currency]
+      properties:
+        base_minor: { type: integer }
+        vat_minor: { type: integer }
+        deductions: { type: array, items: { $ref: '#/components/schemas/Deduction' } }
+        to_pay_minor: { type: integer }
+        currency: { type: [string, 'null'] }
+    RetentionPart:
+      type: object
+      additionalProperties: false
+      required: [status, missing, can_approve, due, payment]
+      properties:
+        status:
+          type: string
+          enum: [not-needed, with-rest, blocked, nothing-held, waiting-approval, approved, part-paid, paid]
+          description: with-rest means everything is due, so this part is returned together with the rest.
+        missing:
+          type: array
+          items: { type: string, enum: [completion-certificate, completion-countersign, completion-date, defects-period, defects-period-running, open-defects] }
+        can_approve: { type: boolean }
+        due:
+          oneOf:
+            - { $ref: '#/components/schemas/PaymentDue' }
+            - { type: 'null' }
+        payment:
+          oneOf:
+            - { $ref: '#/components/schemas/ContractPayment' }
+            - { type: 'null' }
     Deduction:
       type: object
       additionalProperties: false
@@ -705,10 +776,11 @@ components:
         minor: { type: integer }
     ContractPayment:
       type: object
-      required: [id, kind, status, approved_at, can_record_transfer, transfers]
+      required: [id, kind, sequence, status, approved_at, can_record_transfer, transfers]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [advance, settlement] }
+        kind: { type: string, enum: [advance, retention, settlement] }
+        sequence: { type: integer, minimum: 1, description: 'Retention: 1 is the part at completion, 2 is the rest.' }
         status: { type: string, enum: [approved, part-paid, paid] }
         approved_at: { type: string, format: date-time }
         can_record_transfer: { type: boolean }

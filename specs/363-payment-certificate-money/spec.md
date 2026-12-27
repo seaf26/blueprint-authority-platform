@@ -1,7 +1,7 @@
 # Spec 363: Full money on the payment certificate (advance, retention, variations, VAT, deductions)
 
 Status: owner accepted all 8 design choices on 22 Dec 2026. Last two choices (sections 6 and 9) accepted 23 Dec 2026.
-**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. Parts 5-6 are not built.
+**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. **Part 5 is built and checked on screen in the test copy (27 Dec 2026); it is not released.** Part 6 is not built.
 Waiting for: 3 tax answers from the owner's accountant (section 8).
 Mock-up: `status/payment-money-design.html` in the main project folder. Every percentage in it is a round example.
 
@@ -268,6 +268,29 @@ Working choices made while building; the owner has been told, and can change the
 - A variation with both approvals can be revised only when its value cannot be paid as written.
 - No notification or message is sent for the variation steps yet (the live message job). They show in the activity log.
 - New table `payment_ipc_claim_variation_lines`; new routes in `contracts/openapi/payments-money.yaml`.
+
+### How part 5 was built (27 Dec 2026)
+
+Working choices made while building; the owner has been told, and can change them:
+
+- The two releases are two payments of kind `retention` in `payment_contract_payables` (sequence 1 at completion, 2 the rest).
+  No new table. Approval, bank transfer and receipt are the same steps, people and permissions as the advance.
+- Retention counts as returned when the owner approves it, not when it is paid. Held now = taken by certificates - approved returns.
+- Completion opens when the latest certificate is countersigned, its date has come and the defects period is set. The defects
+  period has ended on the day after its last day, because a defect can still be reported on the last day.
+- If the rest is open before the completion part was approved, everything goes back together in the last payment.
+- Issuing a new certificate version closes a release that is not yet approved until the new version is countersigned.
+- Any open defect on the contract stops the last payment, whichever certificate version it was reported under.
+- Once the last payment is approved, later certificates take no retention. Those calculations carry `retention_closed`; earlier
+  saved calculations are unchanged.
+- The Completion module answers through `ContractCompletionStanding`; Payments does not read its tables.
+- "Still missing" links to the Completion page, where the certificate, the period and the defects are handled.
+- No notification is sent yet (the live message job). Approvals show in the activity log.
+
+Fault found and fixed on the way: two people approving a payment outside certificates at the same moment could both succeed,
+because the first plain read was made before waiting for the contract row. Shown with two real connections: a settlement was
+approved twice, leaving -1,000,000 "not settled". The contract row is now taken first, and the second person is asked to look again.
+The advance and each release are also protected by a unique key; settlements were not. This fault is in the live release de75c427.
 
 ## 14. Must be tested
 

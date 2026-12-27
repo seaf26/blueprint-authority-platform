@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Payments\Services\ContractPaymentFiles;
 use App\Modules\Payments\Services\ContractPayments;
 use App\Modules\Payments\Services\ReadContractPayments;
+use App\Modules\Payments\Services\RetentionRelease;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -36,6 +37,16 @@ final class ContractPaymentController extends Controller
         ], static fn (User $user, array $body): array => $payments->approveAdvance($user, $contractId, [
             'command_id' => $body['command_id'], 'expected_to_pay_minor' => (int) $body['expected_to_pay_minor'],
             'guarantee_file_version_id' => $body['guarantee_file_version_id'] ?? null,
+        ]));
+    }
+
+    public function approveRetention(Request $request, string $contractId, ContractPayments $payments): JsonResponse
+    {
+        return $this->command($request, [
+            'command_id' => ['required', 'uuid'], 'part' => ['required', 'string', 'in:'.implode(',', array_keys(RetentionRelease::SEQUENCES))],
+            'expected_to_pay_minor' => ['required', 'integer', 'min:1', self::MAX_MINOR],
+        ], static fn (User $user, array $body): array => $payments->approveRetention($user, $contractId, [
+            'command_id' => $body['command_id'], 'part' => $body['part'], 'expected_to_pay_minor' => (int) $body['expected_to_pay_minor'],
         ]));
     }
 
@@ -136,7 +147,9 @@ final class ContractPaymentController extends Controller
             'denied', 'duty-separation' => $this->error('FORBIDDEN', 'Your role cannot do this, or you already did the step before it.', 403),
             'not-found' => $this->error('NOT_FOUND', 'The payment is unavailable.', 404),
             'no-advance' => $this->error('NO_ADVANCE', 'This contract has no advance payment.', 409),
-            'already-approved' => $this->error('ALREADY_APPROVED', 'The advance has already been approved.', 409),
+            'already-approved' => $this->error('ALREADY_APPROVED', 'This payment has already been approved.', 409),
+            'retention-not-open' => $this->error('RETENTION_NOT_OPEN', 'This part of the retention cannot be returned yet.', 409),
+            'nothing-held' => $this->error('NOTHING_HELD', 'No retention is held on this contract now.', 409),
             'already-received' => $this->error('ALREADY_RECEIVED', 'Receipt of this transfer is already confirmed.', 409),
             'currency-missing' => $this->error('CURRENCY_MISSING', 'The contract has no currency.', 409),
             'calculation-changed' => $this->error('CALCULATION_CHANGED', 'The amount changed since it was shown. Nothing was saved.', 409),

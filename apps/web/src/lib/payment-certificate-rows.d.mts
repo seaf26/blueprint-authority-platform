@@ -80,6 +80,8 @@ export type CertificateCalculation = {
   before: CertificateFigures;
   this_certificate: CertificateFigures;
   to_date: CertificateFigures;
+  /** Present once the last of the retention has been returned: the certificate holds none. */
+  retention_closed?: true;
   digest: string;
   blocked_reason: "advance-unpaid" | "prices-missing" | null;
 };
@@ -138,6 +140,7 @@ export type CertificateRowCopy = {
     | "recoveryDone"
     | "retention"
     | "retentionDone"
+    | "retentionClosed"
     | "net"
     | "vat"
     | "toPay",

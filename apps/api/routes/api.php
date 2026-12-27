@@ -742,6 +742,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('payments.contract-payments.show');
         Route::post('contracts/{contractId}/contract-payments/advance/commands:approve', [ContractPaymentController::class, 'approveAdvance'])
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.advance.approve');
+        Route::post('contracts/{contractId}/contract-payments/retention/commands:approve', [ContractPaymentController::class, 'approveRetention'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.retention.approve');
         Route::post('contracts/{contractId}/contract-payments/settlements/commands:approve', [ContractPaymentController::class, 'approveSettlement'])
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.settlement.approve');
         Route::post('contracts/{contractId}/contract-payments/files', [ContractPaymentController::class, 'upload'])
