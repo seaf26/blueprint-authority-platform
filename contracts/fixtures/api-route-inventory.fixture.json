@@ -178,6 +178,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-variations",
+      "name": "payments.variation-payments.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/payment-ipc-claim-drafts",
       "name": "payments.ipc-claim-drafts.list"
     },
@@ -1610,6 +1615,26 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/team-chat/messages",
       "name": "contracts.team-chat.messages.post"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-variation-claims",
+      "name": "payments.variation-payments.claim"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-variation-claims/{claimId}/commands:certify",
+      "name": "payments.variation-payments.certify"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-variation-claims/{claimId}/commands:check",
+      "name": "payments.variation-payments.check"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-variation-claims/{claimId}/commands:send-back",
+      "name": "payments.variation-payments.send-back"
     },
     {
       "method": "POST",

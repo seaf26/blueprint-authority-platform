@@ -111,6 +111,11 @@ final readonly class ReadPaymentCertificates
             ->leftJoin('payment_ipc_claim_approved_payables as payable', 'payable.instruction_id', '=', 'instruction.id')
             ->leftJoin('payment_certificate_calculations as certificate', 'certificate.instruction_id', '=', 'instruction.id')
             ->leftJoinSub($paid, 'paid', 'paid.claim_id', '=', 'claim.id')
+            ->leftJoin('payment_ipc_claim_variation_lines as variation', 'variation.claim_id', '=', 'claim.id')
+            ->leftJoin('payment_variation_order_versions as variation_version', function ($join): void {
+                $join->on('variation_version.variation_order_id', '=', 'variation.variation_order_id')
+                    ->on('variation_version.business_version', '=', 'variation.variation_business_version');
+            })
             ->where('claim.contract_id', $contract->id)->where('claim.project_id', $contract->projectId)
             ->where('claim.state', 'submitted')
             ->when($claimId !== null, static fn ($query) => $query->where('claim.id', $claimId))
@@ -127,6 +132,9 @@ final readonly class ReadPaymentCertificates
                 'payable.amount_minor as payable_minor', 'payable.currency as payable_currency', 'payable.evidence_file_version_id',
                 'certificate.certificate_number', 'certificate.calculated_minor', 'certificate.approved_minor', 'certificate.reason',
                 'certificate.calculation', 'certificate.calculation_digest', 'paid.paid_minor',
+                'variation.claimed_basis_points', 'variation.certified_basis_points', 'variation.returned_at as variation_returned_at',
+                'variation.returned_reason as variation_returned_reason', 'variation_version.work_item_code as variation_item_code',
+                'variation_version.changed_scope as variation_scope',
             ]);
     }
 
@@ -145,6 +153,12 @@ final readonly class ReadPaymentCertificates
             'claim_id' => (string) $row->id, 'business_version' => (int) $row->business_version,
             'concurrency_version' => (int) ($row->record_version ?? $row->business_version),
             'stage' => $stage, 'certificate_number' => $row->certificate_number === null ? null : (int) $row->certificate_number,
+            'variation' => $row->claimed_basis_points === null ? null : [
+                'item_code' => (string) $row->variation_item_code, 'changed_scope' => (string) $row->variation_scope,
+                'claimed_basis_points' => (int) $row->claimed_basis_points,
+                'certified_basis_points' => $row->certified_basis_points === null ? null : (int) $row->certified_basis_points,
+                'returned_reason' => $row->variation_returned_reason === null ? null : (string) $row->variation_returned_reason,
+            ],
             'submitted_at' => self::time($row->submitted_at), 'checked_at' => self::time($row->checked_at),
             'certified_at' => self::time($row->certified_at), 'approved_at' => self::time($row->approved_at),
             'payment_due_date' => $stage === 'nothing-to-pay' || $row->re_id === null ? null : IpcMoneyPreview::dueDate((string) $row->clock_started_at, $period),
@@ -178,7 +192,7 @@ final readonly class ReadPaymentCertificates
         }
 
         return match (true) {
-            $row->returned_id !== null => 'returned',
+            $row->returned_id !== null || $row->variation_returned_at !== null => 'returned',
             $row->re_id !== null => $row->disputed_at !== null ? 'disputed' : 'with-owner',
             $row->qs_id !== null => 'with-resident-engineer',
             default => 'with-quantity-surveyor',
@@ -202,7 +216,7 @@ final readonly class ReadPaymentCertificates
                 'digest' => (string) $row->calculation_digest, 'blocked_reason' => null,
             ];
         }
-        if ($row->re_id === null || $row->instruction_id !== null) {
+        if ($row->re_id === null || $row->instruction_id !== null || $row->variation_returned_at !== null) {
             return null;
         }
 

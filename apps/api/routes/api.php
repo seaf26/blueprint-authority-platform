@@ -167,6 +167,7 @@ use App\Modules\Payments\Http\Controllers\SetIpcApprovedPayableController;
 use App\Modules\Payments\Http\Controllers\SubmitIpcClaimController;
 use App\Modules\Payments\Http\Controllers\UploadIpcPaymentEvidenceController;
 use App\Modules\Payments\Http\Controllers\UploadIpcQuantityDecisionEvidenceController;
+use App\Modules\Payments\Http\Controllers\VariationPaymentController;
 use App\Modules\Penalties\Http\Controllers\DownloadIssuedPenaltyRulesSourceController;
 use App\Modules\Penalties\Http\Controllers\ListConsultantSlaPenaltyCandidatesController;
 use App\Modules\Penalties\Http\Controllers\ListMilestoneDateVarianceSourcesController;
@@ -728,6 +729,15 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/payment-certificates/{claimId}/commands:approve', [PaymentCertificateController::class, 'approve'])
             ->whereUuid('contractId')->whereUuid('claimId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.certificates.approve');
+        Route::get('contracts/{contractId}/payment-variations', [VariationPaymentController::class, 'index'])
+            ->whereUuid('contractId')->name('payments.variation-payments.index');
+        Route::post('contracts/{contractId}/payment-variation-claims', [VariationPaymentController::class, 'claim'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.variation-payments.claim');
+        foreach (['check' => 'check', 'certify' => 'certify', 'send-back' => 'sendBack'] as $command => $method) {
+            Route::post('contracts/{contractId}/payment-variation-claims/{claimId}/commands:'.$command, [VariationPaymentController::class, $method])
+                ->whereUuid('contractId')->whereUuid('claimId')->middleware(RequireCompanyMutationEntitlement::class)
+                ->name('payments.variation-payments.'.$command);
+        }
         Route::get('contracts/{contractId}/contract-payments', [ContractPaymentController::class, 'show'])
             ->whereUuid('contractId')->name('payments.contract-payments.show');
         Route::post('contracts/{contractId}/contract-payments/advance/commands:approve', [ContractPaymentController::class, 'approveAdvance'])

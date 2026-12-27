@@ -52,7 +52,7 @@ final readonly class ReturnIpcToQuantitySurveyor
             }
 
             $claim = $this->claims->claimForUpdate($input['claim_id']);
-            if ($claim === null || $claim->contract_id !== $input['contract_id']) {
+            if ($claim === null || $claim->contract_id !== $input['contract_id'] || VariationClaims::is($claim->id)) {
                 return ['status' => 'not-found'];
             }
             $contract = $this->contracts->contractForSiteForUpdate($claim->contract_id);

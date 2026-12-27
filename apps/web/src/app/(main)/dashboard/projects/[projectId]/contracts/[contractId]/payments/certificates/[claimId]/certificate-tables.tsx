@@ -4,7 +4,13 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
-import { amountOnly, type CertificateCalculation, certificateRows } from "@/lib/payment-certificate-rows.mjs";
+import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
+import {
+  amountOnly,
+  type CertificateCalculation,
+  certificateRows,
+  percentText,
+} from "@/lib/payment-certificate-rows.mjs";
 
 type Props = { locale: DashboardLocale; calculation: CertificateCalculation };
 
@@ -115,6 +121,58 @@ export function CertificateLines({ locale, calculation }: Props) {
                 </span>
               </Figure>
             ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The approved variations behind the second line of the calculation. */
+export function CertificateVariationLines({ locale, calculation }: Props) {
+  const copy = paymentCertificateCopy[locale];
+  const variation = variationPaymentCopy[locale];
+  const amount = (minor: number) => amountOnly(minor, calculation.currency, locale);
+  return (
+    <table className="block w-full text-sm sm:table">
+      <thead className={HEAD}>
+        <tr className="text-muted-foreground border-b text-xs">
+          <th className="py-2 text-start font-medium">{variation.work}</th>
+          <th className="py-2 ps-4 text-end font-medium">{variation.value}</th>
+          {[copy.columns.before, copy.columns.current, copy.columns.toDate].map((label) => (
+            <th key={label} className="py-2 ps-4 text-end font-medium">
+              {label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className={BODY}>
+        {(calculation.variation_lines ?? []).map((line) => (
+          <tr key={line.variation_order_id} className="block border-b py-2.5 last:border-0 sm:table-row sm:py-0">
+            <th scope="row" className="block pb-1 text-start font-normal sm:table-cell sm:py-2.5">
+              <span className="block font-medium" dir="auto">
+                {oneLanguage(line.description, locale)}
+              </span>
+              <span className="text-muted-foreground block text-xs">
+                <bdi dir="ltr">{line.item_code}</bdi>
+              </span>
+            </th>
+            <Figure label={variation.value}>{amount(line.value_minor)}</Figure>
+            <Figure label={copy.columns.before}>
+              <span className="block text-end">{amount(line.amount_before_minor)}</span>
+              <span className="text-muted-foreground block text-end text-xs font-normal">
+                {percentText(line.basis_points_before, locale)} {variation.done}
+              </span>
+            </Figure>
+            <Figure label={copy.columns.current} strong>
+              {amount(line.amount_this_minor)}
+            </Figure>
+            <Figure label={copy.columns.toDate}>
+              <span className="block text-end">{amount(line.amount_to_date_minor)}</span>
+              <span className="text-muted-foreground block text-end text-xs font-normal">
+                {percentText(line.basis_points_to_date, locale)} {variation.done}
+              </span>
+            </Figure>
           </tr>
         ))}
       </tbody>

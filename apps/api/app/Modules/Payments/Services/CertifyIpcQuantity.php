@@ -52,7 +52,8 @@ final readonly class CertifyIpcQuantity
 
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             $claim = $this->claims->claimForUpdate($input['claim_id']);
-            if (! $this->contractIsAvailable($contract) || ! $this->isExactSubmittedClaim($claim, $contract, $input)) {
+            // A variation claim is checked and certified by % done (VariationPayments), never by quantity.
+            if (! $this->contractIsAvailable($contract) || ! $this->isExactSubmittedClaim($claim, $contract, $input) || VariationClaims::is($claim->id)) {
                 return ['status' => 'source-changed'];
             }
             if ((string) $claim->submitted_by_customer_account_id === $account->id) {

@@ -142,7 +142,9 @@ final readonly class VariationOrderLifecycle
                 return ['status' => 'source-changed'];
             }
             $decisions = $this->variations->decisionsForVersion($variation->id, (int) $variation->current_business_version);
-            if ($this->combinedApprovalRecorded($decisions)) {
+            // An approved value that cannot be paid as written may be revised and approved again (spec 363).
+            if ($this->combinedApprovalRecorded($decisions) && VariationClaims::valueMinor((string) $oldVersion->estimated_value, (string) $oldVersion->currency,
+                DB::table('contracts')->where('id', $contract->id)->value('currency')) !== null) {
                 return ['status' => 'work-start-check-unavailable'];
             }
 

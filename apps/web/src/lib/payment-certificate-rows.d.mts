@@ -24,6 +24,49 @@ export type CertificateLine = {
   amount_this_minor: number;
   amount_to_date_minor: number;
 };
+export type CertificateVariationLine = {
+  variation_order_id: string;
+  item_code: string;
+  description: string;
+  value_minor: number;
+  basis_points_before: number;
+  basis_points_to_date: number;
+  amount_before_minor: number;
+  amount_this_minor: number;
+  amount_to_date_minor: number;
+};
+export type VariationClaim = {
+  claim_id: string;
+  stage: "with-quantity-surveyor" | "with-resident-engineer" | "with-owner" | "returned";
+  claimed_basis_points: number;
+  checked_basis_points: number | null;
+  checked_reason: string | null;
+  certified_basis_points: number | null;
+  certified_reason: string | null;
+  returned_reason: string | null;
+  can_check: boolean;
+  can_certify: boolean;
+  can_approve: boolean;
+  can_send_back: boolean;
+};
+export type VariationPayment = {
+  variation_order_id: string;
+  business_version: number;
+  item_code: string;
+  changed_scope: string;
+  payable: boolean;
+  value_minor?: number | null;
+  paid_basis_points: number;
+  can_claim: boolean;
+  claim: VariationClaim | null;
+};
+export type VariationPayments = {
+  contract_id: string;
+  has_payment_rules: boolean;
+  sees_amounts: boolean;
+  currency?: string | null;
+  items: VariationPayment[];
+};
 export type CertificateCalculation = {
   certificate_number: number;
   currency: string | null;
@@ -32,6 +75,8 @@ export type CertificateCalculation = {
   contract_value_minor: number;
   advance_paid_minor: number;
   lines: CertificateLine[];
+  /** Absent on certificates approved before variations could be paid. */
+  variation_lines?: CertificateVariationLine[];
   before: CertificateFigures;
   this_certificate: CertificateFigures;
   to_date: CertificateFigures;
@@ -56,6 +101,14 @@ export type CertificateSummary = {
   difference_minor?: number | null;
   reason?: string | null;
   paid_minor?: number;
+  /** Set on a claim for variation work, which has no bill item. */
+  variation?: {
+    item_code: string;
+    changed_scope: string;
+    claimed_basis_points: number;
+    certified_basis_points: number | null;
+    returned_reason: string | null;
+  } | null;
 };
 export type CertificateHeading = {
   contract_id: string;

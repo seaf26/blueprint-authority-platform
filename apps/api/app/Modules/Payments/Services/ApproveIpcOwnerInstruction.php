@@ -86,6 +86,10 @@ final readonly class ApproveIpcOwnerInstruction
                 || (int) $reCertification->target_concurrency_version !== $input['expected_concurrency_version']) {
                 return ['status' => 're-certification-required'];
             }
+            // A variation claim that was sent back is finished; approving it would pay for refused work.
+            if (DB::table('payment_ipc_claim_variation_lines')->where('claim_id', $claim->id)->whereNotNull('returned_at')->lockForUpdate()->exists()) {
+                return ['status' => 'source-changed'];
+            }
             if (in_array($account->id, [(string) $qsDecision->qs_customer_account_id, (string) $reCertification->re_customer_account_id], true)) {
                 return ['status' => 'duty-separation'];
             }

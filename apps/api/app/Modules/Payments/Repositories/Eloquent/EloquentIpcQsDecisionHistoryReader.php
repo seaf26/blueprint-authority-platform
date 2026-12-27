@@ -14,6 +14,8 @@ final readonly class EloquentIpcQsDecisionHistoryReader implements IpcQsDecision
             ->where('decision.contract_id', $contractId)
             ->where('claim.contract_id', $contractId)
             ->where('claim.project_id', $projectId)
+            // Variation claims carry a % done, not quantities; they are listed with the variations.
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('payment_ipc_claim_variation_lines as variation')->whereColumn('variation.claim_id', 'claim.id'))
             ->whereColumn('decision.claim_id', 'claim.id')
             ->whereColumn('claim.contract_id', 'decision.contract_id')
             ->orderByDesc('decision.decided_at')

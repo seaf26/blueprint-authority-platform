@@ -21,9 +21,11 @@ import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { paymentCertificate } from "@/server/payment-certificates";
 import { projectTimeZone } from "@/server/project-time-zone";
+import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 
+import { VariationSendBack } from "../../variation-work";
 import { CertificateApproval } from "./certificate-approval";
-import { CertificateAmounts, CertificateLines } from "./certificate-tables";
+import { CertificateAmounts, CertificateLines, CertificateVariationLines } from "./certificate-tables";
 
 type Props = { params: Promise<{ projectId: string; contractId: string; claimId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,6 +78,8 @@ export default async function Page({ params }: Props) {
   const approved = certificate.approved_at !== null;
   const differs = approved && typeof certificate.difference_minor === "number" && certificate.difference_minor !== 0;
   const blocked = stage === "with-owner" ? (calculation?.blocked_reason ?? null) : null;
+  const variation = certificate.variation ?? null;
+  const variationCopy = variationPaymentCopy[locale];
 
   return (
     <PageFrame locale={locale}>
@@ -112,28 +116,41 @@ export default async function Page({ params }: Props) {
           ) : null
         }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-6 max-lg:order-2">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6 max-xl:order-2">
           {calculation ? (
             <>
               <Card>
                 <CardHeader>
                   <CardTitle>{copy.calcTitle}</CardTitle>
-                  <CardDescription>{copy.calcDescription}</CardDescription>
+                  <CardDescription>{variation ? variationCopy.calcDescription : copy.calcDescription}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <CertificateAmounts locale={locale} calculation={calculation} />
                 </CardContent>
               </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>{copy.linesTitle}</CardTitle>
-                  <CardDescription>{copy.linesDescription}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <CertificateLines locale={locale} calculation={calculation} />
-                </CardContent>
-              </Card>
+              {calculation.lines.length > 0 ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{copy.linesTitle}</CardTitle>
+                    <CardDescription>{copy.linesDescription}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <CertificateLines locale={locale} calculation={calculation} />
+                  </CardContent>
+                </Card>
+              ) : null}
+              {calculation.variation_lines?.length ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{variationCopy.linesTitle}</CardTitle>
+                    <CardDescription>{variationCopy.linesDescription}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <CertificateVariationLines locale={locale} calculation={calculation} />
+                  </CardContent>
+                </Card>
+              ) : null}
             </>
           ) : (
             <Card>
@@ -142,13 +159,21 @@ export default async function Page({ params }: Props) {
                   {seesAmounts ? (hasRules ? copy.notCertified : copy.oldContract) : copy.stages[stage]}
                 </CardTitle>
                 <CardDescription>
-                  {seesAmounts ? (hasRules ? copy.notCertifiedHint : copy.oldContractHint) : copy.noAmounts}
+                  {seesAmounts
+                    ? variation?.returned_reason
+                      ? interpolate(variationCopy.returnedBecause, { reason: variation.returned_reason })
+                      : hasRules
+                        ? variation
+                          ? variationCopy.notCertified
+                          : copy.notCertifiedHint
+                        : copy.oldContractHint
+                    : copy.noAmounts}
                 </CardDescription>
               </CardHeader>
             </Card>
           )}
         </div>
-        <aside className="flex flex-col gap-6 max-lg:order-1">
+        <aside className="flex flex-col gap-6 max-xl:order-1">
           {calculation ? (
             <Card>
               <CardHeader>
@@ -230,11 +255,15 @@ export default async function Page({ params }: Props) {
                   )
                 ) : null}
                 {certificate.can_approve ? (
-                  <p>
-                    <Link href={`${contractPath}/payments`} className="text-primary underline underline-offset-4">
-                      {copy.disputeLink}
-                    </Link>
-                  </p>
+                  variation ? (
+                    <VariationSendBack locale={locale} contractId={contractId} claimId={claimId} />
+                  ) : (
+                    <p>
+                      <Link href={`${contractPath}/payments`} className="text-primary underline underline-offset-4">
+                        {copy.disputeLink}
+                      </Link>
+                    </p>
+                  )
                 ) : null}
               </CardContent>
             </Card>

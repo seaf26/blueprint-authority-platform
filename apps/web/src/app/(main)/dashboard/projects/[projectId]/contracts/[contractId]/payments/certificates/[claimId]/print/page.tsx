@@ -14,9 +14,10 @@ import { interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
+import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 import { formatProjectDate } from "@/lib/i18n/project-date";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
-import { amountOnly, certificateRows } from "@/lib/payment-certificate-rows.mjs";
+import { amountOnly, certificateRows, percentText } from "@/lib/payment-certificate-rows.mjs";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { paymentCertificate } from "@/server/payment-certificates";
@@ -148,51 +149,93 @@ export default async function Page({ params }: Props) {
             ) : null}
           </div>
         ) : null}
-        <table>
-          <caption className="form-block-title">{copy.linesTitle}</caption>
-          <thead>
-            <tr>
-              <th>{copy.item}</th>
-              <th className="form-amount">{copy.rate}</th>
-              {columns.map((label) => (
-                <th key={label} className="form-amount">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {calculation.lines.map((line) => (
-              <tr key={line.work_item_id}>
-                <td>
-                  <bdi dir="ltr">{line.item_code}</bdi>
-                  {bothLanguages(line.description).map((text) => (
-                    <div key={text}>
-                      <bdi>{text}</bdi>
-                    </div>
-                  ))}
-                </td>
-                <td className="form-amount">{amount(line.unit_rate_minor)}</td>
-                {(
-                  [
-                    [line.quantity_before, line.amount_before_minor],
-                    [line.quantity_this, line.amount_this_minor],
-                    [line.quantity_to_date, line.amount_to_date_minor],
-                  ] as const
-                ).map(([quantity, minor], index) => (
-                  <td key={columns[index]} className="form-amount">
-                    {amount(minor)}
-                    <small>
-                      <bdi dir="ltr">
-                        {formatQuantity(quantity, locale)} {line.unit}
-                      </bdi>
-                    </small>
-                  </td>
+        {calculation.lines.length > 0 ? (
+          <table>
+            <caption className="form-block-title">{copy.linesTitle}</caption>
+            <thead>
+              <tr>
+                <th>{copy.item}</th>
+                <th className="form-amount">{copy.rate}</th>
+                {columns.map((label) => (
+                  <th key={label} className="form-amount">
+                    {label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {calculation.lines.map((line) => (
+                <tr key={line.work_item_id}>
+                  <td>
+                    <bdi dir="ltr">{line.item_code}</bdi>
+                    {bothLanguages(line.description).map((text) => (
+                      <div key={text}>
+                        <bdi>{text}</bdi>
+                      </div>
+                    ))}
+                  </td>
+                  <td className="form-amount">{amount(line.unit_rate_minor)}</td>
+                  {(
+                    [
+                      [line.quantity_before, line.amount_before_minor],
+                      [line.quantity_this, line.amount_this_minor],
+                      [line.quantity_to_date, line.amount_to_date_minor],
+                    ] as const
+                  ).map(([quantity, minor], index) => (
+                    <td key={columns[index]} className="form-amount">
+                      {amount(minor)}
+                      <small>
+                        <bdi dir="ltr">
+                          {formatQuantity(quantity, locale)} {line.unit}
+                        </bdi>
+                      </small>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+        {calculation.variation_lines?.length ? (
+          <table>
+            <caption className="form-block-title">{variationPaymentCopy[locale].linesTitle}</caption>
+            <thead>
+              <tr>
+                <th>{variationPaymentCopy[locale].work}</th>
+                <th className="form-amount">{variationPaymentCopy[locale].value}</th>
+                {columns.map((label) => (
+                  <th key={label} className="form-amount">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {calculation.variation_lines.map((line) => (
+                <tr key={line.variation_order_id}>
+                  <td>
+                    <bdi dir="ltr">{line.item_code}</bdi>
+                    {bothLanguages(line.description).map((text) => (
+                      <div key={text}>
+                        <bdi>{text}</bdi>
+                      </div>
+                    ))}
+                  </td>
+                  <td className="form-amount">{amount(line.value_minor)}</td>
+                  <td className="form-amount">
+                    {amount(line.amount_before_minor)}
+                    <small>{percentText(line.basis_points_before, locale)}</small>
+                  </td>
+                  <td className="form-amount">{amount(line.amount_this_minor)}</td>
+                  <td className="form-amount">
+                    {amount(line.amount_to_date_minor)}
+                    <small>{percentText(line.basis_points_to_date, locale)}</small>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         <div className="form-signatures form-signatures-auto">
           {copy.paper.signatures.map((who) => (
             <div key={who}>

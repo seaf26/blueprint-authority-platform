@@ -46,7 +46,8 @@ final readonly class RecordOwnerIpcDispute
             }
 
             $claim = $this->claims->claimForUpdate($input['claim_id']);
-            if ($claim === null || $claim->contract_id !== $input['contract_id']) {
+            // The Owner refuses a variation claim by sending it back, not by a quantity dispute.
+            if ($claim === null || $claim->contract_id !== $input['contract_id'] || VariationClaims::is($claim->id)) {
                 return ['status' => 'not-found'];
             }
             $contract = $this->contracts->contractForSiteForUpdate($claim->contract_id);

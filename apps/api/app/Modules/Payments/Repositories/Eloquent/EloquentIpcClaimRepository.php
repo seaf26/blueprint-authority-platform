@@ -303,6 +303,8 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->leftJoin('payment_ipc_claim_lines as line', 'line.claim_id', '=', 'claim.id')
             ->where('claim.contract_id', $contractId)
             ->where('claim.project_id', $projectId)
+            // Variation claims carry a % done, not quantities; they are listed with the variations.
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('payment_ipc_claim_variation_lines as variation')->whereColumn('variation.claim_id', 'claim.id'))
             ->where('claim.contractor_company_id', $companyId)
             ->where('claim.state', 'submitted')
             ->groupBy(

@@ -1,7 +1,7 @@
 # Spec 363: Full money on the payment certificate (advance, retention, variations, VAT, deductions)
 
 Status: owner accepted all 8 design choices on 22 Dec 2026. Last two choices (sections 6 and 9) accepted 23 Dec 2026.
-**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. Parts 4-6 are not built.
+**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. Part 4 is built and was checked on screen 27 Dec 2026 in the test copy. Parts 5-6 are not built.
 Waiting for: 3 tax answers from the owner's accountant (section 8).
 Mock-up: `status/payment-money-design.html` in the main project folder. Every percentage in it is a round example.
 
@@ -251,6 +251,23 @@ Working choices made while building; the owner has been told, and can change the
 - These steps have their own audit table (`payment_contract_audits`): the certificate audit table is tied to a claim. They show
   in the activity log.
 - No notification or message is sent for these steps yet: the live message job is broken and is being repaired separately.
+
+### How part 4 was built (27 Dec 2026)
+
+Working choices made while building; the owner has been told, and can change them:
+
+- A variation is claimed on its own: one claim holds one variation and no bill-of-quantities line, so it gets its own certificate.
+- Steps: the contractor's Site Engineer claims the % done to date, the Quantity Surveyor checks it (may lower it, with a reason),
+  the Resident Engineer certifies it (not above the claim; a reason if it differs from the check), then the owner CEO or Finance
+  approves the amount on the certificate page. Paying and confirming receipt work as for any certificate.
+- The QS, the RE and, after certification, the owner can send a claim back with a reason; the contractor claims again. For a
+  variation claim this takes the place of the quantity dispute.
+- One open claim per variation. The % must be above the last approved % and at most 100.
+- A variation claim needs what any certificate needs: signed payment rules, an active contract, the site handed over, and the
+  advance paid if there is one.
+- A variation with both approvals can be revised only when its value cannot be paid as written.
+- No notification or message is sent for the variation steps yet (the live message job). They show in the activity log.
+- New table `payment_ipc_claim_variation_lines`; new routes in `contracts/openapi/payments-money.yaml`.
 
 ## 14. Must be tested
 

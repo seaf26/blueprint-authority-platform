@@ -18,8 +18,8 @@ test("Variation Order workspace has parallel English and Arabic copy for the saf
     assert.match(english, new RegExp(`\\b${key}:`));
     assert.match(arabic, new RegExp(`\\b${key}:`));
   }
-  assert.match(english, /This is not IPC authorization/);
-  assert.match(arabic, /لا يمثل ذلك تصريحًا للإدراج في مطالبة الدفع/);
+  assert.match(english, /variations can't be claimed for payment/);
+  assert.match(arabic, /لا يمكن المطالبة بأوامر التغيير في التطبيق/);
 });
 
 test("variation BFF routes require trusted same-origin CSRF and strict command fields", async () => {
@@ -42,7 +42,9 @@ test("Contract Payments screen renders version history and keeps the IPC eligibi
     readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/hooks/use-unsaved-dashboard-navigation.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(page, /<VariationOrders contractId=\{contractId\}/);
+  assert.match(page, /<VariationOrders\s+contractId=\{contractId\}/);
+  assert.match(page, /<VariationWork [^>]*view="todo"/);
+  assert.match(page, /<VariationWork [^>]*view="all"/);
   assert.match(page, /variationOrderHistory\(handle, contractId\)/);
   assert.match(panel, /lang=\{locale\}/);
   assert.match(panel, /<Card lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}>/);
@@ -74,4 +76,17 @@ test("Contract Payments screen renders version history and keeps the IPC eligibi
   assert.match(data, /version\.state !== expectedState/);
   assert.match(data, /data\.outcome === "historical-result" \? "replayed" : "committed"/);
   assert.doesNotMatch(panel, /approvedValue|includeVariationValueInIpc|calculateVariationAmount/i);
+});
+
+test("variation claim routes take only the known steps and a whole number of basis points", async () => {
+  const api = "../src/app/api/contracts/[contractId]/payment-variation-claims/";
+  const [claim, step] = await Promise.all([
+    readFile(new URL(`${api}route.ts`, import.meta.url), "utf8"),
+    readFile(new URL(`${api}[claimId]/[step]/route.ts`, import.meta.url), "utf8"),
+  ]);
+  for (const source of [claim, step]) {
+    assert.match(source, /sessionCommand\(/);
+    assert.match(source, /Number\.isInteger\(value\)/);
+  }
+  assert.match(step, /\["check", "certify", "send-back"\]\.includes\(step\)/);
 });

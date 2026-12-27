@@ -42,11 +42,12 @@ final readonly class CertificateCalculation
         $previousFigures = $previous === null ? null : self::figures($previous['to_date']);
 
         [$lines, $priced] = $this->lines($claim, $previous['lines'] ?? []);
+        $variationLines = $this->variationLines($claim, $previous['variation_lines'] ?? []);
         $contractValue = ContractDraftAdministration::contentDigest($contract)['contract_value_minor'];
         $advanceDue = Money::basisPointShareMinor($contractValue, $rules->advanceBasisPoints);
         $advancePaid = $advanceDue === 0 ? 0 : $this->advance->paidMinor($contractId);
-        // Variations join the certificate in part 4 of the spec; until then nothing certifies one.
-        $toDate = CertificateMoney::toDate($rules, $contractValue, $advancePaid, array_sum(array_column($lines, 'amount_to_date_minor')), 0);
+        $toDate = CertificateMoney::toDate($rules, $contractValue, $advancePaid,
+            array_sum(array_column($lines, 'amount_to_date_minor')), array_sum(array_column($variationLines, 'amount_to_date_minor')));
         $calculation = [
             'certificate_number' => ($latest === null ? 0 : (int) $latest->certificate_number) + 1,
             'currency' => $contract->currency === null ? null : (string) $contract->currency,
@@ -55,13 +56,14 @@ final readonly class CertificateCalculation
             'contract_value_minor' => $contractValue,
             'advance_paid_minor' => $advancePaid,
             'lines' => $lines,
+            'variation_lines' => $variationLines,
             'before' => $previousFigures ?? self::zero(count($rules->deductions)),
             'this_certificate' => CertificateMoney::thisCertificate($toDate, $previousFigures),
             'to_date' => $toDate,
         ];
         $digest = hash('sha256', json_encode([(string) $claim->id, (int) $claim->business_version, $calculation], JSON_THROW_ON_ERROR));
         $blocked = match (true) {
-            ! $priced || $calculation['currency'] === null => self::BLOCKED_PRICES,
+            ! $priced || ($lines === [] && $variationLines === []) || $calculation['currency'] === null => self::BLOCKED_PRICES,
             $advancePaid < $advanceDue => self::BLOCKED_ADVANCE,
             default => null,
         };
@@ -123,7 +125,48 @@ final readonly class CertificateCalculation
             ];
         }
 
-        return [$lines, $priced && $lines !== []];
+        return [$lines, $priced];
+    }
+
+    /**
+     * Each variation that has been on a certificate, or is on this claim: its approved value times the % certified to date.
+     *
+     * @param  list<array<string,mixed>>  $previousLines
+     * @return list<array<string,mixed>>
+     */
+    private function variationLines(object $claim, array $previousLines): array
+    {
+        $lines = array_column($previousLines, null, 'variation_order_id');
+        foreach ($lines as &$line) {
+            $line = [...$line, 'basis_points_before' => $line['basis_points_to_date'], 'amount_before_minor' => $line['amount_to_date_minor'], 'amount_this_minor' => 0];
+        }
+        unset($line);
+        $now = DB::table('payment_ipc_claim_variation_lines as line')
+            ->join('payment_variation_order_versions as version', function ($join): void {
+                $join->on('version.variation_order_id', '=', 'line.variation_order_id')->on('version.business_version', '=', 'line.variation_business_version');
+            })
+            ->where('line.claim_id', $claim->id)->whereNotNull('line.certified_basis_points')
+            ->first(['line.variation_order_id', 'line.value_minor', 'line.certified_basis_points', 'version.work_item_code', 'version.changed_scope']);
+        if ($now !== null) {
+            $id = (string) $now->variation_order_id;
+            $before = (int) ($lines[$id]['amount_before_minor'] ?? 0);
+            $amount = Money::basisPointShareMinor((int) $now->value_minor, (int) $now->certified_basis_points);
+            $lines[$id] = [
+                'variation_order_id' => $id, 'item_code' => (string) $now->work_item_code, 'description' => (string) $now->changed_scope,
+                'value_minor' => (int) $now->value_minor, 'basis_points_before' => (int) ($lines[$id]['basis_points_before'] ?? 0),
+                'basis_points_to_date' => (int) $now->certified_basis_points, 'amount_before_minor' => $before,
+                'amount_this_minor' => $amount - $before, 'amount_to_date_minor' => $amount,
+            ];
+        }
+        ksort($lines);
+
+        // One order of keys whether the line is new or came back from saved JSON: the digest depends on it.
+        return array_map(static fn (array $line): array => [
+            'variation_order_id' => (string) $line['variation_order_id'], 'item_code' => (string) $line['item_code'], 'description' => (string) $line['description'],
+            'value_minor' => (int) $line['value_minor'], 'basis_points_before' => (int) $line['basis_points_before'],
+            'basis_points_to_date' => (int) $line['basis_points_to_date'], 'amount_before_minor' => (int) $line['amount_before_minor'],
+            'amount_this_minor' => (int) $line['amount_this_minor'], 'amount_to_date_minor' => (int) $line['amount_to_date_minor'],
+        ], array_values($lines));
     }
 
     private static function plain(BigDecimal $quantity): string

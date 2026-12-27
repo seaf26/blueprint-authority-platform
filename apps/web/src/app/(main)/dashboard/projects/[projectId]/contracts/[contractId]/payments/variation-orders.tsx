@@ -2,6 +2,8 @@
 
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
@@ -79,6 +81,12 @@ type Props = {
   locale: DashboardLocale;
   initial: History;
   prefill?: VariationPrefill | null;
+  /** The contract has signed payment rules, so approved variations can be claimed (spec 363, part 4). */
+  withRules?: boolean;
+  /** The contract's currency, when the reader's role sees money. */
+  currency?: string | null;
+  /** Approved variations whose value can be paid as written; these can no longer be revised. */
+  payableIds?: string[];
 };
 
 const PREFILL_NOTE = {
@@ -90,15 +98,15 @@ function csrfToken(): string | null {
   return typeof document === "undefined" ? null : document.cookie.match(/(?:^|;\s*)blueprint-csrf=([^;]+)/)?.[1] ?? null;
 }
 
-function emptyDraft(): Draft {
-  return { workItemId: "", origin: "", reason: "", changedScope: "", estimatedValue: "", currency: "", timeImpact: "", evidenceIds: "" };
+function emptyDraft(currency: string | null = null): Draft {
+  return { workItemId: "", origin: "", reason: "", changedScope: "", estimatedValue: "", currency: currency ?? "", timeImpact: "", evidenceIds: "" };
 }
 
 type VariationOrderCopy = (typeof dashboardMessages)[DashboardLocale]["workspace"]["payments"]["variationOrders"];
 
 function stateStatus(state: ProposalVersion["state"]): StatusKey {
   if (state === "rejected") return "rejected";
-  if (state === "approvals-recorded-work-start-unverified") return "at-risk";
+  if (state === "approvals-recorded-work-start-unverified") return "approved";
   return state === "re-scope-approved" || state === "owner-value-approved" ? "in-review" : "pending";
 }
 
@@ -109,10 +117,11 @@ function stateCopy(state: ProposalVersion["state"], copy: VariationOrderCopy) {
         : state === "approvals-recorded-work-start-unverified" ? copy.workStartUnverified : copy.proposed;
 }
 
-export function VariationOrders({ contractId, contractBusinessVersion, locale, initial, prefill }: Props) {
+export function VariationOrders({ contractId, contractBusinessVersion, locale, initial, prefill, withRules = false, currency = null, payableIds = [] }: Props) {
   const copy = dashboardMessages[locale].workspace.payments.variationOrders;
+  const router = useRouter();
   const [history, setHistory] = useState<History>(initial);
-  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...(prefill?.draft ?? {}) }));
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(currency), ...(prefill?.draft ?? {}) }));
   const [prefillShown, setPrefillShown] = useState(Boolean(prefill));
   useEffect(() => {
     // Opened from a change request: bring the filled-in proposal into view once the tab has opened.
@@ -175,8 +184,10 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
       setRetry(null);
       clearDirty(dirtyKey);
       setMessage(copy.recorded);
-      if (action === "raise" || action === "revise") { setDraft(emptyDraft()); setEditing(null); setPrefillShown(false); }
+      if (action === "raise" || action === "revise") { setDraft(emptyDraft(currency)); setEditing(null); setPrefillShown(false); }
       await refresh();
+      // The card above is drawn on the server: two approvals put the variation on it.
+      router.refresh();
     } catch {
       setRetry({ key: retryKey, commandId });
       setMessage(copy.failed);
@@ -220,7 +231,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
   function discardRevision() {
     clearDirty(proposalDirtyKey);
     setEditing(null);
-    setDraft(emptyDraft());
+    setDraft(emptyDraft(currency));
   }
 
   function requestCancelRevision() {
@@ -249,7 +260,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <Alert><AlertDescription>{copy.paymentGate}</AlertDescription></Alert>
+        {withRules ? null : <Alert><AlertDescription>{copy.paymentGate}</AlertDescription></Alert>}
         {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-sm font-medium text-warning">{copy.unsavedChanges}</p> : null}
         {message ? <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{message}</p> : null}
         {failed || denied ? <p role="status" className="text-sm text-muted-foreground">{denied ? copy.denied : copy.unavailable}</p> : null}
@@ -313,7 +324,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
                                 markDirty(`decision:${item.variationOrderId}:${version.businessVersion}:${role}`);
                                 setRationales((current) => ({ ...current, [key]: event.target.value }));
                               }} placeholder={copy.rationale} />
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                                 <Button type="button" size="sm" disabled={working} variant={(decisions[key] ?? "approved") === "approved" ? "default" : "outline"} onClick={() => {
                                   markDirty(`decision:${item.variationOrderId}:${version.businessVersion}:${role}`);
                                   setDecisions((current) => ({ ...current, [key]: "approved" }));
@@ -327,9 +338,11 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
                             </form>
                           );
                         })}
-                        <Button type="button" variant="outline" disabled={working} onClick={() => {
-                          requestRevision(item.variationOrderId, version);
-                        }}>{copy.revise}</Button>
+                        {version.state === "approvals-recorded-work-start-unverified" && payableIds.includes(item.variationOrderId) ? null : (
+                          <Button type="button" variant="outline" disabled={working} onClick={() => {
+                            requestRevision(item.variationOrderId, version);
+                          }}>{copy.revise}</Button>
+                        )}
                       </div>
                     ) : null}
                   </CardContent>
@@ -359,6 +372,9 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
               <Field label={copy.origin} value={draft.origin} onChange={(origin) => updateDraft({ origin })} required disabled={working} />
               <Field label={copy.estimatedValue} value={draft.estimatedValue} onChange={(estimatedValue) => updateDraft({ estimatedValue })} required inputMode="decimal" disabled={working} />
               <Field label={copy.currency} value={draft.currency} onChange={(currency) => updateDraft({ currency })} required disabled={working} />
+              {withRules ? (
+                <p className="text-xs text-muted-foreground sm:col-span-2">{copy.valueRule.replace("{currency}", currency ? ` (${currency})` : "")}</p>
+              ) : null}
               <Field label={copy.timeImpact} value={draft.timeImpact} onChange={(timeImpact) => updateDraft({ timeImpact })} required disabled={working} />
               <div className="space-y-2 sm:col-span-2">
                 <Label>{copy.reason}</Label><Textarea required maxLength={4000} disabled={working} value={draft.reason} onChange={(event) => updateDraft({ reason: event.target.value })} />

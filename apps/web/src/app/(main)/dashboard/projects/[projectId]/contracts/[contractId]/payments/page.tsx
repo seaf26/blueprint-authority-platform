@@ -26,6 +26,7 @@ import {
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { paymentCertificate, type PaymentCertificates, paymentCertificates } from "@/server/payment-certificates";
+import { variationPayments } from "@/server/payment-variations";
 import { changeNumber, voPrefill } from "@/lib/site/change-log";
 import { chosenOf } from "@/lib/site/forms/site-forms";
 import { siteFormRead } from "@/server/site-forms";
@@ -46,6 +47,7 @@ import { ContractorIpcQuantityDisputes } from "./contractor-ipc-quantity-dispute
 import { ReIpcQuantityDisputes } from "./re-ipc-quantity-disputes";
 import { CompletionDefectsHistory } from "./completion-defects-history";
 import { type VariationPrefill, VariationOrders } from "./variation-orders";
+import { VariationWork } from "./variation-work";
 import { PaymentCertificatesCard } from "./payment-certificates-card";
 import { type MoneyPreview, paymentFigures } from "./payment-figures.mjs";
 import { PaymentsOverview } from "./payments-overview";
@@ -105,7 +107,10 @@ export default async function Page({ params, searchParams }: Props) {
   const prefill = await changePrefill(handle, contractId, typeof fromChange === "string" ? fromChange : null, variationHistory);
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (completionHistory.status === "unauthenticated") redirect("/auth/v2/login");
-  const certificatesRead = await paymentCertificates(handle, contractId);
+  const [certificatesRead, variations] = await Promise.all([
+    paymentCertificates(handle, contractId),
+    variationPayments(handle, contractId),
+  ]);
   const certificates = certificatesRead.status === "ready" ? certificatesRead.data : null;
   // Spec 363: people whose role sees only the stage of a certificate get the list below instead of the money overview.
   const overview = certificates && !certificates.sees_amounts ? null : await ownerPaymentsOverview(handle, contractId, timeZone, certificates);
@@ -151,6 +156,7 @@ export default async function Page({ params, searchParams }: Props) {
           <>
             <div className="flex flex-col gap-6">
               <ContractorIpcClaims contractId={contractId} locale={locale} projectId={projectId} />
+              <VariationWork locale={locale} contractId={contractId} contractPath={contractPath} data={variations} view="todo" />
               <QsIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
               <ReIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
               <ReIpcOwnerDisputeQueue contractId={contractId} locale={locale} timeZone={timeZone} />
@@ -188,7 +194,21 @@ export default async function Page({ params, searchParams }: Props) {
             <EmptyState className="hidden only:flex" title={copy.tabs.historyEmpty} />
           </div>
         }
-        variations={<VariationOrders contractId={contractId} contractBusinessVersion={contract.businessVersion} locale={locale} initial={variationHistory} prefill={prefill} />}
+        variations={
+          <>
+            <VariationWork locale={locale} contractId={contractId} contractPath={contractPath} data={variations} view="all" />
+            <VariationOrders
+              contractId={contractId}
+              contractBusinessVersion={contract.businessVersion}
+              locale={locale}
+              initial={variationHistory}
+              prefill={prefill}
+              withRules={variations?.has_payment_rules === true}
+              currency={certificates?.currency ?? null}
+              payableIds={(variations?.items ?? []).filter((item) => item.payable).map((item) => item.variation_order_id)}
+            />
+          </>
+        }
         completion={
           <>
             <CompletionDefectsHistory
@@ -240,7 +260,13 @@ async function ownerPaymentsOverview(handle: string, contractId: string, timeZon
       }),
     ),
   ]);
-  const claims = queue.status === "ready" ? (queue.items ?? []) : [];
+  const claims = [
+    ...(queue.status === "ready" ? (queue.items ?? []) : []),
+    // Variation claims have no bill item, so the older queue does not list them.
+    ...(certificates?.items ?? [])
+      .filter((item) => item.variation && item.stage === "with-owner")
+      .map((item) => ({ claimId: item.claim_id, reCertifiedAt: item.certified_at ?? "" })),
+  ];
   const pending = await Promise.all(
     claims.map(async (claim) => {
       if (certificates?.has_payment_rules) {

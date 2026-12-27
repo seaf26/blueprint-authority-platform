@@ -578,7 +578,7 @@ When the decision is to proceed, the form shows **Open a variation order proposa
 
 ## Variation orders
 
-Open **Payments**, then the tab **Variations**. The contract must be active and the site open. The page records proposals and two decisions. It does not calculate money.
+Open **Payments**, then the tab **Variations**. The contract must be active and the site open. The page records proposals and two decisions, and shows the payment of approved variations.
 
 | Role | What it may do |
 | Contractor Site Manager | Raise a proposal and revise their own |
@@ -613,13 +613,26 @@ Under **RE scope decision** and **Owner CEO value decision**, choose **Approve**
 | RE scope approved | The Resident Engineer approved, the Owner has not decided |
 | Owner value approved | The Owner approved, the Resident Engineer has not decided |
 | Rejected | At least one of the two rejected |
-| Both approvals recorded; work start unverified | Both approved |
+| Approved by both | Both approved |
 
 > A decision cannot be changed. To answer a rejection, the person who raised it submits a new version, and both decisions are needed again.
 
-To revise, press **Submit a new version** on your proposal. It stays linked to the same work item and older versions remain in the history. After both approvals it can no longer be revised. A proposal marked "This proposal is for an earlier Contract version." can be read but not acted on.
+To revise, press **Submit a new version** on your proposal. It stays linked to the same work item and older versions remain in the history. After both approvals it can be revised only if its value can't be paid as written. A proposal marked "This proposal is for an earlier Contract version." can be read but not acted on.
 
-Approval does not add the value to the contract or to a claim. The page says: variations can't be added to a payment claim yet.
+Approval does not change the contract price. The value is paid through payment claims, as the work is done.
+
+## Paying an approved variation
+
+The contract needs signed payment rules. The value must be in the contract's currency with at most 2 decimals; otherwise submit a new version and have both decisions recorded again.
+
+| Step | Who | What they do |
+| 1 | Contractor Site Engineer | Open **Payments**. Under **Variation work waiting for you**, type the percentage done to date and press **Claim this work** |
+| 2 | Quantity Surveyor | Check the percentage. A lower one needs a reason |
+| 3 | Resident Engineer | Certify it. A lower one needs a reason. The payment period starts |
+| 4 | Owner CEO or Owner Finance | Open the certificate and approve the amount |
+| 5 | Finance and contractor | Record the payment and confirm receipt, as for any certificate |
+
+The percentage is the total done since the variation started. It must be above what was already approved and can't pass 100. Until the claim is approved, the person holding it can **Send back** with a reason; nothing is paid for it and the contractor claims again. One variation has one claim under way at a time.
 
 | Message | What to do |
 | Complete every required field and enter valid exact IDs. | Fill every field and check the identifiers |

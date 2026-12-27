@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { cn } from "cn";
 
 import { StatStrip } from "@/components/app/stat-strip";
@@ -49,6 +51,13 @@ export function PaymentsOverview({
   );
   const date = (value: string | null) => (value ? formatProjectDate(value, locale, timeZone) : "—");
 
+  // Long money figures shrink to their card instead of running into the next one.
+  const fitted = (value: ReactNode) => (
+    <span className="@container block">
+      <span className="block text-[clamp(1rem,10cqw,2.25rem)]">{value}</span>
+    </span>
+  );
+
   return (
     <>
       {terms ? (
@@ -98,13 +107,13 @@ export function PaymentsOverview({
           {
             id: "paid",
             label: copy.statPaid,
-            value: money(figures.paidMinor),
+            value: fitted(money(figures.paidMinor)),
             note: interpolate(copy.statPaidNote, { count: count.format(figures.counts.paid) }),
           },
           {
             id: "balance",
             label: copy.statBalance,
-            value: money(figures.balanceMinor),
+            value: fitted(money(figures.balanceMinor)),
             note: interpolate(copy.statBalanceNote, { count: count.format(figures.overdueCount) }),
           },
         ]}

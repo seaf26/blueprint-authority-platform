@@ -236,6 +236,92 @@ paths:
           content: { application/octet-stream: { schema: { type: string, contentMediaType: application/octet-stream } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-variations:
+    get:
+      operationId: listVariationPayments
+      summary: Every approved variation, the % already paid and the claim under way.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Values are absent when sees_amounts is false., content: { application/json: { schema: { $ref: '#/components/schemas/VariationListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-variation-claims:
+    post:
+      operationId: claimVariationPayment
+      summary: The contractor asks to be paid for a % done to date of one approved variation.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VariationClaimRequest' } } }
+      responses:
+        '200': { description: Replay of the same step, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: 'NO_PAYMENT_RULES, NOT_APPROVED, VALUE_UNCLEAR, CLAIM_OPEN or VERSION_CONFLICT.' }
+        '422': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: 'VALIDATION_FAILED, PERCENT_INVALID or REASON_REQUIRED.' }
+  /api/v1/contracts/{contractId}/payment-variation-claims/{claimId}/commands:check:
+    post:
+      operationId: checkVariationClaim
+      summary: The Quantity Surveyor checks the % claimed.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VariationDecisionRequest' } } }
+      responses:
+        '200': { description: Replay of the same step, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: VERSION_CONFLICT. }
+        '422': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: 'VALIDATION_FAILED, PERCENT_INVALID or REASON_REQUIRED.' }
+  /api/v1/contracts/{contractId}/payment-variation-claims/{claimId}/commands:certify:
+    post:
+      operationId: certifyVariationClaim
+      summary: The Resident Engineer certifies the % and the claim; the payment period starts.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VariationDecisionRequest' } } }
+      responses:
+        '200': { description: Replay of the same step, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: 'CHECK_REQUIRED or VERSION_CONFLICT.' }
+        '422': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: 'VALIDATION_FAILED, PERCENT_INVALID or REASON_REQUIRED.' }
+  /api/v1/contracts/{contractId}/payment-variation-claims/{claimId}/commands:send-back:
+    post:
+      operationId: sendBackVariationClaim
+      summary: Whoever holds the claim refuses it with a reason; nothing is paid for it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VariationSendBackRequest' } } }
+      responses:
+        '200': { description: Replay of the same step, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/VariationStepEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: VERSION_CONFLICT. }
+        '422': { content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }, description: 'VALIDATION_FAILED, PERCENT_INVALID or REASON_REQUIRED.' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   responses:
@@ -342,6 +428,91 @@ components:
         difference_minor: { type: [integer, 'null'] }
         reason: { type: [string, 'null'] }
         paid_minor: { type: integer, minimum: 0 }
+        variation:
+          description: Set on a variation claim, which has no bill-item line.
+          type: [object, 'null']
+    VariationClaimRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, variation_order_id, percent_basis_points]
+      properties:
+        command_id: { type: string, format: uuid }
+        variation_order_id: { type: string, format: uuid }
+        percent_basis_points: { type: integer, minimum: 1, maximum: 10000, description: Done to date; above what was already approved. }
+    VariationDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [percent_basis_points]
+      properties:
+        percent_basis_points: { type: integer, minimum: 0, maximum: 10000 }
+        reason: { type: [string, 'null'], maxLength: 2000, description: Needed when the % is lower than the step before. }
+    VariationSendBackRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    VariationStepEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [outcome]
+          properties:
+            outcome: { type: string, enum: [committed, historical-result] }
+            claim_id: { type: string, format: uuid }
+    VariationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [contract_id, has_payment_rules, sees_amounts, items]
+          properties:
+            contract_id: { type: string, format: uuid }
+            has_payment_rules: { type: boolean }
+            sees_amounts: { type: boolean }
+            currency: { type: [string, 'null'] }
+            items: { type: array, items: { $ref: '#/components/schemas/VariationPayment' } }
+    VariationPayment:
+      type: object
+      additionalProperties: false
+      required: [variation_order_id, business_version, item_code, changed_scope, payable, paid_basis_points, can_claim, claim]
+      properties:
+        variation_order_id: { type: string, format: uuid }
+        business_version: { type: integer, minimum: 1 }
+        item_code: { type: string }
+        changed_scope: { type: string }
+        payable: { type: boolean, description: False when the value or currency is not clear. }
+        value_minor: { type: [integer, 'null'], minimum: 1 }
+        paid_basis_points: { type: integer, minimum: 0, maximum: 10000 }
+        can_claim: { type: boolean }
+        claim:
+          oneOf:
+            - { $ref: '#/components/schemas/VariationClaim' }
+            - { type: 'null' }
+    VariationClaim:
+      type: object
+      additionalProperties: false
+      required: [claim_id, stage, claimed_basis_points, checked_basis_points, checked_reason, certified_basis_points, certified_reason, returned_reason, can_check, can_certify, can_approve, can_send_back]
+      properties:
+        claim_id: { type: string, format: uuid }
+        stage: { type: string, enum: [with-quantity-surveyor, with-resident-engineer, with-owner, returned] }
+        claimed_basis_points: { type: integer }
+        checked_basis_points: { type: [integer, 'null'] }
+        checked_reason: { type: [string, 'null'] }
+        certified_basis_points: { type: [integer, 'null'] }
+        certified_reason: { type: [string, 'null'] }
+        returned_reason: { type: [string, 'null'] }
+        can_check: { type: boolean }
+        can_certify: { type: boolean }
+        can_approve: { type: boolean }
+        can_send_back: { type: boolean }
     Figures:
       type: object
       additionalProperties: false
@@ -390,6 +561,22 @@ components:
               quantity_before: { type: string }
               quantity_this: { type: string }
               quantity_to_date: { type: string }
+              amount_before_minor: { type: integer }
+              amount_this_minor: { type: integer }
+              amount_to_date_minor: { type: integer }
+        variation_lines:
+          type: array
+          description: Absent on certificates approved before variations could be paid.
+          items:
+            type: object
+            required: [variation_order_id, item_code, description, value_minor, basis_points_before, basis_points_to_date, amount_before_minor, amount_this_minor, amount_to_date_minor]
+            properties:
+              variation_order_id: { type: string, format: uuid }
+              item_code: { type: string }
+              description: { type: string }
+              value_minor: { type: integer }
+              basis_points_before: { type: integer }
+              basis_points_to_date: { type: integer }
               amount_before_minor: { type: integer }
               amount_this_minor: { type: integer }
               amount_to_date_minor: { type: integer }

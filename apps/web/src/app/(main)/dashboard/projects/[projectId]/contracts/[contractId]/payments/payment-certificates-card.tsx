@@ -7,8 +7,9 @@ import { contractPaymentCopy } from "@/lib/i18n/contract-payment-copy";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
+import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 import { formatProjectDate } from "@/lib/i18n/project-date";
-import { stageBadge } from "@/lib/payment-certificate-rows.mjs";
+import { percentText, stageBadge } from "@/lib/payment-certificate-rows.mjs";
 import type { PaymentCertificates } from "@/server/payment-certificates";
 
 /** Every certificate and where it is now; amounts only for the roles that may see them (spec 363, section 10). */
@@ -76,6 +77,16 @@ export function PaymentCertificatesCard({
                         </>
                       )}
                     </Link>
+                    {item.variation ? (
+                      <p className="text-xs">
+                        {variationPaymentCopy[locale].work} <bdi dir="ltr">{item.variation.item_code}</bdi> ·{" "}
+                        {percentText(
+                          item.variation.certified_basis_points ?? item.variation.claimed_basis_points,
+                          locale,
+                        )}{" "}
+                        {variationPaymentCopy[locale].done}
+                      </p>
+                    ) : null}
                     <p className="text-muted-foreground text-xs">
                       {item.submitted_at ? interpolate(copy.submitted, { date: date(item.submitted_at) }) : null}
                       {item.payment_due_date && item.stage !== "paid"
