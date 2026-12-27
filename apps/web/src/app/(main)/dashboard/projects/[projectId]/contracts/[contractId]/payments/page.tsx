@@ -25,6 +25,7 @@ import {
   variationOrderHistory,
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { paymentCertificate, type PaymentCertificates, paymentCertificates } from "@/server/payment-certificates";
 import { changeNumber, voPrefill } from "@/lib/site/change-log";
 import { chosenOf } from "@/lib/site/forms/site-forms";
 import { siteFormRead } from "@/server/site-forms";
@@ -45,6 +46,7 @@ import { ContractorIpcQuantityDisputes } from "./contractor-ipc-quantity-dispute
 import { ReIpcQuantityDisputes } from "./re-ipc-quantity-disputes";
 import { CompletionDefectsHistory } from "./completion-defects-history";
 import { type VariationPrefill, VariationOrders } from "./variation-orders";
+import { PaymentCertificatesCard } from "./payment-certificates-card";
 import { type MoneyPreview, paymentFigures } from "./payment-figures.mjs";
 import { PaymentsOverview } from "./payments-overview";
 import { ProjectNotificationsPanel } from "../../../project-notifications-panel";
@@ -103,7 +105,12 @@ export default async function Page({ params, searchParams }: Props) {
   const prefill = await changePrefill(handle, contractId, typeof fromChange === "string" ? fromChange : null, variationHistory);
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (completionHistory.status === "unauthenticated") redirect("/auth/v2/login");
-  const overview = await ownerPaymentsOverview(handle, contractId, timeZone);
+  const certificatesRead = await paymentCertificates(handle, contractId);
+  const certificates = certificatesRead.status === "ready" ? certificatesRead.data : null;
+  // Spec 363: people whose role sees only the stage of a certificate get the list below instead of the money overview.
+  const overview = certificates && !certificates.sees_amounts ? null : await ownerPaymentsOverview(handle, contractId, timeZone, certificates);
+  const withRules = certificates?.has_payment_rules === true;
+  const contractPath = `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`;
 
   return (
     <PageFrame locale={locale}>
@@ -125,7 +132,10 @@ export default async function Page({ params, searchParams }: Props) {
         }
       />
       {overview ? (
-        <PaymentsOverview locale={locale} timeZone={timeZone} projectId={projectId} contractId={contractId} figures={overview.figures} terms={overview.terms} />
+        <PaymentsOverview locale={locale} timeZone={timeZone} projectId={projectId} contractId={contractId} figures={overview.figures} terms={overview.terms} withRules={withRules} />
+      ) : null}
+      {withRules || !overview ? (
+        <PaymentCertificatesCard locale={locale} timeZone={timeZone} contractPath={contractPath} data={certificates} />
       ) : null}
       <ProjectNotificationsPanel
         projectId={projectId}
@@ -144,7 +154,7 @@ export default async function Page({ params, searchParams }: Props) {
               <QsIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
               <ReIpcCertificationQueue contractId={contractId} locale={locale} timeZone={timeZone} />
               <ReIpcOwnerDisputeQueue contractId={contractId} locale={locale} timeZone={timeZone} />
-              <OwnerIpcInstructionQueue contractId={contractId} locale={locale} timeZone={timeZone} />
+              <OwnerIpcInstructionQueue contractId={contractId} locale={locale} timeZone={timeZone} certificatesPath={withRules ? `${contractPath}/payments/certificates` : null} />
               <OwnerIpcQuantityDisputes contractId={contractId} locale={locale} timeZone={timeZone} />
               <ContractorIpcQuantityDisputes contractId={contractId} locale={locale} />
               <ReIpcQuantityDisputes contractId={contractId} locale={locale} />
@@ -167,7 +177,14 @@ export default async function Page({ params, searchParams }: Props) {
             <QsIpcDecisionHistory contractId={contractId} locale={locale} timeZone={timeZone} />
             <ReIpcCertificationHistory contractId={contractId} locale={locale} timeZone={timeZone} />
             <OwnerIpcDisputeHistory contractId={contractId} locale={locale} timeZone={timeZone} />
-            <PaymentIpcStatusHistory contractId={contractId} locale={locale} timeZone={timeZone} />
+            <PaymentIpcStatusHistory
+              contractId={contractId}
+              locale={locale}
+              timeZone={timeZone}
+              certificatesPath={withRules ? `${contractPath}/payments/certificates` : null}
+              nothingToPay={(certificates?.items ?? []).filter((item) => item.stage === "nothing-to-pay").map((item) => item.claim_id)}
+              seesAmounts={certificates?.sees_amounts !== false}
+            />
             <EmptyState className="hidden only:flex" title={copy.tabs.historyEmpty} />
           </div>
         }
@@ -196,15 +213,17 @@ export default async function Page({ params, searchParams }: Props) {
 }
 
 /** Shown only to accounts that can read the Owner's approved certificates; others keep the page as before. */
-async function ownerPaymentsOverview(handle: string, contractId: string, timeZone: string) {
+async function ownerPaymentsOverview(handle: string, contractId: string, timeZone: string, certificates: PaymentCertificates | null) {
   const history = await paymentIpcStatusHistory(handle, contractId);
   if (history.status !== "ready" || !history.items) return null;
   const contractPath = `/api/v1/contracts/${encodeURIComponent(contractId)}`;
+  // A certificate that came to zero has no payment to follow.
+  const nothingToPay = new Set((certificates?.items ?? []).filter((item) => item.stage === "nothing-to-pay").map((item) => item.claim_id));
   const [queue, draft, approved] = await Promise.all([
     pendingOwnerIpcClaims(handle, contractId),
     onboardingSessionRequest(handle, "GET", `${contractPath}/draft`),
     Promise.all(
-      history.items.map(async (item) => {
+      history.items.filter((item) => !nothingToPay.has(item.ipcVersionRef.recordId)).map(async (item) => {
         const ipcId = item.ipcVersionRef.recordId;
         const [position, due] = await Promise.all([
           ipcPaymentPosition(handle, contractId, ipcId),
@@ -224,6 +243,15 @@ async function ownerPaymentsOverview(handle: string, contractId: string, timeZon
   const claims = queue.status === "ready" ? (queue.items ?? []) : [];
   const pending = await Promise.all(
     claims.map(async (claim) => {
+      if (certificates?.has_payment_rules) {
+        const read = await paymentCertificate(handle, contractId, claim.claimId);
+        const { calculation, payment_due_date } = read.status === "ready" ? read.data.certificate : { calculation: null, payment_due_date: null };
+        // The full certificate amount; its parts are shown on the certificate itself.
+        const preview: MoneyPreview | null = calculation
+          ? { currency: calculation.currency, gross_minor: calculation.this_certificate.work, retention_minor: calculation.this_certificate.retention, net_minor: Math.max(0, calculation.this_certificate.to_pay), complete: calculation.blocked_reason !== "prices-missing", payment_due_date }
+          : null;
+        return { claimId: claim.claimId, reCertifiedAt: claim.reCertifiedAt, preview };
+      }
       const preview = await onboardingSessionRequest(
         handle,
         "GET",

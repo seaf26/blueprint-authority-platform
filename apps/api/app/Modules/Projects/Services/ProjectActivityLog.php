@@ -44,6 +44,7 @@ final readonly class ProjectActivityLog
         ['table' => 'contract_completion_audits', 'phase' => 'contract', 'record' => 'record_id', 'contract' => 'contract_id', 'company' => 'company_id'],
         ['table' => 'site_audits', 'phase' => 'site', 'record' => 'record_id', 'contract' => null, 'company' => 'company_id'],
         ['table' => 'payment_ipc_audits', 'phase' => 'payments', 'record' => 'record_id', 'contract' => 'contract_id', 'company' => 'company_id'],
+        ['table' => 'payment_contract_audits', 'phase' => 'payments', 'record' => 'record_id', 'contract' => 'contract_id', 'company' => 'company_id'],
         ['table' => 'payment_variation_order_audits', 'phase' => 'payments', 'record' => 'variation_order_id', 'contract' => 'contract_id', 'company' => 'company_id'],
         // List downloads: each row names its own phase (project for the activity log, payments for a ledger).
         ['table' => 'project_export_audits', 'phase' => null, 'record' => 'record_id', 'contract' => 'contract_id', 'company' => 'company_id'],

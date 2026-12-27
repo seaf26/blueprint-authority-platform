@@ -76,6 +76,7 @@ test("every onboarding route maps to exactly the documented API operation", asyn
     ["app/api/contracts/[contractId]/draft/route.ts", ["/draft"]],
     ["app/api/contracts/[contractId]/draft/boq/route.ts", ["unit_rate_minor", '"PUT"']],
     ["app/api/contracts/[contractId]/draft/commercial-terms/route.ts", ["commercial-terms", '"PUT"']],
+    ["app/api/contracts/[contractId]/draft/payment-rules/route.ts", ["draft/payment-rules", "after_retention", '"PUT"']],
     ["app/api/contracts/[contractId]/signatures/route.ts", ["content_digest", "/signatures"]],
     ["app/api/contracts/[contractId]/payment-ipc-claims/[claimId]/money-preview/route.ts", ["money-preview"]],
     ["app/api/onboarding/[step]/route.ts", ["/api/v1/invitations/accept", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"]],

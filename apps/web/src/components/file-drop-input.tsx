@@ -135,7 +135,7 @@ export function FileDropInput({ className, ref, accept, multiple, disabled, type
   if (dragging) title = words.dropping;
 
   return (
-    <div className={cn("grid min-w-0 gap-2", className)} data-slot="file-drop">
+    <div className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2", className)} data-slot="file-drop">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: only takes dropped files; the real file input inside stays the keyboard and screen-reader control. A div, not a label, because some forms already wrap the upload in their own label. */}
       <div
         className={cn(
@@ -172,7 +172,7 @@ export function FileDropInput({ className, ref, accept, multiple, disabled, type
         </p>
       ) : null}
       {files.length > 0 ? (
-        <div className="grid gap-1">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
           <ul className="divide-y rounded-lg border">
             {files.map((file, index) => {
               const { label, Icon } = kindOf(file);

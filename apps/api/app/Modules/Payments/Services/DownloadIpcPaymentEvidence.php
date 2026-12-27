@@ -142,17 +142,9 @@ final readonly class DownloadIpcPaymentEvidence
                 ['owner-finance'], phase: 'Payment', recordState: 'OwnerApproved',
             ));
         }
-        if ($isOwner && $this->access->allows(new ScopedAccessRequest(
-            $accountId, 'payment.installment.verify', $scope, AppointmentRequirement::None, now(),
-            ['owner-finance'], phase: 'Payment', recordState: 'OwnerApproved',
-        ))) {
-            return true;
-        }
 
-        return $this->access->allows(new ScopedAccessRequest(
-            $accountId, 'contract.read', $scope, AppointmentRequirement::None, now(),
-            phase: 'Contracts', recordState: $contract->state,
-        ));
+        // A bank transfer shows its amount, so it follows who sees the money.
+        return CertificateMoneyAccess::seesAmounts($this->access, $accountId, $companyId, $contract);
     }
 
     private function available(?SiteContractSnapshot $contract): bool

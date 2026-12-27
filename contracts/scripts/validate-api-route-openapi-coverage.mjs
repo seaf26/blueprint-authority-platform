@@ -21,6 +21,7 @@ const approvedContractFiles = [
   "openapi/two-step-sign-in.yaml",
   "openapi/site-forms.yaml",
   "openapi/payments-approved-payable.yaml",
+  "openapi/payments-money.yaml",
   "openapi/project-activity.yaml",
   "openapi/tender-award.yaml",
   "openapi/tender-prequalification-questionnaire.yaml",

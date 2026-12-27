@@ -105,7 +105,12 @@ export async function onboardingSessionDownload(handle: string, path: string): P
 }
 
 /** Sends one multipart form (for example a document upload plus fields) for a signed-in session. */
-export async function onboardingSessionMultipart(handle: string, path: string, form: FormData): Promise<OnboardingResult> {
+export async function onboardingSessionMultipart(
+  handle: string,
+  path: string,
+  form: FormData,
+  extraHeaders: Record<string, string> = {},
+): Promise<OnboardingResult> {
   let url: URL;
   try {
     url = new URL(path, baseUrl());
@@ -113,7 +118,7 @@ export async function onboardingSessionMultipart(handle: string, path: string, f
     return { status: "unavailable", httpStatus: 502 };
   }
   const result = await requestWithCurrentSession(handle, { getSessionCredentials, refreshTokens, rotateSession }, (accessToken) =>
-    fetch(url, { method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` }, body: form }),
+    fetch(url, { method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, ...extraHeaders }, body: form }),
   );
   if (result.status === "unauthenticated") return { status: "unauthenticated", httpStatus: 401 };
   if (result.status === "unavailable") return { status: "unavailable", httpStatus: 502 };

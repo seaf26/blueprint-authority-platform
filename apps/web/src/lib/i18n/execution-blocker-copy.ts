@@ -14,6 +14,7 @@ export const executionBlockerCopy: Record<
     boqEmpty: string;
     boqLineMissingRate: string;
     commercialTermsMissing: string;
+    paymentRulesMissing: string;
     inspectionSlaMissing: string;
     handoverTitle: string;
     handoverNotSigner: string;
@@ -39,6 +40,7 @@ export const executionBlockerCopy: Record<
     boqEmpty: "The bill of quantities is empty. The priced lines must be added first.",
     boqLineMissingRate: "Some lines in the bill of quantities have no unit rate. Every line needs a price.",
     commercialTermsMissing: "The commercial terms are not complete. The currency, payment period and completion date must all be set.",
+    paymentRulesMissing: "The payment rules are not set yet: advance payment, retention limit, VAT and deductions.",
     inspectionSlaMissing: "The inspection response times for this contract are not set yet.",
     handoverTitle: "Why you can't sign this handover",
     handoverNotSigner: "Your account is not one of the three people named to sign this handover.",
@@ -65,6 +67,7 @@ export const executionBlockerCopy: Record<
     boqEmpty: "جدول الكميات فارغ. يجب إضافة البنود المسعّرة أولاً.",
     boqLineMissingRate: "بعض بنود جدول الكميات بلا سعر وحدة. كل بند يحتاج إلى سعر.",
     commercialTermsMissing: "الشروط التجارية غير مكتملة. يجب تحديد العملة ومدة السداد وتاريخ الإنجاز.",
+    paymentRulesMissing: "لم تُحدد قواعد الدفع بعد: الدفعة المقدمة وحد المحتجز وضريبة القيمة المضافة والاستقطاعات.",
     inspectionSlaMissing: "لم تُحدَّد بعد مُدد الرد على طلبات الفحص لهذا العقد.",
     handoverTitle: "لماذا لا يمكنك توقيع محضر التسليم هذا",
     handoverNotSigner: "حسابك ليس من الأشخاص الثلاثة المحددين لتوقيع محضر التسليم هذا.",
@@ -103,6 +106,7 @@ export function contractSigningBlockers(
     "boq-empty": copy.boqEmpty,
     "boq-line-missing-rate": copy.boqLineMissingRate,
     "commercial-terms-missing": copy.commercialTermsMissing,
+    "payment-rules-missing": copy.paymentRulesMissing,
   };
   const draft = codes.filter((code) => code in draftReasons).map((code) => draftReasons[code]);
   const rows: Blocker[] = [];

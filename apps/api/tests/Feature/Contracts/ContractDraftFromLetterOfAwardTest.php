@@ -105,7 +105,7 @@ final class ContractDraftFromLetterOfAwardTest extends TestCase
         $this->putJson("/api/v1/contracts/{$contractId}/draft/commercial-terms", [
             'retention_basis_points' => 500, 'payment_period_days' => 30, 'completion_date' => now()->addYear()->format('Y-m-d'),
         ])->assertOk()->assertJsonPath('data.totals.retention_minor', 11481)->assertJsonPath('data.payment_period_days', 30)
-            ->assertJsonPath('data.signing_blockers', ['inspection-sla-not-configured']);
+            ->assertJsonPath('data.signing_blockers', ['payment-rules-missing', 'inspection-sla-not-configured'])->assertJsonPath('data.payment_rules', null);
 
         // Replacing the lines is allowed while Draft; duplicates and bad quantities are refused.
         $this->putJson("/api/v1/contracts/{$contractId}/draft/boq", ['items' => [$this->line('A-01', '1', 1), $this->line('A-01', '1', 1)]])->assertUnprocessable();
@@ -140,6 +140,7 @@ final class ContractDraftFromLetterOfAwardTest extends TestCase
         $this->grant('ceo', 'owner-ceo', 'contract.sign', 'contract', $this->tender, $contractId);
         $this->grant('director', 'contractor-director', 'contract.sign', 'contract', $this->tender, $contractId, $this->contractorCompany);
         $this->putJson("/api/v1/contracts/{$contractId}/draft/boq", ['items' => [$this->line('A-01', '10', 1000)]])->assertOk();
+        $this->putJson("/api/v1/contracts/{$contractId}/draft/payment-rules", ['advance_basis_points' => 1000, 'recovery_basis_points' => 1000, 'retention_limit_basis_points' => 500, 'completion_release_basis_points' => 5000, 'vat' => null, 'deductions' => []])->assertOk();
         $digest = $this->getJson("/api/v1/contracts/{$contractId}/draft")->json('data.content_digest');
 
         // Not ready: the inspection SLA has not been configured yet.
@@ -189,6 +190,120 @@ final class ContractDraftFromLetterOfAwardTest extends TestCase
         }
     }
 
+    public function test_the_payment_rules_are_saved_in_the_draft_and_bad_answers_are_refused(): void
+    {
+        // Spec 363. The rates are round examples, not tax rates.
+        $contractId = $this->readyDraft();
+        $url = "/api/v1/contracts/{$contractId}/draft/payment-rules";
+        $rules = $this->rules([
+            'vat' => ['basis_points' => 1000, 'after_recovery' => true, 'after_retention' => false],
+            'deductions' => [['name_en' => 'Example', 'name_ar' => 'مثال', 'basis_points' => 200, 'base' => 'net']],
+        ]);
+
+        Passport::actingAs($this->procurement);
+        $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertOk()->assertJsonPath('data.payment_rules', null)->assertJsonPath('data.signing_blockers', ['payment-rules-missing']);
+        $this->putJson($url, $rules)->assertOk()->assertJsonPath('data.payment_rules', $rules)->assertJsonPath('data.signing_blockers', []);
+        // Saving again replaces the rules, also when nothing changed.
+        $this->putJson($url, $rules)->assertOk();
+        $this->putJson($url, $this->rules(['retention_limit_basis_points' => null]))->assertOk()->assertJsonPath('data.payment_rules.retention_limit_basis_points', null)->assertJsonPath('data.payment_rules.vat', null);
+        self::assertSame(1, DB::table('contract_payment_rules')->count());
+
+        $missingVat = $this->rules();
+        unset($missingVat['vat']);
+        foreach ([
+            $missingVat,
+            $this->rules(['vat' => []]),
+            $this->rules(['vat' => ['basis_points' => 1000, 'after_recovery' => true]]),
+            $this->rules(['vat' => ['basis_points' => 0, 'after_recovery' => true, 'after_retention' => true]]),
+            $this->rules(['advance_basis_points' => 10001]),
+            $this->rules(['advance_basis_points' => 10.5]),
+            $this->rules(['advance_basis_points' => '']),
+            $this->rules(['retention_limit_basis_points' => -1]),
+            $this->rules(['recovery_basis_points' => 0]),
+            $this->rules(['advance_basis_points' => 0]),
+            $this->rules(['deductions' => [['name_en' => 'Example', 'name_ar' => '', 'basis_points' => 200, 'base' => 'net']]]),
+            $this->rules(['deductions' => [['name_en' => 'Example', 'name_ar' => 'مثال', 'basis_points' => 200, 'base' => 'gross']]]),
+            $this->rules(['penalty' => 1]),
+        ] as $index => $bad) {
+            self::assertSame(422, $this->putJson($url, $bad)->status(), "bad rules {$index}");
+        }
+
+        // 10% recovery and 5% retention leave room for 85% of deductions; more would pay less than nothing.
+        $deduction = static fn (int $basisPoints): array => ['deductions' => [['name_en' => 'Example', 'name_ar' => 'مثال', 'basis_points' => $basisPoints, 'base' => 'work']]];
+        $this->putJson($url, $this->rules($deduction(8501)))->assertUnprocessable()->assertJsonPath('error.code', 'PAYMENT_RULES_EXCEED_WORK');
+        $this->putJson($url, $this->rules($deduction(8500)))->assertOk();
+        $this->putJson("/api/v1/contracts/{$contractId}/draft/commercial-terms", ['retention_basis_points' => 501, 'payment_period_days' => 30, 'completion_date' => now()->addYear()->format('Y-m-d')])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'PAYMENT_RULES_EXCEED_WORK');
+        self::assertSame(500, (int) DB::table('contracts')->where('id', $contractId)->value('retention_basis_points'));
+
+        // Those who sign read the rules but do not write them; a stranger sees nothing.
+        foreach ([$this->ceo, $this->director] as $signer) {
+            Passport::actingAs($signer);
+            $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertOk()->assertJsonPath('data.payment_rules.advance_basis_points', 1000);
+            $this->putJson($url, $this->rules())->assertForbidden();
+        }
+        Passport::actingAs($this->stranger);
+        $this->seedCompanyOperationalSubscription((string) DB::table('customer_accounts')->where('id', $this->accounts['stranger'])->value('company_id'), $this->accounts['stranger']);
+        $this->putJson($url, $this->rules())->assertNotFound();
+
+        Passport::actingAs($this->procurement);
+        DB::table('contracts')->where('id', $contractId)->update(['state' => 'Active']);
+        $this->putJson($url, $this->rules())->assertStatus(409)->assertJsonPath('error.code', 'CONTRACT_NOT_DRAFT');
+    }
+
+    public function test_a_rule_changed_after_a_signature_needs_that_signature_again(): void
+    {
+        $contractId = $this->readyDraft();
+        $url = "/api/v1/contracts/{$contractId}/draft/payment-rules";
+        Passport::actingAs($this->ceo);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $this->digest($contractId)])
+            ->assertUnprocessable()->assertJsonPath('error.details.blockers', ['payment-rules-missing']);
+        Passport::actingAs($this->procurement);
+        $this->putJson($url, $this->rules())->assertOk();
+        Passport::actingAs($this->ceo);
+        $first = $this->digest($contractId);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $first])->assertCreated()->assertJsonPath('data.outcome', 'pending');
+
+        Passport::actingAs($this->procurement);
+        $this->putJson($url, $this->rules(['recovery_basis_points' => 1500]))->assertOk()
+            ->assertJsonCount(1, 'data.signatures')->assertJsonPath('data.signatures.0.matches_current_content', false);
+        self::assertNotSame($first, $this->digest($contractId));
+
+        // The CEO's old signature does not count, so the director's alone does not activate the contract.
+        Passport::actingAs($this->director);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $first])->assertStatus(409);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $this->digest($contractId)])
+            ->assertCreated()->assertJsonPath('data.outcome', 'pending')->assertJsonPath('data.missing_roles', ['owner-ceo']);
+        Passport::actingAs($this->ceo);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $this->digest($contractId)])
+            ->assertCreated()->assertJsonPath('data.outcome', 'activated')->assertJsonPath('data.missing_roles', []);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $this->digest($contractId)])->assertOk()->assertJsonPath('data.outcome', 'unchanged');
+        self::assertSame(3, DB::table('contract_signatures')->count());
+        $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertOk()->assertJsonCount(2, 'data.signatures')
+            ->assertJsonPath('data.signatures.0.matches_current_content', true)->assertJsonPath('data.signatures.1.matches_current_content', true);
+    }
+
+    public function test_a_draft_one_party_signed_before_the_payment_rules_existed_finishes_without_them(): void
+    {
+        $contractId = $this->readyDraft();
+        $contract = DB::table('contracts')->where('id', $contractId)->first();
+        // The fingerprint exactly as it was worked out before spec 363.
+        $before = hash('sha256', json_encode([
+            'contract_id' => $contractId, 'business_version' => 1, 'terms_file_version_id' => $contract->terms_file_version_id, 'currency' => 'EGP', 'retention_basis_points' => 500,
+            'payment_period_days' => 30, 'completion_date' => substr((string) $contract->completion_date, 0, 10),
+            'lines' => [['A-01', 'Item A-01', 'architectural', 'm2', (string) DB::table('contract_work_items')->where('contract_id', $contractId)->value('contracted_quantity'), 1000, null]],
+        ], JSON_THROW_ON_ERROR));
+        Passport::actingAs($this->director);
+        self::assertSame($before, $this->digest($contractId));
+        DB::table('contract_signatures')->insert([
+            'id' => (string) Str::uuid(), 'contract_id' => $contractId, 'business_version' => 1, 'role_reference' => 'owner-ceo', 'customer_account_id' => $this->accounts['ceo'],
+            'company_id' => $this->ownerCompany, 'content_digest' => $before, 'confirmed_at' => now(), 'created_at' => now(),
+        ]);
+        $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertJsonPath('data.signing_blockers', []);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $before])->assertCreated()->assertJsonPath('data.outcome', 'activated');
+        self::assertSame(0, DB::table('contract_payment_rules')->count());
+    }
+
     public function test_an_unanswered_letter_cannot_start_a_contract(): void
     {
         DB::table('tender_letters_of_award')->update(['state' => 'issued']);
@@ -232,6 +347,36 @@ final class ContractDraftFromLetterOfAwardTest extends TestCase
         app(\App\Modules\IdentityAccess\Services\CompanyWideRoleSync::class)->syncCompany($this->ownerCompany);
         self::assertSame(0, DB::table('scoped_access_grants')->where('derived_from_grant_id', $source)->where('status', 'active')->count());
         $this->getJson("/api/v1/contracts/{$contractId}/draft")->assertForbidden();
+    }
+
+    /** A priced draft with its inspection times set, so only the payment rules are missing. */
+    private function readyDraft(): string
+    {
+        Passport::actingAs($this->procurement);
+        $contractId = $this->createRequest()->assertCreated()->json('data.contract_id');
+        $this->grant('procurement', 'owner-procurement-manager', 'contract.draft.manage', 'contract', $this->tender, $contractId);
+        $this->grant('ceo', 'owner-ceo', 'contract.sign', 'contract', $this->tender, $contractId);
+        $this->grant('director', 'contractor-director', 'contract.sign', 'contract', $this->tender, $contractId, $this->contractorCompany);
+        $this->putJson("/api/v1/contracts/{$contractId}/draft/boq", ['items' => [$this->line('A-01', '10', 1000)]])->assertOk();
+        DB::table('contract_site_inspection_sla_terms')->insert(['id' => (string) Str::uuid(), 'contract_id' => $contractId, 'contract_business_version' => 1, 'terms_version' => 1, 'standard_hours' => 24, 'complex_hours' => 48, 'created_at' => now()]);
+
+        return $contractId;
+    }
+
+    private function digest(string $contractId): string
+    {
+        return (string) $this->getJson("/api/v1/contracts/{$contractId}/draft")->json('data.content_digest');
+    }
+
+    /**
+     * @param  array<string,mixed>  $changes
+     * @return array<string,mixed>
+     */
+    private function rules(array $changes = []): array
+    {
+        return [...[
+            'advance_basis_points' => 1000, 'recovery_basis_points' => 1000, 'retention_limit_basis_points' => 500, 'completion_release_basis_points' => 5000, 'vat' => null, 'deductions' => [],
+        ], ...$changes];
     }
 
     private function createRequest(): TestResponse

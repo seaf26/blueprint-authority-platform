@@ -3,6 +3,7 @@
 namespace App\Modules\Payments\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\DTOs\ContractPaymentRules;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
@@ -62,6 +63,10 @@ final readonly class SetIpcApprovedPayable
                 $role = $this->authorizedRole($account->id, $contract);
                 if ($role === null) {
                     return ['status' => 'denied'];
+                }
+                // With payment rules the amount comes from the certificate; one approved as "nothing to pay" stays that way.
+                if (ContractPaymentRules::forContract($contract->id, 0) !== null) {
+                    return ['status' => 'certificate-required'];
                 }
 
                 $instruction = $this->claims->ownerInstructionForClaimForUpdate($claim->id);

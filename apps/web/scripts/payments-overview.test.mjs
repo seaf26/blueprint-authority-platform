@@ -78,7 +78,8 @@ test("the Payments page shows the Owner overview from real records only", async 
     source(`${PAYMENTS}payment-ipc-status-history.tsx`),
     source("lib/i18n/dashboard-locale.ts"),
   ]);
-  assert.match(page, /const overview = await ownerPaymentsOverview\(handle, contractId, timeZone\)/);
+  // Spec 363: a role that sees only the stage of a certificate gets no money overview.
+  assert.match(page, /const overview = certificates && !certificates\.sees_amounts \? null : await ownerPaymentsOverview\(handle, contractId, timeZone, certificates\)/);
   assert.match(page, /if \(history\.status !== "ready" \|\| !history\.items\) return null/);
   assert.ok(page.indexOf("<PaymentsOverview") < page.indexOf("<PaymentWorkspaceTabs"), "the overview comes before the tabs");
   for (const marker of ["<StatStrip", "copy.rules.map", "figures.waiting", "figures.rows.map", "href={`#ipc-payment-"]) {

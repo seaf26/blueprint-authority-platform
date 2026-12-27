@@ -102,14 +102,37 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/draft/payment-rules:
+    put:
+      operationId: setContractDraftPaymentRules
+      summary: Set the payment rules of a Draft contract (Owner procurement manager only).
+      description: >-
+        Advance payment, its recovery, the retention limit, the part of the retention returned at completion, VAT and deductions
+        (spec 363). Percentages are basis points. VAT has no default: null means the parties agreed there is none. Refused when
+        recovery, retention and deductions together exceed 100% of the work. The rules are part of the content both parties sign.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PaymentRules' } } }
+      responses:
+        '200':
+          description: The updated workspace.
+          content: { application/json: { schema: { $ref: '#/components/schemas/DraftWorkspaceEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{contractId}/signatures:
     post:
       operationId: signContract
       summary: Confirm the exact contract content (Owner CEO or awarded Contractor Director).
       description: >-
         The signer names the content digest they reviewed; a different digest is refused (409). Not allowed until the bill of
-        quantities is fully priced, the commercial terms are set and the inspection SLA is configured. Signing twice changes
-        nothing (200). When both roles have signed the same digest the contract becomes Active.
+        quantities is fully priced, the commercial terms and the payment rules are set and the inspection SLA is configured. Signing
+        the same content twice changes nothing (200); after a change the same role signs the new content. When both roles have signed the same digest the contract becomes Active.
       security: [ { BearerAuth: [] } ]
       parameters:
         - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -263,6 +286,35 @@ components:
         retention_basis_points: { type: integer, minimum: 0, maximum: 2000 }
         payment_period_days: { type: integer, minimum: 0, maximum: 365 }
         completion_date: { type: string, format: date }
+    PaymentRules:
+      type: object
+      additionalProperties: false
+      required: [advance_basis_points, recovery_basis_points, retention_limit_basis_points, completion_release_basis_points, vat, deductions]
+      properties:
+        advance_basis_points: { type: integer, minimum: 0, maximum: 10000, description: Share of the signed contract value. }
+        recovery_basis_points: { type: integer, minimum: 0, maximum: 10000, description: Above 0 when there is an advance; otherwise 0. }
+        retention_limit_basis_points: { type: [integer, 'null'], minimum: 0, maximum: 10000, description: Share of the signed contract value; null means no limit. }
+        completion_release_basis_points: { type: integer, minimum: 0, maximum: 10000 }
+        vat:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [basis_points, after_recovery, after_retention]
+          properties:
+            basis_points: { type: integer, minimum: 1, maximum: 10000 }
+            after_recovery: { type: boolean }
+            after_retention: { type: boolean }
+        deductions:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [name_en, name_ar, basis_points, base]
+            properties:
+              name_en: { type: string, minLength: 1, maxLength: 120 }
+              name_ar: { type: string, minLength: 1, maxLength: 120 }
+              basis_points: { type: integer, minimum: 1, maximum: 10000 }
+              base: { type: string, enum: [work, net], description: work is the value of work; net is what is left after recovery and retention. }
     SignRequest:
       type: object
       additionalProperties: false
@@ -351,7 +403,7 @@ components:
       properties:
         data:
           type: object
-          required: [contract_id, tender_id, project_id, state, business_version, awarded_company_id, awarded_company_label, currency, retention_basis_points, payment_period_days, completion_date, items, totals, content_digest, signing_blockers, signatures, viewer]
+          required: [contract_id, tender_id, project_id, state, business_version, awarded_company_id, awarded_company_label, currency, retention_basis_points, payment_period_days, completion_date, payment_rules, items, totals, content_digest, signing_blockers, signatures, viewer]
           properties:
             contract_id: { type: string, format: uuid }
             tender_id: { type: string, format: uuid }
@@ -364,6 +416,10 @@ components:
             retention_basis_points: { type: integer, minimum: 0 }
             payment_period_days: { type: [integer, 'null'], minimum: 0 }
             completion_date: { type: [string, 'null'], format: date }
+            payment_rules:
+              oneOf:
+                - { $ref: '#/components/schemas/PaymentRules' }
+                - { type: 'null' }
             items:
               type: array
               items:
@@ -388,7 +444,7 @@ components:
             content_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
             signing_blockers:
               type: array
-              items: { type: string, enum: [boq-empty, boq-line-missing-rate, commercial-terms-missing, inspection-sla-not-configured] }
+              items: { type: string, enum: [boq-empty, boq-line-missing-rate, commercial-terms-missing, payment-rules-missing, inspection-sla-not-configured] }
             signatures:
               type: array
               items:

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payments\Providers;
 
+use App\Modules\Payments\Contracts\AdvancePaymentReader;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
@@ -22,6 +23,7 @@ use App\Modules\Payments\Services\PaymentIpcQuantityDecisionNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcRecertificationNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcReturnedToQsNoticeResolver;
 use App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver;
+use App\Modules\Payments\Services\VerifiedAdvancePayment;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;
 
@@ -35,6 +37,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->tag(PaymentIpcOwnerDisputeResponseNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(PaymentIpcOwnerInstructionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(PaymentVariationOrderDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->bind(AdvancePaymentReader::class, VerifiedAdvancePayment::class);
         $this->app->bind(IpcClaimRepository::class, EloquentIpcClaimRepository::class);
         $this->app->bind(IpcClaimDraftRepository::class, EloquentIpcClaimDraftRepository::class);
         $this->app->bind(IpcInstallmentLedgerRepository::class, EloquentIpcInstallmentLedgerRepository::class);

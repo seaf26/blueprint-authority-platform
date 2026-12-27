@@ -108,6 +108,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/contract-payments",
+      "name": "payments.contract-payments.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/files/{fileVersionId}/content",
+      "name": "payments.contract-payments.files.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/draft",
       "name": "contracts.draft.show"
     },
@@ -155,6 +165,16 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/letterhead",
       "name": "identity-access.contracts.letterhead"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-certificates",
+      "name": "payments.certificates.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-certificates/{claimId}",
+      "name": "payments.certificates.show"
     },
     {
       "method": "GET",
@@ -893,6 +913,31 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/advance/commands:approve",
+      "name": "payments.contract-payments.advance.approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/files",
+      "name": "payments.contract-payments.files.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/settlements/commands:approve",
+      "name": "payments.contract-payments.settlement.approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/transfers/{transferId}/commands:confirm-receipt",
+      "name": "payments.contract-payments.receipt.confirm"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/contract-payments/{paymentId}/transfers",
+      "name": "payments.contract-payments.transfers.record"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/projects/{projectId}/tender-access-intents",
       "name": "tender.access-intents.store"
     },
@@ -1285,6 +1330,11 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/payment-transfer",
       "name": "payments.ipc-evidence.payment-transfer.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-certificates/{claimId}/commands:approve",
+      "name": "payments.certificates.approve"
     },
     {
       "method": "POST",
@@ -2320,6 +2370,11 @@
       "method": "PUT",
       "uri": "api/v1/contracts/{contractId}/draft/commercial-terms",
       "name": "contracts.draft.terms.set"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/draft/payment-rules",
+      "name": "contracts.draft.payment-rules.set"
     },
     {
       "method": "PUT",

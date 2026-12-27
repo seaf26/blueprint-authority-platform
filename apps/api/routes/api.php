@@ -129,6 +129,7 @@ use App\Modules\Payments\Http\Controllers\ApproveIpcOwnerInstructionController;
 use App\Modules\Payments\Http\Controllers\CertifyIpcByResidentEngineerController;
 use App\Modules\Payments\Http\Controllers\CertifyIpcQuantityController;
 use App\Modules\Payments\Http\Controllers\ConfirmIpcPaymentReceiptController;
+use App\Modules\Payments\Http\Controllers\ContractPaymentController;
 use App\Modules\Payments\Http\Controllers\CreateVariationOrderController;
 use App\Modules\Payments\Http\Controllers\DecideVariationOrderController;
 use App\Modules\Payments\Http\Controllers\DiscardIpcClaimDraftController;
@@ -148,6 +149,7 @@ use App\Modules\Payments\Http\Controllers\ListPendingOwnerIpcDisputesController;
 use App\Modules\Payments\Http\Controllers\ListPendingQsIpcClaimsController;
 use App\Modules\Payments\Http\Controllers\ListPendingReIpcClaimsController;
 use App\Modules\Payments\Http\Controllers\ListVariationOrdersController;
+use App\Modules\Payments\Http\Controllers\PaymentCertificateController;
 use App\Modules\Payments\Http\Controllers\ReadContractorIpcClaimHistoryController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimDraftsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
@@ -411,6 +413,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.boq.set');
         Route::put('contracts/{contractId}/draft/commercial-terms', [ContractDraftController::class, 'setTerms'])
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.terms.set');
+        Route::put('contracts/{contractId}/draft/payment-rules', [ContractDraftController::class, 'setPaymentRules'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.draft.payment-rules.set');
         Route::post('contracts/{contractId}/signatures', ContractSigningController::class)
             ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.signatures.record');
         // Informal and non-binding: not a Contract change, so it is not behind the subscription check.
@@ -717,6 +721,27 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-due-date', ReadIpcPaymentDueDateController::class)
             ->whereUuid('contractId')->whereUuid('ipcVersionId')
             ->name('payments.ipc-payment-due-date.read');
+        Route::get('contracts/{contractId}/payment-certificates', [PaymentCertificateController::class, 'index'])
+            ->whereUuid('contractId')->name('payments.certificates.index');
+        Route::get('contracts/{contractId}/payment-certificates/{claimId}', [PaymentCertificateController::class, 'show'])
+            ->whereUuid('contractId')->whereUuid('claimId')->name('payments.certificates.show');
+        Route::post('contracts/{contractId}/payment-certificates/{claimId}/commands:approve', [PaymentCertificateController::class, 'approve'])
+            ->whereUuid('contractId')->whereUuid('claimId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.certificates.approve');
+        Route::get('contracts/{contractId}/contract-payments', [ContractPaymentController::class, 'show'])
+            ->whereUuid('contractId')->name('payments.contract-payments.show');
+        Route::post('contracts/{contractId}/contract-payments/advance/commands:approve', [ContractPaymentController::class, 'approveAdvance'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.advance.approve');
+        Route::post('contracts/{contractId}/contract-payments/settlements/commands:approve', [ContractPaymentController::class, 'approveSettlement'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.settlement.approve');
+        Route::post('contracts/{contractId}/contract-payments/files', [ContractPaymentController::class, 'upload'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.files.upload');
+        Route::get('contracts/{contractId}/contract-payments/files/{fileVersionId}/content', [ContractPaymentController::class, 'download'])
+            ->whereUuid('contractId')->whereUuid('fileVersionId')->name('payments.contract-payments.files.download');
+        Route::post('contracts/{contractId}/contract-payments/{paymentId}/transfers', [ContractPaymentController::class, 'recordTransfer'])
+            ->whereUuid('contractId')->whereUuid('paymentId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.transfers.record');
+        Route::post('contracts/{contractId}/contract-payments/transfers/{transferId}/commands:confirm-receipt', [ContractPaymentController::class, 'confirmReceipt'])
+            ->whereUuid('contractId')->whereUuid('transferId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.contract-payments.receipt.confirm');
         Route::post('ipc-versions/{ipcVersionId}/commands/confirm-receipt', ConfirmIpcPaymentReceiptController::class)
             ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-payment-receipt.confirm');

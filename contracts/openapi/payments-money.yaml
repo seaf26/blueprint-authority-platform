@@ -1,0 +1,548 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority payment certificate money contract
+  version: 0.1.0-payments-money
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 363. A payment certificate is worked out from the payment rules both parties signed: work to date, advance recovery,
+    retention, VAT and deductions, less the previous certificate. The Owner approves the calculated amount, or a different one
+    with a reason. Amounts go only to the Owner CEO and Owner Finance, this contract's Resident Engineer and Quantity
+    Surveyor, and the awarded contractor's Director and Site Manager; everyone else who can read the contract gets the stage.
+    The pinned Payments phase contract is not changed. All amounts are whole minor units.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/contracts/{contractId}/payment-certificates:
+    get:
+      operationId: listPaymentCertificates
+      summary: Where every payment certificate of the contract stands, newest claim first.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The certificates. Amount fields are absent when sees_amounts is false.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CertificateListEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-certificates/{claimId}:
+    get:
+      operationId: readPaymentCertificate
+      summary: One certificate with its calculation, line by line.
+      description: >-
+        An approved certificate returns the calculation as it was approved. One waiting for the Owner returns the calculation
+        that would be approved now, with the next certificate number and a digest to send back with the approval.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The certificate. calculation is null without the right to see amounts, before certification, and without payment rules.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CertificateEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-certificates/{claimId}/commands:approve:
+    post:
+      operationId: approvePaymentCertificate
+      summary: Approve the calculated amount, or a different one with a reason (Owner CEO or Owner Finance).
+      description: >-
+        Not for someone who claimed, checked or certified the claim. The server works the amount out again while holding the
+        contract; when it differs from the digest nothing is saved (409 CALCULATION_CHANGED). The calculation is kept with the
+        approval and never changes. A calculated amount of 0 is recorded as nothing to pay.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApproveRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ApprovedEnvelope' } } }
+        '201':
+          description: Approved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ApprovedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: CALCULATION_CHANGED, ADVANCE_UNPAID, PRICES_MISSING, CERTIFICATION_REQUIRED, OWNER_DISPUTE_OPEN or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422':
+          description: VALIDATION_FAILED, REASON_REQUIRED, AMOUNT_NOT_DIFFERENT or PAYABLE_SOURCE_UNAVAILABLE.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/contracts/{contractId}/contract-payments:
+    get:
+      operationId: readContractPayments
+      summary: The advance, the settlements and what the certificates have taken back so far.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Amount fields, currency and position are absent when sees_amounts is false.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ContractPaymentsEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/advance/commands:approve:
+    post:
+      operationId: approveAdvancePayment
+      summary: Approve the advance payment (Owner CEO or Owner Finance).
+      description: >-
+        Once per contract, on a signed contract, before or after site handover. The amount is worked out again; if it differs from the one shown nothing is saved.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApproveAdvanceRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: CALCULATION_CHANGED, ALREADY_APPROVED, NO_ADVANCE, CURRENCY_MISSING or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/settlements/commands:approve:
+    post:
+      operationId: approveContractSettlement
+      summary: Pay all or part of what is not settled, with a reason.
+      description: >-
+        The difference left by certificates approved below the calculated amount. It is already after VAT and deductions.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApproveSettlementRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: CALCULATION_CHANGED, CURRENCY_MISSING or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/{paymentId}/transfers:
+    post:
+      operationId: recordContractPaymentTransfer
+      summary: Record a verified bank transfer (Owner Finance, not the approver).
+      description: >-
+        Several transfers may make up one payment. The same bank reference is never counted twice on a payment.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: paymentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TransferRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: AMOUNT_EXCEEDS_BALANCE, DUPLICATE_TRANSFER or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/transfers/{transferId}/commands:confirm-receipt:
+    post:
+      operationId: confirmContractPaymentReceipt
+      summary: The Contractor Director confirms a transfer arrived.
+      description: >-
+        Once per transfer, never by the person who recorded it.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: transferId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: ALREADY_RECEIVED or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/files:
+    post:
+      operationId: uploadContractPaymentFile
+      summary: Add a guarantee letter or the bank proof of a transfer.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, file]
+              properties:
+                purpose: { type: string, enum: [guarantee, transfer] }
+                file: { type: string, contentMediaType: application/octet-stream, description: 'PDF, JPEG or PNG up to 20 MB.' }
+      responses:
+        '200':
+          description: Replay.
+          content: { application/json: { schema: { $ref: '#/components/schemas/FileEnvelope' } } }
+        '201':
+          description: Added.
+          content: { application/json: { schema: { $ref: '#/components/schemas/FileEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/contract-payments/files/{fileVersionId}/content:
+    get:
+      operationId: downloadContractPaymentFile
+      summary: Open a file a saved payment points at.
+      description: Only people who see the amounts; bank proof only for the Owner and the Contractor.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The file.
+          content: { application/octet-stream: { schema: { type: string, contentMediaType: application/octet-stream } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  responses:
+    Error:
+      description: Error envelope with a stable code.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+    ApproveRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, expected_business_version, expected_concurrency_version, calculation_digest]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_business_version: { type: integer, minimum: 1 }
+        expected_concurrency_version: { type: integer, minimum: 1 }
+        calculation_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+        different_amount_minor: { type: [integer, 'null'], minimum: 1, maximum: 99999999999999, description: Only together with a reason. }
+        reason: { type: [string, 'null'], maxLength: 2000 }
+        evidence_file_version_id: { type: [string, 'null'], format: uuid }
+    ApprovedEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [claim_id, outcome, certificate_number, calculated_minor, approved_minor]
+          properties:
+            claim_id: { type: string, format: uuid }
+            outcome: { type: string, enum: [committed, historical-result] }
+            certificate_number: { type: integer, minimum: 1 }
+            calculated_minor: { type: integer }
+            approved_minor: { type: integer, minimum: 0 }
+    CertificateListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [contract_id, has_payment_rules, sees_amounts, items]
+          properties:
+            contract_id: { type: string, format: uuid }
+            has_payment_rules: { type: boolean }
+            sees_amounts: { type: boolean }
+            currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+            unsettled_minor: { type: integer, description: Calculated less approved over all certificates. }
+            items: { type: array, items: { $ref: '#/components/schemas/Certificate' } }
+    CertificateEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [contract_id, has_payment_rules, sees_amounts, certificate]
+          properties:
+            contract_id: { type: string, format: uuid }
+            has_payment_rules: { type: boolean }
+            sees_amounts: { type: boolean }
+            currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+            unsettled_minor: { type: integer }
+            certificate:
+              allOf:
+                - { $ref: '#/components/schemas/Certificate' }
+                - type: object
+                  required: [calculation]
+                  properties:
+                    calculation:
+                      oneOf:
+                        - { $ref: '#/components/schemas/Calculation' }
+                        - { type: 'null' }
+    Certificate:
+      type: object
+      required: [claim_id, business_version, concurrency_version, stage, certificate_number, submitted_at, checked_at, certified_at, approved_at, payment_due_date, can_approve]
+      properties:
+        claim_id: { type: string, format: uuid }
+        business_version: { type: integer, minimum: 1 }
+        concurrency_version: { type: integer, minimum: 1 }
+        stage: { type: string, enum: [with-quantity-surveyor, with-resident-engineer, returned, with-owner, disputed, approved, amount-missing, part-paid, paid, nothing-to-pay] }
+        certificate_number: { type: [integer, 'null'], minimum: 1 }
+        submitted_at: { type: string, format: date-time }
+        checked_at: { type: [string, 'null'], format: date-time }
+        certified_at: { type: [string, 'null'], format: date-time }
+        approved_at: { type: [string, 'null'], format: date-time }
+        payment_due_date: { type: [string, 'null'], format: date }
+        can_approve: { type: boolean }
+        calculated_minor: { type: [integer, 'null'] }
+        approved_minor: { type: [integer, 'null'], minimum: 0 }
+        difference_minor: { type: [integer, 'null'] }
+        reason: { type: [string, 'null'] }
+        paid_minor: { type: integer, minimum: 0 }
+    Figures:
+      type: object
+      additionalProperties: false
+      required: [boq, variations, work, recovery, retention, net, vat, deductions, to_pay]
+      properties:
+        boq: { type: integer }
+        variations: { type: integer }
+        work: { type: integer }
+        recovery: { type: integer }
+        retention: { type: integer }
+        net: { type: integer }
+        vat: { type: integer }
+        deductions: { type: array, items: { type: integer }, description: In the order of rules.deductions. }
+        to_pay: { type: integer }
+    Calculation:
+      type: object
+      required: [certificate_number, currency, rules_version, rules, contract_value_minor, advance_paid_minor, lines, before, this_certificate, to_date, digest, blocked_reason]
+      properties:
+        certificate_number: { type: integer, minimum: 1 }
+        currency: { type: [string, 'null'] }
+        rules_version: { type: integer, minimum: 1 }
+        rules:
+          type: object
+          required: [retention_basis_points, advance_basis_points, recovery_basis_points, retention_limit_basis_points, completion_release_basis_points, vat, deductions]
+          properties:
+            retention_basis_points: { type: integer }
+            advance_basis_points: { type: integer }
+            recovery_basis_points: { type: integer }
+            retention_limit_basis_points: { type: [integer, 'null'] }
+            completion_release_basis_points: { type: integer }
+            vat: { type: [object, 'null'] }
+            deductions: { type: array, items: { type: object } }
+        contract_value_minor: { type: integer, minimum: 0 }
+        advance_paid_minor: { type: integer, minimum: 0 }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [work_item_id, item_code, description, unit, unit_rate_minor, quantity_before, quantity_this, quantity_to_date, amount_before_minor, amount_this_minor, amount_to_date_minor]
+            properties:
+              work_item_id: { type: string, format: uuid }
+              item_code: { type: string }
+              description: { type: string }
+              unit: { type: string }
+              unit_rate_minor: { type: integer }
+              quantity_before: { type: string }
+              quantity_this: { type: string }
+              quantity_to_date: { type: string }
+              amount_before_minor: { type: integer }
+              amount_this_minor: { type: integer }
+              amount_to_date_minor: { type: integer }
+        before: { $ref: '#/components/schemas/Figures' }
+        this_certificate: { $ref: '#/components/schemas/Figures' }
+        to_date: { $ref: '#/components/schemas/Figures' }
+        digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+        blocked_reason: { type: [string, 'null'], enum: [advance-unpaid, prices-missing, null] }
+    SavedEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+    FileEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [fileVersionId]
+          properties:
+            fileVersionId: { type: string, format: uuid }
+    ApproveAdvanceRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, expected_to_pay_minor]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_to_pay_minor: { type: integer, minimum: 1, maximum: 99999999999999 }
+        guarantee_file_version_id: { type: [string, 'null'], format: uuid }
+    ApproveSettlementRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, amount_minor, expected_unsettled_minor, reason]
+      properties:
+        command_id: { type: string, format: uuid }
+        amount_minor: { type: integer, minimum: 1, maximum: 99999999999999 }
+        expected_unsettled_minor: { type: integer, minimum: 1, maximum: 99999999999999 }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    TransferRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, transfer_reference, amount_minor, transferred_at, evidence_file_version_ids]
+      properties:
+        command_id: { type: string, format: uuid }
+        transfer_reference: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._:\/-]{2,127}$' }
+        amount_minor: { type: integer, minimum: 1, maximum: 99999999999999 }
+        transferred_at: { type: string, format: date-time }
+        evidence_file_version_ids: { type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: { type: string, format: uuid } }
+    ReceiptRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id]
+      properties:
+        command_id: { type: string, format: uuid }
+    ContractPaymentsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [contract_id, has_payment_rules, sees_amounts, contract_active]
+          properties:
+            contract_id: { type: string, format: uuid }
+            has_payment_rules: { type: boolean }
+            sees_amounts: { type: boolean }
+            contract_active: { type: boolean }
+            advance:
+              type: object
+              additionalProperties: false
+              required: [status, can_approve, due, payment]
+              properties:
+                status: { type: string, enum: [not-needed, waiting-approval, approved, part-paid, paid] }
+                can_approve: { type: boolean }
+                due:
+                  oneOf:
+                    - type: object
+                      required: [base_minor, vat_minor, deductions, to_pay_minor, currency]
+                      properties:
+                        base_minor: { type: integer }
+                        vat_minor: { type: integer }
+                        deductions: { type: array, items: { $ref: '#/components/schemas/Deduction' } }
+                        to_pay_minor: { type: integer }
+                        currency: { type: [string, 'null'] }
+                    - { type: 'null' }
+                payment:
+                  oneOf:
+                    - { $ref: '#/components/schemas/ContractPayment' }
+                    - { type: 'null' }
+            settlements: { type: array, items: { $ref: '#/components/schemas/ContractPayment' } }
+            currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+            unsettled_minor: { type: integer }
+            can_settle: { type: boolean }
+            position:
+              type: object
+              required: [contract_value_minor, advance_basis_points, recovery_basis_points, advance_paid_minor, recovered_minor, left_to_recover_minor, retention_basis_points, completion_release_basis_points, retention_held_minor, retention_limit_minor]
+              properties:
+                contract_value_minor: { type: integer }
+                advance_basis_points: { type: integer }
+                recovery_basis_points: { type: integer }
+                advance_paid_minor: { type: integer }
+                recovered_minor: { type: integer }
+                left_to_recover_minor: { type: integer, minimum: 0 }
+                retention_basis_points: { type: integer }
+                completion_release_basis_points: { type: integer }
+                retention_held_minor: { type: integer }
+                retention_limit_minor: { type: [integer, 'null'] }
+    Deduction:
+      type: object
+      additionalProperties: false
+      required: [name_en, name_ar, basis_points, minor]
+      properties:
+        name_en: { type: string }
+        name_ar: { type: string }
+        basis_points: { type: integer }
+        minor: { type: integer }
+    ContractPayment:
+      type: object
+      required: [id, kind, status, approved_at, can_record_transfer, transfers]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [advance, settlement] }
+        status: { type: string, enum: [approved, part-paid, paid] }
+        approved_at: { type: string, format: date-time }
+        can_record_transfer: { type: boolean }
+        base_minor: { type: integer }
+        vat_minor: { type: integer }
+        deductions: { type: array, items: { $ref: '#/components/schemas/Deduction' } }
+        amount_minor: { type: integer }
+        paid_minor: { type: integer }
+        reason: { type: [string, 'null'] }
+        guarantee_file_version_id: { type: [string, 'null'], format: uuid }
+        transfers:
+          type: array
+          items:
+            type: object
+            required: [id, transferred_at, verified_at, received_at, can_confirm_receipt]
+            properties:
+              id: { type: string, format: uuid }
+              transferred_at: { type: string, format: date-time }
+              verified_at: { type: string, format: date-time }
+              received_at: { type: [string, 'null'], format: date-time }
+              can_confirm_receipt: { type: boolean }
+              amount_minor: { type: integer }
+              transfer_reference: { type: string }
+              evidence_file_version_ids: { type: array, items: { type: string, format: uuid } }

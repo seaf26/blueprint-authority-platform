@@ -67,6 +67,7 @@ final class SetIpcApprovedPayableController extends Controller
             'replayed' => response()->json(['data' => $result['result']], 200),
             'denied', 'duty-separation' => $this->error('FORBIDDEN', 'A current contract-scoped Owner CEO or Owner Finance actor distinct from the Contractor, QS, and Resident Engineer is required.', 403),
             'payable-source-invalid' => $this->error('PAYABLE_SOURCE_UNAVAILABLE', 'The payable amount requires one immutable approved-payable evidence file for this exact IPC version.', 422),
+            'certificate-required' => $this->error('PAYMENT_CERTIFICATE_REQUIRED', 'This contract has payment rules, so the amount comes from its payment certificate.', 409),
             'not-approved' => $this->error('OWNER_APPROVAL_REQUIRED', 'This IPC version has no current Owner approval to add a payable amount to.', 409),
             'already-set' => $this->error('PAYABLE_ALREADY_SET', 'This IPC version already has an approved payable amount.', 409),
             'source-changed', 'retry-conflict' => $this->error('VERSION_CONFLICT', 'The submitted IPC target, version, or idempotency key changed.', 409),

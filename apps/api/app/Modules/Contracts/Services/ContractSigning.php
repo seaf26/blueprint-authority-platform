@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 /**
  * In-app signing (owner decision 2026-12-01): the Owner CEO and the awarded company's Contractor Director each confirm the
- * exact content of the contract (terms file, money terms and every priced BOQ line, bound by a digest). When both have
+ * exact content of the contract (terms file, money terms, payment rules and every priced BOQ line, bound by a digest). When both have
  * confirmed the same content the contract becomes Active and its quantities and rates are immutable. The method can be
  * swapped for e-signature later without changing what is being signed.
  */
@@ -45,9 +45,11 @@ final readonly class ContractSigning
                 return ['status' => 'denied'];
             }
 
-            $existing = DB::table('contract_signatures')->where('contract_id', $contractId)->where('business_version', $contract->business_version)->where('role_reference', $roleId)->first();
+            $current = $this->currentDigest($contract);
+            // Only a signature on the content as it is now counts. After a change the same party signs the new content.
+            $existing = DB::table('contract_signatures')->where('contract_id', $contractId)->where('business_version', $contract->business_version)->where('role_reference', $roleId)->where('content_digest', $current)->first();
             if ($existing !== null) {
-                return ['status' => 'signed', 'data' => $this->state($contract, 'unchanged')];
+                return ['status' => 'signed', 'data' => $this->state($contract, 'unchanged', $current)];
             }
             if ($contract->state !== 'Draft') {
                 return ['status' => 'not-draft'];
@@ -76,16 +78,21 @@ final readonly class ContractSigning
                 $outcome = 'activated';
             }
 
-            return ['status' => 'signed', 'data' => $this->state($contract, $outcome)];
+            return ['status' => 'signed', 'data' => $this->state($contract, $outcome, $contentDigest)];
         });
 
         return $result;
     }
 
-    /** @return array<string,mixed> */
-    private function state(object $contract, string $outcome): array
+    private function currentDigest(object $contract): string
     {
-        $signed = DB::table('contract_signatures')->where('contract_id', $contract->id)->where('business_version', $contract->business_version)->pluck('role_reference')->all();
+        return ContractDraftAdministration::contentDigest($contract)['digest'];
+    }
+
+    /** @return array<string,mixed> */
+    private function state(object $contract, string $outcome, string $contentDigest): array
+    {
+        $signed = DB::table('contract_signatures')->where('contract_id', $contract->id)->where('business_version', $contract->business_version)->where('content_digest', $contentDigest)->orderBy('role_reference')->pluck('role_reference')->all();
 
         return [
             'contract_id' => $contract->id, 'state' => $contract->state, 'outcome' => $outcome,

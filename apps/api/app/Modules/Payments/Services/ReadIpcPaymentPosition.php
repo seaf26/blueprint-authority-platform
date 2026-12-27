@@ -35,7 +35,7 @@ final readonly class ReadIpcPaymentPosition
             || $position->instruction_id === null || ! $this->contractIsAvailable($contract)) {
             return ['status' => 'inaccessible'];
         }
-        if (! $this->canRead($account->id, $account->company_id, $contract)) {
+        if (! CertificateMoneyAccess::seesAmounts($this->access, $account->id, $account->company_id, $contract)) {
             return ['status' => 'inaccessible'];
         }
 
@@ -135,36 +135,6 @@ final readonly class ReadIpcPaymentPosition
                     )),
             ], $items),
         ]];
-    }
-
-    private function canRead(string $accountId, string $companyId, SiteContractSnapshot $contract): bool
-    {
-        if (! in_array($companyId, [$contract->ownerCompanyId, $contract->awardedCompanyId], true)) {
-            return false;
-        }
-        $contractRead = $this->access->allows(new ScopedAccessRequest(
-            $accountId,
-            'contract.read',
-            ScopedGrantScope::contract($contract->projectId, $contract->id),
-            AppointmentRequirement::None,
-            now(),
-            phase: 'Contracts',
-            recordState: $contract->state,
-        ));
-        if ($contractRead) {
-            return true;
-        }
-
-        return $companyId === $contract->ownerCompanyId && $this->access->allows(new ScopedAccessRequest(
-            $accountId,
-            'payment.installment.verify',
-            ScopedGrantScope::contract($contract->projectId, $contract->id),
-            AppointmentRequirement::None,
-            now(),
-            ['owner-finance'],
-            phase: 'Payment',
-            recordState: 'OwnerApproved',
-        ));
     }
 
     private function contractIsAvailable(SiteContractSnapshot $contract): bool

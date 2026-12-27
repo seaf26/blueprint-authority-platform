@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import Link from "next/link";
+
 import { OwnerIpcMoneyPreview } from "./owner-ipc-money-preview";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 
@@ -14,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { minorToInput, parseMoneyToMinor } from "@/lib/i18n/money.mjs";
+import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
@@ -31,7 +34,13 @@ function csrf() {
   return document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "";
 }
 
-export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
+export function OwnerIpcInstructionQueue({ contractId, locale, timeZone, certificatesPath = null }: {
+  contractId: string;
+  locale: DashboardLocale;
+  timeZone: string;
+  /** Set when the contract has payment rules: the amount is then approved on the certificate, never typed here. */
+  certificatesPath?: string | null;
+}) {
   const copy = dashboardMessages[locale].workspace.payments.ownerQueue;
   const previewCopy = dashboardMessages[locale].siteInspection;
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
@@ -224,7 +233,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
     <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} aria-labelledby="owner-ipc-queue-heading" className="flex flex-col gap-4">
       <div>
         <h2 id="owner-ipc-queue-heading" className="text-xl font-semibold tracking-tight">{copy.title}</h2>
-        <p className="text-muted-foreground text-sm">{copy.description}</p>
+        <p className="text-muted-foreground text-sm">{certificatesPath ? paymentCertificateCopy[locale].queueHint : copy.description}</p>
       </div>
       {items.map((item, index) => (
         <details
@@ -291,6 +300,12 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
                 </li>
               ))}
             </ul>
+            {certificatesPath ? (
+              <Button asChild>
+                <Link href={`${certificatesPath}/${encodeURIComponent(item.claimId)}`}>{paymentCertificateCopy[locale].review}</Link>
+              </Button>
+            ) : (
+            <>
             <OwnerIpcMoneyPreview
               contractId={contractId}
               claimId={item.claimId}
@@ -346,6 +361,8 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
             <Button type="button" disabled={busy !== null} onClick={() => void issueInstruction(item)}>
               {busy === item.claimId ? copy.issuingInstruction : copy.issueInstruction}
             </Button>
+            </>
+            )}
             <div className="max-w-2xl space-y-2 border-t pt-4">
               <Label htmlFor={`owner-dispute-reason-${item.claimId}`}>{copy.disputeReason}</Label>
               <Textarea id={`owner-dispute-reason-${item.claimId}`} dir="auto" maxLength={4000} disabled={busy !== null} value={reasons[item.claimId] ?? ""} onChange={(event) => { markDirty(`${item.claimId}:dispute`); setReasons((current) => ({ ...current, [item.claimId]: event.target.value })); }} />

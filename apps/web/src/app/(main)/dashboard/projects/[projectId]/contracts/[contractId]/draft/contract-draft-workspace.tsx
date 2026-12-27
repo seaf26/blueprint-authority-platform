@@ -13,8 +13,12 @@ import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { contractSigningBlockers, executionBlockerCopy } from "@/lib/i18n/execution-blocker-copy";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
 import { formatDate, postJson } from "@/lib/onboarding-client";
+import type { PaymentRules } from "@/lib/certificate-money.mjs";
 
 import { FileDropInput } from "@/components/file-drop-input";
+
+import { PaymentRulesCard } from "./payment-rules-card";
+
 type Line = {
   item_code: string;
   description: string;
@@ -34,6 +38,7 @@ export type DraftData = {
   retention_basis_points: number;
   payment_period_days: number | null;
   completion_date: string | null;
+  payment_rules: PaymentRules | null;
   items: Line[];
   totals: { contract_value_minor: number; retention_minor: number; line_count: number };
   content_digest: string;
@@ -88,6 +93,7 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
     if (result.httpStatus === 403) return copy.common.denied;
     if (result.code === "CONTENT_CHANGED") return text.signing.changed;
     if (result.code === "SLA_CONFIGURED") return text.boq.locked;
+    if (result.code === "PAYMENT_RULES_EXCEED_WORK") return text.paymentRules.errors.exceed;
     if (result.httpStatus === 422) return invalid;
     return copy.common.failed;
   }
@@ -132,6 +138,19 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
       return setMessage({ ok: false, text: text.terms.invalid });
     }
     void send("PUT", `${base}/draft/commercial-terms`, { retention_basis_points: basisPoints, payment_period_days: days, completion_date: completion }, text.terms.saved, text.terms.invalid);
+  }
+
+  async function savePaymentRules(rules: PaymentRules): Promise<{ ok: boolean; text: string }> {
+    if (pending) return { ok: false, text: copy.common.failed };
+    setPending(true);
+    setMessage(null);
+    const result = await putJson(`${base}/draft/payment-rules`, rules);
+    setPending(false);
+    if (typeof result !== "string" && result.ok) {
+      router.refresh();
+      return { ok: true, text: text.paymentRules.saved };
+    }
+    return { ok: false, text: failure(result as never, text.paymentRules.invalid) };
   }
 
   function saveBoq() {
@@ -245,6 +264,20 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
           </form>
         </CardContent>
       </Card>
+
+      <PaymentRulesCard
+        locale={locale}
+        copy={text.paymentRules}
+        rules={data.payment_rules}
+        retentionBasisPoints={data.retention_basis_points}
+        contractValueMinor={data.totals.contract_value_minor}
+        currency={data.currency}
+        signed={data.state === "Active"}
+        canEdit={data.viewer.can_edit_terms}
+        pending={pending}
+        saving={copy.common.saving}
+        onSave={savePaymentRules}
+      />
 
       <Card>
         <CardHeader>

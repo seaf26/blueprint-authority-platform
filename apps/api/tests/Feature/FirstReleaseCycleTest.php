@@ -110,6 +110,7 @@ final class FirstReleaseCycleTest extends TestCase
             ['item_code' => 'C-01', 'description' => 'Concrete', 'discipline' => 'structural', 'unit' => 'm3', 'quantity' => '120.5', 'unit_rate_minor' => 250_000, 'location' => null],
             ['item_code' => 'P-01', 'description' => 'Paint', 'discipline' => 'architectural', 'unit' => 'm2', 'quantity' => '900', 'unit_rate_minor' => 4_500, 'location' => null],
         ]])->assertOk()->assertJsonPath('data.totals.contract_value_minor', 34_175_000);
+        $this->putJson("/api/v1/contracts/{$contract}/draft/payment-rules", ['advance_basis_points' => 1000, 'recovery_basis_points' => 1000, 'retention_limit_basis_points' => 500, 'completion_release_basis_points' => 5000, 'vat' => null, 'deductions' => []])->assertOk();
         $items = DB::table('contract_work_items')->where('contract_id', $contract)->pluck('id', 'item_code');
         $this->withHeader('Idempotency-Key', 'e2e-sla')->postJson("/api/v1/contracts/{$contract}/commands:configure-site-inspection-sla", [
             'expected_contract_business_version' => 1, 'expected_contract_record_version' => (int) DB::table('contracts')->where('id', $contract)->value('record_version'),

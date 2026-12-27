@@ -93,7 +93,7 @@ export async function sessionMultipartCommand(
   fileField: string,
   maxBytes: number,
   fields: Record<string, (value: string) => boolean>,
-  options: { fileOptional?: boolean } = {},
+  options: { fileOptional?: boolean; headers?: Record<string, string> } = {},
 ): Promise<NextResponse> {
   if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
   const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
@@ -118,5 +118,5 @@ export async function sessionMultipartCommand(
     if (typeof value !== "string" || !check(value)) return NextResponse.json({ status: "invalid" }, { status: 422 });
     outgoing.set(name, value);
   }
-  return respond(await onboardingSessionMultipart(handle, path, outgoing));
+  return respond(await onboardingSessionMultipart(handle, path, outgoing, options.headers));
 }

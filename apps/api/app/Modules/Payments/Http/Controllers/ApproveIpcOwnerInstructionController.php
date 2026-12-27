@@ -74,6 +74,7 @@ final class ApproveIpcOwnerInstructionController extends Controller
             'instruction-issued', 'replayed' => response()->json(['data' => $result['result']], 202),
             'denied', 'duty-separation' => $this->error('FORBIDDEN', 'A current contract-scoped Owner CEO or separately authorised Owner Finance actor distinct from the Contractor, QS, and Resident Engineer is required.', 403),
             'payable-source-invalid' => $this->error('PAYABLE_SOURCE_UNAVAILABLE', 'The payable amount requires one immutable evidence pin for this exact IPC version.', 422),
+            'certificate-required' => $this->error('PAYMENT_CERTIFICATE_REQUIRED', 'This contract has payment rules. Approve the amount on its payment certificate.', 409),
             'qs-decision-required' => $this->error('QS_DECISION_REQUIRED', 'A current QS decision is required before Owner instruction.', 409),
             're-certification-required' => $this->error('RE_CERTIFICATION_REQUIRED', 'A current Resident Engineer certification is required before Owner instruction.', 409),
             'owner-dispute-open' => $this->error('OWNER_DISPUTE_OPEN', 'Owner instruction is unavailable until the Resident Engineer records a response to the current Owner dispute.', 409),

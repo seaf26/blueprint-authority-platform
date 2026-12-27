@@ -1,0 +1,549 @@
+{
+  "description": "Shared by the API and the web test of the certificate sum (spec 363). All rates are examples, not tax rates.",
+  "cases": [
+    {
+      "name": "worked example of spec 363",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1200000000,
+          "variations": 0,
+          "work": 1200000000,
+          "recovery": 120000000,
+          "retention": 120000000,
+          "net": 960000000,
+          "vat": 120000000,
+          "deductions": [
+            24000000
+          ],
+          "to_pay": 1056000000
+        },
+        {
+          "boq": 1500000000,
+          "variations": 50000000,
+          "work": 1550000000,
+          "recovery": 155000000,
+          "retention": 155000000,
+          "net": 1240000000,
+          "vat": 155000000,
+          "deductions": [
+            31000000
+          ],
+          "to_pay": 1364000000
+        }
+      ]
+    },
+    {
+      "name": "advance and retention limit reached inside one certificate",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 700,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 2700000000,
+          "variations": 0,
+          "work": 2700000000,
+          "recovery": 270000000,
+          "retention": 270000000,
+          "net": 2160000000,
+          "vat": 270000000,
+          "deductions": [
+            54000000
+          ],
+          "to_pay": 2376000000
+        },
+        {
+          "boq": 3900000000,
+          "variations": 0,
+          "work": 3900000000,
+          "recovery": 390000000,
+          "retention": 280000000,
+          "net": 3230000000,
+          "vat": 390000000,
+          "deductions": [
+            78000000
+          ],
+          "to_pay": 3542000000
+        },
+        {
+          "boq": 4300000000,
+          "variations": 0,
+          "work": 4300000000,
+          "recovery": 400000000,
+          "retention": 280000000,
+          "net": 3620000000,
+          "vat": 430000000,
+          "deductions": [
+            86000000
+          ],
+          "to_pay": 3964000000
+        }
+      ]
+    },
+    {
+      "name": "no retention limit",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": null,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 4000000000,
+          "variations": 200000000,
+          "work": 4200000000,
+          "recovery": 400000000,
+          "retention": 420000000,
+          "net": 3380000000,
+          "vat": 420000000,
+          "deductions": [
+            84000000
+          ],
+          "to_pay": 3716000000
+        }
+      ]
+    },
+    {
+      "name": "retention limit of zero holds nothing",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 0,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1000000000,
+          "variations": 0,
+          "work": 1000000000,
+          "recovery": 100000000,
+          "retention": 0,
+          "net": 900000000,
+          "vat": 100000000,
+          "deductions": [
+            20000000
+          ],
+          "to_pay": 980000000
+        }
+      ]
+    },
+    {
+      "name": "no advance",
+      "rules": {
+        "advance_basis_points": 0,
+        "recovery_basis_points": 0,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 0,
+      "to_date": [
+        {
+          "boq": 1000000000,
+          "variations": 0,
+          "work": 1000000000,
+          "recovery": 0,
+          "retention": 100000000,
+          "net": 900000000,
+          "vat": 100000000,
+          "deductions": [
+            20000000
+          ],
+          "to_pay": 980000000
+        }
+      ]
+    },
+    {
+      "name": "no VAT and no deductions",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": null,
+        "deductions": []
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1000000000,
+          "variations": 0,
+          "work": 1000000000,
+          "recovery": 100000000,
+          "retention": 100000000,
+          "net": 800000000,
+          "vat": 0,
+          "deductions": [],
+          "to_pay": 800000000
+        }
+      ]
+    },
+    {
+      "name": "VAT after recovery and retention",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": true,
+          "after_retention": true
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1000000000,
+          "variations": 0,
+          "work": 1000000000,
+          "recovery": 100000000,
+          "retention": 100000000,
+          "net": 800000000,
+          "vat": 80000000,
+          "deductions": [
+            20000000
+          ],
+          "to_pay": 860000000
+        }
+      ]
+    },
+    {
+      "name": "VAT after recovery only",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": true,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1000000000,
+          "variations": 0,
+          "work": 1000000000,
+          "recovery": 100000000,
+          "retention": 100000000,
+          "net": 800000000,
+          "vat": 90000000,
+          "deductions": [
+            20000000
+          ],
+          "to_pay": 870000000
+        }
+      ]
+    },
+    {
+      "name": "VAT after retention only",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": true
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 200,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1000000000,
+          "variations": 0,
+          "work": 1000000000,
+          "recovery": 100000000,
+          "retention": 100000000,
+          "net": 800000000,
+          "vat": 90000000,
+          "deductions": [
+            20000000
+          ],
+          "to_pay": 870000000
+        }
+      ]
+    },
+    {
+      "name": "three deductions on different bases",
+      "rules": {
+        "advance_basis_points": 1000,
+        "recovery_basis_points": 1000,
+        "retention_basis_points": 1000,
+        "retention_limit_basis_points": 500,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": false,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 150,
+            "base": "work"
+          },
+          {
+            "name_en": "Deduction 2",
+            "name_ar": "خصم 2",
+            "basis_points": 75,
+            "base": "net"
+          },
+          {
+            "name_en": "Deduction 3",
+            "name_ar": "خصم 3",
+            "basis_points": 33,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 4000000000,
+      "advance_paid_minor": 400000000,
+      "to_date": [
+        {
+          "boq": 1234567891,
+          "variations": 0,
+          "work": 1234567891,
+          "recovery": 123456789,
+          "retention": 123456789,
+          "net": 987654313,
+          "vat": 123456789,
+          "deductions": [
+            18518518,
+            7407407,
+            4074074
+          ],
+          "to_pay": 1081111103
+        },
+        {
+          "boq": 2345678913,
+          "variations": 123456,
+          "work": 2345802369,
+          "recovery": 234580237,
+          "retention": 200000000,
+          "net": 1911222132,
+          "vat": 234580237,
+          "deductions": [
+            35187036,
+            14334166,
+            7741148
+          ],
+          "to_pay": 2088540019
+        }
+      ]
+    },
+    {
+      "name": "odd amounts round half up",
+      "rules": {
+        "advance_basis_points": 1050,
+        "recovery_basis_points": 1050,
+        "retention_basis_points": 750,
+        "retention_limit_basis_points": 475,
+        "completion_release_basis_points": 5000,
+        "vat": {
+          "basis_points": 1000,
+          "after_recovery": true,
+          "after_retention": false
+        },
+        "deductions": [
+          {
+            "name_en": "Deduction 1",
+            "name_ar": "خصم 1",
+            "basis_points": 1,
+            "base": "net"
+          },
+          {
+            "name_en": "Deduction 2",
+            "name_ar": "خصم 2",
+            "basis_points": 1,
+            "base": "work"
+          }
+        ]
+      },
+      "contract_value_minor": 987654321,
+      "advance_paid_minor": 103703704,
+      "to_date": [
+        {
+          "boq": 5,
+          "variations": 0,
+          "work": 5,
+          "recovery": 1,
+          "retention": 0,
+          "net": 4,
+          "vat": 0,
+          "deductions": [
+            0,
+            0
+          ],
+          "to_pay": 4
+        },
+        {
+          "boq": 50,
+          "variations": 0,
+          "work": 50,
+          "recovery": 5,
+          "retention": 4,
+          "net": 41,
+          "vat": 5,
+          "deductions": [
+            0,
+            0
+          ],
+          "to_pay": 46
+        },
+        {
+          "boq": 123456785,
+          "variations": 55,
+          "work": 123456840,
+          "recovery": 12962968,
+          "retention": 9259263,
+          "net": 101234609,
+          "vat": 11049387,
+          "deductions": [
+            10123,
+            12346
+          ],
+          "to_pay": 112261527
+        },
+        {
+          "boq": 987654321,
+          "variations": 0,
+          "work": 987654321,
+          "recovery": 103703704,
+          "retention": 46913580,
+          "net": 837037037,
+          "vat": 88395062,
+          "deductions": [
+            83704,
+            98765
+          ],
+          "to_pay": 925249630
+        }
+      ]
+    }
+  ]
+}

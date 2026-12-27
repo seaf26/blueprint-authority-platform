@@ -27,6 +27,7 @@ export function PaymentsOverview({
   contractId,
   figures,
   terms,
+  withRules = false,
 }: {
   locale: DashboardLocale;
   timeZone: string;
@@ -34,6 +35,8 @@ export function PaymentsOverview({
   contractId: string;
   figures: PaymentFigures;
   terms: { currency: string | null; retentionBasisPoints: number; paymentPeriodDays: number | null } | null;
+  /** The contract has signed payment rules (spec 363): its certificates have their own list and pages. */
+  withRules?: boolean;
 }) {
   const copy = dashboardMessages[locale].workspace.paymentsOverview;
   const count = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
@@ -63,15 +66,17 @@ export function PaymentsOverview({
       ) : null}
 
       <section aria-label={copy.rulesLabel} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {copy.rules.map((rule, index) => (
-          <div key={rule.title} className="space-y-1.5 rounded-md border p-4">
-            <p className="text-muted-foreground text-xs font-medium">
-              {interpolate(copy.ruleNumber, { number: count.format(index + 1) })}
-            </p>
-            <p className="text-sm font-medium">{rule.title}</p>
-            <p className="text-muted-foreground text-xs leading-5">{rule.body}</p>
-          </div>
-        ))}
+        {(withRules ? copy.rules.map((rule, index) => (index === 2 ? copy.signedRule : rule)) : copy.rules).map(
+          (rule, index) => (
+            <div key={rule.title} className="space-y-1.5 rounded-md border p-4">
+              <p className="text-muted-foreground text-xs font-medium">
+                {interpolate(copy.ruleNumber, { number: count.format(index + 1) })}
+              </p>
+              <p className="text-sm font-medium">{rule.title}</p>
+              <p className="text-muted-foreground text-xs leading-5">{rule.body}</p>
+            </div>
+          ),
+        )}
       </section>
 
       <StatStrip
@@ -118,7 +123,9 @@ export function PaymentsOverview({
                   {interpolate(copy.stepNumber, { number: count.format(index + 1) })}
                 </p>
                 <p className="text-sm font-medium">{copy.steps[step].title}</p>
-                <p className="text-muted-foreground text-xs leading-5">{copy.steps[step].body}</p>
+                <p className="text-muted-foreground text-xs leading-5">
+                  {withRules && step === "owner" ? copy.ownerStepWithRules : copy.steps[step].body}
+                </p>
                 {step === "owner" ? (
                   <p className="text-xs font-medium">
                     {interpolate(copy.stepWaiting, { count: count.format(figures.counts.waiting) })}
@@ -139,7 +146,7 @@ export function PaymentsOverview({
         </CardContent>
       </Card>
 
-      {figures.waiting.length > 0 ? (
+      {figures.waiting.length > 0 && !withRules ? (
         <Card>
           <CardHeader>
             <CardTitle>{copy.waitingTitle}</CardTitle>
@@ -189,7 +196,7 @@ export function PaymentsOverview({
       <Card>
         <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">
-            <CardTitle>{copy.ledgerTitle}</CardTitle>
+            <CardTitle>{withRules ? copy.ledgerTitleWithRules : copy.ledgerTitle}</CardTitle>
             <CardDescription>{copy.ledgerDescription}</CardDescription>
             <CardDescription>{copy.accountingHint}</CardDescription>
           </div>

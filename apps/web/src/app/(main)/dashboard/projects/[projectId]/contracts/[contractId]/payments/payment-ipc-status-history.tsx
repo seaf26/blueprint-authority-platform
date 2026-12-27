@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import Link from "next/link";
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShortRef } from "@/components/short-ref";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { PaymentIpcStatusHistoryItem } from "@/server/auth/dashboard-data.mjs";
 
@@ -13,13 +16,19 @@ import { IpcPaymentPositionView } from "./ipc-payment-position";
 type HistoryResponse = { status: string; items?: PaymentIpcStatusHistoryItem[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function PaymentIpcStatusHistory({ contractId, locale, timeZone, canSetApprovedPayable = false, contractCurrency = null }: {
+export function PaymentIpcStatusHistory({ contractId, locale, timeZone, canSetApprovedPayable = false, contractCurrency = null, certificatesPath = null, nothingToPay = [], seesAmounts = true }: {
   contractId: string;
   locale: DashboardLocale;
   timeZone: string;
   /** The viewer may approve Owner IPC instructions, so may add a payable that an approval left out. */
   canSetApprovedPayable?: boolean;
   contractCurrency?: string | null;
+  /** Set when the contract has payment rules, so each approval has a certificate page (spec 363). */
+  certificatesPath?: string | null;
+  /** Certificates that came to zero: there is no payment to follow. */
+  nothingToPay?: readonly string[];
+  /** False for roles that see only the stage of a certificate. */
+  seesAmounts?: boolean;
 }) {
   const copy = dashboardMessages[locale].workspace.payments.paymentHistory;
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
@@ -93,8 +102,17 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone, canSetAp
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>{copy.ownerApproved}</p>
+            {certificatesPath ? (
+              <p>
+                <Link href={`${certificatesPath}/${encodeURIComponent(item.ipcVersionRef.recordId)}`} className="text-primary underline underline-offset-4">
+                  {paymentCertificateCopy[locale].open}
+                </Link>
+              </p>
+            ) : null}
             <p>
-              {copy.paymentStatusLabel}: {item.paymentStatus === "PartiallyPaid"
+              {copy.paymentStatusLabel}: {nothingToPay.includes(item.ipcVersionRef.recordId)
+                ? paymentCertificateCopy[locale].nothingToPay
+                : item.paymentStatus === "PartiallyPaid"
                 ? copy.statusPartiallyPaid
                 : item.paymentStatus === "Paid"
                   ? copy.statusPaid
@@ -103,7 +121,9 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone, canSetAp
                     : copy.unpaid}
             </p>
             <p>{copy.ipcVersion} <ShortRef id={item.ipcVersionRef.recordId} /> · {copy.qsDecision} <ShortRef id={item.qsDecisionRef.recordId} /> · {copy.reCertification} <ShortRef id={item.reCertificationRef.recordId} /></p>
-            <IpcPaymentPositionView contractId={contractId} ipcVersionId={item.ipcVersionRef.recordId} locale={locale} timeZone={timeZone} canSetApprovedPayable={canSetApprovedPayable} contractCurrency={contractCurrency} />
+            {seesAmounts && !nothingToPay.includes(item.ipcVersionRef.recordId) ? (
+              <IpcPaymentPositionView contractId={contractId} ipcVersionId={item.ipcVersionRef.recordId} locale={locale} timeZone={timeZone} canSetApprovedPayable={canSetApprovedPayable} contractCurrency={contractCurrency} />
+            ) : null}
           </CardContent>
         </Card>
       ))}

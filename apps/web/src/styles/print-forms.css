@@ -302,3 +302,25 @@
   max-width: 100%;
   object-fit: contain;
 }
+
+/* Payment certificate (spec 363): amounts line up by their last digit in both languages. */
+.certificate-sheet td.form-amount,
+.certificate-sheet th.form-amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.certificate-sheet td.form-amount small {
+  display: block;
+  color: #444;
+}
+
+.certificate-sheet .form-total-row td {
+  font-weight: 700;
+  background: #f2f2f2;
+}
+
+.certificate-sheet .certificate-difference {
+  margin-top: 4mm;
+}

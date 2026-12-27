@@ -614,6 +614,8 @@ paths:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft~1boq'
   /api/v1/contracts/{contractId}/draft/commercial-terms:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft~1commercial-terms'
+  /api/v1/contracts/{contractId}/draft/payment-rules:
+    $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft~1payment-rules'
   /api/v1/contracts/{contractId}/signatures:
     $ref: './contract-signing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1signatures'
   /api/v1/contracts/{contractId}/team-chat:
@@ -900,6 +902,26 @@ paths:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1commands~1record-verified-payment'
   /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/set-approved-payable:
     $ref: './payments-approved-payable.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1commands~1set-approved-payable'
+  /api/v1/contracts/{contractId}/payment-certificates:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-certificates'
+  /api/v1/contracts/{contractId}/payment-certificates/{claimId}:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-certificates~1{claimId}'
+  /api/v1/contracts/{contractId}/payment-certificates/{claimId}/commands:approve:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-certificates~1{claimId}~1commands:approve'
+  /api/v1/contracts/{contractId}/contract-payments:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments'
+  /api/v1/contracts/{contractId}/contract-payments/advance/commands:approve:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments~1advance~1commands:approve'
+  /api/v1/contracts/{contractId}/contract-payments/settlements/commands:approve:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments~1settlements~1commands:approve'
+  /api/v1/contracts/{contractId}/contract-payments/files:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments~1files'
+  /api/v1/contracts/{contractId}/contract-payments/files/{fileVersionId}/content:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments~1files~1{fileVersionId}~1content'
+  /api/v1/contracts/{contractId}/contract-payments/{paymentId}/transfers:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments~1{paymentId}~1transfers'
+  /api/v1/contracts/{contractId}/contract-payments/transfers/{transferId}/commands:confirm-receipt:
+    $ref: './payments-money.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1contract-payments~1transfers~1{transferId}~1commands:confirm-receipt'
   /api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1confirm-receipt'
   /api/v1/final-account-versions/{finalAccountVersionId}/commands/agree:

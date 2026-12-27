@@ -3,6 +3,7 @@
 namespace App\Modules\Contracts\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\DTOs\ContractPaymentRules;
 use App\Modules\ControlledEvidence\DTOs\ScopedFileUpload;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\UploadScopedEvidenceFileVersion;
@@ -235,6 +236,9 @@ final readonly class ContractDraftAdministration
             if ($context['contract']->state !== 'Draft') {
                 return ['status' => 'not-draft'];
             }
+            if (ContractPaymentRules::forContract($contractId, $retentionBasisPoints)?->takesMoreThanTheWork()) {
+                return ['status' => 'rules-exceed-work'];
+            }
             $now = CarbonImmutable::now('UTC');
             DB::table('contracts')->where('id', $contractId)->update([
                 'retention_basis_points' => $retentionBasisPoints, 'payment_period_days' => $paymentPeriodDays, 'completion_date' => $completionDate,
@@ -249,7 +253,55 @@ final readonly class ContractDraftAdministration
     }
 
     /**
-     * The exact content both parties confirm when signing: terms file, money terms and every BOQ line.
+     * Spec 363: advance, recovery, retention limit and release, VAT and deductions. Replaces the draft's rules.
+     *
+     * @param  array{advance_basis_points:int,recovery_basis_points:int,retention_limit_basis_points:?int,completion_release_basis_points:int,vat:array{basis_points:int,after_recovery:bool,after_retention:bool}|null,deductions:list<array{name_en:string,name_ar:string,basis_points:int,base:string}>}  $input
+     * @return array{status:string,data?:array<string,mixed>}
+     */
+    public function setPaymentRules(User $user, string $contractId, array $input): array
+    {
+        /** @var array{status:string,data?:array<string,mixed>} $result */
+        $result = DB::transaction(function () use ($user, $contractId, $input): array {
+            $context = $this->context($user, $contractId, true, true);
+            if (is_string($context)) {
+                return ['status' => $context];
+            }
+            $contract = $context['contract'];
+            if ($contract->state !== 'Draft') {
+                return ['status' => 'not-draft'];
+            }
+            $rules = new ContractPaymentRules(
+                $input['advance_basis_points'], $input['recovery_basis_points'], (int) $contract->retention_basis_points, $input['retention_limit_basis_points'],
+                $input['completion_release_basis_points'], $input['vat'], $input['deductions'],
+            );
+            if ($rules->takesMoreThanTheWork()) {
+                return ['status' => 'rules-exceed-work'];
+            }
+            $now = CarbonImmutable::now('UTC');
+            $values = [
+                'advance_basis_points' => $rules->advanceBasisPoints, 'recovery_basis_points' => $rules->recoveryBasisPoints,
+                'retention_limit_basis_points' => $rules->retentionLimitBasisPoints, 'completion_release_basis_points' => $rules->completionReleaseBasisPoints,
+                'has_vat' => $rules->vat !== null, 'vat_basis_points' => $rules->vat['basis_points'] ?? null,
+                'vat_after_recovery' => $rules->vat['after_recovery'] ?? null, 'vat_after_retention' => $rules->vat['after_retention'] ?? null,
+                'deductions' => json_encode($rules->deductions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                'set_by_customer_account_id' => $context['actor']->id, 'updated_at' => $now,
+            ];
+            // The contract row is locked, so one draft never gets two sets of rules.
+            DB::table('contract_payment_rules')->updateOrInsert(
+                ['contract_id' => $contractId, 'rules_version' => 1],
+                static fn (bool $exists): array => $exists ? $values : ['id' => (string) Str::uuid(), 'created_at' => $now, ...$values],
+            );
+            $this->touch($contractId, $now);
+            $this->event('contracts.draft.payment-rules-set', $contractId, (string) $contract->owner_company_id, (string) $contract->project_id, ['actor_customer_account_id' => $context['actor']->id], $now);
+
+            return ['status' => 'ok', 'data' => $this->workspace($this->fresh($context))];
+        });
+
+        return $result;
+    }
+
+    /**
+     * The exact content both parties confirm when signing: terms file, money terms, payment rules and every BOQ line.
      *
      * @return array{digest:string,contract_value_minor:int,line_count:int}
      */
@@ -263,11 +315,14 @@ final readonly class ContractDraftAdministration
             $total += $line->unit_rate_minor === null ? 0 : Money::lineAmountMinor((string) $line->contracted_quantity, (int) $line->unit_rate_minor);
             $canonical[] = [$line->item_code, $line->description, $line->discipline, $line->unit, (string) $line->contracted_quantity, $line->unit_rate_minor === null ? null : (int) $line->unit_rate_minor, $line->location];
         }
+        $rules = ContractPaymentRules::forContract((string) $contract->id, (int) $contract->retention_basis_points);
         $payload = json_encode([
             'contract_id' => $contract->id, 'business_version' => (int) $contract->business_version, 'terms_file_version_id' => $contract->terms_file_version_id,
             'currency' => $contract->currency, 'retention_basis_points' => (int) $contract->retention_basis_points,
             'payment_period_days' => $contract->payment_period_days === null ? null : (int) $contract->payment_period_days,
             'completion_date' => $contract->completion_date === null ? null : substr((string) $contract->completion_date, 0, 10), 'lines' => $canonical,
+            // Left out when there are none, so contracts signed before spec 363 keep the fingerprint they were signed with.
+            ...($rules === null ? [] : ['payment_rules' => $rules->toArray()]),
         ], JSON_THROW_ON_ERROR);
 
         return ['digest' => hash('sha256', $payload), 'contract_value_minor' => $total, 'line_count' => count($canonical)];
@@ -305,15 +360,25 @@ final readonly class ContractDraftAdministration
         if ($contract->currency === null || $contract->payment_period_days === null || $contract->completion_date === null) {
             $blockers[] = 'commercial-terms-missing';
         }
+        $rules = ContractPaymentRules::forContract((string) $contract->id, (int) $contract->retention_basis_points);
+        $signed = DB::table('contract_signatures')->where('contract_id', $contract->id)->where('business_version', $contract->business_version)
+            ->orderBy('confirmed_at')->orderBy('created_at')->get(['role_reference', 'customer_account_id', 'content_digest', 'confirmed_at']);
+        // A draft one party signed before spec 363 finishes the way it started; every other draft needs the rules first.
+        if ($rules === null && $signed->isEmpty()) {
+            $blockers[] = 'payment-rules-missing';
+        }
         if (! $slaConfigured) {
             $blockers[] = 'inspection-sla-not-configured';
         }
-        $signatures = DB::table('contract_signatures')->where('contract_id', $contract->id)->where('business_version', $contract->business_version)
-            ->get(['role_reference', 'customer_account_id', 'content_digest', 'confirmed_at'])
-            ->map(static fn (object $row): array => [
+        // One entry per party: the signature on the current content if there is one, otherwise the latest older one.
+        $signatures = $signed->groupBy('role_reference')->map(static function ($rows) use ($digest): array {
+            $row = $rows->firstWhere('content_digest', $digest['digest']) ?? $rows->last();
+
+            return [
                 'role' => $row->role_reference, 'account_id' => $row->customer_account_id, 'matches_current_content' => hash_equals((string) $row->content_digest, $digest['digest']),
                 'confirmed_at' => CarbonImmutable::parse((string) $row->confirmed_at, 'UTC')->toAtomString(),
-            ])->all();
+            ];
+        })->values()->all();
 
         return [
             'contract_id' => $contract->id, 'tender_id' => $contract->tender_package_id, 'project_id' => $contract->project_id, 'state' => $contract->state,
@@ -322,6 +387,7 @@ final readonly class ContractDraftAdministration
             'currency' => $contract->currency, 'retention_basis_points' => (int) $contract->retention_basis_points,
             'payment_period_days' => $contract->payment_period_days === null ? null : (int) $contract->payment_period_days,
             'completion_date' => $contract->completion_date === null ? null : substr((string) $contract->completion_date, 0, 10),
+            'payment_rules' => $rules?->toArray(),
             'items' => $items,
             'totals' => ['contract_value_minor' => $digest['contract_value_minor'], 'retention_minor' => $retention, 'line_count' => $digest['line_count']],
             'content_digest' => $digest['digest'],

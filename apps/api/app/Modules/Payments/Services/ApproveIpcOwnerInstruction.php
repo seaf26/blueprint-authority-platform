@@ -3,6 +3,7 @@
 namespace App\Modules\Payments\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\DTOs\ContractPaymentRules;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
@@ -34,10 +35,14 @@ final readonly class ApproveIpcOwnerInstruction
         private IpcInstallmentLedgerRepository $ledger,
         private FileVersionRepository $fileVersions,
         private ProjectNotifications $projectNotifications,
+        private CertificateCalculation $certificates,
     ) {}
 
     /**
-     * @param  array{command_id:string,claim_id:string,expected_business_version:int,expected_concurrency_version:int,retry_key:string,approved_payable_minor:?int,approved_payable_currency:?string,approved_payable_evidence_file_version_id:?string}  $input
+     * With `certificate` the amount comes from the contract's payment rules (spec 363, section 5): the Owner approves the
+     * calculated amount, or a different one with a reason. A contract with payment rules accepts nothing else.
+     *
+     * @param  array{command_id:string,claim_id:string,expected_business_version:int,expected_concurrency_version:int,retry_key:string,approved_payable_minor:?int,approved_payable_currency:?string,approved_payable_evidence_file_version_id:?string,certificate?:array{contract_id:string,calculation_digest:string,different_amount_minor:?int,reason:?string}}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array
@@ -85,8 +90,27 @@ final readonly class ApproveIpcOwnerInstruction
                 return ['status' => 'duty-separation'];
             }
 
+            $certificate = $input['certificate'] ?? null;
+            $hasRules = ContractPaymentRules::forContract($contract->id, 0) !== null;
+            if ($certificate === null && $hasRules) {
+                return ['status' => 'certificate-required'];
+            }
+            if ($certificate !== null && (! $hasRules || $certificate['contract_id'] !== $contract->id)) {
+                return ['status' => 'source-changed'];
+            }
+
             $payableEvidence = null;
-            if ($input['approved_payable_minor'] !== null) {
+            if ($certificate !== null) {
+                if ($input['approved_payable_evidence_file_version_id'] !== null) {
+                    $payableEvidence = $this->fileVersions->findOriginalVersionForOwnerScope(
+                        $input['approved_payable_evidence_file_version_id'], $contract->projectId, $contract->id,
+                        'ipc-version', $claim->id, (int) $claim->business_version,
+                    );
+                    if ($payableEvidence === null || $payableEvidence->evidenceKind !== 'ipc-approved-payable') {
+                        return ['status' => 'payable-source-invalid'];
+                    }
+                }
+            } elseif ($input['approved_payable_minor'] !== null) {
                 if ($input['approved_payable_minor'] <= 0 || $input['approved_payable_currency'] === null
                     || ! preg_match('/^[A-Z]{3}$/', $input['approved_payable_currency'])
                     || $input['approved_payable_evidence_file_version_id'] === null) {
@@ -122,6 +146,17 @@ final readonly class ApproveIpcOwnerInstruction
                 $instruction = $this->claims->ownerInstructionForClaimForUpdate($claim->id);
                 if ($instruction === null || $prior->instruction_id !== $instruction->id) {
                     return ['status' => 'retry-conflict'];
+                }
+                if ($certificate !== null) {
+                    // The command named the calculation, not the amount; the saved certificate holds what it came to.
+                    $saved = DB::table('payment_certificate_calculations')->where('instruction_id', $instruction->id)->first();
+                    if ($saved === null || $saved->calculation_digest !== $certificate['calculation_digest']) {
+                        return ['status' => 'retry-conflict'];
+                    }
+                    if ((int) $saved->approved_minor > 0) {
+                        $input['approved_payable_minor'] = (int) $saved->approved_minor;
+                        $input['approved_payable_currency'] = (string) $saved->currency;
+                    }
                 }
                 $storedPayable = $this->ledger->approvedPayableForClaimForUpdate($claim->id);
                 if (($input['approved_payable_minor'] === null) !== ($storedPayable === null)
@@ -160,7 +195,8 @@ final readonly class ApproveIpcOwnerInstruction
                     || $event->scope_project_id !== $contract->projectId || ! is_array($eventPayload)
                     || ($eventPayload['eventId'] ?? null) !== ($reference['eventId'] ?? null)
                     || ($eventPayload['causationId'] ?? null) !== $input['command_id']
-                    || ($eventPayload['source'] ?? null) !== ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
+                    // Compared without key order: the database returns saved JSON keys in its own order.
+                    || ($eventPayload['source'] ?? null) != ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
                     || ($eventScope['projectId'] ?? null) !== $contract->projectId
                     || ($eventScope['companyId'] ?? null) !== $account->company_id
                     || ($eventScope['contractId'] ?? null) !== $contract->id
@@ -178,6 +214,39 @@ final readonly class ApproveIpcOwnerInstruction
                 return ['status' => 'already-instructed'];
             }
 
+            $calculation = null;
+            $calculatedMinor = 0;
+            $approvedMinor = 0;
+            if ($certificate !== null) {
+                $calculation = $this->certificates->forClaim($contract->id, $claim, forUpdate: true);
+                if ($calculation === null || ! hash_equals($calculation['digest'], $certificate['calculation_digest'])) {
+                    return ['status' => 'calculation-changed'];
+                }
+                if ($calculation['blocked_reason'] !== null) {
+                    return ['status' => $calculation['blocked_reason']];
+                }
+                $calculatedMinor = $calculation['this_certificate']['to_pay'];
+                $approvedMinor = max(0, $calculatedMinor);
+                if ($certificate['different_amount_minor'] !== null) {
+                    if ($certificate['different_amount_minor'] < 1 || trim((string) $certificate['reason']) === '') {
+                        return ['status' => 'reason-required'];
+                    }
+                    if ($certificate['different_amount_minor'] === $calculatedMinor) {
+                        return ['status' => 'amount-not-different'];
+                    }
+                    $approvedMinor = $certificate['different_amount_minor'];
+                }
+                if ($approvedMinor === 0) {
+                    // Nothing to pay: the certificate is recorded and numbered, and no payment is asked for.
+                    if ($input['approved_payable_evidence_file_version_id'] !== null) {
+                        return ['status' => 'payable-source-invalid'];
+                    }
+                } else {
+                    $input['approved_payable_minor'] = $approvedMinor;
+                    $input['approved_payable_currency'] = $calculation['currency'];
+                }
+            }
+
             $at = now();
             $instructionId = (string) Str::uuid();
             $eventId = (string) Str::uuid();
@@ -190,6 +259,9 @@ final readonly class ApproveIpcOwnerInstruction
                 'approvedPayableMinor' => $input['approved_payable_minor'],
                 'approvedPayableCurrency' => $input['approved_payable_currency'],
                 'paymentAvailability' => $this->paymentAvailability($input['approved_payable_minor'], $input['approved_payable_currency']),
+                ...($calculation === null ? [] : ['certificate' => [
+                    'certificateNumber' => $calculation['certificate_number'], 'calculatedMinor' => $calculatedMinor, 'approvedMinor' => $approvedMinor,
+                ]]),
             ];
             $this->claims->createOwnerInstruction([
                 'id' => $instructionId,
@@ -206,6 +278,16 @@ final readonly class ApproveIpcOwnerInstruction
                 'created_at' => $at,
                 'updated_at' => $at,
             ]);
+            if ($calculation !== null) {
+                DB::table('payment_certificate_calculations')->insert([
+                    'id' => (string) Str::uuid(), 'contract_id' => $contract->id, 'claim_id' => $claim->id, 'instruction_id' => $instructionId,
+                    'certificate_number' => $calculation['certificate_number'], 'rules_version' => $calculation['rules_version'],
+                    'currency' => $calculation['currency'], 'calculated_minor' => $calculatedMinor, 'approved_minor' => $approvedMinor,
+                    'reason' => $certificate['different_amount_minor'] === null ? null : trim((string) $certificate['reason']),
+                    'calculation_digest' => $calculation['digest'], 'calculation' => json_encode($calculation, JSON_THROW_ON_ERROR),
+                    'approved_by_customer_account_id' => $account->id, 'approved_at' => $at, 'created_at' => $at,
+                ]);
+            }
             if ($input['approved_payable_minor'] !== null) {
                 $this->ledger->createApprovedPayable([
                     'id' => (string) Str::uuid(),
@@ -232,7 +314,7 @@ final readonly class ApproveIpcOwnerInstruction
             $this->claims->appendAudit([
                 'id' => (string) Str::uuid(), 'action' => 'payments.ipc.owner-approve', 'actor_customer_account_id' => $account->id,
                 'company_id' => $account->company_id, 'project_id' => $contract->projectId, 'contract_id' => $contract->id,
-                'record_id' => $claim->id, 'metadata' => json_encode(['instructionId' => $instructionId, 'qsDecisionId' => $qsDecision->id, 'reCertificationId' => $reCertification->id, 'ownerRoleId' => $role, 'targetBusinessVersion' => $input['expected_business_version'], 'targetConcurrencyVersion' => $input['expected_concurrency_version'], 'approvedPayableMinor' => $input['approved_payable_minor'], 'approvedPayableCurrency' => $input['approved_payable_currency'], 'approvedPayableEvidenceFileVersionId' => $input['approved_payable_evidence_file_version_id']], JSON_THROW_ON_ERROR),
+                'record_id' => $claim->id, 'metadata' => json_encode(['instructionId' => $instructionId, 'qsDecisionId' => $qsDecision->id, 'reCertificationId' => $reCertification->id, 'ownerRoleId' => $role, 'targetBusinessVersion' => $input['expected_business_version'], 'targetConcurrencyVersion' => $input['expected_concurrency_version'], 'approvedPayableMinor' => $input['approved_payable_minor'], 'approvedPayableCurrency' => $input['approved_payable_currency'], 'approvedPayableEvidenceFileVersionId' => $input['approved_payable_evidence_file_version_id'], ...($calculation === null ? [] : ['certificateNumber' => $calculation['certificate_number'], 'calculatedMinor' => $calculatedMinor, 'differentAmount' => $certificate['different_amount_minor'] !== null])], JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at,
             ]);
             $event = PaymentsCommittedEventEnvelope::from(
@@ -318,6 +400,8 @@ final readonly class ApproveIpcOwnerInstruction
             'approvedPayableMinor' => $input['approved_payable_minor'],
             'approvedPayableCurrency' => $input['approved_payable_currency'],
             'approvedPayableEvidenceFileVersionId' => $input['approved_payable_evidence_file_version_id'],
+            // Only there for a certificate, so earlier commands keep the fingerprint they were saved with.
+            ...(isset($input['certificate']) ? ['certificate' => $input['certificate']] : []),
         ], JSON_THROW_ON_ERROR));
     }
 
