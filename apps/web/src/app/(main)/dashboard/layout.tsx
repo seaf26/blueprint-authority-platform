@@ -213,6 +213,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               "[html[data-content-layout=centered]_&>*]:max-w-screen-2xl",
               "peer-data-[variant=inset]:border",
               "[--dashboard-header-height:--spacing(12)]",
+              // The manual uses the whole width, and its side menus stay in view while the page scrolls.
+              "has-data-[docs-page]:[&>*]:max-w-none!",
               "min-w-0 overflow-x-clip",
             )}
           >
@@ -267,7 +269,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             {/* Pages can set data-content-padding="false" to render full-bleed app layouts. */}
             <div
               data-dashboard-content=""
-              className="min-h-0 min-w-0 flex-1 overflow-x-hidden px-4 pt-5 pb-24 md:pb-10 has-data-[content-padding=false]:p-0 md:px-8 md:pt-7 md:has-data-[content-padding=false]:p-0"
+              className="min-h-0 min-w-0 flex-1 overflow-x-hidden has-data-[docs-page]:overflow-x-clip px-4 pt-5 pb-24 md:pb-10 has-data-[content-padding=false]:p-0 md:px-8 md:pt-7 md:has-data-[content-padding=false]:p-0"
             >
               {children}
             </div>

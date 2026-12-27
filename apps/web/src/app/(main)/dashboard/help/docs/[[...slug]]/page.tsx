@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 
 import type { Metadata } from "next";
 
-import { PageFrame } from "@/components/app/page-frame";
 import { DocsView } from "@/components/docs/docs-view";
 import { DOC_COPY, docPage } from "@/lib/docs";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -27,9 +26,5 @@ export default async function SystemDocsPage(props: Props) {
   const { locale, page } = await request(props);
   if (!page) notFound();
 
-  return (
-    <PageFrame locale={locale}>
-      <DocsView basePath="/dashboard/help/docs" full locale={locale} page={page} />
-    </PageFrame>
-  );
+  return <DocsView basePath="/dashboard/help/docs" full locale={locale} menuTop="lg:top-16" page={page} />;
 }

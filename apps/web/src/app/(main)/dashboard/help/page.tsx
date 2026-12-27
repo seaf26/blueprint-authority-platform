@@ -39,12 +39,12 @@ export default async function HelpPage() {
     <PageFrame locale={locale}>
       <PageHeader locale={locale} title={copy.title} description={copy.description} />
 
-      <Card className="border-2 border-blue-600 bg-blue-600/10">
+      <Card className="border-primary bg-primary/10 border-2">
         <CardHeader className="gap-2">
           <CardTitle className="text-base">{DOC_COPY[locale].title}</CardTitle>
           <CardDescription>{DOC_COPY[locale].description}</CardDescription>
           <div>
-            <Button asChild className="min-h-11 bg-blue-600 px-5 text-white hover:bg-blue-500">
+            <Button asChild className="min-h-11 px-5">
               <Link href="/dashboard/help/docs">
                 {DOC_COPY[locale].openDocs}
                 <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
