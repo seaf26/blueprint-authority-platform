@@ -1,7 +1,7 @@
 # Spec 363: Full money on the payment certificate (advance, retention, variations, VAT, deductions)
 
 Status: owner accepted all 8 design choices on 22 Dec 2026. Last two choices (sections 6 and 9) accepted 23 Dec 2026.
-**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. Part 4 is built and was checked on screen 27 Dec 2026 in the test copy. Parts 5-6 are not built.
+**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. Parts 5-6 are not built.
 Waiting for: 3 tax answers from the owner's accountant (section 8).
 Mock-up: `status/payment-money-design.html` in the main project folder. Every percentage in it is a round example.
 
