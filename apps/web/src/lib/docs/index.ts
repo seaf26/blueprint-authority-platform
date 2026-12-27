@@ -40,6 +40,11 @@ export const DOC_COPY = {
     onThisPage: "On this page",
     previous: "Previous",
     next: "Next",
+    backToTop: "Back to top",
+    enlarge: "Click to enlarge",
+    moreTitle: "Need more detail?",
+    moreText: "The full manual is inside the system: every field, button and common error.",
+    moreButton: "Open the full manual",
   },
   ar: {
     title: "الدليل",
@@ -50,6 +55,11 @@ export const DOC_COPY = {
     onThisPage: "في هذه الصفحة",
     previous: "السابق",
     next: "التالي",
+    backToTop: "العودة إلى الأعلى",
+    enlarge: "اضغط للتكبير",
+    moreTitle: "تحتاج تفاصيل أكثر؟",
+    moreText: "الدليل الكامل داخل النظام: كل حقل وزر ورسالة خطأ شائعة.",
+    moreButton: "افتح الدليل الكامل",
   },
 } as const;
 
