@@ -1,7 +1,7 @@
 # Spec 363: Full money on the payment certificate (advance, retention, variations, VAT, deductions)
 
 Status: owner accepted all 8 design choices on 22 Dec 2026. Last two choices (sections 6 and 9) accepted 23 Dec 2026.
-**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. **Part 5 is built and checked on screen in the test copy (27 Dec 2026); it is not released.** Part 6 is not built.
+**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. **Part 5 is live since 28 Dec 2026 (release 922085ad)**, checked on screen in the test copy before release. Part 6 is not built.
 Waiting for: 3 tax answers from the owner's accountant (section 8).
 Mock-up: `status/payment-money-design.html` in the main project folder. Every percentage in it is a round example.
 
@@ -290,7 +290,7 @@ Working choices made while building; the owner has been told, and can change the
 Fault found and fixed on the way: two people approving a payment outside certificates at the same moment could both succeed,
 because the first plain read was made before waiting for the contract row. Shown with two real connections: a settlement was
 approved twice, leaving -1,000,000 "not settled". The contract row is now taken first, and the second person is asked to look again.
-The advance and each release are also protected by a unique key; settlements were not. This fault is in the live release de75c427.
+The advance and each release are also protected by a unique key; settlements were not. The fault was live in de75c427 and is fixed since 922085ad.
 
 ## 14. Must be tested
 
