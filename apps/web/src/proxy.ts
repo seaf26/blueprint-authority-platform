@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { englishPathOf, PUBLIC_PAGES, sitePath } from "@/lib/site-paths";
+import { englishPathOf, isPublicPath, sitePath } from "@/lib/site-paths";
 
 import { dashboardRouteRedirect } from "./dashboard-route-boundary.mjs";
 
@@ -43,7 +43,7 @@ function publicSiteLanguage(request: NextRequest) {
     return response;
   }
 
-  if (chosen === "ar" && (PUBLIC_PAGES as readonly string[]).includes(pathname)) {
+  if (chosen === "ar" && isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = sitePath("ar", pathname);
     return NextResponse.redirect(url);
@@ -60,6 +60,8 @@ export const config = {
     "/works-with",
     "/security",
     "/plan",
+    "/docs",
+    "/docs/:path*",
     "/ar",
     "/ar/:path*",
   ],

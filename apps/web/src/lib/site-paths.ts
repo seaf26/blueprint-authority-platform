@@ -4,7 +4,12 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
  * Addresses of the public website. English pages live at the plain address and Arabic ones
  * under /ar, so search engines can find and show each language on its own.
  */
-export const PUBLIC_PAGES = ["/", "/features", "/use-cases", "/works-with", "/security", "/plan"] as const;
+export const PUBLIC_PAGES = ["/", "/features", "/use-cases", "/works-with", "/security", "/plan", "/docs"] as const;
+
+/** A public website address: one of the pages above, or a documentation page under /docs. */
+export function isPublicPath(path: string) {
+  return (PUBLIC_PAGES as readonly string[]).includes(path) || path.startsWith("/docs/");
+}
 
 const ARABIC_PREFIX = "/ar";
 
@@ -19,12 +24,12 @@ export function englishPathOf(pathname: string): string | null {
   if (pathname === ARABIC_PREFIX || pathname === `${ARABIC_PREFIX}/`) return "/";
   if (!pathname.startsWith(`${ARABIC_PREFIX}/`)) return null;
   const path = pathname.slice(ARABIC_PREFIX.length);
-  return (PUBLIC_PAGES as readonly string[]).includes(path) ? path : null;
+  return isPublicPath(path) ? path : null;
 }
 
 /** The same page in the other language, for the language button. */
 export function otherLanguagePath(pathname: string, target: DashboardLocale) {
   const english = englishPathOf(pathname) ?? pathname;
-  if (!(PUBLIC_PAGES as readonly string[]).includes(english)) return null;
+  if (!isPublicPath(english)) return null;
   return sitePath(target, english);
 }

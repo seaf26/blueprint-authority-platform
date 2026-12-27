@@ -25,6 +25,7 @@ const en = {
     worksWith: "Works with",
     security: "Security",
     pricing: "Pricing",
+    docs: "Docs",
   },
   screen: {
     real: "Real screen",
@@ -307,6 +308,7 @@ const ar: DashboardLocaleCopy<typeof en> = {
     worksWith: "يعمل مع",
     security: "الأمان",
     pricing: "الأسعار",
+    docs: "الدليل",
   },
   screen: {
     real: "شاشة حقيقية",

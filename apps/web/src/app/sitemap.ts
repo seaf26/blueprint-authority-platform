@@ -11,6 +11,7 @@ const PUBLIC_ROUTES: ReadonlyArray<{ path: string; priority: number }> = [
   { path: "/works-with", priority: 0.8 },
   { path: "/plan", priority: 0.8 },
   { path: "/security", priority: 0.7 },
+  { path: "/docs", priority: 0.7 },
   { path: "/auth/v2/login", priority: 0.3 },
 ];
 

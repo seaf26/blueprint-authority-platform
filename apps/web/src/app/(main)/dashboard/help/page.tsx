@@ -8,6 +8,7 @@ import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DOC_COPY } from "@/lib/docs";
 import { GUIDE_BASICS, GUIDES, type Guide, guidesFor, HELP_COPY } from "@/lib/help/guides";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { currentAccessGrants, currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
@@ -36,6 +37,17 @@ export default async function HelpPage() {
   return (
     <PageFrame locale={locale}>
       <PageHeader locale={locale} title={copy.title} description={copy.description} />
+
+      <Card className="border-foreground">
+        <CardHeader className="gap-2">
+          <CardTitle className="text-base">
+            <Link className="hover:underline" href="/dashboard/help/docs">
+              {DOC_COPY[locale].title}
+            </Link>
+          </CardTitle>
+          <CardDescription>{DOC_COPY[locale].description}</CardDescription>
+        </CardHeader>
+      </Card>
 
       <section aria-labelledby="help-yours" className="flex flex-col gap-3">
         <h2 id="help-yours" className="text-lg font-semibold">
