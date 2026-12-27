@@ -161,7 +161,7 @@ If you press the button while something is missing you see "Signing was refused.
 
 > Check every term and every line before the first signature. There is no button to take a signature back or to reject the contract, and an active contract cannot be edited.
 
-If the terms or lines change after one party has signed, that signature may show "This signature no longer matches the current content." Ask the Procurement Manager to save the inspection response times again. This makes a new version and both parties can sign it. The message "The contract changed since you opened it. Reload and review it again." only asks you to reload.
+If the commercial terms or payment rules change after one party has signed, that signature shows "This signature no longer matches the current content." and no longer counts. The same person reloads the page, checks the new content and presses **Sign this contract** again. Nothing else needs to be saved first. The message "The contract changed since you opened it. Reload and review it again." only asks you to reload.
 
 After signing, changes to the work go through variation orders. See [changes and completion](changes-completion).
 

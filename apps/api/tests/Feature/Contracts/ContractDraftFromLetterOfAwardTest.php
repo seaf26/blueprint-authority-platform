@@ -283,6 +283,30 @@ final class ContractDraftFromLetterOfAwardTest extends TestCase
             ->assertJsonPath('data.signatures.0.matches_current_content', true)->assertJsonPath('data.signatures.1.matches_current_content', true);
     }
 
+    public function test_commercial_terms_changed_after_a_signature_can_be_signed_again_without_a_new_contract_version(): void
+    {
+        $contractId = $this->readyDraft();
+        $this->putJson("/api/v1/contracts/{$contractId}/draft/payment-rules", $this->rules())->assertOk();
+        Passport::actingAs($this->ceo);
+        $first = $this->digest($contractId);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $first])->assertCreated()->assertJsonPath('data.outcome', 'pending');
+
+        Passport::actingAs($this->procurement);
+        $this->putJson("/api/v1/contracts/{$contractId}/draft/commercial-terms", ['retention_basis_points' => 500, 'payment_period_days' => 45, 'completion_date' => now()->addYear()->format('Y-m-d')])
+            ->assertOk()->assertJsonPath('data.signatures.0.matches_current_content', false);
+
+        // The same CEO signs the new terms: a new signature is recorded, not answered as "unchanged".
+        Passport::actingAs($this->ceo);
+        $second = $this->digest($contractId);
+        self::assertNotSame($first, $second);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $second])
+            ->assertCreated()->assertJsonPath('data.outcome', 'pending')->assertJsonPath('data.signed_roles', ['owner-ceo']);
+        Passport::actingAs($this->director);
+        $this->postJson("/api/v1/contracts/{$contractId}/signatures", ['content_digest' => $second])->assertCreated()->assertJsonPath('data.outcome', 'activated');
+        self::assertSame(1, (int) DB::table('contracts')->where('id', $contractId)->value('business_version'));
+        self::assertSame(3, DB::table('contract_signatures')->count());
+    }
+
     public function test_a_draft_one_party_signed_before_the_payment_rules_existed_finishes_without_them(): void
     {
         $contractId = $this->readyDraft();
