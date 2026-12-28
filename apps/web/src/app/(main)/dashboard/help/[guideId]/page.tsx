@@ -96,7 +96,11 @@ export default async function GuidePage({ params }: Props) {
             {copy.tasks}
           </h2>
           {guide.tasks.map((task, index) => (
-            <section key={task.title.en} className="bg-card flex flex-col gap-2 rounded-xl border p-4">
+            <section
+              key={task.title.en}
+              id={`task-${index + 1}`}
+              className="bg-card scroll-mt-28 flex flex-col gap-2 rounded-xl border p-4"
+            >
               <h3 className="font-semibold">
                 <span className="text-muted-foreground me-2 tabular-nums">{index + 1}.</span>
                 {task.title[locale]}

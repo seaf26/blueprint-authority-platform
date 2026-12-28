@@ -12,7 +12,7 @@ import { DocsContents } from "./docs-contents";
 import { DocsSidebar } from "./docs-sidebar";
 
 /** The colours of everything that can be clicked: the reader's own theme inside the system, blue on the website. */
-const COLOURS = {
+export const DOC_COLOURS = {
   system:
     "[--docs-link:color-mix(in_srgb,var(--ring)_75%,var(--foreground))] [--docs-solid:var(--primary)] [--docs-on-solid:var(--primary-foreground)]",
   website:
@@ -171,7 +171,7 @@ export function DocsView({
 
   return (
     <div
-      className={`@container mx-auto w-full max-w-[120rem] ${full ? COLOURS.system : COLOURS.website}`}
+      className={`@container mx-auto w-full max-w-[120rem] ${full ? DOC_COLOURS.system : DOC_COLOURS.website}`}
       data-docs-page=""
       dir={locale === "ar" ? "rtl" : "ltr"}
       id="docs-top"
