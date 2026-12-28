@@ -277,6 +277,7 @@ export function ContractDraftWorkspace({ locale, copy, projectId, data }: { loca
         pending={pending}
         saving={copy.common.saving}
         onSave={savePaymentRules}
+        inForceHref={`/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(data.contract_id)}/payments/rules`}
       />
 
       <Card>

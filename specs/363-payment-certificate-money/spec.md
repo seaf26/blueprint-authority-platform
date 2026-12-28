@@ -1,7 +1,7 @@
 # Spec 363: Full money on the payment certificate (advance, retention, variations, VAT, deductions)
 
 Status: owner accepted all 8 design choices on 22 Dec 2026. Last two choices (sections 6 and 9) accepted 23 Dec 2026.
-**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. **Part 5 is live since 28 Dec 2026 (release 922085ad)**, checked on screen in the test copy before release. Part 6 is not built.
+**Parts 1, 2 and 3 are live since 27 Dec 2026 (release 800163ea).** Parts 1 and 2 were checked on screen 23 Dec 2026, part 3 on 27 Dec 2026, in English, Arabic and at phone width. **Part 4 is live since 27 Dec 2026 (release de75c427)**, checked on screen in the test copy before release. **Part 5 is live since 28 Dec 2026 (release 922085ad)**, checked on screen in the test copy before release. **Part 6 is built and checked on screen in the test copy (28 Dec 2026); not committed, not live.**
 Waiting for: 3 tax answers from the owner's accountant (section 8).
 Mock-up: `status/payment-money-design.html` in the main project folder. Every percentage in it is a round example.
 
@@ -185,7 +185,8 @@ Suggested because B would quietly undo the owner's decision a month later.
 ## 11. Data and API
 
 - New tables (names may change in the build):
-  - `contract_payment_rules`: versions, with the deductions as JSON on the row (built); starting figures and confirmations come with part 6;
+  - `contract_payment_rules`: versions, with the deductions as JSON on the row (built);
+  - `contract_payment_rule_proposals` and `contract_payment_rule_answers`: part 6, proposed rules with starting figures, and each party's answer;
   - `payment_certificate_calculations`: one frozen calculation per approved certificate, with number, calculated amount,
     approved amount and reason;
   - `payment_ipc_claim_variation_lines`: % claimed and % certified;
@@ -291,6 +292,24 @@ Fault found and fixed on the way: two people approving a payment outside certifi
 because the first plain read was made before waiting for the contract row. Shown with two real connections: a settlement was
 approved twice, leaving -1,000,000 "not settled". The contract row is now taken first, and the second person is asked to look again.
 The advance and each release are also protected by a unique key; settlements were not. The fault was live in de75c427 and is fixed since 922085ad.
+
+### How part 6 was built (28 Dec 2026)
+
+Working choices made while building; the owner can change them:
+
+- One page, "Payment rules", under the contract's Payments. The Procurement Manager prepares, the Owner CEO confirms, then the
+  Contractor Director. The contractor sees the proposal only after the Owner CEO has confirmed.
+- A proposal is never edited. The Procurement Manager withdraws it and prepares it again; the answers stay filled in.
+  Either party can refuse with a reason.
+- First rules on a signed contract ask for starting figures. An advance already paid outside the app is a starting figure, with
+  an advance percentage of 0. Later changes take the figures from the app.
+- Once an advance is approved or paid inside the app, its percentage cannot change. The signed retention percentage cannot change here.
+- If another certificate is approved the old way while a proposal waits, its typed figures are out of date and it must be prepared again.
+- Old certificates keep their amounts and show no number. Numbers start at 1 under the new rules.
+- In a later change, each rule that differs shows what it was ("Was 10%"), what is new and what is removed.
+- Same rights as preparing and signing a contract; no new permissions. No notification yet (the live message job); the activity log
+  shows each step.
+- Risk, said on screen and in the manual: work already in the starting figures must not be claimed again. The app cannot detect it.
 
 ## 14. Must be tested
 

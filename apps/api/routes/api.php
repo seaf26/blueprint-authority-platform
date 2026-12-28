@@ -150,6 +150,7 @@ use App\Modules\Payments\Http\Controllers\ListPendingQsIpcClaimsController;
 use App\Modules\Payments\Http\Controllers\ListPendingReIpcClaimsController;
 use App\Modules\Payments\Http\Controllers\ListVariationOrdersController;
 use App\Modules\Payments\Http\Controllers\PaymentCertificateController;
+use App\Modules\Payments\Http\Controllers\PaymentRuleChangeController;
 use App\Modules\Payments\Http\Controllers\ReadContractorIpcClaimHistoryController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimDraftsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
@@ -737,6 +738,15 @@ Route::prefix('v1')->group(function (): void {
             Route::post('contracts/{contractId}/payment-variation-claims/{claimId}/commands:'.$command, [VariationPaymentController::class, $method])
                 ->whereUuid('contractId')->whereUuid('claimId')->middleware(RequireCompanyMutationEntitlement::class)
                 ->name('payments.variation-payments.'.$command);
+        }
+        Route::get('contracts/{contractId}/payment-rules', [PaymentRuleChangeController::class, 'show'])
+            ->whereUuid('contractId')->name('payments.payment-rules.show');
+        Route::post('contracts/{contractId}/payment-rules/commands:prepare', [PaymentRuleChangeController::class, 'prepare'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.payment-rules.prepare');
+        foreach (['confirm', 'refuse', 'withdraw'] as $command) {
+            Route::post('contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:'.$command, [PaymentRuleChangeController::class, $command])
+                ->whereUuid('contractId')->whereUuid('proposalId')->middleware(RequireCompanyMutationEntitlement::class)
+                ->name('payments.payment-rules.'.$command);
         }
         Route::get('contracts/{contractId}/contract-payments', [ContractPaymentController::class, 'show'])
             ->whereUuid('contractId')->name('payments.contract-payments.show');

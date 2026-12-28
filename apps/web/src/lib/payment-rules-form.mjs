@@ -22,7 +22,7 @@ export function formFromRules(rules) {
     };
   return {
     advance: percent(rules.advance_basis_points),
-    recovery: rules.advance_basis_points === 0 ? "" : percent(rules.recovery_basis_points),
+    recovery: rules.recovery_basis_points === 0 ? "" : percent(rules.recovery_basis_points),
     limit: rules.retention_limit_basis_points === null ? "" : percent(rules.retention_limit_basis_points),
     release: percent(rules.completion_release_basis_points),
     hasVat: rules.vat ? "yes" : "no",
@@ -38,14 +38,19 @@ export function formFromRules(rules) {
   };
 }
 
-/** The rules to send, or the first answer that is missing or wrong. */
-export function rulesFromForm(form, retentionBasisPoints) {
+/**
+ * The rules to send, or the first answer that is missing or wrong. On a signed contract the advance may be asked about
+ * differently: "recovering" and "none" mean it is not a percentage of these rules (see advanceMode).
+ */
+export function rulesFromForm(form, retentionBasisPoints, advanceMode = "percent") {
   const refuse = (reason) => ({ ok: false, reason });
-  const advance = percentToBasisPoints(form.advance);
+  const asked = advanceMode === "percent" || advanceMode === "fixed";
+  const advance = asked ? percentToBasisPoints(form.advance) : 0;
   if (advance === null) return refuse("advance");
   // The recovery field is not shown when there is no advance.
-  const recovery = advance === 0 ? 0 : percentToBasisPoints(form.recovery);
-  if (recovery === null || (advance > 0 && recovery === 0)) return refuse("recovery");
+  const recovers = advance > 0 || advanceMode === "recovering";
+  const recovery = recovers ? percentToBasisPoints(form.recovery) : 0;
+  if (recovery === null || (recovers && recovery === 0)) return refuse("recovery");
   const limit = form.limit.trim() === "" ? null : percentToBasisPoints(form.limit);
   if (limit === null && form.limit.trim() !== "") return refuse("limit");
   const release = percentToBasisPoints(form.release);

@@ -32,27 +32,34 @@ final readonly class CertificateCalculation
     public function forClaim(string $contractId, object $claim, bool $forUpdate = false): ?array
     {
         $contract = DB::table('contracts')->where('id', $contractId)->first();
-        $rules = $contract === null ? null : ContractPaymentRules::forContract($contractId, (int) $contract->retention_basis_points);
+        $rules = $contract === null ? null : ContractPaymentRules::forContract($contractId, (int) $contract->retention_basis_points, $forUpdate);
         if ($rules === null) {
             return null;
         }
         $latest = DB::table('payment_certificate_calculations')->where('contract_id', $contractId)->orderByDesc('certificate_number')
             ->when($forUpdate, static fn ($query) => $query->lockForUpdate())->first();
         $previous = $latest === null ? null : json_decode((string) $latest->calculation, true, 32, JSON_THROW_ON_ERROR);
-        $previousFigures = $previous === null ? null : self::figures($previous['to_date']);
+        $previousLines = $previous === null ? [] : ContractPaymentRules::deductionLines($previous['rules']['deductions']);
+        // A deduction that newer rules no longer have keeps its line at 0%, so what was taken for it still shows.
+        $rules = $rules->withDeductions([...$rules->deductions, ...array_map(
+            static fn (array $line): array => [...$line, 'basis_points' => 0], self::missingFrom($rules->deductions, $previousLines),
+        )]);
+        $previousFigures = $previous === null ? null : self::aligned(self::figures($previous['to_date']), $previousLines, $rules->deductions);
 
         [$lines, $priced] = $this->lines($claim, $previous['lines'] ?? []);
         $variationLines = $this->variationLines($claim, $previous['variation_lines'] ?? []);
         $contractValue = ContractDraftAdministration::contentDigest($contract)['contract_value_minor'];
         $advanceDue = Money::basisPointShareMinor($contractValue, $rules->advanceBasisPoints);
-        $advancePaid = $advanceDue === 0 ? 0 : $this->advance->paidMinor($contractId);
+        $start = $rules->start;
+        $advancePaid = $advanceDue === 0 && $start === null ? 0 : $this->advance->paidMinor($contractId);
         $retentionClosedAt = RetentionRelease::closedAtMinor($contractId, $forUpdate);
         $toDate = CertificateMoney::toDate($rules, $contractValue, $advancePaid,
-            array_sum(array_column($lines, 'amount_to_date_minor')), array_sum(array_column($variationLines, 'amount_to_date_minor')), $retentionClosedAt);
+            array_sum(array_column($lines, 'amount_to_date_minor')), array_sum(array_column($variationLines, 'amount_to_date_minor')), $retentionClosedAt,
+            $this->atStart($contractId, $rules));
         $calculation = [
             'certificate_number' => ($latest === null ? 0 : (int) $latest->certificate_number) + 1,
             'currency' => $contract->currency === null ? null : (string) $contract->currency,
-            'rules_version' => (int) DB::table('contract_payment_rules')->where('contract_id', $contractId)->max('rules_version'),
+            'rules_version' => $rules->version,
             'rules' => ['retention_basis_points' => $rules->retentionBasisPoints, ...$rules->toArray()],
             'contract_value_minor' => $contractValue,
             'advance_paid_minor' => $advancePaid,
@@ -63,6 +70,7 @@ final readonly class CertificateCalculation
             'to_date' => $toDate,
             // Only on certificates after the retention went back, so the ones before keep their saved form.
             ...($retentionClosedAt === null ? [] : ['retention_closed' => true]),
+            ...($start?->figures() === null ? [] : ['starting_figures' => $start->figures()]),
         ];
         $digest = hash('sha256', json_encode([(string) $claim->id, (int) $claim->business_version, $calculation], JSON_THROW_ON_ERROR));
         $blocked = match (true) {
@@ -72,6 +80,92 @@ final readonly class CertificateCalculation
         };
 
         return [...$calculation, 'digest' => $digest, 'blocked_reason' => $blocked];
+    }
+
+    /**
+     * Certificates approved the way it worked before the payment rules: how many, and what their certified quantities come to
+     * at the contract rates. It helps the person who prepares the starting figures; nothing is filled in from it.
+     *
+     * @return array{certificates:int,work_minor:int}
+     */
+    public function approvedBeforeRules(string $contractId): array
+    {
+        $claims = DB::table('payment_ipc_claims as claim')
+            ->join('payment_ipc_claim_owner_instructions as instruction', 'instruction.claim_id', '=', 'claim.id')
+            ->leftJoin('payment_certificate_calculations as certificate', 'certificate.instruction_id', '=', 'instruction.id')
+            ->where('claim.contract_id', $contractId)->whereNull('certificate.id')->orderBy('instruction.issued_at')->orderBy('claim.id')->get(['claim.id']);
+        $lines = [];
+        foreach ($claims as $claim) {
+            [$lines] = $this->lines($claim, $lines);
+        }
+
+        return ['certificates' => $claims->count(), 'work_minor' => array_sum(array_column($lines, 'amount_to_date_minor'))];
+    }
+
+    /**
+     * What the certificates had reached when the current rules started, on the deduction lines used now.
+     *
+     * @return array{boq:int,variations:int,work:int,recovery:int,retention:int,net:int,vat:int,deductions:list<int>,to_pay:int}|null
+     */
+    private function atStart(string $contractId, ContractPaymentRules $rules): ?array
+    {
+        $number = $rules->start->afterCertificateNumber ?? 0;
+        if ($number === 0) {
+            return null;
+        }
+        $saved = json_decode((string) DB::table('payment_certificate_calculations')->where('contract_id', $contractId)->where('certificate_number', $number)->value('calculation'), true, 32, JSON_THROW_ON_ERROR);
+
+        return self::aligned(self::figures($saved['to_date']), ContractPaymentRules::deductionLines($saved['rules']['deductions']), $rules->deductions);
+    }
+
+    /**
+     * Two deductions are the same when they have the same names; a second one of that name is the second again.
+     *
+     * @param  list<array{name_en:string,name_ar:string,basis_points:int,base:string}>  $lines
+     * @return list<string>
+     */
+    private static function keys(array $lines): array
+    {
+        $seen = [];
+        $keys = [];
+        foreach ($lines as $line) {
+            $name = json_encode([$line['name_en'], $line['name_ar']], JSON_THROW_ON_ERROR);
+            $seen[$name] = ($seen[$name] ?? 0) + 1;
+            $keys[] = $name.$seen[$name];
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @param  list<array{name_en:string,name_ar:string,basis_points:int,base:string}>  $current
+     * @param  list<array{name_en:string,name_ar:string,basis_points:int,base:string}>  $earlier
+     * @return list<array{name_en:string,name_ar:string,basis_points:int,base:string}>
+     */
+    private static function missingFrom(array $current, array $earlier): array
+    {
+        $kept = self::keys($current);
+        $keys = self::keys($earlier);
+
+        return array_values(array_filter($earlier, static fn (array $line, int $index): bool => ! in_array($keys[$index], $kept, true), ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
+     * Saved figures with their deductions put on the lines used now.
+     *
+     * @param  array{boq:int,variations:int,work:int,recovery:int,retention:int,net:int,vat:int,deductions:list<int>,to_pay:int}  $figures
+     * @param  list<array{name_en:string,name_ar:string,basis_points:int,base:string}>  $from
+     * @param  list<array{name_en:string,name_ar:string,basis_points:int,base:string}>  $to
+     * @return array{boq:int,variations:int,work:int,recovery:int,retention:int,net:int,vat:int,deductions:list<int>,to_pay:int}
+     */
+    private static function aligned(array $figures, array $from, array $to): array
+    {
+        $amounts = [];
+        foreach (self::keys($from) as $index => $key) {
+            $amounts[$key] = $figures['deductions'][$index] ?? 0;
+        }
+
+        return [...$figures, 'deductions' => array_map(static fn (string $key): int => $amounts[$key] ?? 0, self::keys($to))];
     }
 
     /** What the Owner has approved below (or, if negative, above) the calculated amounts of this contract so far. */

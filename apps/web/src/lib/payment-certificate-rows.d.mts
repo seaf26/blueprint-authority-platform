@@ -1,4 +1,5 @@
 import type { CertificateFigures, PaymentRules } from "./certificate-money.mjs";
+import type { StartingFigures } from "./payment-rule-changes.mjs";
 
 export type CertificateStage =
   | "with-quantity-surveyor"
@@ -82,6 +83,8 @@ export type CertificateCalculation = {
   to_date: CertificateFigures;
   /** Present once the last of the retention has been returned: the certificate holds none. */
   retention_closed?: true;
+  /** What happened before the rules, when they were agreed after the contract was signed. */
+  starting_figures?: StartingFigures;
   digest: string;
   blocked_reason: "advance-unpaid" | "prices-missing" | null;
 };

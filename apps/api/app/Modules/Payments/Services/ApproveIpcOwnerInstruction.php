@@ -95,7 +95,7 @@ final readonly class ApproveIpcOwnerInstruction
             }
 
             $certificate = $input['certificate'] ?? null;
-            $hasRules = ContractPaymentRules::forContract($contract->id, 0) !== null;
+            $hasRules = ContractPaymentRules::forContract($contract->id, 0, forUpdate: true) !== null;
             if ($certificate === null && $hasRules) {
                 return ['status' => 'certificate-required'];
             }

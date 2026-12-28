@@ -50,8 +50,11 @@ export function certificateRows(calculation, locale, copy) {
     rows.push(row("variations", copy.rows.variations, null, (figures) => figures.variations));
     rows.push(row("work", copy.rows.work, null, (figures) => figures.work, { kind: "subtotal" }));
   }
-  if (rules.advance_basis_points > 0 || toDate.recovery !== 0) {
-    const done = calculation.advance_paid_minor > 0 && toDate.recovery >= calculation.advance_paid_minor;
+  // What was taken back and held before rules agreed after signing counts towards the advance and the limit.
+  const start = calculation.starting_figures;
+  if (rules.recovery_basis_points > 0 || toDate.recovery !== 0) {
+    const recovered = toDate.recovery + (start?.advance_recovered_minor ?? 0);
+    const done = calculation.advance_paid_minor > 0 && recovered >= calculation.advance_paid_minor;
     rows.push(
       row(
         "recovery",
@@ -68,7 +71,8 @@ export function certificateRows(calculation, locale, copy) {
         ? null
         : shareMinor(calculation.contract_value_minor, rules.retention_limit_basis_points);
     let hint = rate(rules.retention_basis_points, "work");
-    if (limit !== null && toDate.retention >= limit) hint = copy.rows.retentionDone;
+    if (limit !== null && toDate.retention + (start?.retention_held_minor ?? 0) >= limit)
+      hint = copy.rows.retentionDone;
     if (calculation.retention_closed) hint = copy.rows.retentionClosed;
     rows.push(row("retention", copy.rows.retention, hint, (figures) => figures.retention, { takenOff: true }));
   }

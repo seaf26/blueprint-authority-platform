@@ -65,7 +65,8 @@ final readonly class SetIpcApprovedPayable
                     return ['status' => 'denied'];
                 }
                 // With payment rules the amount comes from the certificate; one approved as "nothing to pay" stays that way.
-                if (ContractPaymentRules::forContract($contract->id, 0) !== null) {
+                // A claim approved before the contract had rules still gets its amount the way it was approved.
+                if (ContractPaymentRules::forContract($contract->id, 0, forUpdate: true) !== null && ! $this->approvedBeforeRules($claim->id)) {
                     return ['status' => 'certificate-required'];
                 }
 
@@ -196,6 +197,13 @@ final readonly class SetIpcApprovedPayable
             // The one-payable-per-instruction unique key lost a race with a concurrent command.
             return ['status' => 'already-set'];
         }
+    }
+
+    private function approvedBeforeRules(string $claimId): bool
+    {
+        return DB::table('payment_ipc_claim_owner_instructions as instruction')
+            ->leftJoin('payment_certificate_calculations as certificate', 'certificate.instruction_id', '=', 'instruction.id')
+            ->where('instruction.claim_id', $claimId)->whereNull('certificate.id')->exists();
     }
 
     private function contractIsAvailable(?SiteContractSnapshot $contract): bool

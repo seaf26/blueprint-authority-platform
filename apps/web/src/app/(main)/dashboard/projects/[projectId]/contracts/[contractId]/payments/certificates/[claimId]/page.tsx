@@ -15,14 +15,16 @@ import { contractPaymentCopy } from "@/lib/i18n/contract-payment-copy";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
+import { paymentRuleChangeCopy } from "@/lib/i18n/payment-rule-change-copy";
 import { formatProjectDate } from "@/lib/i18n/project-date";
+import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 import { stageBadge, stepsDone } from "@/lib/payment-certificate-rows.mjs";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { paymentCertificate } from "@/server/payment-certificates";
 import { projectTimeZone } from "@/server/project-time-zone";
-import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 
+import { StartingFiguresList } from "../../rules/starting-figures";
 import { VariationSendBack } from "../../variation-work";
 import { CertificateApproval } from "./certificate-approval";
 import { CertificateAmounts, CertificateLines, CertificateVariationLines } from "./certificate-tables";
@@ -129,6 +131,17 @@ export default async function Page({ params }: Props) {
                   <CertificateAmounts locale={locale} calculation={calculation} />
                 </CardContent>
               </Card>
+              {calculation.starting_figures ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{paymentRuleChangeCopy[locale].figuresTitle}</CardTitle>
+                    <CardDescription>{paymentRuleChangeCopy[locale].figuresHint}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <StartingFiguresList locale={locale} figures={calculation.starting_figures} currency={currency} />
+                  </CardContent>
+                </Card>
+              ) : null}
               {calculation.lines.length > 0 ? (
                 <Card>
                   <CardHeader>
@@ -152,6 +165,18 @@ export default async function Page({ params }: Props) {
                 </Card>
               ) : null}
             </>
+          ) : seesAmounts && hasRules && approved ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{copy.beforeRules}</CardTitle>
+                <CardDescription>{copy.beforeRulesHint}</CardDescription>
+                {typeof certificate.approved_minor === "number" ? (
+                  <p className="font-medium text-sm">
+                    {interpolate(copy.beforeRulesAmount, { amount: money(certificate.approved_minor) })}
+                  </p>
+                ) : null}
+              </CardHeader>
+            </Card>
           ) : (
             <Card>
               <CardHeader>

@@ -2,28 +2,38 @@
 
 import { useState } from "react";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { certificateToDate, type PaymentRules, shareMinor } from "@/lib/certificate-money.mjs";
-import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { OnboardingCopy } from "@/lib/i18n/onboarding-copy";
+import { type AdvanceMode, markChanges, type StartingFigures } from "@/lib/payment-rule-changes.mjs";
 import { formFromRules, type PaymentRulesForm, rulesFromForm } from "@/lib/payment-rules-form.mjs";
 
 type Copy = OnboardingCopy["contractDraft"]["paymentRules"];
-type Props = {
+type Base = {
   locale: DashboardLocale;
   copy: Copy;
   rules: PaymentRules | null;
   retentionBasisPoints: number;
   contractValueMinor: number;
   currency: string | null;
-  signed: boolean;
-  canEdit: boolean;
+  /** Only on a signed contract: how the advance is asked about, and what happened before the rules. */
+  advanceMode?: AdvanceMode;
+  start?: StartingFigures | null;
+  /** Questions asked first in the same form, and what is still wrong with them. */
+  above?: React.ReactNode;
+  problemAbove?: string | null;
+};
+type FormProps = Base & {
   pending: boolean;
   saving: string;
   onSave: (rules: PaymentRules) => Promise<{ ok: boolean; text: string }>;
 };
+type Props = FormProps & { signed: boolean; canEdit: boolean; inForceHref: string };
 
 const fieldClass = "min-h-9 w-full rounded-md border bg-background px-2 py-1.5 text-sm";
 
@@ -52,18 +62,39 @@ export function PaymentRulesCard(props: Props) {
         ) : (
           <p className="text-muted-foreground text-sm">{signed ? copy.signedWithout : copy.notSet}</p>
         )}
+        {signed ? (
+          <p className="text-sm">
+            {rules ? copy.signedOnly : null}{" "}
+            <Link href={props.inForceHref} className="text-primary underline underline-offset-4">
+              {copy.openInForce}
+            </Link>
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );
 }
 
-function RulesForm(props: Props) {
-  const { copy, rules, retentionBasisPoints, pending, saving, onSave } = props;
+export function RulesForm(props: FormProps) {
+  const {
+    copy,
+    rules,
+    retentionBasisPoints,
+    pending,
+    saving,
+    onSave,
+    advanceMode = "percent",
+    above,
+    problemAbove = null,
+  } = props;
   const [form, setForm] = useState<PaymentRulesForm>(() => formFromRules(rules));
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const answer = rulesFromForm(form, retentionBasisPoints);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; about: string } | null>(null);
+  const answer = rulesFromForm(form, retentionBasisPoints, advanceMode);
+  // A message goes away once the answers above the form change.
+  const about = `${advanceMode} ${problemAbove}`;
   // Any typed zero ("0", "0.00", "٠") means there is no advance, so there is nothing to recover.
-  const noAdvance = /^[0٠]+([.٫][0٠]+)?$/.test(form.advance.trim());
+  const asksAdvance = advanceMode === "percent" || advanceMode === "fixed";
+  const noAdvance = asksAdvance ? /^[0٠]+([.٫][0٠]+)?$/.test(form.advance.trim()) : advanceMode === "none";
 
   function set(patch: Partial<PaymentRulesForm>) {
     setForm((current) => ({ ...current, ...patch }));
@@ -75,8 +106,9 @@ function RulesForm(props: Props) {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!answer.ok) return setMessage({ ok: false, text: copy.errors[answer.reason] });
-    setMessage(await onSave(answer.rules));
+    if (problemAbove) return setMessage({ ok: false, text: problemAbove, about });
+    if (!answer.ok) return setMessage({ ok: false, text: copy.errors[answer.reason], about });
+    setMessage({ ...(await onSave(answer.rules)), about });
   }
 
   const percentField = (
@@ -95,7 +127,8 @@ function RulesForm(props: Props) {
         inputMode="decimal"
         dir="ltr"
         aria-required={required}
-        className={fieldClass}
+        readOnly={key === "advance" && advanceMode === "fixed"}
+        className={`${fieldClass} read-only:bg-muted read-only:text-muted-foreground`}
       />
     </label>
   );
@@ -125,9 +158,10 @@ function RulesForm(props: Props) {
 
   return (
     <form onSubmit={save} className="grid gap-6" noValidate>
+      {above}
       <fieldset disabled={pending} className="grid gap-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>label]:content-between">
-          {percentField("advance", copy.advance)}
+          {asksAdvance ? percentField("advance", copy.advance) : null}
           {noAdvance ? null : percentField("recovery", copy.recovery)}
           {percentField("limit", copy.limit, false)}
           {percentField("release", copy.release)}
@@ -243,7 +277,7 @@ function RulesForm(props: Props) {
         <Button type="submit" disabled={pending}>
           {pending ? saving : copy.save}
         </Button>
-        {message ? (
+        {message?.about === about ? (
           <p className={message.ok ? "text-sm" : "text-destructive text-sm"} role={message.ok ? "status" : "alert"}>
             {message.text}
           </p>
@@ -253,11 +287,17 @@ function RulesForm(props: Props) {
   );
 }
 
-function RulesList({ copy, locale, rules }: Props & { rules: PaymentRules }) {
+function ruleRows({ copy, locale, rules }: Pick<Base, "copy" | "locale"> & { rules: PaymentRules }) {
   const side = (after: boolean) => (after ? copy.after : copy.before);
   const rows: Array<[string, string]> = [
-    [copy.advance, percent(rules.advance_basis_points, locale)],
-    ...(rules.advance_basis_points > 0
+    // Recovery without a percentage: the advance was paid before these rules, outside them.
+    [
+      copy.advance,
+      rules.advance_basis_points === 0 && rules.recovery_basis_points > 0
+        ? copy.advanceBefore
+        : percent(rules.advance_basis_points, locale),
+    ],
+    ...(rules.recovery_basis_points > 0
       ? ([[copy.recovery, percent(rules.recovery_basis_points, locale)]] as Array<[string, string]>)
       : []),
     [
@@ -278,13 +318,48 @@ function RulesList({ copy, locale, rules }: Props & { rules: PaymentRules }) {
     ]),
     ...(rules.deductions.length === 0 ? ([[copy.deductionsTitle, copy.noDeductions]] as Array<[string, string]>) : []),
   ];
+  return rows;
+}
+
+/** The rules as a list. With `before`, whatever differs from those rules says what it was. */
+export function RulesList({
+  copy,
+  locale,
+  rules,
+  before = null,
+}: Pick<Base, "copy" | "locale"> & { rules: PaymentRules; before?: PaymentRules | null }) {
+  const { rows, removed } = markChanges(
+    ruleRows({ copy, locale, rules }),
+    before ? ruleRows({ copy, locale, rules: before }) : null,
+    // These come and go with the VAT and deduction rows, which already say it.
+    [copy.deductionsTitle, copy.vatRecovery, copy.vatRetention],
+  );
   return (
     <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map(([label, value], index) => (
+      {rows.map(({ label, value, was }, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two deductions may share a name
         <div key={index}>
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="font-medium">{value}</dd>
+          <dd className="font-medium">
+            {value}
+            {was === undefined ? null : (
+              <span className="ms-2 rounded border px-1.5 py-0.5 font-normal text-xs">
+                {was === null ? copy.isNew : interpolate(copy.was, { value: was })}
+              </span>
+            )}
+          </dd>
+        </div>
+      ))}
+      {removed.map(([label, value], index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two deductions may share a name
+        <div key={`removed-${index}`}>
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="font-medium">
+            {copy.removed}
+            <span className="ms-2 rounded border px-1.5 py-0.5 font-normal text-xs">
+              {interpolate(copy.was, { value })}
+            </span>
+          </dd>
         </div>
       ))}
     </dl>
@@ -299,10 +374,12 @@ function Example({
   retentionBasisPoints,
   contractValueMinor,
   currency,
-}: Props & { rules: PaymentRules }) {
+  start,
+}: Base & { rules: PaymentRules }) {
   if (contractValueMinor <= 0)
     return <p className="border-t pt-4 text-muted-foreground text-sm">{copy.exampleNoValue}</p>;
-  const advance = shareMinor(contractValueMinor, rules.advance_basis_points);
+  const paidBefore = start?.advance_paid_minor ?? 0;
+  const advance = paidBefore > 0 ? paidBefore : shareMinor(contractValueMinor, rules.advance_basis_points);
   const result = certificateToDate(
     { ...rules, retention_basis_points: retentionBasisPoints },
     {
@@ -310,6 +387,8 @@ function Example({
       advancePaidMinor: advance,
       boqMinor: shareMinor(contractValueMinor, 1000),
       variationsMinor: 0,
+      advanceRecoveredMinor: start?.advance_recovered_minor ?? 0,
+      retentionHeldMinor: start?.retention_held_minor ?? 0,
     },
   );
   const amount = (minor: number) =>
@@ -319,7 +398,7 @@ function Example({
     });
   const lines: Array<[string, number]> = [
     [copy.work, result.work],
-    ...(rules.advance_basis_points > 0 ? ([[copy.recoveryLine, -result.recovery]] as Array<[string, number]>) : []),
+    ...(rules.recovery_basis_points > 0 ? ([[copy.recoveryLine, -result.recovery]] as Array<[string, number]>) : []),
     [copy.retentionLine, -result.retention],
     ...(rules.vat ? ([[copy.vatTitle, result.vat]] as Array<[string, number]>) : []),
     ...rules.deductions.map((line, index): [string, number] => [

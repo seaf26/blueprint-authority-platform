@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
@@ -11,6 +12,7 @@ import { advanceBadge, percent } from "@/lib/contract-payments.mjs";
 import { contractPaymentCopy } from "@/lib/i18n/contract-payment-copy";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
+import { paymentRuleChangeCopy } from "@/lib/i18n/payment-rule-change-copy";
 import { permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { contractPayments } from "@/server/contract-payments";
@@ -63,6 +65,12 @@ export default async function Page({ params }: Props) {
   const unsettled = data.unsettled_minor ?? 0;
   const contractPath = `/dashboard/projects/${encodeURIComponent(projectId)}/contracts/${encodeURIComponent(contractId)}`;
   const due = advance?.due ?? null;
+  const followsAdvance = advance !== undefined && !["not-needed", "paid-before"].includes(advance.status);
+  const rulesLink = (
+    <Link href={`${contractPath}/payments/rules`} className="text-primary underline underline-offset-4">
+      {paymentRuleChangeCopy[locale].link}
+    </Link>
+  );
 
   return (
     <PageFrame locale={locale}>
@@ -89,7 +97,9 @@ export default async function Page({ params }: Props) {
         <Card>
           <CardHeader>
             <CardTitle>{copy.noRules}</CardTitle>
-            <CardDescription>{copy.noRulesHint}</CardDescription>
+            <CardDescription>
+              {copy.noRulesHint} {rulesLink}
+            </CardDescription>
           </CardHeader>
         </Card>
       ) : (
@@ -103,11 +113,11 @@ export default async function Page({ params }: Props) {
                     {copy.statuses[advance.status]}
                   </StatusBadge>
                 </div>
-                {advance.status !== "paid" && advance.status !== "not-needed" ? (
+                {followsAdvance && advance.status !== "paid" ? (
                   <CardDescription>{copy.blocksCertificates}</CardDescription>
                 ) : null}
               </CardHeader>
-              {advance.status !== "not-needed" ? (
+              {followsAdvance ? (
                 <CardContent className="space-y-5">
                   {due && position ? (
                     <DueLines
@@ -208,13 +218,15 @@ export default async function Page({ params }: Props) {
           </div>
           {position ? (
             <aside className="flex flex-col gap-6">
-              {position.advance_basis_points > 0 ? (
+              {position.advance_basis_points > 0 || position.advance_paid_minor > 0 ? (
                 <Card>
                   <CardHeader>
                     <CardTitle>{copy.recovery}</CardTitle>
-                    <CardDescription>
-                      {interpolate(copy.recoveryHint, { rate: percent(position.recovery_basis_points, locale) })}
-                    </CardDescription>
+                    {position.recovery_basis_points > 0 ? (
+                      <CardDescription>
+                        {interpolate(copy.recoveryHint, { rate: percent(position.recovery_basis_points, locale) })}
+                      </CardDescription>
+                    ) : null}
                   </CardHeader>
                   <CardContent>
                     <dl className="divide-y text-sm">

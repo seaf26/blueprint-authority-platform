@@ -72,6 +72,127 @@ paths:
         '422':
           description: VALIDATION_FAILED, REASON_REQUIRED, AMOUNT_NOT_DIFFERENT or PAYABLE_SOURCE_UNAVAILABLE.
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  /api/v1/contracts/{contractId}/payment-rules:
+    get:
+      operationId: readPaymentRules
+      summary: The payment rules in force, and new ones waiting for an answer.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: >-
+            Only the first four fields when sees_rules is false. The contractor sees new rules once the Owner CEO has confirmed them.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentRulesEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-rules/commands:prepare:
+    post:
+      operationId: preparePaymentRules
+      summary: Prepare payment rules for a signed contract (Owner procurement manager).
+      description: >-
+        The first rules of a contract need the starting figures; for a later change they must be null, because the app knows them.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PreparePaymentRulesRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: NOT_SIGNED, ALREADY_OPEN, CONTENT_CHANGED, CURRENCY_MISSING or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:confirm:
+    post:
+      operationId: confirmPaymentRules
+      summary: Confirm the exact rules shown (Owner CEO first, then the Contractor Director).
+      description: >-
+        The Contractor Director's confirmation starts the new rules from the next certificate approved. Earlier certificates never change.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: proposalId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnswerPaymentRulesRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: ALREADY_ANSWERED, OUTDATED, CONTENT_CHANGED, NOT_SIGNED or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:refuse:
+    post:
+      operationId: refusePaymentRules
+      summary: Refuse the rules with a reason (Owner CEO or Contractor Director, in turn).
+      description: >-
+        The rules in force stay as they are.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: proposalId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefusePaymentRulesRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: ALREADY_ANSWERED, CONTENT_CHANGED, NOT_SIGNED or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:withdraw:
+    post:
+      operationId: withdrawPaymentRules
+      summary: Withdraw rules nobody has finished answering (Owner procurement manager).
+      description: >-
+        The rules in force stay as they are.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: proposalId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnswerPaymentRulesRequest' } } }
+      responses:
+        '200':
+          description: Replay of an earlier identical command.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '201':
+          description: Saved.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: ALREADY_ANSWERED, CONTENT_CHANGED, NOT_SIGNED or VERSION_CONFLICT.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/contracts/{contractId}/contract-payments:
     get:
       operationId: readContractPayments
@@ -611,6 +732,7 @@ components:
         this_certificate: { $ref: '#/components/schemas/Figures' }
         to_date: { $ref: '#/components/schemas/Figures' }
         retention_closed: { type: boolean, const: true, description: 'Present once the rest of the retention has been returned: this certificate holds none.' }
+        starting_figures: { $ref: '#/components/schemas/StartingFigures', description: 'Present when rules agreed after signing count work from before them.' }
         digest: { type: string, pattern: '^[a-f0-9]{64}$' }
         blocked_reason: { type: [string, 'null'], enum: [advance-unpaid, prices-missing, null] }
     SavedEnvelope:
@@ -676,6 +798,99 @@ components:
       required: [command_id]
       properties:
         command_id: { type: string, format: uuid }
+    StartingFigures:
+      type: object
+      additionalProperties: false
+      required: [work_minor, advance_paid_minor, advance_recovered_minor, retention_held_minor]
+      properties:
+        work_minor: { type: integer, minimum: 0, maximum: 99999999999999 }
+        advance_paid_minor: { type: integer, minimum: 0, maximum: 99999999999999 }
+        advance_recovered_minor: { type: integer, minimum: 0, maximum: 99999999999999 }
+        retention_held_minor: { type: integer, minimum: 0, maximum: 99999999999999 }
+    PreparePaymentRulesRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, expected_rules_version, rules, starting_figures]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_rules_version: { type: integer, minimum: 0, description: 0 when the contract has no rules yet. }
+        rules: { $ref: './contract-signing.yaml#/components/schemas/PaymentRules' }
+        starting_figures: { oneOf: [ { $ref: '#/components/schemas/StartingFigures' }, { type: 'null' } ] }
+    AnswerPaymentRulesRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, content_digest]
+      properties:
+        command_id: { type: string, format: uuid }
+        content_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+    RefusePaymentRulesRequest:
+      type: object
+      additionalProperties: false
+      required: [command_id, content_digest, reason]
+      properties:
+        command_id: { type: string, format: uuid }
+        content_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    PaymentRulesEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [contract_id, contract_active, has_payment_rules, sees_rules]
+          properties:
+            contract_id: { type: string, format: uuid }
+            contract_active: { type: boolean }
+            has_payment_rules: { type: boolean }
+            sees_rules: { type: boolean }
+            currency: { type: [string, 'null'] }
+            contract_value_minor: { type: integer, minimum: 0 }
+            retention_basis_points: { type: integer, minimum: 0 }
+            rules_version: { type: integer, minimum: 0, description: 0 when the contract has no rules. }
+            rules: { oneOf: [ { $ref: './contract-signing.yaml#/components/schemas/PaymentRules' }, { type: 'null' } ] }
+            agreed_after_signing: { type: boolean }
+            starting_figures: { oneOf: [ { $ref: '#/components/schemas/StartingFigures' }, { type: 'null' } ] }
+            so_far:
+              description: The same four amounts as they are now; null without rules.
+              oneOf: [ { $ref: '#/components/schemas/StartingFigures' }, { type: 'null' } ]
+            proposal: { oneOf: [ { $ref: '#/components/schemas/PaymentRulesProposal' }, { type: 'null' } ] }
+            can_prepare: { type: boolean }
+            can_withdraw: { type: boolean }
+            can_answer: { type: boolean }
+            before_rules:
+              type: [object, 'null']
+              description: Only for the Owner procurement manager of a contract without rules; certified quantities at contract rates, as help.
+              additionalProperties: false
+              required: [certificates, work_minor]
+              properties:
+                certificates: { type: integer, minimum: 0 }
+                work_minor: { type: integer, minimum: 0 }
+            advance_fixed: { type: boolean, description: Only for the Owner procurement manager. }
+    PaymentRulesProposal:
+      type: object
+      additionalProperties: false
+      required: [id, status, content_digest, rules, starting_figures, replaces_rules_version, prepared_at, answers]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [waiting-owner, waiting-contractor, outdated, in-force, refused, withdrawn] }
+        content_digest: { type: string, pattern: '^[a-f0-9]{64}$' }
+        rules: { $ref: './contract-signing.yaml#/components/schemas/PaymentRules' }
+        starting_figures: { oneOf: [ { $ref: '#/components/schemas/StartingFigures' }, { type: 'null' } ] }
+        replaces_rules_version: { type: integer, minimum: 0 }
+        prepared_at: { type: string, format: date-time }
+        answers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [role, answer, reason, answered_at]
+            properties:
+              role: { type: string, enum: [owner-procurement-manager, owner-ceo, contractor-director] }
+              answer: { type: string, enum: [confirmed, refused, withdrawn] }
+              reason: { type: [string, 'null'] }
+              answered_at: { type: string, format: date-time }
     ContractPaymentsEnvelope:
       type: object
       additionalProperties: false
@@ -695,7 +910,7 @@ components:
               additionalProperties: false
               required: [status, can_approve, due, payment]
               properties:
-                status: { type: string, enum: [not-needed, waiting-approval, approved, part-paid, paid] }
+                status: { type: string, enum: [not-needed, paid-before, waiting-approval, approved, part-paid, paid] }
                 can_approve: { type: boolean }
                 due:
                   oneOf:

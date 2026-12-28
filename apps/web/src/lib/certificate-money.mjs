@@ -9,14 +9,31 @@ export function shareMinor(amountMinor, basisPoints) {
   return Number((BigInt(amountMinor) * BigInt(basisPoints) + 5000n) / 10000n);
 }
 
-export function certificateToDate(rules, { contractValueMinor, advancePaidMinor, boqMinor, variationsMinor }) {
+export function certificateToDate(
+  rules,
+  // The last two are what had already been taken back and held when rules agreed after signing started.
+  {
+    contractValueMinor,
+    advancePaidMinor,
+    boqMinor,
+    variationsMinor,
+    advanceRecoveredMinor = 0,
+    retentionHeldMinor = 0,
+  },
+) {
   const work = boqMinor + variationsMinor;
-  const recovery = Math.min(shareMinor(work, rules.recovery_basis_points), advancePaidMinor);
+  const recovery = Math.min(
+    shareMinor(work, rules.recovery_basis_points),
+    Math.max(0, advancePaidMinor - advanceRecoveredMinor),
+  );
   const fullRetention = shareMinor(work, rules.retention_basis_points);
   const retention =
     rules.retention_limit_basis_points === null
       ? fullRetention
-      : Math.min(fullRetention, shareMinor(contractValueMinor, rules.retention_limit_basis_points));
+      : Math.min(
+          fullRetention,
+          Math.max(0, shareMinor(contractValueMinor, rules.retention_limit_basis_points) - retentionHeldMinor),
+        );
   const net = work - recovery - retention;
   const vat = rules.vat
     ? shareMinor(

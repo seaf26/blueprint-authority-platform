@@ -1,4 +1,5 @@
 import type { PaymentRules } from "./certificate-money.mjs";
+import type { AdvanceMode } from "./payment-rule-changes.mjs";
 
 export type PaymentRulesForm = {
   advance: string;
@@ -25,4 +26,5 @@ export function formFromRules(rules: PaymentRules | null): PaymentRulesForm;
 export function rulesFromForm(
   form: PaymentRulesForm,
   retentionBasisPoints: number,
+  advanceMode?: AdvanceMode,
 ): { ok: true; rules: PaymentRules } | { ok: false; reason: PaymentRulesReason };

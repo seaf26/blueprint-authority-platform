@@ -3,6 +3,7 @@
 namespace App\Modules\Payments\Services;
 
 use App\Modules\Contracts\DTOs\ContractPaymentRules;
+use App\Modules\Contracts\DTOs\PaymentRulesStart;
 use App\Modules\Contracts\Services\ContractCompletionStanding;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
@@ -34,11 +35,12 @@ final readonly class RetentionRelease
         return isset($releases[self::SEQUENCES[self::REST]]) ? (int) $releases->sum() : null;
     }
 
-    /** @return array{taken:int,returned:int,held:int} */
+    /** What was held when rules were agreed on a signed contract counts as taken. @return array{taken:int,returned:int,held:int} */
     public static function position(string $contractId): array
     {
         $latest = DB::table('payment_certificate_calculations')->where('contract_id', $contractId)->orderByDesc('certificate_number')->value('calculation');
-        $taken = $latest === null ? 0 : (int) json_decode((string) $latest, true, 32, JSON_THROW_ON_ERROR)['to_date']['retention'];
+        $taken = (PaymentRulesStart::forContract($contractId)->retentionHeldMinor ?? 0)
+            + ($latest === null ? 0 : (int) json_decode((string) $latest, true, 32, JSON_THROW_ON_ERROR)['to_date']['retention']);
         $returned = (int) DB::table('payment_contract_payables')->where('contract_id', $contractId)->where('kind', ContractPayments::RETENTION)->sum('base_minor');
 
         return ['taken' => $taken, 'returned' => $returned, 'held' => max(0, $taken - $returned)];

@@ -22,6 +22,13 @@ export function certificateToDate(
   rules: Pick<PaymentRules, "recovery_basis_points" | "retention_limit_basis_points" | "vat" | "deductions"> & {
     retention_basis_points: number;
   },
-  amounts: { contractValueMinor: number; advancePaidMinor: number; boqMinor: number; variationsMinor: number },
+  amounts: {
+    contractValueMinor: number;
+    advancePaidMinor: number;
+    boqMinor: number;
+    variationsMinor: number;
+    advanceRecoveredMinor?: number;
+    retentionHeldMinor?: number;
+  },
 ): CertificateFigures;
 export function percentToBasisPoints(text: string): number | null;

@@ -164,7 +164,7 @@ function Status({ locale, message }: { locale: DashboardLocale; message: Message
   );
 }
 
-function Confirm({
+export function Confirm({
   locale,
   open,
   title,

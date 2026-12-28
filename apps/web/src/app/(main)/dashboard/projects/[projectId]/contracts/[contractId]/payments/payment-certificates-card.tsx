@@ -7,8 +7,9 @@ import { contractPaymentCopy } from "@/lib/i18n/contract-payment-copy";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
-import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
+import { paymentRuleChangeCopy } from "@/lib/i18n/payment-rule-change-copy";
 import { formatProjectDate } from "@/lib/i18n/project-date";
+import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 import { percentText, stageBadge } from "@/lib/payment-certificate-rows.mjs";
 import type { PaymentCertificates } from "@/server/payment-certificates";
 
@@ -37,10 +38,15 @@ export function PaymentCertificatesCard({
         <CardDescription>{data ? copy.listDescription : copy.listFailed}</CardDescription>
         {data && !data.sees_amounts ? <CardDescription>{copy.noAmounts}</CardDescription> : null}
         {data?.has_payment_rules ? (
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
               <Link href={`${contractPath}/payments/advance`}>{contractPaymentCopy[locale].link}</Link>
             </Button>
+            {data.sees_amounts ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`${contractPath}/payments/rules`}>{paymentRuleChangeCopy[locale].link}</Link>
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </CardHeader>

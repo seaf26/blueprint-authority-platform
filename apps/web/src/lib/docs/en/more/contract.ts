@@ -159,7 +159,7 @@ Signing is refused until all of these are done. The box **Why this contract can'
 
 If you press the button while something is missing you see "Signing was refused. These must be done first:" and the people who can fix it are told.
 
-> Check every term and every line before the first signature. There is no button to take a signature back or to reject the contract, and an active contract cannot be edited.
+> Check every term and every line before the first signature. There is no button to take a signature back or to reject the contract, and an active contract cannot be edited. Only its payment rules can change later, when both parties agree. See [payment rules after signing](payments).
 
 If the commercial terms or payment rules change after one party has signed, that signature shows "This signature no longer matches the current content." and no longer counts. The same person reloads the page, checks the new content and presses **Sign this contract** again. Nothing else needs to be saved first. The message "The contract changed since you opened it. Reload and review it again." only asks you to reload.
 
@@ -529,9 +529,35 @@ Part payments are allowed. In the example, approved 76,000 and a first transfer 
 
 The **Contractor Director** finds the installment in the payment position and presses **Confirm receipt**. You see "Your receipt confirmation was recorded." Until then it shows **Receipt confirmation pending**. Confirm only money that has arrived, because a confirmation cannot be undone.
 
+## Payment rules after signing
+
+A contract signed without payment rules can get them later, and rules already in force can change. Open **Payments**, then **Payment rules**.
+
+1. The Procurement Manager fills in the form and presses **Send to the owner's CEO**.
+2. The Owner CEO checks it and presses **Confirm the new rules**, or **Refuse with a reason**.
+3. The Contractor Director does the same. The contractor sees the rules only after the Owner CEO confirmed them.
+
+The first time, the form also asks for the starting figures: where the contract stands today in your own accounts.
+
+| Starting figure | What to type |
+| Value of work so far | All work paid or approved up to today, before retention and tax |
+| Advance paid, and taken back so far | Asked only when the advance was already paid |
+| Retention held now | What was held and not returned |
+
+The new rules start with the next certificate approved after both confirm. That certificate is No. 1 under the rules. Certificates approved before keep their amounts and do not change. The starting figures count towards the advance still to take back and towards the retention limit.
+
+> The starting figures already include the work done before. Do not claim that work again, including variation work that was paid outside the app.
+
+| You see | What it means |
+| Out of date | Another certificate was approved after the rules were prepared. The Procurement Manager withdraws them and prepares them again |
+| The rules changed after you opened the page | Nothing was saved. Check the latest rules and answer again |
+| The advance was already approved, so its percentage cannot change | Keep the advance percentage. The other rules can still change |
+
+A mistake is never edited. The Procurement Manager presses **Withdraw** and prepares the rules again with the answers still filled in. The retention percentage itself was signed with the contract and does not change here.
+
 ## What is not available yet
 
-The final account is not handled in the app yet. The advance, and returning the retention, are on the **Advance and retention** page. They work only on contracts signed with payment rules. See [returning the retention](changes-completion).
+The final account is not handled in the app yet. The advance, and returning the retention, are on the **Advance and retention** page. They work only on contracts with payment rules. See [returning the retention](changes-completion).
 
 ## Common questions
 
@@ -623,7 +649,7 @@ Approval does not change the contract price. The value is paid through payment c
 
 ## Paying an approved variation
 
-The contract needs signed payment rules. The value must be in the contract's currency with at most 2 decimals; otherwise submit a new version and have both decisions recorded again.
+The contract needs payment rules that both parties agreed. The value must be in the contract's currency with at most 2 decimals; otherwise submit a new version and have both decisions recorded again.
 
 | Step | Who | What they do |
 | 1 | Contractor Site Engineer | Open **Payments**. Under **Variation work waiting for you**, type the percentage done to date and press **Claim this work** |
@@ -721,7 +747,7 @@ These records do not pay anything and do not produce a final account. They decid
 
 ## Returning the retention
 
-This works on contracts signed with payment rules. Open **Payments**, then **Advance and retention**. The card **Returning the retention** shows two payments, and lists what each one still waits for.
+This works on contracts with payment rules. Open **Payments**, then **Advance and retention**. The card **Returning the retention** shows two payments, and lists what each one still waits for.
 
 | Payment | Opens when | Amount |
 | Payment at completion | The certificate is countersigned, its date has come and the defects duration is set | The contract's completion share of what is held that day |

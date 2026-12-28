@@ -279,11 +279,7 @@ final readonly class ContractDraftAdministration
             }
             $now = CarbonImmutable::now('UTC');
             $values = [
-                'advance_basis_points' => $rules->advanceBasisPoints, 'recovery_basis_points' => $rules->recoveryBasisPoints,
-                'retention_limit_basis_points' => $rules->retentionLimitBasisPoints, 'completion_release_basis_points' => $rules->completionReleaseBasisPoints,
-                'has_vat' => $rules->vat !== null, 'vat_basis_points' => $rules->vat['basis_points'] ?? null,
-                'vat_after_recovery' => $rules->vat['after_recovery'] ?? null, 'vat_after_retention' => $rules->vat['after_retention'] ?? null,
-                'deductions' => json_encode($rules->deductions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ...$rules->columns(),
                 'set_by_customer_account_id' => $context['actor']->id, 'updated_at' => $now,
             ];
             // The contract row is locked, so one draft never gets two sets of rules.
@@ -315,7 +311,8 @@ final readonly class ContractDraftAdministration
             $total += $line->unit_rate_minor === null ? 0 : Money::lineAmountMinor((string) $line->contracted_quantity, (int) $line->unit_rate_minor);
             $canonical[] = [$line->item_code, $line->description, $line->discipline, $line->unit, (string) $line->contracted_quantity, $line->unit_rate_minor === null ? null : (int) $line->unit_rate_minor, $line->location];
         }
-        $rules = ContractPaymentRules::forContract((string) $contract->id, (int) $contract->retention_basis_points);
+        // Rules agreed after signing are a separate agreement: they never change what the two signatures cover.
+        $rules = ContractPaymentRules::signedWith((string) $contract->id, (int) $contract->retention_basis_points);
         $payload = json_encode([
             'contract_id' => $contract->id, 'business_version' => (int) $contract->business_version, 'terms_file_version_id' => $contract->terms_file_version_id,
             'currency' => $contract->currency, 'retention_basis_points' => (int) $contract->retention_basis_points,
@@ -360,7 +357,7 @@ final readonly class ContractDraftAdministration
         if ($contract->currency === null || $contract->payment_period_days === null || $contract->completion_date === null) {
             $blockers[] = 'commercial-terms-missing';
         }
-        $rules = ContractPaymentRules::forContract((string) $contract->id, (int) $contract->retention_basis_points);
+        $rules = ContractPaymentRules::signedWith((string) $contract->id, (int) $contract->retention_basis_points);
         $signed = DB::table('contract_signatures')->where('contract_id', $contract->id)->where('business_version', $contract->business_version)
             ->orderBy('confirmed_at')->orderBy('created_at')->get(['role_reference', 'customer_account_id', 'content_digest', 'confirmed_at']);
         // A draft one party signed before spec 363 finishes the way it started; every other draft needs the rules first.

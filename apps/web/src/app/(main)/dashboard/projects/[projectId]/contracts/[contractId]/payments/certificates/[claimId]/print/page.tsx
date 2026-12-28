@@ -14,6 +14,7 @@ import { interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale
 import { formatMoneyMinor } from "@/lib/i18n/money.mjs";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { paymentCertificateCopy } from "@/lib/i18n/payment-certificate-copy";
+import { paymentRuleChangeCopy } from "@/lib/i18n/payment-rule-change-copy";
 import { variationPaymentCopy } from "@/lib/i18n/variation-payment-copy";
 import { formatProjectDate } from "@/lib/i18n/project-date";
 import { formatQuantity } from "@/lib/i18n/quantity.mjs";
@@ -135,6 +136,26 @@ export default async function Page({ params }: Props) {
             ))}
           </tbody>
         </table>
+        {calculation.starting_figures ? (
+          <table>
+            <caption className="form-block-title">{paymentRuleChangeCopy[locale].figuresTitle}</caption>
+            <tbody>
+              {(
+                [
+                  [paymentRuleChangeCopy[locale].work, calculation.starting_figures.work_minor],
+                  [paymentRuleChangeCopy[locale].advancePaid, calculation.starting_figures.advance_paid_minor],
+                  [paymentRuleChangeCopy[locale].recovered, calculation.starting_figures.advance_recovered_minor],
+                  [paymentRuleChangeCopy[locale].held, calculation.starting_figures.retention_held_minor],
+                ] as const
+              ).map(([label, minor]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td className="form-amount">{amount(minor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         {differs ? (
           <div className="form-block form-block-start certificate-difference">
             <p>

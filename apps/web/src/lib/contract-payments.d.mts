@@ -1,5 +1,5 @@
 export type PaymentStatus = "approved" | "part-paid" | "paid";
-export type AdvanceStatus = PaymentStatus | "not-needed" | "waiting-approval";
+export type AdvanceStatus = PaymentStatus | "not-needed" | "paid-before" | "waiting-approval";
 export type RetentionStatus = AdvanceStatus | "with-rest" | "blocked" | "nothing-held";
 export type RetentionMissing =
   | "completion-certificate"

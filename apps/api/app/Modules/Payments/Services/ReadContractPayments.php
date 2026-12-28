@@ -48,8 +48,9 @@ final readonly class ReadContractPayments
         $payments = $this->payments($account, $contract, $sees);
         $advance = collect($payments)->firstWhere('kind', ContractPayments::ADVANCE);
         $needed = $rules->advanceBasisPoints > 0;
+        $paidBefore = ($rules->start->advancePaidMinor ?? 0) > 0;
         $data['advance'] = [
-            'status' => ! $needed ? 'not-needed' : ($advance['status'] ?? 'waiting-approval'),
+            'status' => ! $needed ? ($paidBefore ? 'paid-before' : 'not-needed') : ($advance['status'] ?? 'waiting-approval'),
             'can_approve' => $needed && $advance === null && $mayApprove,
             'due' => $sees && $needed && $advance === null ? ContractPayments::advanceDue($contract->id) : null,
             'payment' => $advance,
@@ -102,7 +103,7 @@ final readonly class ReadContractPayments
         $toDate = $latest === null ? null : json_decode((string) $latest, true, 32, JSON_THROW_ON_ERROR)['to_date'];
         $value = ContractDraftAdministration::contentDigest($row)['contract_value_minor'];
         $paid = $this->advance->paidMinor($contract->id);
-        $recovered = (int) ($toDate['recovery'] ?? 0);
+        $recovered = ($rules->start->advanceRecoveredMinor ?? 0) + (int) ($toDate['recovery'] ?? 0);
         $retention = RetentionRelease::position($contract->id);
 
         return [

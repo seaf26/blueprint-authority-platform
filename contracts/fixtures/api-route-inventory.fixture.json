@@ -118,6 +118,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-rules",
+      "name": "payments.payment-rules.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/draft",
       "name": "contracts.draft.show"
     },
@@ -915,6 +920,26 @@
       "method": "POST",
       "uri": "api/v1/company/stock/stores/{storeId}/receipts",
       "name": "stock.receipts.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-rules/commands:prepare",
+      "name": "payments.payment-rules.prepare"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:confirm",
+      "name": "payments.payment-rules.confirm"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:refuse",
+      "name": "payments.payment-rules.refuse"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-rules/proposals/{proposalId}/commands:withdraw",
+      "name": "payments.payment-rules.withdraw"
     },
     {
       "method": "POST",

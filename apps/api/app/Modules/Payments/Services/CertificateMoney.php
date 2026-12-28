@@ -14,18 +14,26 @@ use App\Support\Money;
 final class CertificateMoney
 {
     /**
+     * Rules agreed after the contract was signed (section 7) apply to the work after they started: what the certificates had
+     * reached by then ($atStart) stays as it is, and the advance and the retention limit also count the starting figures.
+     *
      * @param  int|null  $retentionClosedAtMinor  all the retention ever taken, once the rest of it has been returned: no more is taken
+     * @param  array{boq:int,variations:int,work:int,recovery:int,retention:int,net:int,vat:int,deductions:list<int>,to_pay:int}|null  $atStart
      * @return array{boq:int,variations:int,work:int,recovery:int,retention:int,net:int,vat:int,deductions:list<int>,to_pay:int}
      */
-    public static function toDate(ContractPaymentRules $rules, int $contractValueMinor, int $advancePaidMinor, int $boqMinor, int $variationsMinor, ?int $retentionClosedAtMinor = null): array
+    public static function toDate(ContractPaymentRules $rules, int $contractValueMinor, int $advancePaidMinor, int $boqMinor, int $variationsMinor, ?int $retentionClosedAtMinor = null, ?array $atStart = null): array
     {
-        $work = $boqMinor + $variationsMinor;
-        $recovery = min(Money::basisPointShareMinor($work, $rules->recoveryBasisPoints), $advancePaidMinor);
+        $work = $boqMinor + $variationsMinor - ($atStart['work'] ?? 0);
+        $recoveredBefore = ($rules->start->advanceRecoveredMinor ?? 0) + ($atStart['recovery'] ?? 0);
+        $heldBefore = ($rules->start->retentionHeldMinor ?? 0) + ($atStart['retention'] ?? 0);
+        $recovery = min(Money::basisPointShareMinor($work, $rules->recoveryBasisPoints), max(0, $advancePaidMinor - $recoveredBefore));
         $retention = Money::basisPointShareMinor($work, $rules->retentionBasisPoints);
         if ($rules->retentionLimitBasisPoints !== null) {
-            $retention = min($retention, Money::basisPointShareMinor($contractValueMinor, $rules->retentionLimitBasisPoints));
+            $retention = min($retention, max(0, Money::basisPointShareMinor($contractValueMinor, $rules->retentionLimitBasisPoints) - $heldBefore));
         }
-        $retention = min($retention, $retentionClosedAtMinor ?? $retention);
+        if ($retentionClosedAtMinor !== null) {
+            $retention = min($retention, max(0, $retentionClosedAtMinor - $heldBefore));
+        }
         $net = $work - $recovery - $retention;
         $vat = 0;
         if ($rules->vat !== null) {
@@ -36,9 +44,13 @@ final class CertificateMoney
             $line['base'] === ContractPaymentRules::BASE_NET ? $net : $work, $line['basis_points'],
         ), $rules->deductions);
 
+        $since = ['recovery' => $recovery, 'retention' => $retention, 'net' => $net, 'vat' => $vat, 'to_pay' => $net + $vat - array_sum($deductions)];
+
         return [
-            'boq' => $boqMinor, 'variations' => $variationsMinor, 'work' => $work, 'recovery' => $recovery, 'retention' => $retention,
-            'net' => $net, 'vat' => $vat, 'deductions' => $deductions, 'to_pay' => $net + $vat - array_sum($deductions),
+            'boq' => $boqMinor, 'variations' => $variationsMinor, 'work' => $boqMinor + $variationsMinor, 'recovery' => $since['recovery'] + ($atStart['recovery'] ?? 0),
+            'retention' => $since['retention'] + ($atStart['retention'] ?? 0), 'net' => $since['net'] + ($atStart['net'] ?? 0), 'vat' => $since['vat'] + ($atStart['vat'] ?? 0),
+            'deductions' => array_map(static fn (int $amount, int $index): int => $amount + ($atStart['deductions'][$index] ?? 0), $deductions, array_keys($deductions)),
+            'to_pay' => $since['to_pay'] + ($atStart['to_pay'] ?? 0),
         ];
     }
 

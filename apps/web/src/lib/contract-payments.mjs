@@ -1,4 +1,4 @@
-const NOTHING_TO_DO = ["paid", "not-needed", "with-rest", "nothing-held"];
+const NOTHING_TO_DO = ["paid", "paid-before", "not-needed", "with-rest", "nothing-held"];
 
 /** The app's one status vocabulary for where an advance, a return of retention or a settlement stands. */
 export function advanceBadge(status) {

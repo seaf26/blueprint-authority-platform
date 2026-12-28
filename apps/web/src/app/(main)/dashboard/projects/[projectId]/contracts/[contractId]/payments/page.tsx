@@ -27,6 +27,7 @@ import {
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 import { paymentCertificate, type PaymentCertificates, paymentCertificates } from "@/server/payment-certificates";
+import { paymentRuleState } from "@/server/payment-rules";
 import { variationPayments } from "@/server/payment-variations";
 import { changeNumber, voPrefill } from "@/lib/site/change-log";
 import { chosenOf } from "@/lib/site/forms/site-forms";
@@ -50,6 +51,7 @@ import { CompletionDefectsHistory } from "./completion-defects-history";
 import { type VariationPrefill, VariationOrders } from "./variation-orders";
 import { VariationWork } from "./variation-work";
 import { PaymentCertificatesCard } from "./payment-certificates-card";
+import { PaymentRulesNotice } from "./rules/payment-rules-notice";
 import { type MoneyPreview, paymentFigures } from "./payment-figures.mjs";
 import { PaymentsOverview } from "./payments-overview";
 import { ProjectNotificationsPanel } from "../../../project-notifications-panel";
@@ -108,9 +110,10 @@ export default async function Page({ params, searchParams }: Props) {
   const prefill = await changePrefill(handle, contractId, typeof fromChange === "string" ? fromChange : null, variationHistory);
   if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (completionHistory.status === "unauthenticated") redirect("/auth/v2/login");
-  const [certificatesRead, variations] = await Promise.all([
+  const [certificatesRead, variations, rules] = await Promise.all([
     paymentCertificates(handle, contractId),
     variationPayments(handle, contractId),
+    paymentRuleState(handle, contractId),
   ]);
   const certificates = certificatesRead.status === "ready" ? certificatesRead.data : null;
   // Spec 363: people whose role sees only the stage of a certificate get the list below instead of the money overview.
@@ -137,6 +140,7 @@ export default async function Page({ params, searchParams }: Props) {
           overview ? dashboardMessages[locale].workspace.paymentsOverview.description : dashboardMessages[locale].workspace.payments.description
         }
       />
+      <PaymentRulesNotice locale={locale} contractPath={contractPath} state={rules.status === "ready" ? rules.data : null} />
       {overview ? (
         <PaymentsOverview locale={locale} timeZone={timeZone} projectId={projectId} contractId={contractId} figures={overview.figures} terms={overview.terms} withRules={withRules} />
       ) : null}

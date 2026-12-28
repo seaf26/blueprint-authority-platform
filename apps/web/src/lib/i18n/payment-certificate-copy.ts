@@ -39,6 +39,9 @@ type Copy = CertificateRowCopy & {
   notCertifiedHint: string;
   oldContract: string;
   oldContractHint: string;
+  beforeRules: string;
+  beforeRulesHint: string;
+  beforeRulesAmount: string;
   pathTitle: string;
   path: readonly [string, string, string, string, string];
   pathDone: string;
@@ -155,8 +158,10 @@ export const paymentCertificateCopy: Record<DashboardLocale, Copy> = {
     notCertified: "The amount is not worked out yet",
     notCertifiedHint: "It appears once the Quantity Surveyor and the Resident Engineer have certified the quantities.",
     oldContract: "This contract has no payment rules",
-    oldContractHint:
-      "It was signed before payment rules were added, so its amounts are still approved on the Payments page.",
+    oldContractHint: "Its amounts are approved on the Payments page until both parties agree payment rules.",
+    beforeRules: "Approved before the payment rules",
+    beforeRulesHint: "Its amount was typed, not worked out here, and does not change.",
+    beforeRulesAmount: "Approved amount: {amount}",
     pathTitle: "Where it is now",
     path: [
       "Contractor claimed",
@@ -304,7 +309,10 @@ export const paymentCertificateCopy: Record<DashboardLocale, Copy> = {
     notCertified: "لم يُحسب المبلغ بعد",
     notCertifiedHint: "يظهر بعد أن يعتمد مهندس الكميات والمهندس المقيم الكميات.",
     oldContract: "لا توجد قواعد دفع لهذا العقد",
-    oldContractHint: "وُقّع قبل إضافة قواعد الدفع، لذلك تُعتمد مبالغه من صفحة المدفوعات كما هي.",
+    oldContractHint: "تُعتمد مبالغه من صفحة المدفوعات حتى يتفق الطرفان على قواعد الدفع.",
+    beforeRules: "اعتُمدت قبل قواعد الدفع",
+    beforeRulesHint: "كُتب مبلغها ولم يُحسب هنا، ولا يتغير.",
+    beforeRulesAmount: "المبلغ المعتمد: {amount}",
     pathTitle: "أين وصلت الآن",
     path: ["قدّمها المقاول", "راجعها مهندس الكميات", "اعتمدها المهندس المقيم", "المالك يعتمد المبلغ", "الدفع"],
     pathDone: "تم",

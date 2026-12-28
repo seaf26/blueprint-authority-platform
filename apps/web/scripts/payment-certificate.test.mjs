@@ -126,6 +126,17 @@ test("lines the contract does not use are left out, and a reached limit says so"
   );
 });
 
+test("what was taken back and held before the rules counts towards the advance and the limit", () => {
+  const rows = (starting_figures) =>
+    byKey(certificateRows({ ...example({ advance_basis_points: 0 }), starting_figures }, "en", copy));
+  assert.equal(rows(undefined).recovery.hint, "10% of work");
+  const start = { work_minor: 0, advance_paid_minor: 0 };
+  const almost = rows({ ...start, advance_recovered_minor: 2_449_999 * EGP, retention_held_minor: 449_999 * EGP });
+  assert.deepEqual([almost.recovery.hint, almost.retention.hint], ["10% of work", "10% of work"]);
+  const reached = rows({ ...start, advance_recovered_minor: 2_450_000 * EGP, retention_held_minor: 450_000 * EGP });
+  assert.deepEqual([reached.recovery.hint, reached.retention.hint], ["Recovered", "Limit"]);
+});
+
 test("amounts and rates follow the reader's language", () => {
   assert.equal(amountOnly(3_080_000 * EGP, "EGP", "en"), "3,080,000.00");
   assert.equal(amountOnly(-5, "EGP", "en"), "-0.05");
