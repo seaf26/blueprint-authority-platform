@@ -560,6 +560,42 @@ paths:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1issues'
   /api/v1/company/stock/issues/{issueId}/commands:{step}:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1issues~1{issueId}~1commands:{step}'
+  /api/v1/company/workers:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers'
+  /api/v1/company/workers/trades:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1trades'
+  /api/v1/company/workers/subcontractors:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1subcontractors'
+  /api/v1/company/workers/rates:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1rates'
+  /api/v1/company/workers/rates/{rateId}/commands:decide:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1rates~1{rateId}~1commands:decide'
+  /api/v1/company/workers/{workerId}:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1{workerId}'
+  /api/v1/company/workers/{workerId}/commands:show-number:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1{workerId}~1commands:show-number'
+  /api/v1/company/workers/places/{placeId}/workers:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1workers'
+  /api/v1/company/workers/places/{placeId}/commands:find:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1commands:find'
+  /api/v1/company/workers/places/{placeId}/workers/{workerId}/commands:list:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1workers~1{workerId}~1commands:list'
+  /api/v1/company/workers/places/{placeId}/workers/{workerId}/commands:unlist:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1workers~1{workerId}~1commands:unlist'
+  /api/v1/company/workers/places/{placeId}/days/{day}:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}'
+  /api/v1/company/workers/places/{placeId}/days/{day}/ticks:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1ticks'
+  /api/v1/company/workers/places/{placeId}/days/{day}/commands:approve:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1commands:approve'
+  /api/v1/company/workers/places/{placeId}/days/{day}/commands:send-back:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1commands:send-back'
+  /api/v1/company/workers/places/{placeId}/days/{day}/commands:reopen:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1commands:reopen'
+  /api/v1/company/workers/places/{placeId}/days/{day}/headcount:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1headcount'
+  /api/v1/company/workers/places/{placeId}/weeks/{day}:
+    $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1weeks~1{day}'
   /api/v1/company/attendance:
     $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance'
   /api/v1/company/attendance/commands:press:

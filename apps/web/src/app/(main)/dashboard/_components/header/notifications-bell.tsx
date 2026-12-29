@@ -10,6 +10,7 @@ import {
   CheckCheckIcon,
   FilePenLineIcon,
   FolderPlusIcon,
+  HammerIcon,
   IdCardIcon,
   type LucideIcon,
   MessageSquareIcon,
@@ -124,6 +125,7 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "person-paper": IdCardIcon,
   "person-correction": IdCardIcon,
   attendance: CalendarCheckIcon,
+  workers: HammerIcon,
   "site-store": WarehouseIcon,
 };
 

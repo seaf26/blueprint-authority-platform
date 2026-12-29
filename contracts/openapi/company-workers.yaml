@@ -1,0 +1,714 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority daily-paid workers contract
+  version: 0.1.0-company-workers
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 373 (owner decisions 2026-12-29), HR part 3. The days of a contractor's daily-paid workers, while HR is on (spec
+    368). Days are counted and approved; no wage is paid, owed or recorded as paid here, and amounts are only worked out
+    from approved day rates. Site Engineers never receive a rate, an amount or a phone; an ID number leaves the server only
+    through commands:show-number, for the HR Officer. Subcontractors' workers are numbers without names. No field holds a
+    location, and none may be added. Nothing is ever readable by another company, the project owner included; anything the
+    caller may not open answers 404. Days are days in Egypt.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/workers:
+    get:
+      operationId: readCompanyWorkersOverview
+      summary: 'The caller''s sites, and the company''s trades and subcontractors.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Overview' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/trades:
+    post:
+      operationId: addCompanyWorkerTrade
+      summary: 'Site Manager, HR Officer or Contractor Director. Add a trade, in Arabic, English or both.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TradeInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Trades' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/subcontractors:
+    post:
+      operationId: addCompanyWorkerSubcontractor
+      summary: 'Whoever keeps the list of a site. Name a subcontractor whose workers are counted; the same name again is the same one.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NameInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Subcontractors' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/rates:
+    get:
+      operationId: readCompanyWorkerRates
+      summary: 'Site Manager, HR Officer or Contractor Director. Day rates of every trade, newest first.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Rates' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: suggestCompanyWorkerRate
+      summary: 'Suggest a day rate; from a Contractor Director it is approved at once. Nothing earlier is overwritten.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RateInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Rates' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/rates/{rateId}/commands:decide:
+    parameters: [ { $ref: '#/components/parameters/RateId' } ]
+    post:
+      operationId: decideCompanyWorkerRate
+      summary: 'Contractor Director. Approve or refuse a suggested rate.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RateDecision' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Rates' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/{workerId}:
+    parameters: [ { $ref: '#/components/parameters/WorkerId' } ]
+    get:
+      operationId: readCompanyWorker
+      summary: 'HR Officer, or the Site Manager of a site the worker is at. Says whether an ID number is recorded, never the number.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Worker' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateCompanyWorker
+      summary: 'The same people. A null ID number leaves the recorded one; only the HR Officer replaces one.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkerUpdate' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Worker' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/{workerId}/commands:show-number:
+    parameters: [ { $ref: '#/components/parameters/WorkerId' } ]
+    post:
+      operationId: showCompanyWorkerNumber
+      summary: 'HR Officer. Open the ID number; every opening is written in the history.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Number' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/workers:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' } ]
+    post:
+      operationId: addCompanyWorker
+      summary: 'Whoever keeps the list of the site. A new person, on the list of this site.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkerNew' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/WorkerId' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/commands:find:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' } ]
+    post:
+      operationId: findCompanyWorkers
+      summary: 'The company''s workers by a part of the name, ten at most. In the body, so that no name is in an address.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NameInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Found' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/workers/{workerId}/commands:list:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/WorkerId' } ]
+    post:
+      operationId: listCompanyWorker
+      summary: 'Put a worker of the company on the list of this site.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/WorkerId' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/workers/{workerId}/commands:unlist:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/WorkerId' } ]
+    post:
+      operationId: unlistCompanyWorker
+      summary: 'Take a worker off the list of this site. Days already ticked stay.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/WorkerId' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/days/{day}:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    get:
+      operationId: readCompanyWorkerDay
+      summary: 'The sheet of a site on a day.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/days/{day}/ticks:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    put:
+      operationId: saveCompanyWorkerTicks
+      summary: 'Site Engineer. Who came, and how many of each subcontractor. All is saved or nothing; sending the same again changes nothing. Both lists empty: a sheet that was sent back is right as it stands.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Sheet' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/days/{day}/commands:approve:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    post:
+      operationId: approveCompanyWorkerDay
+      summary: 'Site Manager or HR Officer, and never a person who filled in this sheet. TWO_SITES until the approver says it was seen.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Approval' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/days/{day}/commands:send-back:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    post:
+      operationId: sendBackCompanyWorkerDay
+      summary: 'Site Manager or HR Officer. Back to the Site Engineer with a note.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SendBack' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/days/{day}/commands:reopen:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    post:
+      operationId: reopenCompanyWorkerDay
+      summary: 'HR Officer. Open an approved day again, with a reason; it needs an approval again.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Reopening' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Day' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/days/{day}/headcount:
+    parameters: [ { $ref: '#/components/parameters/PlaceId' }, { $ref: '#/components/parameters/Day' } ]
+    get:
+      operationId: readCompanyWorkerHeadcount
+      summary: 'For the daily report. Numbers by trade once the day is approved; no name, no company and no amount.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Headcount' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/workers/places/{placeId}/weeks/{day}:
+    parameters: [ { $ref: '#/components/parameters/PlaceOrAll' }, { $ref: '#/components/parameters/Day' } ]
+    get:
+      operationId: readCompanyWorkerWeek
+      summary: 'The week (Saturday to Friday) that holds this day, for one site or for all the sites of the caller.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Week' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    PlaceId: { name: placeId, in: path, required: true, description: 'The id of a project.', schema: { type: string, format: uuid } }
+    PlaceOrAll: { name: placeId, in: path, required: true, description: 'The id of a project, or all.', schema: { type: string } }
+    Day: { name: day, in: path, required: true, schema: { type: string, format: date } }
+    WorkerId: { name: workerId, in: path, required: true, schema: { type: string, format: uuid } }
+    RateId: { name: rateId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: 'Error envelope with a stable code.'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Overview:
+      description: The caller's sites.
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Overview' } } } } }
+    Trades:
+      description: 'All trades of the company.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Trades' } } } } }
+    Subcontractors:
+      description: 'All named subcontractors.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Subcontractors' } } } } }
+    Rates:
+      description: 'Day rates by trade.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Rates' } } } } }
+    Worker:
+      description: 'One worker.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Worker' } } } } }
+    Number:
+      description: 'The ID number.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Number' } } } } }
+    WorkerId:
+      description: 'The worker.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/WorkerId' } } } } }
+    Found:
+      description: 'Workers found.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Found' } } } } }
+    Day:
+      description: 'One site on one day.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Day' } } } } }
+    Headcount:
+      description: 'Numbers for the daily report.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Headcount' } } } } }
+    Week:
+      description: 'One week.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Week' } } } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } }
+    Trade:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+    Subcontractor:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    Place:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+    Trades:
+      type: object
+      additionalProperties: false
+      required: [trades]
+      properties:
+        trades: { type: array, items: { $ref: '#/components/schemas/Trade' } }
+    Subcontractors:
+      type: object
+      additionalProperties: false
+      required: [subcontractors]
+      properties:
+        subcontractors: { type: array, items: { $ref: '#/components/schemas/Subcontractor' } }
+    WorkerId:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    Number:
+      type: object
+      additionalProperties: false
+      required: [idNumber]
+      properties:
+        idNumber: { type: string }
+    FoundWorker:
+      type: object
+      additionalProperties: false
+      required: [id, name, tradeId, isHere]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        tradeId: { type: string, format: uuid }
+        isHere: { type: boolean }
+    Found:
+      type: object
+      additionalProperties: false
+      required: [workers]
+      properties:
+        workers: { type: array, items: { $ref: '#/components/schemas/FoundWorker' } }
+    OverviewPlace:
+      type: object
+      additionalProperties: false
+      required: [id, label, canTick, canApprove, canList, seesWages, workers, startedToday, waitingDays, returnedDays]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        canTick: { type: boolean }
+        canApprove: { type: boolean }
+        canList: { type: boolean }
+        seesWages: { type: boolean }
+        workers: { type: integer, minimum: 0 }
+        startedToday: { type: boolean }
+        waitingDays: { type: array, items: { type: string, format: date } }
+        returnedDays: { type: array, items: { type: string, format: date } }
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [today, firstDay, canManage, isHr, seesRates, canDecideRates, waitingRates, places, trades, subcontractors]
+      properties:
+        today: { type: string, format: date }
+        firstDay: { type: string, format: date, description: 'The oldest day that can be filled in.' }
+        canManage: { type: boolean }
+        isHr: { type: boolean }
+        seesRates: { type: boolean }
+        canDecideRates: { type: boolean }
+        waitingRates: { type: integer, minimum: 0, description: 'For a Contractor Director; otherwise 0.' }
+        places: { type: array, items: { $ref: '#/components/schemas/OverviewPlace' } }
+        trades: { type: array, items: { $ref: '#/components/schemas/Trade' } }
+        subcontractors: { type: array, items: { $ref: '#/components/schemas/Subcontractor' } }
+    NameInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 160 }
+    TradeInput:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn]
+      properties:
+        nameAr: { type: [string, 'null'], minLength: 2, maxLength: 80 }
+        nameEn: { type: [string, 'null'], minLength: 2, maxLength: 80 }
+    WorkerInput:
+      type: object
+      additionalProperties: false
+      description: 'The phone and the ID number are encrypted at rest.'
+      required: [name, tradeId, phone, idNumber]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 160 }
+        tradeId: { type: string, format: uuid }
+        phone: { type: [string, 'null'], maxLength: 30 }
+        idNumber: { type: [string, 'null'], maxLength: 40 }
+    WorkerNew:
+      type: object
+      additionalProperties: false
+      required: [worker, sameNameSeen]
+      properties:
+        worker: { $ref: '#/components/schemas/WorkerInput' }
+        sameNameSeen: { type: boolean, description: 'True after SAME_NAME when it is really another person.' }
+    WorkerUpdate:
+      type: object
+      additionalProperties: false
+      required: [worker, recordVersion]
+      properties:
+        worker: { $ref: '#/components/schemas/WorkerInput' }
+        recordVersion: { type: integer, minimum: 0 }
+    RateInput:
+      type: object
+      additionalProperties: false
+      required: [tradeId, amount, from]
+      properties:
+        tradeId: { type: string, format: uuid }
+        amount: { type: number, exclusiveMinimum: 0, maximum: 1000000, multipleOf: 0.01 }
+        from: { type: string, format: date }
+    RateDecision:
+      type: object
+      additionalProperties: false
+      required: [approve, recordVersion]
+      properties:
+        approve: { type: boolean }
+        recordVersion: { type: integer, minimum: 0 }
+    TickInput:
+      type: object
+      additionalProperties: false
+      required: [workerId, came, savedOnPhoneAt, recordVersion]
+      properties:
+        workerId: { type: string, format: uuid }
+        came: { type: boolean }
+        savedOnPhoneAt: { type: [string, 'null'], description: 'When the phone kept this without signal (UTC); an impossible time is left out.' }
+        recordVersion: { type: integer, minimum: 0, description: 'The version last seen; 0 for a new tick.' }
+    CountInput:
+      type: object
+      additionalProperties: false
+      required: [subcontractorId, tradeId, headcount, savedOnPhoneAt, recordVersion]
+      properties:
+        subcontractorId: { type: string, format: uuid }
+        tradeId: { type: string, format: uuid }
+        headcount: { type: integer, minimum: 0, maximum: 5000 }
+        savedOnPhoneAt: { type: [string, 'null'] }
+        recordVersion: { type: integer, minimum: 0 }
+    Sheet:
+      type: object
+      additionalProperties: false
+      description: 'At least one tick or one count.'
+      required: [ticks, counts]
+      properties:
+        ticks: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/TickInput' } }
+        counts: { type: array, maxItems: 300, items: { $ref: '#/components/schemas/CountInput' } }
+    Approval:
+      type: object
+      additionalProperties: false
+      required: [recordVersion, twoSitesSeen]
+      properties:
+        recordVersion: { type: integer, minimum: 0 }
+        twoSitesSeen: { type: boolean }
+    SendBack:
+      type: object
+      additionalProperties: false
+      required: [note, recordVersion]
+      properties:
+        note: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 0 }
+    Reopening:
+      type: object
+      additionalProperties: false
+      required: [reason, recordVersion]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 0 }
+    HistoryLine:
+      type: object
+      additionalProperties: false
+      required: [id, action, by, at, fields]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        by: { type: [string, 'null'] }
+        at: { type: string }
+        fields: { type: array, items: { type: string }, description: 'Names of the changed fields, never a value.' }
+    Worker:
+      type: object
+      additionalProperties: false
+      required: [id, name, tradeId, phone, hasIdNumber, recordVersion, canOpenNumber, sites]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        tradeId: { type: string, format: uuid }
+        phone: { type: [string, 'null'] }
+        hasIdNumber: { type: boolean }
+        recordVersion: { type: integer, minimum: 0 }
+        canOpenNumber: { type: boolean }
+        sites: { type: array, items: { type: string } }
+        history: { type: array, description: 'HR Officer only.', items: { $ref: '#/components/schemas/HistoryLine' } }
+    Elsewhere:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label: { type: [string, 'null'], description: 'The other site; null for a caller who has no part in it.' }
+    DayWorker:
+      type: object
+      additionalProperties: false
+      required: [id, name, tradeId, isListed, came, recordVersion, elsewhere]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        tradeId: { type: string, format: uuid }
+        isListed: { type: boolean }
+        came: { type: boolean }
+        recordVersion: { type: integer, minimum: 0 }
+        elsewhere: { type: array, items: { $ref: '#/components/schemas/Elsewhere' } }
+        hasPhone: { type: boolean, description: 'Site Manager and HR Officer only.' }
+        hasIdNumber: { type: boolean, description: 'Site Manager and HR Officer only.' }
+    Count:
+      type: object
+      additionalProperties: false
+      required: [subcontractorId, tradeId, headcount, recordVersion]
+      properties:
+        subcontractorId: { type: string, format: uuid }
+        tradeId: { type: string, format: uuid }
+        headcount: { type: integer, minimum: 0, description: 'Zero for a line that was taken off, until the day is approved.' }
+        recordVersion: { type: integer, minimum: 0 }
+    TradeWage:
+      type: object
+      additionalProperties: false
+      required: [tradeId, workers, rate, amount]
+      properties:
+        tradeId: { type: string, format: uuid }
+        workers: { type: integer, minimum: 0 }
+        rate: { type: [number, 'null'], description: 'Egyptian pounds; null when no rate is approved.' }
+        amount: { type: [number, 'null'], description: 'Egyptian pounds; null when no rate is approved.' }
+    DayWages:
+      type: object
+      additionalProperties: false
+      description: 'What the ticked days come to at the approved rates. Not a payment.'
+      required: [total, trades]
+      properties:
+        total: { type: number, description: 'Egyptian pounds.' }
+        trades: { type: array, items: { $ref: '#/components/schemas/TradeWage' } }
+    DayHistoryLine:
+      type: object
+      additionalProperties: false
+      required: [id, action, by, at, reason, changes]
+      properties:
+        id: { type: string }
+        action: { type: string, enum: [saved, approved, sent-back, reopened] }
+        by: { type: [string, 'null'] }
+        at: { type: string }
+        reason: { type: [string, 'null'] }
+        changes: { type: [integer, 'null'] }
+    Day:
+      type: object
+      additionalProperties: false
+      required: [place, day, today, state, recordVersion, note, approvedAt, approvedBy, canTick, canList, canApprove, youTicked, canReopen, workers, counts]
+      properties:
+        place: { $ref: '#/components/schemas/Place' }
+        day: { type: string, format: date }
+        today: { type: string, format: date }
+        state: { type: string, enum: [none, open, returned, approved] }
+        recordVersion: { type: integer, minimum: 0 }
+        note: { type: [string, 'null'], description: 'Why it was sent back.' }
+        approvedAt: { type: [string, 'null'] }
+        approvedBy: { type: [string, 'null'] }
+        canTick: { type: boolean }
+        canList: { type: boolean }
+        canApprove: { type: boolean }
+        youTicked: { type: boolean, description: 'The caller filled in this sheet and cannot approve it.' }
+        canReopen: { type: boolean }
+        workers: { type: array, items: { $ref: '#/components/schemas/DayWorker' } }
+        counts: { type: array, items: { $ref: '#/components/schemas/Count' } }
+        wages: { $ref: '#/components/schemas/DayWages', description: 'Never for a Site Engineer.' }
+        history: { type: array, items: { $ref: '#/components/schemas/DayHistoryLine' } }
+    HeadcountTrade:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn, count]
+      properties:
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        count: { type: integer, minimum: 0 }
+    Headcount:
+      type: object
+      additionalProperties: false
+      required: [day, state, total, trades]
+      properties:
+        day: { type: string, format: date }
+        state: { type: string, enum: [none, waiting, approved] }
+        total: { type: [integer, 'null'] }
+        trades: { type: array, items: { $ref: '#/components/schemas/HeadcountTrade' } }
+    WeekDay:
+      type: object
+      additionalProperties: false
+      required: [day, state]
+      properties:
+        day: { type: string, format: date }
+        state: { type: string, enum: [none, waiting, approved] }
+    WeekCell:
+      type: object
+      additionalProperties: false
+      required: [state, twoSites]
+      properties:
+        state: { type: string, enum: [none, waiting, approved] }
+        twoSites: { type: boolean }
+    WeekWorker:
+      type: object
+      additionalProperties: false
+      required: [id, name, tradeId, days, approvedDays, waitingDays]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        tradeId: { type: string, format: uuid }
+        days: { type: array, items: { $ref: '#/components/schemas/WeekCell' } }
+        approvedDays: { type: integer, minimum: 0 }
+        waitingDays: { type: integer, minimum: 0 }
+        amount: { type: number, description: 'Of the approved days with an approved rate. Never for a Site Engineer.' }
+        missingRate: { type: boolean }
+    WeekTrade:
+      type: object
+      additionalProperties: false
+      required: [tradeId, days]
+      properties:
+        tradeId: { type: string, format: uuid }
+        days: { type: array, minItems: 7, maxItems: 7, items: { type: integer, minimum: 0 } }
+    WeekSubcontractor:
+      type: object
+      additionalProperties: false
+      required: [name, tradeId, days]
+      properties:
+        name: { type: string }
+        tradeId: { type: string, format: uuid }
+        days: { type: array, minItems: 7, maxItems: 7, items: { type: integer, minimum: 0 } }
+    WeekWages:
+      type: object
+      additionalProperties: false
+      required: [total]
+      properties:
+        total: { type: number, description: 'Egyptian pounds.' }
+    Week:
+      type: object
+      additionalProperties: false
+      required: [place, days, today, workers, trades, subcontractors]
+      properties:
+        place: { oneOf: [ { $ref: '#/components/schemas/Place' }, { type: 'null' } ] }
+        days: { type: array, items: { $ref: '#/components/schemas/WeekDay' } }
+        today: { type: string, format: date }
+        workers: { type: array, items: { $ref: '#/components/schemas/WeekWorker' } }
+        trades: { type: array, items: { $ref: '#/components/schemas/WeekTrade' } }
+        subcontractors: { type: array, items: { $ref: '#/components/schemas/WeekSubcontractor' } }
+        wages: { $ref: '#/components/schemas/WeekWages' }
+    Rate:
+      type: object
+      additionalProperties: false
+      required: [id, amount, from, state, suggestedBy, suggestedAt, decidedBy, decidedAt, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { type: number, description: 'Egyptian pounds.' }
+        from: { type: string, format: date }
+        state: { type: string, enum: [waiting, approved, refused, replaced] }
+        suggestedBy: { type: [string, 'null'] }
+        suggestedAt: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'] }
+        recordVersion: { type: integer, minimum: 0 }
+    TradeRates:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, today, rates]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        today: { type: [number, 'null'], description: 'Egyptian pounds; null when no rate is approved.' }
+        rates: { type: array, items: { $ref: '#/components/schemas/Rate' } }
+    LibraryRate:
+      type: object
+      additionalProperties: false
+      required: [name, amount]
+      properties:
+        name: { type: string }
+        amount: { type: number, description: 'Egyptian pounds.' }
+    Rates:
+      type: object
+      additionalProperties: false
+      required: [today, canDecide, trades, library]
+      properties:
+        today: { type: string, format: date }
+        canDecide: { type: boolean }
+        trades: { type: array, items: { $ref: '#/components/schemas/TradeRates' } }
+        library: { type: array, description: 'Labour priced by the day in the Rate library. Contractor Director only.', items: { $ref: '#/components/schemas/LibraryRate' } }

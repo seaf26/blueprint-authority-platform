@@ -7,6 +7,7 @@ use App\Modules\CompanyAttendance\AttendanceReminders;
 use App\Modules\CompanyPeople\CompanyPeopleReminders;
 use App\Modules\Contracts\Services\ContractTeamChat;
 use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
+use App\Modules\DailyWorkers\WorkerReminders;
 use App\Modules\Design\Services\DesignRecentActivity;
 use App\Modules\Equipment\EquipmentBookingNotices;
 use App\Modules\Equipment\EquipmentWarnings;
@@ -46,6 +47,7 @@ final readonly class AccountNotifications
         private CompanyPeopleReminders $peopleReminders,
         private AttendanceReminders $attendance,
         private StockReader $stock,
+        private WorkerReminders $workers,
     ) {}
 
     /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
@@ -182,7 +184,8 @@ final readonly class AccountNotifications
         $account = $this->authority->activeCustomerAccountForId($accountId);
         if ($account !== null) {
             $items = [...$items, ...$this->equipment->bellItems($account), ...$this->equipmentBookings->bellItems($account),
-                ...$this->peopleReminders->bellItems($account), ...$this->attendance->bellItems($account)];
+                ...$this->peopleReminders->bellItems($account), ...$this->attendance->bellItems($account),
+                ...$this->workers->bellItems($account)];
         }
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')

@@ -2403,6 +2403,106 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/workers",
+      "name": "company-workers.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/workers/places/{placeId}/days/{day}",
+      "name": "company-workers.days.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/workers/places/{placeId}/days/{day}/headcount",
+      "name": "company-workers.days.headcount"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/workers/places/{placeId}/weeks/{day}",
+      "name": "company-workers.weeks.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/workers/rates",
+      "name": "company-workers.rates.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/workers/{workerId}",
+      "name": "company-workers.show"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/commands:find",
+      "name": "company-workers.find"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/days/{day}/commands:approve",
+      "name": "company-workers.days.approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/days/{day}/commands:reopen",
+      "name": "company-workers.days.reopen"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/days/{day}/commands:send-back",
+      "name": "company-workers.days.send-back"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/workers",
+      "name": "company-workers.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/workers/{workerId}/commands:list",
+      "name": "company-workers.list"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/places/{placeId}/workers/{workerId}/commands:unlist",
+      "name": "company-workers.unlist"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/rates",
+      "name": "company-workers.rates.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/rates/{rateId}/commands:decide",
+      "name": "company-workers.rates.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/subcontractors",
+      "name": "company-workers.subcontractors.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/trades",
+      "name": "company-workers.trades.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/workers/{workerId}/commands:show-number",
+      "name": "company-workers.show-number"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/workers/places/{placeId}/days/{day}/ticks",
+      "name": "company-workers.days.save"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/workers/{workerId}",
+      "name": "company-workers.update"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/people",
       "name": "company-people.index"
     },

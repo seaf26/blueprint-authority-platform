@@ -24,6 +24,7 @@ export type BellKind =
   | "person-paper"
   | "person-correction"
   | "attendance"
+  | "workers"
   | "site-store";
 
 export type BellItem = {
@@ -42,7 +43,7 @@ export type BellItem = {
   paperKind?: string;
   paperTitle?: string | null;
   validUntil?: string;
-  /** Spec 371: the day an attendance line is about; projectLabel is the place, empty for the office. */
+  /** Specs 371 and 373: the day the line is about; projectLabel is the place, empty for the office. */
   day?: string;
   /** Team chat items: messages from others not seen yet (owner request 16 Dec 2026). */
   unreadMessages?: number;
@@ -194,6 +195,26 @@ const ATTENDANCE_TITLES: Record<string, { en: string; ar: string }> = {
   },
 };
 
+/** Spec 373: daily-paid workers. No line names a worker, a company or an amount. */
+const WORKERS_TITLES: Record<string, { en: string; ar: string }> = {
+  "workers-to-approve": {
+    en: "{place}: daily workers of {day} wait for your approval.",
+    ar: "{place}: عمال يوم {day} بانتظار اعتمادك.",
+  },
+  "workers-sent-back": {
+    en: "{place}: the daily workers sheet of {day} was sent back to you.",
+    ar: "{place}: أُعيد إليك كشف عمال يوم {day} للتصحيح.",
+  },
+  "workers-two-sites": {
+    en: "{place}: a worker was ticked at two sites on {day}.",
+    ar: "{place}: سُجّل عامل في موقعين يوم {day}.",
+  },
+  "workers-rate-waiting": {
+    en: "A day rate for a trade waits for your approval.",
+    ar: "أجر يوم لإحدى الحرف بانتظار اعتمادك.",
+  },
+};
+
 /** Spec 366: what waits in the company's own stores. {number} is the request, hand-over or delivery number. */
 const STORE_TITLES: Record<string, { en: string; ar: string }> = {
   "stock-asked": { en: "Material request {number} is waiting in the store.", ar: "طلب المادة {number} بانتظار التسليم." },
@@ -340,13 +361,14 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{paper}", () => paper)
       .replace("{date}", () => date);
   }
-  if (item.kind === "attendance") {
+  if (item.kind === "attendance" || item.kind === "workers") {
+    const titles = item.kind === "workers" ? WORKERS_TITLES : ATTENDANCE_TITLES;
     const day = /^\d{4}-\d{2}-\d{2}$/.test(item.day ?? "")
       ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
           new Date(`${item.day}T00:00:00Z`),
         )
       : "";
-    return (ATTENDANCE_TITLES[item.code]?.[locale] ?? copy.fallbackTitle)
+    return (titles[item.code]?.[locale] ?? copy.fallbackTitle)
       .replace("{place}", () => oneLanguage(item.projectLabel, locale) ?? "")
       .replace("{day}", () => day);
   }
@@ -391,6 +413,13 @@ export function bellHref(item: BellItem): string | null {
   }
   if (item.kind === "attendance") {
     return /^\/dashboard\/company\/attendance(\?place=(office|[0-9a-f-]{36})&day=\d{4}-\d{2}-\d{2}|\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\?month=\d{4}-\d{2})$/i.test(
+      item.targetPath,
+    )
+      ? item.targetPath
+      : null;
+  }
+  if (item.kind === "workers") {
+    return /^\/dashboard\/company\/workers(\/rates|\?place=[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}&day=\d{4}-\d{2}-\d{2})$/i.test(
       item.targetPath,
     )
       ? item.targetPath
@@ -458,12 +487,14 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "person-paper",
         "person-correction",
         "attendance",
+        "workers",
         "site-store",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&
         !(
-          item.projectId === null && ["person-paper", "person-correction", "attendance"].includes(item.kind as string)
+          item.projectId === null &&
+          ["person-paper", "person-correction", "attendance", "workers"].includes(item.kind as string)
         )) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||

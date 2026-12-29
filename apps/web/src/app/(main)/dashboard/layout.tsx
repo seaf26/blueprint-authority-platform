@@ -109,7 +109,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     access.status === "ready" ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds })) : [];
   const people =
     peopleSwitch.status === "ok"
-      ? (peopleSwitch.data as { enabled?: unknown; canSwitch?: unknown; attendance?: unknown })
+      ? (peopleSwitch.data as { enabled?: unknown; canSwitch?: unknown; attendance?: unknown; workers?: unknown })
       : null;
   if (people?.enabled === true || people?.canSwitch === true) {
     accessGrants.push({ roleId: "company-people", permissionIds: ["company.people.open"] });
@@ -117,6 +117,10 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   // Spec 371: shown to people with a day of their own, a place to mark, or every place (the HR Officer).
   if (people?.attendance === true) {
     accessGrants.push({ roleId: "company-attendance", permissionIds: ["company.attendance.open"] });
+  }
+  // Spec 373: shown to the contractor's people who tick, approve or watch over daily-paid workers.
+  if (people?.workers === true) {
+    accessGrants.push({ roleId: "company-workers", permissionIds: ["company.workers.open"] });
   }
 
   // Spec 366: a contractor's company administrator opens the stores but holds no role grant, so the menu is told here.

@@ -3,6 +3,7 @@
 namespace App\Modules\CompanyPeople;
 
 use App\Models\User;
+use App\Modules\DailyWorkers\WorkerAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ final readonly class CompanyPeople
 
     private const HISTORY_LIMIT = 100;
 
-    public function __construct(private CompanyPeopleAccess $access) {}
+    public function __construct(private CompanyPeopleAccess $access, private WorkerAccess $workers) {}
 
     /** @return array<string,mixed> */
     public function overview(User $user): array
@@ -66,7 +67,7 @@ final readonly class CompanyPeople
     }
 
     /**
-     * Only the switch: whether the side menu shows People, and Attendance (spec 371).
+     * Only the switch: whether the side menu shows People, Attendance (spec 371) and Daily workers (spec 373).
      *
      * @return array<string,mixed>
      */
@@ -78,6 +79,7 @@ final readonly class CompanyPeople
             'enabled' => $member['enabled'], 'canSwitch' => $member['canSwitch'],
             'attendance' => $member['enabled'] && ($member['canManage'] || $member['personId'] !== null
                 || $this->access->roleProjects($member['accountId'], $member['companyId'], CompanyPeopleAccess::ROLL_CALL_ROLES) !== []),
+            'workers' => $this->workers->viewer($user) !== null,
         ]];
     }
 

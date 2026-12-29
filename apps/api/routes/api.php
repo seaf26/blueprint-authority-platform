@@ -38,6 +38,7 @@ use App\Modules\Contracts\Http\Controllers\SubmitContractWeeklyProgressControlle
 use App\Modules\Contracts\Http\Controllers\UploadContractProgrammeSourceController;
 use App\Modules\Contracts\Http\Controllers\UploadContractSiteHandoverAttachmentController;
 use App\Modules\ControlledEvidence\Http\Controllers\StreamScopedEvidenceFileVersionController;
+use App\Modules\DailyWorkers\Http\DailyWorkersController;
 use App\Modules\Design\Http\Controllers\AssignDesignDisciplineLeadController;
 use App\Modules\Design\Http\Controllers\AttachDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\CloseDesignCommentController;
@@ -604,6 +605,38 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('commands:close', [CompanyAttendanceController::class, 'close'])->middleware('throttle:30,1')->name('days.close');
                 Route::post('people/{personId}/commands:correct', [CompanyAttendanceController::class, 'correct'])
                     ->whereUuid('personId')->middleware('throttle:60,1')->name('days.correct');
+            });
+        });
+        // Spec 373: HR part 3, a contractor's daily-paid workers. Days are counted and approved; no wage is paid.
+        Route::prefix('company/workers')->name('company-workers.')->group(function (): void {
+            Route::get('/', [DailyWorkersController::class, 'index'])->name('index');
+            Route::post('trades', [DailyWorkersController::class, 'addTrade'])->middleware('throttle:30,1')->name('trades.store');
+            Route::post('subcontractors', [DailyWorkersController::class, 'addSubcontractor'])->middleware('throttle:30,1')->name('subcontractors.store');
+            Route::get('rates', [DailyWorkersController::class, 'rates'])->name('rates.index');
+            Route::post('rates', [DailyWorkersController::class, 'suggestRate'])->middleware('throttle:60,1')->name('rates.store');
+            Route::post('rates/{rateId}/commands:decide', [DailyWorkersController::class, 'decideRate'])
+                ->whereUuid('rateId')->middleware('throttle:60,1')->name('rates.decide');
+            Route::get('{workerId}', [DailyWorkersController::class, 'showWorker'])->whereUuid('workerId')->name('show');
+            Route::put('{workerId}', [DailyWorkersController::class, 'updateWorker'])->whereUuid('workerId')->middleware('throttle:60,1')->name('update');
+            Route::post('{workerId}/commands:show-number', [DailyWorkersController::class, 'showNumber'])
+                ->whereUuid('workerId')->middleware('throttle:60,1')->name('show-number');
+            Route::get('places/{placeId}/weeks/{day}', [DailyWorkersController::class, 'showWeek'])
+                ->where(['placeId' => 'all|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', 'day' => '\d{4}-\d{2}-\d{2}'])->name('weeks.show');
+            Route::prefix('places/{placeId}')->whereUuid('placeId')->group(function (): void {
+                Route::post('workers', [DailyWorkersController::class, 'addWorker'])->middleware('throttle:60,1')->name('store');
+                Route::post('commands:find', [DailyWorkersController::class, 'findWorkers'])->middleware('throttle:120,1')->name('find');
+                Route::post('workers/{workerId}/commands:list', [DailyWorkersController::class, 'listWorker'])
+                    ->whereUuid('workerId')->middleware('throttle:60,1')->name('list');
+                Route::post('workers/{workerId}/commands:unlist', [DailyWorkersController::class, 'unlistWorker'])
+                    ->whereUuid('workerId')->middleware('throttle:60,1')->name('unlist');
+                Route::prefix('days/{day}')->where(['day' => '\d{4}-\d{2}-\d{2}'])->group(function (): void {
+                    Route::get('/', [DailyWorkersController::class, 'showDay'])->name('days.show');
+                    Route::put('ticks', [DailyWorkersController::class, 'saveTicks'])->middleware('throttle:60,1')->name('days.save');
+                    Route::post('commands:approve', [DailyWorkersController::class, 'approve'])->middleware('throttle:30,1')->name('days.approve');
+                    Route::post('commands:send-back', [DailyWorkersController::class, 'sendBack'])->middleware('throttle:30,1')->name('days.send-back');
+                    Route::post('commands:reopen', [DailyWorkersController::class, 'reopen'])->middleware('throttle:30,1')->name('days.reopen');
+                    Route::get('headcount', [DailyWorkersController::class, 'headcount'])->name('days.headcount');
+                });
             });
         });
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])

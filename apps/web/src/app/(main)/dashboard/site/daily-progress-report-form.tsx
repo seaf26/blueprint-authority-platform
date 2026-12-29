@@ -30,6 +30,7 @@ import {
   sheetHasContent,
 } from "@/lib/site/daily-report-sheet";
 
+import { ApprovedHeadcount } from "./approved-headcount";
 import { AssistantReviewCard } from "./assistant-review-card";
 import { DailyReportSheetFields } from "./daily-report-sheet-fields";
 import { type DayRows, MachineDayFields, useDayMachines } from "./machine-day-fields";
@@ -873,6 +874,20 @@ export function DailyProgressReportForm({
             {showReview ? assistantCopy.editAll : assistantCopy.byHand}
           </Button>
         ) : null}
+        {/* Spec 373: numbers by trade from the approved sheet of daily-paid workers, never a name or a wage. */}
+        {locked ? null : (
+          <ApprovedHeadcount
+            current={{ labourCount, workers: sheet.workers }}
+            locale={locale}
+            projectId={projectId}
+            reportDate={reportDate}
+            onFill={(fill) => {
+              if (fill.labourCount !== undefined) setLabourCount(fill.labourCount);
+              const { workers } = fill;
+              if (workers) setSheet((current) => ({ ...current, workers }));
+            }}
+          />
+        )}
         <div hidden={manualHidden} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Label>
