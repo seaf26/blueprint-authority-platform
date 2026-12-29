@@ -1,10 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { paymentStepNoticeTarget } from "@/lib/notifications/payment-step-notices.mjs";
 import { hasValidSiteQualitySeverityLabelLength } from '@/lib/site-quality-label-length.mjs';
 
 import * as bffCore from "./bff-core.js";
 import { clientAddressHeaders } from "./client-address";
+import { rememberSession, shareRenewal } from "./session-renewal.mjs";
 import {
   acknowledgeTenderAddendum as acknowledgeTenderAddendumCommand,
   answerSiteRfi as answerSiteRfiCommand,
@@ -391,13 +393,28 @@ export async function authorizationCodeTokens(code: string, verifier: string): P
   );
 }
 
+/** The sessions read so far for the page being drawn. Never shared between people or requests. */
+const pageSessions = cache((): Map<string, Promise<StoredSession | null>> => new Map());
+
+/** One per server process: pages and API routes are separate bundles, so this cannot be a module variable. */
+const renewalStore = globalThis as typeof globalThis & {
+  blueprintSessionRenewals?: Map<string, Promise<PassportTokens | null>>;
+};
+renewalStore.blueprintSessionRenewals ??= new Map();
+const shareTokenRenewal = shareRenewal<PassportTokens>(renewalStore.blueprintSessionRenewals);
+
 export async function refreshTokens(refreshToken: string): Promise<PassportTokens | null> {
-  return passportTokenRequest({
-    grant_type: "refresh_token",
-    client_id: required("PASSPORT_BFF_CLIENT_ID"),
-    client_secret: required("PASSPORT_BFF_CLIENT_SECRET"),
-    refresh_token: refreshToken,
-  });
+  const tokens = await shareTokenRenewal(refreshToken, () =>
+    passportTokenRequest({
+      grant_type: "refresh_token",
+      client_id: required("PASSPORT_BFF_CLIENT_ID"),
+      client_secret: required("PASSPORT_BFF_CLIENT_SECRET"),
+      refresh_token: refreshToken,
+    }),
+  );
+  // Another server may have renewed first: the caller reads the session again.
+  if (!tokens) pageSessions().clear();
+  return tokens;
 }
 
 export async function createSession(handle: string, tokens: PassportTokens): Promise<boolean> {
@@ -436,9 +453,15 @@ async function consumeAuthorizationTransaction(handle: string, state: string): P
 }
 
 export async function getSessionCredentials(handle: string): Promise<StoredSession | null> {
-  const response = await api(`sessions/${encodeURIComponent(handle)}/credentials`);
-  if (!response.ok) return null;
-  return response.json() as Promise<StoredSession>;
+  return rememberSession(pageSessions(), handle, async () => {
+    // Next.js answers equal GET requests from memory while it draws a page, even with "no-store", so a
+    // read after a renewal would get the used tokens back. A signal turns that off.
+    const response = await api(`sessions/${encodeURIComponent(handle)}/credentials`, {
+      signal: new AbortController().signal,
+    });
+    if (!response.ok) return null;
+    return response.json() as Promise<StoredSession>;
+  });
 }
 
 function accessTokenId(accessToken: string): string | null {
@@ -469,6 +492,7 @@ export async function rotateSession(
       access_token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
     }),
   });
+  pageSessions().delete(handle);
   return response.ok;
 }
 
