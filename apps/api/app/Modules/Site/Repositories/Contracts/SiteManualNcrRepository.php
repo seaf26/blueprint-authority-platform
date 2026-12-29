@@ -34,8 +34,6 @@ interface SiteManualNcrRepository
     /** @return list<object> Contract NCR candidates after the descending-issued-at/ascending-ID keyset. */
     public function forContractAfter(string $contractId, ?string $afterIssuedAt, ?string $afterId, int $limit): array;
 
-    public function hasForContract(string $contractId): bool;
-
     /** @param array<string,mixed> $ncr */
     public function createNcr(array $ncr): void;
 

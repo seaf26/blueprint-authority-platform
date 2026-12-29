@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -130,18 +131,18 @@ final readonly class PaymentVariationOrderDecisionNoticeResolver implements Proj
         if (($payload['eventId'] ?? null) !== $sourceEventId
             || ($payload['eventType'] ?? null) !== 'workflow.transition.committed' || ($payload['schemaVersion'] ?? null) !== 2
             || ($payload['producer']['name'] ?? null) !== 'payments-closeout' || ($payload['producer']['version'] ?? null) !== '1.0.0'
-            || ($payload['source'] ?? null) !== $reference
+            || ! Json::sameValue($payload['source'] ?? null, $reference)
             || ($payload['scope']['projectId'] ?? null) !== $projectId || ($payload['scope']['companyId'] ?? null) !== $source->owner_company_id
             || ($payload['scope']['contractId'] ?? null) !== $source->contract_id
             || ($payload['attribution']['organisationId'] ?? null) !== $source->actor_company_id
             || ($payload['attribution']['roleReference'] ?? null) !== $source->actor_role_id
             || ($payload['payload']['kind'] ?? null) !== 'workflow-transition'
             || ($payload['payload']['transition'] ?? null) !== $transition
-            || ($payload['payload']['result'] ?? null) !== $reference
+            || ! Json::sameValue($payload['payload']['result'] ?? null, $reference)
             || $command === null || $command->actor_customer_account_id !== $source->actor_customer_account_id
             || ! is_array($commandResult) || ($commandResult['outcome'] ?? null) !== 'committed'
-            || ($commandResult['reference'] ?? null) !== $reference || ($commandResult['eventId'] ?? null) !== $sourceEventId
-            || ($commandResult['target'] ?? null) !== $target
+            || ! Json::sameValue($commandResult['reference'] ?? null, $reference) || ($commandResult['eventId'] ?? null) !== $sourceEventId
+            || ! Json::sameValue($commandResult['target'] ?? null, $target)
             || ($payload['attribution']['actorId'] ?? null) !== $source->actor_customer_account_id) {
             return null;
         }

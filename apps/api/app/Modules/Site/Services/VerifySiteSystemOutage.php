@@ -83,7 +83,7 @@ final readonly class VerifySiteSystemOutage
 
                 $result = $this->decodeResult($prior->result);
                 if (($result['result_id'] ?? null) !== $input['target_id']
-                    || ($result['record_ref'] ?? null) !== $this->ref($input['target_id'], $input['target_business_version'])) {
+                    || ! Json::sameValue($result['record_ref'] ?? null, $this->ref($input['target_id'], $input['target_business_version']))) {
                     return ['status' => 'retry-conflict'];
                 }
 

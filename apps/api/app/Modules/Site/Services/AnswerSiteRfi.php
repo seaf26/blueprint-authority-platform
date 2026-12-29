@@ -93,8 +93,8 @@ final readonly class AnswerSiteRfi
                 }
 
                 $result = $this->historical($prior->result);
-                if (($result['record_ref'] ?? null) !== ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1]
-                    || ($result['answerRef'] ?? null) !== ['recordType' => 'site-rfi-answer', 'recordId' => $input['answer_id'], 'businessVersion' => 1]) {
+                if (! Json::sameValue($result['record_ref'] ?? null, ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1])
+                    || ! Json::sameValue($result['answerRef'] ?? null, ['recordType' => 'site-rfi-answer', 'recordId' => $input['answer_id'], 'businessVersion' => 1])) {
                     return ['status' => 'retry-conflict'];
                 }
 

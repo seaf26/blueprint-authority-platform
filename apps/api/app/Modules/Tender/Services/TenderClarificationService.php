@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Tender\Events\TenderClarificationActivity;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -329,7 +330,7 @@ final readonly class TenderClarificationService
             $matchingAudits = $audits->filter(function (object $audit) use ($ref, $prior, $tenderId, $projectId, $companyId, $actorId): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
 
-                return is_array($metadata) && ($metadata['clarification_ref'] ?? null) === $ref
+                return is_array($metadata) && Json::sameValue($metadata['clarification_ref'] ?? null, $ref)
                     && ($metadata['status'] ?? null) === 'submitted'
                     && $audit->tender_package_id === $tenderId && $audit->project_id === $projectId
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
@@ -355,8 +356,8 @@ final readonly class TenderClarificationService
                     && ($event['eventId'] ?? null) === $row->event_id
                     && ($event['eventType'] ?? null) === 'workflow.transition.committed'
                     && (int) ($event['schemaVersion'] ?? 0) === 2
-                    && ($event['source'] ?? null) === $ref
-                    && $event['scope'] === ['projectId' => $projectId, 'companyId' => $companyId]
+                    && Json::sameValue($event['source'] ?? null, $ref)
+                    && Json::sameValue($event['scope'], ['projectId' => $projectId, 'companyId' => $companyId])
                     && ($event['attribution']['actorId'] ?? null) === $actorId
                     && ($event['attribution']['organisationId'] ?? null) === $companyId
                     && in_array($event['attribution']['roleReference'] ?? null, $roles, true)
@@ -370,7 +371,7 @@ final readonly class TenderClarificationService
                     && $this->sameTimestampAtDatabasePrecision($row->occurred_at, $prior->asked_at)
                     && ($payload['kind'] ?? null) === 'workflow-transition'
                     && ($payload['transition'] ?? null) === 'tender.clarification.submit'
-                    && ($payload['result'] ?? null) === $receipt && ($payload['evidenceRefs'] ?? null) === [];
+                    && $this->sameRecordAtDatabasePrecision($payload['result'] ?? null, $receipt, 'asked_at') && ($payload['evidenceRefs'] ?? null) === [];
             });
 
             return $matchingEvents->count() === 1;
@@ -409,7 +410,7 @@ final readonly class TenderClarificationService
             $matchingAudits = $audits->filter(function (object $audit) use ($ref, $disposition, $prior, $tenderId, $question, $companyId, $actorId): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
 
-                return is_array($metadata) && ($metadata['clarification_ref'] ?? null) === $ref
+                return is_array($metadata) && Json::sameValue($metadata['clarification_ref'] ?? null, $ref)
                     && ($metadata['status'] ?? null) === $disposition
                     && $audit->tender_package_id === $tenderId && $audit->project_id === $question->project_id
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
@@ -435,8 +436,8 @@ final readonly class TenderClarificationService
                     && ($event['eventId'] ?? null) === $row->event_id
                     && ($event['eventType'] ?? null) === 'workflow.transition.committed'
                     && (int) ($event['schemaVersion'] ?? 0) === 2
-                    && ($event['source'] ?? null) === $ref
-                    && $event['scope'] === ['projectId' => $question->project_id, 'companyId' => $companyId]
+                    && Json::sameValue($event['source'] ?? null, $ref)
+                    && Json::sameValue($event['scope'], ['projectId' => $question->project_id, 'companyId' => $companyId])
                     && ($event['attribution']['actorId'] ?? null) === $actorId
                     && ($event['attribution']['organisationId'] ?? null) === $companyId
                     && in_array($event['attribution']['roleReference'] ?? null, $roles, true)
@@ -450,7 +451,7 @@ final readonly class TenderClarificationService
                     && $this->sameTimestampAtDatabasePrecision($row->occurred_at, $prior->answered_at)
                     && ($payload['kind'] ?? null) === 'workflow-transition'
                     && ($payload['transition'] ?? null) === 'tender.clarification.answer'
-                    && ($payload['result'] ?? null) === $record && $disposition === $record['disposition']
+                    && $this->sameRecordAtDatabasePrecision($payload['result'] ?? null, $record, 'answered_at') && $disposition === $record['disposition']
                     && ($payload['evidenceRefs'] ?? null) === [];
             });
 
@@ -466,6 +467,18 @@ final readonly class TenderClarificationService
         return ['ref' => ['record_type' => 'tender.clarification', 'record_id' => $row->id, 'business_version' => 1],
             'status' => 'submitted', 'record_version' => 1, 'source_file_version_id' => $row->source_file_version_id,
             'asked_at' => Carbon::parse($row->asked_at)->toISOString()];
+    }
+
+    /**
+     * The saved event keeps fractions of a second that the timestamp column drops, so the time is compared separately.
+     *
+     * @param  array<string,mixed>  $record
+     */
+    private function sameRecordAtDatabasePrecision(mixed $saved, array $record, string $timeField): bool
+    {
+        return is_array($saved) && is_string($saved[$timeField] ?? null)
+            && $this->sameTimestampAtDatabasePrecision($saved[$timeField], $record[$timeField])
+            && Json::sameValue([...$saved, $timeField => $record[$timeField]], $record);
     }
 
     private function sameTimestampAtDatabasePrecision(string $left, string $right): bool

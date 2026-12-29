@@ -84,11 +84,6 @@ final readonly class EloquentSiteManualNcrRepository implements SiteManualNcrRep
         return $query->orderByDesc('issued_at')->orderBy('id')->limit($limit)->get()->all();
     }
 
-    public function hasForContract(string $contractId): bool
-    {
-        return DB::table('site_manual_ncrs')->where('contract_id', $contractId)->exists();
-    }
-
     public function createNcr(array $ncr): void
     {
         DB::table('site_manual_ncrs')->insert($ncr);

@@ -1491,7 +1491,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $bid = DB::table('tender_sealed_bids')->where('tender_package_id', self::TENDER)
             ->where('company_id', self::CONTRACTOR)->first();
         self::assertNotNull($bid);
-        $revisionTechnical = $this->uploadBidEvidence('revision_technical', 'revision-identity-loss-next-technical');
+        $revisionTechnical = $this->uploadBidEvidence('revision_technical', 'revision-identity-loss-next-technical', $bid->id);
         $auditCount = DB::table('tender_package_audits')->count();
         $outboxCount = DB::table('outbox_messages')->count();
         $mappingRemoved = false;
@@ -2448,11 +2448,12 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         }
     }
 
-    private function uploadBidEvidence(string $envelope, string $commandId): string
+    private function uploadBidEvidence(string $envelope, string $commandId, ?string $bidId = null): string
     {
         $bytes = 'private '.$envelope.' bid evidence';
         $response = $this->post('/api/v1/tenders/'.self::TENDER.'/bids/draft/evidence', [
             'envelope' => $envelope,
+            ...($bidId === null ? [] : ['bid_id' => $bidId]),
             'file' => UploadedFile::fake()->createWithContent($envelope.'.pdf', $bytes),
         ], ['Idempotency-Key' => $commandId])->assertCreated();
 

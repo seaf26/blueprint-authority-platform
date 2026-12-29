@@ -332,11 +332,11 @@ final readonly class TenderAddendumService
                 sort($metadataAudience, SORT_STRING);
 
                 return ($metadata['command_id'] ?? null) === $input['command_id']
-                    && ($metadata['addendum_ref'] ?? null) === $recordRef
+                    && Json::sameValue($metadata['addendum_ref'] ?? null, $recordRef)
                     && ($metadata['number'] ?? null) === (int) $prior['number']
                     && ($metadata['supersedes_number'] ?? null) === $supersedesNumber
                     && ($metadata['source_clarification_id'] ?? null) === $prior['source_clarification_id']
-                    && ($metadata['source_response_ref'] ?? null) === $sourceResponseRef
+                    && Json::sameValue($metadata['source_response_ref'] ?? null, $sourceResponseRef)
                     && $metadataFileIds === $fileIds && $metadataAudience === $audienceCompanyIds
                     && $audit->tender_package_id === $prior['tender_package_id'] && $audit->project_id === $prior['project_id']
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
@@ -408,8 +408,8 @@ final readonly class TenderAddendumService
                 && (int) $eventRow->schema_version === 2
                 && ($event['eventId'] ?? null) === $eventRow->event_id
                 && ($event['eventType'] ?? null) === 'workflow.transition.committed'
-                && ($event['source'] ?? null) === $recordRef
-                && ($event['scope'] ?? null) === ['projectId' => $package['project_id'], 'companyId' => $companyId, 'tenderId' => $tenderId]
+                && Json::sameValue($event['source'] ?? null, $recordRef)
+                && Json::sameValue($event['scope'] ?? null, ['projectId' => $package['project_id'], 'companyId' => $companyId, 'tenderId' => $tenderId])
                 && ($event['attribution']['actorId'] ?? null) === $actorId
                 && ($event['attribution']['organisationId'] ?? null) === $companyId
                 && in_array($event['attribution']['roleReference'] ?? null, $roles, true)

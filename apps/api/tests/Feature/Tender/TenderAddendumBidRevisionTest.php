@@ -239,7 +239,7 @@ final class TenderAddendumBidRevisionTest extends TestCase
         $ownerAccountId = $this->ownerAccountId();
         $mappingRemoved = false;
         DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved, $ownerAccountId): void {
-            if ($mappingRemoved || $connection->transactionLevel() < 1
+            if ($mappingRemoved || $connection->transactionLevel() < 2
                 || ! str_contains($query, 'customer_account_login_identities')
                 || ! in_array($this->owner->id, $bindings, false)) {
                 return;
@@ -780,13 +780,14 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
     public function test_addendum_publication_denies_if_owner_login_identity_disappears_inside_transaction(): void
     {
+        Passport::actingAs($this->owner);
         $source = $this->seedPublishableAddendumSource('identity-loss-addendum-publish');
         $auditCount = DB::table('tender_package_audits')->count();
         $outboxCount = DB::table('outbox_messages')->count();
         $mappingRemoved = false;
 
         DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
-            if ($mappingRemoved || $connection->transactionLevel() < 1
+            if ($mappingRemoved || $connection->transactionLevel() < 2
                 || ! str_contains($query, 'customer_account_login_identities')) {
                 return;
             }
@@ -801,7 +802,8 @@ final class TenderAddendumBidRevisionTest extends TestCase
             'source_clarification_id' => $source['clarification_id'],
             'source_response_version' => 1,
             'affected_file_version_ids' => [$source['file_version_id']],
-        ], ['Idempotency-Key' => 'identity-loss-addendum-publish-001'])->assertForbidden();
+        ], ['Idempotency-Key' => 'identity-loss-addendum-publish-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
 
         self::assertTrue($mappingRemoved, 'The test must remove the Owner login mapping during addendum publication.');
         $this->assertDatabaseCount('tender_addenda', 0);

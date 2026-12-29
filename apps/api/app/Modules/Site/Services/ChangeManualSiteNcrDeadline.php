@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -87,7 +88,7 @@ final readonly class ChangeManualSiteNcrDeadline
                 $result = $this->historicalResult($prior->result);
                 $recordRef = ['recordType' => 'ncr', 'recordId' => $ncr->id, 'businessVersion' => $input['business_version'] + 1];
                 $revisionRef = ['recordType' => 'ncr-deadline-revision', 'recordId' => $input['revision_id'], 'businessVersion' => $input['business_version'] + 1];
-                if (($result['recordRef'] ?? null) !== $recordRef || ($result['deadlineRevisionRef'] ?? null) !== $revisionRef
+                if (! Json::sameValue($result['recordRef'] ?? null, $recordRef) || ! Json::sameValue($result['deadlineRevisionRef'] ?? null, $revisionRef)
                     || ($result['revisedDeadlineAt'] ?? null) !== Carbon::parse($input['revised_deadline_at'])->utc()->toISOString()) {
                     return ['status' => 'retry-conflict'];
                 }

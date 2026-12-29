@@ -24,6 +24,7 @@ use App\Modules\Site\Services\ListSiteNotifications;
 use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\MaterializeSiteRfiAnswerProjectNotification;
 use App\Modules\Site\Services\RecordSiteNotification;
+use App\Support\Json;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -725,6 +726,49 @@ final class SiteRfiTest extends TestCase
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs?cursor='.urlencode($cursor))->assertBadRequest();
     }
 
+    public function test_an_empty_ncr_list_is_only_given_to_people_who_may_read_ncrs_on_the_contract(): void
+    {
+        $url = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs';
+        $grant = static fn (string $id, string $accountId, string $companyId, string $discipline, string $state): ScopedAccessGrant => ScopedAccessGrant::query()->create([
+            'id' => $id, 'customer_account_id' => $accountId,
+            'company_id' => $companyId, 'role_id' => 'contractor-site-manager', 'permission_ids' => ['site.ncr.read'],
+            'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => [$discipline], 'recordStates' => [$state]],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $accountId, 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null,
+        ]);
+        $readerGrant = $grant('80000000-0000-0000-0000-000000000082', self::CONTRACTOR_ACCOUNT_ID, self::CONTRACTOR_COMPANY_ID, 'Structural', 'closed');
+
+        $outsiderCompanyId = '73000000-0000-0000-0000-000000000083';
+        $outsiderAccountId = '74000000-0000-0000-0000-000000000083';
+        $outsider = User::factory()->create();
+        Company::query()->create(['id' => $outsiderCompanyId, 'label' => 'Synthetic outsider Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $outsiderAccountId, 'company_id' => $outsiderCompanyId, 'label' => 'Synthetic outsider', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $outsiderAccountId, 'user_id' => $outsider->id]);
+
+        // The answers are the same before and after the contract has its first NCR.
+        foreach ([false, true] as $hasNcr) {
+            if ($hasNcr) {
+                DB::table('site_manual_ncrs')->insert([
+                    'id' => '81000000-0000-0002-0000-000000000001', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
+                    'contract_business_version' => 1, 'discipline' => 'Electrical', 'location' => 'Grid A-1',
+                    'description' => 'Synthetic NCR neither account may read.', 'severity' => 'major', 'required_corrective_action' => 'Synthetic repair.',
+                    'deadline_at' => now()->addDay(), 'evidence_refs' => '[]', 'origin' => 'manual', 'state' => 'open',
+                    'issued_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'issuer_company_id' => self::CONSULTANT_COMPANY_ID,
+                    'issued_at' => now(), 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+            Passport::actingAs($outsider);
+            $this->getJson($url)->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND')->assertJsonMissingPath('data');
+            Passport::actingAs($this->contractorUser);
+            $this->getJson($url)->assertOk()->assertJsonCount(0, 'data.items')->assertJsonPath('data.nextCursor', null);
+        }
+
+        $readerGrant->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson($url)->assertNotFound();
+    }
+
     public function test_ncr_deadline_change_rechecks_login_identity_before_loading_or_mutating_the_source(): void
     {
         ScopedAccessGrant::query()->create([
@@ -992,6 +1036,7 @@ final class SiteRfiTest extends TestCase
             'origin' => 'manual', 'state' => 'open', 'issued_by_customer_account_id' => $residentId, 'issuer_company_id' => self::CONSULTANT_COMPANY_ID,
             'issued_at' => now(), 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        Passport::actingAs($residentUser);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')
             ->assertOk()
             ->assertJsonMissing(['fileVersionId' => $unscopedFileVersionId]);
@@ -1952,8 +1997,8 @@ final class SiteRfiTest extends TestCase
         $answerAuditCount = DB::table('site_audits')->where('action', 'site.rfi.answer')->where('record_id', '86000000-0000-0000-0000-000000000001')->count();
         $answerOutboxCount = DB::table('outbox_messages')->where('aggregate_type', 'site.rfi')->where('aggregate_id', $rfiId)->count();
         $answerReplay = $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $answerId, 'businessVersion' => 1], 'answer' => $answerText, 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
-        self::assertSame($answerResponse->json('data.record_ref'), $answerReplay->json('data.record_ref'));
-        self::assertSame($answerResponse->json('data.answerRef'), $answerReplay->json('data.answerRef'));
+        self::assertTrue(Json::sameValue($answerResponse->json('data.record_ref'), $answerReplay->json('data.record_ref')));
+        self::assertTrue(Json::sameValue($answerResponse->json('data.answerRef'), $answerReplay->json('data.answerRef')));
         self::assertSame(1, $answerCommandCount);
         self::assertSame($answerCommandCount, DB::table('site_rfi_commands')->where('command_id', 'site-rfi-answer-01')->count());
         self::assertSame($answerAuditCount, DB::table('site_audits')->where('action', 'site.rfi.answer')->where('record_id', '86000000-0000-0000-0000-000000000001')->count());

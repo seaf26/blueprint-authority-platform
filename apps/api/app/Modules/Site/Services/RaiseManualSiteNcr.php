@@ -104,7 +104,7 @@ final readonly class RaiseManualSiteNcr
                 }
 
                 $result = $this->historicalResult($prior->result);
-                if (($result['recordRef'] ?? null) !== ['recordType' => 'ncr', 'recordId' => $input['ncr_id'], 'businessVersion' => 1]
+                if (! Json::sameValue($result['recordRef'] ?? null, ['recordType' => 'ncr', 'recordId' => $input['ncr_id'], 'businessVersion' => 1])
                     || ($result['origin'] ?? null) !== 'manual') {
                     return ['status' => 'retry-conflict'];
                 }

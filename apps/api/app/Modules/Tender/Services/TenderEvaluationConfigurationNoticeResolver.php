@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationInboxAccessResolver;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -101,7 +102,7 @@ final readonly class TenderEvaluationConfigurationNoticeResolver implements Proj
             || ! is_array($payload['payload'] ?? null) || ($payload['eventId'] ?? null) !== $sourceEventId
             || ($payload['eventType'] ?? null) !== 'workflow.transition.committed' || ($payload['schemaVersion'] ?? null) !== 2
             || ($payload['producer']['name'] ?? null) !== 'tender' || ($payload['causationId'] ?? null) !== $source->command_id
-            || ($payload['source'] ?? null) !== $record || ($payload['scope']['projectId'] ?? null) !== $projectId
+            || ! Json::sameValue($payload['source'] ?? null, $record) || ($payload['scope']['projectId'] ?? null) !== $projectId
             || ($payload['scope']['companyId'] ?? null) !== $source->owner_company_id || ($payload['scope']['tenderId'] ?? null) !== $source->tender_id
             || $event->scope_company_id !== $source->owner_company_id
             || ($payload['payload']['transition'] ?? null) !== 'tender.evaluation.configure'

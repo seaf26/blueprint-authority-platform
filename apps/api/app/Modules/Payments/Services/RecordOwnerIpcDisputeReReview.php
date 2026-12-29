@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -112,7 +113,7 @@ final readonly class RecordOwnerIpcDisputeReReview
                 $eventBody = is_array($eventPayload) && is_array($eventPayload['payload'] ?? null) ? $eventPayload['payload'] : [];
                 if (! is_array($result) || ($result['outcome'] ?? null) !== 'committed' || ($result['status'] ?? null) !== 're-reviewed'
                     || ($result['disputeId'] ?? null) !== $dispute->id
-                    || ($result['target'] ?? null) !== ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
+                    || ! Json::sameValue($result['target'] ?? null, ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version])
                     || ($result['qsDecisionId'] ?? null) !== $qs->id || ($result['reCertificationId'] ?? null) !== $re->id
                     || $response === null || $response->id !== $responseId || $response->dispute_id !== $dispute->id
                     || (int) $response->target_business_version !== $input['expected_business_version']
@@ -125,7 +126,7 @@ final readonly class RecordOwnerIpcDisputeReReview
                     || $event->scope_project_id !== $contract->projectId || ! is_array($eventPayload)
                     || ($eventPayload['eventId'] ?? null) !== $eventId
                     || ($eventPayload['causationId'] ?? null) !== $input['command_id']
-                    || ($eventPayload['source'] ?? null) !== ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
+                    || ! Json::sameValue($eventPayload['source'] ?? null, ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version])
                     || ($eventScope['projectId'] ?? null) !== $contract->projectId
                     || ($eventScope['companyId'] ?? null) !== $contract->ownerCompanyId
                     || ($eventScope['contractId'] ?? null) !== $contract->id

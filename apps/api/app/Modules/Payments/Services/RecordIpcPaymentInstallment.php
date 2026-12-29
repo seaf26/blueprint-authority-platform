@@ -256,8 +256,8 @@ final readonly class RecordIpcPaymentInstallment
             || ($result['currency'] ?? null) !== $payable->currency
             || ($result['verifiedTransferId'] ?? null) !== $installment->verified_transfer_id
             || ($result['eventId'] ?? null) !== $installment->event_id
-            || ($result['ipcVersionRef'] ?? null) !== ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
-            || ($result['reference'] ?? null) !== ['recordType' => 'ipc-payment-installment', 'recordId' => $installment->id, 'businessVersion' => 1]
+            || ! Json::sameValue($result['ipcVersionRef'] ?? null, ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version])
+            || ! Json::sameValue($result['reference'] ?? null, ['recordType' => 'ipc-payment-installment', 'recordId' => $installment->id, 'businessVersion' => 1])
             || $paid < (int) $installment->amount_minor || $paid + $balance !== (int) $payable->amount_minor) {
             return false;
         }

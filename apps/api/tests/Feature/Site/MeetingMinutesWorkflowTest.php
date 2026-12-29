@@ -21,6 +21,7 @@ use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\MaterializeSiteMeetingActionProjectNotification;
 use App\Modules\Site\Services\ReadScopedSiteMeetingMinutes;
 use App\Modules\Site\Services\RecordSiteNotification;
+use App\Support\Json;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -72,7 +73,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
         mkdir($this->passportTestKeyPath, 0700, true);
         Passport::loadKeysFrom($this->passportTestKeyPath);
         Artisan::call('passport:keys');
-        Carbon::setTestNow('2026-10-27 10:30:00');
+        Carbon::setTestNow('2026-10-27 10:30:00.250000');
         foreach ([
             [self::OWNER_COMPANY, 'Owner', ['Client']],
             [self::CONTRACTOR_COMPANY, 'Contractor', ['Contractor']],
@@ -408,7 +409,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
         $completionReplay = $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result');
-        self::assertSame($completionResponse->json('data.ref'), $completionReplay->json('data.ref'));
+        self::assertTrue(Json::sameValue($completionResponse->json('data.ref'), $completionReplay->json('data.ref')));
         self::assertSame($completionResponse->json('data.completionEvidenceFileVersionIds'), $completionReplay->json('data.completionEvidenceFileVersionIds'));
         self::assertSame($completionResponse->json('data.completedAt'), $completionReplay->json('data.completedAt'));
         $assignedInboxAfterCompletion = $notifications->list($this->contractorUser, self::CONTRACT);

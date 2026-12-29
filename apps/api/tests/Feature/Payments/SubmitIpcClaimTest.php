@@ -204,11 +204,12 @@ final class SubmitIpcClaimTest extends TestCase
         $this->mock(SiteAcceptedQuantityForPaymentReader::class, function ($mock): void {
             $mock->shouldNotReceive('findAcceptedQuantity');
         });
+        $this->seedCompanyOperationalSubscription($contractorCompany, $accountId);
         Passport::actingAs($user);
 
         $mappingRemoved = false;
         DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved, $accountId): void {
-            if ($mappingRemoved || $connection->transactionLevel() < 1
+            if ($mappingRemoved || $connection->transactionLevel() < 2
                 || ! str_contains($query, 'customer_account_login_identities')) {
                 return;
             }
@@ -225,7 +226,8 @@ final class SubmitIpcClaimTest extends TestCase
                 'acceptedQuantityBusinessVersion' => 1,
                 'claimedQuantity' => '1.000000000',
             ]],
-        ], ['Idempotency-Key' => 'payment-claim-identity-recheck-001'])->assertForbidden();
+        ], ['Idempotency-Key' => 'payment-claim-identity-recheck-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
 
         self::assertTrue($mappingRemoved, 'The test must remove the Contractor login mapping during IPC submission.');
         self::assertSame(0, DB::table('customer_account_login_identities')->where('customer_account_id', $accountId)->count());

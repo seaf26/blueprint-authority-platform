@@ -93,7 +93,7 @@ final readonly class RecordSiteGradeDisputeAction
                 $result = json_decode($priorCommand->result, true, 512, JSON_THROW_ON_ERROR);
                 $savedEvidence = json_decode($priorCommand->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
                 if (($result['result_id'] ?? null) !== $priorCommand->id || ($result['action'] ?? null) !== $action
-                    || ($result['source_ref'] ?? null) !== $source || ! Json::sameValue($savedEvidence, $evidence)) {
+                    || ! Json::sameValue($result['source_ref'] ?? null, $source) || ! Json::sameValue($savedEvidence, $evidence)) {
                     return ['status' => 'source-changed'];
                 }
                 $result['outcome'] = 'historical-result';

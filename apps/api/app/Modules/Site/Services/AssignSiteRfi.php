@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -76,8 +77,8 @@ final readonly class AssignSiteRfi
                 $persisted = json_decode((string) $prior->result, true);
                 if ($prior->action !== 'assign' || $prior->rfi_id !== $rfi->id || ! $isReplayCommandSource || $prior->actor_customer_account_id !== $actor->id
                     || ! hash_equals($prior->command_fingerprint, $fingerprint) || ! is_array($persisted)
-                    || ($persisted['record_ref'] ?? null) !== ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1]
-                    || ($persisted['routeRef'] ?? null) !== ['recordType' => 'site-rfi-route', 'recordId' => $latestRoute->id, 'businessVersion' => $input['business_version'] + 1]) {
+                    || ! Json::sameValue($persisted['record_ref'] ?? null, ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1])
+                    || ! Json::sameValue($persisted['routeRef'] ?? null, ['recordType' => 'site-rfi-route', 'recordId' => $latestRoute->id, 'businessVersion' => $input['business_version'] + 1])) {
                     return ['status' => 'retry-conflict'];
                 }
 

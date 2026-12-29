@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\ProjectNotifications\Services\ProjectNotifications;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -107,13 +108,13 @@ final readonly class ReturnIpcToQuantitySurveyor
                     || $return->re_role_id !== self::ROLES[0] || $return->comments !== $input['comments']
                     || (int) $return->business_version !== 1 || ($result['outcome'] ?? null) !== 'committed'
                     || ($result['status'] ?? null) !== 'returned-to-qs'
-                    || ($result['reference'] ?? null) !== ['recordType' => 'ipc-re-return', 'recordId' => $returnId, 'businessVersion' => 1]
-                    || ($result['target'] ?? null) !== ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
+                    || ! Json::sameValue($result['reference'] ?? null, ['recordType' => 'ipc-re-return', 'recordId' => $returnId, 'businessVersion' => 1])
+                    || ! Json::sameValue($result['target'] ?? null, ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version])
                     || ($result['qsDecisionId'] ?? null) !== $qs->id || ($result['comments'] ?? null) !== $input['comments']
                     || $event === null || $event->scope_company_id !== $contract->ownerCompanyId
                     || $event->scope_project_id !== $contract->projectId || ! is_array($eventPayload)
                     || ($eventPayload['eventId'] ?? null) !== $eventId || ($eventPayload['causationId'] ?? null) !== $input['command_id']
-                    || ($eventPayload['source'] ?? null) !== ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version]
+                    || ! Json::sameValue($eventPayload['source'] ?? null, ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version])
                     || ($eventScope['projectId'] ?? null) !== $contract->projectId
                     || ($eventScope['companyId'] ?? null) !== $contract->ownerCompanyId
                     || ($eventScope['contractId'] ?? null) !== $contract->id

@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Tender\Access\TenderAccess;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
+use App\Support\Json;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use JsonException;
@@ -207,14 +208,14 @@ final readonly class RegisterTenderInterest
             || ! is_array($eventPayload) || ($eventPayload['eventId'] ?? null) !== $result['eventId']
             || ($eventPayload['eventType'] ?? null) !== 'workflow.transition.committed'
             || ($eventPayload['schemaVersion'] ?? null) !== 2
-            || ($eventPayload['producer'] ?? null) !== ['name' => 'tender', 'version' => '1.0.0']
-            || ($eventPayload['source'] ?? null) !== $recordRef
-            || ($eventPayload['scope'] ?? null) !== ['projectId' => $tender['project_id'], 'companyId' => $companyId, 'tenderId' => $tenderId]
+            || ! Json::sameValue($eventPayload['producer'] ?? null, ['name' => 'tender', 'version' => '1.0.0'])
+            || ! Json::sameValue($eventPayload['source'] ?? null, $recordRef)
+            || ! Json::sameValue($eventPayload['scope'] ?? null, ['projectId' => $tender['project_id'], 'companyId' => $companyId, 'tenderId' => $tenderId])
             || ($eventPayload['causationId'] ?? null) !== $commandId
-            || ($eventPayload['attribution'] ?? null) !== ['actorId' => $accountId, 'organisationId' => $companyId, 'roleReference' => 'contractor-contracts-manager']
+            || ! Json::sameValue($eventPayload['attribution'] ?? null, ['actorId' => $accountId, 'organisationId' => $companyId, 'roleReference' => 'contractor-contracts-manager'])
             || ($eventPayload['payload']['kind'] ?? null) !== 'workflow-transition'
             || ($eventPayload['payload']['transition'] ?? null) !== 'tender.register'
-            || ($eventPayload['payload']['result'] ?? null) !== $recordRef
+            || ! Json::sameValue($eventPayload['payload']['result'] ?? null, $recordRef)
             || ($eventPayload['payload']['evidenceRefs'] ?? null) !== []) {
             return ['status' => 'retry-conflict'];
         }

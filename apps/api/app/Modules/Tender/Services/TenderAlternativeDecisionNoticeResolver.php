@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationInboxAccessResolver;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -125,7 +126,7 @@ final readonly class TenderAlternativeDecisionNoticeResolver implements ProjectN
             || ($payload['schemaVersion'] ?? null) !== 2
             || ($payload['producer']['name'] ?? null) !== 'tender'
             || ($payload['causationId'] ?? null) !== $source->command_id
-            || ($payload['source'] ?? null) !== $record
+            || ! Json::sameValue($payload['source'] ?? null, $record)
             || ($payload['scope']['projectId'] ?? null) !== $projectId
             || ($payload['scope']['companyId'] ?? null) !== $source->decision_company_id
             || $event->scope_company_id !== $source->decision_company_id

@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationInboxAccessResolver;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -101,7 +102,7 @@ final readonly class SiteRfiAnswerProjectNotificationResolver implements Project
             || ($payload['eventType'] ?? null) !== 'workflow.transition.committed' || ($payload['schemaVersion'] ?? null) !== 2
             || ($payload['producer']['name'] ?? null) !== 'site' || ($payload['payload']['transition'] ?? null) !== 'site.rfi.answer'
             || ($payload['scope']['projectId'] ?? null) !== $projectId
-            || ($payload['source'] ?? null) !== $record || ($payload['payload']['result'] ?? null) !== $record
+            || ! Json::sameValue($payload['source'] ?? null, $record) || ! Json::sameValue($payload['payload']['result'] ?? null, $record)
             || $command === null || $command->action !== 'answer' || $command->rfi_id !== $sourceId
             || $answer === null || $command->actor_customer_account_id !== $answer->responded_by_customer_account_id
             || $event->scope_company_id !== $answer->responded_by_company_id) {

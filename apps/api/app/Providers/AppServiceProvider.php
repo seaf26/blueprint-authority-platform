@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Support\RequestLookupMemo;
 use DateInterval;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
@@ -45,8 +47,19 @@ class AppServiceProvider extends ServiceProvider
             }
         });
         Event::listen(TransactionRolledBack::class, $forget);
+        // Inside a transaction nothing is remembered, so the access recheck of every save reads the database again.
+        Event::listen(TransactionBeginning::class, function (TransactionBeginning $event): void {
+            $this->app->make(RequestLookupMemo::class)->transactionBegan($event->connection->transactionLevel());
+        });
+        $ended = function (TransactionCommitted|TransactionRolledBack $event): void {
+            $this->app->make(RequestLookupMemo::class)->transactionEnded($event->connection->transactionLevel());
+        };
+        Event::listen(TransactionCommitted::class, $ended);
+        Event::listen(TransactionRolledBack::class, $ended);
         // Never carry answers from one request into the next (long-running servers, tests sending several requests).
-        Event::listen(RequestHandled::class, $forget);
+        Event::listen(RequestHandled::class, function (): void {
+            $this->app->make(RequestLookupMemo::class)->reset();
+        });
     }
 
     private function configuredTokenLifetime(string $setting, int $nonProductionFallbackMinutes): DateInterval

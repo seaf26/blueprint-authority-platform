@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Contracts\SiteDisciplineMap;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Support\Json;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -135,21 +136,21 @@ final readonly class ReassignSiteInspection
                 $assignmentRef = is_array($priorResult) ? ($priorResult['assignmentRef'] ?? null) : null;
                 $assignedTo = is_array($priorResult) && is_array($priorResult['assignedTo'] ?? null) ? $priorResult['assignedTo'] : [];
                 if (! is_array($priorResult) || ($priorResult['outcome'] ?? null) !== 'committed'
-                    || ($priorResult['inspectionRef'] ?? null) !== ['recordType' => 'inspection-request', 'recordId' => $inspection->id, 'businessVersion' => (int) $inspection->business_version]
-                    || ! is_array($assignmentRef) || $assignmentRef !== ['recordType' => 'inspection-assignment', 'recordId' => $prior->id, 'businessVersion' => 1]
+                    || ! Json::sameValue($priorResult['inspectionRef'] ?? null, ['recordType' => 'inspection-request', 'recordId' => $inspection->id, 'businessVersion' => (int) $inspection->business_version])
+                    || ! is_array($assignmentRef) || ! Json::sameValue($assignmentRef, ['recordType' => 'inspection-assignment', 'recordId' => $prior->id, 'businessVersion' => 1])
                     || ($assignedTo['accountId'] ?? null) !== $target->id || ! is_string($assignedTo['label'] ?? null)
                     || $event === null || $event->scope_company_id !== $actor->company_id
                     || $event->scope_project_id !== $contract->projectId || ! is_array($eventPayload)
                     || ($eventPayload['eventId'] ?? null) !== $event->event_id
                     || ($eventPayload['causationId'] ?? null) !== $input['command_id']
-                    || ($eventPayload['source'] ?? null) !== ['recordType' => 'inspection-request', 'recordId' => $inspection->id, 'businessVersion' => (int) $inspection->business_version]
+                    || ! Json::sameValue($eventPayload['source'] ?? null, ['recordType' => 'inspection-request', 'recordId' => $inspection->id, 'businessVersion' => (int) $inspection->business_version])
                     || ($eventScope['projectId'] ?? null) !== $contract->projectId
                     || ($eventScope['contractId'] ?? null) !== $contract->id
                     || ($eventAttribution['actorId'] ?? null) !== $actor->id
                     || ($eventAttribution['organisationId'] ?? null) !== $actor->company_id
                     || ($eventAttribution['roleReference'] ?? null) !== 'execution-resident-engineer'
                     || ($eventBody['transition'] ?? null) !== 'site.ir.reassign'
-                    || ($eventBody['result'] ?? null) !== ['recordType' => 'inspection-request', 'recordId' => $inspection->id, 'businessVersion' => (int) $inspection->business_version]
+                    || ! Json::sameValue($eventBody['result'] ?? null, ['recordType' => 'inspection-request', 'recordId' => $inspection->id, 'businessVersion' => (int) $inspection->business_version])
                     || ($eventBody['assignmentRef'] ?? null) !== $assignmentRef
                     || ($eventBody['assignedToAccountId'] ?? null) !== $target->id) {
                     return ['status' => 'retry-conflict'];

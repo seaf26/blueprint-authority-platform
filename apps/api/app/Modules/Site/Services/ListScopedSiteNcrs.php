@@ -24,6 +24,10 @@ final readonly class ListScopedSiteNcrs
 
     private const CANDIDATE_BATCH_SIZE = 100;
 
+    private const STATES = ['open', 'closed'];
+
+    private const DISCIPLINES = ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'];
+
     public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private SiteManualNcrRepository $ncrs, private FileVersionRepository $versions) {}
 
     /** @return array{status:string,items?:list<array<string,mixed>>,nextCursor?:?string} */
@@ -37,10 +41,6 @@ final readonly class ListScopedSiteNcrs
         $after = $cursor === null ? null : $this->decodeCursor($cursor, $contract->id, $actor->id);
         if ($cursor !== null && $after === null) {
             return ['status' => 'invalid-cursor'];
-        }
-        if ($cursor === null && ! $this->ncrs->hasForContract($contract->id)
-            && ! $this->canReadAnyState($actor->id, $actor->company_id, $contract, ['open'], ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'])) {
-            return ['status' => 'inaccessible'];
         }
 
         $authorisedRows = [];
@@ -60,6 +60,12 @@ final readonly class ListScopedSiteNcrs
             $afterIssuedAt = $lastCandidate?->issued_at;
             $afterId = $lastCandidate?->id;
         } while (count($candidates) === self::CANDIDATE_BATCH_SIZE);
+
+        // An empty list is only for people who may read NCRs here; anyone else must not learn that the contract or its NCRs exist.
+        if ($authorisedRows === []
+            && ! $this->canReadAnyState($actor->id, $actor->company_id, $contract, self::STATES, self::DISCIPLINES)) {
+            return ['status' => 'inaccessible'];
+        }
 
         $pageRows = array_slice($authorisedRows, 0, self::PAGE_SIZE);
         $items = [];

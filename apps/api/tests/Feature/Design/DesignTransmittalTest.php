@@ -2277,9 +2277,23 @@ final class DesignTransmittalTest extends TestCase
             'id' => '95000000-0000-0000-0000-000000000021',
             'status' => 'active',
         ]);
+        // Without project.read the reviewer may still mark own notices whose source the design grant opens.
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.status', 'read')->assertJsonPath('data.changedCount', 1);
+        self::assertNotNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        DB::table('project_notifications')->where('id', $noticeId)->update(['read_at' => null]);
+        // With neither grant the inbox is refused and nothing changes.
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000021')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
             ->assertNotFound();
         self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000021')->update([
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000023')->update([
             'status' => 'active',
             'revoked_at' => null,
@@ -2328,7 +2342,7 @@ final class DesignTransmittalTest extends TestCase
         $assignmentCount = DB::table('design_transmittal_review_assignments')->count();
         $transmittalBefore = (array) DB::table('design_transmittals')
             ->where('id', $transmittalId)
-            ->first(['status', 'record_version', 'business_version', 'sent_at']);
+            ->first(['status', 'record_version', 'business_revision', 'sent_at']);
 
         Passport::actingAs($rival);
         foreach ([$coverLetterVersionId, self::REVISION_FILE_VERSION_ID] as $guessedFileVersionId) {
@@ -2355,7 +2369,7 @@ final class DesignTransmittalTest extends TestCase
         self::assertSame($assignmentCount, DB::table('design_transmittal_review_assignments')->count());
         self::assertSame($transmittalBefore, (array) DB::table('design_transmittals')
             ->where('id', $transmittalId)
-            ->first(['status', 'record_version', 'business_version', 'sent_at']));
+            ->first(['status', 'record_version', 'business_revision', 'sent_at']));
 
         Passport::actingAs($this->ownerDocumentController);
         $this->postJson($receiveUrl, $receivePayload)->assertOk()

@@ -13,6 +13,9 @@ use Closure;
  * never sees an older value than the database holds after its own writes. Locked reads ("for update") never go
  * through it. Long-lived streams must call forgetAll() before each access recheck, because changes made by other
  * requests do not reach this memory.
+ *
+ * Nothing is remembered while a database transaction is open: a save rechecks the acting account inside its
+ * transaction, and that recheck must read the database again instead of repeating the answer from before the save.
  */
 final class RequestLookupMemo
 {
@@ -22,6 +25,9 @@ final class RequestLookupMemo
     /** @var array<string, mixed> */
     private array $values = [];
 
+    /** Transaction depth at which remembering was paused; null while no transaction is open. */
+    private ?int $pausedAtLevel = null;
+
     /**
      * @template T
      *
@@ -30,6 +36,10 @@ final class RequestLookupMemo
      */
     public function remember(string $key, Closure $load): mixed
     {
+        if ($this->pausedAtLevel !== null) {
+            return $load();
+        }
+
         if (array_key_exists($key, $this->values)) {
             return $this->values[$key];
         }
@@ -40,6 +50,28 @@ final class RequestLookupMemo
     public function forgetAll(): void
     {
         $this->values = [];
+    }
+
+    /** A transaction began: drop earlier answers and remember nothing until it has ended. */
+    public function transactionBegan(int $level): void
+    {
+        $this->values = [];
+        $this->pausedAtLevel = min($this->pausedAtLevel ?? $level, $level);
+    }
+
+    /** A transaction was committed or rolled back; remembering resumes once the outermost one has ended. */
+    public function transactionEnded(int $levelNow): void
+    {
+        if ($this->pausedAtLevel !== null && $levelNow < $this->pausedAtLevel) {
+            $this->pausedAtLevel = null;
+        }
+    }
+
+    /** The request is over: nothing, including an unfinished transaction, carries into the next one. */
+    public function reset(): void
+    {
+        $this->values = [];
+        $this->pausedAtLevel = null;
     }
 
     /** True when the SQL statement writes to a remembered table. */

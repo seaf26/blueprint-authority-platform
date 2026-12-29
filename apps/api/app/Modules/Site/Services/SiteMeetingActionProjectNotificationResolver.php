@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationEventSourceResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationInboxAccessResolver;
 use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
+use App\Support\Json;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -95,14 +96,15 @@ final readonly class SiteMeetingActionProjectNotificationResolver implements Pro
             return null;
         }
         try {
-            $sourceOccurredAt = Carbon::parse($payload['occurredAt']);
+            // The saved event keeps fractions of a second that the completed_at column drops.
+            $sourceOccurredAt = Carbon::parse($payload['occurredAt'])->startOfSecond();
         } catch (\Throwable) {
             return null;
         }
         if (($payload['eventId'] ?? null) !== $sourceEventId
             || ($payload['eventType'] ?? null) !== 'workflow.transition.committed' || ($payload['schemaVersion'] ?? null) !== 2
-            || ($payload['producer']['name'] ?? null) !== 'site' || ($payload['payload']['transition'] ?? null) !== 'site.meeting.action.complete'
-            || ($payload['source'] ?? null) !== $record || ($payload['payload']['result'] ?? null) !== $record
+            || ($payload['producer']['name'] ?? null) !== 'site-contract' || ($payload['payload']['transition'] ?? null) !== 'site.meeting.action.complete'
+            || ! Json::sameValue($payload['source'] ?? null, $record) || ! Json::sameValue($payload['payload']['result'] ?? null, $record)
             || ($payload['scope']['projectId'] ?? null) !== $projectId || ($payload['scope']['contractId'] ?? null) !== $contract->id
             || ($event->scope_company_id !== $completion->completed_by_company_id)
             || ($payload['attribution']['actorId'] ?? null) !== $completion->completed_by_customer_account_id
@@ -111,7 +113,7 @@ final readonly class SiteMeetingActionProjectNotificationResolver implements Pro
             || ! $sourceOccurredAt->equalTo(Carbon::parse($action->completed_at))
             || ! Carbon::parse($event->occurred_at)->equalTo(Carbon::parse($action->completed_at))
             || ! is_array($commandResult) || ($commandResult['outcome'] ?? null) !== 'committed'
-            || ($commandResult['ref'] ?? null) !== $record || ($commandResult['state'] ?? null) !== 'completed'
+            || ! Json::sameValue($commandResult['ref'] ?? null, $record) || ($commandResult['state'] ?? null) !== 'completed'
             || ($commandResult['completionEvidenceFileVersionIds'] ?? null) !== $completionEvidence) {
             return null;
         }
