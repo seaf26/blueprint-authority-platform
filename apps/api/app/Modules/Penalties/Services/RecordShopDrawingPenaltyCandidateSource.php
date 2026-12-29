@@ -21,6 +21,11 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
         private NegativeDrawingReviewSourceReader $siteSources,
     ) {}
 
+    public function eventTypes(): array
+    {
+        return ['site.drawing.negative-review-candidate.recorded'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         return $event->eventType === 'site.drawing.negative-review-candidate.recorded' && $event->schemaVersion === 1;

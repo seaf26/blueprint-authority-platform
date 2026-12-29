@@ -21,6 +21,11 @@ final readonly class RecordNcrDeadlinePenaltyCandidateSource implements Workflow
         private ManualNcrDeadlineSourceReader $siteSources,
     ) {}
 
+    public function eventTypes(): array
+    {
+        return ['site.ncr.response-deadline-candidate.recorded'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         return $event->eventType === 'site.ncr.response-deadline-candidate.recorded' && $event->schemaVersion === 1;

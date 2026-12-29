@@ -10,7 +10,8 @@ Relay committed workflow outbox records to internal event consumers with retryab
 - A relay uses `FOR UPDATE SKIP LOCKED`, a per-row claim token and an expiring lease so another worker can recover a stopped claim.
 - Dispatch is at least once. The stable source `event_id` is carried to consumers; consumers must deduplicate by this ID.
 - Failures clear the claim, record a redacted error and set an infrastructure retry time. Exception text and provider responses are never stored.
-- An event with no registered internal consumer is not acknowledged as published.
+- Each consumer names the event types it is there for. An event of a named type (or of any `communications.*` type) that no consumer accepts is never acknowledged: it fails, is logged without its exception text, and is retried.
+- Any other event is only a record of what happened. Nobody is waiting for it, so the relay settles it on the first try (changed 2026-12-23: these used to be retried for ever and hid real failures).
 
 ## Excluded until source decisions
 

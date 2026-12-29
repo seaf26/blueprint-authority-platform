@@ -19,6 +19,11 @@ final readonly class MaterializeTenderPrequalificationDecisionNotification imple
         private ProjectNotifications $notifications,
     ) {}
 
+    public function eventTypes(): array
+    {
+        return ['communications.project-notification.requested'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         $intent = $event->payload['project_notification'] ?? null;

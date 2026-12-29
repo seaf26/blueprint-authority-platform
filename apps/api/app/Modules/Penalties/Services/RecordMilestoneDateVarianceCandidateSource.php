@@ -21,6 +21,11 @@ final readonly class RecordMilestoneDateVarianceCandidateSource implements Workf
         private ReportedMilestoneVarianceSourceReader $contractSources,
     ) {}
 
+    public function eventTypes(): array
+    {
+        return ['contracts.programme.milestone-date-variance.recorded'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         return $event->eventType === 'contracts.programme.milestone-date-variance.recorded' && $event->schemaVersion === 1;

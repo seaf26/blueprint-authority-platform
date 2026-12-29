@@ -46,6 +46,11 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
         private RecordSiteNotification $notifications,
     ) {}
 
+    public function eventTypes(): array
+    {
+        return ['communications.in-app.requested'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         return $event->eventType === 'communications.in-app.requested' && $event->schemaVersion === 1;

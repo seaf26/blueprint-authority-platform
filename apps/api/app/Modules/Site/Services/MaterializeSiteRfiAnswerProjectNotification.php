@@ -24,6 +24,11 @@ final readonly class MaterializeSiteRfiAnswerProjectNotification implements Work
         private SiteContractSourceReader $contracts,
     ) {}
 
+    public function eventTypes(): array
+    {
+        return ['communications.project-notification.requested'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         $intent = $event->payload['project_notification'] ?? null;

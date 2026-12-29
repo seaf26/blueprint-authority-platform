@@ -4,6 +4,7 @@ namespace App\Modules\Foundation\Services;
 
 use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use JsonException;
 use Throwable;
@@ -42,8 +43,9 @@ final readonly class RelayWorkflowOutbox
                 if ($updated === 1) {
                     $published++;
                 }
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
                 $this->scheduleRetry($message);
+                $this->report($message, $exception);
                 $failed++;
             }
         }
@@ -115,6 +117,23 @@ final readonly class RelayWorkflowOutbox
             occurredAt: (string) $message['occurred_at'],
             attempt: (int) $message['attempts'],
         );
+    }
+
+    /**
+     * Says which event failed and where in the code. The exception text stays out: it may carry record contents.
+     *
+     * @param  array<string,mixed>  $message
+     */
+    private function report(array $message, Throwable $exception): void
+    {
+        Log::error('Workflow event handoff failed; it will be retried.', [
+            'event_id' => $message['event_id'],
+            'event_type' => $message['event_type'],
+            'schema_version' => (int) $message['schema_version'],
+            'attempt' => (int) $message['attempts'],
+            'exception' => $exception::class,
+            'at' => basename($exception->getFile()).':'.$exception->getLine(),
+        ]);
     }
 
     /** @param array<string,mixed> $message */

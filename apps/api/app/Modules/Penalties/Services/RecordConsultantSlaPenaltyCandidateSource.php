@@ -17,6 +17,11 @@ final readonly class RecordConsultantSlaPenaltyCandidateSource implements Workfl
 
     public function __construct(private WorkflowEventInbox $inbox) {}
 
+    public function eventTypes(): array
+    {
+        return ['site.inspection.consultant-breach.recorded'];
+    }
+
     public function supports(WorkflowOutboxMessagePublished $event): bool
     {
         return $event->eventType === 'site.inspection.consultant-breach.recorded' && $event->schemaVersion === 1;

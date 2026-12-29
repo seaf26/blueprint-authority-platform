@@ -21,7 +21,7 @@ final class RelayWorkflowOutboxCommand extends Command
         }
 
         $result = $relay->execute($limit);
-        $this->info("Published {$result['published']} workflow event(s); {$result['failed']} failed for retry.");
+        $this->info("Settled {$result['published']} workflow event(s); {$result['failed']} failed for retry.");
 
         return $result['failed'] === 0 ? self::SUCCESS : self::FAILURE;
     }

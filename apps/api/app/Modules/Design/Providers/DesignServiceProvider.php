@@ -44,6 +44,7 @@ use App\Modules\Design\Services\DesignConceptDecisionNoticeResolver;
 use App\Modules\Design\Services\DesignRevisionCeoDecisionNoticeResolver;
 use App\Modules\Design\Services\DesignTransmittalReviewerNoticeResolver;
 use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
+use App\Modules\Design\Services\SettleDesignNoticeRequest;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;
@@ -52,6 +53,7 @@ final class DesignServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->tag(SettleDesignNoticeRequest::class, 'workflow.outbox.consumer');
         $this->app->tag(DesignTransmittalReviewerNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(DesignConceptDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(DesignCommentAssignmentNoticeResolver::class, ProjectNotificationSourceResolver::class);
