@@ -215,12 +215,15 @@ final readonly class StockDeliveries
                     if ($issue->state === 'confirmed') {
                         return ['status' => 'wrongState'];
                     }
+                    if ($this->ledger->atWork((string) $issue->contract_id, $issue->item_code, $issue->material_id) < $good) {
+                        return ['status' => 'alreadyReturned'];
+                    }
                     $this->ledger->move($store, $receipt->material_id, 'take-back', $good, $issue->id, $viewer->accountId, $reason);
                     DB::table('stock_issues')->where('id', $issue->id)->update(['state' => 'taken-back', 'taken_back_reason' => $reason,
                         'record_version' => (int) $issue->record_version + 1, 'updated_at' => now()]);
                 }
                 if (! $this->ledger->move($store, $receipt->material_id, 'take-back', -$good, $receipt->id, $viewer->accountId, $reason)) {
-                    return ['status' => 'notEnough', 'details' => ['inStore' => $this->ledger->balance($store, $receipt->material_id) / 1000]];
+                    return $this->ledger->notEnough($store, $receipt->material_id);
                 }
             }
 

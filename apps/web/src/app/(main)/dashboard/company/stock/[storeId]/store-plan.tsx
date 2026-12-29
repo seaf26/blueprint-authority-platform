@@ -162,6 +162,11 @@ export function StorePlan({ locale, page }: { locale: DashboardLocale; page: Sto
                       {over ? "\u25B2 " : ""}
                       {copy.given} <span className="font-semibold tabular-nums">{amount(one.given, locale)}</span>
                     </span>
+                    {one.broken > 0 ? (
+                      <span>
+                        {copy.broken} <span className="font-semibold tabular-nums">{amount(one.broken, locale)}</span>
+                      </span>
+                    ) : null}
                     {page.store.can.plan ? (
                       <Button
                         variant="ghost"

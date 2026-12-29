@@ -586,6 +586,26 @@ paths:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1issues'
   /api/v1/company/stock/issues/{issueId}/commands:{step}:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1issues~1{issueId}~1commands:{step}'
+  /api/v1/company/stock/settings:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1settings'
+  /api/v1/company/stock/stores/{storeId}/returns:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1returns'
+  /api/v1/company/stock/returns/{returnId}/commands:take-back:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1returns~1{returnId}~1commands:take-back'
+  /api/v1/company/stock/stores/{storeId}/moves:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1moves'
+  /api/v1/company/stock/moves/{moveId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1moves~1{moveId}~1commands:{step}'
+  /api/v1/company/stock/stores/{storeId}/stocktakes:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1stocktakes'
+  /api/v1/company/stock/stocktakes/{countId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stocktakes~1{countId}~1commands:{step}'
+  /api/v1/company/stock/stores/{storeId}/waste:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1waste'
+  /api/v1/company/stock/waste/{wasteId}/photo:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1waste~1{wasteId}~1photo'
+  /api/v1/company/stock/waste/{wasteId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1waste~1{wasteId}~1commands:{step}'
   /api/v1/company/workers:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers'
   /api/v1/company/workers/trades:

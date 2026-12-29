@@ -93,6 +93,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/stock/waste/{wasteId}/photo",
+      "name": "stock.waste.photo.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/team",
       "name": "identity-access.company.team.show"
     },
@@ -963,6 +968,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/company/stock/moves/{moveId}/commands:{step}",
+      "name": "stock.moves.step"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/company/stock/receipts/{receiptId}/commands:{step}",
       "name": "stock.receipts.step"
     },
@@ -970,6 +980,16 @@
       "method": "POST",
       "uri": "api/v1/company/stock/receipts/{receiptId}/photo",
       "name": "stock.receipts.photo.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/returns/{returnId}/commands:take-back",
+      "name": "stock.returns.take-back"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stocktakes/{countId}/commands:{step}",
+      "name": "stock.stocktakes.step"
     },
     {
       "method": "POST",
@@ -988,8 +1008,38 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/moves",
+      "name": "stock.moves.store"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/company/stock/stores/{storeId}/receipts",
       "name": "stock.receipts.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/returns",
+      "name": "stock.returns.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/stocktakes",
+      "name": "stock.stocktakes.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/waste",
+      "name": "stock.waste.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/waste/{wasteId}/commands:{step}",
+      "name": "stock.waste.step"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/waste/{wasteId}/photo",
+      "name": "stock.waste.photo.store"
     },
     {
       "method": "POST",
@@ -2570,6 +2620,11 @@
       "method": "PUT",
       "uri": "api/v1/company/stock/materials/{materialId}",
       "name": "stock.materials.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/stock/settings",
+      "name": "stock.settings.update"
     },
     {
       "method": "PUT",

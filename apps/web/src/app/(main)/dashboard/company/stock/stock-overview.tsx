@@ -9,12 +9,19 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { amount, materialName, type StockOverview, type StockPlace, type StockStore } from "@/lib/company/stock";
+import {
+  amount,
+  materialName,
+  quantityFrom,
+  type StockOverview,
+  type StockPlace,
+  type StockStore,
+} from "@/lib/company/stock";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import { put, stockCopy } from "@/lib/i18n/stock-copy";
 
-import { box, Check, Field, MaterialForm, NoteLine, tall, useStockSend } from "./stock-parts";
+import { box, Check, Field, MaterialForm, NoteLine, QuantityInput, tall, useStockSend } from "./stock-parts";
 
 function StoreForm({
   locale,
@@ -98,6 +105,73 @@ function StoreForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Spec 372: up to this loss the Site Manager is enough; above it the Contractor Director approves too. */
+function LimitSection({ locale, overview }: { locale: DashboardLocale; overview: StockOverview }) {
+  const { copy, busy, note, setNote, send } = useStockSend(locale);
+  const { lossLimitPct, recordVersion } = overview.settings;
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(String(lossLimitPct ?? ""));
+
+  async function submit() {
+    const pct = typed.trim() === "" ? null : quantityFrom(typed);
+    if (typed.trim() !== "" && (pct === null || pct > 100))
+      return setNote({ tone: "bad", text: copy.errors.VALIDATION_FAILED });
+    const sent = await send("/settings", "PUT", { lossLimitPct: pct, recordVersion });
+    if (sent.status === "saved") setOpen(false);
+  }
+
+  return (
+    <PageSection
+      title={copy.limitTitle}
+      action={
+        open ? undefined : (
+          <Button
+            variant="outline"
+            className={tall}
+            onClick={() => {
+              setTyped(String(lossLimitPct ?? ""));
+              setNote(null);
+              setOpen(true);
+            }}
+          >
+            {copy.limitChange}
+          </Button>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-sm">
+          {lossLimitPct === null ? copy.limitNone : put(copy.limitSet, { pct: amount(lossLimitPct, locale) })}
+        </p>
+        {open ? (
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            <div className="max-w-md">
+              <Field label={copy.limitLabel} help={copy.limitHelp}>
+                <QuantityInput value={typed} unit={locale === "ar" ? "٪" : "%"} required={false} onChange={setTyped} />
+              </Field>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" className={tall} disabled={busy}>
+                {busy ? copy.saving : copy.save}
+              </Button>
+              <Button type="button" variant="outline" className={tall} disabled={busy} onClick={() => setOpen(false)}>
+                {copy.cancel}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+        <NoteLine note={note} />
+      </div>
+    </PageSection>
   );
 }
 
@@ -269,9 +343,18 @@ export function StockOverviewBoard({ locale, overview }: { locale: DashboardLoca
                         const held = material.balances.find((one) => one.storeId === store.id);
                         return (
                           <td key={store.id} className="px-3 py-2 text-end tabular-nums">
-                            {amount(held?.quantity ?? null, locale)}
+                            {held?.hidden ? (
+                              <span className="text-muted-foreground text-xs">{copy.beingCounted}</span>
+                            ) : (
+                              amount(held?.quantity ?? null, locale)
+                            )}
                             {held?.needsCount ? (
                               <span className="text-warning block text-xs font-medium">{`\u25B2 ${copy.needsCount}`}</span>
+                            ) : null}
+                            {held && held.onRoad > 0 ? (
+                              <span className="text-muted-foreground block text-xs">
+                                {put(copy.onRoad, { quantity: amount(held.onRoad, locale) })}
+                              </span>
                             ) : null}
                             {held && held.onHold > 0 ? (
                               <span className="text-muted-foreground block text-xs">
@@ -297,6 +380,8 @@ export function StockOverviewBoard({ locale, overview }: { locale: DashboardLoca
           )}
         </div>
       </PageSection>
+
+      {can.setLimit && stores.length > 0 ? <LimitSection locale={locale} overview={overview} /> : null}
     </>
   );
 }

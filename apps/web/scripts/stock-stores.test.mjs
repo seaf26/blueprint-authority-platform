@@ -63,6 +63,8 @@ test("no stock screen shows a price, and the owner and consultant never get the 
     `${pages}stock-overview.tsx`,
     `${pages}[storeId]/store-records.tsx`,
     `${pages}[storeId]/store-forms.tsx`,
+    `${pages}[storeId]/store-control-forms.tsx`,
+    `${pages}[storeId]/store-control-records.tsx`,
     "lib/company/stock.ts",
   ]) {
     assert.doesNotMatch(await source(file), /unitCost|EGP|price\b(?!s? are read)(?=.*:)/i, file);
@@ -87,13 +89,59 @@ test("storekeepers get no Library in the menu once the server closes the prices 
 
 test("every kind kept on the phone, and every bell message, has English and Arabic words", async () => {
   const outbox = await source("app/(main)/dashboard/site/site-outbox-copy.ts");
-  for (const kind of ["stock-receive", "stock-give", "stock-ask", "stock-confirm"]) {
+  for (const kind of [
+    "stock-receive",
+    "stock-give",
+    "stock-ask",
+    "stock-confirm",
+    "stock-return",
+    "stock-send",
+    "stock-arrive",
+    "stock-count",
+    "stock-waste",
+  ]) {
     assert.equal(outbox.split(`"${kind}":`).length - 1, 2, kind);
   }
   const bell = await source("lib/notifications/bell-copy.ts");
-  for (const code of ["asked", "confirm", "questioned", "over-plan", "inspect", "settle"]) {
+  for (const code of [
+    "asked",
+    "confirm",
+    "questioned",
+    "over-plan",
+    "inspect",
+    "settle",
+    "move-arrive",
+    "move-settle",
+    "move-director",
+    "count-explain",
+    "count-approve",
+    "count-again",
+    "waste-photo",
+    "waste-approve",
+  ]) {
     assert.match(bell, new RegExp(`"stock-${code}": \\{[\\s\\S]*?ar: "[^"]*[\\u0600-\\u06FF]`), code);
   }
+});
+
+test("the count sheet never shows what the app expects", async () => {
+  const forms = await source(`${pages}[storeId]/store-control-forms.tsx`);
+  const sheet = forms.slice(forms.indexOf("export function CountSheet"));
+  assert.ok(sheet.length > 500);
+  assert.doesNotMatch(sheet, /\.quantity\b(?! === null)|copy\.inStore|appQuantity/);
+});
+
+test("a main store has no project, and its bell message still opens the store", async () => {
+  const bell = await source("lib/notifications/bell-copy.ts");
+  const href = bell.slice(bell.indexOf("export function bellHref"));
+  assert.ok(href.indexOf('item.kind === "site-store"') < href.indexOf("item.projectId === null"));
+  assert.match(bell, /item\.projectId === null &&\s*\[[^\]]*"site-store"[^\]]*\]\.includes/);
+});
+
+test("every step the store pages send is one the web server passes on", async () => {
+  const fields = await source("server/company-stock-fields.ts");
+  const steps = fields.slice(fields.indexOf("export const CONTROL_STEPS"));
+  for (const step of ["receive", "settle", "approve", "reopen", "submit", "explain", "recount", "cancel", "refuse"])
+    assert.match(steps, new RegExp(`\\b${step}: `), step);
 });
 
 test("the service worker still keeps only the Site page (owner decision 9 Dec 2026)", async () => {

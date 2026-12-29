@@ -1,5 +1,5 @@
 /**
- * A contractor company's own stores (spec 366): what the Stock pages receive, and how they send. Quantities only,
+ * A contractor company's own stores (specs 366 and 372): what the Stock pages receive, and how they send. Quantities only,
  * never a price. The API decides who may see a store and checks every value; the checks here only help while typing.
  */
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -30,14 +30,25 @@ export type StockPlace = { kind: "main" | "site"; contractId: string | null; pro
 export type StockOverview = {
   stores: (StockStore & { waitingOnMe: number })[];
   materials: (StockMaterial & {
-    balances: { storeId: string; quantity: number | null; needsCount: boolean; onHold: number }[];
+    balances: {
+      storeId: string;
+      quantity: number | null;
+      /** Being counted by this person: the server keeps the quantity to itself. */
+      hidden: boolean;
+      needsCount: boolean;
+      onRoad: number;
+      onHold: number;
+    }[];
   })[];
   places: StockPlace[];
-  can: { openStores: boolean; editMaterials: boolean };
+  settings: { lossLimitPct: number | null; recordVersion: number };
+  can: { openStores: boolean; setLimit: boolean; editMaterials: boolean };
 };
 export type StoreMaterial = StockMaterial & {
   quantity: number | null;
   needsCount: boolean;
+  /** Something is there, or should be: it belongs on the count sheet. */
+  held: boolean;
   canCount: boolean;
   counted: boolean;
 };
@@ -94,7 +105,11 @@ export type StockUse = {
   materialId: string;
   planned: number | null;
   planVersion: number;
+  /** Given and not sent back. */
   given: number;
+  broken: number;
+  /** What can still come back, or be recorded as broken there. */
+  atWork: number;
   suggested: number | null;
 };
 export type StockWork = {
@@ -111,7 +126,103 @@ export type StockWaitingCode =
   | "stock-questioned"
   | "stock-over-plan"
   | "stock-inspect"
-  | "stock-settle";
+  | "stock-settle"
+  | "stock-move-arrive"
+  | "stock-move-settle"
+  | "stock-move-director"
+  | "stock-count-explain"
+  | "stock-count-approve"
+  | "stock-count-again"
+  | "stock-waste-photo"
+  | "stock-waste-approve";
+export type StockOtherStore = { id: string; name: string; kind: "main" | "site"; projectLabel: string | null };
+export type StockReturn = {
+  id: string;
+  number: number;
+  materialId: string;
+  itemCode: string;
+  state: "in-store" | "taken-back";
+  quantity: number;
+  returnedBy: string | null;
+  returnedAt: string | null;
+  savedOnSiteAt: string | null;
+  takenBackReason: string | null;
+  recordVersion: number;
+  can: { takeBack: boolean };
+};
+export type StockMoveOutcome = "lost" | "sender" | "receiver";
+export type StockMove = {
+  id: string;
+  number: number;
+  direction: "out" | "in";
+  from: StockOtherStore;
+  to: StockOtherStore;
+  materialId: string;
+  state: "on-road" | "received" | "difference" | "director" | "settled" | "taken-back";
+  sentQuantity: number;
+  arrivedQuantity: number | null;
+  carrier: string | null;
+  sentBy: string | null;
+  sentAt: string | null;
+  receivedBy: string | null;
+  receivedAt: string | null;
+  savedOnSiteAt: string | null;
+  outcome: StockMoveOutcome | null;
+  settleReason: string | null;
+  settledBy: string | null;
+  approvedBy: string | null;
+  sentBackReason: string | null;
+  takenBackReason: string | null;
+  waitsFor: "keeper" | "manager" | "director" | null;
+  recordVersion: number;
+  can: { receive: boolean; settle: boolean; decide: boolean; takeBack: boolean };
+};
+type StockApproval = {
+  waitsFor: "manager" | "director" | null;
+  needsDirector: boolean;
+  managerApprovedBy: string | null;
+  directorApprovedBy: string | null;
+  closedBy: string | null;
+  closedAt: string | null;
+  closedReason: string | null;
+  recordVersion: number;
+};
+export type StockCountLine = {
+  materialId: string;
+  appQuantity: number;
+  countedQuantity: number;
+  wasteWaiting: number;
+  movedWhileCounting: boolean;
+};
+export type StockStocktake = StockApproval & {
+  id: string;
+  number: number;
+  state: "counting" | "explain" | "waiting" | "approved" | "recount" | "cancelled";
+  countedBy: string | null;
+  startedAt: string | null;
+  countedAt: string | null;
+  savedOnSiteAt: string | null;
+  reason: string | null;
+  leftOut: string[];
+  lines: StockCountLine[];
+  can: { count: boolean; explain: boolean; approve: boolean; askAgain: boolean; cancel: boolean };
+};
+export type StockWaste = StockApproval & {
+  id: string;
+  number: number;
+  place: "store" | "work";
+  materialId: string;
+  itemCode: string | null;
+  workArea: string | null;
+  state: "waiting" | "approved" | "refused" | "taken-back";
+  quantity: number;
+  reason: string;
+  hasPhoto: boolean;
+  recordedBy: string | null;
+  recordedAt: string | null;
+  savedOnSiteAt: string | null;
+  can: { photo: boolean; approve: boolean; refuse: boolean; takeBack: boolean };
+};
 export type StorePage = {
   store: StockStore;
   materials: StoreMaterial[];
@@ -119,14 +230,39 @@ export type StorePage = {
   issues: StockIssue[];
   work: StockWork[];
   waitingOnMe: { id: string; code: StockWaitingCode; number: number; at: string }[];
+  returns: StockReturn[];
+  moves: StockMove[];
+  stocktakes: StockStocktake[];
+  waste: StockWaste[];
+  /** The company's other open stores, for the Storekeeper who sends material. */
+  destinations: StockOtherStore[];
+  /** Above this share of a loss the Contractor Director approves too. Null: always. */
+  lossLimitPct: number | null;
+  /** This person is counting the store, so the server sends no quantity. */
+  balancesHidden: boolean;
 };
 export type StockMovement = {
   id: number;
-  kind: "opening" | "receipt" | "issue" | "take-back";
+  kind:
+    | "opening"
+    | "receipt"
+    | "issue"
+    | "return"
+    | "move-out"
+    | "move-in"
+    | "move-fix"
+    | "count"
+    | "waste"
+    | "take-back";
   quantity: number;
   balanceAfter: number;
   receiptNumber: number | null;
   issueNumber: number | null;
+  returnNumber: number | null;
+  moveNumber: number | null;
+  wasteNumber: number | null;
+  countNumber: number | null;
+  otherStore: string | null;
   itemCode: string | null;
   reason: string | null;
   by: string | null;

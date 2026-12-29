@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 
 import { type FieldSpec, isOneOf, isUuid } from "@/server/onboarding/route-helpers";
 
-/** Shapes of the stock commands (spec 366). The API decides on limits, roles and stock; these only drop odd bodies. */
+/** Shapes of the stock commands (specs 366 and 372). The API decides on limits, roles and stock; these only drop odd bodies. */
 const quantity = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const flag = (value: unknown) => typeof value === "boolean";
 const version = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -15,6 +15,19 @@ const direct = (value: unknown) =>
   value !== null &&
   !Array.isArray(value) &&
   Object.keys(value).sort().join() === "issueId,reason,workArea,workItemId";
+
+const countLines = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= 500 &&
+  value.every(
+    (line) =>
+      typeof line === "object" &&
+      line !== null &&
+      Object.keys(line).sort().join() === "materialId,quantity" &&
+      isUuid(line.materialId) &&
+      quantity(line.quantity),
+  );
 
 const MATERIAL: FieldSpec = {
   nameAr: { check: text(160) },
@@ -68,7 +81,37 @@ export const STOCK_FIELDS = {
     reason: { check: text(300) },
     savedOnSiteAt: { check: text(40) },
   },
+  limit: { lossLimitPct: { check: orNull(quantity) }, recordVersion: { check: version } },
+  returns: {
+    id: { check: isUuid },
+    materialId: { check: isUuid },
+    workItemId: { check: isUuid },
+    quantity: { check: quantity },
+    savedOnSiteAt: { check: text(40) },
+  },
+  moves: {
+    id: { check: isUuid },
+    toStoreId: { check: isUuid },
+    materialId: { check: isUuid },
+    quantity: { check: quantity },
+    carrier: { check: text(160) },
+    savedOnSiteAt: { check: text(40) },
+  },
+  stocktakes: { id: { check: isUuid } },
+  waste: {
+    id: { check: isUuid },
+    place: { check: isOneOf(["store", "work"]) },
+    materialId: { check: isUuid },
+    workItemId: { check: orNull(isUuid) },
+    workArea: { check: text(160) },
+    quantity: { check: quantity },
+    reason: { check: text(300) },
+    savedOnSiteAt: { check: text(40) },
+  },
 } satisfies Record<string, FieldSpec>;
+
+/** What the pages may write in one store: the last part of the address, the same as the API's. */
+export const STORE_ENTRIES = ["counts", "receipts", "issues", "returns", "moves", "stocktakes", "waste"] as const;
 
 const RECORD_VERSION: FieldSpec = { recordVersion: { check: version } };
 const WITH_REASON: FieldSpec = { ...RECORD_VERSION, reason: { check: text(300) } };
@@ -88,6 +131,36 @@ export const ISSUE_STEPS: Readonly<Record<string, FieldSpec>> = {
   confirm: { ...WITH_REASON, received: { check: flag } },
   cancel: RECORD_VERSION,
   "take-back": WITH_REASON,
+};
+
+/** Spec 372: the steps of a return, a move, a count and waste, by the name of the list they belong to. */
+export const CONTROL_STEPS: Readonly<Record<string, Readonly<Record<string, FieldSpec>>>> = {
+  returns: { "take-back": WITH_REASON },
+  moves: {
+    receive: {
+      ...RECORD_VERSION,
+      commandId: { check: isUuid },
+      quantity: { check: quantity },
+      savedOnSiteAt: { check: text(40) },
+    },
+    settle: { ...WITH_REASON, outcome: { check: isOneOf(["lost", "sender", "receiver"]) } },
+    approve: RECORD_VERSION,
+    reopen: WITH_REASON,
+    "take-back": WITH_REASON,
+  },
+  stocktakes: {
+    submit: {
+      ...RECORD_VERSION,
+      commandId: { check: isUuid },
+      lines: { check: countLines },
+      savedOnSiteAt: { check: text(40) },
+    },
+    explain: WITH_REASON,
+    approve: RECORD_VERSION,
+    recount: WITH_REASON,
+    cancel: RECORD_VERSION,
+  },
+  waste: { approve: RECORD_VERSION, refuse: WITH_REASON, "take-back": WITH_REASON },
 };
 
 export const stockNotFound = () => NextResponse.json({ status: "failed", code: "NOT_FOUND" }, { status: 404 });

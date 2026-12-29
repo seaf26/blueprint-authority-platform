@@ -219,7 +219,7 @@ const WORKERS_TITLES: Record<string, { en: string; ar: string }> = {
   },
 };
 
-/** Spec 366: what waits in the company's own stores. {number} is the request, hand-over or delivery number. */
+/** Specs 366 and 372: what waits in the company's own stores. {number} is the number of that record. */
 const STORE_TITLES: Record<string, { en: string; ar: string }> = {
   "stock-asked": { en: "Material request {number} is waiting in the store.", ar: "طلب المادة {number} بانتظار التسليم." },
   "stock-confirm": { en: "Did you receive material hand-over {number}?", ar: "هل استلمت المادة في الصرف {number}؟" },
@@ -236,6 +236,32 @@ const STORE_TITLES: Record<string, { en: string; ar: string }> = {
     ar: "التوريد {number} يحتاج إلى طلب فحص.",
   },
   "stock-settle": { en: "The consultant answered on delivery {number}.", ar: "ردّ الاستشاري على التوريد {number}." },
+  "stock-move-arrive": {
+    en: "Material is on the way to your store. Count move {number} when it arrives.",
+    ar: "مادة في الطريق إلى مخزنك. اجرد النقل {number} عند وصوله.",
+  },
+  "stock-move-settle": {
+    en: "Move {number} arrived with a different quantity. Settle it.",
+    ar: "وصل النقل {number} بكمية مختلفة. احسم الفرق.",
+  },
+  "stock-move-director": {
+    en: "Material was lost in move {number}. Your approval is needed.",
+    ar: "فُقدت مادة في النقل {number}. يلزم اعتمادك.",
+  },
+  "stock-count-explain": {
+    en: "Count {number} differs from the app. Write why.",
+    ar: "الجرد {number} يختلف عن التطبيق. اكتب السبب.",
+  },
+  "stock-count-approve": {
+    en: "Store count {number} needs your approval.",
+    ar: "جرد المخزن {number} يحتاج إلى اعتمادك.",
+  },
+  "stock-count-again": {
+    en: "Count {number} was not accepted. Count the store again.",
+    ar: "لم يُقبل الجرد {number}. أعد جرد المخزن.",
+  },
+  "stock-waste-photo": { en: "Waste {number} still needs its photo.", ar: "ما زال الهالك {number} يحتاج إلى صورة." },
+  "stock-waste-approve": { en: "Waste {number} needs your approval.", ar: "الهالك {number} يحتاج إلى اعتمادك." },
 };
 
 /** Spec 375: machine bookings inside the contractor's company; {machine} is what was asked for until one is chosen. */
@@ -487,6 +513,14 @@ export function bellHref(item: BellItem): string | null {
       ? item.targetPath
       : null;
   }
+  // Before the project check: the company's main store belongs to no project (spec 372).
+  if (item.kind === "site-store") {
+    return /^\/dashboard\/company\/stock\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}#stock-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+      item.targetPath,
+    )
+      ? item.targetPath
+      : null;
+  }
   if (item.projectId === null || !UUID.test(item.projectId) || !UUID.test(item.id)) return null;
   const project = `/dashboard/projects/${item.projectId}`;
   const U = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -515,10 +549,6 @@ export function bellHref(item: BellItem): string | null {
       return new RegExp(`^/dashboard/site/machines\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(
         item.targetPath,
       )
-        ? item.targetPath
-        : null;
-    case "site-store":
-      return new RegExp(`^/dashboard/company/stock/${U}#stock-${U}$`, "i").test(item.targetPath)
         ? item.targetPath
         : null;
     case "design-comment":
@@ -565,7 +595,7 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
       (typeof item.projectId !== "string" &&
         !(
           item.projectId === null &&
-          ["person-paper", "person-correction", "attendance", "workers"].includes(item.kind as string)
+          ["person-paper", "person-correction", "attendance", "workers", "site-store"].includes(item.kind as string)
         )) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||

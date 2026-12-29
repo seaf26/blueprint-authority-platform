@@ -4,16 +4,20 @@ namespace App\Modules\Stock\Http;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Stock\StockCounts;
 use App\Modules\Stock\StockDeliveries;
 use App\Modules\Stock\StockIssues;
+use App\Modules\Stock\StockMoves;
 use App\Modules\Stock\StockReader;
+use App\Modules\Stock\StockReturns;
 use App\Modules\Stock\StockSetup;
+use App\Modules\Stock\StockWaste;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** A contractor company's own stores (spec 366). Everyone outside the company gets 404 for every address here. */
+/** A contractor company's own stores (specs 366 and 372). Everyone outside the company gets 404 for every address here. */
 final class StockController extends Controller
 {
     private const PHOTO_KILOBYTES = 10240;
@@ -88,17 +92,111 @@ final class StockController extends Controller
 
     public function addPhoto(Request $request, string $receiptId, StockDeliveries $deliveries): JsonResponse
     {
-        $file = $request->file('file');
-        if (! $file instanceof UploadedFile || ! $file->isValid() || $file->getSize() > self::PHOTO_KILOBYTES * 1024 || array_keys($request->all()) !== ['file']) {
-            return $this->respond(['status' => 'invalid']);
-        }
+        $file = $this->photoFile($request);
 
-        return $this->respond($deliveries->addPhoto($this->person($request), $receiptId, $file));
+        return $this->respond($file === null ? ['status' => 'invalid'] : $deliveries->addPhoto($this->person($request), $receiptId, $file));
     }
 
     public function photo(Request $request, string $receiptId, StockDeliveries $deliveries): JsonResponse|StreamedResponse
     {
-        $result = $deliveries->openPhoto($this->person($request), $receiptId);
+        return $this->photoResponse($deliveries->openPhoto($this->person($request), $receiptId), 'delivery-note');
+    }
+
+    public function setLimit(Request $request, StockSetup $setup): JsonResponse
+    {
+        [$input, $version] = $this->versioned($request);
+
+        return $this->respond($setup->setLimit($this->person($request), $input, $version));
+    }
+
+    public function createReturn(Request $request, string $storeId, StockReturns $returns): JsonResponse
+    {
+        return $this->respond($returns->create($this->person($request), $storeId, $request->json()->all()));
+    }
+
+    public function takeBackReturn(Request $request, string $returnId, StockReturns $returns): JsonResponse
+    {
+        return $this->respond($returns->takeBack($this->person($request), $returnId, $request->json()->all()));
+    }
+
+    public function sendMove(Request $request, string $storeId, StockMoves $moves): JsonResponse
+    {
+        return $this->respond($moves->send($this->person($request), $storeId, $request->json()->all()));
+    }
+
+    public function moveStep(Request $request, string $moveId, string $step, StockMoves $moves): JsonResponse
+    {
+        $input = $request->json()->all();
+        $user = $this->person($request);
+
+        return $this->respond(match ($step) {
+            'receive' => $moves->receive($user, $moveId, $input),
+            'settle' => $moves->settle($user, $moveId, $input),
+            'approve' => $moves->decide($user, $moveId, $input, true),
+            'reopen' => $moves->decide($user, $moveId, $input, false),
+            default => $moves->takeBack($user, $moveId, $input),
+        });
+    }
+
+    public function startStocktake(Request $request, string $storeId, StockCounts $counts): JsonResponse
+    {
+        return $this->respond($counts->start($this->person($request), $storeId, $request->json()->all()));
+    }
+
+    public function stocktakeStep(Request $request, string $countId, string $step, StockCounts $counts): JsonResponse
+    {
+        $input = $request->json()->all();
+        $user = $this->person($request);
+
+        return $this->respond(match ($step) {
+            'submit' => $counts->submit($user, $countId, $input),
+            'explain' => $counts->explain($user, $countId, $input),
+            'approve' => $counts->approve($user, $countId, $input),
+            'recount' => $counts->askAgain($user, $countId, $input),
+            default => $counts->cancel($user, $countId, $input),
+        });
+    }
+
+    public function recordWaste(Request $request, string $storeId, StockWaste $waste): JsonResponse
+    {
+        return $this->respond($waste->create($this->person($request), $storeId, $request->json()->all()));
+    }
+
+    public function wasteStep(Request $request, string $wasteId, string $step, StockWaste $waste): JsonResponse
+    {
+        $input = $request->json()->all();
+        $user = $this->person($request);
+
+        return $this->respond(match ($step) {
+            'approve' => $waste->approve($user, $wasteId, $input),
+            'refuse' => $waste->refuse($user, $wasteId, $input),
+            default => $waste->takeBack($user, $wasteId, $input),
+        });
+    }
+
+    public function addWastePhoto(Request $request, string $wasteId, StockWaste $waste): JsonResponse
+    {
+        $file = $this->photoFile($request);
+
+        return $this->respond($file === null ? ['status' => 'invalid'] : $waste->addPhoto($this->person($request), $wasteId, $file));
+    }
+
+    public function wastePhoto(Request $request, string $wasteId, StockWaste $waste): JsonResponse|StreamedResponse
+    {
+        return $this->photoResponse($waste->openPhoto($this->person($request), $wasteId), 'waste-photo');
+    }
+
+    /** The one file of a photo request, null when anything else was sent. */
+    private function photoFile(Request $request): ?UploadedFile
+    {
+        $file = $request->file('file');
+
+        return $file instanceof UploadedFile && $file->isValid() && $file->getSize() <= self::PHOTO_KILOBYTES * 1024 && array_keys($request->all()) === ['file'] ? $file : null;
+    }
+
+    /** @param  array<string,mixed>  $result */
+    private function photoResponse(array $result, string $name): JsonResponse|StreamedResponse
+    {
         if ($result['status'] !== 'ready') {
             return $this->respond($result);
         }
@@ -111,7 +209,7 @@ final class StockController extends Controller
                 fclose($stream);
             }
         }, 200, [
-            'Content-Type' => $result['mediaType'], 'Content-Disposition' => 'inline; filename="delivery-note"',
+            'Content-Type' => $result['mediaType'], 'Content-Disposition' => 'inline; filename="'.$name.'"',
             'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
@@ -168,6 +266,11 @@ final class StockController extends Controller
             'siteNotOpen' => ['SITE_NOT_OPEN', 'Site forms are not open on this contract yet.', 409],
             'samePerson' => ['SAME_PERSON', 'The person who handed it over cannot confirm it. Ask the Site Manager.', 403],
             'notEnough' => ['NOT_ENOUGH', 'The store does not hold that much.', 422],
+            'moreThanGiven' => ['MORE_THAN_GIVEN', 'This is more than is still at the work for this BOQ item.', 422],
+            'alreadyReturned' => ['ALREADY_RETURNED', 'Part of it was already sent back or recorded as broken. Undo that record first.', 409],
+            'countOpen' => ['COUNT_OPEN', 'This store is being counted. Finish that count first.', 409],
+            'ownRecord' => ['OWN_RECORD', 'You made this record, so somebody else has to decide.', 403],
+            'photoNeeded' => ['PHOTO_NEEDED', 'Waste needs a photo before it can be approved.', 409],
             'reasonNeeded' => ['REASON_NEEDED', 'This is more than planned. Write a reason.', 422],
             'invalid' => ['VALIDATION_FAILED', 'Some values are not allowed.', 422],
             'denied' => ['FORBIDDEN', 'Your role cannot do this step.', 403],

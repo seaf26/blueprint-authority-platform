@@ -12,7 +12,9 @@ import { put, stockCopy } from "@/lib/i18n/stock-copy";
 import { OUTBOX_UPDATED, phoneIsOffline } from "@/lib/offline/client";
 
 import { SiteOutboxList } from "../../../site/site-outbox";
-import { NoteLine, tall } from "../stock-parts";
+import { NoteLine, tall, useStockSend } from "../stock-parts";
+import { CountSheet, ReturnForm, SendForm, WasteForm } from "./store-control-forms";
+import { CountRow, MoveRow, ReturnRow, WasteRow } from "./store-control-records";
 import { CountForm, DeliveryForm, IssueForm, type StockForm } from "./store-forms";
 import { StorePlan } from "./store-plan";
 import { IssueRow, MaterialRow, ReceiptRow } from "./store-records";
@@ -62,8 +64,17 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
   const [done, setDone] = useState("");
   const [offline, setOffline] = useState(false);
   const formArea = useRef<HTMLDivElement>(null);
-  const held = page.materials.filter((material) => material.quantity !== null);
-  const countable = page.materials.some((material) => material.active && material.canCount);
+  const start = useStockSend(locale);
+  const held = page.materials.filter(
+    (material) => material.quantity !== null || (page.balancesHidden && material.held),
+  );
+  const counting = page.stocktakes.find((count) => count.can.count);
+  // The next step after sending a count is saying why it differs, so that record comes to the top too.
+  const explaining = page.stocktakes.find((count) => count.can.explain);
+  const listed = page.stocktakes.filter((count) => count !== explaining);
+  const countOpen = page.stocktakes.some((count) => ["counting", "explain", "waiting"].includes(count.state));
+  const countable = !countOpen && page.materials.some((material) => material.active && material.canCount);
+  const atWork = page.work.some((item) => item.uses.some((use) => use.atWork > 0));
 
   useEffect(() => {
     const read = () => setOffline(phoneIsOffline());
@@ -108,7 +119,39 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
     give: copy.give,
     ask: copy.ask,
     count: copy.countTitle,
+    return: copy.giveBackTitle,
+    send: copy.sendAway,
+    waste: copy.waste,
   };
+  // The same id when the first try got no answer, so a second press never opens a second count.
+  const [countId] = useState(() => crypto.randomUUID());
+  const startCount = async () => {
+    setDone("");
+    await start.send(`/stores/${store.id}/stocktakes`, "POST", { id: countId });
+  };
+  // On a phone the other jobs sit two in a row under the main ones.
+  const others: { key: string; label: string; show: boolean; run: () => void }[] = [
+    { key: "return", label: copy.giveBack, show: store.can.keep && atWork, run: () => open("return") },
+    {
+      key: "send",
+      label: copy.sendAway,
+      show: store.can.keep && page.destinations.length > 0 && page.materials.some((one) => one.held),
+      run: () => open("send"),
+    },
+    {
+      key: "waste",
+      label: copy.waste,
+      show: atWork || (store.can.keep && page.materials.some((one) => one.held)),
+      run: () => open("waste"),
+    },
+    {
+      key: "stocktake",
+      label: copy.startCount,
+      show: store.can.keep && !countOpen && page.materials.some((one) => one.held),
+      run: () => void startCount(),
+    },
+    { key: "count", label: copy.countHere, show: store.can.keep && countable, run: () => open("count") },
+  ];
 
   return (
     <>
@@ -129,6 +172,9 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
             {form.kind === "count" ? (
               <CountForm key={form.materialId ?? ""} {...formProps} materialId={form.materialId} />
             ) : null}
+            {form.kind === "return" ? <ReturnForm {...formProps} /> : null}
+            {form.kind === "send" ? <SendForm {...formProps} /> : null}
+            {form.kind === "waste" ? <WasteForm {...formProps} /> : null}
           </PageSection>
         ) : store.active && (store.can.keep || store.can.ask) ? (
           <div className="flex flex-wrap gap-2">
@@ -151,15 +197,55 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
                 {copy.ask}
               </Button>
             ) : null}
-            {store.can.keep && countable ? (
-              <Button className={`${tall} max-sm:flex-1`} variant="outline" onClick={() => open("count")}>
-                {copy.countHere}
-              </Button>
-            ) : null}
+            <div className="contents max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2 max-sm:empty:hidden">
+              {others
+                .filter((one) => one.show)
+                .map((one) => (
+                  <Button
+                    key={one.key}
+                    className={`${tall} max-sm:h-auto max-sm:py-1.5 max-sm:whitespace-normal`}
+                    variant="outline"
+                    disabled={start.busy}
+                    onClick={one.run}
+                  >
+                    {one.label}
+                  </Button>
+                ))}
+            </div>
           </div>
         ) : null}
-        {done ? <NoteLine note={{ tone: done === copy.photoFailed ? "bad" : "good", text: done }} /> : null}
+        {done ? (
+          <NoteLine
+            note={{ tone: [copy.photoFailed, copy.wastePhotoFailed].includes(done) ? "bad" : "good", text: done }}
+          />
+        ) : null}
+        {start.note?.tone === "bad" ? <NoteLine note={start.note} /> : null}
       </div>
+
+      {counting ? (
+        <PageSection title={copy.countSheet}>
+          <CountSheet
+            key={`${counting.id}-${counting.recordVersion}`}
+            locale={locale}
+            page={page}
+            count={counting}
+            onDone={setDone}
+          />
+        </PageSection>
+      ) : null}
+
+      {explaining ? (
+        <PageSection title={copy.countsTitle}>
+          <ul className="-my-3">
+            <CountRow
+              key={`${explaining.id}-${explaining.recordVersion}`}
+              locale={locale}
+              page={page}
+              row={explaining}
+            />
+          </ul>
+        </PageSection>
+      ) : null}
 
       {page.waitingOnMe.length > 0 ? (
         <PageSection title={copy.waitingTitle}>
@@ -188,6 +274,7 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
       ) : null}
 
       <PageSection title={copy.storeHas}>
+        {page.balancesHidden ? <p className="text-muted-foreground mb-4 text-sm">{copy.hiddenHelp}</p> : null}
         {held.length === 0 ? (
           <div>
             <p className="font-medium">{copy.storeEmpty}</p>
@@ -231,6 +318,50 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
           )}
         />
       </PageSection>
+
+      {page.moves.length > 0 ? (
+        <PageSection title={copy.movesTitle}>
+          <Rows
+            rows={page.moves}
+            locale={locale}
+            empty=""
+            render={(row) => <MoveRow key={`${row.id}-${row.recordVersion}`} locale={locale} page={page} row={row} />}
+          />
+        </PageSection>
+      ) : null}
+
+      {page.returns.length > 0 ? (
+        <PageSection title={copy.returnsTitle}>
+          <Rows
+            rows={page.returns}
+            locale={locale}
+            empty=""
+            render={(row) => <ReturnRow key={`${row.id}-${row.recordVersion}`} locale={locale} page={page} row={row} />}
+          />
+        </PageSection>
+      ) : null}
+
+      {listed.length > 0 ? (
+        <PageSection title={copy.countsTitle}>
+          <Rows
+            rows={listed}
+            locale={locale}
+            empty=""
+            render={(row) => <CountRow key={`${row.id}-${row.recordVersion}`} locale={locale} page={page} row={row} />}
+          />
+        </PageSection>
+      ) : null}
+
+      {page.waste.length > 0 ? (
+        <PageSection title={copy.wasteTitle}>
+          <Rows
+            rows={page.waste}
+            locale={locale}
+            empty=""
+            render={(row) => <WasteRow key={`${row.id}-${row.recordVersion}`} locale={locale} page={page} row={row} />}
+          />
+        </PageSection>
+      ) : null}
 
       {store.contractId ? (
         <PageSection title={copy.planTitle}>

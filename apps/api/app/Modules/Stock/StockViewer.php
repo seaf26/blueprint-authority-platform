@@ -35,6 +35,14 @@ final readonly class StockViewer
         return $this->holds($store, 'contractor-site-manager');
     }
 
+    /** The main store belongs to no contract, so any Contractor Director of the company answers for it. */
+    public function isDirector(object $store): bool
+    {
+        return $store->kind === 'main'
+            ? in_array('contractor-director', array_merge([], ...array_values($this->contractRoles)), true)
+            : $this->holds($store, 'contractor-director');
+    }
+
     public function asks(object $store): bool
     {
         return $this->isEngineer($store) || $this->isSiteManager($store);

@@ -930,8 +930,8 @@ export const GUIDES: readonly Guide[] = [
     roles: ["contractor-storekeeper"],
     title: t("Storekeeper", "أمين المخزن"),
     who: t(
-      "You keep one store: you count what is there, receive deliveries and give material out to the work.",
-      "تتولى مخزنًا واحدًا: تجرد الموجود، وتستلم التوريدات، وتصرف المواد للأعمال.",
+      "You keep one store: you receive deliveries, give material out, take leftovers back and count what is there.",
+      "تتولى مخزنًا واحدًا: تستلم التوريدات، وتصرف المواد للأعمال، وتستعيد المتبقي، وتجرد الموجود.",
     ),
     where: [
       t("Site stores in the menu: your store and what it holds.", "مخازن المواقع في القائمة: مخزنك وما يوجد فيه."),
@@ -943,8 +943,8 @@ export const GUIDES: readonly Guide[] = [
         steps: [
           t("Open Site stores, then your store.", "افتح مخازن المواقع ثم مخزنك."),
           t(
-            "Press Count what is here, choose a material and write what you counted. Do this for each material.",
-            "اضغط «جرد الموجود»، واختر المادة، واكتب الكمية التي عددتها. كرّر ذلك لكل مادة.",
+            "Press First count of a material, choose it and write what you counted. Do this for each material.",
+            "اضغط «جرد أول لمادة»، واختر المادة، واكتب الكمية التي عددتها. كرّر ذلك لكل مادة.",
           ),
         ],
       },
@@ -974,6 +974,63 @@ export const GUIDES: readonly Guide[] = [
             "إذا كانت الكمية أكثر من المخطط، فاكتب السبب. سيراه مدير الموقع.",
           ),
           t("The site engineer confirms on their own phone.", "يؤكد مهندس الموقع الاستلام من هاتفه."),
+        ],
+      },
+      {
+        title: t("Take leftovers back from the work", "إرجاع المتبقي من موقع العمل"),
+        steps: [
+          t(
+            "Press Return leftovers, choose the material and its BOQ item, and write how much came back.",
+            "اضغط «إرجاع المتبقي»، واختر المادة وبندها، واكتب الكمية الراجعة.",
+          ),
+          t(
+            "Only material that can be used again. It comes off the BOQ item it was given to.",
+            "للمواد الصالحة للاستخدام مرة أخرى فقط. تُخصم من البند الذي صُرفت له.",
+          ),
+        ],
+      },
+      {
+        title: t("Send material to another store", "نقل مادة إلى مخزن آخر"),
+        steps: [
+          t(
+            "Press Send to another store, choose the store and write the quantity. It leaves your balance at once.",
+            "اضغط «نقل إلى مخزن آخر»، واختر المخزن، واكتب الكمية. تُخصم من رصيدك فورًا.",
+          ),
+          t(
+            "When material comes to you, press Count what arrived and write what you counted.",
+            "عند وصول مادة إليك، اضغط «جرد ما وصل» واكتب الكمية التي عددتها.",
+          ),
+          t("If the quantity is different, the Site Manager settles it.", "إذا اختلفت الكمية، يحسم مدير الموقع الفرق."),
+        ],
+      },
+      {
+        title: t("Count the store", "جرد المخزن"),
+        steps: [
+          t(
+            "Press Count the store. The app hides its own quantities until you send your count.",
+            "اضغط «جرد المخزن». يخفي التطبيق كمياته حتى ترسل جردك.",
+          ),
+          t(
+            "Write what you see beside each material and press Send the count.",
+            "اكتب ما تراه أمام كل مادة، ثم اضغط «إرسال الجرد».",
+          ),
+          t(
+            "If something is different, write why. Someone else approves before the balance changes.",
+            "إذا وُجد فرق، فاكتب السبب. لا يتغير الرصيد إلا بعد اعتماد شخص آخر.",
+          ),
+        ],
+      },
+      {
+        title: t("Record waste", "تسجيل هالك"),
+        steps: [
+          t(
+            "Press Record waste and say whether it broke in the store or at the work.",
+            "اضغط «تسجيل هالك»، وحدد هل تلفت المادة في المخزن أم في موقع العمل.",
+          ),
+          t(
+            "Write what happened and add a photo. It is approved only with a photo.",
+            "اكتب ما حدث وأضف صورة. لا يُعتمد الهالك بدون صورة.",
+          ),
         ],
       },
       {

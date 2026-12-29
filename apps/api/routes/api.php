@@ -497,6 +497,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('stores/{storeId}/materials/{materialId}/movements', [StockController::class, 'movements'])
                 ->whereUuid(['storeId', 'materialId'])->name('movements.index');
             Route::get('receipts/{receiptId}/photo', [StockController::class, 'photo'])->whereUuid('receiptId')->name('receipts.photo.show');
+            Route::get('waste/{wasteId}/photo', [StockController::class, 'wastePhoto'])->whereUuid('wasteId')->name('waste.photo.show');
             Route::middleware([RequireCompanyMutationEntitlement::class, 'throttle:120,1'])->group(function (): void {
                 Route::post('stores', [StockController::class, 'openStore'])->name('stores.store');
                 Route::put('stores/{storeId}', [StockController::class, 'changeStore'])->whereUuid('storeId')->name('stores.update');
@@ -511,6 +512,20 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('stores/{storeId}/issues', [StockController::class, 'createIssue'])->whereUuid('storeId')->name('issues.store');
                 Route::post('issues/{issueId}/commands:{step}', [StockController::class, 'issueStep'])
                     ->whereUuid('issueId')->whereIn('step', ['hand-over', 'confirm', 'cancel', 'take-back'])->name('issues.step');
+                // Spec 372: returns, moves between stores, counting and waste.
+                Route::put('settings', [StockController::class, 'setLimit'])->name('settings.update');
+                Route::post('stores/{storeId}/returns', [StockController::class, 'createReturn'])->whereUuid('storeId')->name('returns.store');
+                Route::post('returns/{returnId}/commands:take-back', [StockController::class, 'takeBackReturn'])->whereUuid('returnId')->name('returns.take-back');
+                Route::post('stores/{storeId}/moves', [StockController::class, 'sendMove'])->whereUuid('storeId')->name('moves.store');
+                Route::post('moves/{moveId}/commands:{step}', [StockController::class, 'moveStep'])
+                    ->whereUuid('moveId')->whereIn('step', ['receive', 'settle', 'approve', 'reopen', 'take-back'])->name('moves.step');
+                Route::post('stores/{storeId}/stocktakes', [StockController::class, 'startStocktake'])->whereUuid('storeId')->name('stocktakes.store');
+                Route::post('stocktakes/{countId}/commands:{step}', [StockController::class, 'stocktakeStep'])
+                    ->whereUuid('countId')->whereIn('step', ['submit', 'explain', 'approve', 'recount', 'cancel'])->name('stocktakes.step');
+                Route::post('stores/{storeId}/waste', [StockController::class, 'recordWaste'])->whereUuid('storeId')->name('waste.store');
+                Route::post('waste/{wasteId}/photo', [StockController::class, 'addWastePhoto'])->whereUuid('wasteId')->name('waste.photo.store');
+                Route::post('waste/{wasteId}/commands:{step}', [StockController::class, 'wasteStep'])
+                    ->whereUuid('wasteId')->whereIn('step', ['approve', 'refuse', 'take-back'])->name('waste.step');
             });
         });
         // Spec 355: AI suggests rate-library items for BOQ lines (wording and units only).

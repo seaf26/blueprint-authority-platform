@@ -18,8 +18,8 @@ import { put, type StockCopy } from "@/lib/i18n/stock-copy";
 
 import { box, Check, Field, MaterialForm, NoteLine, QuantityInput, tall, useStockSend } from "../stock-parts";
 
-export type StockForm = "receive" | "give" | "ask" | "count";
-type FormProps = {
+export type StockForm = "receive" | "give" | "ask" | "count" | "return" | "send" | "waste";
+export type FormProps = {
   locale: DashboardLocale;
   page: StorePage;
   materialId?: string;
@@ -30,7 +30,7 @@ type FormProps = {
 
 export const PHOTO_TYPES = "image/jpeg,image/png,image/webp,application/pdf";
 
-function Actions({
+export function Actions({
   copy,
   busy,
   label,
@@ -53,7 +53,7 @@ function Actions({
   );
 }
 
-function MaterialSelect({
+export function MaterialSelect({
   locale,
   copy,
   materials,
@@ -80,7 +80,7 @@ function MaterialSelect({
   );
 }
 
-function WorkFields({
+export function WorkFields({
   locale,
   copy,
   work,
@@ -163,7 +163,7 @@ export function PlanCheck({
   );
 }
 
-function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+export function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className={`flex justify-between gap-4 py-1.5 ${strong ? "border-t font-semibold" : ""}`}>
       <dt>{label}</dt>
@@ -280,7 +280,7 @@ export function IssueForm({ locale, page, mode, onDone, onCancel }: FormProps & 
         onItem={setWorkItemId}
         onArea={setWorkArea}
       />
-      {chosen ? (
+      {chosen && !page.balancesHidden ? (
         <dl className="max-w-md text-sm">
           <Line label={copy.inStore} value={`${amount(has, locale)} ${chosen.unit}`} />
           {mode === "give" && quantity !== null ? (
@@ -288,7 +288,7 @@ export function IssueForm({ locale, page, mode, onDone, onCancel }: FormProps & 
           ) : null}
         </dl>
       ) : null}
-      {mode === "give" && chosen && quantity !== null && quantity > has ? (
+      {mode === "give" && !page.balancesHidden && chosen && quantity !== null && quantity > has ? (
         <p className="text-warning text-sm font-medium">{`\u25B2 ${copy.notEnough}`}</p>
       ) : null}
       <PlanCheck

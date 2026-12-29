@@ -234,7 +234,7 @@ These pages belong to the contractor. The owner and the consultant do not see th
 
 ## Count the store
 
-1. Open the store and press **Count what is here**.
+1. Open the store and press **First count of a material**.
 2. Choose a material and type what you counted.
 3. Repeat for each material.
 

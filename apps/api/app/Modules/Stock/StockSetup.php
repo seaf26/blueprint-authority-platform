@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Part 1 of spec 366: the company's stores, its one list of materials, the opening count and planned quantities. */
+/** Part 1 of spec 366: the company's stores, its one list of materials, the opening count and planned quantities; and the loss limit of spec 372. */
 final readonly class StockSetup
 {
     public function __construct(private StockAccess $access, private StockLedger $ledger) {}
@@ -78,7 +78,10 @@ final readonly class StockSetup
             // A store that still holds something, or has open work, cannot be closed.
             if (! $input['active'] && (DB::table('stock_balances')->where('store_id', $store->id)->where('quantity', '!=', 0)->exists()
                 || DB::table('stock_receipts')->where('store_id', $store->id)->where('state', 'on-hold')->exists()
-                || DB::table('stock_issues')->where('store_id', $store->id)->whereIn('state', ['asked', 'handed-over', 'questioned'])->exists())) {
+                || DB::table('stock_issues')->where('store_id', $store->id)->whereIn('state', ['asked', 'handed-over', 'questioned'])->exists()
+                || DB::table('stock_moves')->whereIn('state', StockMoves::OPEN)->where(fn ($query) => $query->where('from_store_id', $store->id)->orWhere('to_store_id', $store->id))->exists()
+                || DB::table('stock_counts')->where('store_id', $store->id)->whereIn('state', StockCounts::OPEN)->exists()
+                || DB::table('stock_waste')->where('store_id', $store->id)->where('state', 'waiting')->exists())) {
                 return ['status' => 'inUse'];
             }
             DB::table('stock_stores')->where('id', $store->id)->update([
@@ -128,7 +131,7 @@ final readonly class StockSetup
             if ($row !== null && $row->unit !== $unit && $this->isUsed((string) $row->id)) {
                 return ['status' => 'unitFixed'];
             }
-            if ($row !== null && ! $input['active'] && DB::table('stock_balances')->where('material_id', $row->id)->where('quantity', '!=', 0)->exists()) {
+            if ($row !== null && ! $input['active'] && $this->hasOpenWork((string) $row->id)) {
                 return ['status' => 'inUse'];
             }
             $id = $materialId ?? (string) Str::uuid();
@@ -144,7 +147,7 @@ final readonly class StockSetup
 
     /**
      * The count on day one, once for each material in a store. It can be put right until the first delivery or
-     * hand-over, and again when the balance went below zero. Regular counting is part 5, not built.
+     * hand-over. Every later count, also below zero, goes through StockCounts and needs somebody's approval.
      *
      * @return array<string,mixed>
      */
@@ -170,14 +173,15 @@ final readonly class StockSetup
             }
             $movements = DB::table('stock_movements')->where('store_id', $store->id)->where('material_id', $input['materialId']);
             if (! (clone $movements)->where('source_id', $input['id'])->exists()) {
-                $moved = (clone $movements)->where('kind', '!=', 'opening')->exists();
-                $counted = (clone $movements)->where('kind', 'opening')->exists();
-                $below = (bool) DB::table('stock_balances')->where('store_id', $store->id)->where('material_id', $input['materialId'])->value('needs_count');
-                if ($moved && $counted && ! $below) {
+                if (DB::table('stock_counts')->where('store_id', $store->id)->whereIn('state', StockCounts::OPEN)->exists()) {
+                    return ['status' => 'countOpen'];
+                }
+                // Only before anything else happened to the material: later, a count is approved by somebody else.
+                if ((clone $movements)->where('kind', '!=', 'opening')->exists()) {
                     return ['status' => 'alreadyCounted'];
                 }
                 $this->ledger->move($store, $input['materialId'], 'opening', $quantity - $this->ledger->balance($store, $input['materialId']),
-                    $input['id'], $viewer->accountId, $below ? 'Counted after the balance went below zero.' : null);
+                    $input['id'], $viewer->accountId);
             }
 
             return ['status' => 'saved', 'result' => ['materialId' => $input['materialId'],
@@ -234,9 +238,49 @@ final readonly class StockSetup
         });
     }
 
+    /**
+     * The share of a loss or difference above which the Contractor Director approves too. Null: always.
+     *
+     * @return array<string,mixed>
+     */
+    public function setLimit(User $user, mixed $input, int $expectedVersion): array
+    {
+        $viewer = $this->access->viewer($user);
+        if ($viewer === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $viewer->isAdministrator) {
+            return ['status' => 'denied'];
+        }
+        $limit = StockInput::has($input, ['lossLimitPct']) ? $input['lossLimitPct'] : false;
+        if ($limit !== null && ((! is_int($limit) && ! is_float($limit)) || $limit < 0 || $limit > 100 || abs($limit * 100 - round($limit * 100)) > 0.0001)) {
+            return ['status' => 'invalid'];
+        }
+
+        return DB::transaction(function () use ($viewer, $limit, $expectedVersion): array {
+            DB::table('companies')->where('id', $viewer->companyId)->lockForUpdate()->value('id');
+            $row = DB::table('stock_settings')->where('company_id', $viewer->companyId)->first();
+            if ((int) ($row->record_version ?? 0) !== $expectedVersion) {
+                return ['status' => 'conflict'];
+            }
+            DB::table('stock_settings')->updateOrInsert(['company_id' => $viewer->companyId], ['loss_limit_pct' => $limit, 'record_version' => $expectedVersion + 1,
+                'updated_by_account_id' => $viewer->accountId, 'updated_at' => now()] + ($row === null ? ['created_at' => now()] : []));
+
+            return ['status' => 'saved', 'result' => ['lossLimitPct' => $limit === null ? null : (float) $limit, 'recordVersion' => $expectedVersion + 1]];
+        });
+    }
+
+    private function hasOpenWork(string $materialId): bool
+    {
+        return DB::table('stock_balances')->where('material_id', $materialId)->where('quantity', '!=', 0)->exists()
+            || DB::table('stock_moves')->where('material_id', $materialId)->whereIn('state', StockMoves::OPEN)->exists()
+            || DB::table('stock_waste')->where('material_id', $materialId)->where('state', 'waiting')->exists()
+            || DB::table('stock_count_lines as l')->join('stock_counts as c', 'c.id', '=', 'l.count_id')->where('l.material_id', $materialId)->whereIn('c.state', StockCounts::OPEN)->exists();
+    }
+
     private function isUsed(string $materialId): bool
     {
-        foreach (['stock_movements', 'stock_receipts', 'stock_issues', 'stock_plans'] as $table) {
+        foreach (['stock_movements', 'stock_receipts', 'stock_issues', 'stock_plans', 'stock_count_lines', 'stock_waste'] as $table) {
             if (DB::table($table)->where('material_id', $materialId)->exists()) {
                 return true;
             }

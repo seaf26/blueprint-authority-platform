@@ -411,8 +411,8 @@ final readonly class AccountNotifications
     }
 
     /**
-     * Spec 366: what waits for this person in their own company's site stores. The store works out each time who may
-     * see it, so nobody outside the contractor company ever gets one.
+     * Specs 366 and 372: what waits for this person in their own company's stores; the main store has no project. The
+     * store works out each time who may see it, so nobody outside the contractor company ever gets one.
      *
      * @param  array<string,string>  $projects
      * @return list<array<string,mixed>>
@@ -420,11 +420,11 @@ final readonly class AccountNotifications
     private function siteStore(string $accountId, array $projects): array
     {
         $items = [];
-        foreach ($projects === [] ? [] : $this->stock->bell($accountId) as $row) {
-            if (isset($projects[$row['projectId']])) {
+        foreach ($this->stock->bell($accountId) as $row) {
+            if ($row['projectId'] === null || isset($projects[$row['projectId']])) {
                 $items[] = [
                     'id' => $row['id'], 'key' => $row['key'], 'kind' => 'site-store', 'code' => $row['code'],
-                    'projectId' => $row['projectId'], 'projectLabel' => $projects[$row['projectId']],
+                    'projectId' => $row['projectId'], 'projectLabel' => $row['projectId'] === null ? $row['storeName'] : $projects[$row['projectId']],
                     'drawingNumber' => (string) $row['number'],
                     'targetPath' => '/dashboard/company/stock/'.rawurlencode($row['storeId']).'#stock-'.rawurlencode($row['id']),
                     'readAt' => null, 'occurredAt' => $row['at'],

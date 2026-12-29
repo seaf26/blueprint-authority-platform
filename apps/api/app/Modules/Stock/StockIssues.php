@@ -66,7 +66,7 @@ final readonly class StockIssues
     {
         $now = now();
         if ($give && ! $this->ledger->move($store, $checked['materialId'], 'issue', -$checked['quantity'], $id, $viewer->accountId, belowZero: $savedAt !== null)) {
-            return $this->notEnough($store, $checked['materialId']);
+            return $this->ledger->notEnough($store, $checked['materialId']);
         }
         // Someone who keeps the store and is its Site Engineer is asker and giver in one: only the Site Manager confirms.
         $asker = ! $give || ($viewer->isEngineer($store) && ! $viewer->isSiteManager($store));
@@ -116,7 +116,7 @@ final readonly class StockIssues
                 return $checked;
             }
             if (! $this->ledger->move($store, $issue->material_id, 'issue', -$checked['quantity'], $issue->id, $viewer->accountId, belowZero: $savedAt !== null)) {
-                return $this->notEnough($store, $issue->material_id);
+                return $this->ledger->notEnough($store, $issue->material_id);
             }
 
             return ['status' => 'ok', 'values' => [
@@ -205,6 +205,10 @@ final readonly class StockIssues
             if ((int) $issue->record_version !== $input['recordVersion']) {
                 return ['status' => 'conflict'];
             }
+            // Part of it already came back to the store, or is recorded as broken: that record is undone first.
+            if ($this->ledger->atWork((string) $issue->contract_id, $issue->item_code, $issue->material_id) < StockQuantity::stored($issue->quantity)) {
+                return ['status' => 'alreadyReturned'];
+            }
             $this->ledger->move($store, $issue->material_id, 'take-back', StockQuantity::stored($issue->quantity), $issue->id, $viewer->accountId, $reason);
 
             return ['status' => 'ok', 'values' => ['state' => 'taken-back', 'taken_back_reason' => $reason]];
@@ -233,8 +237,7 @@ final readonly class StockIssues
             return ['status' => 'invalid'];
         }
         $planned = DB::table('stock_plans')->where('contract_id', $store->contract_id)->where('item_code', $code)->where('material_id', $input['materialId'])->value('quantity');
-        $given = StockQuantity::stored(DB::table('stock_issues')->where('contract_id', $store->contract_id)->where('item_code', $code)
-            ->where('material_id', $input['materialId'])->whereIn('state', self::GIVEN)->sum('quantity'));
+        $given = $this->ledger->given((string) $store->contract_id, (string) $code, $input['materialId']);
         $over = $planned !== null && $given + $quantity > StockQuantity::stored($planned);
         if ($over && $reason === null && ! $savedOffline) {
             return ['status' => 'reasonNeeded', 'details' => ['planned' => StockQuantity::number($planned), 'given' => $given / 1000]];
@@ -242,12 +245,6 @@ final readonly class StockIssues
 
         return ['status' => 'ok', 'materialId' => $input['materialId'], 'workItemId' => $input['workItemId'], 'itemCode' => (string) $code,
             'workArea' => $area, 'quantity' => $quantity, 'overPlan' => $over, 'reason' => $over ? $reason : null];
-    }
-
-    /** @return array<string,mixed> */
-    private function notEnough(object $store, string $materialId): array
-    {
-        return ['status' => 'notEnough', 'details' => ['inStore' => $this->ledger->balance($store, $materialId) / 1000]];
     }
 
     /** @return array<string,mixed> */

@@ -485,9 +485,12 @@ Stores belong to one contractor company and show quantities only, never prices. 
 | Action | Who |
 | Open, rename or close a store | Company administrator |
 | Add or change materials | Company administrator or any storekeeper |
-| Count, receive, give out, undo a delivery | Storekeeper of that store |
+| Receive, give out, take leftovers back, send to another store, count, undo a delivery | Storekeeper of that store |
 | Ask for material | Site engineer or site manager |
 | Confirm that material arrived | Site manager, or the site engineer when allowed |
+| Record waste | Storekeeper; the site engineer or site manager for what broke at the work |
+| Settle a difference, approve a count or waste | Site manager; the contractor director for the main store, for the site manager's own records and above the company's limit |
+| Set the limit for losses | Company administrator |
 | Set planned quantities | Site manager or contractor director |
 
 If the page says your role does not include the stores, ask your company administrator for the storekeeper role or a site role.
@@ -504,7 +507,38 @@ The overview shows what you have of each material in each store. A store page sh
 
 ## Counting
 
-Use **Count what is here** on the first day, before the first delivery, or when the app asks you to count again because a balance went below zero. Choose the material, type what you counted and save. The first count closes after the first delivery or hand-over.
+**First count of a material** is for the first day, before the first delivery of that material. Choose the material, type what you counted and save.
+
+After that, press **Count the store**. The app hides its own quantities from the storekeeper until the count is sent. Write what you see beside each material and press **Send the count**. A material left empty stays as it is and is listed as not counted.
+
+- If everything matches, the count closes by itself.
+- If something is different, the app shows both figures and the storekeeper writes why.
+- Somebody else then approves it or asks for a new count. Nobody approves their own count. The balance changes only after approval.
+
+A balance that went below zero is put right the same way.
+
+### The limit for losses
+
+On the overview the company administrator can press **Set the limit**, a percentage of what the app expected. Up to it the site manager is enough. Above it the contractor director approves too. While no limit is set, the contractor director approves every loss, waste and difference after the site manager. Losses of the same material in the same store within 30 days are added together.
+
+## Leftovers from the work
+
+Press **Return leftovers** when good material comes back. Choose the material with its bill item and write the quantity. It goes back into the store and comes off that bill item. You cannot return more than is still at the work.
+
+## Moving material between stores
+
+Press **Send to another store**. Any open store of your company can be chosen: the main store, or a site store on any project. The quantity leaves your balance and is on the road until the other storekeeper presses **Count what arrived**.
+
+If a different quantity arrives, the site manager presses **Settle the difference** and says what happened: it was lost on the road, the sending store counted wrong, or the receiving store counted wrong. Each answer says which balance it changes. Until the material is counted, the sender or the site manager can undo the move.
+
+## Waste
+
+Press **Record waste**, choose where it broke, write what happened and add a photo.
+
+- **In the store**: it comes off the balance once it is approved.
+- **At the work**: the balance does not change, because the material already left the store. It explains why a bill item used more.
+
+Waste cannot be approved without its photo, and nobody approves their own record.
 
 ## Receiving a delivery
 
@@ -557,9 +591,9 @@ On a site store the site manager or contractor director presses **Set a planned 
 
 ## Notices and working without signal
 
-The bell tells the right person when a request waits, when a hand-over needs confirming, when the site says it did not arrive, when more than planned was given, when a delivery should be sent for inspection and when the consultant answered. Each store card also shows how many items wait for you.
+The bell tells the right person when a request waits, when a hand-over needs confirming, when the site says it did not arrive, when more than planned was given, when a delivery should be sent for inspection, when the consultant answered, when material is on the way to your store, and when a difference, a count or waste needs you. Each store card also shows how many items wait for you.
 
-Receiving, giving out, asking and confirming can be done without signal and are sent when it returns. Counting and planning need a connection. Items written without signal say when they were written.
+Receiving, giving out, asking, confirming, returning, sending, counting what arrived, recording waste and sending a count can be done without signal and are sent when it returns. Starting a count, settling, approving and planning need a connection. Items written without signal say when they were written.
 
 | Message | What to do |
 | Someone changed this first | The page shows the latest. Try again. |

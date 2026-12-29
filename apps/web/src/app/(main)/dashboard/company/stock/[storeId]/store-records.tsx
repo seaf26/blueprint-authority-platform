@@ -39,12 +39,12 @@ const RECEIPT_BADGE: Record<StockReceipt["state"], StatusKey> = {
   refused: "rejected",
   "taken-back": "rejected",
 };
-type RowProps = { locale: DashboardLocale; page: StorePage };
+export type RowProps = { locale: DashboardLocale; page: StorePage };
 
-const when = (value: string | null, locale: DashboardLocale) =>
+export const when = (value: string | null, locale: DashboardLocale) =>
   value ? formatProjectDateTime(value, locale, STOCK_TIME_ZONE) : "";
 
-function Row({
+export function Row({
   id,
   title,
   badge,
@@ -75,7 +75,7 @@ function Row({
 }
 
 /** Says who wrote what and when, one short line each. */
-function Lines({ lines }: { lines: (string | null | false)[] }) {
+export function Lines({ lines }: { lines: (string | null | false)[] }) {
   return (
     <div className="text-muted-foreground space-y-0.5 text-sm">
       {lines.filter(Boolean).map((line) => (
@@ -88,7 +88,7 @@ function Lines({ lines }: { lines: (string | null | false)[] }) {
 }
 
 /** A small form inside a record for a step that needs a reason. */
-function ReasonStep({
+export function ReasonStep({
   label,
   help,
   question,
@@ -101,9 +101,10 @@ function ReasonStep({
   help?: string;
   question: string;
   busy: boolean;
-  cancel: string;
+  /** Left out when the reason is the only thing this step asks for. */
+  cancel?: string;
   onSend: (reason: string) => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   const [reason, setReason] = useState("");
   return (
@@ -128,9 +129,11 @@ function ReasonStep({
         <Button type="submit" className={tall} disabled={busy}>
           {label}
         </Button>
-        <Button type="button" variant="outline" className={tall} disabled={busy} onClick={onCancel}>
-          {cancel}
-        </Button>
+        {cancel ? (
+          <Button type="button" variant="outline" className={tall} disabled={busy} onClick={onCancel}>
+            {cancel}
+          </Button>
+        ) : null}
       </div>
     </form>
   );
@@ -181,11 +184,13 @@ function HandOver({
         <Field label={copy.quantity}>
           <QuantityInput value={typed} unit={material?.unit} onChange={setTyped} />
         </Field>
-        <p className="pb-2 text-sm">
-          {copy.inStore}: <span className="font-semibold tabular-nums">{amount(has, locale)}</span>
-        </p>
+        {page.balancesHidden ? null : (
+          <p className="pb-2 text-sm">
+            {copy.inStore}: <span className="font-semibold tabular-nums">{amount(has, locale)}</span>
+          </p>
+        )}
       </div>
-      {quantity !== null && quantity > has ? (
+      {!page.balancesHidden && quantity !== null && quantity > has ? (
         <p className="text-warning text-sm font-medium">{`\u25B2 ${copy.notEnough}`}</p>
       ) : null}
       <PlanCheck
@@ -491,10 +496,11 @@ export function MaterialRow({
   const [history, setHistory] = useState<StockMovement[] | null>(null);
   const [failed, setFailed] = useState(false);
   const name = materialName(material, locale);
+  const countOpen = page.stocktakes.some((count) => ["counting", "explain", "waiting"].includes(count.state));
 
   // `page` is new after every saved entry, so an open history shows that entry too.
   useEffect(() => {
-    if (!open) return;
+    if (!open || page.balancesHidden) return;
     let left = false;
     fetch(`/api/company/stock/stores/${page.store.id}/materials/${material.id}`, { cache: "no-store" })
       .then(async (response) => {
@@ -522,24 +528,32 @@ export function MaterialRow({
           ) : null}
         </p>
         <p className="tabular-nums">
-          <span className="text-lg font-semibold">{amount(material.quantity, locale)}</span>{" "}
-          <bdi className="text-muted-foreground text-sm">{material.unit}</bdi>
+          {page.balancesHidden ? (
+            <span className="text-muted-foreground text-sm">{copy.beingCounted}</span>
+          ) : (
+            <>
+              <span className="text-lg font-semibold">{amount(material.quantity, locale)}</span>{" "}
+              <bdi className="text-muted-foreground text-sm">{material.unit}</bdi>
+            </>
+          )}
         </p>
-        <div className="flex gap-1">
-          {page.store.can.keep && page.store.active && material.canCount ? (
+        <div className="flex gap-1 empty:hidden">
+          {page.store.can.keep && page.store.active && material.canCount && !countOpen ? (
             <Button variant={material.needsCount ? "default" : "ghost"} className={tall} onClick={onCount}>
               {copy.countOne}
               <span className="sr-only"> {name}</span>
             </Button>
           ) : null}
-          <Button variant="ghost" className={tall} aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? copy.hideHistory : copy.history}
-            <span className="sr-only"> {name}</span>
-          </Button>
+          {page.balancesHidden ? null : (
+            <Button variant="ghost" className={tall} aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? copy.hideHistory : copy.history}
+              <span className="sr-only"> {name}</span>
+            </Button>
+          )}
         </div>
       </div>
-      {open && failed ? <NoteLine note={{ tone: "bad", text: copy.needsSignal }} /> : null}
-      {open && history ? (
+      {open && failed && !page.balancesHidden ? <NoteLine note={{ tone: "bad", text: copy.needsSignal }} /> : null}
+      {open && history && !page.balancesHidden ? (
         <ul className="bg-muted/40 rounded-md px-3 text-sm">
           {history.map((move) => (
             <li key={move.id} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2 not-last:border-b">
@@ -551,6 +565,24 @@ export function MaterialRow({
                 {move.issueNumber !== null
                   ? ` · ${put(copy.issue, { number: amount(move.issueNumber, locale) })}`
                   : null}
+                {move.returnNumber !== null
+                  ? ` · ${put(copy.returnName, { number: amount(move.returnNumber, locale) })}`
+                  : null}
+                {move.moveNumber !== null
+                  ? ` · ${put(copy.moveName, { number: amount(move.moveNumber, locale) })}`
+                  : null}
+                {move.wasteNumber !== null
+                  ? ` · ${put(copy.wasteName, { number: amount(move.wasteNumber, locale) })}`
+                  : null}
+                {move.countNumber !== null
+                  ? ` · ${put(copy.countName, { number: amount(move.countNumber, locale) })}`
+                  : null}
+                {move.otherStore ? (
+                  <>
+                    {" · "}
+                    <bdi>{move.otherStore}</bdi>
+                  </>
+                ) : null}
                 {move.itemCode ? (
                   <>
                     {" · "}
