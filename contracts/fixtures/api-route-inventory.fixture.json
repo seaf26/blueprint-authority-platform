@@ -93,6 +93,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/team",
+      "name": "identity-access.company.team.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/consultant-companies",
       "name": "identity-access.consultant-companies.index"
     },
@@ -2475,6 +2480,11 @@
       "method": "PUT",
       "uri": "api/v1/company/stock/stores/{storeId}/plans",
       "name": "stock.plans.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/team",
+      "name": "identity-access.company.team.update"
     },
     {
       "method": "PUT",

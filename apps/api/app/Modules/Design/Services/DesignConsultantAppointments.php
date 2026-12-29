@@ -92,6 +92,8 @@ final readonly class DesignConsultantAppointments
                 'record_version' => 1, 'created_at' => $now, 'updated_at' => $now,
             ]);
             $this->record('appointed', $id, $projectId, $consultantCompanyId, $context, $now);
+            // Spec 369 part 2: the company's team gets its access here by itself.
+            \App\Modules\IdentityAccess\Services\TeamAccessSync::later($consultantCompanyId);
             $row = DB::table('design_appointments')->where('id', $id)->first();
 
             return ['status' => 'created', 'item' => $this->present((object) [...(array) $row, 'company_label' => $company->label])];

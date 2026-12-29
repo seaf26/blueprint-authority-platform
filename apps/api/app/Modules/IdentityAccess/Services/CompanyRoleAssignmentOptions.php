@@ -33,37 +33,7 @@ final readonly class CompanyRoleAssignmentOptions
         }
 
         $roles = $this->roles->readyMadeRolesFor($company->company_types);
-        $roleIds = array_keys($roles);
-        $ownerRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isOwnerRole($roleId)));
-        $designRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresDesignAppointment($roleId)));
-        $executionRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresExecutionAppointment($roleId)));
-        $staffRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isCompanyStaffRole($roleId)));
-        $contractorRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isContractorRole($roleId)));
-
-        $candidates = [
-            ...$this->ownerPlaces($company, $ownerRoles),
-            ...$this->designPlaces($company->id, $designRoles),
-            ...$this->executionPlaces($company->id, $executionRoles),
-            ...$this->contractorPlaces($company, $contractorRoles),
-        ];
-        // Spec 368: roles about the company's own staff. The company appears once in the list, with all its roles.
-        $companyPlace = [
-            'kind' => 'company', 'company_id' => $company->id, 'label' => $company->label, 'project_label' => null,
-            'project_id' => null, 'tender_id' => null, 'contract_id' => null,
-        ];
-        $companyRoleIds = $staffRoles;
-        $places = [];
-        foreach ($candidates as [$place, $candidateRoleIds]) {
-            $allowed = array_values(array_filter($candidateRoleIds, fn (string $roleId): bool => isset($roles[$roleId][$place['kind']])));
-            if ($place['kind'] === 'company') {
-                $companyRoleIds = [...$allowed, ...$companyRoleIds];
-            } elseif ($allowed !== []) {
-                $places[] = [...$place, 'role_ids' => $allowed];
-            }
-        }
-        if ($companyRoleIds !== []) {
-            array_unshift($places, [...$companyPlace, 'role_ids' => array_values(array_unique($companyRoleIds))]);
-        }
+        $places = $this->places($company);
 
         $people = DB::table('customer_accounts as account')
             ->leftJoin('customer_account_login_identities as identity', 'identity.customer_account_id', '=', 'account.id')
@@ -91,6 +61,51 @@ final readonly class CompanyRoleAssignmentOptions
                 ? (bool) DB::table('companies')->where('id', $company->id)->value('committee_members_ai_review')
                 : null,
         ]];
+    }
+
+    /**
+     * The places (company, projects, tenders, contracts) the company takes part in now, each with the ready-made roles
+     * it may hold there. Spec 369 part 2 gives a company's team its access from this same list, leaving out tenders the
+     * company has not registered for ($withOpenTenders false).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function places(Company $company, bool $withOpenTenders = true): array
+    {
+        $roles = $this->roles->readyMadeRolesFor($company->company_types);
+        $roleIds = array_keys($roles);
+        $ownerRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isOwnerRole($roleId)));
+        $designRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresDesignAppointment($roleId)));
+        $executionRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->requiresExecutionAppointment($roleId)));
+        $staffRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isCompanyStaffRole($roleId)));
+        $contractorRoles = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->isContractorRole($roleId)));
+
+        $candidates = [
+            ...$this->ownerPlaces($company, $ownerRoles),
+            ...$this->designPlaces($company->id, $designRoles),
+            ...$this->executionPlaces($company->id, $executionRoles),
+            ...$this->contractorPlaces($company, $contractorRoles, $withOpenTenders),
+        ];
+        // Spec 368: roles about the company's own staff. The company appears once in the list, with all its roles.
+        $companyPlace = [
+            'kind' => 'company', 'company_id' => $company->id, 'label' => $company->label, 'project_label' => null,
+            'project_id' => null, 'tender_id' => null, 'contract_id' => null,
+        ];
+        $companyRoleIds = $staffRoles;
+        $places = [];
+        foreach ($candidates as [$place, $candidateRoleIds]) {
+            $allowed = array_values(array_filter($candidateRoleIds, fn (string $roleId): bool => isset($roles[$roleId][$place['kind']])));
+            if ($place['kind'] === 'company') {
+                $companyRoleIds = [...$allowed, ...$companyRoleIds];
+            } elseif ($allowed !== []) {
+                $places[] = [...$place, 'role_ids' => $allowed];
+            }
+        }
+        if ($companyRoleIds !== []) {
+            array_unshift($places, [...$companyPlace, 'role_ids' => array_values(array_unique($companyRoleIds))]);
+        }
+
+        return $places;
     }
 
     /**
@@ -191,7 +206,7 @@ final readonly class CompanyRoleAssignmentOptions
      * @param  list<string>  $roleIds
      * @return list<array{0:array<string,?string>,1:list<string>}>
      */
-    private function contractorPlaces(Company $company, array $roleIds): array
+    private function contractorPlaces(Company $company, array $roleIds, bool $withOpenTenders = true): array
     {
         if ($roleIds === []) {
             return [];
@@ -213,7 +228,7 @@ final readonly class CompanyRoleAssignmentOptions
         foreach ($tenders as $tender) {
             $places[] = [$this->place('tender', (string) $tender->package_number, (string) $tender->project_label, (string) $tender->project_id, (string) $tender->id), $roleIds];
         }
-        $registering = array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->registersForTender($roleId)));
+        $registering = $withOpenTenders ? array_values(array_filter($roleIds, fn (string $roleId): bool => $this->roles->registersForTender($roleId))) : [];
         if ($registering !== []) {
             $open = DB::table('tender_packages as tender')
                 ->join('projects', 'projects.id', '=', 'tender.project_id')

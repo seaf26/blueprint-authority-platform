@@ -1,0 +1,121 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Your team contract
+  version: 0.1.0-your-team
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 369 part 1 (owner request 2026-12-17, design approved 2026-12-23). Each company keeps its own team: a size and
+    who does each job, one team per company type it has. Jobs stand for existing roles; saving a team gives no access
+    yet (part 2).
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/team:
+    get:
+      operationId: getCompanyTeam
+      summary: Read the caller's own company team, the fixed job lists and the company's people.
+      description: >-
+        Any active account reads its own company's teams. can_edit is true for company administrators. team_size is
+        null and record_version is 0 until the first save. People who are no longer active are left out.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The teams.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyTeamEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { description: No active company account. }
+    put:
+      operationId: setCompanyTeam
+      summary: A company administrator saves one team.
+      description: >-
+        assignments may name only the jobs the chosen size shows; a job left out is saved with nobody. Each person must
+        be an active account of the same company. record_version must match the saved version (409 otherwise).
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [company_type, record_version, team_size, assignments]
+              properties:
+                company_type: { type: string, enum: [Owner, Consultant, Contractor] }
+                record_version: { type: integer, minimum: 0 }
+                team_size: { $ref: '#/components/schemas/TeamSize' }
+                assignments: { $ref: '#/components/schemas/Assignments' }
+      responses:
+        '200':
+          description: The teams after the save.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyTeamEnvelope' } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { description: Not a company administrator. }
+        '409': { description: record_version is stale. }
+        '422': { description: Unknown size or job, a job the size does not show, or a person who is not in the company. }
+components:
+  schemas:
+    TeamSize: { type: string, enum: [s, m, l] }
+    Assignments:
+      type: object
+      description: job id → the accounts that do it (at most 20).
+      additionalProperties: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+    CompanyTeamEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [can_edit, people, teams]
+          properties:
+            can_edit: { type: boolean }
+            access_changes:
+              description: Only on a save — how much access the team gave and took back (spec 369 part 2).
+              type: object
+              required: [given, removed]
+              properties:
+                given: { type: integer, minimum: 0 }
+                removed: { type: integer, minimum: 0 }
+            people:
+              type: array
+              items:
+                type: object
+                required: [account_id, label, email]
+                properties:
+                  account_id: { type: string, format: uuid }
+                  label: { type: string }
+                  email: { type: [string, 'null'] }
+            teams:
+              type: array
+              items:
+                type: object
+                required: [company_type, team_size, assignments, record_version, jobs, sizes, different_people]
+                properties:
+                  company_type: { type: string, enum: [Owner, Consultant, Contractor] }
+                  my_jobs:
+                    type: array
+                    description: The reader's own jobs at the saved size, including jobs folded into them (spec 369 part 3).
+                    items: { type: string }
+                  team_size: { oneOf: [ { $ref: '#/components/schemas/TeamSize' }, { type: 'null' } ] }
+                  assignments: { $ref: '#/components/schemas/Assignments' }
+                  record_version: { type: integer, minimum: 0 }
+                  jobs:
+                    type: array
+                    items:
+                      type: object
+                      required: [job_id, role_ids]
+                      properties:
+                        job_id: { type: string }
+                        role_ids: { type: array, items: { type: string } }
+                  different_people:
+                    type: array
+                    description: Pairs of jobs the app does not let one person do on the same record.
+                    items: { type: array, minItems: 2, maxItems: 2, items: { type: string } }
+                  sizes:
+                    type: object
+                    description: For each size, the jobs it shows and, for each hidden job, the shown job that does it.
+                    additionalProperties:
+                      type: object
+                      required: [shown, folded]
+                      properties:
+                        shown: { type: array, items: { type: string } }
+                        folded: { type: object, additionalProperties: { type: string } }

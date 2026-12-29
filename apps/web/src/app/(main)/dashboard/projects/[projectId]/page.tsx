@@ -31,6 +31,7 @@ import {
 } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { myTeamStages } from "@/server/team/my-team-stages";
 
 import {
   type AppointmentRow,
@@ -266,6 +267,7 @@ async function ProjectOverviewContent({
           : undefined,
         contractCount: contracts?.length ?? null,
         companyTypes,
+        myStages: await myTeamStages(handle),
       })
     : [];
   const stage = knownProjectStage(readinessResult, contractsResult, homeKindFor(companyTypes) === "owner");

@@ -33,6 +33,7 @@ import {
 } from "@/navigation/sidebar/project-route";
 import { PROJECT_STAGE_ICONS } from "@/navigation/sidebar/project-stage-icons";
 import { soleContractOf } from "@/navigation/sidebar/remembered-work-context.mjs";
+import { onlyMyStages } from "@/navigation/sidebar/team-stages";
 import { tenderIdFromPath, tenderPagesFor } from "@/navigation/sidebar/tender-pages";
 
 import { useAiAssistantAvailable } from "../../projects/[projectId]/assistant/ai-assistant";
@@ -43,6 +44,7 @@ import { useChooseWorkContext, useWorkContext } from "../work-context";
 import { publishProjectRoute } from "./project-route-store";
 import { useBoqSheetsAccess } from "./use-boq-sheets-access";
 import { useContractAccess, useRefusedContractPages } from "./use-contract-access";
+import { useMyTeamStages } from "./use-my-team-stages";
 import { useNavCounts } from "./use-nav-counts";
 import { useTeamChatAccess } from "./use-team-chat-access";
 import { useTenderMenu } from "./use-tender-menu";
@@ -53,6 +55,12 @@ import { useTenderMenu } from "./use-tender-menu";
  * It sits between the person's own work (Home, Projects) and the company pages, on every page.
  */
 /** Spoken with the Team chat badge (owner request 16 Dec 2026). */
+/** Spec 369 part 3: the switch under the stages when some are not part of this person's job. */
+const MY_STAGES: Record<DashboardLocale, { all: string; mine: string }> = {
+  en: { all: "Show all stages", mine: "Show only my stages" },
+  ar: { all: "عرض كل المراحل", mine: "عرض مراحلي فقط" },
+};
+
 const TEAM_CHAT_UNREAD: Record<DashboardLocale, string> = {
   en: "Unread team chat messages: {count}",
   ar: "رسائل غير مقروءة في محادثة الفريق: {count}",
@@ -145,6 +153,12 @@ export function ProjectRouteNav({
     ],
   );
   const active = activeRouteOf(stages, pathname);
+  // Spec 369 part 3: a person with a job on the company's team sees their own stages; the rest are one press away.
+  // A tender role already sees only its tender.
+  const team = useMyTeamStages(project.reach.kind !== "tender");
+  const myStages = onlyMyStages(stages, team.mine, active.stage?.id);
+  const hasOtherStages = myStages.length < stages.length;
+  const shownStages = team.showAll ? stages : myStages;
   // Owner request 16 Dec 2026: Team chat has its own line under the stages, not inside Records.
   const teamChat = useMemo(
     () =>
@@ -199,10 +213,10 @@ export function ProjectRouteNav({
         <SidebarGroupContent>
           <nav aria-label={copy.projectRoute}>
             <SidebarMenu className="gap-0">
-              {stages.map((stage, index) => {
+              {shownStages.map((stage, index) => {
                 const current = active.stage?.id === stage.id;
                 const Icon = PROJECT_STAGE_ICONS[stage.id];
-                const last = index === stages.length - 1;
+                const last = index === shownStages.length - 1;
                 const stageIsPage = current && !active.page && stage.pages.length === 0;
                 const canUnfold = !current && stage.pages.length > 0 && !rail;
                 const showPages = (current || openStages.includes(stage.id)) && stage.pages.length > 0 && !rail;
@@ -294,6 +308,17 @@ export function ProjectRouteNav({
               })}
             </SidebarMenu>
           </nav>
+          {hasOtherStages && !rail ? (
+            <button
+              type="button"
+              data-testid="nav-my-stages-toggle"
+              aria-pressed={team.showAll}
+              onClick={team.toggle}
+              className="text-muted-foreground hover:text-sidebar-foreground mt-1 rounded-md px-2 py-1.5 text-start text-xs underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+            >
+              {team.showAll ? MY_STAGES[locale].mine : MY_STAGES[locale].all}
+            </button>
+          ) : null}
           {teamChat || aiAvailable ? (
             <SidebarMenu className="mt-1">
               {teamChat ? (

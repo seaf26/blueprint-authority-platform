@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Truck,
   Users,
+  UsersRound,
   Warehouse,
 } from "lucide-react";
 
@@ -281,6 +282,13 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Contractor"],
       },
       {
+        id: "company-team",
+        title: "Your team",
+        url: "/dashboard/company/team",
+        icon: UsersRound,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+      },
+      {
         id: "access-administration",
         title: "Role access",
         url: "/dashboard/access",
@@ -385,6 +393,7 @@ export function sidebarItemsFor(
     "company-attendance": messages.companyAttendance,
     "company-profile": messages.companyProfile,
     "company-equipment": messages.companyEquipment,
+    "company-team": messages.companyTeam,
     library: messages.library,
     "company-rates": messages.companyRates,
     "company-price-buildups": messages.companyPriceBuildups,

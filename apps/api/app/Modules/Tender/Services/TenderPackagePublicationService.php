@@ -145,6 +145,8 @@ final readonly class TenderPackagePublicationService
                         TenderAccess::applyIntent($projectId, $actor->company_id, $actor->id, $input['command_id'], $packageId);
                         // Owner decision 2026-12-18: the publisher can open and run the tender straight away.
                         $this->grants->issueTenderPublisherGrant($actor->id, $role, $projectId, $packageId, request()->ip() ?? '127.0.0.1');
+                        // Spec 369 part 2: the company's team gets its access here by itself.
+                        \App\Modules\IdentityAccess\Services\TeamAccessSync::later((string) $actor->company_id);
                     }
 
                     return ['status' => 'published', 'record' => $issued];

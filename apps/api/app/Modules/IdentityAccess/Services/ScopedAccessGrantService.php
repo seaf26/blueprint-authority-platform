@@ -27,6 +27,8 @@ use Illuminate\Support\Str;
 
 final readonly class ScopedAccessGrantService
 {
+    private const TEAM_GRANT_YEARS = 5;
+
     public function __construct(
         private DatabaseManager $database,
         private CustomerAccountRepository $accounts,
@@ -38,6 +40,7 @@ final readonly class ScopedAccessGrantService
         private CompanyWideRoleSync $companyWideRoles,
         private AppendSharedAuditEvent $sharedAuditEvents,
         private ScopedGrantRoleCatalogue $roles,
+        private CompanyTeamRoles $teamRoles,
     ) {}
 
     public function issue(IssueScopedAccessGrant $command): ScopedAccessGrant
@@ -267,6 +270,10 @@ final readonly class ScopedAccessGrantService
                 $until = Carbon::parse($grant->effective_until);
             }
         }
+        // Spec 369 part 2: whoever the company named for its tenders in "Your team" registers the same way.
+        if ($until === null && in_array('contractor-contracts-manager', $this->teamRoles->rolesOf((string) $account->company_id, (string) $account->id), true)) {
+            $until = $now->copy()->addYear();
+        }
 
         return $until;
     }
@@ -379,6 +386,100 @@ final readonly class ScopedAccessGrantService
             ));
         }
         $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));
+    }
+
+    /**
+     * Spec 369 part 2: access a company's own team gives by itself. The person named for a job in "Your team" gets one
+     * of that job's roles in one place the company takes part in, with the role's ready-made permissions. The caller
+     * (TeamAccessSync) has already checked the company may hold the role there. Returns null when the person already
+     * holds that role in that place, or the role has no ready-made permissions for it.
+     *
+     * @param  array<string,mixed>  $place  kind, company_id, project_id, tender_id, contract_id
+     */
+    public function issueTeamGrant(string $customerAccountId, string $roleId, array $place, string $actorCustomerAccountId, string $actorIpAddress): ?ScopedAccessGrant
+    {
+        $kind = (string) ($place['kind'] ?? '');
+        $permissionIds = $this->roles->defaultPermissions($roleId, $kind);
+        $account = $this->accounts->find($customerAccountId);
+        if ($permissionIds === [] || $account === null || $account->status !== 'active' || $this->roles->isProtected($roleId)) {
+            return null;
+        }
+        try {
+            $scope = ScopedGrantScope::fromStored($kind, $place['company_id'] ?? null, $place['project_id'] ?? null, $place['tender_id'] ?? null, $place['contract_id'] ?? null);
+        } catch (DomainException) {
+            return null;
+        }
+        if ($scope->kind === 'company' && $scope->companyId !== $account->company_id) {
+            return null;
+        }
+        $now = now();
+        if ($this->grants->activeForCustomerAccountAt($account->id, $now)->contains(fn (ScopedAccessGrant $grant): bool => $grant->role_id === $roleId
+            && $grant->scope_kind === $scope->kind && $grant->scope_company_id === $scope->companyId && $grant->scope_project_id === $scope->projectId
+            && $grant->scope_tender_id === $scope->tenderId && $grant->scope_contract_id === $scope->contractId)) {
+            return null;
+        }
+        $until = $now->copy()->addYears(self::TEAM_GRANT_YEARS);
+
+        $grant = $this->grants->save(new ScopedAccessGrant([
+            'id' => (string) Str::uuid(),
+            'customer_account_id' => $account->id,
+            'company_id' => $account->company_id,
+            'role_id' => $roleId,
+            'permission_ids' => $permissionIds,
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => $scope->kind,
+            'scope_company_id' => $scope->companyId,
+            'scope_project_id' => $scope->projectId,
+            'scope_tender_id' => $scope->tenderId,
+            'scope_contract_id' => $scope->contractId,
+            'effective_from' => $now,
+            'effective_until' => $until,
+            'grantor_customer_account_id' => $actorCustomerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+        ]));
+        $this->recordChange('issued', $grant, $actorCustomerAccountId, $actorIpAddress, 'Named for this job in the company team.', null, new ScopedGrantMutationAuthorization(
+            'company-team:'.$account->company_id,
+            1,
+            $account->company_id,
+            'company-team',
+            $now,
+            $until,
+            $permissionIds,
+        ));
+        $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($account->id));
+
+        return $grant;
+    }
+
+    /** Spec 369 part 2: takes back access the team gave by itself, once the person no longer does that job. */
+    public function revokeTeamGrant(string $grantId, string $actorCustomerAccountId, string $actorIpAddress): bool
+    {
+        $grant = $this->grants->findForUpdate($grantId);
+        if ($grant === null || $grant->status !== 'active') {
+            return false;
+        }
+        $previous = $this->snapshot($grant);
+        $grant->status = 'revoked';
+        $grant->revoked_at = now();
+        $grant->record_version++;
+        $grant->grant_version++;
+        $grant = $this->grants->save($grant);
+        $this->recordChange('revoked', $grant, $actorCustomerAccountId, $actorIpAddress, 'No longer named for this job in the company team.', $previous, new ScopedGrantMutationAuthorization(
+            'company-team:'.$grant->company_id,
+            1,
+            $grant->company_id,
+            'company-team',
+            $grant->effective_from,
+            $grant->effective_until,
+            $grant->permission_ids,
+        ));
+        $accountId = $grant->customer_account_id;
+        $this->database->afterCommit(fn () => $this->projectProjections->invalidateCustomerAccount($accountId));
+
+        return true;
     }
 
     /**
@@ -531,7 +632,7 @@ final readonly class ScopedAccessGrantService
                 $old->id, $command->actorCustomerAccountId, $old->record_version, $command->reason, $command->actorIpAddress, $command->authenticatedUserId,
             ));
 
-            return $this->issue(new IssueScopedAccessGrant(
+            $new = $this->issue(new IssueScopedAccessGrant(
                 (string) Str::uuid(),
                 $old->customer_account_id,
                 $old->role_id,
@@ -546,6 +647,11 @@ final readonly class ScopedAccessGrantService
                 $command->actorIpAddress,
                 $command->authenticatedUserId,
             ));
+            // Spec 369: a role the company's team gave stays the team's, so leaving the job still takes it back.
+            $this->database->table('company_team_grants')->where('scoped_access_grant_id', $old->id)
+                ->update(['scoped_access_grant_id' => $new->id, 'updated_at' => now()]);
+
+            return $new;
         });
     }
 

@@ -15,6 +15,7 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
+import { myTeamStages } from "@/server/team/my-team-stages";
 
 import type { ProjectStageKey } from "./_components/project-parts";
 import { loadHomeAttendance } from "./_home/home-attendance";
@@ -64,6 +65,7 @@ export default async function Page() {
   if (kind === "portfolio") redirect("/dashboard/projects");
 
   const projects = await permittedProjects(handle);
+  const myStages = await myTeamStages(handle);
   if (projects.status === "unauthenticated") redirect("/auth/v2/login");
   const list: { id: string; label: string; query?: string; href?: string }[] =
     projects.status === "ready" ? projects.projects.map(({ id, label }) => ({ id, label })) : [];
@@ -166,7 +168,7 @@ export default async function Page() {
   ): ProjectPart[] => {
     // An outside design company opens a project only through one discipline's Design view; nothing else is offered.
     if (project.query) return [];
-    const input = { projectId: project.id, companyTypes: account.customer.companyTypes };
+    const input = { projectId: project.id, companyTypes: account.customer.companyTypes, myStages };
     if (kind !== "contractor")
       return projectPartsFor(locale, {
         ...input,
@@ -279,6 +281,7 @@ export default async function Page() {
           ? projectPartsFor(locale, {
               projectId: row.projectId,
               companyTypes: account.customer.companyTypes,
+              myStages,
               contractId: row.contractId,
               contractCount: null,
               reach: { kind: "contract", contractId: row.contractId },

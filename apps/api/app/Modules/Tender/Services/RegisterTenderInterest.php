@@ -80,6 +80,9 @@ final readonly class RegisterTenderInterest
                     $role = $granted->role_id;
                 }
 
+                // Spec 369 part 2: the company's team gets its access to this tender by itself.
+                \App\Modules\IdentityAccess\Services\TeamAccessSync::later((string) $actor->company_id);
+
                 return ['status' => 'registered'] + $this->registrations->register([
                     'command_id' => $input['command_id'],
                     'fingerprint' => $fingerprint,

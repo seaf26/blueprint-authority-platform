@@ -153,6 +153,11 @@ final class CompanyAdministratorGrantTest extends TestCase
             $command->id, $command->customerAccountId, $command->roleId, $command->permissionIds, $command->scope, $command->effectiveFrom, $command->effectiveUntil,
             $command->actorCustomerAccountId, [], ['phases' => ['ALL_PHASES'], 'disciplines' => ['Structural'], 'recordStates' => ['ALL_RECORD_STATES']], 'site team', '192.0.2.1',
         ));
+        // Spec 369: this role came from the company's team.
+        DB::table('company_team_grants')->insert([
+            'id' => (string) Str::uuid(), 'company_id' => $grant->company_id, 'customer_account_id' => $grant->customer_account_id, 'role_id' => $grant->role_id,
+            'scope_key' => 'contract:'.$this->contract, 'scoped_access_grant_id' => $grant->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $changed = $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
             $grant->id, $this->contractorAdmin, $grant->record_version, ['Structural', 'Architectural'], 'finishing works', '192.0.2.1',
@@ -163,6 +168,7 @@ final class CompanyAdministratorGrantTest extends TestCase
         self::assertSame($grant->scope_contract_id, $changed->scope_contract_id);
         self::assertSame($grant->effective_until->toIso8601String(), $changed->effective_until->toIso8601String());
         self::assertSame('revoked', ScopedAccessGrant::query()->findOrFail($grant->id)->status);
+        self::assertSame($changed->id, DB::table('company_team_grants')->value('scoped_access_grant_id'), 'Leaving the job must still take the new role back.');
         // Same disciplines again, an outdated version, or a role without disciplines is refused.
         $this->assertDenied(fn () => $this->service()->changeDisciplines(new ChangeScopedAccessGrantDisciplines(
             $changed->id, $this->contractorAdmin, $changed->record_version, ['Architectural', 'Structural'], 'again', '192.0.2.1',

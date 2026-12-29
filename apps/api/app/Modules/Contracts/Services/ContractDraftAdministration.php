@@ -84,6 +84,8 @@ final readonly class ContractDraftAdministration
                 $lines = $this->fillFromAwardedBid($contractId, $package, $loa, $metadata->id, $now);
                 $this->event('contracts.draft.created', $contractId, (string) $package->owner_company_id, (string) $package->project_id, ['tender_id' => $package->id, 'letter_of_award_id' => $loa->id, 'boq_lines_from_bid' => $lines], $now);
                 $created = true;
+                // Spec 369 part 2: the company's team gets its access here by itself.
+                \App\Modules\IdentityAccess\Services\TeamAccessSync::later((string) $package->owner_company_id, (string) $loa->company_id);
             },
         ));
 

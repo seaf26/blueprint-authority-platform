@@ -106,6 +106,7 @@ use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\ChangeCurrentUserPasswordController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyInvitationsController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanyProfileController;
+use App\Modules\IdentityAccess\Http\Controllers\CompanyTeamController;
 use App\Modules\IdentityAccess\Http\Controllers\CompanySetupController;
 use App\Modules\IdentityAccess\Http\Controllers\ConsultantCompaniesController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
@@ -452,6 +453,10 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:10,1')->name('identity-access.company.profile.logo.upload');
         Route::post('company/profile/logo/commands:remove', [CompanyProfileController::class, 'removeLogo'])
             ->middleware('throttle:10,1')->name('identity-access.company.profile.logo.remove');
+        // Spec 369 part 1: each company's own team (size and who does each job).
+        Route::get('company/team', [CompanyTeamController::class, 'show'])->name('identity-access.company.team.show');
+        Route::put('company/team', [CompanyTeamController::class, 'update'])
+            ->middleware('throttle:30,1')->name('identity-access.company.team.update');
         // Owner request 2026-12-09: each company's private rate library, price build-ups and output check (spec 346)
         Route::get('company/rate-items', [CompanyRateLibraryController::class, 'items'])->name('company-rates.items.index');
         Route::get('company/work-categories', [CompanyRateLibraryController::class, 'categories'])->name('company-rates.categories.index');

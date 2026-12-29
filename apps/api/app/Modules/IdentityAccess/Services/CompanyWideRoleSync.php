@@ -13,6 +13,9 @@ use Illuminate\Support\Str;
  * grant (derived_from_grant_id = the whole-company grant), so the rest of the app reads it
  * like any other grant. When the whole-company grant is no longer active, the grants it gave are removed with it.
  *
+ * A whole-company role that came from the company's team (spec 369) is left out: TeamAccessSync gives each place itself,
+ * and an administrator may take one place back, which this sync would otherwise give again.
+ *
  * A company's records: owner company = its projects, tenders and contracts; contractor = the tenders it registered for
  * and the contracts it won; consultant = the projects it is appointed to design and the contracts it supervises.
  */
@@ -44,7 +47,10 @@ final readonly class CompanyWideRoleSync
             $types = is_array($types) ? array_values(array_filter($types, 'is_string')) : [];
             $sources = DB::table('scoped_access_grants')->where('company_id', $companyId)->where('scope_kind', 'company')
                 ->where('status', 'active')->whereNull('derived_from_grant_id')
-                ->where('effective_from', '<=', $now)->where('effective_until', '>', $now)->get();
+                ->where('effective_from', '<=', $now)->where('effective_until', '>', $now)
+                ->whereNotExists(fn ($query) => $query->from('company_team_grants')
+                    ->whereColumn('company_team_grants.scoped_access_grant_id', 'scoped_access_grants.id'))
+                ->get();
             $activeIds = $sources->pluck('id')->map(fn ($id): string => (string) $id)->all();
 
             // Remove what a whole-company role gave once that role is gone.

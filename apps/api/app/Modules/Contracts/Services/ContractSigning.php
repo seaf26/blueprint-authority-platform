@@ -76,6 +76,12 @@ final readonly class ContractSigning
                 $this->event('contracts.activated', $contract, $actor->id, $roleId, ['content_digest' => $contentDigest, 'contract_value_minor' => $workspace['totals']['contract_value_minor']], $now);
                 $contract = DB::table('contracts')->where('id', $contractId)->first() ?? $contract;
                 $outcome = 'activated';
+                // Spec 369 part 2: the contract is live, so each company's team gets its site access by itself.
+                \App\Modules\IdentityAccess\Services\TeamAccessSync::later(
+                    (string) $contract->owner_company_id,
+                    (string) $contract->awarded_company_id,
+                    ...DB::table('execution_appointments')->where('contract_id', $contractId)->where('status', 'active')->pluck('company_id')->map(static fn ($id): string => (string) $id)->all(),
+                );
             }
 
             return ['status' => 'signed', 'data' => $this->state($contract, $outcome, $contentDigest)];

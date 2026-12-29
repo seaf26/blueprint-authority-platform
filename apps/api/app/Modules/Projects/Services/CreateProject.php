@@ -105,6 +105,8 @@ final readonly class CreateProject
                 'occurred_at' => $now,
             ]);
             $this->grants->issueProjectCreatorGrant($account->id, $role, $projectId, (string) $ipAddress);
+            // Spec 369 part 2: the company's team gets its access here by itself.
+            \App\Modules\IdentityAccess\Services\TeamAccessSync::later((string) $account->company_id);
             DB::table('project_creation_commands')->insert([
                 'id' => (string) Str::uuid(),
                 'actor_customer_account_id' => $account->id,
