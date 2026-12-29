@@ -1,3 +1,4 @@
+import type { PaymentStepNoticeCode } from "../../lib/notifications/payment-step-notices.mjs";
 import type { ProjectReach } from "../../navigation/sidebar/project-reach.mjs";
 
 export type PermittedProject = {
@@ -2649,7 +2650,7 @@ export type DesignReviewQueueResult =
   | { status: "unavailable" };
 
 export type ProjectNotificationsResult =
-  | { status: "ready"; items: Array<{ id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "payment-variation-order-decision-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered" | "tender-prequalification-decision-recorded" | "tender-evaluation-committee-assigned" | "tender-alternative-decision-recorded" | "site-rfi-answer-issued" | "site-meeting-action-completed"; targetPath: string; readAt: string | null; occurredAt: string }> }
+  | { status: "ready"; items: Array<{ id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-revision-ceo-approved" | "design-revision-ceo-rejected" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "payment-variation-order-decision-recorded" | PaymentStepNoticeCode | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered" | "tender-prequalification-decision-recorded" | "tender-evaluation-committee-assigned" | "tender-alternative-decision-recorded" | "site-rfi-answer-issued" | "site-meeting-action-completed"; targetPath: string; readAt: string | null; occurredAt: string }> }
   | { status: "unauthenticated" }
   | { status: "inaccessible" }
   | { status: "unavailable" };

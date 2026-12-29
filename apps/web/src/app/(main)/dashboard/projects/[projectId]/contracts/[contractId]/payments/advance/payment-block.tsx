@@ -30,7 +30,7 @@ export function PaymentBlock({
   const left = typeof amount === "number" && typeof paid === "number" ? Math.max(0, amount - paid) : null;
 
   return (
-    <div className="space-y-4 text-sm">
+    <div id={`payment-${payment.id}`} tabIndex={-1} className="scroll-mt-20 space-y-4 text-sm">
       {typeof amount === "number" && left !== null ? (
         <dl className="grid gap-3 sm:grid-cols-3">
           <Figure label={copy.toPay}>{money(amount)}</Figure>

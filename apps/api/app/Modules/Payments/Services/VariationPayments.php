@@ -7,6 +7,7 @@ use App\Modules\Contracts\DTOs\ContractPaymentRules;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
@@ -21,14 +22,15 @@ use Illuminate\Support\Str;
  */
 final readonly class VariationPayments
 {
-    private const CHECK = ['permission' => 'payments.ipc.qs-certify', 'role' => 'execution-quantity-surveyor', 'state' => 'submitted'];
+    public const CHECK = ['permission' => 'payments.ipc.qs-certify', 'role' => 'execution-quantity-surveyor', 'state' => 'submitted'];
 
-    private const CERTIFY = ['permission' => 'payments.ipc.re-certify', 'role' => 'execution-resident-engineer', 'state' => 'qs-certified'];
+    public const CERTIFY = ['permission' => 'payments.ipc.re-certify', 'role' => 'execution-resident-engineer', 'state' => 'qs-certified'];
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
+        private PaymentStepNotices $notices,
     ) {}
 
     /**
@@ -150,7 +152,8 @@ final readonly class VariationPayments
                 'command_id' => $commandId, 'claim_id' => $claimId, 'actor_customer_account_id' => $account->id,
                 'command_fingerprint' => $fingerprint, 'result' => json_encode(['claimId' => $claimId], JSON_THROW_ON_ERROR), 'created_at' => $at,
             ]);
-            $this->audit('variation-claim', $account->id, $account->company_id, $contract, $claimId, ['variationOrderId' => $variation->id, 'basisPoints' => $basisPoints]);
+            $step = $this->audit('variation-claim', $account->id, $account->company_id, $contract, $claimId, ['variationOrderId' => $variation->id, 'basisPoints' => $basisPoints]);
+            $this->tell($step, $contract, $account->id, [self::CHECK['permission']]);
 
             return ['status' => 'claimed', 'claim_id' => $claimId];
         }, 3);
@@ -160,7 +163,7 @@ final readonly class VariationPayments
     public function check(User $user, string $contractId, string $claimId, int $basisPoints, ?string $reason): array
     {
         return $this->step($user, $contractId, $claimId, function (object $claim, object $line, object $account, SiteContractSnapshot $contract) use ($basisPoints, $reason): array {
-            if (! $this->mayDecide($account->id, $contract, self::CHECK) || $claim->submitted_by_customer_account_id === $account->id) {
+            if (! self::decides($this->access, $account->id, $contract, self::CHECK) || $claim->submitted_by_customer_account_id === $account->id) {
                 return ['status' => 'denied'];
             }
             if ($line->checked_basis_points !== null) {
@@ -180,7 +183,8 @@ final readonly class VariationPayments
             DB::table('payment_ipc_claim_variation_lines')->where('id', $line->id)->update([
                 'checked_basis_points' => $basisPoints, 'checked_reason' => $basisPoints === (int) $line->claimed_basis_points ? null : $reason, 'updated_at' => $at,
             ]);
-            $this->audit('variation-check', $account->id, $account->company_id, $contract, (string) $claim->id, ['basisPoints' => $basisPoints]);
+            $step = $this->audit('variation-check', $account->id, $account->company_id, $contract, (string) $claim->id, ['basisPoints' => $basisPoints]);
+            $this->tell($step, $contract, $account->id, [self::CERTIFY['permission']], [$claim->submitted_by_customer_account_id]);
 
             return ['status' => 'checked'];
         });
@@ -191,7 +195,7 @@ final readonly class VariationPayments
     {
         return $this->step($user, $contractId, $claimId, function (object $claim, object $line, object $account, SiteContractSnapshot $contract) use ($basisPoints, $reason): array {
             $decision = DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $claim->id)->lockForUpdate()->first();
-            if (! $this->mayDecide($account->id, $contract, self::CERTIFY) || $claim->submitted_by_customer_account_id === $account->id
+            if (! self::decides($this->access, $account->id, $contract, self::CERTIFY) || $claim->submitted_by_customer_account_id === $account->id
                 || $decision?->qs_customer_account_id === $account->id) {
                 return ['status' => 'denied'];
             }
@@ -214,7 +218,8 @@ final readonly class VariationPayments
             DB::table('payment_ipc_claim_variation_lines')->where('id', $line->id)->update([
                 'certified_basis_points' => $basisPoints, 'certified_reason' => $basisPoints === (int) $line->checked_basis_points ? null : $reason, 'updated_at' => $at,
             ]);
-            $this->audit('variation-certify', $account->id, $account->company_id, $contract, (string) $claim->id, ['basisPoints' => $basisPoints]);
+            $step = $this->audit('variation-certify', $account->id, $account->company_id, $contract, (string) $claim->id, ['basisPoints' => $basisPoints]);
+            $this->tell($step, $contract, $account->id, ['ipc.owner-approve'], [$claim->submitted_by_customer_account_id]);
 
             return ['status' => 'certified'];
         });
@@ -236,7 +241,12 @@ final readonly class VariationPayments
             DB::table('payment_ipc_claim_variation_lines')->where('id', $line->id)->update([
                 'returned_at' => $at, 'returned_by_customer_account_id' => $account->id, 'returned_reason' => $reason, 'updated_at' => $at,
             ]);
-            $this->audit('variation-send-back', $account->id, $account->company_id, $contract, (string) $claim->id, []);
+            $step = $this->audit('variation-send-back', $account->id, $account->company_id, $contract, (string) $claim->id, []);
+            $this->tell($step, $contract, $account->id, [], [
+                $claim->submitted_by_customer_account_id,
+                DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $claim->id)->value('qs_customer_account_id'),
+                DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $claim->id)->value('re_customer_account_id'),
+            ]);
 
             return ['status' => 'sent-back'];
         });
@@ -299,8 +309,8 @@ final readonly class VariationPayments
             'certified_basis_points' => $line->certified_basis_points === null ? null : (int) $line->certified_basis_points,
             'certified_reason' => $line->certified_reason,
             'returned_reason' => $line->returned_reason,
-            'can_check' => $live && $stage === 'with-quantity-surveyor' && ! $mine && $this->mayDecide($accountId, $contract, self::CHECK),
-            'can_certify' => $live && $stage === 'with-resident-engineer' && ! $mine && $checkedBy !== $accountId && $this->mayDecide($accountId, $contract, self::CERTIFY),
+            'can_check' => $live && $stage === 'with-quantity-surveyor' && ! $mine && self::decides($this->access, $accountId, $contract, self::CHECK),
+            'can_certify' => $live && $stage === 'with-resident-engineer' && ! $mine && $checkedBy !== $accountId && self::decides($this->access, $accountId, $contract, self::CERTIFY),
             'can_approve' => $live && $stage === 'with-owner' && $this->ownerApprover($accountId, $companyId, $contract)
                 && ! $mine && $checkedBy !== $accountId
                 && DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $line->claim_id)->value('re_customer_account_id') !== $accountId,
@@ -317,7 +327,7 @@ final readonly class VariationPayments
             return $this->ownerApprover($accountId, $companyId, $contract);
         }
 
-        return $this->mayDecide($accountId, $contract, $line->checked_basis_points !== null ? self::CERTIFY : self::CHECK);
+        return self::decides($this->access, $accountId, $contract, $line->checked_basis_points !== null ? self::CERTIFY : self::CHECK);
     }
 
     private function approvedSince(object $returned): bool
@@ -336,9 +346,9 @@ final readonly class VariationPayments
     }
 
     /** @param array{permission:string,role:string,state:string} $step */
-    private function mayDecide(string $accountId, SiteContractSnapshot $contract, array $step): bool
+    public static function decides(ScopedAccessAuthorizer $access, string $accountId, SiteContractSnapshot $contract, array $step): bool
     {
-        return $this->access->allows(new ScopedAccessRequest(
+        return $access->allows(new ScopedAccessRequest(
             $accountId, $step['permission'], ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::Execution, now(),
             [$step['role']], phase: 'Execution', recordState: $step['state'],
         ));
@@ -365,14 +375,23 @@ final readonly class VariationPayments
         return $currency === null ? null : (string) $currency;
     }
 
-    /** @param array<string,mixed> $metadata */
-    private function audit(string $action, string $accountId, string $companyId, SiteContractSnapshot $contract, string $claimId, array $metadata): void
+    /** @param list<string> $permissions @param list<string|null> $people */
+    private function tell(string $stepId, SiteContractSnapshot $contract, string $actorId, array $permissions, array $people = []): void
     {
+        $this->notices->send(VariationClaimStepNoticeResolver::SOURCE_TYPE, $stepId, $contract, $actorId, $permissions, $people);
+    }
+
+    /** @param array<string,mixed> $metadata @return string the id of this step */
+    private function audit(string $action, string $accountId, string $companyId, SiteContractSnapshot $contract, string $claimId, array $metadata): string
+    {
+        $id = (string) Str::uuid();
         $at = now();
         DB::table('payment_ipc_audits')->insert([
-            'id' => (string) Str::uuid(), 'action' => 'payments.ipc.'.$action, 'actor_customer_account_id' => $accountId,
+            'id' => $id, 'action' => 'payments.ipc.'.$action, 'actor_customer_account_id' => $accountId,
             'company_id' => $companyId, 'project_id' => $contract->projectId, 'contract_id' => $contract->id,
             'record_id' => $claimId, 'metadata' => json_encode((object) $metadata, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at,
         ]);
+
+        return $id;
     }
 }

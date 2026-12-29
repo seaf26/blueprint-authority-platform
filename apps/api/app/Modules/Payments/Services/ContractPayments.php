@@ -40,6 +40,7 @@ final readonly class ContractPayments
         private SiteContractSourceReader $contracts,
         private FileVersionRepository $files,
         private RetentionRelease $retention,
+        private PaymentStepNotices $notices,
     ) {}
 
     /** What the advance of this contract comes to, or null when its rules give none. @return array<string,mixed>|null */
@@ -227,7 +228,8 @@ final readonly class ContractPayments
                 'transferred_at' => CarbonImmutable::parse($input['transferred_at'])->utc(), 'evidence_file_version_ids' => json_encode($input['evidence_file_version_ids'], JSON_THROW_ON_ERROR),
                 'verifying_customer_account_id' => $account->id, 'command_id' => $input['command_id'], 'command_fingerprint' => $fingerprint, 'verified_at' => $at, 'created_at' => $at,
             ]);
-            $this->audit($account, $contract, 'payments.contract.payment.transfer', $payableId, ['transferId' => $id, 'amountMinor' => $input['amount_minor'], 'transferReference' => $input['transfer_reference']]);
+            $step = $this->audit($account, $contract, 'payments.contract.payment.transfer', $payableId, ['transferId' => $id, 'amountMinor' => $input['amount_minor'], 'transferReference' => $input['transfer_reference']]);
+            $this->notices->send(ContractPaymentStepNoticeResolver::SOURCE_TYPE, $step, $contract, (string) $account->id, ['payment.receipt.confirm']);
 
             return ['status' => 'saved', 'id' => $id];
         });
@@ -243,7 +245,7 @@ final readonly class ContractPayments
             $transfer = DB::table('payment_contract_transfers as transfer')
                 ->join('payment_contract_payables as payable', 'payable.id', '=', 'transfer.payable_id')
                 ->where('transfer.id', $transferId)->where('payable.contract_id', $contract->id)
-                ->first(['transfer.id', 'transfer.payable_id', 'transfer.verifying_customer_account_id']);
+                ->first(['transfer.id', 'transfer.payable_id', 'transfer.verifying_customer_account_id', 'payable.approved_by_customer_account_id']);
             if ($transfer === null) {
                 return ['status' => 'not-found'];
             }
@@ -261,7 +263,8 @@ final readonly class ContractPayments
             $id = (string) Str::uuid();
             $at = now();
             DB::table('payment_contract_receipts')->insert(['id' => $id, 'transfer_id' => $transferId, 'receipt_customer_account_id' => $account->id, 'command_id' => $commandId, 'received_at' => $at, 'created_at' => $at]);
-            $this->audit($account, $contract, 'payments.contract.payment.receipt', (string) $transfer->payable_id, ['transferId' => $transferId, 'receiptId' => $id]);
+            $step = $this->audit($account, $contract, 'payments.contract.payment.receipt', (string) $transfer->payable_id, ['transferId' => $transferId, 'receiptId' => $id]);
+            $this->notices->send(ContractPaymentStepNoticeResolver::SOURCE_TYPE, $step, $contract, (string) $account->id, [], [(string) $transfer->verifying_customer_account_id, (string) $transfer->approved_by_customer_account_id]);
 
             return ['status' => 'saved', 'id' => $id];
         });
@@ -299,7 +302,8 @@ final readonly class ContractPayments
             ...$money, 'deductions' => json_encode($money['deductions'], JSON_THROW_ON_ERROR),
             'approved_by_customer_account_id' => $account->id, 'command_id' => $commandId, 'command_fingerprint' => $fingerprint, 'approved_at' => $at, 'created_at' => $at,
         ]);
-        $this->audit($account, $contract, 'payments.contract.'.$kind.'.approve', $id, ['amountMinor' => $money['amount_minor'], 'currency' => $currency]);
+        $step = $this->audit($account, $contract, 'payments.contract.'.$kind.'.approve', $id, ['amountMinor' => $money['amount_minor'], 'currency' => $currency]);
+        $this->notices->send(ContractPaymentStepNoticeResolver::SOURCE_TYPE, $step, $contract, (string) $account->id, ['payment.installment.verify', 'payment.receipt.confirm']);
 
         return ['status' => 'saved', 'id' => $id];
     }
@@ -331,14 +335,17 @@ final readonly class ContractPayments
         return hash('sha256', json_encode([(string) $account->id, $contractId, $target, $input], JSON_THROW_ON_ERROR));
     }
 
-    /** @param array<string,mixed> $metadata */
-    private function audit(object $account, SiteContractSnapshot $contract, string $action, string $recordId, array $metadata): void
+    /** @param array<string,mixed> $metadata @return string the id of this step */
+    private function audit(object $account, SiteContractSnapshot $contract, string $action, string $recordId, array $metadata): string
     {
+        $id = (string) Str::uuid();
         $at = now();
         DB::table('payment_contract_audits')->insert([
-            'id' => (string) Str::uuid(), 'action' => $action, 'actor_customer_account_id' => $account->id, 'company_id' => $account->company_id,
+            'id' => $id, 'action' => $action, 'actor_customer_account_id' => $account->id, 'company_id' => $account->company_id,
             'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'record_id' => $recordId,
             'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at,
         ]);
+
+        return $id;
     }
 }

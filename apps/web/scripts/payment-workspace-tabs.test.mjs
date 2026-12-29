@@ -24,7 +24,7 @@ test("Contract payment page groups sections into To do, History, Variations and 
   assert.match(tabs, /data-\[state=inactive\]:hidden/);
   // Notice links open the tab that holds the card before it is focused.
   assert.match(tabs, /#ipc-\(\?:claim\|owner-dispute\|payment\)-\/i\.test\(hash\)\) return "history"/);
-  assert.match(tabs, /#variation-order-\/i\.test\(hash\)\) return "variations"/);
+  assert.match(tabs, /#variation-\(\?:order\|payment\)-\/i\.test\(hash\)\) return "variations"/);
   assert.match(tabs, /window\.addEventListener\("hashchange", follow\)/);
   assert.match(tabs, /<PaymentHistoryHashResolver key=\{hash\} \/>/);
 

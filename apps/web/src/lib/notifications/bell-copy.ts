@@ -4,6 +4,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { paperName as machinePaperName, PAPER_TYPES, paperTimeLeft } from "../company/machine-papers.mjs";
 import { paperName } from "../company/paper-names.mjs";
 import { oneLanguage } from "../i18n/one-language.mjs";
+import { PAYMENT_STEP_NOTICES } from "./payment-step-notices.mjs";
 
 /**
  * Navbar notifications (owner request 16 Dec 2026). Wording of each notice, English and Arabic. The titles repeat the
@@ -56,6 +57,7 @@ export type BellItem = {
 };
 
 const TITLES: Record<string, { en: string; ar: string }> = {
+  ...PAYMENT_STEP_NOTICES,
   "design-transmittal-review-assigned": {
     en: "A transmittal was assigned to you for review.",
     ar: "أُسند إليك إرسال للمراجعة.",

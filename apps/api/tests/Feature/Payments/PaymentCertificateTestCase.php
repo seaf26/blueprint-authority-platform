@@ -106,7 +106,7 @@ abstract class PaymentCertificateTestCase extends TestCase
     protected function claim(string $quantity, string $by = 'manager'): string
     {
         $claim = (string) Str::uuid();
-        DB::table('payment_ipc_claims')->insert(['id' => $claim, 'project_id' => $this->project, 'contract_id' => $this->contract, 'contract_business_version' => 1, 'contractor_company_id' => $this->companies['contractor'], 'submitted_by_customer_account_id' => $this->accounts[$by], 'state' => 'submitted', 'business_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('payment_ipc_claims')->insert(['id' => $claim, 'project_id' => $this->project, 'contract_id' => $this->contract, 'contract_business_version' => 1, 'contractor_company_id' => $this->companies['contractor'], 'submitted_by_customer_account_id' => $this->accounts[$by], 'state' => 'submitted', 'business_version' => 1, 'record_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('payment_ipc_claim_lines')->insert(['id' => (string) Str::uuid(), 'claim_id' => $claim, 'site_accepted_quantity_id' => (string) Str::uuid(), 'site_quantity_business_version' => 1, 'site_grade_decision_id' => (string) Str::uuid(), 'site_grade' => 'A', 'site_inspection_request_id' => (string) Str::uuid(), 'contract_work_item_id' => $this->item, 'contract_business_version' => 1, 'accepted_quantity' => $quantity, 'claimed_quantity' => $quantity, 'unit' => 'm3', 'evidence_refs' => '[]', 'created_at' => now(), 'updated_at' => now()]);
 
         return $claim;

@@ -251,7 +251,7 @@ Working choices made while building; the owner has been told, and can change the
 - A settlement needs a reason, which the contractor sees, and can be for part of the "not settled" amount.
 - These steps have their own audit table (`payment_contract_audits`): the certificate audit table is tied to a claim. They show
   in the activity log.
-- No notification or message is sent for these steps yet: the live message job is broken and is being repaired separately.
+- The next person is told by a notice since [spec 374](../374-payment-step-notices/spec.md).
 
 ### How part 4 was built (27 Dec 2026)
 
@@ -267,7 +267,7 @@ Working choices made while building; the owner has been told, and can change the
 - A variation claim needs what any certificate needs: signed payment rules, an active contract, the site handed over, and the
   advance paid if there is one.
 - A variation with both approvals can be revised only when its value cannot be paid as written.
-- No notification or message is sent for the variation steps yet (the live message job). They show in the activity log.
+- The variation steps show in the activity log, and tell the next person since [spec 374](../374-payment-step-notices/spec.md).
 - New table `payment_ipc_claim_variation_lines`; new routes in `contracts/openapi/payments-money.yaml`.
 
 ### How part 5 was built (27 Dec 2026)
@@ -286,7 +286,7 @@ Working choices made while building; the owner has been told, and can change the
   saved calculations are unchanged.
 - The Completion module answers through `ContractCompletionStanding`; Payments does not read its tables.
 - "Still missing" links to the Completion page, where the certificate, the period and the defects are handled.
-- No notification is sent yet (the live message job). Approvals show in the activity log.
+- Approvals show in the activity log, and tell the next person since [spec 374](../374-payment-step-notices/spec.md).
 
 Fault found and fixed on the way: two people approving a payment outside certificates at the same moment could both succeed,
 because the first plain read was made before waiting for the contract row. Shown with two real connections: a settlement was
@@ -307,7 +307,7 @@ Working choices made while building; the owner can change them:
 - If another certificate is approved the old way while a proposal waits, its typed figures are out of date and it must be prepared again.
 - Old certificates keep their amounts and show no number. Numbers start at 1 under the new rules.
 - In a later change, each rule that differs shows what it was ("Was 10%"), what is new and what is removed.
-- Same rights as preparing and signing a contract; no new permissions. No notification yet (the live message job); the activity log
+- Same rights as preparing and signing a contract; no new permissions. Notices since [spec 374](../374-payment-step-notices/spec.md); the activity log
   shows each step.
 - Risk, said on screen and in the manual: work already in the starting figures must not be claimed again. The app cannot detect it.
 

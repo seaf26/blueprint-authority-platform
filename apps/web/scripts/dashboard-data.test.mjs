@@ -4254,11 +4254,11 @@ test("project notification projection accepts fixed module codes and safe same-p
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {
-      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-owner-instruction-recorded", targetPath: ownerDisputeTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-owner-instruction-recorded", targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
     }),
   }, projectId), {
     status: "ready",
-    items: [{ id: notificationId, code: "payment-ipc-owner-instruction-recorded", targetPath: ownerDisputeTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+    items: [{ id: notificationId, code: "payment-ipc-owner-instruction-recorded", targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,

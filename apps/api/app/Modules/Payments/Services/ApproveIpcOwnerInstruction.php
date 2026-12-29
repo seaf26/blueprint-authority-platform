@@ -36,6 +36,7 @@ final readonly class ApproveIpcOwnerInstruction
         private FileVersionRepository $fileVersions,
         private ProjectNotifications $projectNotifications,
         private CertificateCalculation $certificates,
+        private PaymentStepNotices $paymentNotices,
     ) {}
 
     /**
@@ -315,8 +316,9 @@ final readonly class ApproveIpcOwnerInstruction
                 'result' => json_encode($result, JSON_THROW_ON_ERROR),
                 'created_at' => $at,
             ]);
+            $stepId = (string) Str::uuid();
             $this->claims->appendAudit([
-                'id' => (string) Str::uuid(), 'action' => 'payments.ipc.owner-approve', 'actor_customer_account_id' => $account->id,
+                'id' => $stepId, 'action' => 'payments.ipc.owner-approve', 'actor_customer_account_id' => $account->id,
                 'company_id' => $account->company_id, 'project_id' => $contract->projectId, 'contract_id' => $contract->id,
                 'record_id' => $claim->id, 'metadata' => json_encode(['instructionId' => $instructionId, 'qsDecisionId' => $qsDecision->id, 'reCertificationId' => $reCertification->id, 'ownerRoleId' => $role, 'targetBusinessVersion' => $input['expected_business_version'], 'targetConcurrencyVersion' => $input['expected_concurrency_version'], 'approvedPayableMinor' => $input['approved_payable_minor'], 'approvedPayableCurrency' => $input['approved_payable_currency'], 'approvedPayableEvidenceFileVersionId' => $input['approved_payable_evidence_file_version_id'], ...($calculation === null ? [] : ['certificateNumber' => $calculation['certificate_number'], 'calculatedMinor' => $calculatedMinor, 'differentAmount' => $certificate['different_amount_minor'] !== null])], JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at,
@@ -340,14 +342,22 @@ final readonly class ApproveIpcOwnerInstruction
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
-            $this->projectNotifications->recordIfCurrent(
-                $eventId,
-                $contract->projectId,
-                (string) $claim->submitted_by_customer_account_id,
-                PaymentIpcOwnerInstructionNoticeResolver::SOURCE_TYPE,
-                $instructionId,
-                1,
-            );
+            if (DB::table('payment_ipc_claim_variation_lines')->where('claim_id', $claim->id)->exists()) {
+                // Spec 374: a variation claim has its own notices; Finance is next only when there is something to pay.
+                $this->paymentNotices->send(
+                    VariationClaimStepNoticeResolver::SOURCE_TYPE, $stepId, $contract, $account->id,
+                    $input['approved_payable_minor'] === null ? [] : ['payment.installment.verify'], [(string) $claim->submitted_by_customer_account_id],
+                );
+            } else {
+                $this->projectNotifications->recordIfCurrent(
+                    $eventId,
+                    $contract->projectId,
+                    (string) $claim->submitted_by_customer_account_id,
+                    PaymentIpcOwnerInstructionNoticeResolver::SOURCE_TYPE,
+                    $instructionId,
+                    1,
+                );
+            }
 
             return ['status' => 'instruction-issued', 'result' => $result];
         }, 3);

@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { paymentStepNoticeTarget } from "@/lib/notifications/payment-step-notices.mjs";
 import { hasValidSiteQualitySeverityLabelLength } from '@/lib/site-quality-label-length.mjs';
 
 import * as bffCore from "./bff-core.js";
@@ -3472,12 +3473,13 @@ export async function openProjectNotification(handle: string, projectId: string,
   const paymentTargetParts = typeof item?.targetPath === "string"
     ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
     : null;
-  const ownerDisputeNotice = item?.code === "payment-ipc-owner-dispute-reviewed" || item?.code === "payment-ipc-owner-instruction-recorded";
+  const ownerDisputeNotice = item?.code === "payment-ipc-owner-dispute-reviewed";
   const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-dispute-reviewed", "payment-ipc-owner-instruction-recorded"].includes(String(item?.code))
     && paymentTargetParts?.[1] === projectId
     && (paymentTargetParts?.[3] === "owner-dispute") === ownerDisputeNotice
     && paymentTargetParts[0] === item.targetPath;
   const variationOrderTargetPath = validatedPaymentVariationOrderNotificationTarget(item, projectId, notificationId);
+  const paymentStepTargetPath = paymentStepNoticeTarget(item, projectId);
   const tenderClarificationTargetPath = validatedTenderClarificationNotificationTarget(item, projectId, notificationId);
   const tenderAddendumTargetPath = validatedTenderAddendumNotificationTarget(item, projectId, notificationId);
   const tenderAlternativeDecisionTargetPath = validatedTenderAlternativeDecisionNotificationTarget(item, projectId, notificationId);
@@ -3485,7 +3487,7 @@ export async function openProjectNotification(handle: string, projectId: string,
   const tenderEvaluationTargetPath = validatedTenderEvaluationNotificationTarget(item, projectId, notificationId);
   const siteRfiAnswerTargetPath = validatedSiteRfiAnswerProjectNotificationTarget(item, projectId, notificationId);
   const siteMeetingActionTargetPath = validatedSiteMeetingActionProjectNotificationTarget(item, projectId, notificationId);
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && variationOrderTargetPath === null && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderAlternativeDecisionTargetPath === null && tenderPrequalificationTargetPath === null && tenderEvaluationTargetPath === null && siteRfiAnswerTargetPath === null && siteMeetingActionTargetPath === null)) {
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && paymentStepTargetPath === null && variationOrderTargetPath === null && tenderClarificationTargetPath === null && tenderAddendumTargetPath === null && tenderAlternativeDecisionTargetPath === null && tenderPrequalificationTargetPath === null && tenderEvaluationTargetPath === null && siteRfiAnswerTargetPath === null && siteMeetingActionTargetPath === null)) {
     return { status: "unavailable" as const };
   }
   return { status: "ready" as const, item: { targetPath: variationOrderTargetPath ?? tenderClarificationTargetPath ?? tenderAddendumTargetPath ?? tenderAlternativeDecisionTargetPath ?? tenderPrequalificationTargetPath ?? tenderEvaluationTargetPath ?? siteRfiAnswerTargetPath ?? siteMeetingActionTargetPath ?? item.targetPath as string } };

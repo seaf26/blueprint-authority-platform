@@ -1,3 +1,4 @@
+import { paymentStepNoticeTarget } from "../../lib/notifications/payment-step-notices.mjs";
 import { parseSiteNotificationInbox } from "../../lib/site-notification-inbox.mjs";
 import { parseProjectReach } from "../../navigation/sidebar/project-reach.mjs";
 import { hasValidSiteQualitySeverityLabelLength } from "../../lib/site-quality-label-length.mjs";
@@ -6601,12 +6602,13 @@ function parseProjectNotificationsResponse(body, projectId) {
     const paymentTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;
-    const ownerDisputeNotice = item?.code === "payment-ipc-owner-dispute-reviewed" || item?.code === "payment-ipc-owner-instruction-recorded";
+    const ownerDisputeNotice = item?.code === "payment-ipc-owner-dispute-reviewed";
     const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-dispute-reviewed", "payment-ipc-owner-instruction-recorded"].includes(item?.code)
       && paymentTargetParts?.[1] === projectId
       && (paymentTargetParts?.[3] === "owner-dispute") === ownerDisputeNotice
       && paymentTargetParts[0] === item.targetPath;
     const variationOrderTarget = validatedPaymentVariationOrderNotificationTarget(item, projectId, item?.id) !== null;
+    const paymentStepTarget = paymentStepNoticeTarget(item, projectId) !== null;
     const tenderDeadlineTargetParts = typeof item?.targetPath === "string"
       ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i)
       : null;
@@ -6637,7 +6639,7 @@ function parseProjectNotificationsResponse(body, projectId) {
     const siteMeetingActionTarget = validatedSiteMeetingActionProjectNotificationTarget(item, projectId, item?.id) !== null;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderAlternativeDecisionTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget && !siteRfiAnswerTarget && !siteMeetingActionTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !revisionDecisionTarget && !commentTarget && !programmeTarget && !paymentTarget && !paymentStepTarget && !variationOrderTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderAlternativeDecisionTarget && !tenderClarificationTarget && !tenderPrequalificationTarget && !tenderEvaluationTarget && !siteRfiAnswerTarget && !siteMeetingActionTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;

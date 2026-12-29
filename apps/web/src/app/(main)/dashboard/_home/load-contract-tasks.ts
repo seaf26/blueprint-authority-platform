@@ -1,10 +1,14 @@
+import type { ContractPayments } from "@/lib/contract-payments.mjs";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { roleHomeCopy } from "@/lib/i18n/role-home-copy";
+import type { VariationPayments } from "@/lib/payment-certificate-rows.mjs";
+import type { PaymentRuleState } from "@/lib/payment-rule-changes.mjs";
 import { myTenderRegistrations } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import type { HomeGroup, HomeItem } from "../role-home.mjs";
 import { FAN_OUT_PROJECTS, whenText } from "./load-shared";
+import { type PaymentStepKind, paymentStepTasks } from "./payment-step-tasks.mjs";
 
 /** Contracts read for Home; the same cap as the Site and payment tasks keeps Home quick. */
 const CONTRACT_CAP = FAN_OUT_PROJECTS * 2;
@@ -30,14 +34,49 @@ async function read(handle: string, path: string): Promise<Read> {
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
-type Kind = "sign" | "programme" | "record" | "award";
-const ORDER: readonly Kind[] = ["award", "sign", "programme", "record"];
+type Kind =
+  | "sign"
+  | "programme"
+  | "record"
+  | "award"
+  | "rules"
+  | "variationCheck"
+  | "variationCertify"
+  | "variationReturned"
+  | "approve"
+  | "receipt";
+const ORDER: readonly Kind[] = [
+  "award",
+  "sign",
+  "rules",
+  "programme",
+  "variationCheck",
+  "variationCertify",
+  "variationReturned",
+  "approve",
+  "record",
+  "receipt",
+];
+/** Which list each newer payment step joins (spec 374). */
+const STEP_GROUP: Record<PaymentStepKind, Kind> = {
+  rules: "rules",
+  variationCheck: "variationCheck",
+  variationCertify: "variationCertify",
+  variationApprove: "approve",
+  variationReturned: "variationReturned",
+  approveAdvance: "approve",
+  approveRetention: "approve",
+  recordPayment: "record",
+  receipt: "receipt",
+};
 
 /**
  * UX plan step 2 (owner request 11 Dec 2026): contract work waiting on the person — a contract to sign (Owner CEO or
  * Contractor Director, all blockers cleared, not yet signed by them), a submitted programme to review (scheduler or
  * resident engineer), a payment certificate whose transfer they may record (owner finance), and for the contractor a
- * letter of award to accept or decline. Every read uses the person's own access; what the API says they may do decides.
+ * letter of award to accept or decline. Spec 374 adds the newer payment steps: rules to answer, variation claims,
+ * advances and returned retention to approve or record, and transfers to confirm. Every read uses the person's own
+ * access; what the API says they may do decides.
  */
 export async function loadContractTaskGroups(
   handle: string,
@@ -92,10 +131,29 @@ export async function loadContractTaskGroups(
         return;
       }
       if (contract.state !== "Active") return;
-      const [programme, history] = await Promise.all([
+      const [programme, history, payments, variations, rules] = await Promise.all([
         read(handle, `${base}/programme`),
         read(handle, `${base}/payment-ipc-status-history`),
+        read(handle, `${base}/contract-payments`),
+        read(handle, `${base}/payment-variations`),
+        read(handle, `${base}/payment-rules`),
       ]);
+      for (const task of paymentStepTasks({
+        payments: payments.data as ContractPayments | null,
+        variations: variations.data as VariationPayments | null,
+        rules: rules.data as PaymentRuleState | null,
+      }))
+        found.push({
+          kind: STEP_GROUP[task.kind],
+          item: {
+            id: `${task.kind}:${contract.contractId}:${task.id}`,
+            title: contract.projectLabel,
+            context: interpolate(copy.steps[task.kind], { date: whenText(task.at, locale) }),
+            href: contractPage(contract, task.path),
+            status: "pending",
+            due: null,
+          },
+        });
       failed ||= !programme.ok && !history.ok;
       const plan = record(programme.data);
       if (plan?.programme_status === "Submitted" && record(plan.capabilities)?.can_review === true)

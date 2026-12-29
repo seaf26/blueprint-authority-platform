@@ -254,7 +254,8 @@ export function VariationWork({
   const percent = (value: number) => percentText(value, locale);
 
   return (
-    <Card>
+    // The tabs around this card fall back to left-to-right, so it says its own direction like the cards beside it.
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
         <CardTitle>{view === "todo" ? copy.todoTitle : copy.title}</CardTitle>
         <CardDescription className="max-w-3xl leading-6">{copy.description}</CardDescription>
@@ -275,7 +276,13 @@ export function VariationWork({
               : null;
             const canEnter = item.can_claim || Boolean(claim?.can_check || claim?.can_certify);
             return (
-              <li key={item.variation_order_id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+              <li
+                key={item.variation_order_id}
+                // Notices open this card. The To-do tab repeats it, and an address may name only one of them.
+                id={view === "all" ? `variation-payment-${item.variation_order_id}` : undefined}
+                tabIndex={view === "all" ? -1 : undefined}
+                className="scroll-mt-20 space-y-3 py-4 first:pt-0 last:pb-0"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
                     <p className="font-medium">

@@ -1,5 +1,5 @@
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const PAYMENT_HISTORY_TARGET = new RegExp(`^(?:ipc-(?:claim|owner-dispute|payment)|variation-order)-${UUID}$`, "i");
+const PAYMENT_HISTORY_TARGET = new RegExp(`^(?:ipc-(?:claim|owner-dispute|payment)|variation-(?:order|payment)|payment)-${UUID}$`, "i");
 
 /**
  * Resolve only the fixed payment history fragment formats used by project

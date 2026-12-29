@@ -51,7 +51,7 @@ test("payment notice fragments resolve and focus history cards added after initi
   assert.match(variationOrders, /id=\{`variation-order-\$\{item\.variationOrderId\}`\} key=\{item\.variationOrderId\} tabIndex=\{-1\}/);
 
   for (const locale of ["en", "ar"]) {
-    for (const prefix of ["ipc-claim", "ipc-owner-dispute", "variation-order"]) {
+    for (const prefix of ["ipc-claim", "ipc-owner-dispute", "variation-order", "variation-payment", "payment"]) {
       const browser = fakeBrowser(`#${prefix}-${id}`);
       const cleanup = observePaymentHistoryHash(browser.window, browser.document);
       let focused = false;

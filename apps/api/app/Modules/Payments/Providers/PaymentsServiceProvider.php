@@ -17,12 +17,14 @@ use App\Modules\Payments\Repositories\Eloquent\EloquentIpcPaymentStatusHistoryRe
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcQsDecisionHistoryReader;
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcReCertificationHistoryReader;
 use App\Modules\Payments\Repositories\Eloquent\EloquentVariationOrderRepository;
+use App\Modules\Payments\Services\ContractPaymentStepNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcOwnerDisputeResponseNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcOwnerInstructionNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcQuantityDecisionNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcRecertificationNoticeResolver;
 use App\Modules\Payments\Services\PaymentIpcReturnedToQsNoticeResolver;
 use App\Modules\Payments\Services\PaymentVariationOrderDecisionNoticeResolver;
+use App\Modules\Payments\Services\VariationClaimStepNoticeResolver;
 use App\Modules\Payments\Services\VerifiedAdvancePayment;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;
@@ -37,6 +39,8 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->tag(PaymentIpcOwnerDisputeResponseNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(PaymentIpcOwnerInstructionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(PaymentVariationOrderDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(ContractPaymentStepNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(VariationClaimStepNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(AdvancePaymentReader::class, VerifiedAdvancePayment::class);
         $this->app->bind(IpcClaimRepository::class, EloquentIpcClaimRepository::class);
         $this->app->bind(IpcClaimDraftRepository::class, EloquentIpcClaimDraftRepository::class);

@@ -18,6 +18,7 @@ import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { contractPayments } from "@/server/contract-payments";
 import { projectTimeZone } from "@/server/project-time-zone";
 
+import { PaymentHistoryHashResolver } from "../payment-history-hash-resolver";
 import { ApproveAdvance, SettleForm } from "./contract-payment-forms";
 import { DueLines, Line } from "./money-lines";
 import { PaymentBlock } from "./payment-block";
@@ -216,6 +217,7 @@ export default async function Page({ params }: Props) {
               </Card>
             ) : null}
           </div>
+          <PaymentHistoryHashResolver />
           {position ? (
             <aside className="flex flex-col gap-6">
               {position.advance_basis_points > 0 || position.advance_paid_minor > 0 ? (

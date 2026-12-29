@@ -9,6 +9,7 @@ use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\Contracts\Services\ContractDraftAdministration;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Contracts\ScopedAccessAuthorizer;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
@@ -26,11 +27,11 @@ use Illuminate\Support\Str;
  */
 final readonly class PaymentRuleChanges
 {
-    private const MANAGER = 'owner-procurement-manager';
+    public const MANAGER = 'owner-procurement-manager';
 
-    private const CEO = 'owner-ceo';
+    public const CEO = 'owner-ceo';
 
-    private const DIRECTOR = 'contractor-director';
+    public const DIRECTOR = 'contractor-director';
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
@@ -38,6 +39,7 @@ final readonly class PaymentRuleChanges
         private SiteContractSourceReader $contracts,
         private CertificateCalculation $certificates,
         private AdvancePaymentReader $advance,
+        private PaymentStepNotices $notices,
     ) {}
 
     /** @return array{status:string,data?:array<string,mixed>} */
@@ -48,7 +50,7 @@ final readonly class PaymentRuleChanges
         if ($account === null || $contract === null) {
             return ['status' => 'not-found'];
         }
-        $role = $this->role($account, $contract);
+        $role = self::role($this->access, $account, $contract);
         $sees = $role !== null || CertificateMoneyAccess::seesAmounts($this->access, $account->id, $account->company_id, $contract);
         if (! $sees && ! CertificateMoneyAccess::seesStage($this->access, $account->id, $account->company_id, $contract)) {
             return ['status' => 'not-found'];
@@ -63,7 +65,7 @@ final readonly class PaymentRuleChanges
         $proposal = $this->latest($contractId);
         $status = $proposal === null ? null : $this->status($proposal);
         // The owner's side agrees first; until then the other companies do not see what it is considering.
-        if ($proposal !== null && $account->company_id !== $contract->ownerCompanyId && ! $this->hasAnswer($proposal, self::CEO, 'confirmed')) {
+        if ($proposal !== null && $account->company_id !== $contract->ownerCompanyId && ! self::hasAnswer($proposal, self::CEO, 'confirmed')) {
             [$proposal, $status] = [null, null];
         }
         $active = $contract->state === 'Active';
@@ -137,7 +139,8 @@ final readonly class PaymentRuleChanges
                 'id' => $id, 'number' => 1 + ($latest === null ? 0 : (int) $latest->number), ...(array) $proposal, 'content_digest' => $this->digest($proposal, $row),
                 'prepared_by_customer_account_id' => $account->id, 'command_id' => $input['command_id'], 'command_fingerprint' => $fingerprint, 'prepared_at' => $at, 'created_at' => $at,
             ]);
-            $this->audit($account, $contract, 'prepare', $id, $at);
+            $step = $this->audit($account, $contract, 'prepare', $id, $at);
+            $this->tell($step, $contract, $account, $account->id);
 
             return ['status' => 'saved', 'id' => $id];
         });
@@ -169,7 +172,7 @@ final readonly class PaymentRuleChanges
                 return ['status' => 'denied'];
             }
             $proposal = DB::table('contract_payment_rule_proposals')->where('id', $proposalId)->where('contract_id', $contract->id)->first();
-            if ($proposal === null || ($role === self::DIRECTOR && ! $this->hasAnswer($proposal, self::CEO, 'confirmed'))) {
+            if ($proposal === null || ($role === self::DIRECTOR && ! self::hasAnswer($proposal, self::CEO, 'confirmed'))) {
                 return ['status' => 'not-found'];
             }
             $fingerprint = $this->fingerprint($account, $contract->id, $answer.':'.$proposalId, $input);
@@ -206,10 +209,11 @@ final readonly class PaymentRuleChanges
                 'content_digest' => $input['content_digest'], 'reason' => $input['reason'] ?? null, 'command_id' => $input['command_id'], 'command_fingerprint' => $fingerprint,
                 'answered_at' => $at, 'created_at' => $at,
             ]);
-            $this->audit($account, $contract, ['confirmed' => 'confirm', 'refused' => 'refuse', 'withdrawn' => 'withdraw'][$answer], $proposalId, $at);
+            $step = $this->audit($account, $contract, ['confirmed' => 'confirm', 'refused' => 'refuse', 'withdrawn' => 'withdraw'][$answer], $proposalId, $at);
             if ($answer === 'confirmed' && $role === self::DIRECTOR) {
                 $this->start($contract->id, $proposal, $current, $rules, $figures, $at);
             }
+            $this->tell($step, $contract, $account, $proposal->prepared_by_customer_account_id);
 
             return ['status' => 'saved', 'id' => $id];
         });
@@ -304,7 +308,7 @@ final readonly class PaymentRuleChanges
         };
     }
 
-    private function hasAnswer(object $proposal, string $role, string $answer): bool
+    public static function hasAnswer(object $proposal, string $role, string $answer): bool
     {
         return DB::table('contract_payment_rule_answers')->where('proposal_id', $proposal->id)->where('role_reference', $role)->where('answer', $answer)->exists();
     }
@@ -351,9 +355,9 @@ final readonly class PaymentRuleChanges
     }
 
     /** The part this person has in agreeing rules: the same rights as preparing and signing the contract. */
-    private function role(object $account, SiteContractSnapshot $contract): ?string
+    public static function role(ScopedAccessAuthorizer $access, object $account, SiteContractSnapshot $contract): ?string
     {
-        $holds = fn (string $permission, string $role): bool => $this->access->allows(new ScopedAccessRequest(
+        $holds = static fn (string $permission, string $role): bool => $access->allows(new ScopedAccessRequest(
             (string) $account->id, $permission, ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::None, now(), [$role],
             phase: 'Contracts', recordState: $contract->state,
         ));
@@ -387,7 +391,7 @@ final readonly class PaymentRuleChanges
                 return ['status' => 'not-signed'];
             }
 
-            return $command($account, $contract, DB::table('contracts')->where('id', $contractId)->first(), $this->role($account, $contract));
+            return $command($account, $contract, DB::table('contracts')->where('id', $contractId)->first(), self::role($this->access, $account, $contract));
         }, 3);
     }
 
@@ -410,12 +414,21 @@ final readonly class PaymentRuleChanges
         return hash('sha256', json_encode([(string) $account->id, $contractId, $target, $input], JSON_THROW_ON_ERROR));
     }
 
-    private function audit(object $account, SiteContractSnapshot $contract, string $step, string $proposalId, CarbonImmutable $at): void
+    private function tell(string $stepId, SiteContractSnapshot $contract, object $account, string $preparedBy): void
     {
+        $this->notices->send(ContractPaymentStepNoticeResolver::SOURCE_TYPE, $stepId, $contract, (string) $account->id, ['contract.sign'], [$preparedBy]);
+    }
+
+    /** @return string the id of this step */
+    private function audit(object $account, SiteContractSnapshot $contract, string $step, string $proposalId, CarbonImmutable $at): string
+    {
+        $id = (string) Str::uuid();
         DB::table('payment_contract_audits')->insert([
-            'id' => (string) Str::uuid(), 'action' => 'payments.contract.rules.'.$step, 'actor_customer_account_id' => $account->id, 'company_id' => $account->company_id,
+            'id' => $id, 'action' => 'payments.contract.rules.'.$step, 'actor_customer_account_id' => $account->id, 'company_id' => $account->company_id,
             'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'record_id' => $proposalId, 'metadata' => '{}', 'occurred_at' => $at, 'created_at' => $at,
         ]);
+
+        return $id;
     }
 
     private static function time(mixed $value): string

@@ -12,7 +12,7 @@ type Labels = { label: string; todo: string; history: string; variations: string
 /** Notice links point at history cards; open the tab that holds the card before it is focused. */
 function tabForHash(hash: string): Tab | null {
   if (/^#ipc-(?:claim|owner-dispute|payment)-/i.test(hash)) return "history";
-  if (/^#variation-order-/i.test(hash)) return "variations";
+  if (/^#variation-(?:order|payment)-/i.test(hash)) return "variations";
   return null;
 }
 
