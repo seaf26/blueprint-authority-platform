@@ -18,6 +18,21 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/equipment-bookings",
+      "name": "equipment.bookings.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/equipment-hours",
+      "name": "equipment.hours.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/equipment-moves/{moveId}/photo",
+      "name": "equipment.moves.photo"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/equipment-papers/{paperId}/content",
       "name": "equipment.papers.content"
     },
@@ -398,6 +413,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours",
+      "name": "equipment.report-hours.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/sheet",
       "name": "site.daily-reports.sheet.show"
     },
@@ -465,6 +485,11 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/itp/{planId}",
       "name": "site.itp.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/machines",
+      "name": "equipment.site-machines.index"
     },
     {
       "method": "GET",
@@ -865,6 +890,46 @@
       "method": "POST",
       "uri": "api/v1/company/equipment",
       "name": "equipment.machines.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings",
+      "name": "equipment.bookings.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:approve",
+      "name": "equipment.bookings.approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:arrive",
+      "name": "equipment.bookings.arrive"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:cancel",
+      "name": "equipment.bookings.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:change-dates",
+      "name": "equipment.bookings.change-dates"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:refuse",
+      "name": "equipment.bookings.refuse"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:return",
+      "name": "equipment.bookings.return"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-bookings/{bookingId}/commands:send",
+      "name": "equipment.bookings.send"
     },
     {
       "method": "POST",
@@ -2440,6 +2505,11 @@
       "method": "PUT",
       "uri": "api/v1/contracts/{contractId}/site/concrete/tolerance",
       "name": "site.concrete.tolerance"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours",
+      "name": "equipment.report-hours.update"
     },
     {
       "method": "PUT",

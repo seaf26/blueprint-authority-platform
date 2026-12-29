@@ -29,6 +29,7 @@ import {
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 import { MachineForm, PaperForm } from "./equipment-forms";
+import { EquipmentTabs } from "./equipment-tabs";
 
 type Filter = "all" | "blocked" | "soon" | "off";
 type Editing =
@@ -100,6 +101,8 @@ export function EquipmentWorkspace({ locale, initial }: { locale: DashboardLocal
         description={copy.intro}
         actions={initial.canEdit && machines.length > 0 ? addMachine : undefined}
       />
+
+      <EquipmentTabs locale={locale} here="machines" seesHours={initial.seesHours} />
 
       <div className="text-muted-foreground space-y-1 text-sm">
         <p>
@@ -276,6 +279,15 @@ function MachineCard({ locale, copy, machine, canEdit, busyPaper, problem, onEdi
             {machine.rentEndsOn ? ` ${fillText(copy.rentUntil, { date: dayText(machine.rentEndsOn, locale) })}` : null}
           </span>
         </p>
+        {machine.booking ? (
+          <p className="text-sm" dir="auto">
+            {fillText(copy.bookedFor[machine.booking.state], {
+              project: machine.booking.project,
+              from: dayText(machine.booking.fromOn, locale),
+              until: dayText(machine.booking.untilOn, locale),
+            })}
+          </p>
+        ) : null}
         {machine.blocked && machine.onList ? (
           <div className="bg-destructive-bg text-destructive flex gap-2 rounded-md p-3 text-sm">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />

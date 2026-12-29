@@ -366,6 +366,7 @@ export function sidebarItemsFor(
     "site-concrete": messages.siteConcrete,
     "site-risks": messages.siteRisks,
     "site-staff-tasks": messages.siteStaffTasks,
+    "site-machines": messages.siteMachines,
     "site-machine-papers": messages.siteMachinePapers,
     "site-changes": messages.siteChanges,
     payments: messages.payments,

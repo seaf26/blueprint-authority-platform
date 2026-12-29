@@ -22,7 +22,7 @@ final readonly class EquipmentAccess
 
     public function __construct(private CurrentCustomerAuthority $authority) {}
 
-    /** @return array{accountId:string,companyId:string,canEdit:bool,isAdministrator:bool,managers:list<string>}|null */
+    /** @return array{accountId:string,companyId:string,canEdit:bool,isAdministrator:bool,managers:list<string>,account:CustomerAccount}|null */
     public function member(User $user): ?array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -36,6 +36,7 @@ final readonly class EquipmentAccess
             'canEdit' => $managers === [] ? $this->covers($account) : isset($managers[(string) $account->id]),
             'isAdministrator' => $this->isAdministrator($account),
             'managers' => array_values($managers),
+            'account' => $account,
         ];
     }
 
@@ -53,8 +54,35 @@ final readonly class EquipmentAccess
     /** @return list<string> contracts this person is Site Manager of now */
     public function siteManagerContracts(CustomerAccount $account): array
     {
+        return $this->contractsAs($account, ['contractor-site-manager']);
+    }
+
+    /** @return list<string> contracts this person is Site Manager or Site Engineer of now */
+    public function siteTeamContracts(CustomerAccount $account): array
+    {
+        return $this->contractsAs($account, ['contractor-site-manager', 'contractor-site-engineer']);
+    }
+
+    /** Hours name operators, so only these people read every site's; the site team reads its own (spec 375). */
+    public function readsAllHours(CustomerAccount $account): bool
+    {
+        return $this->looksAfterList($account) || $this->covers($account);
+    }
+
+    /** Whether the Hours page has anything for this person: every site, or their own. */
+    public function seesHours(CustomerAccount $account): bool
+    {
+        return $this->readsAllHours($account) || $this->siteTeamContracts($account) !== [];
+    }
+
+    /**
+     * @param  list<string>  $roles
+     * @return list<string>
+     */
+    private function contractsAs(CustomerAccount $account, array $roles): array
+    {
         return $this->activeGrants((string) $account->company_id)
-            ->where('grants.customer_account_id', $account->id)->where('grants.role_id', 'contractor-site-manager')
+            ->where('grants.customer_account_id', $account->id)->whereIn('grants.role_id', $roles)
             ->whereNotNull('grants.scope_contract_id')->distinct()->pluck('grants.scope_contract_id')
             ->map(static fn (mixed $id): string => (string) $id)->values()->all();
     }

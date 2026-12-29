@@ -36,6 +36,7 @@ export function dailyReportOutboxItem(
     photoFileVersionIds: string[];
     voiceNotes: Array<{ id: string; blob: Blob; fileVersionId?: string }>;
     sheet: { recordVersion: number; value: unknown } | null;
+    machineHours?: { recordVersion: number; machines: unknown[] } | null;
     command: Record<string, unknown>;
   },
 ): OutboxItem;

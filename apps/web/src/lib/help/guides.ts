@@ -831,6 +831,32 @@ export const GUIDES: readonly Guide[] = [
         ],
       },
       {
+        title: t("Get a machine for your site", "طلب معدة لموقعك"),
+        steps: [
+          t(
+            "Site manager: open Machines in the Site menu, press Ask for a machine, and give the days you need it.",
+            "مدير الموقع: افتح المعدات من قائمة الموقع، واضغط «اطلب معدة»، وحدد الأيام التي تحتاجها فيها.",
+          ),
+          t(
+            "When it comes, press It arrived, take a photo and write the hour meter. Do the same with It left.",
+            "عندما تصل اضغط «وصلت»، والتقط صورة، واكتب قراءة العداد. وافعل مثل ذلك عند «غادرت».",
+          ),
+        ],
+      },
+      {
+        title: t("Record machine hours (site engineer)", "تسجيل ساعات المعدات (مهندس الموقع)"),
+        steps: [
+          t(
+            'In the daily report, go to "Machines on this day". Machines on your site are already listed.',
+            "في التقرير اليومي انتقل إلى «المعدات في هذا اليوم». معدات موقعك مدرجة بالفعل.",
+          ),
+          t(
+            "Write hours worked, hours idle, fuel and the operator. Only your company sees them.",
+            "اكتب ساعات العمل وساعات التوقف والوقود والمشغّل. لا يراها إلا شركتك.",
+          ),
+        ],
+      },
+      {
         title: t("Answer a returned inspection or an NCR", "الرد على فحص مُعاد أو تقرير عدم مطابقة"),
         steps: [
           t(
@@ -978,6 +1004,32 @@ export const GUIDES: readonly Guide[] = [
       ),
     ],
     tasks: [
+      {
+        title: t("Answer a site that asks for a machine", "الرد على موقع يطلب معدة"),
+        steps: [
+          t(
+            "Open Equipment, then Bookings. Requests are at the top.",
+            "افتح المعدات ثم الحجوزات. الطلبات في أعلى الصفحة.",
+          ),
+          t(
+            "Press Choose a machine. Free machines come first. If none is free, press Refuse and write why.",
+            "اضغط «اختر معدة». تظهر المعدات المتاحة أولًا. إذا لم توجد معدة متاحة فاضغط «رفض» واكتب السبب.",
+          ),
+          t(
+            "When it leaves the yard, press Send it. The site confirms when it arrives and when it leaves.",
+            "عندما تخرج من المخزن اضغط «إرسالها». يؤكد الموقع وصولها ثم مغادرتها.",
+          ),
+        ],
+      },
+      {
+        title: t("See hours, fuel and operators", "متابعة الساعات والوقود والمشغّلين"),
+        steps: [
+          t(
+            "Open Equipment, then Hours, and choose the month. The figures come from the daily reports.",
+            "افتح المعدات ثم الساعات، واختر الشهر. تأتي الأرقام من التقارير اليومية.",
+          ),
+        ],
+      },
       {
         title: t("Add a machine", "إضافة معدة"),
         steps: [

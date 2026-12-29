@@ -13,6 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VoiceTextarea } from "@/components/voice-textarea";
 import { markAgentFormSent, useAgentFill } from "@/lib/agent-fill";
+import { fillText } from "@/lib/company/equipment";
+import { hoursCopy } from "@/lib/company/equipment-hours";
+import { dayEntries } from "@/lib/company/equipment-use.mjs";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
@@ -23,11 +26,13 @@ import {
   dailyReportSheetCopy,
   emptySheet,
   isSheet,
+  MAX_SHEET_ROWS,
   sheetHasContent,
 } from "@/lib/site/daily-report-sheet";
 
 import { AssistantReviewCard } from "./assistant-review-card";
 import { DailyReportSheetFields } from "./daily-report-sheet-fields";
+import { type DayRows, MachineDayFields, useDayMachines } from "./machine-day-fields";
 import { dailyReportAssistantCopy } from "./site-assistant-copy";
 import { type DailyReportAssistantDraft, SiteDailyReportAssistant } from "./site-daily-report-assistant";
 import { SiteEvidencePreview } from "./site-evidence-preview";
@@ -107,6 +112,10 @@ export function DailyProgressReportForm({
   const [sheet, setSheet] = useState<DailyReportSheet>(emptySheet);
   // Saved sheet version per report id: the issued report and each correction keep their own sheet.
   const [sheetVersions, setSheetVersions] = useState<Record<string, number>>({});
+  // Spec 375: hours, fuel and operator of each machine, saved beside the report for the contractor's own company.
+  const dayMachines = useDayMachines(UUID.test(contractId) ? contractId : "", reportDate);
+  const [dayRows, setDayRows] = useState<DayRows>({});
+  const [hoursVersions, setHoursVersions] = useState<Record<string, number>>({});
   // Spec 350 (owner 11 Dec 2026): with the assistant on, the full form sits behind "Fill in by hand", as on the IR form.
   const [assistantOn, setAssistantOn] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -208,6 +217,7 @@ export function DailyProgressReportForm({
         ...current,
         [draft.ref.recordId]: Number.isSafeInteger(sheetResult?.data?.sheetVersion) ? sheetResult.data.sheetVersion : 0,
       }));
+      await restoreMachineHours(draft.ref.recordId);
       setReportId(draft.ref.recordId);
       setReportDate(report.reportDate);
       setWeather(typeof content.weather === "string" ? content.weather : "");
@@ -260,9 +270,90 @@ export function DailyProgressReportForm({
     }
   }
 
+  async function restoreMachineHours(forReportId: string) {
+    const response = await fetch(
+      `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(forReportId)}/machine-hours`,
+      { cache: "no-store" },
+    ).catch(() => null);
+    const saved = response?.ok ? (await response.json().catch(() => null))?.data : null;
+    const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
+    const rows: DayRows = {};
+    for (const machine of Array.isArray(saved?.machines) ? saved.machines : [])
+      rows[machine.machineId] = {
+        worked: text(machine.workedHours),
+        idle: text(machine.idleHours),
+        fuel: text(machine.fuelLitres),
+        operator: text(machine.operatorName),
+        note: text(machine.note),
+      };
+    setDayRows(rows);
+    setHoursVersions((current) => ({
+      ...current,
+      [forReportId]: Number.isSafeInteger(saved?.recordVersion) ? saved.recordVersion : 0,
+    }));
+  }
+
+  /** The machines someone filled in, or null after saying which figures cannot be right. */
+  function checkedMachines() {
+    const { machines, wrong } = dayEntries(dayRows, dayMachines.operators);
+    if (wrong.length === 0) return machines;
+    const names = dayMachines.machines
+      .filter(({ id }) => wrong.includes(id))
+      .map(({ name, code }) => `${name} ${code}`);
+    setMessage(fillText(hoursCopy[locale].wrong, { machines: names.join(locale === "ar" ? "، " : ", ") }));
+    return null;
+  }
+
+  /** Saves the machine hours for a report id before that report is issued. Nothing to save → true. */
+  async function saveMachineHours(forReportId: string, machines: unknown[]): Promise<boolean> {
+    const known = hoursVersions[forReportId] ?? 0;
+    // A correction that empties every machine must still say so, or the figures before it would stay in force.
+    const cleared = history.length > 0 && (hoursVersions[history[0].reportId] ?? 0) > 0;
+    if (known === 0 && machines.length === 0 && !cleared) return true;
+    try {
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(forReportId)}/machine-hours`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({ recordVersion: known, machines }),
+        },
+      );
+      const result = await response.json().catch(() => null);
+      const version = result?.data?.recordVersion;
+      if (response.ok && Number.isSafeInteger(version)) {
+        setHoursVersions((current) => ({ ...current, [forReportId]: version }));
+        return true;
+      }
+      setMessage(hoursCopy[locale][result?.code === "REPORT_ISSUED" ? "locked" : "saveFailed"]);
+      return false;
+    } catch (error) {
+      if (isOfflineError(error, navigator.onLine)) throw error;
+      setMessage(hoursCopy[locale].saveFailed);
+      return false;
+    }
+  }
+
+  /** The names only, in the list the owner and the consultant read; a machine already written is not repeated. */
+  function addMachinesToReport(names: string[]) {
+    setEquipment((current) => {
+      const lines = values(current);
+      return [...lines, ...names.filter((name) => !lines.some((line) => line.includes(name)))].join("\n");
+    });
+    setSheet((current) => {
+      const rows = current.equipment.filter((row) => Object.values(row).some((value) => value !== null));
+      const missing = names.filter((name) => !rows.some((row) => row.name?.includes(name)));
+      const added = missing.map((name) => ({ name, count: 1, location: null, notes: null }));
+      return { ...current, equipment: [...rows, ...added].slice(0, MAX_SHEET_ROWS) };
+    });
+    navigation.markDirty("site-daily-report-draft");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!UUID.test(contractId)) return;
+    const machines = checkedMachines();
+    if (machines === null) return;
     setBusy(true);
     setMessage("");
     const nextReportId = reportId || crypto.randomUUID();
@@ -298,6 +389,10 @@ export function DailyProgressReportForm({
             knownSheet === 0 && !sheetHasContent(sheet)
               ? null
               : { recordVersion: knownSheet, value: cleanSheet(sheet) },
+          machineHours:
+            machines.length === 0 && (hoursVersions[nextReportId] ?? 0) === 0
+              ? null
+              : { recordVersion: hoursVersions[nextReportId] ?? 0, machines },
           command,
           label: reportDate,
           now: new Date(),
@@ -311,6 +406,7 @@ export function DailyProgressReportForm({
       setSubmitCommandId("");
       setPhotoFileVersionIds([]);
       setVoiceNotes([]);
+      setDayRows({});
       navigation.clearDirty("site-daily-report-draft");
       setMessage(siteOutboxCopy[locale].keptOnPhone);
     };
@@ -360,7 +456,7 @@ export function DailyProgressReportForm({
         }
         setVoiceNotes(savedNotes);
       }
-      if (!(await saveSheet(nextReportId))) {
+      if (!(await saveSheet(nextReportId)) || !(await saveMachineHours(nextReportId, machines))) {
         setBusy(false);
         return;
       }
@@ -415,6 +511,8 @@ export function DailyProgressReportForm({
       setMessage(copy.messages.correctionReasonRequired);
       return;
     }
+    const machines = checkedMachines();
+    if (machines === null) return;
     setBusy(true);
     setMessage("");
     const nextReportId = correctionReportId || crypto.randomUUID();
@@ -446,7 +544,7 @@ export function DailyProgressReportForm({
         nextPhotos = [uploaded.fileVersionId];
         setCorrectionPhotoFileVersionIds(nextPhotos);
       }
-      if (!(await saveSheet(nextReportId))) {
+      if (!(await saveSheet(nextReportId)) || !(await saveMachineHours(nextReportId, machines))) {
         setBusy(false);
         return;
       }
@@ -918,6 +1016,19 @@ export function DailyProgressReportForm({
             />
           </Label>
         </div>
+        <MachineDayFields
+          locale={locale}
+          day={dayMachines}
+          rows={dayRows}
+          disabled={busy || (history.length > 0 ? Boolean(correctionCommandId) : Boolean(submitCommandId))}
+          correcting={history.length > 0}
+          onChange={(rows) => {
+            setDayRows(rows);
+            setMessage("");
+            navigation.markDirty(history.length > 0 ? "site-daily-report-correction" : "site-daily-report-draft");
+          }}
+          onAddToReport={addMachinesToReport}
+        />
         <Button type="submit" hidden={manualHidden && !showReview} disabled={busy || Boolean(history.length)}>
           {busy ? copy.issuing : copy.issue}
         </Button>

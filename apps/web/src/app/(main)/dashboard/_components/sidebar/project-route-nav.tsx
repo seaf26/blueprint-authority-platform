@@ -80,6 +80,11 @@ export function ProjectRouteNav({
     companyTypes.includes("Consultant") ? context.contractId : undefined,
     "shared-equipment-papers",
   );
+  // Only the contractor's Site Manager and Site Engineer receive machines on a site (spec 375).
+  const canOpenSiteMachines = useContractAccess(
+    companyTypes.includes("Contractor") ? context.contractId : undefined,
+    "site-machines",
+  );
   const refusedContractPages = useRefusedContractPages(context.contractId, CONTRACT_PAGE_ACCESS_ROUTES);
   const counts = useNavCounts(context.contractId);
   const aiAvailable = useAiAssistantAvailable(project.id);
@@ -112,6 +117,7 @@ export function ProjectRouteNav({
         hideTeamChat: canReadTeamChat === false,
         showStaffTasks: canOpenStaffTasks === true,
         showMachinePapers: canOpenMachinePapers === true,
+        showSiteMachines: canOpenSiteMachines === true,
         refusedContractPages,
         showBoqSheets: canOpenBoqSheets === true,
       })
@@ -130,6 +136,7 @@ export function ProjectRouteNav({
       canReadTeamChat,
       canOpenStaffTasks,
       canOpenMachinePapers,
+      canOpenSiteMachines,
       refusedContractPages,
       canOpenBoqSheets,
       contracts,

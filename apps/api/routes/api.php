@@ -97,6 +97,7 @@ use App\Modules\Design\Http\Controllers\UpdateDesignDrawingSheetDetailsControlle
 use App\Modules\Design\Http\Controllers\UploadDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterController;
 use App\Modules\Equipment\Http\EquipmentController;
+use App\Modules\Equipment\Http\EquipmentUseController;
 use App\Modules\Foundation\Http\Controllers\HealthController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountActivationController;
 use App\Modules\IdentityAccess\Http\Controllers\AccountSignatureController;
@@ -530,6 +531,33 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->name('equipment.shared-papers.index');
         Route::get('contracts/{contractId}/shared-equipment-papers/{paperId}/content', [EquipmentController::class, 'sharedContent'])
             ->whereUuid(['contractId', 'paperId'])->name('equipment.shared-papers.content');
+        // Spec 375: bookings of the contractor's machines, and their daily hours, fuel and operator.
+        Route::get('company/equipment-bookings', [EquipmentUseController::class, 'bookings'])->name('equipment.bookings.index');
+        Route::post('company/equipment-bookings', [EquipmentUseController::class, 'ask'])
+            ->middleware('throttle:60,1')->name('equipment.bookings.store');
+        Route::post('company/equipment-bookings/{bookingId}/commands:approve', [EquipmentUseController::class, 'approve'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.approve');
+        Route::post('company/equipment-bookings/{bookingId}/commands:refuse', [EquipmentUseController::class, 'refuse'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.refuse');
+        Route::post('company/equipment-bookings/{bookingId}/commands:change-dates', [EquipmentUseController::class, 'changeDates'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.change-dates');
+        Route::post('company/equipment-bookings/{bookingId}/commands:send', [EquipmentUseController::class, 'send'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.send');
+        Route::post('company/equipment-bookings/{bookingId}/commands:cancel', [EquipmentUseController::class, 'cancel'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.cancel');
+        Route::post('company/equipment-bookings/{bookingId}/commands:arrive', [EquipmentUseController::class, 'arrive'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.arrive');
+        Route::post('company/equipment-bookings/{bookingId}/commands:return', [EquipmentUseController::class, 'giveBack'])
+            ->whereUuid('bookingId')->middleware('throttle:60,1')->name('equipment.bookings.return');
+        Route::get('company/equipment-moves/{moveId}/photo', [EquipmentUseController::class, 'photo'])
+            ->whereUuid('moveId')->name('equipment.moves.photo');
+        Route::get('company/equipment-hours', [EquipmentUseController::class, 'month'])->name('equipment.hours.index');
+        Route::get('contracts/{contractId}/site/machines', [EquipmentUseController::class, 'site'])
+            ->whereUuid('contractId')->name('equipment.site-machines.index');
+        Route::get('contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours', [EquipmentUseController::class, 'reportHours'])
+            ->whereUuid(['contractId', 'dailyReportId'])->name('equipment.report-hours.show');
+        Route::put('contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours', [EquipmentUseController::class, 'saveReportHours'])
+            ->whereUuid(['contractId', 'dailyReportId'])->middleware('throttle:60,1')->name('equipment.report-hours.update');
         // Spec 368: HR part 1. A company's own people and their papers; nothing here is readable by another company.
         Route::get('company/people', [CompanyPeopleController::class, 'index'])->name('company-people.index');
         Route::post('company/people', [CompanyPeopleController::class, 'store'])

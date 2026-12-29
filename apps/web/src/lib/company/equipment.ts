@@ -48,6 +48,10 @@ export type Machine = MachineInput & {
   id: string;
   project: string | null;
   recordVersion: number;
+  /** False once the machine has been sent through a booking: its place then follows arrivals and returns (spec 375). */
+  placeByHand: boolean;
+  /** Where it is booked now, or next. */
+  booking: { state: "approved" | "sent" | "arrived"; project: string; fromOn: string; untilOn: string } | null;
   blocked: boolean;
   papers: Paper[];
 };
@@ -57,6 +61,7 @@ export type EquipmentList = {
   canEdit: boolean;
   managers: string[];
   canGiveRole: boolean;
+  seesHours: boolean;
   sites: EquipmentSite[];
   machines: Machine[];
 };
@@ -77,6 +82,13 @@ export const equipmentCopy = {
     intro: "Your company's machines, where each one is, and the papers it needs. Only your company sees this list.",
     failed: "The list could not be loaded. Try again in a moment.",
     notContractor: "This page is for contractor companies.",
+    tabs: { machines: "Machines", bookings: "Bookings", hours: "Hours" },
+    tabsLabel: "Equipment pages",
+    bookedFor: {
+      approved: "Booked for {project}, {from} to {until}",
+      sent: "On the way to {project}",
+      arrived: "At {project} until {until}",
+    },
     addMachine: "Add machine",
     changeMachine: "Change",
     addPaper: "Add paper",
@@ -128,6 +140,7 @@ export const equipmentCopy = {
     rentEndsOn: "Rent ends on",
     place: "Where it is now",
     placeBlocked: "It cannot be moved to a project until its ended paper is renewed.",
+    placeFollows: "Its place follows its bookings: it changes when the site confirms an arrival or a return.",
     placeNote: "Place in more detail",
     optional: "optional",
     statusField: "Status",
@@ -163,6 +176,8 @@ export const equipmentCopy = {
       VERSION_CONFLICT: "Someone changed this first. Reload the page and try again.",
       DUPLICATE_CODE: "Another machine already has this code.",
       PAPER_EXPIRED: "A paper this machine must have has ended. Renew it, then move the machine.",
+      PLACE_FOLLOWS_BOOKING: "This machine moves by its bookings. Use the Bookings page.",
+      MACHINE_BOOKED: "This machine is booked or on a site. Finish or cancel the booking first.",
       PAPER_LIMIT_REACHED: "This machine already has the most papers it can hold.",
       FORBIDDEN: "You can no longer change this list. Reload the page.",
       VALIDATION_FAILED: "Something here is not right. Check each box, and that the file is a PDF or a photo.",
@@ -175,6 +190,13 @@ export const equipmentCopy = {
     intro: "معدات شركتك، ومكان كل معدة، والأوراق التي تحتاجها. لا يرى هذه القائمة إلا شركتك.",
     failed: "تعذّر تحميل القائمة. حاول مرة أخرى بعد قليل.",
     notContractor: "هذه الصفحة لشركات المقاولات.",
+    tabs: { machines: "المعدات", bookings: "الحجوزات", hours: "الساعات" },
+    tabsLabel: "صفحات المعدات",
+    bookedFor: {
+      approved: "محجوزة لمشروع {project} من {from} إلى {until}",
+      sent: "في الطريق إلى {project}",
+      arrived: "في {project} حتى {until}",
+    },
     addMachine: "إضافة معدة",
     changeMachine: "تعديل",
     addPaper: "إضافة ورقة",
@@ -225,6 +247,7 @@ export const equipmentCopy = {
     rentEndsOn: "ينتهي الإيجار في",
     place: "مكانها الآن",
     placeBlocked: "لا يمكن نقلها إلى مشروع قبل تجديد الورقة المنتهية.",
+    placeFollows: "يتبع مكانها حجوزاتها: يتغير عندما يؤكد الموقع وصولها أو خروجها.",
     placeNote: "المكان بالتفصيل",
     optional: "اختياري",
     statusField: "الحالة",
@@ -258,6 +281,8 @@ export const equipmentCopy = {
       VERSION_CONFLICT: "غيّر شخص آخر هذا قبلك. أعد تحميل الصفحة وحاول مرة أخرى.",
       DUPLICATE_CODE: "توجد معدة أخرى بهذا الكود.",
       PAPER_EXPIRED: "انتهت ورقة إلزامية لهذه المعدة. جددها ثم انقل المعدة.",
+      PLACE_FOLLOWS_BOOKING: "تنتقل هذه المعدة عن طريق حجوزاتها. استخدم صفحة الحجوزات.",
+      MACHINE_BOOKED: "هذه المعدة محجوزة أو في موقع. أنهِ الحجز أو ألغه أولًا.",
       PAPER_LIMIT_REACHED: "وصلت هذه المعدة إلى أقصى عدد من الأوراق.",
       FORBIDDEN: "لم يعد بإمكانك تعديل هذه القائمة. أعد تحميل الصفحة.",
       VALIDATION_FAILED: "يوجد خطأ في البيانات. راجع كل خانة، وتأكد أن الملف PDF أو صورة.",
@@ -269,8 +294,11 @@ export const equipmentCopy = {
 
 export type EquipmentCopy = (typeof equipmentCopy)[DashboardLocale];
 
+/** Keeps a name written in the other direction, such as "Omar Zaki (Site Engineer)" in an Arabic line, in one piece. */
+export const isolate = (value: string) => (/\p{L}/u.test(value) ? `\u2068${value}\u2069` : value);
+
 export const fillText = (text: string, values: Record<string, string>) =>
-  text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+  text.replace(/\{(\w+)\}/g, (whole, key: string) => isolate(values[key] ?? whole));
 
 /** A plain calendar date, shown as written whatever the reader's time zone. */
 export function dayText(value: string, locale: DashboardLocale): string {
@@ -289,15 +317,15 @@ export const byUrgency = (a: Machine, b: Machine) => {
   return a.name.localeCompare(b.name) || a.code.localeCompare(b.code);
 };
 
-type SaveResult = { ok: true; machine: Machine } | { ok: false; error: string };
+type Errors = Readonly<Record<string, string>> & { readonly failed: string; readonly VALIDATION_FAILED: string };
 
-/** Sends one change and returns the saved machine, or the reason in the reader's language. */
-export async function sendEquipment(
+/** Sends one change and returns what was saved, or the reason in the reader's language. */
+export async function sendChange<T>(
   path: string,
   method: "POST" | "PUT",
   body: unknown,
-  copy: EquipmentCopy,
-): Promise<SaveResult> {
+  errors: Errors,
+): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   const form = body instanceof FormData;
   try {
     const response = await fetch(path, {
@@ -306,15 +334,21 @@ export async function sendEquipment(
       headers: { "X-CSRF-Token": csrfToken() ?? "", ...(form ? {} : { "Content-Type": "application/json" }) },
       body: form ? body : JSON.stringify(body),
     });
-    const payload = (await response.json().catch(() => null)) as {
-      code?: string;
-      status?: string;
-      data?: Machine;
-    } | null;
-    if (response.ok && payload?.data) return { ok: true, machine: payload.data };
+    const payload = (await response.json().catch(() => null)) as { code?: string; status?: string; data?: T } | null;
+    if (response.ok && payload?.data) return { ok: true, data: payload.data };
     const code = payload?.status === "invalid" && response.status === 422 ? "VALIDATION_FAILED" : (payload?.code ?? "");
-    return { ok: false, error: copy.errors[code as keyof EquipmentCopy["errors"]] ?? copy.errors.failed };
+    return { ok: false, error: errors[code] ?? errors.failed };
   } catch {
-    return { ok: false, error: copy.errors.failed };
+    return { ok: false, error: errors.failed };
   }
+}
+
+export async function sendEquipment(
+  path: string,
+  method: "POST" | "PUT",
+  body: unknown,
+  copy: EquipmentCopy,
+): Promise<{ ok: true; machine: Machine } | { ok: false; error: string }> {
+  const result = await sendChange<Machine>(path, method, body, copy.errors);
+  return result.ok ? { ok: true, machine: result.data } : result;
 }

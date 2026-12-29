@@ -484,6 +484,30 @@ paths:
     $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1shared-equipment-papers'
   /api/v1/contracts/{contractId}/shared-equipment-papers/{paperId}/content:
     $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1shared-equipment-papers~1{paperId}~1content'
+  /api/v1/company/equipment-bookings:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:approve:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:approve'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:refuse:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:refuse'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:change-dates:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:change-dates'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:send:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:send'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:cancel:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:cancel'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:arrive:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:arrive'
+  /api/v1/company/equipment-bookings/{bookingId}/commands:return:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-bookings~1{bookingId}~1commands:return'
+  /api/v1/company/equipment-moves/{moveId}/photo:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-moves~1{moveId}~1photo'
+  /api/v1/company/equipment-hours:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-hours'
+  /api/v1/contracts/{contractId}/site/machines:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1machines'
+  /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1daily-reports~1{dailyReportId}~1machine-hours'
   /api/v1/company/people:
     $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people'
   /api/v1/company/people/settings:

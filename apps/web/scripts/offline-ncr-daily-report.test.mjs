@@ -165,3 +165,26 @@ test("the saved-on-site time goes last and a refusal of it never turns sent work
   const { result } = await send(item, [json(201, {}), json(422, { status: "invalid" })]);
   assert.equal(result.sent.length, 1, "a phone clock far off must not undo the NCR that already arrived");
 });
+
+test("machine hours kept on the phone go just before the report, and only when there are some", () => {
+  const base = {
+    contractId: "c-1",
+    reportId: "d-3",
+    uploadKey: "u",
+    photo: null,
+    photoFileVersionIds: [],
+    voiceNotes: [],
+    sheet: null,
+    command: {},
+    label: "",
+    now: T0,
+  };
+  const machines = [{ machineId: "m-1", workedHours: 8 }];
+  const item = dailyReportOutboxItem({ ...base, machineHours: { recordVersion: 0, machines } });
+  const at = item.steps.findIndex((step) => step.url.endsWith("/daily-reports/d-3/machine-hours"));
+  assert.equal(item.steps[at].method, "PUT");
+  assert.deepEqual(item.steps[at].json, { recordVersion: 0, machines });
+  assert.deepEqual(item.steps[at].acceptStatuses, [409]);
+  assert.match(item.steps[at + 1].url, /daily-reports\/submit$/);
+  assert.ok(!dailyReportOutboxItem(base).steps.some((step) => step.url.includes("machine-hours")));
+});

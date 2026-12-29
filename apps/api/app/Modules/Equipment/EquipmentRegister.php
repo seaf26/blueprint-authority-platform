@@ -35,6 +35,7 @@ final readonly class EquipmentRegister
             'canEdit' => $member['canEdit'],
             'managers' => $member['managers'],
             'canGiveRole' => $member['isAdministrator'],
+            'seesHours' => $this->access->seesHours($member['account']),
             'sites' => $this->sites($member['companyId']),
             'machines' => $this->machines($member['companyId']),
         ]];
@@ -67,6 +68,13 @@ final readonly class EquipmentRegister
                     return ['status' => 'conflict'];
                 }
                 $moves = $values['contract_id'] !== ($current->contract_id ?? null);
+                // Spec 375: once a machine has been sent through a booking, its place follows arrivals and returns.
+                if ($current !== null && $moves && $this->hasBooking((string) $current->id, ['sent', 'arrived', 'returned'])) {
+                    return ['status' => 'place-follows'];
+                }
+                if ($current !== null && (bool) $current->on_list && ! $values['on_list'] && $this->hasBooking((string) $current->id, EquipmentBookings::HOLDING)) {
+                    return ['status' => 'machine-booked'];
+                }
                 if ($moves && $values['contract_id'] !== null) {
                     if (! in_array($values['contract_id'], array_column($this->sites($companyId), 'contractId'), true)) {
                         return ['status' => 'invalid'];
@@ -294,14 +302,20 @@ final readonly class EquipmentRegister
             ->update(['shared_contract_id' => null, 'shared_at' => null, 'shared_by_account_id' => null]);
     }
 
-    private function blockedByPaper(string $machineId): bool
+    /** @param  list<string>  $states */
+    private function hasBooking(string $machineId, array $states): bool
+    {
+        return DB::table('equipment_bookings')->where('machine_id', $machineId)->whereIn('state', $states)->exists();
+    }
+
+    public function blockedByPaper(string $machineId): bool
     {
         return DB::table('equipment_papers')->where('machine_id', $machineId)->where('state', 'current')->where('must_have', true)
             ->where('valid_until', '<', EquipmentValues::today())->exists();
     }
 
     /** @return list<array{contractId:string,projectId:string,project:string}> the company's own running contracts */
-    private function sites(string $companyId): array
+    public function sites(string $companyId): array
     {
         return DB::table('contracts')->join('projects', 'projects.id', '=', 'contracts.project_id')
             ->where('contracts.awarded_company_id', $companyId)->where('contracts.state', 'Active')
@@ -330,8 +344,17 @@ final readonly class EquipmentRegister
             ->when($onlyId !== null, fn ($query) => $query->where('machine_id', $onlyId))
             ->orderBy('valid_until')->orderBy('created_at')->get()->groupBy('machine_id');
         $today = EquipmentValues::today();
+        // Soonest first, so the first one of a machine is where it is now or where it goes next.
+        $bookings = DB::table('equipment_bookings as bookings')->join('contracts', 'contracts.id', '=', 'bookings.contract_id')
+            ->join('projects', 'projects.id', '=', 'contracts.project_id')->where('bookings.company_id', $companyId)
+            ->whereIn('bookings.state', [...EquipmentBookings::HOLDING, 'returned'])->whereNotNull('bookings.machine_id')
+            ->when($onlyId !== null, fn ($query) => $query->where('bookings.machine_id', $onlyId))
+            ->orderBy('bookings.from_on')->get(['bookings.machine_id', 'bookings.state', 'bookings.from_on', 'bookings.until_on', 'projects.label as project'])
+            ->groupBy('machine_id');
 
-        return $rows->map(function (stdClass $row) use ($papers, $today): array {
+        return $rows->map(function (stdClass $row) use ($papers, $bookings, $today): array {
+            $own = $bookings[$row->id] ?? collect();
+            $next = $own->firstWhere('state', 'arrived') ?? $own->firstWhere('state', 'sent') ?? $own->firstWhere('state', 'approved');
             /** @var Collection<int,stdClass> $all */
             $all = $papers[$row->id] ?? collect();
             $oldCopies = $all->where('state', 'replaced')->groupBy('series_id');
@@ -344,6 +367,11 @@ final readonly class EquipmentRegister
                 'contractId' => $row->contract_id === null ? null : (string) $row->contract_id, 'project' => $row->project,
                 'placeNote' => $row->place_note, 'status' => (string) $row->status, 'onList' => (bool) $row->on_list,
                 'recordVersion' => (int) $row->record_version,
+                'placeByHand' => $own->every(static fn (stdClass $booking): bool => $booking->state === 'approved'),
+                'booking' => $next === null ? null : [
+                    'state' => (string) $next->state, 'project' => (string) $next->project,
+                    'fromOn' => substr((string) $next->from_on, 0, 10), 'untilOn' => substr((string) $next->until_on, 0, 10),
+                ],
                 // Booking and sending (part 3) read this: an expired "must have" paper stops both.
                 'blocked' => array_filter($current, static fn (array $paper): bool => $paper['mustHave'] && $paper['daysLeft'] < 0) !== [],
                 'papers' => $current,

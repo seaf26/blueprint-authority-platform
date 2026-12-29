@@ -19,6 +19,7 @@ export type BellKind =
   | "access-ended"
   | "blocker-help"
   | "equipment-paper"
+  | "equipment-booking"
   | "person-paper"
   | "person-correction"
   | "attendance"
@@ -210,6 +211,21 @@ const STORE_TITLES: Record<string, { en: string; ar: string }> = {
   "stock-settle": { en: "The consultant answered on delivery {number}.", ar: "ردّ الاستشاري على التوريد {number}." },
 };
 
+/** Spec 375: machine bookings inside the contractor's company; {machine} is what was asked for until one is chosen. */
+const BOOKING_TITLES: Record<string, { en: string; ar: string }> = {
+  "equipment-booking-asked": { en: "A site asks for a machine: {machine}.", ar: "موقع يطلب معدة: {machine}." },
+  "equipment-booking-approved": { en: "Booked for your site: {machine}.", ar: "حُجزت لموقعك: {machine}." },
+  "equipment-booking-refused": { en: "Your request was refused: {machine}.", ar: "رُفض طلبك: {machine}." },
+  "equipment-booking-sent": {
+    en: "On the way to your site: {machine}. Confirm when it arrives.",
+    ar: "في الطريق إلى موقعك: {machine}. أكّد وصولها عندما تصل.",
+  },
+  "equipment-booking-overdue": {
+    en: "{machine} should have left the site. Record the return or change the dates.",
+    ar: "كان يجب أن تغادر {machine} الموقع. سجّل خروجها أو غيّر التواريخ.",
+  },
+};
+
 export const bellCopy = {
   en: {
     title: "Notifications",
@@ -302,6 +318,12 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{paper}", () => machinePaperName({ type, title: item.paperTitle ?? null }, locale))
       .replace("{left}", paperTimeLeft(item.daysLeft ?? 0, locale).text);
   }
+  if (item.kind === "equipment-booking") {
+    return (BOOKING_TITLES[item.code]?.[locale] ?? copy.fallbackTitle).replace(
+      "{machine}",
+      () => item.machineLabel ?? "",
+    );
+  }
   if (item.kind === "person-paper" || item.kind === "person-correction") {
     const person = (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "";
     const date = item.validUntil
@@ -390,6 +412,11 @@ export function bellHref(item: BellItem): string | null {
     case "blocker-help":
       // The server worked the link out; only same-site dashboard paths are followed.
       return /^\/dashboard\/[A-Za-z0-9/_#-]+(\?(projectId|contractId)=[0-9a-f-]{36}(&contractId=[0-9a-f-]{36})?)?$/i.test(item.targetPath) ? item.targetPath : null;
+    case "equipment-booking":
+      return item.targetPath === "/dashboard/company/equipment/bookings" ||
+        new RegExp(`^/dashboard/site/machines\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(item.targetPath)
+        ? item.targetPath
+        : null;
     case "site-store":
       return new RegExp(`^/dashboard/company/stock/${U}#stock-${U}$`, "i").test(item.targetPath)
         ? item.targetPath
@@ -425,6 +452,7 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "access-ended",
         "blocker-help",
         "equipment-paper",
+        "equipment-booking",
         "person-paper",
         "person-correction",
         "attendance",

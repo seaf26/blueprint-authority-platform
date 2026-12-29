@@ -112,6 +112,7 @@ export function dailyReportOutboxItem({
   photoFileVersionIds,
   voiceNotes,
   sheet,
+  machineHours = null,
   command,
   label,
   now,
@@ -138,6 +139,15 @@ export function dailyReportOutboxItem({
       json: { recordVersion: sheet.recordVersion, sheet: sheet.value },
       // A first save of a new report's sheet that comes back "already saved" was this phone's own earlier save.
       acceptStatuses: sheet.recordVersion === 0 ? [409] : [],
+    });
+  }
+  if (machineHours) {
+    // Spec 375: the machines of the day, kept with the report and sent just before it.
+    steps.push({
+      url: `${base}/daily-reports/${encodeURIComponent(reportId)}/machine-hours`,
+      method: "PUT",
+      json: { recordVersion: machineHours.recordVersion, machines: machineHours.machines },
+      acceptStatuses: machineHours.recordVersion === 0 ? [409] : [],
     });
   }
   steps.push({ url: `${base}/daily-reports/submit`, json: { ...command, photoFileVersionIds: photos } });

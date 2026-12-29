@@ -21,6 +21,17 @@ final class EquipmentValues
 
     public const MEDIA_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
+    /** Photos of an arrival or a return: the site takes them with the phone. */
+    public const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+    private const LONGEST_BOOKING_DAYS = 730;
+
+    private const MAX_ENTRIES = 60;
+
+    private const BOOKING_KEYS = ['contractId', 'fromOn', 'machineId', 'purpose', 'untilOn', 'wanted'];
+
+    private const ENTRY_KEYS = ['fuelLitres', 'idleHours', 'machineId', 'note', 'operatorName', 'operatorPersonId', 'workedHours'];
+
     private const MACHINE_KEYS = ['code', 'contractId', 'name', 'onList', 'ownership', 'placeNote', 'rentEndsOn', 'rentedFrom', 'status'];
 
     private const PAPER_KEYS = ['holderName', 'mustHave', 'title', 'type', 'validUntil'];
@@ -75,6 +86,95 @@ final class EquipmentValues
         ];
     }
 
+    /** @return array{contract_id:string,machine_id:?string,wanted:string,purpose:?string,from_on:string,until_on:string}|null database columns */
+    public static function booking(mixed $input, string $today): ?array
+    {
+        if (! self::hasKeys($input, self::BOOKING_KEYS)) {
+            return null;
+        }
+        $wanted = self::text($input['wanted'], 120);
+        $purpose = self::text($input['purpose'], 200);
+        if (! self::isUuid($input['contractId']) || ($input['machineId'] !== null && ! self::isUuid($input['machineId']))
+            || ! is_string($wanted) || $purpose === false || ! self::areDates($input['fromOn'], $input['untilOn'], $today)) {
+            return null;
+        }
+
+        return [
+            'contract_id' => $input['contractId'], 'machine_id' => $input['machineId'], 'wanted' => $wanted, 'purpose' => $purpose,
+            'from_on' => $input['fromOn'], 'until_on' => $input['untilOn'],
+        ];
+    }
+
+    /** A booking runs from one day to the same or a later one, and is not already over. */
+    public static function areDates(mixed $from, mixed $until, string $today): bool
+    {
+        return self::isDate($from) && self::isDate($until) && $from <= $until && $until >= $today
+            && self::daysLeft($until, $from) <= self::LONGEST_BOOKING_DAYS;
+    }
+
+    /** A refusal must say why. */
+    public static function reason(mixed $value): ?string
+    {
+        $reason = self::text($value, 300);
+
+        return is_string($reason) ? $reason : null;
+    }
+
+    /**
+     * What the site wrote when a machine arrived or left: the hour meter ("" when it has none) and a note.
+     *
+     * @return array{hour_meter:?float,note:?string}|null
+     */
+    public static function move(mixed $hourMeter, mixed $note): ?array
+    {
+        $text = self::text($note, 300);
+        $meter = $hourMeter ?? '';
+        if ($text === false || ! is_string($meter) || preg_match('/^(\d{1,7}(\.\d)?)?$/', $meter) !== 1) {
+            return null;
+        }
+
+        return ['hour_meter' => $meter === '' ? null : (float) $meter, 'note' => $text];
+    }
+
+    /**
+     * The machines of one daily report. A machine appears once, and worked and idle hours fit in one day.
+     *
+     * @return list<array{machine_id:string,worked_hours:float,idle_hours:float,fuel_litres:float,operator_name:?string,operator_person_id:?string,note:?string}>|null
+     */
+    public static function dayEntries(mixed $input): ?array
+    {
+        if (! is_array($input) || ! array_is_list($input) || count($input) > self::MAX_ENTRIES) {
+            return null;
+        }
+        $entries = [];
+        foreach ($input as $row) {
+            if (! self::hasKeys($row, self::ENTRY_KEYS)) {
+                return null;
+            }
+            $worked = self::number($row['workedHours'], 24);
+            $idle = self::number($row['idleHours'], 24);
+            $fuel = self::number($row['fuelLitres'], 20000);
+            $operator = self::text($row['operatorName'], 160);
+            $note = self::text($row['note'], 300);
+            if (! self::isUuid($row['machineId']) || isset($entries[$row['machineId']]) || $worked === null || $idle === null || $fuel === null
+                || $worked + $idle > 24 || $operator === false || $note === false
+                || ($row['operatorPersonId'] !== null && ! self::isUuid($row['operatorPersonId']))) {
+                return null;
+            }
+            $entries[$row['machineId']] = [
+                'machine_id' => $row['machineId'], 'worked_hours' => round($worked, 2), 'idle_hours' => round($idle, 2), 'fuel_litres' => round($fuel, 1),
+                'operator_name' => $operator, 'operator_person_id' => $operator === null ? null : $row['operatorPersonId'], 'note' => $note,
+            ];
+        }
+
+        return array_values($entries);
+    }
+
+    public static function isDay(mixed $value): bool
+    {
+        return self::isDate($value);
+    }
+
     public static function today(?CarbonImmutable $now = null): string
     {
         return ($now ?? CarbonImmutable::now())->setTimezone(self::TIME_ZONE)->toDateString();
@@ -98,6 +198,11 @@ final class EquipmentValues
         }
 
         return checkdate((int) $part[2], (int) $part[3], (int) $part[1]);
+    }
+
+    private static function number(mixed $value, int $max): ?float
+    {
+        return (is_int($value) || is_float($value)) && $value >= 0 && $value <= $max ? (float) $value : null;
     }
 
     /** @return string|false|null the tidied text, null when empty, false when it is not text or too long */

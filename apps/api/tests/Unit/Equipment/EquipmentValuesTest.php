@@ -49,6 +49,42 @@ final class EquipmentValuesTest extends TestCase
         $this->assertSame('Sayed Ali', EquipmentValues::paper(self::paper(['type' => 'operator-licence', 'holderName' => 'Sayed Ali']))['holder_name']);
     }
 
+    public function test_a_booking_needs_real_days_that_are_not_over(): void
+    {
+        $today = '2026-12-23';
+        $booking = ['contractId' => '11111111-1111-4111-8111-111111111111', 'machineId' => null, 'wanted' => ' Wheel  loader ', 'purpose' => '',
+            'fromOn' => '2026-12-20', 'untilOn' => $today];
+        $read = EquipmentValues::booking($booking, $today);
+        $this->assertSame('Wheel loader', $read['wanted']);
+        $this->assertNull($read['purpose']);
+        foreach ([['untilOn' => '2026-12-22'], ['fromOn' => '2026-12-24'], ['wanted' => ' '], ['contractId' => 'x'], ['machineId' => 'x'],
+            ['untilOn' => '2036-12-23'], ['rate' => 1]] as $bad) {
+            $this->assertNull(EquipmentValues::booking(array_replace($booking, $bad), $today), json_encode($bad, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function test_the_hour_meter_may_be_empty_but_not_nonsense(): void
+    {
+        $this->assertSame(['hour_meter' => null, 'note' => null], EquipmentValues::move('', ''));
+        $this->assertSame(1250.5, EquipmentValues::move('1250.5', 'Small scratch')['hour_meter']);
+        foreach (['-1', '12,5', '1e3', '12.55', ' 5'] as $bad) {
+            $this->assertNull(EquipmentValues::move($bad, null), $bad);
+        }
+    }
+
+    public function test_a_day_holds_each_machine_once_and_at_most_24_hours(): void
+    {
+        $row = ['machineId' => '11111111-1111-4111-8111-111111111111', 'workedHours' => 8, 'idleHours' => 1.5, 'fuelLitres' => 120,
+            'operatorName' => null, 'operatorPersonId' => '22222222-2222-4222-8222-222222222222', 'note' => null];
+        // A person without a written name is not an operator.
+        $this->assertNull(EquipmentValues::dayEntries([$row])[0]['operator_person_id']);
+        $this->assertSame([], EquipmentValues::dayEntries([]));
+        $this->assertNull(EquipmentValues::dayEntries([$row, $row]));
+        foreach ([['workedHours' => 23], ['workedHours' => '8'], ['idleHours' => -1], ['fuelLitres' => 20001], ['cost' => 5]] as $bad) {
+            $this->assertNull(EquipmentValues::dayEntries([array_replace($row, $bad)]), json_encode($bad, JSON_THROW_ON_ERROR));
+        }
+    }
+
     /** @param array<string,mixed> $changes @return array<string,mixed> */
     private static function machine(array $changes = []): array
     {

@@ -8,6 +8,7 @@ use App\Modules\CompanyPeople\CompanyPeopleReminders;
 use App\Modules\Contracts\Services\ContractTeamChat;
 use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
 use App\Modules\Design\Services\DesignRecentActivity;
+use App\Modules\Equipment\EquipmentBookingNotices;
 use App\Modules\Equipment\EquipmentWarnings;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Stock\StockReader;
@@ -41,6 +42,7 @@ final readonly class AccountNotifications
         private ContractTeamChat $chat,
         private ContractTeamChatReadMarks $chatReadMarks,
         private EquipmentWarnings $equipment,
+        private EquipmentBookingNotices $equipmentBookings,
         private CompanyPeopleReminders $peopleReminders,
         private AttendanceReminders $attendance,
         private StockReader $stock,
@@ -175,12 +177,12 @@ final readonly class AccountNotifications
 
         $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects),
             ...$this->siteStore($accountId, $projects)];
-        // Spec 367: a contractor's own machine papers that are running out. Spec 368: papers that end soon and
-        // correction requests in the person's own company. Spec 371: days to close, absences to explain, corrections.
+        // Specs 367 and 375: a contractor's own machine papers that are running out, and its bookings. Spec 368: papers that
+        // end soon and correction requests in the person's own company. Spec 371: days to close, absences to explain, corrections.
         $account = $this->authority->activeCustomerAccountForId($accountId);
         if ($account !== null) {
-            $items = [...$items, ...$this->equipment->bellItems($account), ...$this->peopleReminders->bellItems($account),
-                ...$this->attendance->bellItems($account)];
+            $items = [...$items, ...$this->equipment->bellItems($account), ...$this->equipmentBookings->bellItems($account),
+                ...$this->peopleReminders->bellItems($account), ...$this->attendance->bellItems($account)];
         }
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')

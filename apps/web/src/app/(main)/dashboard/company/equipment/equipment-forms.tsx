@@ -21,7 +21,7 @@ import {
 } from "@/lib/company/equipment";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is the child, inside the label.
     <label className="block space-y-1.5 text-sm">
@@ -232,6 +232,7 @@ export function MachineForm({
         <Field label={copy.place}>
           <NativeSelect
             className="w-full"
+            disabled={machine?.placeByHand === false}
             value={draft.contractId ?? ""}
             onChange={(event) => set({ contractId: event.target.value || null })}
           >
@@ -256,7 +257,8 @@ export function MachineForm({
           />
         </Field>
       </div>
-      {machine?.blocked ? <p className="text-destructive text-sm">{copy.placeBlocked}</p> : null}
+      {machine?.placeByHand === false ? <p className="text-muted-foreground text-sm">{copy.placeFollows}</p> : null}
+      {machine?.blocked && machine.placeByHand ? <p className="text-destructive text-sm">{copy.placeBlocked}</p> : null}
       {machine ? (
         <Tick
           label={copy.offList}

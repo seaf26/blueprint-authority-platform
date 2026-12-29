@@ -8,7 +8,8 @@ info:
     Spec 367 (owner decisions 2026-12-23). A contractor's private machine list and each machine's papers. Everyone in the
     company reads; the Equipment Manager changes, or the Contractor Director and the company administrator while nobody
     holds that role. The Resident Engineer of the contract a machine is on reads only the papers the contractor shared,
-    without the rent or the rental company. Everyone else, the owner company included, gets 404. No money is held here,
+    without the rent or the rental company. Spec 375 adds bookings, arrivals and returns, and the hours, fuel and
+    operator kept with a daily report; those too are read only inside the contractor's company. Everyone else, the owner company included, gets 404. No money is held here,
     and nothing is written to the project activity log.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
@@ -182,11 +183,205 @@ paths:
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings:
+    get:
+      operationId: listEquipmentBookings
+      summary: >-
+        Open bookings and those finished in the last 60 days, with what this person may do to each. Site staff read the
+        bookings of their own contracts; the rest of the company reads all of them.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The bookings., content: { application/json: { schema: { $ref: '#/components/schemas/BookingListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: askForMachine
+      summary: >-
+        The Site Manager asks without naming a machine. Whoever looks after the list names one, which books it at once.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BookingCommand' } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:approve:
+    post:
+      operationId: approveEquipmentBooking
+      summary: >-
+        Choose the machine and book it. Refused when it is booked on one of the days (MACHINE_BUSY), stopped, off the list, or a must-have paper has ended.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [machineId, recordVersion], properties: { machineId: { type: string, format: uuid }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:refuse:
+    post:
+      operationId: refuseEquipmentBooking
+      summary: >-
+        Refuse a request and say why.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason, recordVersion], properties: { reason: { type: string, minLength: 1, maxLength: 300 }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:change-dates:
+    post:
+      operationId: changeEquipmentBookingDates
+      summary: >-
+        Change the days. Once the machine is out only the last day may change.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [dates, recordVersion], properties: { dates: { type: object, additionalProperties: false, required: [fromOn, untilOn], properties: { fromOn: { type: string, format: date }, untilOn: { type: string, format: date } } }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:send:
+    post:
+      operationId: sendBookedMachine
+      summary: >-
+        Send the machine to the site. Refused while a must-have paper has ended.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [recordVersion], properties: { recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:cancel:
+    post:
+      operationId: cancelEquipmentBooking
+      summary: >-
+        Cancel a request or a booking that has not arrived.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [recordVersion], properties: { recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:arrive:
+    post:
+      operationId: confirmMachineArrival
+      summary: >-
+        The site confirms the machine arrived. Its place becomes the project.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/MoveForm' } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-bookings/{bookingId}/commands:return:
+    post:
+      operationId: confirmMachineReturn
+      summary: >-
+        The site confirms the machine left. Its place becomes the company yard. A lower hour meter than on arrival is refused (METER_TOO_LOW).
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BookingId' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/MoveForm' } } } }
+      responses:
+        '200': { description: The booking., content: { application/json: { schema: { $ref: '#/components/schemas/BookingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-moves/{moveId}/photo:
+    get:
+      operationId: openMachineMovePhoto
+      summary: The photo taken on arrival or return, for people of the company who may read the booking.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { name: moveId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { $ref: '#/components/responses/PaperFile' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-hours:
+    get:
+      operationId: listEquipmentHours
+      summary: >-
+        One month of hours, fuel and operators from issued daily reports, with corrected figures. Site staff read their own
+        contracts; people without a reason to read them get 403.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { name: month, in: query, required: true, schema: { type: string, pattern: '^20\d{2}-(0[1-9]|1[0-2])$' } } ]
+      responses:
+        '200': { description: The month., content: { application/json: { schema: { $ref: '#/components/schemas/EquipmentHoursEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/machines:
+    get:
+      operationId: listSiteMachines
+      summary: For the contractor's site team, the machines on the site on one day and the operators to choose from.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: The machines., content: { application/json: { schema: { $ref: '#/components/schemas/SiteMachinesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours:
+    get:
+      operationId: readReportMachineHours
+      summary: The machine hours kept with a daily report. Never part of the report the owner and consultant read.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ContractId' }, { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: The hours., content: { application/json: { schema: { $ref: '#/components/schemas/ReportHoursEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveReportMachineHours
+      summary: The author saves the whole list before the report is issued; afterwards 409 REPORT_ISSUED.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ContractId' }, { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReportHours' } } } }
+      responses:
+        '200': { description: The hours., content: { application/json: { schema: { $ref: '#/components/schemas/ReportHoursEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     BearerAuth: { type: http, scheme: bearer }
   parameters:
     MachineId: { name: machineId, in: path, required: true, schema: { type: string, format: uuid } }
+    BookingId: { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
     PaperId: { name: paperId, in: path, required: true, schema: { type: string, format: uuid } }
     ContractId: { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
@@ -209,7 +404,7 @@ components:
                 type: object
                 required: [code, message, retryable]
                 properties:
-                  code: { type: string, enum: [VERSION_CONFLICT, DUPLICATE_CODE, PAPER_EXPIRED, PAPER_LIMIT_REACHED, VALIDATION_FAILED, FORBIDDEN, FILE_UNAVAILABLE, EQUIPMENT_NOT_FOUND] }
+                  code: { type: string, enum: [VERSION_CONFLICT, DUPLICATE_CODE, PAPER_EXPIRED, PAPER_LIMIT_REACHED, VALIDATION_FAILED, FORBIDDEN, FILE_UNAVAILABLE, EQUIPMENT_NOT_FOUND, PLACE_FOLLOWS_BOOKING, MACHINE_BOOKED, MACHINE_BUSY, MACHINE_STOPPED, MACHINE_OFF_LIST, METER_TOO_LOW, REPORT_ISSUED] }
                   message: { type: string }
                   retryable: { type: boolean }
   schemas:
@@ -271,7 +466,7 @@ components:
               validUntil: { type: string, format: date }
     Machine:
       type: object
-      required: [id, code, name, ownership, rentedFrom, rentEndsOn, contractId, project, placeNote, status, onList, recordVersion, blocked, papers]
+      required: [id, code, name, ownership, rentedFrom, rentEndsOn, contractId, project, placeNote, status, onList, recordVersion, placeByHand, booking, blocked, papers]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -285,6 +480,16 @@ components:
         status: { type: string, enum: [working, stopped, free] }
         onList: { type: boolean }
         recordVersion: { type: integer, minimum: 1 }
+        placeByHand: { type: boolean, description: 'False once the machine was sent through a booking; its place then follows arrivals and returns.' }
+        booking:
+          type: [object, 'null']
+          description: Where the machine is booked now, or next.
+          required: [state, project, fromOn, untilOn]
+          properties:
+            state: { type: string, enum: [approved, sent, arrived] }
+            project: { type: string }
+            fromOn: { type: string, format: date }
+            untilOn: { type: string, format: date }
         blocked: { type: boolean, description: 'A "must have" paper has ended, so the machine may not be booked or sent.' }
         papers: { type: array, items: { $ref: '#/components/schemas/Paper' } }
     MachineEnvelope:
@@ -297,12 +502,13 @@ components:
       properties:
         data:
           type: object
-          required: [today, canEdit, managers, canGiveRole, sites, machines]
+          required: [today, canEdit, managers, canGiveRole, seesHours, sites, machines]
           properties:
             today: { type: string, format: date }
             canEdit: { type: boolean }
             managers: { type: array, items: { type: string }, description: 'Names of the current Equipment Managers.' }
             canGiveRole: { type: boolean }
+            seesHours: { type: boolean }
             sites:
               type: array
               items:
@@ -345,3 +551,244 @@ components:
                         validUntil: { type: string, format: date }
                         daysLeft: { type: integer }
                         mediaType: { type: string }
+    BookingCommand:
+      type: object
+      additionalProperties: false
+      required: [booking, recordVersion]
+      properties:
+        recordVersion: { type: integer, const: 0 }
+        booking:
+          type: object
+          additionalProperties: false
+          required: [contractId, machineId, wanted, purpose, fromOn, untilOn]
+          properties:
+            contractId: { type: string, format: uuid }
+            machineId: { type: [string, 'null'], format: uuid }
+            wanted: { type: string, minLength: 1, maxLength: 120 }
+            purpose: { type: [string, 'null'], maxLength: 200 }
+            fromOn: { type: string, format: date }
+            untilOn: { type: string, format: date }
+    MoveForm:
+      type: object
+      additionalProperties: false
+      required: [photo, hour_meter, note, record_version]
+      properties:
+        photo: { type: string, contentMediaType: application/octet-stream, description: 'JPEG, PNG or WebP up to 10 MB, checked by content.' }
+        hour_meter: { type: string, pattern: '^(\d{1,7}(\.\d)?)?$', description: 'Empty when the machine has no hour meter.' }
+        note: { type: string, maxLength: 300 }
+        record_version: { type: string, pattern: '^[1-9]\d*$' }
+    Move:
+      type: [object, 'null']
+      required: [id, 'on', by, hourMeter, note]
+      properties:
+        id: { type: string, format: uuid }
+        'on': { type: string, format: date }
+        by: { type: string }
+        hourMeter: { type: [number, 'null'], minimum: 0 }
+        note: { type: [string, 'null'] }
+    Booking:
+      type: object
+      required: [id, contractId, projectId, project, machineId, machineName, machineCode, wanted, purpose, fromOn, untilOn, state, reason, askedBy, decidedBy, overdue, paperEnds, rentEndsOn, arrival, return, can, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        project: { type: string }
+        machineId: { type: [string, 'null'], format: uuid }
+        machineName: { type: [string, 'null'] }
+        machineCode: { type: [string, 'null'] }
+        wanted: { type: string }
+        purpose: { type: [string, 'null'] }
+        fromOn: { type: string, format: date }
+        untilOn: { type: string, format: date }
+        state: { type: string, enum: [asked, approved, refused, cancelled, sent, arrived, returned] }
+        reason: { type: [string, 'null'] }
+        askedBy: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        overdue: { type: boolean, description: 'The machine is still out after its last day.' }
+        paperEnds:
+          type: [object, 'null']
+          description: The first must-have paper that ends before the booking does.
+          required: [type, title, validUntil]
+          properties:
+            type: { $ref: '#/components/schemas/PaperType' }
+            title: { type: [string, 'null'] }
+            validUntil: { type: string, format: date }
+        rentEndsOn: { type: [string, 'null'], format: date }
+        arrival: { $ref: '#/components/schemas/Move' }
+        return: { $ref: '#/components/schemas/Move' }
+        can:
+          type: object
+          required: [approve, refuse, changeDates, send, cancel, arrive, return]
+          properties:
+            approve: { type: boolean }
+            refuse: { type: boolean }
+            changeDates: { type: boolean }
+            send: { type: boolean }
+            cancel: { type: boolean }
+            arrive: { type: boolean }
+            return: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    BookingEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/Booking' } }
+    BookingListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, canEdit, seesHours, sites, bookings]
+          properties:
+            today: { type: string, format: date }
+            canEdit: { type: boolean }
+            seesHours: { type: boolean }
+            sites:
+              type: array
+              description: The contracts this person may ask or book for.
+              items:
+                type: object
+                required: [contractId, projectId, project, work]
+                properties:
+                  contractId: { type: string, format: uuid }
+                  projectId: { type: string, format: uuid }
+                  project: { type: string }
+                  work: { type: array, items: { type: string }, description: 'Lines of the approved programme, as suggestions.' }
+            bookings: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+    DayFigures:
+      type: [object, 'null']
+      required: [worked, idle, fuel, operator, note]
+      properties:
+        worked: { type: number }
+        idle: { type: number }
+        fuel: { type: number }
+        operator: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+    EquipmentHoursEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, month, allSites, machines]
+          properties:
+            today: { type: string, format: date }
+            month: { type: string }
+            allSites: { type: boolean }
+            machines:
+              type: array
+              items:
+                type: object
+                required: [id, code, name, worked, idle, fuel, perHour, days]
+                properties:
+                  id: { type: string, format: uuid }
+                  code: { type: string }
+                  name: { type: string }
+                  worked: { type: number }
+                  idle: { type: number }
+                  fuel: { type: number }
+                  perHour: { type: [number, 'null'] }
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, project, by, entry, perHour, usualPerHour, overOneDay, old]
+                      properties:
+                        date: { type: string, format: date }
+                        project: { type: string }
+                        by: { type: string }
+                        entry: { $ref: '#/components/schemas/DayFigures' }
+                        perHour: { type: [number, 'null'] }
+                        usualPerHour: { type: [number, 'null'], description: 'Set only when the fuel is clearly above the usual use.' }
+                        overOneDay: { type: boolean }
+                        old:
+                          type: array
+                          items:
+                            type: object
+                            required: [entry, reason]
+                            properties:
+                              entry: { $ref: '#/components/schemas/DayFigures' }
+                              reason: { type: [string, 'null'] }
+    SiteMachinesEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, date, canAsk, canRecord, machines, operators]
+          properties:
+            today: { type: string, format: date }
+            date: { type: string, format: date }
+            canAsk: { type: boolean }
+            canRecord: { type: boolean, description: 'This person writes the daily report, so records the hours.' }
+            machines:
+              type: array
+              items:
+                type: object
+                required: [id, code, name, status, usualPerHour, already]
+                properties:
+                  id: { type: string, format: uuid }
+                  code: { type: string }
+                  name: { type: string }
+                  status: { type: string, enum: [working, stopped, free] }
+                  usualPerHour: { type: [number, 'null'] }
+                  already:
+                    type: array
+                    items:
+                      type: object
+                      required: [by, worked, idle]
+                      properties: { by: { type: string }, worked: { type: number }, idle: { type: number } }
+            operators:
+              type: array
+              items:
+                type: object
+                required: [name, nameAr, personId]
+                properties:
+                  name: { type: string }
+                  nameAr: { type: [string, 'null'] }
+                  personId: { type: [string, 'null'], format: uuid }
+    ReportHours:
+      type: object
+      additionalProperties: false
+      required: [recordVersion, machines]
+      properties:
+        recordVersion: { type: integer, minimum: 0 }
+        machines:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [machineId, workedHours, idleHours, fuelLitres, operatorName, operatorPersonId, note]
+            properties:
+              machineId: { type: string, format: uuid }
+              workedHours: { type: number, minimum: 0, maximum: 24 }
+              idleHours: { type: number, minimum: 0, maximum: 24 }
+              fuelLitres: { type: number, minimum: 0, maximum: 20000 }
+              operatorName: { type: [string, 'null'], maxLength: 160 }
+              operatorPersonId: { type: [string, 'null'], format: uuid }
+              note: { type: [string, 'null'], maxLength: 300 }
+    ReportHoursEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [recordVersion, machines]
+          properties:
+            recordVersion: { type: integer, minimum: 0 }
+            machines:
+              type: array
+              items:
+                type: object
+                required: [machineId, code, name, workedHours, idleHours, fuelLitres, operatorName, operatorPersonId, note]
+                properties:
+                  machineId: { type: string, format: uuid }
+                  code: { type: string }
+                  name: { type: string }
+                  workedHours: { type: number }
+                  idleHours: { type: number }
+                  fuelLitres: { type: number }
+                  operatorName: { type: [string, 'null'] }
+                  operatorPersonId: { type: [string, 'null'], format: uuid }
+                  note: { type: [string, 'null'] }
