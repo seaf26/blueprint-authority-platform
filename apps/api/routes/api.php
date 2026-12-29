@@ -97,6 +97,7 @@ use App\Modules\Design\Http\Controllers\UnfreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\UpdateDesignDrawingSheetDetailsController;
 use App\Modules\Design\Http\Controllers\UploadDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterController;
+use App\Modules\Equipment\Http\EquipmentCareController;
 use App\Modules\Equipment\Http\EquipmentController;
 use App\Modules\Equipment\Http\EquipmentUseController;
 use App\Modules\Foundation\Http\Controllers\HealthController;
@@ -564,6 +565,33 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid(['contractId', 'dailyReportId'])->name('equipment.report-hours.show');
         Route::put('contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours', [EquipmentUseController::class, 'saveReportHours'])
             ->whereUuid(['contractId', 'dailyReportId'])->middleware('throttle:60,1')->name('equipment.report-hours.update');
+        // Spec 376: breakdowns and planned maintenance of the contractor's machines.
+        Route::get('company/equipment-breakdowns', [EquipmentCareController::class, 'breakdowns'])->name('equipment.breakdowns.index');
+        Route::post('company/equipment-breakdowns', [EquipmentCareController::class, 'report'])
+            ->middleware('throttle:60,1')->name('equipment.breakdowns.store');
+        Route::post('company/equipment-breakdowns/{breakdownId}/commands:plan', [EquipmentCareController::class, 'plan'])
+            ->whereUuid('breakdownId')->middleware('throttle:60,1')->name('equipment.breakdowns.plan');
+        Route::post('company/equipment-breakdowns/{breakdownId}/commands:replace', [EquipmentCareController::class, 'replace'])
+            ->whereUuid('breakdownId')->middleware('throttle:60,1')->name('equipment.breakdowns.replace');
+        Route::post('company/equipment-breakdowns/{breakdownId}/commands:fix', [EquipmentCareController::class, 'fix'])
+            ->whereUuid('breakdownId')->middleware('throttle:60,1')->name('equipment.breakdowns.fix');
+        Route::get('contracts/{contractId}/site/machine-breakdowns', [EquipmentCareController::class, 'siteBreakdowns'])
+            ->whereUuid('contractId')->name('equipment.site-breakdowns.index');
+        Route::get('company/equipment-files/{fileId}/content', [EquipmentCareController::class, 'file'])
+            ->whereUuid('fileId')->name('equipment.files.content');
+        Route::get('company/equipment-services', [EquipmentCareController::class, 'services'])->name('equipment.services.index');
+        Route::put('company/equipment/{machineId}/service-plan', [EquipmentCareController::class, 'saveServicePlan'])
+            ->whereUuid('machineId')->middleware('throttle:60,1')->name('equipment.service-plans.update');
+        Route::post('company/equipment/{machineId}/meter-readings', [EquipmentCareController::class, 'readMeter'])
+            ->whereUuid('machineId')->middleware('throttle:60,1')->name('equipment.meter-readings.store');
+        Route::post('company/equipment/{machineId}/services', [EquipmentCareController::class, 'planService'])
+            ->whereUuid('machineId')->middleware('throttle:60,1')->name('equipment.services.store');
+        Route::post('company/equipment/{machineId}/service-records', [EquipmentCareController::class, 'recordService'])
+            ->whereUuid('machineId')->middleware('throttle:60,1')->name('equipment.service-records.store');
+        Route::post('company/equipment-services/{serviceId}/commands:change-day', [EquipmentCareController::class, 'changeService'])
+            ->whereUuid('serviceId')->middleware('throttle:60,1')->name('equipment.services.change-day');
+        Route::post('company/equipment-services/{serviceId}/commands:cancel', [EquipmentCareController::class, 'cancelService'])
+            ->whereUuid('serviceId')->middleware('throttle:60,1')->name('equipment.services.cancel');
         // Spec 368: HR part 1. A company's own people and their papers; nothing here is readable by another company.
         Route::get('company/people', [CompanyPeopleController::class, 'index'])->name('company-people.index');
         Route::post('company/people', [CompanyPeopleController::class, 'store'])

@@ -844,6 +844,19 @@ export const GUIDES: readonly Guide[] = [
         ],
       },
       {
+        title: t("Say that a machine has stopped", "الإبلاغ عن معدة توقفت"),
+        steps: [
+          t(
+            "Open Site and press A machine has stopped. Choose the machine and add a photo, a voice note or a few words.",
+            "افتح الموقع واضغط «توقفت معدة». اختر المعدة وأضف صورة أو ملاحظة صوتية أو بضع كلمات.",
+          ),
+          t(
+            "It also works with no signal: the report stays on the phone and is sent later. The Equipment Manager decides what to do.",
+            "يعمل ذلك بدون شبكة أيضًا: يبقى البلاغ على الهاتف ويُرسل لاحقًا. ويقرر مدير المعدات ما يجب فعله.",
+          ),
+        ],
+      },
+      {
         title: t("Record machine hours (site engineer)", "تسجيل ساعات المعدات (مهندس الموقع)"),
         steps: [
           t(
@@ -1018,6 +1031,40 @@ export const GUIDES: readonly Guide[] = [
           t(
             "When it leaves the yard, press Send it. The site confirms when it arrives and when it leaves.",
             "عندما تخرج من المخزن اضغط «إرسالها». يؤكد الموقع وصولها ثم مغادرتها.",
+          ),
+        ],
+      },
+      {
+        title: t("Deal with a stopped machine", "التعامل مع معدة متوقفة"),
+        steps: [
+          t(
+            "Open Equipment, then Breakdowns. Each stopped machine shows the photo or voice note, the time lost and the work at risk.",
+            "افتح المعدات ثم الأعطال. تعرض كل معدة متوقفة الصورة أو الملاحظة الصوتية والوقت الضائع والأعمال المهددة.",
+          ),
+          t(
+            "Choose repair, swap or call the rental company. For work at risk, press Give to another machine.",
+            "اختر الإصلاح أو التبديل أو الاتصال بشركة التأجير. وللأعمال المهددة اضغط «انقله إلى معدة أخرى».",
+          ),
+          t(
+            "When it is fixed, press It works again. Until then it cannot be booked or sent.",
+            "بعد إصلاحها اضغط «عادت للعمل». وحتى ذلك الحين لا يمكن حجزها أو إرسالها.",
+          ),
+        ],
+      },
+      {
+        title: t("Plan the service of a machine", "التخطيط لصيانة معدة"),
+        steps: [
+          t(
+            "Open Equipment, then Service. Set how often the machine is serviced: by hours, by months, or both.",
+            "افتح المعدات ثم الصيانة. حدد كل كم تُصان المعدة: بالساعات أو بالشهور أو بالاثنتين.",
+          ),
+          t(
+            "Enter the hour meter now and then. The bell warns you before a service is due.",
+            "أدخل عداد الساعات من وقت لآخر. ينبهك الجرس قبل أن يحين موعد الصيانة.",
+          ),
+          t(
+            "Press Plan a day, so nobody books the machine then. Afterwards press Record the work.",
+            "اضغط «حدد يومًا» حتى لا يحجز أحد المعدة فيه. وبعد الصيانة اضغط «سجّل العمل».",
           ),
         ],
       },

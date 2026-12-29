@@ -39,7 +39,7 @@ export interface ProjectRouteInput {
   showStaffTasks?: boolean;
   /** True once the server says this person is the contract's Resident Engineer, who reads shared machine papers (spec 367). */
   showMachinePapers?: boolean;
-  /** True once the server says this person is on the contractor's site team, who receives machines there (spec 375). */
+  /** True once the server says this person is from the contractor on this contract, who can report a stopped machine (spec 376). */
   showSiteMachines?: boolean;
   /** True once the server says this person may build the project's BOQ sheets (spec 358, owner request 18 Dec 2026). */
   showBoqSheets?: boolean;

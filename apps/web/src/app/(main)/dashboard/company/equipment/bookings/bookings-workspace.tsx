@@ -53,7 +53,13 @@ export function BookingsWorkspace({
         </section>
       ) : null}
       <BookingCards locale={locale} title={copy.waiting} bookings={waiting} onForm={setForm} onSaved={keep} />
-      <BookingCalendar locale={locale} today={initial.today} machines={machines} bookings={bookings} />
+      <BookingCalendar
+        locale={locale}
+        today={initial.today}
+        machines={machines}
+        bookings={bookings}
+        services={initial.services}
+      />
       <BookingCards locale={locale} title={copy.now} bookings={now} onForm={setForm} onSaved={keep} />
       <BookingCards locale={locale} title={copy.finished} bookings={finished} folded onForm={setForm} onSaved={keep} />
       <BookingDialog
@@ -63,6 +69,7 @@ export function BookingsWorkspace({
         sites={initial.sites}
         machines={initial.canEdit ? machines : null}
         bookings={bookings}
+        services={initial.services}
         onSaved={keep}
         onClose={() => setForm(null)}
       />

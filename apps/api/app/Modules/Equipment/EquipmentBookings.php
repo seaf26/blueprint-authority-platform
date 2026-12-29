@@ -60,6 +60,8 @@ final readonly class EquipmentBookings
                 'work' => in_array($site['contractId'], $managed, true) ? $this->programmeWork($site['contractId']) : [],
             ], $sites),
             'bookings' => $this->bookings($member),
+            // Spec 376: planned service days take their place in the calendar.
+            'services' => $this->serviceDays($member['companyId']),
         ]];
     }
 
@@ -139,6 +141,9 @@ final readonly class EquipmentBookings
             }
             if ($booking->machine_id !== null && $this->isTaken((string) $booking->machine_id, $from, $until, (string) $booking->id)) {
                 return 'machine-busy';
+            }
+            if ($booking->machine_id !== null && $this->hasService((string) $booking->machine_id, $from, $until)) {
+                return 'service-day';
             }
 
             return ['from_on' => $from, 'until_on' => $until];
@@ -292,11 +297,92 @@ final readonly class EquipmentBookings
             // Owner decision 23 Dec 2026: no exception.
             $this->register->blockedByPaper($machineId) => 'paper-expired',
             $this->isTaken($machineId, $from, $until, $exceptBookingId) => 'machine-busy',
+            $this->hasService($machineId, $from, $until) => 'service-day',
             default => null,
         };
     }
 
-    private function isTaken(string $machineId, string $from, string $until, ?string $exceptBookingId): bool
+    /**
+     * Spec 376: the work a stopped machine was booked for goes to another one. A booking not sent yet changes machine; one
+     * already out gets a new booking beside it, because the stopped machine is out until the site returns it. Both
+     * machines are already locked by the caller.
+     *
+     * @param  array<string,mixed>  $member
+     * @return string|array{label:string} a refusal, or the other machine and the project
+     */
+    public function giveTo(array $member, string $stoppedMachineId, string $bookingId, string $machineId): string|array
+    {
+        $booking = DB::table('equipment_bookings')->where('id', $bookingId)->where('company_id', $member['companyId'])->lockForUpdate()->first();
+        if ($booking === null || $booking->machine_id !== $stoppedMachineId || ! isset($this->atRisk($member['companyId'], [$stoppedMachineId], $bookingId)[$stoppedMachineId])) {
+            return 'conflict';
+        }
+        $today = EquipmentValues::today();
+        $from = max(substr((string) $booking->from_on, 0, 10), $today);
+        $until = max(substr((string) $booking->until_on, 0, 10), $today);
+        $refusal = $this->cannotTake($member['companyId'], $machineId, $from, $until, null);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $now = now();
+        $decided = ['machine_id' => $machineId, 'state' => 'approved', 'decided_by_account_id' => $member['accountId'], 'decided_at' => $now, 'updated_at' => $now];
+        if ($booking->state === 'approved') {
+            DB::table('equipment_bookings')->where('id', $bookingId)->update($decided + ['record_version' => (int) $booking->record_version + 1]);
+        } else {
+            DB::table('equipment_bookings')->insert($decided + [
+                'id' => (string) Str::uuid(), 'company_id' => $member['companyId'], 'contract_id' => $booking->contract_id, 'wanted' => $booking->wanted,
+                'purpose' => $booking->purpose, 'from_on' => $from, 'until_on' => $until, 'asked_by_account_id' => $member['accountId'], 'asked_at' => $now,
+                'replaces_booking_id' => $bookingId, 'record_version' => 1, 'created_at' => $now,
+            ]);
+        }
+        $machine = DB::table('equipment_machines')->where('id', $machineId)->first(['name', 'code']);
+        $project = DB::table('contracts')->join('projects', 'projects.id', '=', 'contracts.project_id')->where('contracts.id', $booking->contract_id)->value('projects.label');
+
+        return ['label' => mb_substr($machine?->name.' '.$machine?->code.' - '.$project, 0, 300)];
+    }
+
+    /**
+     * Bookings of these stopped machines that are not over and that no other machine has taken over.
+     *
+     * @param  array<int,mixed>  $machineIds
+     * @return array<string,list<array<string,mixed>>> by machine id
+     */
+    public function atRisk(string $companyId, array $machineIds, ?string $onlyBookingId = null): array
+    {
+        $today = EquipmentValues::today();
+
+        return DB::table('equipment_bookings as bookings')->join('contracts', 'contracts.id', '=', 'bookings.contract_id')->join('projects', 'projects.id', '=', 'contracts.project_id')
+            ->where('bookings.company_id', $companyId)->whereIn('bookings.machine_id', $machineIds)->whereIn('bookings.state', self::HOLDING)
+            ->where(fn (Builder $query) => $query->where('bookings.until_on', '>=', $today)->orWhereIn('bookings.state', self::OUT))
+            ->when($onlyBookingId !== null, fn (Builder $query) => $query->where('bookings.id', $onlyBookingId))
+            ->whereNotExists(fn (Builder $other) => $other->from('equipment_bookings as others')->whereColumn('others.replaces_booking_id', 'bookings.id')
+                ->whereIn('others.state', [...self::HOLDING, 'returned']))
+            ->orderBy('bookings.from_on')->get(['bookings.*', 'contracts.project_id', 'projects.label as project'])
+            ->groupBy('machine_id')->map(static fn (Collection $rows): array => $rows->map(static fn (stdClass $row): array => [
+                'bookingId' => (string) $row->id, 'contractId' => (string) $row->contract_id, 'projectId' => (string) $row->project_id, 'project' => (string) $row->project,
+                'wanted' => (string) $row->wanted, 'purpose' => $row->purpose, 'state' => (string) $row->state,
+                'fromOn' => substr((string) $row->from_on, 0, 10), 'untilOn' => substr((string) $row->until_on, 0, 10),
+            ])->values()->all())->all();
+    }
+
+    /** A planned service that is not over on some of these days (spec 376). */
+    public function hasService(string $machineId, string $from, string $until, ?string $exceptServiceId = null): bool
+    {
+        return DB::table('equipment_services')->where('machine_id', $machineId)->where('state', 'planned')->where('until_on', '>=', EquipmentValues::today())
+            ->when($exceptServiceId !== null, fn (Builder $query) => $query->where('id', '!=', $exceptServiceId))
+            ->where('from_on', '<=', substr($until, 0, 10))->where('until_on', '>=', substr($from, 0, 10))->exists();
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function serviceDays(string $companyId): array
+    {
+        return DB::table('equipment_services')->where('company_id', $companyId)->where('state', 'planned')->where('until_on', '>=', EquipmentValues::today())
+            ->orderBy('from_on')->get(['id', 'machine_id', 'from_on', 'until_on'])
+            ->map(static fn (stdClass $row): array => [
+                'id' => (string) $row->id, 'machineId' => (string) $row->machine_id, 'fromOn' => substr((string) $row->from_on, 0, 10), 'untilOn' => substr((string) $row->until_on, 0, 10),
+            ])->all();
+    }
+
+    public function isTaken(string $machineId, string $from, string $until, ?string $exceptBookingId): bool
     {
         $today = EquipmentValues::today();
 
@@ -363,7 +449,7 @@ final readonly class EquipmentBookings
                     ->orWhere('bookings.updated_at', '>=', now()->subDays(self::SHOW_FINISHED_DAYS))))
             ->orderBy('bookings.from_on')->orderBy('bookings.asked_at')->orderBy('bookings.id')
             ->get(['bookings.*', 'contracts.project_id', 'projects.label as project', 'machines.name as machine_name', 'machines.code as machine_code',
-                'machines.rent_ends_on', 'askers.label as asked_by', 'deciders.label as decided_by']);
+                'machines.rent_ends_on', 'machines.status as machine_status', 'askers.label as asked_by', 'deciders.label as decided_by']);
         $moves = DB::table('equipment_moves as moves')->join('customer_accounts as people', 'people.id', '=', 'moves.recorded_by_account_id')
             ->whereIn('moves.booking_id', $rows->pluck('id'))->get(['moves.*', 'people.label as recorded_by'])->groupBy('booking_id');
         $papers = DB::table('equipment_papers')->whereIn('machine_id', $rows->whereIn('state', self::HOLDING)->pluck('machine_id')->filter())
@@ -388,6 +474,8 @@ final readonly class EquipmentBookings
                 // Warnings only: a must-have paper or the rent ends before the booking does.
                 'paperEnds' => $paper === null ? null : ['type' => (string) $paper->paper_type, 'title' => $paper->title, 'validUntil' => substr((string) $paper->valid_until, 0, 10)],
                 'rentEndsOn' => $holds && $rentEnds !== null && $rentEnds < $until ? $rentEnds : null,
+                // Spec 376: the machine has a breakdown, so this work is at risk.
+                'machineStopped' => $holds && $row->machine_status === 'stopped',
                 'arrival' => $this->moveOf($own, 'arrival'), 'return' => $this->moveOf($own, 'return'),
                 'can' => $this->can($member, $row), 'recordVersion' => (int) $row->record_version,
             ];

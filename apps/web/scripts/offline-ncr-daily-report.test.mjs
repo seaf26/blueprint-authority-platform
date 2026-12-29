@@ -1,5 +1,7 @@
 import {
   dailyReportOutboxItem,
+  machineBreakdownFields,
+  machineBreakdownOutboxItem,
   ncrRaiseOutboxItem,
   ncrResponseOutboxItem,
 } from "../src/app/(main)/dashboard/site/site-offline-items.mjs";
@@ -187,4 +189,30 @@ test("machine hours kept on the phone go just before the report, and only when t
   assert.deepEqual(item.steps[at].acceptStatuses, [409]);
   assert.match(item.steps[at + 1].url, /daily-reports\/submit$/);
   assert.ok(!dailyReportOutboxItem(base).steps.some((step) => step.url.includes("machine-hours")));
+});
+
+test("a stopped machine kept on the phone is sent once, with its own id and the time it was kept", () => {
+  const report = {
+    breakdownId: "44444444-4444-4444-8444-444444444444",
+    machineId: "55555555-5555-4555-8555-555555555555",
+    contractId: "66666666-6666-4666-8666-666666666666",
+    note: "",
+    photo: null,
+    voice: new Blob(["v"], { type: "audio/mp4" }),
+  };
+  const now = new Date("2026-12-29T09:00:00.000Z");
+  const item = machineBreakdownOutboxItem({ ...report, label: "Excavator EX-01", now });
+  assert.equal(item.id, report.breakdownId);
+  assert.equal(item.kind, "machine-breakdown");
+  assert.equal(item.steps.length, 1);
+  assert.equal(item.steps[0].url, "/api/company/equipment-breakdowns");
+  const sent = Object.fromEntries(item.steps[0].form);
+  assert.equal(sent.id, report.breakdownId);
+  assert.equal(sent.saved_at, "2026-12-29T09:00:00.000Z");
+  assert.equal(sent.voice.filename, "voice-note.mp4");
+  assert.ok(!("photo" in sent));
+  // Sent at once there is no saved time, and the manager's own report names no contract.
+  const online = Object.fromEntries(machineBreakdownFields({ ...report, contractId: null }));
+  assert.equal(online.saved_at, "");
+  assert.equal(online.contract_id, "");
 });

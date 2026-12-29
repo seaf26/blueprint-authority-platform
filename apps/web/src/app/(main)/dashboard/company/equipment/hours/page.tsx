@@ -1,13 +1,10 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
-import { Button } from "@/components/ui/button";
 import { dayText, equipmentCopy, fillText, isolate } from "@/lib/company/equipment";
 import {
   type DayFigures,
@@ -24,6 +21,7 @@ import { SESSION_COOKIE } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
 
 import { EquipmentTabs } from "../equipment-tabs";
+import { MonthNav } from "../month-nav";
 
 type Props = { searchParams: Promise<{ month?: string | string[] }> };
 
@@ -31,11 +29,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
   return { title: `${hoursCopy[locale].title} | Blueprint Authority` };
 }
-
-const shift = (month: string, by: number) => {
-  const [year, number] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, number - 1 + by, 1)).toISOString().slice(0, 7);
-};
 
 /** A month of every machine's hours, fuel and operators, as recorded in the daily reports (spec 375). */
 export default async function Page({ searchParams }: Props) {
@@ -59,7 +52,7 @@ export default async function Page({ searchParams }: Props) {
           description={hours.allSites ? copy.intro : `${copy.intro} ${copy.ownSites}`}
         />
         <EquipmentTabs locale={locale} here="hours" seesHours />
-        <Months locale={locale} month={month} last={thisMonth} />
+        <MonthNav locale={locale} month={month} last={thisMonth} />
         <Machines locale={locale} hours={hours} />
       </PageFrame>
     );
@@ -71,32 +64,6 @@ export default async function Page({ searchParams }: Props) {
     <PageFrame locale={locale}>
       <PageHeader locale={locale} title={copy.title} description={description} />
     </PageFrame>
-  );
-}
-
-function Months({ locale, month, last }: { locale: DashboardLocale; month: string; last: string }) {
-  const copy = hoursCopy[locale];
-  const name = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${month}-01T00:00:00Z`));
-  return (
-    <nav aria-label={copy.month} className="flex items-center gap-2">
-      <Button asChild size="sm" variant="outline">
-        <Link href={`?month=${shift(month, -1)}`} aria-label={copy.before} prefetch={false}>
-          <ChevronLeft aria-hidden className="rtl:rotate-180" />
-        </Link>
-      </Button>
-      <h2 className="min-w-36 text-center text-lg font-semibold">{name}</h2>
-      {month < last ? (
-        <Button asChild size="sm" variant="outline">
-          <Link href={`?month=${shift(month, 1)}`} aria-label={copy.after} prefetch={false}>
-            <ChevronRight aria-hidden className="rtl:rotate-180" />
-          </Link>
-        </Button>
-      ) : null}
-    </nav>
   );
 }
 

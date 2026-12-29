@@ -236,6 +236,25 @@ final readonly class EquipmentDayHours
     }
 
     /**
+     * Hours worked by each machine on each day, from issued reports at their newest correction, each report once. For the
+     * service count (spec 376).
+     *
+     * @param  list<string>  $machineIds
+     * @return array<string,array<string,float>> machine id => date => hours, oldest first
+     */
+    public function workedByDay(string $companyId, string $from, string $to, array $machineIds): array
+    {
+        $worked = [];
+        foreach (array_reverse($machineIds === [] ? [] : $this->days($companyId, $from, $to, $machineIds)) as $day) {
+            if ($day['entry'] !== null) {
+                $worked[$day['machineId']][$day['date']] = ($worked[$day['machineId']][$day['date']] ?? 0.0) + $day['entry']['worked'];
+            }
+        }
+
+        return $worked;
+    }
+
+    /**
      * Every machine day of issued reports, by the date of the newest version of each report. A correction that carries no
      * machine sheet leaves the figures before it in force.
      *

@@ -40,3 +40,21 @@ export function dailyReportOutboxItem(
     command: Record<string, unknown>;
   },
 ): OutboxItem;
+
+export type MachineBreakdownReport = {
+  breakdownId: string;
+  machineId: string;
+  contractId: string | null;
+  note: string;
+  photo: File | null;
+  voice: Blob | null;
+  savedAt?: string;
+};
+
+export function machineBreakdownFields(
+  report: MachineBreakdownReport,
+): Array<[string, string | { blob: Blob; filename: string }]>;
+
+export function machineBreakdownOutboxItem(
+  input: Omit<MachineBreakdownReport, "contractId" | "savedAt"> & Base,
+): OutboxItem;

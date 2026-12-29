@@ -88,10 +88,10 @@ export function ProjectRouteNav({
     companyTypes.includes("Consultant") ? context.contractId : undefined,
     "shared-equipment-papers",
   );
-  // Only the contractor's Site Manager and Site Engineer receive machines on a site (spec 375).
+  // Anyone from the contractor on this contract can say a machine has stopped (spec 376), so all of them get the page.
   const canOpenSiteMachines = useContractAccess(
     companyTypes.includes("Contractor") ? context.contractId : undefined,
-    "site-machines",
+    "site-machine-breakdowns",
   );
   const refusedContractPages = useRefusedContractPages(context.contractId, CONTRACT_PAGE_ACCESS_ROUTES);
   const counts = useNavCounts(context.contractId);

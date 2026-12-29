@@ -29,7 +29,8 @@ test("every sentence is there in English and Arabic, with the same blanks to fil
   const { equipmentCopy } = await load("lib/company/equipment.ts");
   const { bookingCopy } = await load("lib/company/equipment-bookings.ts");
   const { hoursCopy } = await load("lib/company/equipment-hours.ts");
-  for (const copy of [equipmentCopy, bookingCopy, hoursCopy]) {
+  const { breakdownCopy, serviceCopy } = await load("lib/company/equipment-care.ts");
+  for (const copy of [equipmentCopy, bookingCopy, hoursCopy, breakdownCopy, serviceCopy]) {
     const keys = keysOf(copy.en);
     assert.deepEqual(keysOf(copy.ar), keys);
     for (const key of keys) {
@@ -113,6 +114,13 @@ test("no screen of this part asks for or shows money", async () => {
     `${equipment}/bookings/booking-dialog.tsx`,
     `${equipment}/bookings/booking-calendar.tsx`,
     `${equipment}/hours/page.tsx`,
+    `${equipment}/breakdowns/page.tsx`,
+    `${equipment}/breakdowns/breakdown-card.tsx`,
+    `${equipment}/breakdowns/breakdown-dialog.tsx`,
+    `${equipment}/breakdowns/breakdown-report-form.tsx`,
+    `${equipment}/services/service-card.tsx`,
+    `${equipment}/services/service-dialog.tsx`,
+    `${site}/site-machine-breakdown-form.tsx`,
     `${site}/machines/site-machines-workspace.tsx`,
     `${site}/machine-day-fields.tsx`,
   ]) {
@@ -234,10 +242,13 @@ test("fuel is pointed out only when it is clearly above the machine's usual use"
   assert.equal(highFuel(row("", "144"), 14), null);
 });
 
-test("Machines in the Site menu shows only to the contractor's site team", async () => {
+test("Machines in the Site menu shows to the contractor's people on the contract, and to nobody else", async () => {
   assert.match(await source("navigation/sidebar/project-route.ts"), /showSiteMachines && contractId/);
   const nav = await source("app/(main)/dashboard/_components/sidebar/project-route-nav.tsx");
-  assert.match(nav, /companyTypes\.includes\("Contractor"\) \? context\.contractId : undefined,\s*"site-machines"/);
+  assert.match(
+    nav,
+    /companyTypes\.includes\("Contractor"\) \? context\.contractId : undefined,\s*"site-machine-breakdowns"/,
+  );
   assert.match(nav, /showSiteMachines: canOpenSiteMachines === true/);
 });
 
@@ -281,4 +292,74 @@ test("machine hours are saved before the report is sent and are never written in
   assert.match(revise, /saveMachineHours\(/);
   const add = form.slice(form.indexOf("function addMachinesToReport"), form.indexOf("async function submit("));
   assert.doesNotMatch(add, /worked|idle|fuel|operator/);
+});
+
+// Spec 376: breakdowns and planned maintenance.
+test("time lost is said in days and hours, and a moment is shown in Egypt's time", async () => {
+  const { cairoInput, durationText, unitText } = await load("lib/company/equipment-care.ts");
+  assert.equal(durationText(12, "en"), "12 minutes");
+  assert.equal(durationText(60, "en"), "1 hour");
+  assert.equal(durationText(1440 * 3 + 250, "en"), "3 days, 4 hours");
+  assert.equal(durationText(1440, "en"), "1 day");
+  assert.match(durationText(1440 * 3 + 250, "ar"), /٣.* و٤/);
+  assert.equal(unitText(1, "month", "en"), "1 month");
+  assert.equal(cairoInput("2026-12-29T22:30:00Z"), "2026-12-30T00:30");
+});
+
+test("machines whose service is due come first, and machines without a plan last", async () => {
+  const { byServiceUrgency } = await load("lib/company/equipment-care.ts");
+  const machine = (name, state) => ({ name, code: name, count: state ? { state } : null });
+  const list = [machine("A", null), machine("B", "ok"), machine("C", "due"), machine("D", "soon")];
+  assert.deepEqual(
+    list.sort(byServiceUrgency).map(({ name }) => name),
+    ["C", "D", "B", "A"],
+  );
+});
+
+test("the bell says what happened to a machine and follows it only to the pages about it", async () => {
+  const { bellHref, bellTitle, parseBellFeed } = await import("../src/lib/notifications/bell-copy.ts");
+  const projectId = "22222222-2222-4222-8222-222222222222";
+  const site = `/dashboard/site/machines?projectId=${projectId}&contractId=33333333-3333-4333-8333-333333333333`;
+  const base = {
+    id: "11111111-1111-4111-8111-111111111111",
+    projectId,
+    projectLabel: "New Cairo Offices",
+    machineLabel: "Excavator EX-01",
+    readAt: null,
+    occurredAt: "2026-12-29 09:00:00",
+  };
+  const words = {
+    "equipment-breakdown": ["reported", "repair", "swap", "rental-company", "fixed", "at-risk"],
+    "equipment-service": ["soon", "due", "rented-soon", "rented-due", "planned", "missed"],
+  };
+  for (const [kind, codes] of Object.entries(words)) {
+    const page = `/dashboard/company/equipment/${kind === "equipment-service" ? "services" : "breakdowns"}`;
+    for (const code of codes) {
+      const [read] = parseBellFeed({
+        status: "ready",
+        unreadCount: 1,
+        items: [{ ...base, kind, code: `${kind}-${code}`, serviceOn: "2027-01-04", targetPath: page }],
+      }).items;
+      for (const locale of ["en", "ar"]) {
+        const title = bellTitle(read, locale);
+        assert.match(title, /Excavator EX-01/, code);
+        assert.doesNotMatch(title, /[{}]/, code);
+      }
+      assert.match(bellTitle(read, "ar"), /[\u0600-\u06FF]/, code);
+      // A machine in the yard belongs to no project.
+      assert.equal(bellHref({ ...read, projectId: "" }), page);
+      assert.equal(bellHref({ ...read, targetPath: site }), site);
+      assert.equal(bellHref({ ...read, targetPath: "https://example.test/" }), null);
+      assert.equal(bellHref({ ...read, targetPath: `${site}&next=//example.test` }), null);
+    }
+  }
+});
+
+test("a stopped machine is reported from the Site page, which also opens with no signal", async () => {
+  assert.match(await source("app/(main)/dashboard/site/page.tsx"), /<SiteMachineBreakdownForm locale=\{locale\} \/>/);
+  const copy = await source("lib/i18n/site-create-copy.ts");
+  assert.match(copy, /"site-machine-breakdown": "A machine has stopped"/);
+  assert.match(copy, /"site-machine-breakdown": "توقفت معدة"/);
+  // What is wrong with each machine is not kept on the phone, only the names to choose from.
+  assert.match(await source("app/(main)/dashboard/site/site-machine-breakdown-form.tsx"), /breakdowns: \[\]/);
 });

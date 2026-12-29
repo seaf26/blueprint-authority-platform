@@ -9,7 +9,8 @@ info:
     company reads; the Equipment Manager changes, or the Contractor Director and the company administrator while nobody
     holds that role. The Resident Engineer of the contract a machine is on reads only the papers the contractor shared,
     without the rent or the rental company. Spec 375 adds bookings, arrivals and returns, and the hours, fuel and
-    operator kept with a daily report; those too are read only inside the contractor's company. Everyone else, the owner company included, gets 404. No money is held here,
+    operator kept with a daily report; spec 376 adds breakdowns and planned maintenance. Those too are read only inside the
+    contractor's company. Everyone else, the owner company included, gets 404. No money is held here,
     and nothing is written to the project activity log.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
@@ -376,12 +377,225 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-breakdowns:
+    get:
+      operationId: listEquipmentBreakdowns
+      summary: >-
+        Machines that have stopped now or were fixed in the last 60 days, and the stopped days of rented machines in one month, to check against the rental bill. Read only inside the contractor company.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { name: month, in: query, required: false, schema: { type: string, pattern: '^20\d{2}-(0[1-9]|1[0-2])$' } } ]
+      responses:
+        '200': { description: The breakdowns., content: { application/json: { schema: { $ref: '#/components/schemas/BreakdownListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: reportStoppedMachine
+      summary: >-
+        Anyone from the contractor on the contract reports a machine there; whoever looks after the list reports any machine. At least one of photo, voice note and words. The id comes from the phone, so a resend changes nothing. A machine already stopped keeps its breakdown and gets this report added.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/BreakdownReportForm' } } } }
+      responses:
+        '200': { description: The breakdown., content: { application/json: { schema: { $ref: '#/components/schemas/BreakdownEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-breakdowns/{breakdownId}/commands:plan:
+    post:
+      operationId: decideOnBreakdown
+      summary: >-
+        Repair, swap or call the rental company (rented machines only), with a note and the part it waits for. stoppedAt corrects when it stopped (Egypt time); null leaves it.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BreakdownId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [plan, recordVersion], properties: { plan: { $ref: '#/components/schemas/BreakdownPlan' }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The breakdown., content: { application/json: { schema: { $ref: '#/components/schemas/BreakdownEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-breakdowns/{breakdownId}/commands:replace:
+    post:
+      operationId: giveWorkToAnotherMachine
+      summary: >-
+        Give one booking at risk to another machine. A booking not sent yet changes machine; one already out gets a new approved booking beside it.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BreakdownId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [replacement, recordVersion], properties: { replacement: { type: object, additionalProperties: false, required: [bookingId, machineId], properties: { bookingId: { type: string, format: uuid }, machineId: { type: string, format: uuid } } }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The breakdown., content: { application/json: { schema: { $ref: '#/components/schemas/BreakdownEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-breakdowns/{breakdownId}/commands:fix:
+    post:
+      operationId: markMachineFixed
+      summary: >-
+        The machine works again and may be booked. fixedAt (Egypt time) when it was fixed earlier than now.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/BreakdownId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [fix, recordVersion], properties: { fix: { type: object, additionalProperties: false, required: [note, fixedAt], properties: { note: { type: [string, 'null'], maxLength: 500 }, fixedAt: { type: [string, 'null'], pattern: '^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$' } } }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The breakdown., content: { application/json: { schema: { $ref: '#/components/schemas/BreakdownEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-files/{fileId}/content:
+    get:
+      operationId: openEquipmentCareFile
+      summary: >-
+        A photo or voice note of a breakdown or a service, for people of the company.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/FileId' } ]
+      responses:
+        '200':
+          description: The file, shown in place and never cached.
+          content:
+            image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } }
+            image/png: { schema: { type: string, contentMediaType: image/png } }
+            image/webp: { schema: { type: string, contentMediaType: image/webp } }
+            audio/webm: { schema: { type: string, contentMediaType: audio/webm } }
+            video/webm: { schema: { type: string, contentMediaType: video/webm } }
+            audio/ogg: { schema: { type: string, contentMediaType: audio/ogg } }
+            audio/mp4: { schema: { type: string, contentMediaType: audio/mp4 } }
+            video/mp4: { schema: { type: string, contentMediaType: video/mp4 } }
+            audio/x-m4a: { schema: { type: string, contentMediaType: audio/x-m4a } }
+            audio/aac: { schema: { type: string, contentMediaType: audio/aac } }
+            audio/mpeg: { schema: { type: string, contentMediaType: audio/mpeg } }
+            audio/wav: { schema: { type: string, contentMediaType: audio/wav } }
+            audio/x-wav: { schema: { type: string, contentMediaType: audio/x-wav } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-services:
+    get:
+      operationId: listEquipmentServices
+      summary: >-
+        Every machine on the list with its service plan, the hours counted since the last service, planned days and recorded work.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The machines., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-services/{serviceId}/commands:change-day:
+    post:
+      operationId: changeServiceDay
+      summary: >-
+        Move a planned service. Refused on days that are booked (MACHINE_BUSY) or hold another service (SERVICE_DAY).
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ServiceId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [service, recordVersion], properties: { service: { $ref: '#/components/schemas/ServiceDays' }, recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceMachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment-services/{serviceId}/commands:cancel:
+    post:
+      operationId: cancelService
+      summary: >-
+        Cancel a planned service.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ServiceId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [recordVersion], properties: { recordVersion: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceMachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment/{machineId}/service-plan:
+    put:
+      operationId: saveServicePlan
+      summary: >-
+        Service every so many hours, every so many months, or whichever comes first.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/MachineId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [plan, recordVersion], properties: { plan: { $ref: '#/components/schemas/ServicePlanInput' }, recordVersion: { type: integer, minimum: 0 } } } } } }
+      responses:
+        '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceMachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment/{machineId}/meter-readings:
+    post:
+      operationId: addHourMeterReading
+      summary: >-
+        What the hour meter shows now. Lower than the last reading is refused (METER_LOWER) until confirmed is true.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/MachineId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reading, recordVersion], properties: { reading: { type: object, additionalProperties: false, required: [hourMeter, confirmed], properties: { hourMeter: { type: string, pattern: '^\d{1,7}(\.\d)?$' }, confirmed: { type: boolean } } }, recordVersion: { type: integer, const: 0 } } } } } }
+      responses:
+        '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceMachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment/{machineId}/services:
+    post:
+      operationId: planService
+      summary: >-
+        Take a day, or up to 30 in a row, for a service. A rented machine gets none (RENTED_SERVICE): the rental company services it.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/MachineId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [service, recordVersion], properties: { service: { $ref: '#/components/schemas/ServiceDays' }, recordVersion: { type: integer, const: 0 } } } } } }
+      responses:
+        '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceMachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/equipment/{machineId}/service-records:
+    post:
+      operationId: recordService
+      summary: >-
+        What was done, with up to 6 photos: on a planned day, without one, or a correction. Restarts the count.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/MachineId' } ]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/ServiceRecordForm' } } } }
+      responses:
+        '200': { description: The machine., content: { application/json: { schema: { $ref: '#/components/schemas/ServiceMachineEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/site/machine-breakdowns:
+    get:
+      operationId: listSiteMachineBreakdowns
+      summary: >-
+        For anyone from the contractor on this contract: the machines on the site now and the breakdowns open there.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/ContractId' } ]
+      responses:
+        '200': { description: The machines., content: { application/json: { schema: { $ref: '#/components/schemas/SiteBreakdownsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     BearerAuth: { type: http, scheme: bearer }
   parameters:
     MachineId: { name: machineId, in: path, required: true, schema: { type: string, format: uuid } }
     BookingId: { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+    BreakdownId: { name: breakdownId, in: path, required: true, schema: { type: string, format: uuid } }
+    ServiceId: { name: serviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    FileId: { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
     PaperId: { name: paperId, in: path, required: true, schema: { type: string, format: uuid } }
     ContractId: { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
@@ -404,7 +618,7 @@ components:
                 type: object
                 required: [code, message, retryable]
                 properties:
-                  code: { type: string, enum: [VERSION_CONFLICT, DUPLICATE_CODE, PAPER_EXPIRED, PAPER_LIMIT_REACHED, VALIDATION_FAILED, FORBIDDEN, FILE_UNAVAILABLE, EQUIPMENT_NOT_FOUND, PLACE_FOLLOWS_BOOKING, MACHINE_BOOKED, MACHINE_BUSY, MACHINE_STOPPED, MACHINE_OFF_LIST, METER_TOO_LOW, REPORT_ISSUED] }
+                  code: { type: string, enum: [VERSION_CONFLICT, DUPLICATE_CODE, PAPER_EXPIRED, PAPER_LIMIT_REACHED, VALIDATION_FAILED, FORBIDDEN, FILE_UNAVAILABLE, EQUIPMENT_NOT_FOUND, PLACE_FOLLOWS_BOOKING, MACHINE_BOOKED, MACHINE_BUSY, MACHINE_STOPPED, MACHINE_OFF_LIST, METER_TOO_LOW, REPORT_ISSUED, MACHINE_NOT_HERE, SERVICE_DAY, RENTED_SERVICE, METER_LOWER, WRONG_TIME] }
                   message: { type: string }
                   retryable: { type: boolean }
   schemas:
@@ -588,7 +802,7 @@ components:
         note: { type: [string, 'null'] }
     Booking:
       type: object
-      required: [id, contractId, projectId, project, machineId, machineName, machineCode, wanted, purpose, fromOn, untilOn, state, reason, askedBy, decidedBy, overdue, paperEnds, rentEndsOn, arrival, return, can, recordVersion]
+      required: [id, contractId, projectId, project, machineId, machineName, machineCode, wanted, purpose, fromOn, untilOn, state, reason, askedBy, decidedBy, overdue, paperEnds, rentEndsOn, machineStopped, arrival, return, can, recordVersion]
       properties:
         id: { type: string, format: uuid }
         contractId: { type: string, format: uuid }
@@ -615,6 +829,7 @@ components:
             title: { type: [string, 'null'] }
             validUntil: { type: string, format: date }
         rentEndsOn: { type: [string, 'null'], format: date }
+        machineStopped: { type: boolean, description: 'The booked machine has an open breakdown, so this work is at risk.' }
         arrival: { $ref: '#/components/schemas/Move' }
         return: { $ref: '#/components/schemas/Move' }
         can:
@@ -639,7 +854,7 @@ components:
       properties:
         data:
           type: object
-          required: [today, canEdit, seesHours, sites, bookings]
+          required: [today, canEdit, seesHours, sites, bookings, services]
           properties:
             today: { type: string, format: date }
             canEdit: { type: boolean }
@@ -656,6 +871,17 @@ components:
                   project: { type: string }
                   work: { type: array, items: { type: string }, description: 'Lines of the approved programme, as suggestions.' }
             bookings: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+            services:
+              type: array
+              description: Planned service days, which take their place in the calendar.
+              items:
+                type: object
+                required: [id, machineId, fromOn, untilOn]
+                properties:
+                  id: { type: string, format: uuid }
+                  machineId: { type: string, format: uuid }
+                  fromOn: { type: string, format: date }
+                  untilOn: { type: string, format: date }
     DayFigures:
       type: [object, 'null']
       required: [worked, idle, fuel, operator, note]
@@ -792,3 +1018,243 @@ components:
                   operatorName: { type: [string, 'null'] }
                   operatorPersonId: { type: [string, 'null'], format: uuid }
                   note: { type: [string, 'null'] }
+    CareFile:
+      type: object
+      required: [id, kind]
+      properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [photo, voice] } }
+    BreakdownReportForm:
+      type: object
+      additionalProperties: false
+      required: [id, machine_id, contract_id, note, saved_at]
+      properties:
+        id: { type: string, format: uuid, description: 'Made on the phone.' }
+        machine_id: { type: string, format: uuid }
+        contract_id: { type: string, description: 'The contract the machine is on; empty for a machine reported by whoever looks after the list.' }
+        note: { type: string, maxLength: 500 }
+        saved_at: { type: string, description: "The phone's own time when it was kept with no signal, or empty." }
+        photo: { type: string, contentMediaType: application/octet-stream, description: 'JPEG, PNG or WebP up to 10 MB, checked by content.' }
+        voice: { type: string, contentMediaType: application/octet-stream, description: 'A voice note up to 10 MB, checked by content.' }
+    BreakdownPlan:
+      type: object
+      additionalProperties: false
+      required: [choice, note, partNote, stoppedAt]
+      properties:
+        choice: { type: string, enum: [repair, swap, rental-company] }
+        note: { type: [string, 'null'], maxLength: 500 }
+        partNote: { type: [string, 'null'], maxLength: 300, description: 'The part it waits for, in words.' }
+        stoppedAt: { type: [string, 'null'], pattern: '^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}$' }
+    Breakdown:
+      type: object
+      required: [id, machineId, machineName, machineCode, contractId, projectId, project, rented, rentedFrom, state, choice, partNote, reportedBy, stoppedAt, closedAt, minutesLost, steps, atRisk, canEdit, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        machineId: { type: string, format: uuid }
+        machineName: { type: string }
+        machineCode: { type: string }
+        contractId: { type: [string, 'null'], format: uuid }
+        projectId: { type: [string, 'null'], format: uuid }
+        project: { type: [string, 'null'] }
+        rented: { type: boolean, description: 'As it was when the machine stopped.' }
+        rentedFrom: { type: [string, 'null'] }
+        state: { type: string, enum: [open, fixed, off-list] }
+        choice: { type: [string, 'null'], enum: [repair, swap, rental-company, null] }
+        partNote: { type: [string, 'null'] }
+        reportedBy: { type: string }
+        stoppedAt: { type: string, format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        minutesLost: { type: integer, minimum: 0, description: 'By the clock, nights included.' }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [kind, note, detail, by, at, savedOnPhoneAt, files]
+            properties:
+              kind: { type: string, enum: [reported, also-reported, by-hand, repair, swap, rental-company, replaced, time, fixed, off-list] }
+              note: { type: [string, 'null'] }
+              detail: { type: [string, 'null'], description: 'The part, the other machine and project, or the time before a correction.' }
+              by: { type: string }
+              at: { type: string, format: date-time }
+              savedOnPhoneAt: { type: [string, 'null'], format: date-time }
+              files: { type: array, items: { $ref: '#/components/schemas/CareFile' } }
+        atRisk:
+          type: array
+          description: Bookings of the stopped machine that no other machine has taken over.
+          items:
+            type: object
+            required: [bookingId, contractId, projectId, project, wanted, purpose, state, fromOn, untilOn]
+            properties:
+              bookingId: { type: string, format: uuid }
+              contractId: { type: string, format: uuid }
+              projectId: { type: string, format: uuid }
+              project: { type: string }
+              wanted: { type: string }
+              purpose: { type: [string, 'null'] }
+              state: { type: string, enum: [approved, sent, arrived] }
+              fromOn: { type: string, format: date }
+              untilOn: { type: string, format: date }
+        canEdit: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    BreakdownEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/Breakdown' } }
+    BreakdownListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, canEdit, seesHours, breakdowns, month, rented, machines]
+          properties:
+            today: { type: string, format: date }
+            canEdit: { type: boolean }
+            seesHours: { type: boolean }
+            breakdowns: { type: array, items: { $ref: '#/components/schemas/Breakdown' } }
+            month: { type: string }
+            rented:
+              type: array
+              description: Each rented machine that was stopped in the month, day by day.
+              items:
+                type: object
+                required: [machineId, name, code, rentedFrom, days]
+                properties:
+                  machineId: { type: string, format: uuid }
+                  name: { type: string }
+                  code: { type: string }
+                  rentedFrom: { type: [string, 'null'] }
+                  days: { type: array, items: { type: object, required: ['on', hours], properties: { 'on': { type: string, format: date }, hours: { type: number, minimum: 0, maximum: 24 } } } }
+            machines:
+              type: array
+              description: Working machines to give the work at risk to; empty for people who may not decide.
+              items: { type: object, required: [id, code, name], properties: { id: { type: string, format: uuid }, code: { type: string }, name: { type: string } } }
+    SiteBreakdownsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, machines, breakdowns]
+          properties:
+            today: { type: string, format: date }
+            machines:
+              type: array
+              items: { type: object, required: [id, code, name, stopped], properties: { id: { type: string, format: uuid }, code: { type: string }, name: { type: string }, stopped: { type: boolean } } }
+            breakdowns: { type: array, items: { $ref: '#/components/schemas/Breakdown' } }
+    ServicePlanInput:
+      type: object
+      additionalProperties: false
+      required: [everyHours, everyMonths, lastServiceOn, lastServiceMeter]
+      properties:
+        everyHours: { type: [integer, 'null'], minimum: 1, maximum: 20000 }
+        everyMonths: { type: [integer, 'null'], minimum: 1, maximum: 120 }
+        lastServiceOn: { type: string, format: date }
+        lastServiceMeter: { type: [string, 'null'], pattern: '^\d{1,7}(\.\d)?$' }
+    ServiceDays:
+      type: object
+      additionalProperties: false
+      required: [fromOn, untilOn, note]
+      properties:
+        fromOn: { type: string, format: date }
+        untilOn: { type: string, format: date }
+        note: { type: [string, 'null'], maxLength: 300 }
+    ServiceRecordForm:
+      type: object
+      additionalProperties: false
+      required: [service_id, record_version, done_on, done_by, work, parts_note, hour_meter]
+      properties:
+        service_id: { type: string, description: 'The planned service, or the record being corrected; empty for work without a planned day.' }
+        record_version: { type: string, pattern: '^\d{1,9}$' }
+        done_on: { type: string, format: date }
+        done_by: { type: string, maxLength: 160 }
+        work: { type: string, minLength: 1, maxLength: 1000 }
+        parts_note: { type: string, maxLength: 500 }
+        hour_meter: { type: string, pattern: '^(\d{1,7}(\.\d)?)?$' }
+        'photos[]': { type: array, maxItems: 6, items: { type: string, contentMediaType: application/octet-stream } }
+    ServiceMachine:
+      type: object
+      required: [id, code, name, rented, rentedFrom, project, status, meterNow, meterOn, plan, last, count, suggestedOn, planned, done]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        rented: { type: boolean }
+        rentedFrom: { type: [string, 'null'] }
+        project: { type: [string, 'null'] }
+        status: { type: string, enum: [working, stopped, free] }
+        meterNow: { type: [number, 'null'], description: 'The newest reading and the hours worked since.' }
+        meterOn: { type: [string, 'null'], format: date }
+        plan:
+          type: [object, 'null']
+          required: [everyHours, everyMonths, lastServiceOn, lastServiceMeter, recordVersion]
+          properties:
+            everyHours: { type: [integer, 'null'] }
+            everyMonths: { type: [integer, 'null'] }
+            lastServiceOn: { type: string, format: date }
+            lastServiceMeter: { type: [number, 'null'] }
+            recordVersion: { type: integer, minimum: 1 }
+        last:
+          type: [object, 'null']
+          required: ['on', meter]
+          properties: { 'on': { type: string, format: date }, meter: { type: [number, 'null'] } }
+        count:
+          type: [object, 'null']
+          description: The hour meter wins over the daily reports; only days after the newest reading are added to it.
+          required: [hours, source, otherHours, meterLower, hoursLeft, dueOn, daysLeft, state, expectedOn]
+          properties:
+            hours: { type: number }
+            source: { type: string, enum: [meter, reports] }
+            otherHours: { type: [number, 'null'], description: 'The hours of the daily reports, when the meter was used.' }
+            meterLower: { type: boolean, description: 'The newest reading is lower than at the last service, so it was not used.' }
+            hoursLeft: { type: [number, 'null'] }
+            dueOn: { type: [string, 'null'], format: date }
+            daysLeft: { type: [integer, 'null'] }
+            state: { type: string, enum: [ok, soon, due] }
+            expectedOn: { type: [string, 'null'], format: date }
+        suggestedOn: { type: [string, 'null'], format: date }
+        planned:
+          type: array
+          items:
+            type: object
+            required: [id, fromOn, untilOn, note, by, missed, recordVersion]
+            properties:
+              id: { type: string, format: uuid }
+              fromOn: { type: string, format: date }
+              untilOn: { type: string, format: date }
+              note: { type: [string, 'null'] }
+              by: { type: [string, 'null'] }
+              missed: { type: boolean, description: 'The day has passed and nothing was recorded.' }
+              recordVersion: { type: integer, minimum: 1 }
+        done:
+          type: array
+          items:
+            type: object
+            required: [id, 'on', doneBy, byRentalCompany, work, partsNote, hourMeter, recordedBy, correctedBy, correctedOn, files, recordVersion]
+            properties:
+              id: { type: string, format: uuid }
+              'on': { type: string, format: date }
+              doneBy: { type: [string, 'null'] }
+              byRentalCompany: { type: boolean }
+              work: { type: string }
+              partsNote: { type: [string, 'null'] }
+              hourMeter: { type: [number, 'null'] }
+              recordedBy: { type: [string, 'null'] }
+              correctedBy: { type: [string, 'null'] }
+              correctedOn: { type: [string, 'null'], format: date }
+              files: { type: array, items: { $ref: '#/components/schemas/CareFile' } }
+              recordVersion: { type: integer, minimum: 1 }
+    ServiceMachineEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/ServiceMachine' } }
+    ServiceListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, canEdit, seesHours, machines]
+          properties:
+            today: { type: string, format: date }
+            canEdit: { type: boolean }
+            seesHours: { type: boolean }
+            machines: { type: array, items: { $ref: '#/components/schemas/ServiceMachine' } }

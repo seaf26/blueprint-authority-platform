@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** One request shape and one set of answers for every Equipment page (specs 367 and 375). */
+/** One request shape and one set of answers for every Equipment page (specs 367, 375 and 376). */
 trait AnswersEquipmentRequests
 {
     /** @param  callable(User,mixed,int):array{status:string,result?:array<string,mixed>}  $action */
@@ -40,6 +40,11 @@ trait AnswersEquipmentRequests
             'machine-busy' => $this->error('MACHINE_BUSY', 'This machine is already booked on some of these days.', 409),
             'machine-stopped' => $this->error('MACHINE_STOPPED', 'This machine is marked stopped.', 409),
             'machine-off-list' => $this->error('MACHINE_OFF_LIST', 'This machine is not on the list any more.', 409),
+            'machine-not-here' => $this->error('MACHINE_NOT_HERE', 'This machine is not on this site any more.', 409),
+            'service-day' => $this->error('SERVICE_DAY', 'A service is planned for this machine on some of these days.', 409),
+            'rented-service' => $this->error('RENTED_SERVICE', 'The rental company services this machine, so it gets no service day here.', 409),
+            'meter-lower' => $this->error('METER_LOWER', 'The hour meter is lower than the last reading. Check it, then save it again.', 409),
+            'wrong-time' => $this->error('WRONG_TIME', 'This time does not fit: it is in the future, or before the machine stopped or was last fixed.', 422),
             'meter-too-low' => $this->error('METER_TOO_LOW', 'The hour meter is lower than it was on arrival.', 422),
             'locked' => $this->error('REPORT_ISSUED', 'This daily report was already sent. Correct the report to change its machines.', 409),
             'limit' => $this->error('PAPER_LIMIT_REACHED', 'This machine already has the most papers it can hold.', 422),
@@ -58,7 +63,9 @@ trait AnswersEquipmentRequests
         }
         $stream = $result['stream'];
         $size = fstat($stream)['size'] ?? null;
-        $extension = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$result['mediaType']] ?? 'bin';
+        $extension = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+            'audio/webm' => 'webm', 'video/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/mp4' => 'm4a', 'video/mp4' => 'm4a', 'audio/x-m4a' => 'm4a',
+            'audio/aac' => 'aac', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav'][$result['mediaType']] ?? 'bin';
         $ascii = Str::slug(pathinfo($result['filename'], PATHINFO_FILENAME)) ?: 'machine-paper';
 
         return response()->stream(function () use ($stream): void {

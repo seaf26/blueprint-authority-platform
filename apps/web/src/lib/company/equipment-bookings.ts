@@ -28,23 +28,34 @@ export type Booking = {
   overdue: boolean;
   paperEnds: { type: PaperType; title: string | null; validUntil: string } | null;
   rentEndsOn: string | null;
+  /** The booked machine has an open breakdown, so this work is at risk (spec 376). */
+  machineStopped: boolean;
   arrival: BookingMove | null;
   return: BookingMove | null;
   can: Record<BookingStep, boolean>;
   recordVersion: number;
 };
 export type BookingSite = EquipmentSite & { work: string[] };
+/** A planned service day; it takes its place in the calendar and blocks bookings (spec 376). */
+export type ServiceDays = { id: string; machineId: string; fromOn: string; untilOn: string };
 export type BookingList = {
   today: string;
   canEdit: boolean;
   seesHours: boolean;
   sites: BookingSite[];
   bookings: Booking[];
+  services: ServiceDays[];
 };
 
 export const isBookingList = (value: unknown): value is BookingList => {
   const list = value as Partial<BookingList> | null;
-  return !!list && Array.isArray(list.bookings) && Array.isArray(list.sites) && typeof list.today === "string";
+  return (
+    !!list &&
+    Array.isArray(list.bookings) &&
+    Array.isArray(list.services) &&
+    Array.isArray(list.sites) &&
+    typeof list.today === "string"
+  );
 };
 
 export const bookingCopy = {
@@ -65,7 +76,7 @@ export const bookingCopy = {
     later: "Four weeks after",
     todayButton: "Today",
     freeAll: "Free all these days: {machines}",
-    calendarEmpty: "No machine is booked in these four weeks.",
+    calendarEmpty: "Nothing is booked or planned in these four weeks.",
     state: {
       asked: "Asked for",
       approved: "Booked",
@@ -75,6 +86,9 @@ export const bookingCopy = {
       arrived: "On site",
       returned: "Returned",
     },
+    service: "Service",
+    serviceDays: "Service, {days}",
+    machineStopped: "This machine has stopped, so this work is at risk.",
     overdue: "Should be back",
     days: "{from} to {until}",
     oneDay: "{from}",
@@ -116,6 +130,7 @@ export const bookingCopy = {
     notFree: "Cannot be booked",
     why: {
       busy: "booked {from} to {until}, {project}",
+      service: "service planned {from} to {until}",
       stopped: "stopped",
       paper: "a must-have paper has ended",
     },
@@ -160,7 +175,8 @@ export const bookingCopy = {
       VERSION_CONFLICT: "Someone changed this first. Reload the page and try again.",
       PAPER_EXPIRED: "A paper this machine must have has ended. Renew it on the Machines page first.",
       MACHINE_BUSY: "This machine is already booked on some of these days.",
-      MACHINE_STOPPED: "This machine is marked stopped. Change its status on the Machines page first.",
+      MACHINE_STOPPED: "This machine has stopped. Mark it fixed on the Breakdowns page first.",
+      SERVICE_DAY: "This machine has a service planned on some of these days.",
       MACHINE_OFF_LIST: "This machine is not on the list any more.",
       METER_TOO_LOW: "The hour meter is lower than it was on arrival. Check the figure.",
       FORBIDDEN: "You can no longer do this. Reload the page.",
@@ -187,7 +203,7 @@ export const bookingCopy = {
     later: "الأسابيع الأربعة التالية",
     todayButton: "اليوم",
     freeAll: "متاحة كل هذه الأيام: {machines}",
-    calendarEmpty: "لا توجد معدة محجوزة في هذه الأسابيع الأربعة.",
+    calendarEmpty: "لا يوجد حجز أو صيانة في هذه الأسابيع الأربعة.",
     state: {
       asked: "مطلوبة",
       approved: "محجوزة",
@@ -197,6 +213,9 @@ export const bookingCopy = {
       arrived: "في الموقع",
       returned: "عادت",
     },
+    service: "صيانة",
+    serviceDays: "صيانة، {days}",
+    machineStopped: "هذه المعدة متوقفة، لذلك هذا العمل مهدد.",
     overdue: "تأخرت عودتها",
     days: "من {from} إلى {until}",
     oneDay: "{from}",
@@ -237,6 +256,7 @@ export const bookingCopy = {
     notFree: "لا يمكن حجزها",
     why: {
       busy: "محجوزة من {from} إلى {until}، {project}",
+      service: "صيانة محددة من {from} إلى {until}",
       stopped: "متوقفة",
       paper: "انتهت ورقة إلزامية لها",
     },
@@ -279,7 +299,8 @@ export const bookingCopy = {
       VERSION_CONFLICT: "غيّر شخص آخر هذا قبلك. أعد تحميل الصفحة وحاول مرة أخرى.",
       PAPER_EXPIRED: "انتهت ورقة إلزامية لهذه المعدة. جددها أولًا من صفحة المعدات.",
       MACHINE_BUSY: "هذه المعدة محجوزة في بعض هذه الأيام.",
-      MACHINE_STOPPED: "هذه المعدة متوقفة. غيّر حالتها أولًا من صفحة المعدات.",
+      MACHINE_STOPPED: "هذه المعدة متوقفة. سجّل أنها أُصلحت أولًا من صفحة الأعطال.",
+      SERVICE_DAY: "لهذه المعدة صيانة محددة في بعض هذه الأيام.",
       MACHINE_OFF_LIST: "لم تعد هذه المعدة في القائمة.",
       METER_TOO_LOW: "قراءة العداد أقل مما كانت عند الوصول. راجع الرقم.",
       FORBIDDEN: "لم يعد بإمكانك فعل هذا. أعد تحميل الصفحة.",

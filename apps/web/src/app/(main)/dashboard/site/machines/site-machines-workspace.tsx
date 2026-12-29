@@ -6,22 +6,26 @@ import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { equipmentCopy } from "@/lib/company/equipment";
 import { type BookingList, bookingCopy } from "@/lib/company/equipment-bookings";
+import type { SiteBreakdowns } from "@/lib/company/equipment-care";
 import type { SiteMachines } from "@/lib/company/equipment-hours";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 import { BookingDialog } from "../../company/equipment/bookings/booking-dialog";
 import { BookingCards, useBookings } from "../../company/equipment/bookings/bookings-workspace";
+import { SiteStoppedMachines } from "./site-stopped-machines";
 
 export function SiteMachinesWorkspace({
   locale,
   contractId,
   site,
   list,
+  stopped,
 }: {
   locale: DashboardLocale;
   contractId: string;
   site: SiteMachines;
   list: BookingList;
+  stopped: SiteBreakdowns | null;
 }) {
   const copy = bookingCopy[locale];
   const { bookings, form, setForm, keep } = useBookings(
@@ -48,6 +52,7 @@ export function SiteMachinesWorkspace({
           ) : undefined
         }
       />
+      {stopped ? <SiteStoppedMachines locale={locale} contractId={contractId} site={stopped} /> : null}
       {bookings.length === 0 && placed.length === 0 ? (
         <p className="text-muted-foreground text-sm">{copy.siteNone}</p>
       ) : null}
@@ -77,6 +82,7 @@ export function SiteMachinesWorkspace({
         sites={list.sites.filter((one) => one.contractId === contractId)}
         machines={null}
         bookings={bookings}
+        services={[]}
         onSaved={keep}
         onClose={() => setForm(null)}
       />

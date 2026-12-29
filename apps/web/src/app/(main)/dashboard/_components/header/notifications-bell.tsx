@@ -122,6 +122,8 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   "blocker-help": TriangleAlertIcon,
   "equipment-paper": TruckIcon,
   "equipment-booking": TruckIcon,
+  "equipment-breakdown": TruckIcon,
+  "equipment-service": TruckIcon,
   "person-paper": IdCardIcon,
   "person-correction": IdCardIcon,
   attendance: CalendarCheckIcon,

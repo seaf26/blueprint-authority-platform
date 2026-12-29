@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { PageFrame } from "@/components/app/page-frame";
 import { PageHeader } from "@/components/app/page-header";
 import { equipmentCopy, isEquipmentList } from "@/lib/company/equipment";
+import { isBreakdownList, isServiceList } from "@/lib/company/equipment-care";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE } from "@/server/auth/bff";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
@@ -24,13 +25,22 @@ export default async function Page() {
   if (!handle) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = equipmentCopy[locale];
-  const result = await onboardingSessionRequest(handle, "GET", "/api/v1/company/equipment");
+  const [result, stops, services] = await Promise.all([
+    onboardingSessionRequest(handle, "GET", "/api/v1/company/equipment"),
+    onboardingSessionRequest(handle, "GET", "/api/v1/company/equipment-breakdowns"),
+    onboardingSessionRequest(handle, "GET", "/api/v1/company/equipment-services"),
+  ]);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   const list = result.status === "ok" && isEquipmentList(result.data) ? result.data : null;
   return (
     <PageFrame locale={locale}>
       {list ? (
-        <EquipmentWorkspace locale={locale} initial={list} />
+        <EquipmentWorkspace
+          locale={locale}
+          initial={list}
+          breakdowns={stops.status === "ok" && isBreakdownList(stops.data) ? stops.data.breakdowns : []}
+          services={services.status === "ok" && isServiceList(services.data) ? services.data.machines : []}
+        />
       ) : (
         <PageHeader
           locale={locale}

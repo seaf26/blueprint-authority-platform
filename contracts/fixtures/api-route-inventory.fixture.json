@@ -2715,6 +2715,76 @@
       "method": "PUT",
       "uri": "api/v1/tenders/{tenderId}/prequalification/questions",
       "name": "tender.prequalification-questions.update"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/equipment-breakdowns",
+      "name": "equipment.breakdowns.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-breakdowns",
+      "name": "equipment.breakdowns.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-breakdowns/{breakdownId}/commands:plan",
+      "name": "equipment.breakdowns.plan"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-breakdowns/{breakdownId}/commands:replace",
+      "name": "equipment.breakdowns.replace"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-breakdowns/{breakdownId}/commands:fix",
+      "name": "equipment.breakdowns.fix"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/machine-breakdowns",
+      "name": "equipment.site-breakdowns.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/equipment-files/{fileId}/content",
+      "name": "equipment.files.content"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/equipment-services",
+      "name": "equipment.services.index"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/equipment/{machineId}/service-plan",
+      "name": "equipment.service-plans.update"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment/{machineId}/meter-readings",
+      "name": "equipment.meter-readings.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment/{machineId}/services",
+      "name": "equipment.services.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment/{machineId}/service-records",
+      "name": "equipment.service-records.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-services/{serviceId}/commands:change-day",
+      "name": "equipment.services.change-day"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/equipment-services/{serviceId}/commands:cancel",
+      "name": "equipment.services.cancel"
     }
   ]
 }

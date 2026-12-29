@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { FileText, Pencil, Plus, RefreshCw, Share2, TriangleAlert } from "lucide-react";
+import { CalendarClock, FileText, Pencil, Plus, RefreshCw, Share2, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge, type StatusKey } from "@/components/app/status-badge";
@@ -26,7 +26,9 @@ import {
   paperTimeLeft,
   sendEquipment,
 } from "@/lib/company/equipment";
+import { type Breakdown, durationText, type ServiceMachine } from "@/lib/company/equipment-care";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
 
 import { MachineForm, PaperForm } from "./equipment-forms";
 import { EquipmentTabs } from "./equipment-tabs";
@@ -45,7 +47,17 @@ const inFilter: Record<Filter, (machine: Machine) => boolean> = {
   off: (machine) => !machine.onList,
 };
 
-export function EquipmentWorkspace({ locale, initial }: { locale: DashboardLocale; initial: EquipmentList }) {
+export function EquipmentWorkspace({
+  locale,
+  initial,
+  breakdowns,
+  services,
+}: {
+  locale: DashboardLocale;
+  initial: EquipmentList;
+  breakdowns: readonly Breakdown[];
+  services: readonly ServiceMachine[];
+}) {
   const copy = equipmentCopy[locale];
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
   const [machines, setMachines] = useState(initial.machines);
@@ -162,6 +174,8 @@ export function EquipmentWorkspace({ locale, initial }: { locale: DashboardLocal
                   locale={locale}
                   copy={copy}
                   machine={machine}
+                  breakdown={breakdowns.find((one) => one.machineId === machine.id && one.state === "open")}
+                  service={services.find(({ id }) => id === machine.id)}
                   canEdit={initial.canEdit}
                   busyPaper={busyPaper}
                   problem={problem}
@@ -232,6 +246,8 @@ type CardProps = {
   locale: DashboardLocale;
   copy: EquipmentCopy;
   machine: Machine;
+  breakdown?: Breakdown;
+  service?: ServiceMachine;
   canEdit: boolean;
   busyPaper: string;
   problem: { paperId: string; text: string } | null;
@@ -239,7 +255,8 @@ type CardProps = {
   onShare: (paper: Paper, shared: boolean) => void;
 };
 
-function MachineCard({ locale, copy, machine, canEdit, busyPaper, problem, onEdit, onShare }: CardProps) {
+function MachineCard(props: CardProps) {
+  const { locale, copy, machine, breakdown, service, canEdit, busyPaper, problem, onEdit, onShare } = props;
   const rented = machine.rentedFrom ? fillText(copy.rentedFrom, { company: machine.rentedFrom }) : copy.rented;
   const stopping = machine.papers.filter((paper) => paper.mustHave && paper.daysLeft < 0);
   return (
@@ -288,6 +305,20 @@ function MachineCard({ locale, copy, machine, canEdit, busyPaper, problem, onEdi
             })}
           </p>
         ) : null}
+        {machine.status === "stopped" && breakdown ? (
+          <Link
+            className="flex gap-2 text-sm underline underline-offset-4"
+            href={`/dashboard/company/equipment/breakdowns#breakdown-${breakdown.id}`}
+            prefetch={false}
+          >
+            <TriangleAlert aria-hidden className="text-warning mt-0.5 size-4 shrink-0" />
+            {fillText(copy.stoppedSince, {
+              when: formatProjectDateTime(breakdown.stoppedAt, locale, "Africa/Cairo"),
+              time: durationText(breakdown.minutesLost, locale),
+            })}
+          </Link>
+        ) : null}
+        {machine.onList && service ? <ServiceLine locale={locale} copy={copy} service={service} /> : null}
         {machine.blocked && machine.onList ? (
           <div className="bg-destructive-bg text-destructive flex gap-2 rounded-md p-3 text-sm">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -339,6 +370,25 @@ function MachineCard({ locale, copy, machine, canEdit, busyPaper, problem, onEdi
       </div>
     </article>
   );
+}
+
+/** The day planned for its next service, or that one is due; nothing when neither is so. */
+function ServiceLine({ locale, copy, service }: Pick<CardProps, "locale" | "copy"> & { service: ServiceMachine }) {
+  const next = service.planned.find(({ missed }) => !missed);
+  const state = service.count?.state;
+  let text: string | null = null;
+  if (next) text = fillText(copy.service.planned, { date: dayText(next.fromOn, locale) });
+  else if (state === "due" || state === "soon") text = copy.service[state];
+  return text ? (
+    <Link
+      className="flex gap-2 text-sm underline underline-offset-4"
+      href={`/dashboard/company/equipment/services#${service.id}`}
+      prefetch={false}
+    >
+      <CalendarClock aria-hidden className={`mt-0.5 size-4 shrink-0 ${state === "due" ? "text-warning" : ""}`} />
+      {text}
+    </Link>
+  ) : null;
 }
 
 function PaperRow({

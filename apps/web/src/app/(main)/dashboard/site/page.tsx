@@ -22,6 +22,7 @@ import { SiteDrawingsOnPhone } from "./site-drawings-on-phone";
 import { SiteInspectionHistory } from "./site-inspection-history";
 import { SiteInspectionQueue } from "./site-inspection-queue";
 import { SiteInspectionRequestForm } from "./site-inspection-request-form";
+import { SiteMachineBreakdownForm } from "./site-machine-breakdown-form";
 import { SiteMeetingMinutes } from "./site-meeting-minutes";
 import { SiteNcrWorkflow } from "./site-ncr-workflow";
 import { SiteOutboxList } from "./site-outbox";
@@ -109,6 +110,8 @@ export default async function Page({
               />
             ),
           },
+          // Spec 376: anyone from the contractor on the site says a machine has stopped, also with no signal.
+          { id: "site-machine-breakdown", node: <SiteMachineBreakdownForm locale={locale} /> },
           { id: "site-meeting-minutes", node: <SiteMeetingMinutes locale={locale} timeZone={timeZone} /> },
         ]}
       />

@@ -154,3 +154,40 @@ export function dailyReportOutboxItem({
   steps.push(savedOnSiteStep(contractId, "daily-report", reportId, now));
   return createItem({ id: reportId, kind: "daily-report", contractId, label, steps, now });
 }
+
+/**
+ * Spec 376: the exact fields of "a machine has stopped", sent now or later. The breakdown id comes from the phone, so a
+ * second send of the same report changes nothing. `savedAt` is empty when it is sent at once.
+ */
+export function machineBreakdownFields({ breakdownId, machineId, contractId, note, photo, voice, savedAt = "" }) {
+  const fields = [
+    ["id", breakdownId],
+    ["machine_id", machineId],
+    ["contract_id", contractId ?? ""],
+    ["note", note],
+    ["saved_at", savedAt],
+  ];
+  if (photo) fields.push(["photo", { blob: photo, filename: photo.name || "photo.jpg" }]);
+  if (voice) {
+    const kind = voice.type.split("/")[1] ?? "";
+    fields.push(["voice", { blob: voice, filename: `voice-note.${["mp4", "ogg"].includes(kind) ? kind : "webm"}` }]);
+  }
+  return fields;
+}
+
+/** The same report kept on the phone with no signal. The time it was kept travels with it. */
+export function machineBreakdownOutboxItem({ label, now, ...report }) {
+  return createItem({
+    id: report.breakdownId,
+    kind: "machine-breakdown",
+    contractId: report.contractId,
+    label,
+    steps: [
+      {
+        url: "/api/company/equipment-breakdowns",
+        form: machineBreakdownFields({ ...report, savedAt: now.toISOString() }),
+      },
+    ],
+    now,
+  });
+}

@@ -10,6 +10,7 @@ use App\Modules\Contracts\Services\ContractTeamChatReadMarks;
 use App\Modules\DailyWorkers\WorkerReminders;
 use App\Modules\Design\Services\DesignRecentActivity;
 use App\Modules\Equipment\EquipmentBookingNotices;
+use App\Modules\Equipment\EquipmentCareNotices;
 use App\Modules\Equipment\EquipmentWarnings;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Stock\StockReader;
@@ -44,6 +45,7 @@ final readonly class AccountNotifications
         private ContractTeamChatReadMarks $chatReadMarks,
         private EquipmentWarnings $equipment,
         private EquipmentBookingNotices $equipmentBookings,
+        private EquipmentCareNotices $equipmentCare,
         private CompanyPeopleReminders $peopleReminders,
         private AttendanceReminders $attendance,
         private StockReader $stock,
@@ -179,11 +181,12 @@ final readonly class AccountNotifications
 
         $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects),
             ...$this->siteStore($accountId, $projects)];
-        // Specs 367 and 375: a contractor's own machine papers that are running out, and its bookings. Spec 368: papers that
+        // Specs 367, 375 and 376: a contractor's own machine papers that are running out, its bookings, breakdowns and services. Spec 368: papers that
         // end soon and correction requests in the person's own company. Spec 371: days to close, absences to explain, corrections.
         $account = $this->authority->activeCustomerAccountForId($accountId);
         if ($account !== null) {
             $items = [...$items, ...$this->equipment->bellItems($account), ...$this->equipmentBookings->bellItems($account),
+                ...$this->equipmentCare->bellItems($account),
                 ...$this->peopleReminders->bellItems($account), ...$this->attendance->bellItems($account),
                 ...$this->workers->bellItems($account)];
         }

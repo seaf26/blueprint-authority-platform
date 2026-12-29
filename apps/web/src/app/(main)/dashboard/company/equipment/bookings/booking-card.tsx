@@ -182,6 +182,7 @@ function Move({
 function Warnings({ locale, booking }: { locale: DashboardLocale; booking: Booking }) {
   const copy = bookingCopy[locale];
   const lines = [
+    booking.machineStopped ? copy.machineStopped : null,
     booking.overdue ? fillText(copy.late, { date: dayText(booking.untilOn, locale) }) : null,
     booking.paperEnds
       ? fillText(booking.state === "approved" ? copy.paperEnds : copy.paperEndsThere, {

@@ -510,6 +510,32 @@ paths:
     $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1machines'
   /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/machine-hours:
     $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1daily-reports~1{dailyReportId}~1machine-hours'
+  /api/v1/company/equipment-breakdowns:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-breakdowns'
+  /api/v1/company/equipment-breakdowns/{breakdownId}/commands:plan:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-breakdowns~1{breakdownId}~1commands:plan'
+  /api/v1/company/equipment-breakdowns/{breakdownId}/commands:replace:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-breakdowns~1{breakdownId}~1commands:replace'
+  /api/v1/company/equipment-breakdowns/{breakdownId}/commands:fix:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-breakdowns~1{breakdownId}~1commands:fix'
+  /api/v1/company/equipment-files/{fileId}/content:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-files~1{fileId}~1content'
+  /api/v1/company/equipment-services:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-services'
+  /api/v1/company/equipment-services/{serviceId}/commands:change-day:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-services~1{serviceId}~1commands:change-day'
+  /api/v1/company/equipment-services/{serviceId}/commands:cancel:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment-services~1{serviceId}~1commands:cancel'
+  /api/v1/company/equipment/{machineId}/service-plan:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}~1service-plan'
+  /api/v1/company/equipment/{machineId}/meter-readings:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}~1meter-readings'
+  /api/v1/company/equipment/{machineId}/services:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}~1services'
+  /api/v1/company/equipment/{machineId}/service-records:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1company~1equipment~1{machineId}~1service-records'
+  /api/v1/contracts/{contractId}/site/machine-breakdowns:
+    $ref: './equipment.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site~1machine-breakdowns'
   /api/v1/company/people:
     $ref: './company-people.yaml#/paths/~1api~1v1~1company~1people'
   /api/v1/company/people/settings:

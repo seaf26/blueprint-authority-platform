@@ -76,11 +76,18 @@ export function SiteVoiceNoteRecorder({
   disabled,
   notes,
   onChange,
+  max = MAX_VOICE_NOTES,
+  title,
+  help,
 }: {
   locale: DashboardLocale;
   disabled?: boolean;
   notes: PendingVoiceNote[];
   onChange: (notes: PendingVoiceNote[]) => void;
+  /** Fewer notes, and other words, for a record that is not sent to reviewers (spec 376). */
+  max?: number;
+  title?: string;
+  help?: string;
 }) {
   const copy = siteVoiceNoteCopy[locale];
   const [supported, setSupported] = useState(true);
@@ -150,12 +157,12 @@ export function SiteVoiceNoteRecorder({
   }
 
   const recording = seconds !== null;
-  const full = notes.length >= MAX_VOICE_NOTES;
+  const full = notes.length >= max;
 
   return (
     <fieldset className="grid gap-3 rounded-md border p-3">
-      <legend className="px-1 text-sm font-medium">{copy.title}</legend>
-      <p className="text-muted-foreground text-sm">{supported ? copy.help : copy.unsupported}</p>
+      <legend className="px-1 text-sm font-medium">{title ?? copy.title}</legend>
+      <p className="text-muted-foreground text-sm">{supported ? (help ?? copy.help) : copy.unsupported}</p>
       {notes.length ? (
         <ul className="grid list-none gap-2 p-0">
           {notes.map((note, index) => (
@@ -194,7 +201,7 @@ export function SiteVoiceNoteRecorder({
           </span>
         </div>
       ) : null}
-      {supported && !recording && full ? <p className="text-muted-foreground text-sm">{copy.limit}</p> : null}
+      {supported && !recording && full && max === MAX_VOICE_NOTES ? <p className="text-muted-foreground text-sm">{copy.limit}</p> : null}
       {supported && !recording && !full ? (
         <Button
           type="button"

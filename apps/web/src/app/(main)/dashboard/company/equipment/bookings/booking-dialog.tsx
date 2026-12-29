@@ -8,7 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { dayText, fillText, MAX_PAPER_BYTES, type Machine, sendChange } from "@/lib/company/equipment";
-import { type Booking, type BookingSite, type BookingStep, bookingCopy } from "@/lib/company/equipment-bookings";
+import {
+  type Booking,
+  type BookingSite,
+  type BookingStep,
+  bookingCopy,
+  type ServiceDays,
+} from "@/lib/company/equipment-bookings";
 import { takenBy } from "@/lib/company/equipment-use.mjs";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
@@ -25,6 +31,7 @@ type Props = {
   /** Only for whoever looks after the list; the site asks without naming a machine. */
   machines: readonly Machine[] | null;
   bookings: readonly Booking[];
+  services: readonly ServiceDays[];
   onSaved: (booking: Booking) => void;
   onClose: () => void;
 };
@@ -96,7 +103,8 @@ function useSave({ locale, onSaved }: Pick<Props, "locale" | "onSaved">) {
   return { busy, error, setError, save };
 }
 
-function FormShell({
+/** The buttons and the message under every form of Equipment. */
+export function FormShell({
   locale,
   busy,
   error,
@@ -149,16 +157,17 @@ export function machineAndPlace(machine: Machine, locale: DashboardLocale): stri
 }
 
 /** Machines of the list, free ones first; the others say why they cannot be booked. */
-function MachineSelect({
+export function MachineSelect({
   locale,
   today,
   machines,
   bookings,
+  services,
   from,
   until,
   value,
   onChange,
-}: Pick<Props, "locale" | "today" | "bookings"> & {
+}: Pick<Props, "locale" | "today" | "bookings" | "services"> & {
   machines: readonly Machine[];
   from: string;
   until: string;
@@ -169,13 +178,20 @@ function MachineSelect({
   const reason = (machine: Machine) => {
     if (machine.blocked) return copy.why.paper;
     if (machine.status === "stopped") return copy.why.stopped;
-    const other = from && until ? takenBy(bookings, machine.id, from, until, today) : undefined;
-    return other
-      ? fillText(copy.why.busy, {
-          from: dayText(other.fromOn, locale),
-          until: dayText(other.untilOn, locale),
-          project: other.project,
-        })
+    if (!from || !until) return null;
+    const other = takenBy(bookings, machine.id, from, until, today);
+    if (other) {
+      return fillText(copy.why.busy, {
+        from: dayText(other.fromOn, locale),
+        until: dayText(other.untilOn, locale),
+        project: other.project,
+      });
+    }
+    const service = services.find(
+      ({ machineId, fromOn, untilOn }) => machineId === machine.id && fromOn <= until && untilOn >= from,
+    );
+    return service
+      ? fillText(copy.why.service, { from: dayText(service.fromOn, locale), until: dayText(service.untilOn, locale) })
       : null;
   };
   const listed = machines
@@ -214,7 +230,7 @@ function MachineSelect({
   );
 }
 
-function Dates({
+export function Dates({
   locale,
   today,
   from,
@@ -256,7 +272,7 @@ function Dates({
   );
 }
 
-function NewForm({ locale, today, sites, machines, bookings, onSaved, onClose }: Props) {
+function NewForm({ locale, today, sites, machines, bookings, services, onSaved, onClose }: Props) {
   const copy = bookingCopy[locale];
   const listId = useId();
   const [contractId, setContractId] = useState(sites.length === 1 ? sites[0].contractId : "");
@@ -339,6 +355,7 @@ function NewForm({ locale, today, sites, machines, bookings, onSaved, onClose }:
           today={today}
           machines={machines}
           bookings={bookings}
+          services={services}
           from={from}
           until={until}
           value={machineId}
@@ -368,7 +385,7 @@ function NewForm({ locale, today, sites, machines, bookings, onSaved, onClose }:
 
 type StepProps = Omit<Props, "form"> & { booking: Booking };
 
-function ApproveForm({ locale, today, machines, bookings, booking, onSaved, onClose }: StepProps) {
+function ApproveForm({ locale, today, machines, bookings, services, booking, onSaved, onClose }: StepProps) {
   const copy = bookingCopy[locale];
   const [machineId, setMachineId] = useState("");
   const { busy, error, save } = useSave({ locale, onSaved });
@@ -386,6 +403,7 @@ function ApproveForm({ locale, today, machines, bookings, booking, onSaved, onCl
         today={today}
         machines={machines ?? []}
         bookings={bookings}
+        services={services}
         from={booking.fromOn}
         until={booking.untilOn}
         value={machineId}

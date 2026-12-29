@@ -82,7 +82,9 @@ export const equipmentCopy = {
     intro: "Your company's machines, where each one is, and the papers it needs. Only your company sees this list.",
     failed: "The list could not be loaded. Try again in a moment.",
     notContractor: "This page is for contractor companies.",
-    tabs: { machines: "Machines", bookings: "Bookings", hours: "Hours" },
+    tabs: { machines: "Machines", bookings: "Bookings", breakdowns: "Breakdowns", services: "Service", hours: "Hours" },
+    stoppedSince: "Stopped since {when}, {time} lost so far.",
+    service: { due: "Service is due now.", soon: "Service is due soon.", planned: "Service planned for {date}." },
     tabsLabel: "Equipment pages",
     bookedFor: {
       approved: "Booked for {project}, {from} to {until}",
@@ -178,6 +180,7 @@ export const equipmentCopy = {
       PAPER_EXPIRED: "A paper this machine must have has ended. Renew it, then move the machine.",
       PLACE_FOLLOWS_BOOKING: "This machine moves by its bookings. Use the Bookings page.",
       MACHINE_BOOKED: "This machine is booked or on a site. Finish or cancel the booking first.",
+      MACHINE_STOPPED: "This machine has stopped. Mark it fixed on the Breakdowns page before moving it to a project.",
       PAPER_LIMIT_REACHED: "This machine already has the most papers it can hold.",
       FORBIDDEN: "You can no longer change this list. Reload the page.",
       VALIDATION_FAILED: "Something here is not right. Check each box, and that the file is a PDF or a photo.",
@@ -190,7 +193,9 @@ export const equipmentCopy = {
     intro: "معدات شركتك، ومكان كل معدة، والأوراق التي تحتاجها. لا يرى هذه القائمة إلا شركتك.",
     failed: "تعذّر تحميل القائمة. حاول مرة أخرى بعد قليل.",
     notContractor: "هذه الصفحة لشركات المقاولات.",
-    tabs: { machines: "المعدات", bookings: "الحجوزات", hours: "الساعات" },
+    tabs: { machines: "المعدات", bookings: "الحجوزات", breakdowns: "الأعطال", services: "الصيانة", hours: "الساعات" },
+    stoppedSince: "متوقفة منذ {when}، وضاع حتى الآن {time}.",
+    service: { due: "حان موعد الصيانة.", soon: "موعد الصيانة قريب.", planned: "صيانة محددة يوم {date}." },
     tabsLabel: "صفحات المعدات",
     bookedFor: {
       approved: "محجوزة لمشروع {project} من {from} إلى {until}",
@@ -283,6 +288,7 @@ export const equipmentCopy = {
       PAPER_EXPIRED: "انتهت ورقة إلزامية لهذه المعدة. جددها ثم انقل المعدة.",
       PLACE_FOLLOWS_BOOKING: "تنتقل هذه المعدة عن طريق حجوزاتها. استخدم صفحة الحجوزات.",
       MACHINE_BOOKED: "هذه المعدة محجوزة أو في موقع. أنهِ الحجز أو ألغه أولًا.",
+      MACHINE_STOPPED: "هذه المعدة متوقفة. سجّل أنها أُصلحت من صفحة الأعطال قبل نقلها إلى مشروع.",
       PAPER_LIMIT_REACHED: "وصلت هذه المعدة إلى أقصى عدد من الأوراق.",
       FORBIDDEN: "لم يعد بإمكانك تعديل هذه القائمة. أعد تحميل الصفحة.",
       VALIDATION_FAILED: "يوجد خطأ في البيانات. راجع كل خانة، وتأكد أن الملف PDF أو صورة.",
@@ -325,7 +331,7 @@ export async function sendChange<T>(
   method: "POST" | "PUT",
   body: unknown,
   errors: Errors,
-): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+): Promise<{ ok: true; data: T } | { ok: false; error: string; code?: string; offline?: boolean }> {
   const form = body instanceof FormData;
   try {
     const response = await fetch(path, {
@@ -337,9 +343,9 @@ export async function sendChange<T>(
     const payload = (await response.json().catch(() => null)) as { code?: string; status?: string; data?: T } | null;
     if (response.ok && payload?.data) return { ok: true, data: payload.data };
     const code = payload?.status === "invalid" && response.status === 422 ? "VALIDATION_FAILED" : (payload?.code ?? "");
-    return { ok: false, error: errors[code] ?? errors.failed };
+    return { ok: false, error: errors[code] ?? errors.failed, code };
   } catch {
-    return { ok: false, error: errors.failed };
+    return { ok: false, error: errors.failed, offline: true };
   }
 }
 

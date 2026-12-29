@@ -21,6 +21,8 @@ export type BellKind =
   | "blocker-help"
   | "equipment-paper"
   | "equipment-booking"
+  | "equipment-breakdown"
+  | "equipment-service"
   | "person-paper"
   | "person-correction"
   | "attendance"
@@ -52,6 +54,8 @@ export type BellItem = {
   /** Machine paper warnings (spec 367): the machine and the days left; paperTitle above is the paper's own name. */
   machineLabel?: string;
   daysLeft?: number;
+  /** Spec 376: the day a machine service is planned for. */
+  serviceOn?: string | null;
   targetPath: string;
   readAt: string | null;
   occurredAt: string;
@@ -249,6 +253,47 @@ const BOOKING_TITLES: Record<string, { en: string; ar: string }> = {
   },
 };
 
+/** Spec 376: a machine that stopped and what is done about it; {project} is left out for a machine in the yard. */
+const BREAKDOWN_TITLES: Record<string, { en: string; ar: string }> = {
+  "equipment-breakdown-reported": { en: "A machine has stopped: {machine}.", ar: "توقفت معدة: {machine}." },
+  "equipment-breakdown-repair": { en: "{machine} is being repaired.", ar: "جارٍ إصلاح {machine}." },
+  "equipment-breakdown-swap": {
+    en: "Another machine will take the place of {machine}.",
+    ar: "ستحل معدة أخرى محل {machine}.",
+  },
+  "equipment-breakdown-rental-company": {
+    en: "The rental company was called about {machine}.",
+    ar: "تم إبلاغ شركة التأجير بشأن {machine}.",
+  },
+  "equipment-breakdown-fixed": { en: "{machine} works again.", ar: "عادت {machine} للعمل." },
+  "equipment-breakdown-at-risk": {
+    en: "{machine}, booked for your site, has stopped.",
+    ar: "توقفت {machine} المحجوزة لموقعك.",
+  },
+};
+
+/** Spec 376: planned maintenance. A rented machine is serviced by its rental company, so the words only remind. */
+const SERVICE_TITLES: Record<string, { en: string; ar: string }> = {
+  "equipment-service-soon": { en: "{machine} needs a service soon.", ar: "{machine} تحتاج إلى صيانة قريبًا." },
+  "equipment-service-due": { en: "The service of {machine} is due now.", ar: "حان موعد صيانة {machine}." },
+  "equipment-service-rented-soon": {
+    en: "{machine} needs a service soon. Ask the rental company.",
+    ar: "{machine} تحتاج إلى صيانة قريبًا. اطلبها من شركة التأجير.",
+  },
+  "equipment-service-rented-due": {
+    en: "The service of {machine} is due now. Ask the rental company.",
+    ar: "حان موعد صيانة {machine}. اطلبها من شركة التأجير.",
+  },
+  "equipment-service-planned": {
+    en: "{machine} on your site will be serviced on {date}.",
+    ar: "ستتم صيانة {machine} في موقعك يوم {date}.",
+  },
+  "equipment-service-missed": {
+    en: "{machine} was to be serviced by {date}. Record the work or choose another day.",
+    ar: "كان موعد صيانة {machine} حتى {date}. سجّل العمل أو اختر يومًا آخر.",
+  },
+};
+
 export const bellCopy = {
   en: {
     title: "Notifications",
@@ -347,6 +392,17 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       () => item.machineLabel ?? "",
     );
   }
+  if (item.kind === "equipment-breakdown" || item.kind === "equipment-service") {
+    const titles = item.kind === "equipment-breakdown" ? BREAKDOWN_TITLES : SERVICE_TITLES;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(item.serviceOn ?? "")
+      ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
+          new Date(`${item.serviceOn}T00:00:00Z`),
+        )
+      : "";
+    return (titles[item.code]?.[locale] ?? copy.fallbackTitle)
+      .replace("{machine}", () => item.machineLabel ?? "")
+      .replace("{date}", () => day);
+  }
   if (item.kind === "person-paper" || item.kind === "person-correction") {
     const person = (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "";
     const date = item.validUntil
@@ -405,6 +461,12 @@ export function bellHref(item: BellItem): string | null {
   if (item.kind === "equipment-paper") {
     return item.targetPath === "/dashboard/company/equipment" ? item.targetPath : null;
   }
+  if (item.kind === "equipment-breakdown" && item.targetPath === "/dashboard/company/equipment/breakdowns") {
+    return item.targetPath;
+  }
+  if (item.kind === "equipment-service" && item.targetPath === "/dashboard/company/equipment/services") {
+    return item.targetPath;
+  }
   // A line about the company's own people belongs to no project, so it is checked before the project id.
   if (item.kind === "person-paper" || item.kind === "person-correction") {
     return /^\/dashboard\/company\/people(\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(item.targetPath)
@@ -448,6 +510,13 @@ export function bellHref(item: BellItem): string | null {
         new RegExp(`^/dashboard/site/machines\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(item.targetPath)
         ? item.targetPath
         : null;
+    case "equipment-breakdown":
+    case "equipment-service":
+      return new RegExp(`^/dashboard/site/machines\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(
+        item.targetPath,
+      )
+        ? item.targetPath
+        : null;
     case "site-store":
       return new RegExp(`^/dashboard/company/stock/${U}#stock-${U}$`, "i").test(item.targetPath)
         ? item.targetPath
@@ -484,6 +553,8 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "blocker-help",
         "equipment-paper",
         "equipment-booking",
+        "equipment-breakdown",
+        "equipment-service",
         "person-paper",
         "person-correction",
         "attendance",

@@ -20,7 +20,7 @@ final readonly class EquipmentRegister
 {
     private const MAX_PAPERS_PER_MACHINE = 40;
 
-    public function __construct(private EquipmentAccess $access, private PrivateEvidenceObjectStore $objects) {}
+    public function __construct(private EquipmentAccess $access, private PrivateEvidenceObjectStore $objects, private EquipmentStops $stops) {}
 
     /** @return array{status:string,result?:array<string,mixed>} */
     public function overview(User $user): array
@@ -79,6 +79,10 @@ final readonly class EquipmentRegister
                     if (! in_array($values['contract_id'], array_column($this->sites($companyId), 'contractId'), true)) {
                         return ['status' => 'invalid'];
                     }
+                    // Spec 376: a stopped machine is not sent anywhere until it is fixed.
+                    if ($current !== null && $current->status === 'stopped' && $values['status'] === 'stopped') {
+                        return ['status' => 'machine-stopped'];
+                    }
                     // Owner decision 23 Dec 2026: an expired "must have" paper stops a machine from being sent, with no exception.
                     if ($current !== null && $this->blockedByPaper((string) $current->id)) {
                         return ['status' => 'paper-expired'];
@@ -100,11 +104,29 @@ final readonly class EquipmentRegister
                             ->update(['shared_contract_id' => null, 'shared_at' => null, 'shared_by_account_id' => null]);
                     }
                 }
+                $this->followStatus((string) $machineId, $member['accountId']);
 
                 return ['status' => 'saved', 'result' => $this->machine($companyId, (string) $machineId)];
             });
         } catch (UniqueConstraintViolationException) {
             return ['status' => 'duplicate'];
+        }
+    }
+
+    /** Spec 376: "stopped" set by hand opens a breakdown; set back, or taken off the list, it ends it. */
+    private function followStatus(string $machineId, string $accountId): void
+    {
+        $machine = DB::table('equipment_machines')->where('id', $machineId)->first();
+        $open = $this->stops->openOf($machineId);
+        if ($machine === null) {
+            return;
+        }
+        if ($machine->status === 'stopped' && $machine->on_list && $open === null) {
+            $this->stops->open($machine, $accountId, 'by-hand');
+        } elseif ($open !== null && ! $machine->on_list) {
+            $this->stops->close($open, 'off-list', $accountId);
+        } elseif ($open !== null && $machine->status !== 'stopped') {
+            $this->stops->close($open, 'fixed', $accountId);
         }
     }
 

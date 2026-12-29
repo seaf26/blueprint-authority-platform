@@ -63,6 +63,12 @@ final readonly class EquipmentAccess
         return $this->contractsAs($account, ['contractor-site-manager', 'contractor-site-engineer']);
     }
 
+    /** @return list<string> contracts of the company this person has any role on now: they may report a stopped machine there (spec 376) */
+    public function contractsOf(CustomerAccount $account): array
+    {
+        return $this->contractsAs($account, null);
+    }
+
     /** Hours name operators, so only these people read every site's; the site team reads its own (spec 375). */
     public function readsAllHours(CustomerAccount $account): bool
     {
@@ -76,13 +82,14 @@ final readonly class EquipmentAccess
     }
 
     /**
-     * @param  list<string>  $roles
+     * @param  list<string>|null  $roles  null for any role
      * @return list<string>
      */
-    private function contractsAs(CustomerAccount $account, array $roles): array
+    private function contractsAs(CustomerAccount $account, ?array $roles): array
     {
         return $this->activeGrants((string) $account->company_id)
-            ->where('grants.customer_account_id', $account->id)->whereIn('grants.role_id', $roles)
+            ->where('grants.customer_account_id', $account->id)
+            ->when($roles !== null, fn (Builder $query) => $query->whereIn('grants.role_id', $roles))
             ->whereNotNull('grants.scope_contract_id')->distinct()->pluck('grants.scope_contract_id')
             ->map(static fn (mixed $id): string => (string) $id)->values()->all();
     }

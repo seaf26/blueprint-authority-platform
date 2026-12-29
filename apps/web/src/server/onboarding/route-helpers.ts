@@ -86,6 +86,43 @@ export async function publicCommand(request: Request, path: string, spec: FieldS
   return respond(await onboardingPublicRequest(path, parsed, clientAddress(request)));
 }
 
+/** A signed-in multipart command with a few files that may each be left out, and exact text fields. */
+export async function sessionFilesCommand(
+  request: Request,
+  path: string,
+  files: Record<string, { most: number }>,
+  maxBytes: number,
+  fields: Record<string, (value: string) => boolean>,
+): Promise<NextResponse> {
+  if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request)) return NextResponse.json({ status: "invalid" }, { status: 403 });
+  const handle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  if (!handle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data")) return NextResponse.json({ status: "invalid" }, { status: 415 });
+  let incoming: FormData;
+  try {
+    incoming = await request.formData();
+  } catch {
+    return NextResponse.json({ status: "invalid" }, { status: 422 });
+  }
+  const invalid = () => NextResponse.json({ status: "invalid" }, { status: 422 });
+  for (const key of incoming.keys()) if (!Object.hasOwn(files, key) && !Object.hasOwn(fields, key)) return invalid();
+  const outgoing = new FormData();
+  for (const [name, { most }] of Object.entries(files)) {
+    const sent = incoming.getAll(name);
+    if (sent.length > most) return invalid();
+    for (const file of sent) {
+      if (!(file instanceof File) || file.size === 0 || file.size > maxBytes) return invalid();
+      outgoing.append(name, file, file.name);
+    }
+  }
+  for (const [name, check] of Object.entries(fields)) {
+    const value = incoming.getAll(name);
+    if (value.length !== 1 || typeof value[0] !== "string" || !check(value[0])) return invalid();
+    outgoing.set(name, value[0]);
+  }
+  return respond(await onboardingSessionMultipart(handle, path, outgoing));
+}
+
 /** A signed-in multipart command: a bounded document (which may be left out only when asked for) plus exact text fields. */
 export async function sessionMultipartCommand(
   request: Request,

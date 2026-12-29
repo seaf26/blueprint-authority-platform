@@ -10,6 +10,7 @@ const en = {
     "site-inspection-request": "Inspection request",
     "site-rfi-form": "Question (RFI)",
     "site-daily-progress-report": "Daily report",
+    "site-machine-breakdown": "A machine has stopped",
     "site-meeting-minutes": "Meeting minutes",
   },
 };
@@ -29,6 +30,7 @@ export const siteCreateCopy: Record<DashboardLocale, SiteCreateCopy> = {
       "site-inspection-request": "طلب فحص",
       "site-rfi-form": "طلب معلومات (RFI)",
       "site-daily-progress-report": "التقرير اليومي",
+      "site-machine-breakdown": "توقفت معدة",
       "site-meeting-minutes": "محضر اجتماع",
     },
   },

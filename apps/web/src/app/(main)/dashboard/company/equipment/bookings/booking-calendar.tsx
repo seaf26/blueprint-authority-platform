@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { fillText, type Machine } from "@/lib/company/equipment";
-import { type Booking, bookingCopy } from "@/lib/company/equipment-bookings";
+import { type Booking, bookingCopy, type ServiceDays } from "@/lib/company/equipment-bookings";
 import { addDays, calendarSpan, HOLDING, lastDay } from "@/lib/company/equipment-use.mjs";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
@@ -20,30 +20,63 @@ const BAR: Record<string, string> = {
   approved: "bg-background border-foreground border border-dashed",
   sent: "bg-muted border-foreground border",
   arrived: "bg-primary text-primary-foreground",
+  service:
+    "border-muted-foreground border bg-[repeating-linear-gradient(45deg,var(--muted),var(--muted)_4px,transparent_4px,transparent_8px)]",
 };
 
-/** Four weeks of machines and where each one is booked, one line a machine. */
+/** Four weeks of machines, one line a machine: where each is booked, and the days it is serviced. */
 export function BookingCalendar({
   locale,
   today,
   machines,
   bookings,
+  services,
 }: {
   locale: DashboardLocale;
   today: string;
   machines: readonly Machine[];
   bookings: readonly Booking[];
+  services: readonly ServiceDays[];
 }) {
   const copy = bookingCopy[locale];
   const [start, setStart] = useState(today);
-  const shown = bookings
-    .filter(({ state, machineId }) => machineId !== null && HOLDING.includes(state))
-    .flatMap((booking) => {
-      const span = calendarSpan(booking.fromOn, lastDay(booking, today), start, DAYS);
-      return span ? [{ booking, span }] : [];
-    });
+  const place = <T extends { machineId: string | null }>(
+    one: T,
+    from: string,
+    until: string,
+    bar: string,
+    name: string,
+    label: string,
+  ) => {
+    const span = calendarSpan(from, until, start, DAYS);
+    return span ? [{ id: `${bar}-${from}-${one.machineId}`, machineId: one.machineId, span, bar, name, label }] : [];
+  };
+  const shown = [
+    ...bookings
+      .filter(({ state, machineId }) => machineId !== null && HOLDING.includes(state))
+      .flatMap((booking) =>
+        place(
+          booking,
+          booking.fromOn,
+          lastDay(booking, today),
+          booking.state,
+          booking.project,
+          `${booking.project}, ${copy.state[booking.state]}, ${daysOf(booking, locale)}`,
+        ),
+      ),
+    ...services.flatMap((service) =>
+      place(
+        service,
+        service.fromOn,
+        service.untilOn,
+        "service",
+        copy.service,
+        fillText(copy.serviceDays, { days: daysOf(service, locale) }),
+      ),
+    ),
+  ];
   const listed = machines.filter(({ onList }) => onList);
-  const rows = listed.filter(({ id }) => shown.some(({ booking }) => booking.machineId === id));
+  const rows = listed.filter(({ id }) => shown.some(({ machineId }) => machineId === id));
   const free = listed.filter((machine) => !rows.includes(machine) && !machine.blocked && machine.status !== "stopped");
   const dayName = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
     day: "numeric",
@@ -52,7 +85,10 @@ export function BookingCalendar({
   });
   const day = (offset: number) => dayName.format(new Date(`${addDays(start, offset)}T00:00:00Z`));
   const todaySpan = calendarSpan(today, today, start, DAYS);
-  const states = ["approved", "sent", "arrived"] as const;
+  const key = [
+    ...(["approved", "sent", "arrived"] as const).map((state) => ({ bar: state, name: copy.state[state] as string })),
+    ...(shown.some(({ bar }) => bar === "service") ? [{ bar: "service", name: copy.service }] : []),
+  ];
 
   return (
     <section className="space-y-3" aria-labelledby="equipment-calendar">
@@ -112,18 +148,16 @@ export function BookingCalendar({
                         />
                       ) : null}
                       {shown
-                        .filter(({ booking }) => booking.machineId === machine.id)
-                        .map(({ booking, span }) => (
+                        .filter(({ machineId }) => machineId === machine.id)
+                        .map(({ id, span, bar, name, label }) => (
                           <li
-                            key={booking.id}
-                            title={`${booking.project} · ${copy.state[booking.state]} · ${daysOf(booking, locale)}`}
-                            className={cn("z-10 h-7 truncate rounded-sm px-2 text-xs leading-7", BAR[booking.state])}
+                            key={id}
+                            title={label}
+                            className={cn("z-10 h-7 truncate rounded-sm px-2 text-xs leading-7", BAR[bar])}
                             style={{ gridColumn: `${span.first} / ${span.last + 1}`, gridRow: 1 }}
                           >
-                            <span aria-hidden>{booking.project}</span>
-                            <span className="sr-only">
-                              {`${booking.project}, ${copy.state[booking.state]}, ${daysOf(booking, locale)}`}
-                            </span>
+                            <span aria-hidden>{name}</span>
+                            <span className="sr-only">{label}</span>
                           </li>
                         ))}
                     </ul>
@@ -133,10 +167,10 @@ export function BookingCalendar({
             </div>
           </section>
           <ul className="flex flex-wrap gap-4 text-xs">
-            {states.map((state) => (
-              <li key={state} className="flex items-center gap-1.5">
-                <span aria-hidden className={cn("h-3 w-6 rounded-sm", BAR[state])} />
-                {copy.state[state]}
+            {key.map(({ bar, name }) => (
+              <li key={bar} className="flex items-center gap-1.5">
+                <span aria-hidden className={cn("h-3 w-6 rounded-sm", BAR[bar])} />
+                {name}
               </li>
             ))}
           </ul>
