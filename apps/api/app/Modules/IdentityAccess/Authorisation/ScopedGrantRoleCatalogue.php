@@ -44,6 +44,8 @@ final class ScopedGrantRoleCatalogue
         'contractor-equipment-manager' => ['company_type' => 'Contractor', 'contexts' => ['company']],
         // Spec 366: keeps one contract's site store (contract), or the main store and every site store (company).
         'contractor-storekeeper' => ['company_type' => 'Contractor', 'contexts' => ['company', 'contract']],
+        // Spec 370: keeps the company's own books; it opens no project page.
+        'contractor-accountant' => ['company_type' => 'Contractor', 'contexts' => ['company']],
         'execution-resident-engineer' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-site-engineer' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
         'execution-scheduler' => ['company_type' => 'Consultant', 'contexts' => ['contract']],
@@ -253,6 +255,9 @@ final class ScopedGrantRoleCatalogue
         'contractor-storekeeper' => [
             'company' => ['stock.store.keep'],
             'contract' => ['stock.store.keep'],
+        ],
+        'contractor-accountant' => [
+            'company' => ['accounting.books.keep'],
         ],
         'execution-resident-engineer' => [
             'contract' => [

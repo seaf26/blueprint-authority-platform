@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Accounting\Http\AccountingController;
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
 use App\Modules\CompanyAttendance\Http\CompanyAttendanceController;
 use App\Modules\CompanyLeave\Http\CompanyLeaveController;
@@ -623,6 +624,52 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('waste/{wasteId}/photo', [StockController::class, 'addWastePhoto'])->whereUuid('wasteId')->name('waste.photo.store');
                 Route::post('waste/{wasteId}/commands:{step}', [StockController::class, 'wasteStep'])
                     ->whereUuid('wasteId')->whereIn('step', ['approve', 'refuse', 'take-back'])->name('waste.step');
+            });
+        });
+        // Spec 370: a contractor company's own books. Nobody outside the company gets past AccountingAccess.
+        Route::prefix('company/accounting')->name('accounting.')->controller(AccountingController::class)->group(function (): void {
+            Route::get('/', 'overview')->name('overview');
+            Route::get('bills', 'bills')->name('bills.index');
+            Route::get('bills/{billId}', 'bill')->whereUuid('billId')->name('bills.show');
+            Route::get('money-due', 'moneyDue')->name('money-due.index');
+            Route::get('petty-cash', 'pettyCash')->name('petty-cash.index');
+            Route::get('costs', 'costs')->name('costs.index');
+            Route::get('monthly-files', 'monthlyFiles')->name('monthly-files.index');
+            Route::get('monthly-files/{fileId}', 'monthlyFile')->whereUuid('fileId')->name('monthly-files.show');
+            Route::get('papers/{paperId}', 'paper')->whereUuid('paperId')->name('papers.show');
+            Route::get('bank', 'bank')->name('bank.index');
+            Route::middleware([RequireCompanyMutationEntitlement::class, 'throttle:120,1'])->group(function (): void {
+                Route::post('commands:start', 'start')->name('start');
+                Route::put('limit', 'setLimit')->name('limit.update');
+                Route::post('accounts', 'addAccount')->name('accounts.store');
+                Route::put('accounts/{accountId}', 'changeAccount')->whereUuid('accountId')->name('accounts.update');
+                Route::post('accounts/commands:approve', 'approveList')->name('accounts.approve');
+                Route::post('outside-projects', 'addOutsideProject')->name('outside-projects.store');
+                Route::put('outside-projects/{projectId}', 'changeOutsideProject')->whereUuid('projectId')->name('outside-projects.update');
+                Route::post('bills', 'saveBill')->name('bills.save');
+                Route::post('bills/{billId}/commands:{step}', 'billStep')->whereUuid('billId')->whereIn('step', ['send', 'approve', 'send-back', 'cancel'])->name('bills.step');
+                Route::post('bills/{billId}/payments', 'payBill')->whereUuid('billId')->name('bill-payments.store');
+                Route::post('bill-payments/{paymentId}/commands:cancel', 'cancelPayment')->whereUuid('paymentId')->name('bill-payments.cancel');
+                Route::put('certificates/{claimId}/parts', 'splitCertificate')->whereUuid('claimId')->name('certificates.parts.update');
+                Route::post('outside-certificates', 'addOutsideCertificate')->name('outside-certificates.store');
+                Route::post('outside-certificates/{certificateId}/receipts', 'receiveOutside')->whereUuid('certificateId')->name('outside-certificates.receipts.store');
+                Route::post('outside-certificates/{certificateId}/commands:cancel', 'cancelOutside')->whereUuid('certificateId')->name('outside-certificates.cancel');
+                Route::post('petty-cash', 'openFloat')->name('petty-cash.store');
+                Route::put('petty-cash/{floatId}', 'changeFloat')->whereUuid('floatId')->name('petty-cash.update');
+                Route::post('petty-cash/{floatId}/moves', 'addPetty')->whereUuid('floatId')->name('petty-cash.moves.store');
+                Route::post('petty-moves/{moveId}/commands:{step}', 'decidePetty')->whereUuid('moveId')->whereIn('step', ['approve', 'refuse'])->name('petty-moves.step');
+                Route::post('costs/{placeId}/budgets', 'proposeBudget')->whereUuid('placeId')->name('budgets.store');
+                Route::post('budgets/{budgetId}/commands:{step}', 'decideBudget')->whereUuid('budgetId')->whereIn('step', ['approve', 'send-back'])->name('budgets.step');
+                Route::post('monthly-files', 'makeMonthlyFile')->name('monthly-files.store');
+                Route::post('monthly-files/{fileId}/commands:imported', 'monthlyFileImported')->whereUuid('fileId')->name('monthly-files.imported');
+                // Spec 384: bank matching and cheques.
+                Route::put('bank', 'startBank')->name('bank.update');
+                Route::post('bank-statements', 'importStatement')->name('bank-statements.store');
+                Route::post('bank-statements/commands:check', 'checkStatement')->name('bank-statements.check');
+                Route::post('bank-statements/{statementId}/commands:accept', 'acceptPairs')->whereUuid('statementId')->name('bank-statements.accept');
+                Route::post('bank-statements/{statementId}/commands:{step}', 'statementStep')->whereUuid('statementId')->whereIn('step', ['send', 'confirm', 'send-back', 'remove'])->name('bank-statements.step');
+                Route::put('bank-lines/{lineId}', 'answerLine')->whereUuid('lineId')->name('bank-lines.update');
+                Route::post('papers/{kind}/{ownerId}', 'addPaper')->whereIn('kind', ['bill', 'payment', 'petty'])->whereUuid('ownerId')->name('papers.store');
             });
         });
         // Spec 355: AI suggests rate-library items for BOQ lines (wording and units only).

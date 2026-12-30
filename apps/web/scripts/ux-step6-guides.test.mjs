@@ -4,14 +4,15 @@ import test from "node:test";
 
 // Owner request 11 Dec 2026 (UX plan step 6): job guides in English and Arabic, on a Help page, printable.
 // The 14th, for the storekeeper, came with the stores (spec 366); the 15th, for the Equipment Manager, with spec 367;
-// the 16th, for the Buyer, with spec 364.
+// the 16th, for the Buyer, with spec 364;
+// the 17th, for the Accountant, with spec 370.
 const source = (path) => readFile(new URL(`../src/${path}`, import.meta.url), "utf8");
 
-test("there are 16 guides, each with English and Arabic text, tasks and steps", async () => {
+test("there are 17 guides, each with English and Arabic text, tasks and steps", async () => {
   const guides = await source("lib/help/guides.ts");
   const ids = [...guides.matchAll(/^ {4}id: "([a-z-]+)",$/gm)].map((match) => match[1]);
-  assert.equal(ids.length, 16, ids.join(", "));
-  assert.equal(new Set(ids).size, 16);
+  assert.equal(ids.length, 17, ids.join(", "));
+  assert.equal(new Set(ids).size, 17);
   // Every t("…", "…") pair has non-empty English and Arabic sides, and the Arabic side is in Arabic.
   const pairs = [...guides.matchAll(/t\(\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",?\s*\)/g)];
   assert.ok(pairs.length > 150, `only ${pairs.length} texts`);

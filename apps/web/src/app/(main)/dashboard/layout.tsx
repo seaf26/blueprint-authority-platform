@@ -19,6 +19,7 @@ import {
 import { currentAccessGrants, currentCustomer, hasSession, permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { designViewProjects, listedProjects } from "@/server/auth/listed-projects";
+import { accountingOverview } from "@/server/company-accounting";
 import { priceBuildups } from "@/server/company-rates";
 import { stockOverview } from "@/server/company-stock";
 import { onboardingSessionRequest } from "@/server/onboarding/onboarding-api";
@@ -95,13 +96,16 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     }
   }
 
-  const [access, permittedProjectList, lookResult, peopleSwitch] = await Promise.all([
+  const [access, permittedProjectList, lookResult, peopleSwitch, books] = await Promise.all([
     currentAccessGrants(sessionHandle),
     permittedProjects(sessionHandle),
     // Owner decision 2026-12-08: each person's dashboard look is saved to their account.
     onboardingSessionRequest(sessionHandle, "GET", "/api/v1/me/display-preferences"),
     // Spec 368: the People page is in the menu while HR is on, and for the administrator who can switch it on.
     onboardingSessionRequest(sessionHandle, "GET", "/api/v1/company/people/settings"),
+    // Spec 370: who reaches the company's books depends on more than one role (a Contracts Manager through the tender,
+    // a site person through the petty cash they hold), so the server is asked.
+    account.customer.companyTypes.includes("Contractor") ? accountingOverview(sessionHandle) : null,
   ]);
   const accountLook = lookResult.status === "ok" ? parseAccountDisplayPreferences(lookResult.data) : null;
   if (permittedProjectList.status === "unauthenticated") redirect("/auth/v2/login");
@@ -165,6 +169,10 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     ...(opensStores ? [{ roleId: "company-administrator", permissionIds: ["stock.store.open"] }] : []),
     ...(pricesClosed ? [{ roleId: "company-prices", permissionIds: ["company.prices.closed"] }] : []),
   ];
+
+  if (books?.status === "ready" && (books.data.started || books.data.can.seeMoney)) {
+    accessGrants.push({ roleId: "company-accounting", permissionIds: ["accounting.open"] });
+  }
 
   // Owner decision 2026-12-09: projects reached only through a tender or contract role are listed too, and open there.
   let projectListComplete = permittedProjectList.status === "ready" && permittedProjectList.nextCursor === null;

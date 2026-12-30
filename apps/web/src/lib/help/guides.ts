@@ -718,6 +718,19 @@ export const GUIDES: readonly Guide[] = [
         ],
       },
       {
+        title: t("Approve in Accounting", "الاعتماد في المحاسبة"),
+        steps: [
+          t(
+            "Open Accounting, then To do. It lists the bills, the accounts list and the bank statements that wait for you.",
+            "افتح «المحاسبة» ثم «المطلوب». ستجد الفواتير وقائمة الحسابات وكشوف البنك التي تنتظرك.",
+          ),
+          t(
+            "Bank statement: check that the difference is zero, then confirm it or send it back with a reason. After confirming, nothing in it changes.",
+            "كشف البنك: تأكد من أن الفرق صفر، ثم أكّده أو أعده مع ذكر السبب. وبعد التأكيد لا يتغير فيه شيء.",
+          ),
+        ],
+      },
+      {
         title: t("Confirm a payment received", "تأكيد استلام دفعة"),
         steps: [
           t("Open the project, then Payments.", "افتح المشروع ثم المستخلصات."),
@@ -782,6 +795,108 @@ export const GUIDES: readonly Guide[] = [
       t(
         "Your rate library is private to your company; the owner never sees it.",
         "مكتبة أسعارك خاصة بشركتك؛ لا يراها المالك أبدًا.",
+      ),
+    ],
+  },
+  {
+    id: "contractor-accountant",
+    company: "Contractor",
+    roles: ["contractor-accountant"],
+    title: t("Contractor accountant", "محاسب المقاول"),
+    who: t(
+      "You keep your company's bills, payments and petty cash, and make one Excel file a month for your accounting system.",
+      "تسجّل فواتير شركتك ومدفوعاتها والعهدة، وتُعد ملف Excel واحدًا كل شهر لنظام المحاسبة لديكم.",
+    ),
+    where: [
+      t(
+        "Accounting in the menu: what waits for you, then each part of the books.",
+        "الحسابات في القائمة: ما ينتظرك، ثم كل جزء من الحسابات.",
+      ),
+      t(
+        "The bell: bills sent back to you and petty cash to check.",
+        "الجرس: الفواتير المعادة إليك وحركات العهدة للمراجعة.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Start the books", "بدء الحسابات"),
+        steps: [
+          t("Open Accounting, choose the first day and press Start.", "افتح الحسابات، واختر أول يوم، واضغط «ابدأ»."),
+          t(
+            "Open Accounts list and write the code your own system uses beside each account.",
+            "افتح «قائمة الحسابات» واكتب أمام كل حساب الكود المستخدم في نظامكم.",
+          ),
+          t("The Director then approves the list.", "ثم يعتمد المدير القائمة."),
+        ],
+      },
+      {
+        title: t("Enter a supplier bill", "إدخال فاتورة مورد"),
+        steps: [
+          t("Open Bills and press Enter a bill.", "افتح «الفواتير» واضغط «إدخال فاتورة»."),
+          t(
+            "Write what the paper says, add its photo, and press Save and send for approval.",
+            "اكتب ما هو مدوّن في الفاتورة، وأضف صورتها، واضغط «حفظ وإرسال للاعتماد».",
+          ),
+          t(
+            "After it is approved and you have paid it, open the bill and press Record a payment.",
+            "بعد اعتمادها ودفعها، افتح الفاتورة واضغط «تسجيل دفعة».",
+          ),
+        ],
+      },
+      {
+        title: t("Check petty cash", "مراجعة العهدة"),
+        steps: [
+          t("Open Petty cash. What waits for you is first.", "افتح «العهدة». يظهر ما ينتظرك أولًا."),
+          t(
+            "Open the photo of the receipt, choose the cost account and press Approve or Refuse.",
+            "افتح صورة الإيصال، واختر حساب التكلفة، واضغط «اعتماد» أو «رفض».",
+          ),
+        ],
+      },
+      {
+        title: t("Match the bank statement", "مطابقة كشف حساب البنك"),
+        steps: [
+          t(
+            "Open Bank. The first time, write the bank balance of your old books.",
+            "افتح «البنك». في المرة الأولى اكتب رصيد البنك في دفاتركم القديمة.",
+          ),
+          t(
+            "Choose the Excel or CSV file from your bank, look at the rows that were read, correct the doubtful ones and save.",
+            "اختر ملف Excel أو CSV من البنك، وراجع الحركات التي قُرئت، وصحّح غير الواضح منها، ثم احفظ.",
+          ),
+          t(
+            "Accept each pair, or choose what a line is. Bank charges go on their own account.",
+            "اقبل كل مطابقة، أو حدّد ما هو السطر. وتُسجّل المصروفات البنكية على حسابها.",
+          ),
+          t(
+            "When the difference is zero, press Send for confirmation. The Director or another Accountant confirms.",
+            "عندما يصبح الفرق صفرًا، اضغط «إرسال للتأكيد». ويؤكده المدير أو محاسب آخر.",
+          ),
+        ],
+      },
+      {
+        title: t("Make the monthly file", "إعداد الملف الشهري"),
+        steps: [
+          t("Open Monthly file and choose the month.", "افتح «الملف الشهري» واختر الشهر."),
+          t(
+            "If something is missing, the page says what and links to it.",
+            "إذا نقص شيء فستذكره الصفحة وتضع رابطًا إليه.",
+          ),
+          t(
+            "Press Make the file, add it to your accounting system, then press We added it to our system.",
+            "اضغط «إعداد الملف»، وأضفه إلى نظام المحاسبة، ثم اضغط «أضفناه إلى نظامنا».",
+          ),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "Only your own company sees the books. The owner and the consultant do not.",
+        "لا يرى الحسابات إلا شركتك. لا يراها المالك ولا الاستشاري.",
+      ),
+      t(
+        "The app does not know the tax rates and never moves money. Type what the paper says.",
+        "لا يعرف التطبيق نسب الضرائب ولا يحوّل أي أموال. اكتب ما هو مدوّن في الورقة.",
       ),
     ],
   },
@@ -1452,6 +1567,10 @@ export const GUIDE_SCREENS: Readonly<Record<string, GuideText>> = {
     "مناقصاتي: المناقصات التي تشارك فيها شركتك.",
   ),
   "contractor-estimator": t("Rate library: your company's private rates.", "مكتبة الأسعار: أسعار شركتك الخاصة."),
+  "contractor-accountant": t(
+    "Accounting: what waits for you, then each part of the books.",
+    "الحسابات: ما ينتظرك، ثم كل جزء من الحسابات.",
+  ),
   "contractor-site": t("Site forms: one button for each paper form.", "النماذج الميدانية: زر لكل نموذج ورقي."),
   "contractor-storekeeper": t(
     "Your store: what waits for you, then what the store holds.",

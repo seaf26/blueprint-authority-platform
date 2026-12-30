@@ -45,6 +45,8 @@ export const siteOutboxCopy = {
       "machine-breakdown": "Stopped machine",
       attendance: "Attendance",
       workers: "Daily workers",
+      "petty-receipt": "Petty cash receipt",
+      "petty-request": "Request for petty cash",
     } as Record<string, string>,
     status: {
       waiting: "Waiting for signal",
@@ -108,6 +110,8 @@ export const siteOutboxCopy = {
       "machine-breakdown": "معدة متوقفة",
       attendance: "الحضور",
       workers: "عمال اليومية",
+      "petty-receipt": "إيصال عهدة",
+      "petty-request": "طلب نقدية للعهدة",
     } as Record<string, string>,
     status: {
       waiting: "بانتظار الإشارة",

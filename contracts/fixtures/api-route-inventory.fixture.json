@@ -3325,6 +3325,206 @@
       "method": "PUT",
       "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}",
       "name": "purchasing.price-requests.offers.update"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting",
+      "name": "accounting.overview"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/bills",
+      "name": "accounting.bills.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/bills/{billId}",
+      "name": "accounting.bills.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/costs",
+      "name": "accounting.costs.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/money-due",
+      "name": "accounting.money-due.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/monthly-files",
+      "name": "accounting.monthly-files.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/monthly-files/{fileId}",
+      "name": "accounting.monthly-files.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/papers/{paperId}",
+      "name": "accounting.papers.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/petty-cash",
+      "name": "accounting.petty-cash.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/accounts",
+      "name": "accounting.accounts.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/accounts/commands:approve",
+      "name": "accounting.accounts.approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bill-payments/{paymentId}/commands:cancel",
+      "name": "accounting.bill-payments.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bills",
+      "name": "accounting.bills.save"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bills/{billId}/commands:{step}",
+      "name": "accounting.bills.step"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bills/{billId}/payments",
+      "name": "accounting.bill-payments.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/budgets/{budgetId}/commands:{step}",
+      "name": "accounting.budgets.step"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/commands:start",
+      "name": "accounting.start"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/costs/{placeId}/budgets",
+      "name": "accounting.budgets.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/monthly-files",
+      "name": "accounting.monthly-files.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/monthly-files/{fileId}/commands:imported",
+      "name": "accounting.monthly-files.imported"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/outside-certificates",
+      "name": "accounting.outside-certificates.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/outside-certificates/{certificateId}/commands:cancel",
+      "name": "accounting.outside-certificates.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/outside-certificates/{certificateId}/receipts",
+      "name": "accounting.outside-certificates.receipts.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/outside-projects",
+      "name": "accounting.outside-projects.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/papers/{kind}/{ownerId}",
+      "name": "accounting.papers.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/petty-cash",
+      "name": "accounting.petty-cash.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/petty-cash/{floatId}/moves",
+      "name": "accounting.petty-cash.moves.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/petty-moves/{moveId}/commands:{step}",
+      "name": "accounting.petty-moves.step"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/accounts/{accountId}",
+      "name": "accounting.accounts.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/certificates/{claimId}/parts",
+      "name": "accounting.certificates.parts.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/limit",
+      "name": "accounting.limit.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/outside-projects/{projectId}",
+      "name": "accounting.outside-projects.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/petty-cash/{floatId}",
+      "name": "accounting.petty-cash.update"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/accounting/bank",
+      "name": "accounting.bank.index"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/bank",
+      "name": "accounting.bank.update"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bank-statements",
+      "name": "accounting.bank-statements.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bank-statements/commands:check",
+      "name": "accounting.bank-statements.check"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bank-statements/{statementId}/commands:accept",
+      "name": "accounting.bank-statements.accept"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/accounting/bank-statements/{statementId}/commands:{step}",
+      "name": "accounting.bank-statements.step"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/accounting/bank-lines/{lineId}",
+      "name": "accounting.bank-lines.update"
     }
   ]
 }

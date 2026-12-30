@@ -212,7 +212,8 @@ final readonly class CompanyRoleAssignmentOptions
             return [];
         }
         $companyId = $company->id;
-        // The company itself: the storekeeper of its main store (spec 366) and the Equipment Manager (spec 367).
+        // The company itself: the storekeeper of its main store (spec 366), the Equipment Manager (spec 367) and
+        // the Accountant (spec 370).
         // Roles with no company set are filtered out.
         $places = [[[
             'kind' => 'company', 'company_id' => $companyId, 'label' => $company->label, 'project_label' => null,

@@ -774,6 +774,78 @@ paths:
     $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1codes'
   /api/v1/company/attendance/commands:import:
     $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance~1commands:import'
+  /api/v1/company/accounting:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting'
+  /api/v1/company/accounting/commands:start:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1commands:start'
+  /api/v1/company/accounting/limit:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1limit'
+  /api/v1/company/accounting/accounts:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1accounts'
+  /api/v1/company/accounting/accounts/{accountId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1accounts~1{accountId}'
+  /api/v1/company/accounting/accounts/commands:approve:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1accounts~1commands:approve'
+  /api/v1/company/accounting/outside-projects:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1outside-projects'
+  /api/v1/company/accounting/outside-projects/{projectId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1outside-projects~1{projectId}'
+  /api/v1/company/accounting/bills:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bills'
+  /api/v1/company/accounting/bills/{billId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bills~1{billId}'
+  /api/v1/company/accounting/bills/{billId}/commands:{step}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bills~1{billId}~1commands:{step}'
+  /api/v1/company/accounting/bills/{billId}/payments:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bills~1{billId}~1payments'
+  /api/v1/company/accounting/bill-payments/{paymentId}/commands:cancel:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bill-payments~1{paymentId}~1commands:cancel'
+  /api/v1/company/accounting/money-due:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1money-due'
+  /api/v1/company/accounting/certificates/{claimId}/parts:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1certificates~1{claimId}~1parts'
+  /api/v1/company/accounting/outside-certificates:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1outside-certificates'
+  /api/v1/company/accounting/outside-certificates/{certificateId}/receipts:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1outside-certificates~1{certificateId}~1receipts'
+  /api/v1/company/accounting/outside-certificates/{certificateId}/commands:cancel:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1outside-certificates~1{certificateId}~1commands:cancel'
+  /api/v1/company/accounting/petty-cash:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1petty-cash'
+  /api/v1/company/accounting/petty-cash/{floatId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1petty-cash~1{floatId}'
+  /api/v1/company/accounting/petty-cash/{floatId}/moves:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1petty-cash~1{floatId}~1moves'
+  /api/v1/company/accounting/petty-moves/{moveId}/commands:{step}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1petty-moves~1{moveId}~1commands:{step}'
+  /api/v1/company/accounting/costs:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1costs'
+  /api/v1/company/accounting/costs/{placeId}/budgets:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1costs~1{placeId}~1budgets'
+  /api/v1/company/accounting/budgets/{budgetId}/commands:{step}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1budgets~1{budgetId}~1commands:{step}'
+  /api/v1/company/accounting/monthly-files:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1monthly-files'
+  /api/v1/company/accounting/monthly-files/{fileId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1monthly-files~1{fileId}'
+  /api/v1/company/accounting/monthly-files/{fileId}/commands:imported:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1monthly-files~1{fileId}~1commands:imported'
+  /api/v1/company/accounting/papers/{kind}/{ownerId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1papers~1{kind}~1{ownerId}'
+  /api/v1/company/accounting/papers/{paperId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1papers~1{paperId}'
+  /api/v1/company/accounting/bank:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bank'
+  /api/v1/company/accounting/bank-statements:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bank-statements'
+  /api/v1/company/accounting/bank-statements/commands:check:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bank-statements~1commands:check'
+  /api/v1/company/accounting/bank-statements/{statementId}/commands:accept:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bank-statements~1{statementId}~1commands:accept'
+  /api/v1/company/accounting/bank-statements/{statementId}/commands:{step}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bank-statements~1{statementId}~1commands:{step}'
+  /api/v1/company/accounting/bank-lines/{lineId}:
+    $ref: './accounting.yaml#/paths/~1api~1v1~1company~1accounting~1bank-lines~1{lineId}'
   /api/v1/company/rate-items:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1rate-items'
   /api/v1/company/rate-items/output-check:

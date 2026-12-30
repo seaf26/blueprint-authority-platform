@@ -3,6 +3,7 @@
 namespace App\Modules\ProjectNotifications\Services;
 
 use App\Models\User;
+use App\Modules\Accounting\AccountingOverview;
 use App\Modules\CompanyAttendance\AttendanceReminders;
 use App\Modules\CompanyLeave\LeaveReminders;
 use App\Modules\CompanyLoans\LoanReminders;
@@ -64,6 +65,7 @@ final readonly class AccountNotifications
         private LeaveReminders $leave,
         private OvertimeReminders $overtime,
         private LoanReminders $loans,
+        private AccountingOverview $accounting,
     ) {}
 
     /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
@@ -200,13 +202,15 @@ final readonly class AccountNotifications
             ...$this->purchaseOrders->forAccount($accountId, $projects, $since), ...$this->purchaseDeliveries->forAccount($accountId, $projects, $since)];
         // Specs 367, 375 and 376: a contractor's own machine papers that are running out, its bookings, breakdowns and services. Spec 368: papers that
         // end soon and correction requests in the person's own company. Spec 371: days to close, absences to explain, corrections.
+        // Spec 370: what waits in the company's own books.
         $account = $this->authority->activeCustomerAccountForId($accountId);
         if ($account !== null) {
             $items = [...$items, ...$this->equipment->bellItems($account), ...$this->equipmentBookings->bellItems($account),
                 ...$this->equipmentCare->bellItems($account),
                 ...$this->peopleReminders->bellItems($account), ...$this->attendance->bellItems($account),
                 ...$this->workers->bellItems($account), ...$this->leave->bellItems($account),
-                ...$this->overtime->bellItems($account), ...$this->loans->bellItems($account)];
+                ...$this->overtime->bellItems($account), ...$this->loans->bellItems($account),
+                ...$this->accounting->bellItems($account)];
         }
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')

@@ -1,0 +1,604 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company accounting contract
+  version: 0.1.0-accounting
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 370 (owner, 23 Dec 2026). A contractor company's own books, parts 1 to 6, and bank matching (spec 384). Money is whole piastres (EGP).
+    The owner company, the consultant and other contractors get 404 for every address. Tax amounts are typed from the paper;
+    no rate is ever suggested.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/accounting:
+    get:
+      operationId: readAccounting
+      summary: "What this person may open, the accounts list, and what waits for them."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/OverviewEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/commands:start:
+    post:
+      operationId: startAccounting
+      summary: "Accountant: start the books from a date."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StartCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/limit:
+    put:
+      operationId: setAccountingLimit
+      summary: "Director: bills above this amount need the Director. Null: every bill does."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LimitCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/accounts:
+    post:
+      operationId: addAccountingAccount
+      summary: "Accountant: add a cost account under a cost line."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AccountCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/accounts/{accountId}:
+    put:
+      operationId: changeAccountingAccount
+      summary: "Accountant: names, code, or switch off an added account. The list then needs approval again."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: accountId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AccountCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/accounts/commands:approve:
+    post:
+      operationId: approveAccountingList
+      summary: "Director: approve the accounts list."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApproveListCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/outside-projects:
+    post:
+      operationId: addAccountingOutsideProject
+      summary: "Accountant: a project whose client is outside the app."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OutsideProjectCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/outside-projects/{projectId}:
+    put:
+      operationId: changeAccountingOutsideProject
+      summary: "Accountant: change or close it."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: projectId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OutsideProjectCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bills:
+    get:
+      operationId: listAccountingBills
+      summary: "Bills of the places this person sees."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/BillListEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: saveAccountingBill
+      summary: "Accountant: enter or change a bill. The id is made by the sender, so a resend saves once."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BillCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bills/{billId}:
+    get:
+      operationId: readAccountingBill
+      summary: "One bill with its lines, payments, papers and history."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: billId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/BillEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bills/{billId}/commands:{step}:
+    post:
+      operationId: stepAccountingBill
+      summary: "send, approve, send-back or cancel. Nobody approves their own bill."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: billId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+        - { name: step, in: path, required: true, schema: {"type": "string", "enum": ["send", "approve", "send-back", "cancel"]} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BillStepCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bills/{billId}/payments:
+    post:
+      operationId: recordAccountingPayment
+      summary: "Accountant: record money already paid. The app moves no money."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: billId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bill-payments/{paymentId}/commands:cancel:
+    post:
+      operationId: cancelAccountingPayment
+      summary: "Accountant: undo a payment written by mistake."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: paymentId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/money-due:
+    get:
+      operationId: readAccountingMoneyDue
+      summary: "Certificates and what is still to be received."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/MoneyDueEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/certificates/{claimId}/parts:
+    put:
+      operationId: setAccountingCertificateParts
+      summary: "Accountant: the parts of an approved certificate; they must give the approved amount."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PartsCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/outside-certificates:
+    post:
+      operationId: addAccountingOutsideCertificate
+      summary: "Accountant: a certificate of a client outside the app."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OutsideCertificateCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/outside-certificates/{certificateId}/receipts:
+    post:
+      operationId: receiveAccountingOutsideCertificate
+      summary: "Accountant: money received for it."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: certificateId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OutsideReceiptCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/outside-certificates/{certificateId}/commands:cancel:
+    post:
+      operationId: cancelAccountingOutsideCertificate
+      summary: "Accountant: undo one written by mistake."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: certificateId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/petty-cash:
+    get:
+      operationId: readAccountingPettyCash
+      summary: "Petty cash this person holds or oversees."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/PettyCashEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: openAccountingPettyCash
+      summary: "Accountant: open petty cash for a site person."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FloatCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/petty-cash/{floatId}:
+    put:
+      operationId: changeAccountingPettyCash
+      summary: "Accountant: close it when empty, or open it again."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: floatId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FloatChange' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/petty-cash/{floatId}/moves:
+    post:
+      operationId: addAccountingPettyMove
+      summary: "Holder: receipt, count or a request for money. Accountant: money given or returned."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: floatId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PettyMoveCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/petty-moves/{moveId}/commands:{step}:
+    post:
+      operationId: decideAccountingPettyMove
+      summary: "Accountant: approve or refuse."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: moveId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+        - { name: step, in: path, required: true, schema: {"type": "string", "enum": ["approve", "refuse"]} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PettyDecisionCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/costs:
+    get:
+      operationId: readAccountingCosts
+      summary: "Cost against budget. The Site Manager gets whole percentages only."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/CostsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/costs/{placeId}/budgets:
+    post:
+      operationId: proposeAccountingBudget
+      summary: "Contracts Manager or Accountant: a new version of the budget."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: placeId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BudgetCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/budgets/{budgetId}/commands:{step}:
+    post:
+      operationId: decideAccountingBudget
+      summary: "Director: approve or send back."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: budgetId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+        - { name: step, in: path, required: true, schema: {"type": "string", "enum": ["approve", "send-back"]} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/monthly-files:
+    get:
+      operationId: listAccountingMonthlyFiles
+      summary: "Files made, and for the Accountant what the next one holds."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: month, in: query, required: false, schema: {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"} }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyFilesEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: makeAccountingMonthlyFile
+      summary: "Accountant: lock the shown entries into a file."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyFileCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/monthly-files/{fileId}:
+    get:
+      operationId: readAccountingMonthlyFile
+      summary: "The entries of a file: the same every time."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: fileId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyFileEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/monthly-files/{fileId}/commands:imported:
+    post:
+      operationId: markAccountingMonthlyFileImported
+      summary: "Accountant: the file is in the company system."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: fileId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/papers/{kind}/{ownerId}:
+    post:
+      operationId: addAccountingPaper
+      summary: "Add the photo or PDF of a bill, a payment or a petty cash receipt."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: kind, in: path, required: true, schema: {"type": "string", "enum": ["bill", "payment", "petty"]} }
+        - { name: ownerId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { multipart/form-data: { schema: {"type": "object", "additionalProperties": false, "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}}} } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/papers/{paperId}:
+    get:
+      operationId: openAccountingPaper
+      summary: "Open a paper."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: paperId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      responses:
+        '200': { description: The paper., content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } }, image/webp: { schema: { type: string, format: binary } }, application/pdf: { schema: { type: string, format: binary } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bank:
+    get:
+      operationId: readAccountingBank
+      summary: "Spec 384: the open statement or one confirmed before, the two balances, and cheques not cashed yet."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: statement, in: query, required: false, schema: {"type": "string", "format": "uuid"} }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/BankPageEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: startAccountingBank
+      summary: "Accountant: the bank balance in the old books and what was on its way."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankStartCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bank-statements:
+    post:
+      operationId: importAccountingBankStatement
+      summary: "Accountant: save the rows that were read. The bank file itself is never sent."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankStatementCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bank-statements/commands:check:
+    post:
+      operationId: checkAccountingBankStatement
+      summary: "Accountant: what saving would do. Saves nothing."
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankStatementCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/BankCheckEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bank-statements/{statementId}/commands:accept:
+    post:
+      operationId: acceptAccountingBankPairs
+      summary: "Accountant: accept the suggested pairs on the screen."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: statementId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankPairsCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bank-statements/{statementId}/commands:{step}:
+    post:
+      operationId: stepAccountingBankStatement
+      summary: "Send or remove (Accountant); confirm or send back (another person)."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: statementId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+        - { name: step, in: path, required: true, schema: {"type": "string", "enum": ["send", "confirm", "send-back", "remove"]} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankStepCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/accounting/bank-lines/{lineId}:
+    put:
+      operationId: answerAccountingBankLine
+      summary: "Accountant: pair one line, enter it on an account, or open it again."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: lineId, in: path, required: true, schema: {"type": "string", "format": "uuid"} }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankLineCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/SavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  responses:
+    Error: { description: The step was refused., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error: {"type": "object", "additionalProperties": false, "required": ["error"], "properties": {"error": {"type": "object", "additionalProperties": false, "required": ["code", "message", "retryable"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "retryable": {"type": "boolean"}}}}}
+    Saved: {"type": "object", "additionalProperties": false, "required": ["id", "recordVersion"], "properties": {"id": {"type": "string", "format": "uuid"}, "recordVersion": {"type": "integer"}}}
+    Place: {"type": "object", "additionalProperties": false, "required": ["id", "kind", "label", "client", "number", "active", "recordVersion", "contractValueMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"type": "string", "enum": ["contract", "outside"]}, "label": {"type": "string"}, "client": {"type": ["string", "null"]}, "number": {"type": ["string", "null"]}, "active": {"type": "boolean"}, "recordVersion": {"type": ["integer", "null"]}, "contractValueMinor": {"type": ["integer", "null"], "minimum": 0, "maximum": 100000000000000}}}
+    Account: {"type": "object", "additionalProperties": false, "required": ["id", "key", "group", "costLine", "nameAr", "nameEn", "code", "active", "recordVersion"], "properties": {"id": {"type": "string", "format": "uuid"}, "key": {"type": ["string", "null"]}, "group": {"type": "string", "enum": ["own", "owe", "income", "cost"]}, "costLine": {"type": ["string", "null"]}, "nameAr": {"type": "string"}, "nameEn": {"type": "string"}, "code": {"type": ["string", "null"]}, "active": {"type": "boolean"}, "recordVersion": {"type": "integer"}}}
+    CostAccount: {"type": "object", "additionalProperties": false, "required": ["id", "costLine", "nameAr", "nameEn"], "properties": {"id": {"type": "string", "format": "uuid"}, "costLine": {"type": "string"}, "nameAr": {"type": "string"}, "nameEn": {"type": "string"}}}
+    Overview: {"type": "object", "additionalProperties": false, "required": ["started", "today", "canStart", "can", "settings", "accounts", "outsideProjects", "waiting"], "properties": {"started": {"type": "boolean"}, "today": {"type": "string", "format": "date"}, "canStart": {"type": "boolean"}, "can": {"type": "object", "additionalProperties": false, "required": ["keep", "direct", "seeBooks", "seeMoney", "seeCosts", "seePetty"], "properties": {"keep": {"type": "boolean"}, "direct": {"type": "boolean"}, "seeBooks": {"type": "boolean"}, "seeMoney": {"type": "boolean"}, "seeCosts": {"type": "boolean"}, "seePetty": {"type": "boolean"}}}, "settings": {"type": ["object", "null"], "additionalProperties": false, "required": ["startDate", "directorLimitMinor", "recordVersion", "listVersion", "listApproved", "listApprovedBy", "canApproveList"], "properties": {"startDate": {"type": "string", "format": "date"}, "directorLimitMinor": {"type": ["integer", "null"], "minimum": 0, "maximum": 100000000000000}, "recordVersion": {"type": "integer"}, "listVersion": {"type": "integer"}, "listApproved": {"type": "boolean"}, "listApprovedBy": {"type": ["string", "null"]}, "canApproveList": {"type": "boolean"}}}, "accounts": {"type": "array", "items": {"$ref": "#/components/schemas/Account"}}, "outsideProjects": {"type": "array", "items": {"$ref": "#/components/schemas/Place"}}, "waiting": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "count", "path"], "properties": {"code": {"type": "string", "enum": ["write-codes", "approve-list", "approve-bills", "bills-sent-back", "approve-budgets", "budgets-sent-back", "petty-waiting", "petty-answered", "split-certificates", "confirm-bank", "bank-sent-back"]}, "count": {"type": "integer"}, "path": {"type": "string"}}}}}}
+    StartCommand: {"type": "object", "additionalProperties": false, "required": ["startDate"], "properties": {"startDate": {"type": "string", "format": "date"}}}
+    LimitCommand: {"type": "object", "additionalProperties": false, "required": ["directorLimitMinor", "recordVersion"], "properties": {"directorLimitMinor": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000000000000}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    AccountCommand: {"type": "object", "additionalProperties": false, "required": ["nameAr", "nameEn", "code", "costLine", "active", "recordVersion"], "properties": {"nameAr": {"type": ["string", "null"], "maxLength": 160}, "nameEn": {"type": ["string", "null"], "maxLength": 160}, "code": {"type": ["string", "null"], "maxLength": 40}, "costLine": {"type": ["string", "null"], "enum": ["materials", "labour", "equipment", "subcontractors", "site", "office", null]}, "active": {"type": "boolean"}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    ApproveListCommand: {"type": "object", "additionalProperties": false, "required": ["listVersion"], "properties": {"listVersion": {"type": "integer"}}}
+    OutsideProjectCommand: {"type": "object", "additionalProperties": false, "required": ["name", "clientName", "contractValueMinor", "active", "recordVersion"], "properties": {"name": {"type": "string", "maxLength": 160, "minLength": 1}, "clientName": {"type": "string", "maxLength": 160, "minLength": 1}, "contractValueMinor": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000000000000}, "active": {"type": "boolean"}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    BillList: {"type": "object", "additionalProperties": false, "required": ["today", "places", "accounts", "canEnter", "bills"], "properties": {"today": {"type": "string", "format": "date"}, "places": {"type": "array", "items": {"$ref": "#/components/schemas/Place"}}, "accounts": {"type": "array", "items": {"$ref": "#/components/schemas/CostAccount"}}, "canEnter": {"type": "boolean"}, "bills": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "kind", "state", "placeId", "supplierName", "taxNumber", "billNumber", "billDate", "dueDate", "netMinor", "vatMinor", "deductionMinor", "payableMinor", "paidMinor", "leftMinor", "late", "asOrdered", "hasArrived", "checkNote", "reason", "needsDirector", "isMine", "recordVersion", "can", "hasPaper", "chequeMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"type": "string", "enum": ["supplier", "wages"]}, "state": {"type": "string", "enum": ["draft", "waiting", "sent-back", "approved", "cancelled"]}, "placeId": {"type": ["string", "null"], "format": "uuid"}, "supplierName": {"type": ["string", "null"]}, "taxNumber": {"type": ["string", "null"]}, "billNumber": {"type": ["string", "null"]}, "billDate": {"type": "string", "format": "date"}, "dueDate": {"type": "string", "format": "date"}, "netMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "payableMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "paidMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "leftMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "late": {"type": "boolean"}, "asOrdered": {"type": "boolean"}, "hasArrived": {"type": "boolean"}, "checkNote": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "needsDirector": {"type": "boolean"}, "isMine": {"type": "boolean"}, "recordVersion": {"type": "integer"}, "can": {"type": "object", "additionalProperties": false, "required": ["edit", "send", "decide", "cancel", "pay"], "properties": {"edit": {"type": "boolean"}, "send": {"type": "boolean"}, "decide": {"type": "boolean"}, "cancel": {"type": "boolean"}, "pay": {"type": "boolean"}}}, "hasPaper": {"type": "boolean"}, "chequeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000, "description": "Given by cheques whose day has not come. Not counted as paid."}}}}}}
+    Bill: {"type": "object", "additionalProperties": false, "required": ["id", "kind", "state", "placeId", "supplierName", "taxNumber", "billNumber", "billDate", "dueDate", "netMinor", "vatMinor", "deductionMinor", "payableMinor", "paidMinor", "leftMinor", "late", "asOrdered", "hasArrived", "checkNote", "reason", "needsDirector", "isMine", "recordVersion", "can", "lines", "payments", "files", "history", "nobodyCanApprove", "chequeMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"type": "string", "enum": ["supplier", "wages"]}, "state": {"type": "string", "enum": ["draft", "waiting", "sent-back", "approved", "cancelled"]}, "placeId": {"type": ["string", "null"], "format": "uuid"}, "supplierName": {"type": ["string", "null"]}, "taxNumber": {"type": ["string", "null"]}, "billNumber": {"type": ["string", "null"]}, "billDate": {"type": "string", "format": "date"}, "dueDate": {"type": "string", "format": "date"}, "netMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "payableMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "paidMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "leftMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "late": {"type": "boolean"}, "asOrdered": {"type": "boolean"}, "hasArrived": {"type": "boolean"}, "checkNote": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "needsDirector": {"type": "boolean"}, "isMine": {"type": "boolean"}, "recordVersion": {"type": "integer"}, "can": {"type": "object", "additionalProperties": false, "required": ["edit", "send", "decide", "cancel", "pay"], "properties": {"edit": {"type": "boolean"}, "send": {"type": "boolean"}, "decide": {"type": "boolean"}, "cancel": {"type": "boolean"}, "pay": {"type": "boolean"}}}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["accountId", "accountNameAr", "accountNameEn", "description", "amountMinor"], "properties": {"accountId": {"type": "string", "format": "uuid"}, "accountNameAr": {"type": "string"}, "accountNameEn": {"type": "string"}, "description": {"type": "string"}, "amountMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}}, "payments": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "paidOn", "dueOn", "amountMinor", "method", "reference", "cancelled", "cancelReason", "files"], "properties": {"id": {"type": "string", "format": "uuid"}, "paidOn": {"type": "string", "format": "date"}, "amountMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "method": {"type": "string", "enum": ["transfer", "cheque"]}, "reference": {"type": ["string", "null"]}, "cancelled": {"type": "boolean"}, "cancelReason": {"type": ["string", "null"]}, "files": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "mediaType"], "properties": {"id": {"type": "string", "format": "uuid"}, "mediaType": {"type": "string"}}}}, "dueOn": {"type": ["string", "null"], "format": "date", "description": "The later date on a cheque."}}}}, "files": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "mediaType"], "properties": {"id": {"type": "string", "format": "uuid"}, "mediaType": {"type": "string"}}}}, "history": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["action", "by", "at", "reason"], "properties": {"action": {"type": "string"}, "by": {"type": ["string", "null"]}, "at": {"type": "string", "format": "date-time"}, "reason": {"type": ["string", "null"]}}}}, "nobodyCanApprove": {"type": "boolean"}, "chequeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000, "description": "Given by cheques whose day has not come. Not counted as paid."}}}
+    BillCommand: {"type": "object", "additionalProperties": false, "required": ["id", "kind", "placeId", "supplierName", "taxNumber", "billNumber", "billDate", "dueDate", "lines", "vatMinor", "deductionMinor", "asOrdered", "hasArrived", "checkNote", "recordVersion"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"type": "string", "enum": ["supplier", "wages"]}, "placeId": {"type": ["string", "null"], "format": "uuid"}, "supplierName": {"type": ["string", "null"], "maxLength": 160}, "taxNumber": {"type": ["string", "null"], "maxLength": 40}, "billNumber": {"type": ["string", "null"], "maxLength": 60}, "billDate": {"type": "string", "format": "date"}, "dueDate": {"type": "string", "format": "date"}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["accountId", "description", "amountMinor"], "properties": {"accountId": {"type": "string", "format": "uuid"}, "description": {"type": "string", "maxLength": 200, "minLength": 1}, "amountMinor": {"type": "integer", "minimum": 1, "maximum": 100000000000000}}}, "minItems": 1, "maxItems": 20}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "asOrdered": {"type": "boolean"}, "hasArrived": {"type": "boolean"}, "checkNote": {"type": ["string", "null"], "maxLength": 300}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    BillStepCommand: {"type": "object", "additionalProperties": false, "required": ["recordVersion", "reason"], "properties": {"recordVersion": {"type": "integer", "minimum": 0}, "reason": {"type": ["string", "null"], "maxLength": 300}}}
+    PaymentCommand: {"type": "object", "additionalProperties": false, "required": ["id", "paidOn", "dueOn", "amountMinor", "method", "reference"], "properties": {"id": {"type": "string", "format": "uuid"}, "paidOn": {"type": "string", "format": "date"}, "amountMinor": {"type": "integer", "minimum": 1, "maximum": 100000000000000}, "method": {"type": "string", "enum": ["transfer", "cheque"]}, "reference": {"type": ["string", "null"], "maxLength": 80}, "dueOn": {"type": ["string", "null"], "format": "date", "description": "Only for a cheque with a later date. The bill stays unpaid until that day."}}}
+    ReasonCommand: {"type": "object", "additionalProperties": false, "required": ["reason"], "properties": {"reason": {"type": ["string", "null"], "maxLength": 300}}}
+    CertificateParts: {"type": "object", "additionalProperties": false, "required": ["workMinor", "vatMinor", "retentionMinor", "advanceMinor", "deductionMinor"], "properties": {"workMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "retentionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "advanceMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}
+    MoneyDue: {"type": "object", "additionalProperties": false, "required": ["today", "places", "canEnter", "certificates", "dueMinor", "retentionMinor", "waitingForSplit", "payments", "unsettledMinor"], "properties": {"today": {"type": "string", "format": "date"}, "places": {"type": "array", "items": {"$ref": "#/components/schemas/Place"}}, "canEnter": {"type": "boolean"}, "certificates": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "source", "placeId", "number", "client", "approvedOn", "dueDate", "approvedMinor", "receivedMinor", "toConfirmMinor", "leftMinor", "split", "splitSource", "splitVersion", "cancelled", "unsettledMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "source": {"type": "string", "enum": ["app", "outside"]}, "placeId": {"type": "string", "format": "uuid"}, "number": {"type": ["string", "null"], "description": "Null when it was approved before the contract had payment rules."}, "client": {"type": ["string", "null"]}, "approvedOn": {"type": "string", "format": "date"}, "dueDate": {"type": ["string", "null"], "format": "date"}, "approvedMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "receivedMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "toConfirmMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "leftMinor": {"type": "integer"}, "split": {"oneOf": [{"$ref": "#/components/schemas/CertificateParts"}, {"type": "null"}]}, "splitSource": {"enum": ["accountant", "calculated", "certificate", null]}, "splitVersion": {"type": "integer"}, "cancelled": {"type": "boolean"}, "unsettledMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000, "description": "What the certificate came to, less what the owner approved."}}}}, "dueMinor": {"type": "integer"}, "retentionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "waitingForSplit": {"type": "integer"}, "payments": {"type": "array", "description": "Advances, retention given back and settlements approved in the app.", "items": {"type": "object", "additionalProperties": false, "required": ["id", "kind", "placeId", "client", "approvedOn", "baseMinor", "vatMinor", "deductionMinor", "approvedMinor", "receivedMinor", "toConfirmMinor", "leftMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["advance", "retention", "settlement"]}, "placeId": {"type": "string", "format": "uuid"}, "client": {"type": ["string", "null"]}, "approvedOn": {"type": "string", "format": "date"}, "baseMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "approvedMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "receivedMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "toConfirmMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "leftMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}}, "unsettledMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}}}
+    PartsCommand: {"type": "object", "additionalProperties": false, "required": ["workMinor", "vatMinor", "retentionMinor", "advanceMinor", "deductionMinor", "recordVersion"], "properties": {"workMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "retentionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "advanceMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    OutsideCertificateCommand: {"type": "object", "additionalProperties": false, "required": ["workMinor", "vatMinor", "retentionMinor", "advanceMinor", "deductionMinor", "id", "placeId", "number", "approvedOn", "dueDate"], "properties": {"workMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "vatMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "retentionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "advanceMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "deductionMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "id": {"type": "string", "format": "uuid"}, "placeId": {"type": "string", "format": "uuid"}, "number": {"type": "string", "maxLength": 60, "minLength": 1}, "approvedOn": {"type": "string", "format": "date"}, "dueDate": {"type": ["string", "null"], "format": "date"}}}
+    OutsideReceiptCommand: {"type": "object", "additionalProperties": false, "required": ["id", "receivedOn", "amountMinor", "reference"], "properties": {"id": {"type": "string", "format": "uuid"}, "receivedOn": {"type": "string", "format": "date"}, "amountMinor": {"type": "integer", "minimum": 1, "maximum": 100000000000000}, "reference": {"type": ["string", "null"], "maxLength": 80}}}
+    PettyCash: {"type": "object", "additionalProperties": false, "required": ["today", "canKeep", "accounts", "candidates", "floats"], "properties": {"today": {"type": "string", "format": "date"}, "canKeep": {"type": "boolean"}, "accounts": {"type": "array", "items": {"$ref": "#/components/schemas/CostAccount"}}, "candidates": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["placeId", "placeLabel", "people"], "properties": {"placeId": {"type": "string", "format": "uuid"}, "placeLabel": {"type": "string"}, "people": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}}}}}}}, "floats": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "placeId", "placeLabel", "holderName", "isHolder", "active", "recordVersion", "givenMinor", "spentMinor", "waitingMinor", "inHandMinor", "moves"], "properties": {"id": {"type": "string", "format": "uuid"}, "placeId": {"type": "string", "format": "uuid"}, "placeLabel": {"type": "string"}, "holderName": {"type": "string"}, "isHolder": {"type": "boolean"}, "active": {"type": "boolean"}, "recordVersion": {"type": "integer"}, "givenMinor": {"type": "integer"}, "spentMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "waitingMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "inHandMinor": {"type": "integer"}, "moves": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "kind", "state", "on", "amountMinor", "expectedMinor", "description", "reference", "reason", "enteredBy", "files", "recordVersion", "can"], "properties": {"id": {"type": "string", "format": "uuid"}, "number": {"type": "integer"}, "kind": {"type": "string", "enum": ["top-up", "return", "receipt", "count"]}, "state": {"type": "string", "enum": ["waiting", "done", "refused"]}, "on": {"type": "string", "format": "date"}, "amountMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "expectedMinor": {"type": ["integer", "null"]}, "description": {"type": ["string", "null"]}, "reference": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "enteredBy": {"type": ["string", "null"]}, "files": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "mediaType"], "properties": {"id": {"type": "string", "format": "uuid"}, "mediaType": {"type": "string"}}}}, "recordVersion": {"type": "integer"}, "can": {"type": "object", "additionalProperties": false, "required": ["decide", "addFile"], "properties": {"decide": {"type": "boolean"}, "addFile": {"type": "boolean"}}}}}}}}}}}
+    FloatCommand: {"type": "object", "additionalProperties": false, "required": ["placeId", "holderAccountId"], "properties": {"placeId": {"type": "string", "format": "uuid"}, "holderAccountId": {"type": "string", "format": "uuid"}}}
+    FloatChange: {"type": "object", "additionalProperties": false, "required": ["active", "recordVersion"], "properties": {"active": {"type": "boolean"}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    PettyMoveCommand: {"type": "object", "additionalProperties": false, "required": ["id", "kind", "on", "amountMinor", "description", "reference", "savedOnSiteAt"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"type": "string", "enum": ["top-up", "return", "receipt", "count"]}, "on": {"type": "string", "format": "date"}, "amountMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "description": {"type": ["string", "null"], "maxLength": 200}, "reference": {"type": ["string", "null"], "maxLength": 80}, "savedOnSiteAt": {"type": ["string", "null"], "format": "date-time"}}}
+    PettyDecisionCommand: {"type": "object", "additionalProperties": false, "required": ["recordVersion", "accountId", "on", "reference", "reason"], "properties": {"recordVersion": {"type": "integer", "minimum": 0}, "accountId": {"type": ["string", "null"], "format": "uuid"}, "on": {"type": ["string", "null"], "format": "date"}, "reference": {"type": ["string", "null"], "maxLength": 80}, "reason": {"type": ["string", "null"], "maxLength": 300}}}
+    Costs: {"type": "object", "additionalProperties": false, "required": ["projects", "shares"], "properties": {"projects": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["placeId", "kind", "label", "client", "number", "contractValueMinor", "workMinor", "budgetMinor", "spentMinor", "soFarMinor", "expectedMinor", "workPercent", "spentPercent", "lines", "lastBudget", "can"], "properties": {"placeId": {"type": "string", "format": "uuid"}, "kind": {"type": "string", "enum": ["contract", "outside"]}, "label": {"type": "string"}, "client": {"type": ["string", "null"]}, "number": {"type": ["string", "null"]}, "contractValueMinor": {"type": ["integer", "null"], "minimum": 0, "maximum": 100000000000000}, "workMinor": {"type": ["integer", "null"], "minimum": 0, "maximum": 100000000000000}, "budgetMinor": {"type": ["integer", "null"], "minimum": 0, "maximum": 100000000000000}, "spentMinor": {"type": "integer"}, "soFarMinor": {"type": ["integer", "null"]}, "expectedMinor": {"type": ["integer", "null"]}, "workPercent": {"type": ["integer", "null"]}, "spentPercent": {"type": ["integer", "null"]}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["line", "budgetMinor", "beforeMinor", "spentMinor", "percent"], "properties": {"line": {"type": "string", "enum": ["materials", "labour", "equipment", "subcontractors", "site"]}, "budgetMinor": {"type": ["integer", "null"], "minimum": 0, "maximum": 100000000000000}, "beforeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "spentMinor": {"type": "integer"}, "percent": {"type": ["integer", "null"]}}}}, "lastBudget": {"type": ["object", "null"], "additionalProperties": false, "required": ["id", "version", "state", "note", "reason", "lines"], "properties": {"id": {"type": "string", "format": "uuid"}, "version": {"type": "integer"}, "state": {"type": "string", "enum": ["waiting", "approved", "sent-back"]}, "note": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "lines": {"type": "object", "additionalProperties": false, "required": ["materials", "labour", "equipment", "subcontractors", "site"], "properties": {"materials": {"type": "object", "additionalProperties": false, "required": ["budget", "before"], "properties": {"budget": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "before": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "labour": {"type": "object", "additionalProperties": false, "required": ["budget", "before"], "properties": {"budget": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "before": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "equipment": {"type": "object", "additionalProperties": false, "required": ["budget", "before"], "properties": {"budget": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "before": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "subcontractors": {"type": "object", "additionalProperties": false, "required": ["budget", "before"], "properties": {"budget": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "before": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "site": {"type": "object", "additionalProperties": false, "required": ["budget", "before"], "properties": {"budget": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "before": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}}}}}, "can": {"type": "object", "additionalProperties": false, "required": ["writeBudget", "decideBudget"], "properties": {"writeBudget": {"type": "boolean"}, "decideBudget": {"type": "boolean"}}}}}}, "shares": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["placeId", "label", "workPercent", "spentPercent", "lines"], "properties": {"placeId": {"type": "string", "format": "uuid"}, "label": {"type": "string"}, "workPercent": {"type": ["integer", "null"]}, "spentPercent": {"type": ["integer", "null"]}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["line", "percent"], "properties": {"line": {"type": "string", "enum": ["materials", "labour", "equipment", "subcontractors", "site"]}, "percent": {"type": ["integer", "null"]}}}}}}, "description": "The Site Manager's view: whole percentages, never an amount."}}}
+    BudgetCommand: {"type": "object", "additionalProperties": false, "required": ["lines", "note", "lastVersion"], "properties": {"lines": {"type": "object", "additionalProperties": false, "required": ["materials", "labour", "equipment", "subcontractors", "site"], "properties": {"materials": {"type": "object", "additionalProperties": false, "required": ["budgetMinor", "beforeMinor"], "properties": {"budgetMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "beforeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "labour": {"type": "object", "additionalProperties": false, "required": ["budgetMinor", "beforeMinor"], "properties": {"budgetMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "beforeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "equipment": {"type": "object", "additionalProperties": false, "required": ["budgetMinor", "beforeMinor"], "properties": {"budgetMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "beforeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "subcontractors": {"type": "object", "additionalProperties": false, "required": ["budgetMinor", "beforeMinor"], "properties": {"budgetMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "beforeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}, "site": {"type": "object", "additionalProperties": false, "required": ["budgetMinor", "beforeMinor"], "properties": {"budgetMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "beforeMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}}}, "note": {"type": ["string", "null"], "maxLength": 300}, "lastVersion": {"type": "integer", "minimum": 0}}}
+    MonthlyFiles: {"type": "object", "additionalProperties": false, "required": ["month", "firstMonth", "thisMonth", "canMake", "files", "next"], "properties": {"month": {"type": "string"}, "firstMonth": {"type": "string"}, "thisMonth": {"type": "string"}, "canMake": {"type": "boolean"}, "files": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "number", "month", "entries", "totalMinor", "madeBy", "madeAt", "importedAt"], "properties": {"id": {"type": "string", "format": "uuid"}, "number": {"type": "integer"}, "month": {"type": "string"}, "entries": {"type": "integer"}, "totalMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "madeBy": {"type": ["string", "null"]}, "madeAt": {"type": "string", "format": "date-time"}, "importedAt": {"type": ["string", "null"], "format": "date-time"}}}}, "next": {"type": ["object", "null"], "additionalProperties": false, "required": ["entries", "totalMinor", "listApproved", "withoutCode", "unsplit"], "properties": {"entries": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["date", "kind", "reference", "party", "place", "totalMinor"], "properties": {"date": {"type": "string", "format": "date"}, "kind": {"type": "string"}, "reference": {"type": ["string", "null"]}, "party": {"type": ["string", "null"]}, "place": {"type": ["string", "null"]}, "totalMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}}, "totalMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "listApproved": {"type": "boolean"}, "withoutCode": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "nameAr", "nameEn"], "properties": {"id": {"type": "string", "format": "uuid"}, "nameAr": {"type": "string"}, "nameEn": {"type": "string"}}}}, "unsplit": {"type": "integer"}}}}}
+    MonthlyFileCommand: {"type": "object", "additionalProperties": false, "required": ["month", "entries", "totalMinor"], "properties": {"month": {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"}, "entries": {"type": "integer"}, "totalMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}
+    MonthlyFile: {"type": "object", "additionalProperties": false, "required": ["id", "number", "month", "totalMinor", "entries"], "properties": {"id": {"type": "string", "format": "uuid"}, "number": {"type": "integer"}, "month": {"type": "string"}, "totalMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "entries": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["date", "kind", "reference", "party", "place", "lines"], "properties": {"date": {"type": "string", "format": "date"}, "kind": {"type": "string"}, "reference": {"type": ["string", "null"]}, "party": {"type": ["string", "null"]}, "place": {"type": ["string", "null"]}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "nameAr", "nameEn", "debitMinor", "creditMinor"], "properties": {"code": {"type": ["string", "null"]}, "nameAr": {"type": ["string", "null"]}, "nameEn": {"type": ["string", "null"]}, "debitMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "creditMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}}}}}}}}}
+    SavedEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/Saved"}}}
+    OverviewEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/Overview"}}}
+    BillListEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/BillList"}}}
+    BillEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/Bill"}}}
+    MoneyDueEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/MoneyDue"}}}
+    PettyCashEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/PettyCash"}}}
+    CostsEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/Costs"}}}
+    MonthlyFilesEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/MonthlyFiles"}}}
+    MonthlyFileEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/MonthlyFile"}}}
+    BankItem: {"type": "object", "additionalProperties": false, "required": ["key", "on", "kind", "party", "reference", "amountMinor", "place"], "properties": {"key": {"type": "string", "maxLength": 80}, "on": {"type": "string", "format": "date"}, "kind": {"type": "string"}, "party": {"type": ["string", "null"]}, "reference": {"type": ["string", "null"]}, "amountMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "place": {"type": ["string", "null"]}}}
+    BankPage: {"type": "object", "additionalProperties": false, "required": ["today", "startDate", "canKeep", "bank", "accounts", "canUpload", "statement", "statements", "cheques"], "properties": {"today": {"type": "string", "format": "date"}, "startDate": {"type": "string", "format": "date"}, "canKeep": {"type": "boolean"}, "bank": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["name", "lastDigits", "openingMinor", "recordVersion", "canChange", "items"], "properties": {"name": {"type": ["string", "null"]}, "lastDigits": {"type": ["string", "null"], "pattern": "^[0-9]{4}$"}, "openingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "recordVersion": {"type": "integer", "minimum": 0}, "canChange": {"type": "boolean"}, "items": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "on", "party", "reference", "amountMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "on": {"type": "string", "format": "date"}, "party": {"type": "string", "minLength": 1, "maxLength": 160}, "reference": {"type": ["string", "null"], "maxLength": 80}, "amountMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}}}}}}, {"type": "null"}]}, "accounts": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "key", "nameAr", "nameEn"], "properties": {"id": {"type": "string", "format": "uuid"}, "key": {"type": ["string", "null"]}, "nameAr": {"type": "string"}, "nameEn": {"type": "string"}}}}, "canUpload": {"type": "boolean"}, "statement": {"oneOf": [{"$ref": "#/components/schemas/BankStatement"}, {"type": "null"}]}, "statements": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "from", "to", "closingMinor", "confirmedBy", "confirmedAt"], "properties": {"id": {"type": "string", "format": "uuid"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}, "closingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "confirmedBy": {"type": ["string", "null"]}, "confirmedAt": {"type": "string", "format": "date-time"}}}}, "cheques": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "billId", "party", "billNumber", "reference", "givenOn", "on", "amountMinor", "state"], "properties": {"id": {"type": "string", "format": "uuid"}, "billId": {"type": ["string", "null"], "format": "uuid"}, "party": {"type": ["string", "null"]}, "billNumber": {"type": ["string", "null"]}, "reference": {"type": ["string", "null"]}, "givenOn": {"type": "string", "format": "date"}, "on": {"type": "string", "format": "date"}, "amountMinor": {"type": "integer", "minimum": 0, "maximum": 100000000000000}, "state": {"enum": ["later", "not-cashed", "on-statement"]}}}}}}
+    BankStatement: {"type": "object", "additionalProperties": false, "required": ["id", "from", "to", "openingMinor", "state", "recordVersion", "importedBy", "sentBy", "decidedBy", "reason", "figures", "lines", "hidden", "free", "canKeep", "canConfirm", "isMine", "nobodyCanConfirm"], "properties": {"id": {"type": "string", "format": "uuid"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}, "openingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "state": {"enum": ["matching", "waiting", "confirmed"]}, "recordVersion": {"type": "integer", "minimum": 0}, "importedBy": {"type": ["string", "null"]}, "sentBy": {"type": ["string", "null"]}, "decidedBy": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "figures": {"type": "object", "additionalProperties": false, "required": ["bankMinor", "waitingMinor", "correctedBankMinor", "bookMinor", "toEnterMinor", "earlyMinor", "correctedBookMinor", "differenceMinor", "openMinor", "openLines", "waiting"], "properties": {"bankMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "waitingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "correctedBankMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "bookMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "toEnterMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "earlyMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "correctedBookMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "differenceMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "openMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "openLines": {"type": "integer", "minimum": 0}, "waiting": {"type": "array", "items": {"$ref": "#/components/schemas/BankItem"}}}}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "on", "description", "reference", "amountMinor", "paired", "entered", "suggestion"], "properties": {"id": {"type": "string", "format": "uuid"}, "on": {"type": "string", "format": "date"}, "description": {"type": ["string", "null"]}, "reference": {"type": ["string", "null"]}, "amountMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "paired": {"type": "array", "items": {"$ref": "#/components/schemas/BankItem"}}, "entered": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["accountId", "nameAr", "nameEn", "note"], "properties": {"accountId": {"type": "string", "format": "uuid"}, "nameAr": {"type": "string"}, "nameEn": {"type": "string"}, "note": {"type": ["string", "null"]}}}, {"type": "null"}]}, "suggestion": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["key", "sure", "choices"], "properties": {"key": {"type": ["string", "null"]}, "sure": {"type": "boolean"}, "choices": {"type": "integer", "minimum": 0}}}, {"type": "null"}]}}}}, "hidden": {"type": "object", "additionalProperties": false, "required": ["lines", "linesMinor", "waiting", "waitingMinor"], "properties": {"lines": {"type": "integer", "minimum": 0}, "linesMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "waiting": {"type": "integer", "minimum": 0}, "waitingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}}, "description": "Rows of contracts this Director does not direct, only as sums."}, "free": {"type": "array", "items": {"$ref": "#/components/schemas/BankItem"}}, "canKeep": {"type": "boolean"}, "canConfirm": {"type": "boolean"}, "isMine": {"type": "boolean"}, "nobodyCanConfirm": {"type": "boolean"}}}
+    BankStartCommand: {"type": "object", "additionalProperties": false, "required": ["bankName", "lastDigits", "openingMinor", "items", "recordVersion"], "properties": {"bankName": {"type": ["string", "null"], "maxLength": 60}, "lastDigits": {"type": ["string", "null"], "pattern": "^[0-9]{4}$"}, "openingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "items": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "on", "party", "reference", "amountMinor"], "properties": {"id": {"type": "string", "format": "uuid"}, "on": {"type": "string", "format": "date"}, "party": {"type": "string", "minLength": 1, "maxLength": 160}, "reference": {"type": ["string", "null"], "maxLength": 80}, "amountMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}}}, "maxItems": 200}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    BankStatementCommand: {"type": "object", "additionalProperties": false, "required": ["id", "fromDate", "toDate", "openingMinor", "closingMinor", "lines"], "properties": {"id": {"type": "string", "format": "uuid"}, "fromDate": {"type": "string", "format": "date"}, "toDate": {"type": "string", "format": "date"}, "openingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "closingMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "lines": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["on", "description", "reference", "amountMinor"], "properties": {"on": {"type": "string", "format": "date"}, "description": {"type": ["string", "null"], "maxLength": 300}, "reference": {"type": ["string", "null"], "maxLength": 80}, "amountMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}}}, "minItems": 1, "maxItems": 2000}}}
+    BankCheck: {"type": "object", "additionalProperties": false, "required": ["problem", "differenceMinor", "newRows", "known", "beforeStart", "startsLate"], "properties": {"problem": {"enum": ["rowsDiffer", "beforeStart", "alreadyImported", "statementOpen", "sameRows", "statementGap", null]}, "differenceMinor": {"type": "integer", "minimum": -100000000000000, "maximum": 100000000000000}, "newRows": {"type": "integer", "minimum": 0}, "known": {"type": "integer", "minimum": 0}, "beforeStart": {"type": "integer", "minimum": 0}, "startsLate": {"type": "boolean"}}}
+    BankPairsCommand: {"type": "object", "additionalProperties": false, "required": ["pairs", "recordVersion"], "properties": {"pairs": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["lineId", "bookKey"], "properties": {"lineId": {"type": "string", "format": "uuid"}, "bookKey": {"type": "string", "maxLength": 80}}}, "minItems": 1, "maxItems": 2000}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    BankLineCommand: {"type": "object", "additionalProperties": false, "required": ["bookKeys", "accountId", "note", "recordVersion"], "properties": {"bookKeys": {"type": "array", "items": {"type": "string", "maxLength": 80}, "maxItems": 50}, "accountId": {"type": ["string", "null"], "format": "uuid"}, "note": {"type": ["string", "null"], "maxLength": 160}, "recordVersion": {"type": "integer", "minimum": 0}}}
+    BankStepCommand: {"type": "object", "additionalProperties": false, "required": ["recordVersion", "correctedMinor", "reason"], "properties": {"recordVersion": {"type": "integer", "minimum": 0}, "correctedMinor": {"type": ["integer", "null"]}, "reason": {"type": ["string", "null"], "maxLength": 300}}}
+    BankPageEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/BankPage"}}}
+    BankCheckEnvelope: {"type": "object", "additionalProperties": false, "required": ["data"], "properties": {"data": {"$ref": "#/components/schemas/BankCheck"}}}

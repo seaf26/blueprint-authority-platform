@@ -34,7 +34,8 @@ export type BellKind =
   | "loan"
   | "site-store"
   | "purchase-order"
-  | "purchase-delivery";
+  | "purchase-delivery"
+  | "accounting";
 
 export type BellItem = {
   id: string;
@@ -162,6 +163,24 @@ const TITLES: Record<string, { en: string; ar: string }> = {
     en: "A Site meeting action was completed.",
     ar: "اكتمل إجراء من إجراءات اجتماع الموقع.",
   },
+};
+
+/** Spec 370: what waits in the company's own books. Never an amount. */
+const BOOKS_TITLES: Record<string, { en: string; ar: string }> = {
+  "write-codes": {
+    en: "Write your account codes to finish the accounts list.",
+    ar: "اكتب أكواد الحسابات لإكمال القائمة.",
+  },
+  "approve-list": { en: "The accounts list needs your approval.", ar: "قائمة الحسابات تحتاج إلى اعتمادك." },
+  "approve-bills": { en: "Bills are waiting for your approval.", ar: "توجد فواتير بانتظار اعتمادك." },
+  "bills-sent-back": { en: "A bill was sent back to you.", ar: "أُعيدت إليك فاتورة للتعديل." },
+  "approve-budgets": { en: "A project budget needs your approval.", ar: "ميزانية مشروع تحتاج إلى اعتمادك." },
+  "budgets-sent-back": { en: "A project budget was sent back to you.", ar: "أُعيدت إليك ميزانية مشروع للتعديل." },
+  "petty-waiting": { en: "Petty cash is waiting for you to check.", ar: "توجد حركات عهدة بانتظار مراجعتك." },
+  "petty-answered": { en: "The Accountant answered on your petty cash.", ar: "ردّ المحاسب على عهدتك." },
+  "split-certificates": { en: "A payment certificate needs its parts.", ar: "مستخلص يحتاج إلى كتابة تفاصيله." },
+  "confirm-bank": { en: "A bank statement needs your confirmation.", ar: "كشف حساب بنكي يحتاج إلى تأكيدك." },
+  "bank-sent-back": { en: "A bank statement was sent back to you.", ar: "أُعيد إليك كشف حساب بنكي للتعديل." },
 };
 
 /** Spec 368: a company's own people. "{paper}" and "{date}" are never sent to a Site Manager. */
@@ -559,11 +578,20 @@ const BLOCKER_WHAT: Record<string, { en: string; ar: string }> = {
   "design.revision-not-submitted": { en: "submit this revision for review", ar: "تقديم هذه المراجعة للمراجعة" },
   "design.revision-rejected": { en: "upload a corrected revision", ar: "رفع مراجعة مصححة" },
   "design.revision-in-review": { en: "finish your technical review", ar: "إنهاء مراجعتك الفنية" },
-  "design.revision-not-sent": { en: "send this revision to the owner in a transmittal", ar: "إرسال هذه المراجعة إلى المالك في إرسال مستندي" },
+  "design.revision-not-sent": {
+    en: "send this revision to the owner in a transmittal",
+    ar: "إرسال هذه المراجعة إلى المالك في إرسال مستندي",
+  },
   "design.transmittal-not-received": { en: "record receipt of the transmittal", ar: "تسجيل استلام الإرسال المستندي" },
-  "design.major-comment-open": { en: "close the Major comment on this drawing", ar: "إغلاق الملاحظة الرئيسية على هذه اللوحة" },
+  "design.major-comment-open": {
+    en: "close the Major comment on this drawing",
+    ar: "إغلاق الملاحظة الرئيسية على هذه اللوحة",
+  },
   "design.concept-gate-unconfigured": { en: "set the concept approval gate", ar: "تحديد بوابة اعتماد الفكرة" },
-  "design.concept-approval-required": { en: "approve the latest architectural concept", ar: "اعتماد أحدث فكرة معمارية" },
+  "design.concept-approval-required": {
+    en: "approve the latest architectural concept",
+    ar: "اعتماد أحدث فكرة معمارية",
+  },
   "design.package-not-frozen": { en: "freeze the design packages", ar: "تجميد حزم التصميم" },
   "tender.package-incomplete": { en: "complete the tender package", ar: "استكمال حزمة المناقصة" },
   "tender.committee-missing": { en: "set up the opening committee", ar: "تشكيل لجنة الفتح" },
@@ -584,10 +612,13 @@ const BLOCKER_WHAT: Record<string, { en: string; ar: string }> = {
 export function bellTitle(item: BellItem, locale: DashboardLocale): string {
   const copy = bellCopy[locale];
   if (item.kind === "blocker-help") {
-    return (item.urgent === true ? copy.urgentPrefix : "") + copy.blockerTitle
-      .replace("{person}", item.personLabel ?? "")
-      .replace("{subject}", item.drawingNumber ?? item.projectLabel)
-      .replace("{what}", BLOCKER_WHAT[item.code]?.[locale] ?? copy.fallbackTitle);
+    return (
+      (item.urgent === true ? copy.urgentPrefix : "") +
+      copy.blockerTitle
+        .replace("{person}", item.personLabel ?? "")
+        .replace("{subject}", item.drawingNumber ?? item.projectLabel)
+        .replace("{what}", BLOCKER_WHAT[item.code]?.[locale] ?? copy.fallbackTitle)
+    );
   }
   if (item.kind === "material-request" || item.kind === "price-request") {
     const words = item.kind === "material-request" ? MATERIAL_REQUEST : PRICE_REQUEST;
@@ -686,6 +717,7 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
           : "",
       );
   }
+  if (item.kind === "accounting") return BOOKS_TITLES[item.code]?.[locale] ?? copy.fallbackTitle;
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -774,6 +806,11 @@ export function bellHref(item: BellItem): string | null {
       ? item.targetPath
       : null;
   }
+  if (item.kind === "accounting") {
+    return /^\/dashboard\/company\/accounting\/(accounts|bills|costs|petty-cash|money-due|bank)$/.test(item.targetPath)
+      ? item.targetPath
+      : null;
+  }
   if (item.projectId === null || !UUID.test(item.projectId) || !UUID.test(item.id)) return null;
   const project = `/dashboard/projects/${item.projectId}`;
   const U = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -791,10 +828,16 @@ export function bellHref(item: BellItem): string | null {
       return item.targetPath === "/dashboard/projects" ? item.targetPath : null;
     case "blocker-help":
       // The server worked the link out; only same-site dashboard paths are followed.
-      return /^\/dashboard\/[A-Za-z0-9/_#-]+(\?(projectId|contractId)=[0-9a-f-]{36}(&contractId=[0-9a-f-]{36})?)?$/i.test(item.targetPath) ? item.targetPath : null;
+      return /^\/dashboard\/[A-Za-z0-9/_#-]+(\?(projectId|contractId)=[0-9a-f-]{36}(&contractId=[0-9a-f-]{36})?)?$/i.test(
+        item.targetPath,
+      )
+        ? item.targetPath
+        : null;
     case "equipment-booking":
       return item.targetPath === "/dashboard/company/equipment/bookings" ||
-        new RegExp(`^/dashboard/site/machines\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(item.targetPath)
+        new RegExp(`^/dashboard/site/machines\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(
+          item.targetPath,
+        )
         ? item.targetPath
         : null;
     case "equipment-breakdown":
@@ -865,14 +908,23 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "price-request",
         "purchase-order",
         "purchase-delivery",
+        "accounting",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&
         !(
           item.projectId === null &&
-          ["person-paper", "person-correction", "attendance", "workers", "site-store", "leave", "overtime", "loan"].includes(
-            item.kind as string,
-          )
+          [
+            "person-paper",
+            "person-correction",
+            "attendance",
+            "workers",
+            "site-store",
+            "leave",
+            "overtime",
+            "loan",
+            "accounting",
+          ].includes(item.kind as string)
         )) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||

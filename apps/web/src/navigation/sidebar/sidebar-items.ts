@@ -14,6 +14,7 @@ import {
   LifeBuoy,
   ListOrdered,
   type LucideIcon,
+  NotebookTabs,
   ShieldCheck,
   ShoppingCart,
   Truck,
@@ -311,6 +312,15 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Contractor"],
         visibleForGrants: [{ roleId: "company-workers", permissionId: "company.workers.open" }],
       },
+      // Spec 370: a contractor's own books. The dashboard layout adds the marker when the server lets the person in.
+      {
+        id: "accounting",
+        title: "Accounting",
+        url: "/dashboard/company/accounting",
+        icon: NotebookTabs,
+        visibleForCompanyTypes: ["Contractor"],
+        visibleForGrants: [{ roleId: "company-accounting", permissionId: "accounting.open" }],
+      },
       {
         id: "company-profile",
         title: "Company profile",
@@ -461,6 +471,7 @@ export function sidebarItemsFor(
     "company-overtime": messages.companyOvertime,
     "company-loans": messages.companyLoans,
     "company-workers": messages.companyWorkers,
+    accounting: messages.accounting,
     "company-profile": messages.companyProfile,
     "company-equipment": messages.companyEquipment,
     "company-team": messages.companyTeam,
