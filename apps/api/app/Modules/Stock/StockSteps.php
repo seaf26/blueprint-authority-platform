@@ -49,7 +49,7 @@ final readonly class StockSteps
         if ($viewer === null || $known === null) {
             return ['status' => 'inaccessible'];
         }
-        $storeIds = $table === 'stock_moves' ? [$known->from_store_id, $known->to_store_id] : [$known->store_id];
+        $storeIds = in_array($table, ['stock_moves', 'stock_move_requests'], true) ? [$known->from_store_id, $known->to_store_id] : [$known->store_id];
 
         return $this->keep(function () use ($viewer, $table, $id, $storeIds, $decide): array {
             $stores = $this->ledger->lockStores($storeIds, $viewer->companyId);

@@ -108,13 +108,13 @@ export function ReturnForm({ locale, page, onDone, onCancel }: FormProps) {
 }
 
 /** Material that leaves for another store of the same company. The other Storekeeper counts it on arrival. */
-export function SendForm({ locale, page, onDone, onCancel }: FormProps) {
+export function SendForm({ locale, page, request, onDone, onCancel }: FormProps) {
   const { copy, busy, note, setNote, send } = useStockSend(locale);
   const [id] = useState(() => crypto.randomUUID());
   const only = page.destinations.length === 1 ? page.destinations[0].id : "";
-  const [toStoreId, setToStoreId] = useState(only);
-  const [materialId, setMaterialId] = useState("");
-  const [typed, setTyped] = useState("");
+  const [toStoreId, setToStoreId] = useState(request?.to.id ?? only);
+  const [materialId, setMaterialId] = useState(request?.materialId ?? "");
+  const [typed, setTyped] = useState(request ? String(request.quantity) : "");
   const [carrier, setCarrier] = useState("");
   const material = page.materials.find((one) => one.id === materialId);
   const quantity = quantityFrom(typed);
@@ -122,7 +122,15 @@ export function SendForm({ locale, page, onDone, onCancel }: FormProps) {
 
   async function submit() {
     if (!quantity || !material) return setNote({ tone: "bad", text: copy.errors.VALIDATION_FAILED });
-    const body = { id, toStoreId, materialId, quantity, carrier: carrier.trim() || null, savedOnSiteAt: null };
+    const body = {
+      id,
+      toStoreId,
+      materialId,
+      quantity,
+      carrier: carrier.trim() || null,
+      savedOnSiteAt: null,
+      ...(request ? { requestId: request.id } : {}),
+    };
     const path = `/stores/${page.store.id}/moves`;
     const sent = await send(path, "POST", body, () => ({
       kind: "stock-send",
@@ -145,7 +153,13 @@ export function SendForm({ locale, page, onDone, onCancel }: FormProps) {
       <p className="text-muted-foreground text-sm">{copy.sendAwayHelp}</p>
       <div className="grid gap-3 md:grid-cols-2">
         <Field label={copy.toStore}>
-          <select className={box} required value={toStoreId} onChange={(e) => setToStoreId(e.target.value)}>
+          <select
+            className={box}
+            required
+            disabled={request !== undefined}
+            value={toStoreId}
+            onChange={(e) => setToStoreId(e.target.value)}
+          >
             <option value="">{copy.choose}</option>
             {page.destinations.map((one) => (
               <option key={one.id} value={one.id}>
@@ -166,7 +180,7 @@ export function SendForm({ locale, page, onDone, onCancel }: FormProps) {
         <MaterialSelect
           locale={locale}
           copy={copy}
-          materials={page.materials.filter((one) => one.active && one.held)}
+          materials={request && material ? [material] : page.materials.filter((one) => one.active && one.held)}
           value={materialId}
           onChange={setMaterialId}
         />

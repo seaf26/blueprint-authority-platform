@@ -80,6 +80,7 @@ final readonly class StockSetup
                 || DB::table('stock_receipts')->where('store_id', $store->id)->where('state', 'on-hold')->exists()
                 || DB::table('stock_issues')->where('store_id', $store->id)->whereIn('state', ['asked', 'handed-over', 'questioned'])->exists()
                 || DB::table('stock_moves')->whereIn('state', StockMoves::OPEN)->where(fn ($query) => $query->where('from_store_id', $store->id)->orWhere('to_store_id', $store->id))->exists()
+                || DB::table('stock_move_requests')->where('state', 'asked')->where(fn ($query) => $query->where('from_store_id', $store->id)->orWhere('to_store_id', $store->id))->exists()
                 || DB::table('stock_counts')->where('store_id', $store->id)->whereIn('state', StockCounts::OPEN)->exists()
                 || DB::table('stock_waste')->where('store_id', $store->id)->where('state', 'waiting')->exists())) {
                 return ['status' => 'inUse'];
@@ -274,13 +275,14 @@ final readonly class StockSetup
     {
         return DB::table('stock_balances')->where('material_id', $materialId)->where('quantity', '!=', 0)->exists()
             || DB::table('stock_moves')->where('material_id', $materialId)->whereIn('state', StockMoves::OPEN)->exists()
+            || DB::table('stock_move_requests')->where('material_id', $materialId)->where('state', 'asked')->exists()
             || DB::table('stock_waste')->where('material_id', $materialId)->where('state', 'waiting')->exists()
             || DB::table('stock_count_lines as l')->join('stock_counts as c', 'c.id', '=', 'l.count_id')->where('l.material_id', $materialId)->whereIn('c.state', StockCounts::OPEN)->exists();
     }
 
     private function isUsed(string $materialId): bool
     {
-        foreach (['stock_movements', 'stock_receipts', 'stock_issues', 'stock_plans', 'stock_count_lines', 'stock_waste'] as $table) {
+        foreach (['stock_movements', 'stock_receipts', 'stock_issues', 'stock_plans', 'stock_count_lines', 'stock_waste', 'stock_levels', 'stock_move_requests'] as $table) {
             if (DB::table($table)->where('material_id', $materialId)->exists()) {
                 return true;
             }

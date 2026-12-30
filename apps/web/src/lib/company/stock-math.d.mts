@@ -1,6 +1,10 @@
-import type { StockWork } from "./stock";
+import type { StockLow, StockWork } from "./stock";
 
 export function quantityFrom(raw: string): number | null;
+export function askSuggestion(
+  row: Pick<StockLow, "quantity" | "lowest" | "usedPerDay" | "onRoad" | "others">,
+  available: number | null,
+): number | null;
 export function overPlan(
   work: StockWork[],
   workItemId: string,

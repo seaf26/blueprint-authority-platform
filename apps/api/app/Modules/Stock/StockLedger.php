@@ -105,6 +105,15 @@ final readonly class StockLedger
             'quantity' => StockQuantity::decimal($change), 'balance_after' => StockQuantity::decimal($after), 'source_id' => $sourceId,
             'reason' => $reason, 'recorded_by_account_id' => $actorId, 'recorded_at' => $now,
         ]);
+        // Spec 380: when the balance went below its lowest level, and dates on material of which nothing is left.
+        $level = DB::table('stock_levels')->where('store_id', $store->id)->where('material_id', $materialId);
+        (clone $level)->where('quantity', '>', StockQuantity::decimal($after))->whereNull('low_since')->update(['low_since' => $now]);
+        (clone $level)->where('quantity', '<=', StockQuantity::decimal($after))->update(['low_since' => null]);
+        if ($after <= 0) {
+            DB::table('stock_use_by_dates')->where('store_id', $store->id)->where('material_id', $materialId)->whereNull('closed_at')
+                ->where(fn ($query) => $query->whereNull('receipt_id')->orWhereIn('receipt_id', DB::table('stock_receipts')->where('state', 'in-store')->select('id')))
+                ->update(['closed_at' => $now, 'updated_at' => $now]);
+        }
 
         return true;
     }

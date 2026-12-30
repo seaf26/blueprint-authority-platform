@@ -7,12 +7,12 @@ use App\Modules\CompanyRates\CompanyRateLibrary;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Everything the Stock pages show (specs 366 and 372). Only stores the person may see are ever read; no prices are read. */
+/** Everything the Stock pages show (specs 366, 372 and 380). Only stores the person may see are ever read; no prices are read. */
 final readonly class StockReader
 {
     private const LIST_LIMIT = 100;
 
-    public function __construct(private StockAccess $access, private CompanyRateLibrary $rates, private StockControlReader $control) {}
+    public function __construct(private StockAccess $access, private CompanyRateLibrary $rates, private StockControlReader $control, private StockWarningReader $warnings) {}
 
     /** @return array<string,mixed> */
     public function overview(User $user): array
@@ -27,15 +27,17 @@ final readonly class StockReader
         $onHold = DB::table('stock_receipts')->whereIn('store_id', $storeIds)->where('state', 'on-hold')
             ->groupBy('material_id', 'store_id')->selectRaw('material_id, store_id, SUM(counted_quantity - refused_quantity) as quantity')->get()->groupBy('material_id');
         $onRoad = $this->control->onRoad($storeIds);
+        $levels = $this->warnings->levels($storeIds);
         $hidden = $stores->filter(fn (object $store): bool => $this->control->hides($store, $viewer))->pluck('id')->all();
         $materials = DB::table('stock_materials')->where('company_id', $viewer->companyId)->orderByRaw('COALESCE(name_en, name_ar)')->get()
-            ->map(fn (object $row): array => $this->material($row) + ['balances' => $stores->map(function (object $store) use ($row, $balances, $onHold, $onRoad, $hidden): array {
+            ->map(fn (object $row): array => $this->material($row) + ['balances' => $stores->map(function (object $store) use ($row, $balances, $onHold, $onRoad, $hidden, $levels): array {
                 $balance = ($balances[$row->id] ?? collect())->firstWhere('store_id', $store->id);
 
                 $counting = in_array($store->id, $hidden, true);
 
                 return ['storeId' => $store->id, 'quantity' => $counting ? null : StockQuantity::number($balance?->quantity), 'hidden' => $counting,
                     'needsCount' => (bool) ($balance->needs_count ?? false),
+                    'low' => ! $counting && (bool) $row->is_active && ($levels[$store->id.'|'.$row->id]->low_since ?? null) !== null,
                     'onRoad' => StockQuantity::number(($onRoad[$row->id] ?? collect())->firstWhere('store_id', $store->id)?->quantity) ?? 0.0,
                     'onHold' => StockQuantity::number(($onHold[$row->id] ?? collect())->firstWhere('store_id', $store->id)?->quantity) ?? 0.0];
             })->values()->all()])->all();
@@ -72,24 +74,27 @@ final readonly class StockReader
             ->get(['id', 'state', 'reply', 'form_number', 'created_by_customer_account_id'])->keyBy('id');
 
         $control = $this->control->store($store, $viewer);
+        $levels = $this->warnings->levels([$store->id]);
 
         return ['status' => 'ready', 'result' => [
             'store' => $this->store($store, $viewer),
-            'materials' => $materials->map(function (object $row) use ($balances, $kinds, $control): array {
+            'materials' => $materials->map(function (object $row) use ($balances, $kinds, $control, $levels, $store): array {
                 $balance = $balances[$row->id] ?? null;
                 $moved = ($kinds[$row->id] ?? collect())->pluck('kind')->all();
+                $level = $levels[$store->id.'|'.$row->id] ?? null;
 
                 return $this->material($row) + ['quantity' => $control['balancesHidden'] ? null : StockQuantity::number($balance?->quantity),
                     'needsCount' => (bool) ($balance->needs_count ?? false), 'held' => $balance !== null && ((bool) $balance->needs_count || StockQuantity::stored($balance->quantity) !== 0),
                     // The opening count is open until the first delivery or hand-over; after that a count needs approval.
                     'canCount' => array_diff($moved, ['opening']) === [],
-                    'counted' => in_array('opening', $moved, true)];
+                    'counted' => in_array('opening', $moved, true),
+                    'lowest' => $level === null ? null : ['quantity' => StockQuantity::number($level->quantity), 'recordVersion' => (int) $level->record_version]];
             })->all(),
             'receipts' => $receipts->map(fn (object $row): array => $this->receipt($row, $store, $viewer, $people, $forms))->all(),
             'issues' => $issues->map(fn (object $row): array => $this->issue($row, $store, $viewer, $people, $direct[$row->id] ?? null))->all(),
             'work' => $store->contract_id === null ? [] : $this->work($viewer, $store, $materials),
             'waitingOnMe' => $this->waiting($store, $viewer),
-        ] + $control];
+        ] + $control + $this->warnings->store($store, $viewer)];
     }
 
     /** @return array<string,mixed> */
@@ -143,6 +148,11 @@ final readonly class StockReader
                 $items[] = ['id' => $item['id'], 'key' => 'stock:'.$item['code'].':'.$item['id'], 'code' => $item['code'], 'projectId' => $store->project_id, 'storeName' => (string) $store->name,
                     'storeId' => (string) $store->id, 'number' => $item['number'], 'at' => $item['at']];
             }
+            // Spec 380: at most one a day for each store, so its key carries the day and its link opens the list of warnings.
+            $notice = $this->warnings->notice($store, $viewer);
+            if ($notice !== null) {
+                $items[] = ['id' => (string) $store->id, 'code' => 'stock-low', 'projectId' => $store->project_id, 'storeName' => (string) $store->name, 'storeId' => (string) $store->id] + $notice;
+            }
         }
 
         return $items;
@@ -155,7 +165,7 @@ final readonly class StockReader
      */
     private function waiting(object $store, StockViewer $viewer): array
     {
-        $items = $this->control->waiting($store, $viewer);
+        $items = [...$this->control->waiting($store, $viewer), ...$this->warnings->waiting($store, $viewer)];
         $since = now()->subDays(7);
         $issues = DB::table('stock_issues')->where('store_id', $store->id)->where(fn ($query) => $query->whereIn('state', ['asked', 'handed-over', 'questioned'])
             ->orWhere(fn ($over) => $over->where('over_plan', true)->where('state', 'confirmed')->where('updated_at', '>=', $since)))

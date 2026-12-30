@@ -5,7 +5,7 @@ info:
   version: 0.1.0-stock
   license: { name: Proprietary, identifier: LicenseRef-Proprietary }
   description: >-
-    Specs 366 (owner, 23 Dec 2026) and 372 (29 Dec 2026). A contractor company's own stores: materials, deliveries and hand-overs to BOQ items.
+    Specs 366 (owner, 23 Dec 2026), 372 (29 Dec 2026) and 380 (30 Dec 2026). A contractor company's own stores: materials, deliveries and hand-overs to BOQ items.
     Quantities only, never a price. The owner company, the consultant and other companies get 404 for every address.
     A balance changes only by an added movement; corrections are a second, reversing movement.
 servers: [ { url: https://blueprint-authority.local } ]
@@ -378,6 +378,82 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/levels:
+    put:
+      operationId: setStockLevel
+      summary: "Storekeeper: the lowest level of a material in the store. Below it people are warned. Null removes it."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockLevelCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockLevelEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/use-by-dates:
+    post:
+      operationId: addStockUseByDate
+      summary: "Storekeeper: the use-by date on material that is in the store."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockUseByCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/use-by-dates/{dateId}/commands:close:
+    post:
+      operationId: closeStockUseByDate
+      summary: "Storekeeper: none of that delivery is left."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: dateId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockVersionStep' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/move-requests:
+    post:
+      operationId: askStockStore
+      summary: "Storekeeper or Site Manager: ask another store of the company for material. It moves nothing."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockMoveRequestCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/move-requests/{requestId}/commands:{step}:
+    post:
+      operationId: stepStockMoveRequest
+      summary: "decline (the asked Storekeeper, with a reason) or cancel (the store that asked). A move that names the request sends it."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: step, in: path, required: true, schema: { type: string, enum: [decline, cancel] } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockMoveRequestStep' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -471,6 +547,7 @@ components:
         needsInspection: { type: boolean }
         direct: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StockDirect' } ] }
         savedOnSiteAt: { type: [string, 'null'], format: date-time }
+        useBy: { type: [string, 'null'], format: date }
     StockPhotoUpload:
       type: object
       additionalProperties: false
@@ -581,11 +658,12 @@ components:
     StockBalance:
       type: object
       additionalProperties: false
-      required: [storeId, quantity, hidden, needsCount, onRoad, onHold]
+      required: [storeId, quantity, hidden, needsCount, low, onRoad, onHold]
       properties:
         storeId: { type: string, format: uuid }
         quantity: { type: [number, 'null'] }
         needsCount: { type: boolean }
+        low: { type: boolean }
         hidden: { type: boolean }
         onRoad: { type: number }
         onHold: { type: number }
@@ -628,7 +706,7 @@ components:
     StockStoreMaterial:
       type: object
       additionalProperties: false
-      required: [id, nameAr, nameEn, unit, active, recordVersion, quantity, needsCount, held, canCount, counted]
+      required: [id, nameAr, nameEn, unit, active, recordVersion, quantity, needsCount, held, canCount, counted, lowest]
       properties:
         id: { type: string, format: uuid }
         nameAr: { type: [string, 'null'] }
@@ -641,6 +719,10 @@ components:
         held: { type: boolean }
         canCount: { type: boolean }
         counted: { type: boolean }
+        lowest:
+          oneOf:
+            - { type: 'null' }
+            - { type: object, additionalProperties: false, required: [quantity, recordVersion], properties: { quantity: { type: number }, recordVersion: { type: integer, minimum: 1 } } }
     StockReceipt:
       type: object
       additionalProperties: false
@@ -747,6 +829,7 @@ components:
         quantity: { type: number, minimum: 0, maximum: 1000000000, multipleOf: 0.001 }
         carrier: { type: [string, 'null'], maxLength: 160 }
         savedOnSiteAt: { type: [string, 'null'], format: date-time }
+        requestId: { type: [string, 'null'], format: uuid, description: The request of the other store that this move answers. }
     StockMoveStep:
       type: object
       additionalProperties: false
@@ -758,6 +841,7 @@ components:
         savedOnSiteAt: { type: [string, 'null'], format: date-time }
         outcome: { type: string, enum: [lost, sender, receiver] }
         reason: { type: string, minLength: 1, maxLength: 300 }
+        useBy: { type: [string, 'null'], format: date }
     StockCountStart:
       type: object
       additionalProperties: false
@@ -910,6 +994,120 @@ components:
         closedReason: { type: [string, 'null'] }
         recordVersion: { type: integer, minimum: 1 }
         can: { type: object, additionalProperties: false, required: [photo, approve, refuse, takeBack], properties: { photo: { type: boolean }, approve: { type: boolean }, refuse: { type: boolean }, takeBack: { type: boolean } } }
+    StockLevelCommand:
+      type: object
+      additionalProperties: false
+      required: [materialId, quantity, recordVersion]
+      properties:
+        materialId: { type: string, format: uuid }
+        quantity: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+        recordVersion: { type: integer, minimum: 0 }
+    StockLevelEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [materialId, quantity, recordVersion]
+          properties:
+            materialId: { type: string, format: uuid }
+            quantity: { type: [number, 'null'] }
+            recordVersion: { type: integer, minimum: 0 }
+    StockUseByCommand:
+      type: object
+      additionalProperties: false
+      required: [id, materialId, useBy]
+      properties:
+        id: { type: string, format: uuid }
+        materialId: { type: string, format: uuid }
+        useBy: { type: string, format: date }
+    StockVersionStep:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+    StockMoveRequestCommand:
+      type: object
+      additionalProperties: false
+      required: [id, fromStoreId, materialId, quantity]
+      properties:
+        id: { type: string, format: uuid }
+        fromStoreId: { type: string, format: uuid, description: The store that is asked. }
+        materialId: { type: string, format: uuid }
+        quantity: { type: number, exclusiveMinimum: 0, maximum: 1000000000, multipleOf: 0.001 }
+    StockMoveRequestStep:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 300 }
+    StockLow:
+      type: object
+      additionalProperties: false
+      required: [materialId, quantity, lowest, usedPerDay, useUnknown, daysLeft, onRoad, others]
+      properties:
+        materialId: { type: string, format: uuid }
+        quantity: { type: number }
+        lowest: { type: number }
+        usedPerDay: { type: [number, 'null'], description: The last 14 days divided by 14. Null when they say too little. }
+        useUnknown: { enum: [new, little, null] }
+        daysLeft: { type: [integer, 'null'], minimum: 0 }
+        onRoad: { type: number }
+        others:
+          description: The company's other open stores that hold it, only for the people who may ask them.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, kind, projectLabel, quantity, low, asked]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              kind: { type: string, enum: [main, site] }
+              projectLabel: { type: [string, 'null'] }
+              quantity: { type: [number, 'null'] }
+              low: { type: boolean }
+              asked:
+                oneOf:
+                  - { type: 'null' }
+                  - { type: object, additionalProperties: false, required: [id, quantity], properties: { id: { type: string, format: uuid }, quantity: { type: number } } }
+    StockUseByDate:
+      type: object
+      additionalProperties: false
+      required: [id, materialId, useBy, daysLeft, near, receiptNumber, recordVersion, can]
+      properties:
+        id: { type: string, format: uuid }
+        materialId: { type: string, format: uuid }
+        useBy: { type: string, format: date }
+        daysLeft: { type: integer }
+        near: { type: boolean }
+        receiptNumber: { type: [integer, 'null'], minimum: 1 }
+        recordVersion: { type: integer, minimum: 1 }
+        can: { type: object, additionalProperties: false, required: [close], properties: { close: { type: boolean } } }
+    StockMoveRequest:
+      type: object
+      additionalProperties: false
+      required: [id, number, direction, from, to, materialId, state, quantity, askedBy, askedAt, answeredBy, answeredAt, declinedReason, recordVersion, can]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1 }
+        direction: { type: string, enum: [mine, theirs] }
+        from: { $ref: '#/components/schemas/StockOtherStore' }
+        to: { $ref: '#/components/schemas/StockOtherStore' }
+        materialId: { type: string, format: uuid }
+        state: { type: string, enum: [asked, sent, declined, cancelled] }
+        quantity: { type: number }
+        askedBy: { type: [string, 'null'] }
+        askedAt: { type: [string, 'null'], format: date-time }
+        answeredBy: { type: [string, 'null'] }
+        answeredAt: { type: [string, 'null'], format: date-time }
+        declinedReason: { type: [string, 'null'] }
+        recordVersion: { type: integer, minimum: 1 }
+        can: { type: object, additionalProperties: false, required: [send, decline, cancel], properties: { send: { type: boolean }, decline: { type: boolean }, cancel: { type: boolean } } }
     StockUse:
       type: object
       additionalProperties: false
@@ -939,13 +1137,13 @@ components:
       required: [id, code, number, at]
       properties:
         id: { type: string, format: uuid }
-        code: { type: string, enum: [stock-asked, stock-confirm, stock-questioned, stock-over-plan, stock-inspect, stock-settle, stock-move-arrive, stock-move-settle, stock-move-director, stock-count-explain, stock-count-approve, stock-count-again, stock-waste-photo, stock-waste-approve] }
+        code: { type: string, enum: [stock-asked, stock-confirm, stock-questioned, stock-over-plan, stock-inspect, stock-settle, stock-move-arrive, stock-move-settle, stock-move-director, stock-count-explain, stock-count-approve, stock-count-again, stock-waste-photo, stock-waste-approve, stock-request-asked, stock-request-declined] }
         number: { type: integer, minimum: 1 }
         at: { type: string, format: date-time }
     StockStorePage:
       type: object
       additionalProperties: false
-      required: [store, materials, receipts, issues, work, waitingOnMe, returns, moves, stocktakes, waste, destinations, lossLimitPct, balancesHidden]
+      required: [store, materials, receipts, issues, work, waitingOnMe, returns, moves, stocktakes, waste, destinations, lossLimitPct, balancesHidden, low, useBy, moveRequests, canAskStores]
       properties:
         store: { $ref: '#/components/schemas/StockStore' }
         materials: { type: array, items: { $ref: '#/components/schemas/StockStoreMaterial' } }
@@ -960,6 +1158,10 @@ components:
         destinations: { type: array, items: { $ref: '#/components/schemas/StockOtherStore' } }
         lossLimitPct: { type: [number, 'null'] }
         balancesHidden: { type: boolean }
+        low: { type: array, items: { $ref: '#/components/schemas/StockLow' } }
+        useBy: { type: array, items: { $ref: '#/components/schemas/StockUseByDate' } }
+        moveRequests: { type: array, items: { $ref: '#/components/schemas/StockMoveRequest' } }
+        canAskStores: { type: boolean }
     StockStoreEnvelope:
       type: object
       additionalProperties: false

@@ -7,17 +7,19 @@ use App\Models\User;
 use App\Modules\Stock\StockCounts;
 use App\Modules\Stock\StockDeliveries;
 use App\Modules\Stock\StockIssues;
+use App\Modules\Stock\StockMoveRequests;
 use App\Modules\Stock\StockMoves;
 use App\Modules\Stock\StockReader;
 use App\Modules\Stock\StockReturns;
 use App\Modules\Stock\StockSetup;
+use App\Modules\Stock\StockWarnings;
 use App\Modules\Stock\StockWaste;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** A contractor company's own stores (specs 366 and 372). Everyone outside the company gets 404 for every address here. */
+/** A contractor company's own stores (specs 366, 372 and 380). Everyone outside the company gets 404 for every address here. */
 final class StockController extends Controller
 {
     private const PHOTO_KILOBYTES = 10240;
@@ -136,6 +138,36 @@ final class StockController extends Controller
             'reopen' => $moves->decide($user, $moveId, $input, false),
             default => $moves->takeBack($user, $moveId, $input),
         });
+    }
+
+    public function setLevel(Request $request, string $storeId, StockWarnings $warnings): JsonResponse
+    {
+        [$input, $version] = $this->versioned($request);
+
+        return $this->respond($warnings->setLevel($this->person($request), $storeId, $input, $version));
+    }
+
+    public function addUseByDate(Request $request, string $storeId, StockWarnings $warnings): JsonResponse
+    {
+        return $this->respond($warnings->addDate($this->person($request), $storeId, $request->json()->all()));
+    }
+
+    public function closeUseByDate(Request $request, string $dateId, StockWarnings $warnings): JsonResponse
+    {
+        return $this->respond($warnings->closeDate($this->person($request), $dateId, $request->json()->all()));
+    }
+
+    public function askStore(Request $request, string $storeId, StockMoveRequests $requests): JsonResponse
+    {
+        return $this->respond($requests->ask($this->person($request), $storeId, $request->json()->all()));
+    }
+
+    public function moveRequestStep(Request $request, string $requestId, string $step, StockMoveRequests $requests): JsonResponse
+    {
+        $input = $request->json()->all();
+        $user = $this->person($request);
+
+        return $this->respond($step === 'decline' ? $requests->decline($user, $requestId, $input) : $requests->cancel($user, $requestId, $input));
     }
 
     public function startStocktake(Request $request, string $storeId, StockCounts $counts): JsonResponse
@@ -268,6 +300,8 @@ final class StockController extends Controller
             'notEnough' => ['NOT_ENOUGH', 'The store does not hold that much.', 422],
             'moreThanGiven' => ['MORE_THAN_GIVEN', 'This is more than is still at the work for this BOQ item.', 422],
             'alreadyReturned' => ['ALREADY_RETURNED', 'Part of it was already sent back or recorded as broken. Undo that record first.', 409],
+            'alreadyAsked' => ['ALREADY_ASKED', 'This store was already asked for this material.', 409],
+            'noneInStore' => ['NONE_IN_STORE', 'The store holds none of this material.', 409],
             'countOpen' => ['COUNT_OPEN', 'This store is being counted. Finish that count first.', 409],
             'ownRecord' => ['OWN_RECORD', 'You made this record, so somebody else has to decide.', 403],
             'photoNeeded' => ['PHOTO_NEEDED', 'Waste needs a photo before it can be approved.', 409],

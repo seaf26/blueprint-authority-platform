@@ -19,3 +19,14 @@ export function overPlan(work, workItemId, materialId, extra) {
     ? { planned: use.planned, given: use.given }
     : null;
 }
+
+/**
+ * What to ask another store for: back to the lowest level plus 14 days of use when the use is known, less what is here,
+ * on the way or already asked for. Whole units, never more than the other store holds. Null when nothing is missing.
+ */
+export function askSuggestion(row, available) {
+  const asked = row.others.reduce((sum, one) => sum + (one.asked?.quantity ?? 0), 0);
+  const missing = row.lowest + (row.usedPerDay ?? 0) * 14 - row.quantity - row.onRoad - asked;
+  const wanted = Math.min(Math.ceil(Math.round(missing * 1000) / 1000), available ?? Number.POSITIVE_INFINITY);
+  return wanted > 0 ? wanted : null;
+}

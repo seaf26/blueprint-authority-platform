@@ -1,5 +1,5 @@
 /**
- * A contractor company's own stores (specs 366 and 372): what the Stock pages receive, and how they send. Quantities only,
+ * A contractor company's own stores (specs 366, 372 and 380): what the Stock pages receive, and how they send. Quantities only,
  * never a price. The API decides who may see a store and checks every value; the checks here only help while typing.
  */
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -36,6 +36,8 @@ export type StockOverview = {
       /** Being counted by this person: the server keeps the quantity to itself. */
       hidden: boolean;
       needsCount: boolean;
+      /** Below the lowest level its Storekeeper set. */
+      low: boolean;
       onRoad: number;
       onHold: number;
     }[];
@@ -51,6 +53,8 @@ export type StoreMaterial = StockMaterial & {
   held: boolean;
   canCount: boolean;
   counted: boolean;
+  /** The Storekeeper is warned below this. */
+  lowest: { quantity: number; recordVersion: number } | null;
 };
 export type StockReceipt = {
   id: string;
@@ -134,7 +138,9 @@ export type StockWaitingCode =
   | "stock-count-approve"
   | "stock-count-again"
   | "stock-waste-photo"
-  | "stock-waste-approve";
+  | "stock-waste-approve"
+  | "stock-request-asked"
+  | "stock-request-declined";
 export type StockOtherStore = { id: string; name: string; kind: "main" | "site"; projectLabel: string | null };
 export type StockReturn = {
   id: string;
@@ -223,6 +229,50 @@ export type StockWaste = StockApproval & {
   savedOnSiteAt: string | null;
   can: { photo: boolean; approve: boolean; refuse: boolean; takeBack: boolean };
 };
+export type StockLow = {
+  materialId: string;
+  quantity: number;
+  lowest: number;
+  /** Null, with the reason in useUnknown, when the last 14 days say too little. */
+  usedPerDay: number | null;
+  daysLeft: number | null;
+  useUnknown: "new" | "little" | null;
+  onRoad: number;
+  /** The company's other open stores that hold it. Empty for people who may not ask them. */
+  others: (StockOtherStore & {
+    quantity: number | null;
+    low: boolean;
+    asked: { id: string; quantity: number } | null;
+  })[];
+};
+export type StockUseBy = {
+  id: string;
+  materialId: string;
+  useBy: string;
+  daysLeft: number;
+  near: boolean;
+  receiptNumber: number | null;
+  recordVersion: number;
+  can: { close: boolean };
+};
+export type StockMoveRequest = {
+  id: string;
+  number: number;
+  /** mine: this store asked. theirs: this store was asked. */
+  direction: "mine" | "theirs";
+  from: StockOtherStore;
+  to: StockOtherStore;
+  materialId: string;
+  state: "asked" | "sent" | "declined" | "cancelled";
+  quantity: number;
+  askedBy: string | null;
+  askedAt: string | null;
+  answeredBy: string | null;
+  answeredAt: string | null;
+  declinedReason: string | null;
+  recordVersion: number;
+  can: { send: boolean; decline: boolean; cancel: boolean };
+};
 export type StorePage = {
   store: StockStore;
   materials: StoreMaterial[];
@@ -240,6 +290,10 @@ export type StorePage = {
   lossLimitPct: number | null;
   /** This person is counting the store, so the server sends no quantity. */
   balancesHidden: boolean;
+  low: StockLow[];
+  useBy: StockUseBy[];
+  moveRequests: StockMoveRequest[];
+  canAskStores: boolean;
 };
 export type StockMovement = {
   id: number;
@@ -279,7 +333,7 @@ export const amount = (value: number | null, locale: DashboardLocale) =>
     ? "—"
     : value.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { maximumFractionDigits: 3 }).replace("-", "\u2212");
 
-export { overPlan, quantityFrom } from "./stock-math.mjs";
+export { askSuggestion, overPlan, quantityFrom } from "./stock-math.mjs";
 
 export type Sent<T> = { status: "saved"; data: T } | { status: "refused"; code: string | null } | { status: "offline" };
 

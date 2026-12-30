@@ -604,6 +604,12 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('stores/{storeId}/moves', [StockController::class, 'sendMove'])->whereUuid('storeId')->name('moves.store');
                 Route::post('moves/{moveId}/commands:{step}', [StockController::class, 'moveStep'])
                     ->whereUuid('moveId')->whereIn('step', ['receive', 'settle', 'approve', 'reopen', 'take-back'])->name('moves.step');
+                Route::put('stores/{storeId}/levels', [StockController::class, 'setLevel'])->whereUuid('storeId')->name('levels.update');
+                Route::post('stores/{storeId}/use-by-dates', [StockController::class, 'addUseByDate'])->whereUuid('storeId')->name('use-by-dates.store');
+                Route::post('use-by-dates/{dateId}/commands:close', [StockController::class, 'closeUseByDate'])->whereUuid('dateId')->name('use-by-dates.close');
+                Route::post('stores/{storeId}/move-requests', [StockController::class, 'askStore'])->whereUuid('storeId')->name('move-requests.store');
+                Route::post('move-requests/{requestId}/commands:{step}', [StockController::class, 'moveRequestStep'])
+                    ->whereUuid('requestId')->whereIn('step', ['decline', 'cancel'])->name('move-requests.step');
                 Route::post('stores/{storeId}/stocktakes', [StockController::class, 'startStocktake'])->whereUuid('storeId')->name('stocktakes.store');
                 Route::post('stocktakes/{countId}/commands:{step}', [StockController::class, 'stocktakeStep'])
                     ->whereUuid('countId')->whereIn('step', ['submit', 'explain', 'approve', 'recount', 'cancel'])->name('stocktakes.step');

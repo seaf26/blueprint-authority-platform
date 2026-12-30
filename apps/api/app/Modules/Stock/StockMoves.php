@@ -23,6 +23,7 @@ final readonly class StockMoves
             if (! $viewer->keeps($store)) {
                 return ['status' => 'denied'];
             }
+            [$input, $requestId] = StockInput::without($input, 'requestId');
             if (! StockInput::has($input, ['id', 'toStoreId', 'materialId', 'quantity', 'carrier', 'savedOnSiteAt']) || ! StockInput::uuid($input['id'])) {
                 return ['status' => 'invalid'];
             }
@@ -40,6 +41,9 @@ final readonly class StockMoves
             // Saved on a phone with no signal: the truck has already left, so it is kept and the material asks for a count.
             if (! $this->ledger->move($store, $input['materialId'], 'move-out', -$quantity, $input['id'], $viewer->accountId, belowZero: $savedAt !== null)) {
                 return $this->ledger->notEnough($store, $input['materialId']);
+            }
+            if (! StockMoveRequests::send($requestId, $store, $to, $input['materialId'], $input['id'], $viewer, $savedAt !== null)) {
+                return ['status' => 'wrongState'];
             }
             $now = now();
             DB::table('stock_moves')->insert([
@@ -66,6 +70,8 @@ final readonly class StockMoves
             if (! $viewer->keeps($to)) {
                 return ['status' => 'denied'];
             }
+            [$input, $written] = StockInput::without($input, 'useBy');
+            $useBy = StockWarnings::date($written);
             $refused = StockSteps::refused($input, ['commandId', 'recordVersion', 'quantity', 'savedOnSiteAt'], $move, ['on-road']);
             if ($refused === 'invalid' || ! StockInput::uuid($input['commandId'])) {
                 return ['status' => 'invalid'];
@@ -75,11 +81,14 @@ final readonly class StockMoves
             }
             $arrived = StockQuantity::parse($input['quantity']);
             $savedAt = StockInput::savedAt($input['savedOnSiteAt']);
-            if ($refused !== null || $arrived === null || $savedAt === false) {
+            if ($refused !== null || $arrived === null || $savedAt === false || $useBy === false) {
                 return ['status' => $refused ?? 'invalid'];
             }
             if ($arrived > 0) {
                 $this->ledger->move($to, $move->material_id, 'move-in', $arrived, $move->id, $viewer->accountId);
+                if ($useBy !== null) {
+                    StockWarnings::record($to, $move->material_id, $useBy, $viewer->accountId, null);
+                }
             }
 
             return ['status' => 'ok', 'values' => [

@@ -351,6 +351,9 @@ export function StockOverviewBoard({ locale, overview }: { locale: DashboardLoca
                             {held?.needsCount ? (
                               <span className="text-warning block text-xs font-medium">{`\u25B2 ${copy.needsCount}`}</span>
                             ) : null}
+                            {held?.low ? (
+                              <span className="text-warning block text-xs font-medium">{`\u25B2 ${copy.low}`}</span>
+                            ) : null}
                             {held && held.onRoad > 0 ? (
                               <span className="text-muted-foreground block text-xs">
                                 {put(copy.onRoad, { quantity: amount(held.onRoad, locale) })}

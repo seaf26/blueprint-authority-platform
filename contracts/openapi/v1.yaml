@@ -606,6 +606,16 @@ paths:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1waste~1{wasteId}~1photo'
   /api/v1/company/stock/waste/{wasteId}/commands:{step}:
     $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1waste~1{wasteId}~1commands:{step}'
+  /api/v1/company/stock/stores/{storeId}/levels:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1levels'
+  /api/v1/company/stock/stores/{storeId}/use-by-dates:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1use-by-dates'
+  /api/v1/company/stock/use-by-dates/{dateId}/commands:close:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1use-by-dates~1{dateId}~1commands:close'
+  /api/v1/company/stock/stores/{storeId}/move-requests:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1stores~1{storeId}~1move-requests'
+  /api/v1/company/stock/move-requests/{requestId}/commands:{step}:
+    $ref: './stock.yaml#/paths/~1api~1v1~1company~1stock~1move-requests~1{requestId}~1commands:{step}'
   /api/v1/company/workers:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers'
   /api/v1/company/workers/trades:

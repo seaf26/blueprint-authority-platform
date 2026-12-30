@@ -128,13 +128,20 @@ function ArriveForm({ locale, page, row, onClose }: RowProps & { row: StockMove;
   const { copy, busy, note, setNote, send } = useStockSend(locale);
   const [commandId] = useState(() => crypto.randomUUID());
   const [typed, setTyped] = useState("");
+  const [useBy, setUseBy] = useState("");
   const material = page.materials.find((one) => one.id === row.materialId);
 
   async function submit() {
     const quantity = quantityFrom(typed);
     if (quantity === null) return setNote({ tone: "bad", text: copy.errors.VALIDATION_FAILED });
     const path = `/records/moves/${row.id}/receive`;
-    const body = { commandId, recordVersion: row.recordVersion, quantity, savedOnSiteAt: null };
+    const body = {
+      commandId,
+      recordVersion: row.recordVersion,
+      quantity,
+      savedOnSiteAt: null,
+      ...(useBy ? { useBy } : {}),
+    };
     const sent = await send(path, "POST", body, () => ({
       kind: "stock-arrive",
       contractId: page.store.contractId,
@@ -154,6 +161,9 @@ function ArriveForm({ locale, page, row, onClose }: RowProps & { row: StockMove;
     >
       <Field label={copy.arrivedQuantity} help={copy.arrivedHelp}>
         <QuantityInput value={typed} unit={material?.unit} onChange={setTyped} />
+      </Field>
+      <Field label={copy.useByOptional} help={copy.useByOptionalHelp}>
+        <input className={box} type="date" value={useBy} onChange={(e) => setUseBy(e.target.value)} />
       </Field>
       <NoteLine note={note} />
       <div className="flex flex-wrap gap-2">

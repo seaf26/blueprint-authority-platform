@@ -4,12 +4,17 @@ import { NextResponse } from "next/server";
 
 import { type FieldSpec, isOneOf, isUuid } from "@/server/onboarding/route-helpers";
 
-/** Shapes of the stock commands (specs 366 and 372). The API decides on limits, roles and stock; these only drop odd bodies. */
+/** Shapes of the stock commands (specs 366, 372 and 380). The API decides on limits, roles and stock; these only drop odd bodies. */
 const quantity = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const flag = (value: unknown) => typeof value === "boolean";
 const version = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
 const text = (max: number) => (value: unknown) => value === null || (typeof value === "string" && value.length <= max);
 const orNull = (check: (value: unknown) => boolean) => (value: unknown) => value === null || check(value);
+/** Left out by an older page and by work a phone kept before this field existed. */
+const useBy = {
+  check: orNull((value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)),
+  optional: true,
+};
 const direct = (value: unknown) =>
   typeof value === "object" &&
   value !== null &&
@@ -70,6 +75,7 @@ export const STOCK_FIELDS = {
     needsInspection: { check: flag },
     direct: { check: orNull(direct) },
     savedOnSiteAt: { check: text(40) },
+    useBy,
   },
   issues: {
     id: { check: isUuid },
@@ -96,8 +102,17 @@ export const STOCK_FIELDS = {
     quantity: { check: quantity },
     carrier: { check: text(160) },
     savedOnSiteAt: { check: text(40) },
+    requestId: { check: orNull(isUuid), optional: true },
   },
   stocktakes: { id: { check: isUuid } },
+  levels: { materialId: { check: isUuid }, quantity: { check: orNull(quantity) }, recordVersion: { check: version } },
+  "use-by-dates": { id: { check: isUuid }, materialId: { check: isUuid }, useBy: { check: useBy.check } },
+  "move-requests": {
+    id: { check: isUuid },
+    fromStoreId: { check: isUuid },
+    materialId: { check: isUuid },
+    quantity: { check: quantity },
+  },
   waste: {
     id: { check: isUuid },
     place: { check: isOneOf(["store", "work"]) },
@@ -111,7 +126,19 @@ export const STOCK_FIELDS = {
 } satisfies Record<string, FieldSpec>;
 
 /** What the pages may write in one store: the last part of the address, the same as the API's. */
-export const STORE_ENTRIES = ["counts", "receipts", "issues", "returns", "moves", "stocktakes", "waste"] as const;
+export const STORE_ENTRIES = [
+  "counts",
+  "receipts",
+  "issues",
+  "returns",
+  "moves",
+  "stocktakes",
+  "waste",
+  "use-by-dates",
+  "move-requests",
+] as const;
+/** What a store page sets and may set again. */
+export const STORE_SETTINGS = ["plans", "levels"] as const;
 
 const RECORD_VERSION: FieldSpec = { recordVersion: { check: version } };
 const WITH_REASON: FieldSpec = { ...RECORD_VERSION, reason: { check: text(300) } };
@@ -133,7 +160,7 @@ export const ISSUE_STEPS: Readonly<Record<string, FieldSpec>> = {
   "take-back": WITH_REASON,
 };
 
-/** Spec 372: the steps of a return, a move, a count and waste, by the name of the list they belong to. */
+/** Specs 372 and 380: the steps of a return, a move, a count, waste, a use-by date and a request between stores, by the name of the list they belong to. */
 export const CONTROL_STEPS: Readonly<Record<string, Readonly<Record<string, FieldSpec>>>> = {
   returns: { "take-back": WITH_REASON },
   moves: {
@@ -142,6 +169,7 @@ export const CONTROL_STEPS: Readonly<Record<string, Readonly<Record<string, Fiel
       commandId: { check: isUuid },
       quantity: { check: quantity },
       savedOnSiteAt: { check: text(40) },
+      useBy,
     },
     settle: { ...WITH_REASON, outcome: { check: isOneOf(["lost", "sender", "receiver"]) } },
     approve: RECORD_VERSION,
@@ -161,6 +189,8 @@ export const CONTROL_STEPS: Readonly<Record<string, Readonly<Record<string, Fiel
     cancel: RECORD_VERSION,
   },
   waste: { approve: RECORD_VERSION, refuse: WITH_REASON, "take-back": WITH_REASON },
+  "use-by-dates": { close: RECORD_VERSION },
+  "move-requests": { decline: WITH_REASON, cancel: RECORD_VERSION },
 };
 
 export const stockNotFound = () => NextResponse.json({ status: "failed", code: "NOT_FOUND" }, { status: 404 });

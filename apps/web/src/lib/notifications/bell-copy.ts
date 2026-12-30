@@ -307,9 +307,12 @@ const LOAN_TITLES: Record<string, { en: string; ar: string }> = {
   "loan-closed": { en: "Your loan is paid back.", ar: "اكتمل سداد سلفتك." },
 };
 
-/** Specs 366 and 372: what waits in the company's own stores. {number} is the number of that record. */
+/** Specs 366, 372 and 380: what waits in the company's own stores. {number} is the number of that record. */
 const STORE_TITLES: Record<string, { en: string; ar: string }> = {
-  "stock-asked": { en: "Material request {number} is waiting in the store.", ar: "طلب المادة {number} بانتظار التسليم." },
+  "stock-asked": {
+    en: "Request for material {number} is waiting in the store.",
+    ar: "طلب مادة رقم {number} بانتظار التسليم.",
+  },
   "stock-confirm": { en: "Did you receive material hand-over {number}?", ar: "هل استلمت المادة في الصرف {number}؟" },
   "stock-questioned": {
     en: "The site did not receive material hand-over {number}.",
@@ -350,6 +353,19 @@ const STORE_TITLES: Record<string, { en: string; ar: string }> = {
   },
   "stock-waste-photo": { en: "Waste {number} still needs its photo.", ar: "ما زال الهالك {number} يحتاج إلى صورة." },
   "stock-waste-approve": { en: "Waste {number} needs your approval.", ar: "الهالك {number} يحتاج إلى اعتمادك." },
+  // Here {number} is how many materials, in one notice a day for each store.
+  "stock-low": {
+    en: "Materials running low or close to their use-by date: {number}.",
+    ar: "مواد قاربت على النفاد أو على انتهاء الصلاحية: {number}.",
+  },
+  "stock-request-asked": {
+    en: "Another store asks you for material (store request {number}).",
+    ar: "مخزن آخر يطلب منك مادة (طلب النقل {number}).",
+  },
+  "stock-request-declined": {
+    en: "The other store said no to store request {number}.",
+    ar: "اعتذر المخزن الآخر عن طلب النقل {number}.",
+  },
 };
 
 /** Spec 375: machine bookings inside the contractor's company; {machine} is what was asked for until one is chosen. */

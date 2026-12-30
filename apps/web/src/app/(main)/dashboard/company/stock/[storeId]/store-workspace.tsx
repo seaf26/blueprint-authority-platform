@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { PageSection } from "@/components/app/page-frame";
 import { Button } from "@/components/ui/button";
-import { amount, STOCK_TIME_ZONE, type StorePage } from "@/lib/company/stock";
+import { amount, STOCK_TIME_ZONE, type StockMoveRequest, type StorePage } from "@/lib/company/stock";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { put, stockCopy } from "@/lib/i18n/stock-copy";
 import { OUTBOX_UPDATED, phoneIsOffline } from "@/lib/offline/client";
@@ -18,6 +18,7 @@ import { CountRow, MoveRow, ReturnRow, WasteRow } from "./store-control-records"
 import { CountForm, DeliveryForm, IssueForm, type StockForm } from "./store-forms";
 import { StorePlan } from "./store-plan";
 import { IssueRow, MaterialRow, ReceiptRow } from "./store-records";
+import { RequestRow, StoreWarnings } from "./store-warnings";
 
 const FIRST = 10;
 
@@ -60,7 +61,7 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
   const copy = stockCopy[locale];
   const router = useRouter();
   const { store } = page;
-  const [form, setForm] = useState<{ kind: StockForm; materialId?: string } | null>(null);
+  const [form, setForm] = useState<{ kind: StockForm; materialId?: string; request?: StockMoveRequest } | null>(null);
   const [done, setDone] = useState("");
   const [offline, setOffline] = useState(false);
   const formArea = useRef<HTMLDivElement>(null);
@@ -173,7 +174,9 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
               <CountForm key={form.materialId ?? ""} {...formProps} materialId={form.materialId} />
             ) : null}
             {form.kind === "return" ? <ReturnForm {...formProps} /> : null}
-            {form.kind === "send" ? <SendForm {...formProps} /> : null}
+            {form.kind === "send" ? (
+              <SendForm key={form.request?.id ?? ""} {...formProps} request={form.request} />
+            ) : null}
             {form.kind === "waste" ? <WasteForm {...formProps} /> : null}
           </PageSection>
         ) : store.active && (store.can.keep || store.can.ask) ? (
@@ -270,6 +273,30 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
               </li>
             ))}
           </ul>
+        </PageSection>
+      ) : null}
+
+      <StoreWarnings locale={locale} page={page} />
+
+      {page.moveRequests.length > 0 ? (
+        <PageSection title={copy.moveRequestsTitle}>
+          <Rows
+            rows={page.moveRequests}
+            locale={locale}
+            empty=""
+            render={(row) => (
+              <RequestRow
+                key={`${row.id}-${row.recordVersion}`}
+                locale={locale}
+                page={page}
+                row={row}
+                onSend={(request) => {
+                  setDone("");
+                  setForm({ kind: "send", request });
+                }}
+              />
+            )}
+          />
         </PageSection>
       ) : null}
 

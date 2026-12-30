@@ -24,6 +24,7 @@ import { put, stockCopy } from "@/lib/i18n/stock-copy";
 
 import { box, Field, NoteLine, QuantityInput, tall, useStockSend } from "../stock-parts";
 import { PHOTO_TYPES, PlanCheck } from "./store-forms";
+import { WarningSettings } from "./store-warning-settings";
 
 const ISSUE_BADGE: Record<StockIssue["state"], StatusKey> = {
   asked: "pending",
@@ -493,10 +494,12 @@ export function MaterialRow({
 }: RowProps & { material: StoreMaterial; onCount: () => void }) {
   const copy = stockCopy[locale];
   const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [history, setHistory] = useState<StockMovement[] | null>(null);
   const [failed, setFailed] = useState(false);
   const name = materialName(material, locale);
   const countOpen = page.stocktakes.some((count) => ["counting", "explain", "waiting"].includes(count.state));
+  const low = page.low.some((one) => one.materialId === material.id);
 
   // `page` is new after every saved entry, so an open history shows that entry too.
   useEffect(() => {
@@ -526,6 +529,12 @@ export function MaterialRow({
           {material.needsCount ? (
             <span className="text-warning ms-2 text-sm">{`\u25B2 ${copy.needsCount}`}</span>
           ) : null}
+          {low ? <span className="text-warning ms-2 text-sm">{`\u25B2 ${copy.low}`}</span> : null}
+          {material.lowest ? (
+            <span className="text-muted-foreground block text-sm font-normal">
+              {put(copy.lowestLine, { quantity: `${amount(material.lowest.quantity, locale)} ${material.unit}` })}
+            </span>
+          ) : null}
         </p>
         <p className="tabular-nums">
           {page.balancesHidden ? (
@@ -537,7 +546,7 @@ export function MaterialRow({
             </>
           )}
         </p>
-        <div className="flex gap-1 empty:hidden">
+        <div className="flex flex-wrap gap-1 empty:hidden">
           {page.store.can.keep && page.store.active && material.canCount && !countOpen ? (
             <Button variant={material.needsCount ? "default" : "ghost"} className={tall} onClick={onCount}>
               {copy.countOne}
@@ -550,8 +559,17 @@ export function MaterialRow({
               <span className="sr-only"> {name}</span>
             </Button>
           )}
+          {page.store.can.keep && page.store.active && material.active ? (
+            <Button variant="ghost" className={tall} aria-expanded={settings} onClick={() => setSettings(!settings)}>
+              {copy.warnings}
+              <span className="sr-only"> {name}</span>
+            </Button>
+          ) : null}
         </div>
       </div>
+      {settings ? (
+        <WarningSettings key={material.lowest?.recordVersion ?? 0} locale={locale} page={page} material={material} />
+      ) : null}
       {open && failed && !page.balancesHidden ? <NoteLine note={{ tone: "bad", text: copy.needsSignal }} /> : null}
       {open && history && !page.balancesHidden ? (
         <ul className="bg-muted/40 rounded-md px-3 text-sm">

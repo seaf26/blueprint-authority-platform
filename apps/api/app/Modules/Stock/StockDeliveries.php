@@ -50,6 +50,8 @@ final readonly class StockDeliveries
             if (! $viewer->keeps($store)) {
                 return ['status' => 'denied'];
             }
+            [$input, $written] = StockInput::without($input, 'useBy');
+            $useBy = StockWarnings::date($written);
             if (! StockInput::has($input, self::KEYS) || ! StockInput::uuid($input['id'])) {
                 return ['status' => 'invalid'];
             }
@@ -65,7 +67,7 @@ final readonly class StockDeliveries
                 'refused_reason' => StockInput::text($input['refusedReason'], 300)];
             $savedAt = StockInput::savedAt($input['savedOnSiteAt']);
             if ($note === null || $counted === null || $refused === null || $note === 0 || $refused > $counted || in_array(false, $texts, true)
-                || $savedAt === false || ! is_bool($input['needsInspection']) || ! $store->is_active || ! StockInput::uuid($input['materialId'])
+                || $savedAt === false || $useBy === false || ! is_bool($input['needsInspection']) || ! $store->is_active || ! StockInput::uuid($input['materialId'])
                 || ($refused > 0) !== is_string($texts['refused_reason'])
                 || ($input['needsInspection'] && $store->contract_id === null)
                 || ! DB::table('stock_materials')->where('id', $input['materialId'])->where('company_id', $viewer->companyId)->where('is_active', true)->exists()) {
@@ -98,6 +100,10 @@ final readonly class StockDeliveries
             ]);
             if ($state === 'in-store') {
                 $this->ledger->move($store, $input['materialId'], 'receipt', $good, $input['id'], $viewer->accountId);
+            }
+            // Material that goes straight to the work never lies in the store, so its date has nothing to warn about.
+            if ($useBy !== null && $good > 0 && $work === null) {
+                StockWarnings::record($store, $input['materialId'], $useBy, $viewer->accountId, $input['id']);
             }
             if ($work !== null) {
                 // Exactly the quantity that just came in goes out again, so this never needs to go below zero by itself.

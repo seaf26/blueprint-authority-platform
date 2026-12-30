@@ -13,6 +13,8 @@ use Throwable;
  */
 final class WorkingHours
 {
+    public const DEFAULT_ZONE = 'Africa/Cairo';
+
     private const START_HOUR = 8;
 
     private const END_HOUR = 17;
@@ -46,6 +48,23 @@ final class WorkingHours
         }
 
         return $day->setTime(self::START_HOUR, 0)->setTimezone('UTC');
+    }
+
+    /**
+     * The working day that is on now, or the last one that began: when it opened, when it closed or closes, and its
+     * date. Without a project it is Cairo's.
+     *
+     * @return array{0:CarbonImmutable,1:CarbonImmutable,2:string}
+     */
+    public function lastWorkingDay(?string $projectId): array
+    {
+        $local = CarbonImmutable::now($projectId === null ? self::DEFAULT_ZONE : $this->timezone($projectId));
+        $day = $local->hour < self::START_HOUR ? $local->startOfDay()->subDay() : $local->startOfDay();
+        while (! in_array($day->dayOfWeek, self::WORK_DAYS, true)) {
+            $day = $day->subDay();
+        }
+
+        return [$day->setTime(self::START_HOUR, 0)->utc(), $day->setTime(self::END_HOUR, 0)->utc(), $day->toDateString()];
     }
 
     private function isWorking(CarbonImmutable $local): bool

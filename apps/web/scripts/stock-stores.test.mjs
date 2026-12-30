@@ -1,4 +1,4 @@
-import { overPlan, quantityFrom } from "../src/lib/company/stock-math.mjs";
+import { askSuggestion, overPlan, quantityFrom } from "../src/lib/company/stock-math.mjs";
 import { createItem, sendItem } from "../src/lib/offline/outbox.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -28,6 +28,32 @@ test("over the plan starts just above the planned quantity", () => {
   assert.deepEqual(overPlan(work, "w", "m", 0.201), { planned: 0.3, given: 0.1 });
   assert.equal(overPlan(work, "w", "n", 50), null);
   assert.equal(overPlan(work, "other", "m", 50), null);
+});
+
+test("asking another store fills up to the lowest level and two weeks of use, never more than it holds", () => {
+  const row = { quantity: 120, lowest: 150, usedPerDay: 30, onRoad: 0, others: [] };
+  assert.equal(askSuggestion(row, 600), 450);
+  assert.equal(askSuggestion(row, 200), 200);
+  assert.equal(askSuggestion(row, null), 450);
+  assert.equal(askSuggestion({ ...row, onRoad: 100, others: [{ asked: { quantity: 50 } }] }, 600), 300);
+  assert.equal(askSuggestion({ ...row, usedPerDay: null }, 600), 30);
+  assert.equal(askSuggestion({ ...row, usedPerDay: null, quantity: 149.5 }, 600), 1);
+  assert.equal(askSuggestion({ ...row, onRoad: 900 }, 600), null);
+});
+
+test("a use-by date and a request are extra keys, so work a phone kept before them is still accepted", async () => {
+  const fields = await source("server/company-stock-fields.ts");
+  assert.match(fields, /const useBy = \{[\s\S]*?optional: true,?\s*\};/);
+  assert.match(fields, /requestId: \{ check: orNull\(isUuid\), optional: true \}/);
+  const forms = await source(`${pages}[storeId]/store-forms.tsx`);
+  assert.match(forms, /\.\.\.\(useBy && !direct \? \{ useBy \} : \{\}\)/);
+});
+
+test("the low-stock page says so when it cannot work out the days, and offers no button to buy", async () => {
+  const page = await source(`${pages}[storeId]/store-warnings.tsx`);
+  assert.match(page, /row\.useUnknown\) lasts = copy\.useUnknown\[row\.useUnknown\]/);
+  const copy = await source("lib/i18n/stock-copy.ts");
+  assert.doesNotMatch(page + copy, /purchasing|المشتريات/i);
 });
 
 test("a delivery kept on the phone sends the delivery first, then its photo", async () => {
@@ -65,6 +91,8 @@ test("no stock screen shows a price, and the owner and consultant never get the 
     `${pages}[storeId]/store-forms.tsx`,
     `${pages}[storeId]/store-control-forms.tsx`,
     `${pages}[storeId]/store-control-records.tsx`,
+    `${pages}[storeId]/store-warnings.tsx`,
+    `${pages}[storeId]/store-warning-settings.tsx`,
     "lib/company/stock.ts",
   ]) {
     assert.doesNotMatch(await source(file), /unitCost|EGP|price\b(?!s? are read)(?=.*:)/i, file);
@@ -118,6 +146,9 @@ test("every kind kept on the phone, and every bell message, has English and Arab
     "count-again",
     "waste-photo",
     "waste-approve",
+    "low",
+    "request-asked",
+    "request-declined",
   ]) {
     assert.match(bell, new RegExp(`"stock-${code}": \\{[\\s\\S]*?ar: "[^"]*[\\u0600-\\u06FF]`), code);
   }
@@ -137,10 +168,32 @@ test("a main store has no project, and its bell message still opens the store", 
   assert.match(bell, /item\.projectId === null &&\s*\[[^\]]*"site-store"[^\]]*\]\.includes/);
 });
 
+test("the bell calls a request by the name on its own form, not by Purchasing's name", async () => {
+  const bell = await source("lib/notifications/bell-copy.ts");
+  const form = await source("app/(main)/dashboard/site/site-outbox-copy.ts");
+  const line = bell.slice(bell.indexOf('"stock-asked": {'), bell.indexOf('"stock-confirm": {'));
+  for (const name of ["Request for material", "طلب مادة"]) {
+    assert.ok(form.includes(`"stock-ask": "${name}"`), name);
+    assert.match(line, new RegExp(`"${name} [^"]*\\{number\\}`), name);
+  }
+});
+
 test("every step the store pages send is one the web server passes on", async () => {
   const fields = await source("server/company-stock-fields.ts");
   const steps = fields.slice(fields.indexOf("export const CONTROL_STEPS"));
-  for (const step of ["receive", "settle", "approve", "reopen", "submit", "explain", "recount", "cancel", "refuse"])
+  for (const step of [
+    "receive",
+    "settle",
+    "approve",
+    "reopen",
+    "submit",
+    "explain",
+    "recount",
+    "cancel",
+    "refuse",
+    "close",
+    "decline",
+  ])
     assert.match(steps, new RegExp(`\\b${step}: `), step);
 });
 

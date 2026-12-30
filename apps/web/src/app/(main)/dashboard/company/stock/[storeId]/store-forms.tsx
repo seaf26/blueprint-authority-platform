@@ -8,6 +8,7 @@ import {
   materialName,
   overPlan,
   quantityFrom,
+  type StockMoveRequest,
   type StockWork,
   type StoreMaterial,
   type StorePage,
@@ -23,6 +24,8 @@ export type FormProps = {
   locale: DashboardLocale;
   page: StorePage;
   materialId?: string;
+  /** The request of another store that this move answers. */
+  request?: StockMoveRequest;
   /** Called once the entry is saved or kept on the phone, with the words to show. */
   onDone: (text: string) => void;
   onCancel: () => void;
@@ -324,6 +327,7 @@ export function DeliveryForm({ locale, page, onDone, onCancel }: FormProps) {
   const [workArea, setWorkArea] = useState("");
   const [reason, setReason] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
+  const [useBy, setUseBy] = useState("");
   const chosen = page.materials.find((one) => one.id === material);
   const site = page.store.contractId !== null;
   const noteQuantity = quantityFrom(onNote);
@@ -367,6 +371,7 @@ export function DeliveryForm({ locale, page, onDone, onCancel }: FormProps) {
           }
         : null,
       savedOnSiteAt: null,
+      ...(useBy && !direct ? { useBy } : {}),
     };
     const path = `/stores/${page.store.id}/receipts`;
     const photoPath = `/receipts/${ids.receipt}/photo`;
@@ -458,6 +463,11 @@ export function DeliveryForm({ locale, page, onDone, onCancel }: FormProps) {
         <Field label={copy.refusedQuantity}>
           <QuantityInput value={refused} unit={chosen?.unit} required={false} onChange={setRefused} />
         </Field>
+        {direct ? null : (
+          <Field label={copy.useByOptional} help={copy.useByOptionalHelp}>
+            <input className={box} type="date" value={useBy} onChange={(e) => setUseBy(e.target.value)} />
+          </Field>
+        )}
       </div>
       {refusedQuantity !== null && refusedQuantity > 0 ? (
         <Field label={copy.refusedReason}>

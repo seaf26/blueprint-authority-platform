@@ -1213,6 +1213,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/company/stock/move-requests/{requestId}/commands:{step}",
+      "name": "stock.move-requests.step"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/company/stock/moves/{moveId}/commands:{step}",
       "name": "stock.moves.step"
     },
@@ -1253,6 +1258,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/move-requests",
+      "name": "stock.move-requests.store"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/company/stock/stores/{storeId}/moves",
       "name": "stock.moves.store"
     },
@@ -1273,8 +1283,18 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/use-by-dates",
+      "name": "stock.use-by-dates.store"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/company/stock/stores/{storeId}/waste",
       "name": "stock.waste.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/use-by-dates/{dateId}/commands:close",
+      "name": "stock.use-by-dates.close"
     },
     {
       "method": "POST",
@@ -2790,6 +2810,11 @@
       "method": "POST",
       "uri": "api/v1/company/workers/{workerId}/commands:show-number",
       "name": "company-workers.show-number"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/stock/stores/{storeId}/levels",
+      "name": "stock.levels.update"
     },
     {
       "method": "PUT",
