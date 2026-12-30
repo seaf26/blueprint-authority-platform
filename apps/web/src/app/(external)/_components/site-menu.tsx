@@ -43,12 +43,12 @@ export function SiteMenu({
       <button
         aria-controls={panelId}
         aria-expanded={open}
-        className={`${styles.label} ${styles.menuButton}`}
+        aria-label={open ? closeLabel : menuLabel}
+        className={styles.menuButton}
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
         <span aria-hidden="true" className={styles.menuIcon} data-open={open} />
-        {open ? closeLabel : menuLabel}
       </button>
       <div className={styles.menuPanel} data-open={open} id={panelId}>
         {children}

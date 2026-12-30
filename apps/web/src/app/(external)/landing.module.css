@@ -1512,16 +1512,24 @@ html:has(.landing) {
 @media (max-width: 899px) {
   /* Phone and tablet: the page links and buttons fold behind one Menu button. */
   .header {
-    gap: 0 16px;
+    gap: 0 12px;
+  }
+
+  /* The logo and the button share one line, as tall as the header. */
+  .brand {
+    min-height: calc(var(--header-height) - 1px);
+    white-space: nowrap;
   }
 
   .menuButton {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 12px;
+    justify-content: center;
+    width: 44px;
     height: 44px;
     margin-inline-start: auto;
-    padding: 0 16px;
+    padding: 0;
     border: 1px solid var(--landing-line-strong);
     background: transparent;
     color: var(--foreground);
@@ -1614,6 +1622,15 @@ html:has(.landing) {
   .modelHero {
     height: 760px;
     border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 374px) {
+  /* The smallest phones: tighten the name so the Menu button still fits beside it. */
+  .brand {
+    gap: 8px;
+    font-size: 13px;
+    letter-spacing: 0.1em;
   }
 }
 
