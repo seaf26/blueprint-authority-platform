@@ -1,0 +1,489 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company loans contract
+  version: 0.1.0-company-loans
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 379 (owner request 2026-12-30), HR part 6, while HR is on (spec 368). Loans and salary advances as a record: the
+    app moves no money and takes nothing from a salary. The most that may be taken from one month's salary is entered by
+    the company and confirmed by a director; none is supplied or suggested by the app. Nobody answers for themselves.
+    Nothing is ever readable by another company, the project owner included, nor by a manager on site; anything the caller
+    may not open answers 404. Money is piastres; days and months are those in Egypt.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/loans:
+    get:
+      operationId: readCompanyLoansOverview
+      summary: 'The caller''s own loans, what waits for them, and every loan for those who follow them.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Overview' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/rules:
+    get:
+      operationId: readCompanyLoanRules
+      summary: 'HR Officer or director. The company''s own limit, every entry. The app supplies none.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Rules' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: enterCompanyLoanRules
+      summary: 'HR Officer. Enter the limit, or a change to it. It counts once a director confirmed it.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RulesInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Rules' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/rules/versions/{versionId}/commands:decide:
+    parameters: [ { $ref: '#/components/parameters/VersionId' } ]
+    post:
+      operationId: decideCompanyLoanRules
+      summary: 'Director. Confirm or refuse an entry; never by whoever entered it.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Rules' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests:
+    post:
+      operationId: askCompanyLoan
+      summary: 'The person for themselves, or the HR Officer for somebody without a sign-in.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AskInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    get:
+      operationId: readCompanyLoan
+      summary: 'The person, the HR Officer, the directors, and whoever records the money, who does not read why.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:check:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: checkCompanyLoan
+      summary: 'HR Officer, never their own; that of the only HR Officer is a director''s. Sets the plan within the company''s limit.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CheckInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:approve:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: approveCompanyLoan
+      summary: 'A director, never the person. The plan is checked against the limit of that day.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:refuse:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: refuseCompanyLoan
+      summary: 'Whoever checks or approves, with a reason; a director until the money is paid.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:send-back:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: sendBackCompanyLoan
+      summary: 'A director, with a reason, until the money is paid: it is checked again.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:withdraw:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: withdrawCompanyLoan
+      summary: 'The person, until the money is paid. HR for somebody without a sign-in.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:pay:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: recordCompanyLoanPaid
+      summary: 'Accountant, Finance, or HR where there is none. Records money that was already handed over.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PayInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:undo-paid:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: undoCompanyLoanPaid
+      summary: 'The same people, with a reason, while nothing came back.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:repay:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: recordCompanyLoanRepayment
+      summary: 'The same people. What was taken from a salary, that nothing was taken, or money paid back by hand.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RepayInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/loans/requests/{loanId}/commands:take-out:
+    parameters: [ { $ref: '#/components/parameters/LoanId' } ]
+    post:
+      operationId: takeOutCompanyLoanRepayment
+      summary: 'The same people, with a reason. The entry stays readable and stops counting.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TakeOutInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Loan' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    LoanId: { name: loanId, in: path, required: true, schema: { type: string, format: uuid } }
+    VersionId: { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: 'Error envelope with a stable code.'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Overview:
+      description: 'The caller''s loans and their work.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Overview' } } } } }
+    Rules:
+      description: 'Every entry of the limit.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Rules' } } } } }
+    Loan:
+      description: 'One loan.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Loan' } } } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: object, additionalProperties: false, required: [code, message, retryable], properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } } }
+    PersonName:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, jobAr, jobEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+    RulesValues:
+      type: object
+      additionalProperties: false
+      description: 'Entered by the company; the app suggests nothing. At least one; with both, the smaller counts.'
+      required: [mostShare, mostMinor]
+      properties:
+        mostShare: { type: [integer, 'null'], minimum: 1, maximum: 10000, description: 'Hundredths of a percent of the monthly pay.' }
+        mostMinor: { type: [integer, 'null'], minimum: 1, maximum: 1000000000 }
+    RulesInput:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules: { $ref: '#/components/schemas/RulesValues' }
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [confirm, recordVersion]
+      properties:
+        confirm: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    RulesEntry:
+      type: object
+      additionalProperties: false
+      required: [id, state, mostShare, mostMinor, enteredBy, enteredAt, decidedBy, decidedAt, mayDecide, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, confirmed, refused, replaced] }
+        mostShare: { type: [integer, 'null'], minimum: 1, maximum: 10000, description: 'Hundredths of a percent of the monthly pay.' }
+        mostMinor: { type: [integer, 'null'], minimum: 1, maximum: 1000000000 }
+        enteredBy: { type: [string, 'null'] }
+        enteredAt: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'] }
+        mayDecide: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    Rules:
+      type: object
+      additionalProperties: false
+      required: [canEnter, canDecide, hasDirector, inForceId, entries]
+      properties:
+        canEnter: { type: boolean }
+        canDecide: { type: boolean }
+        hasDirector: { type: boolean }
+        inForceId: { type: [string, 'null'], format: uuid }
+        entries: { type: array, items: { $ref: '#/components/schemas/RulesEntry' } }
+    AskValues:
+      type: object
+      additionalProperties: false
+      required: [personId, amountMinor, months, reason]
+      properties:
+        personId: { type: string, format: uuid }
+        amountMinor: { type: integer, minimum: 1, maximum: 1000000000 }
+        months: { type: integer, minimum: 1, maximum: 120 }
+        reason: { type: [string, 'null'], minLength: 1, maxLength: 500 }
+    AskInput:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: { $ref: '#/components/schemas/AskValues' }
+    CheckInput:
+      type: object
+      additionalProperties: false
+      required: [months, firstMonth, payMinor, recordVersion]
+      properties:
+        months: { type: integer, minimum: 1, maximum: 120 }
+        firstMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        payMinor: { type: [integer, 'null'], minimum: 1, maximum: 1000000000, description: 'Asked for only when the limit is a share of the pay.' }
+        recordVersion: { type: integer, minimum: 1 }
+    VersionInput:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason, recordVersion]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 1 }
+    PayInput:
+      type: object
+      additionalProperties: false
+      required: [paidOn, recordVersion]
+      properties:
+        paidOn: { type: string, format: date }
+        recordVersion: { type: integer, minimum: 1 }
+    RepayValues:
+      type: object
+      additionalProperties: false
+      required: [kind, month, day, amountMinor, reason, limitSeen]
+      properties:
+        kind: { type: string, enum: [salary, skipped, hand] }
+        month: { type: [string, 'null'], pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        day: { type: [string, 'null'], format: date }
+        amountMinor: { type: integer, minimum: 0, maximum: 1000000000 }
+        reason: { type: [string, 'null'], minLength: 1, maxLength: 500 }
+        limitSeen: { type: boolean, description: 'More than the limit is accepted only when this was seen: it already happened.' }
+    RepayInput:
+      type: object
+      additionalProperties: false
+      required: [entry, recordVersion]
+      properties:
+        entry: { $ref: '#/components/schemas/RepayValues' }
+        recordVersion: { type: integer, minimum: 1 }
+    TakeOutInput:
+      type: object
+      additionalProperties: false
+      required: [entryId, reason, recordVersion]
+      properties:
+        entryId: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 1 }
+    MonthAmount:
+      type: object
+      additionalProperties: false
+      required: [month, amountMinor]
+      properties:
+        month: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        amountMinor: { type: integer, minimum: 0 }
+    ComingMonth:
+      type: object
+      additionalProperties: false
+      required: [month, amountMinor, othersMinor]
+      properties:
+        month: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        amountMinor: { type: integer, minimum: 0 }
+        othersMinor: { type: integer, minimum: 0 }
+    Entry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, month, day, amountMinor, enteredBy, takenOut]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [salary, skipped, hand] }
+        month: { type: [string, 'null'], pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        day: { type: [string, 'null'], format: date }
+        amountMinor: { type: integer, minimum: 0 }
+        enteredBy: { type: [string, 'null'] }
+        takenOut: { type: boolean }
+    Step:
+      type: object
+      additionalProperties: false
+      required: [id, action, by, at, details, reason]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        by: { type: [string, 'null'] }
+        at: { type: string }
+        details: { type: [object, 'null'], additionalProperties: true }
+        reason: { type: [string, 'null'] }
+    Brief:
+      type: object
+      additionalProperties: false
+      required: [id, person, hasLeft, state, amountMinor, askedMonths, months, firstMonth, instalmentMinor, paidOn, repaidMinor, leftMinor, next, toRecord, askedAt, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        person: { $ref: '#/components/schemas/PersonName' }
+        hasLeft: { type: boolean }
+        state: { type: string, enum: [asked, checked, approved, running, closed, refused, withdrawn] }
+        amountMinor: { type: integer, minimum: 1, maximum: 1000000000 }
+        askedMonths: { type: integer, minimum: 1, maximum: 120 }
+        months: { type: integer, minimum: 1, maximum: 120 }
+        firstMonth: { type: [string, 'null'], pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        instalmentMinor: { type: integer, minimum: 0 }
+        paidOn: { type: [string, 'null'], format: date }
+        repaidMinor: { type: integer, minimum: 0 }
+        leftMinor: { type: integer, minimum: 0 }
+        next: { oneOf: [ { $ref: '#/components/schemas/MonthAmount' }, { type: 'null' } ] }
+        toRecord: { type: array, items: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
+        askedAt: { type: string }
+        recordVersion: { type: integer, minimum: 1 }
+    Loan:
+      type: object
+      additionalProperties: false
+      description: 'Reasons are null for whoever only records the money.'
+      required: [id, person, hasLeft, state, amountMinor, askedMonths, months, firstMonth, instalmentMinor, paidOn, repaidMinor, leftMinor, next, toRecord, askedAt, recordVersion, isMe, thisMonth, today, approvedOn, reason, answer, payMinor, mostMinor, hasRules, needsPay, mostShare, mostAmountMinor, coming, others, entries, waitsFor, mayCheck, mayApprove, mayRefuse, maySendBack, mayWithdraw, mayPay, mayUndoPaid, mayRecord, mayTakeOut, history]
+      properties:
+        id: { type: string, format: uuid }
+        person: { $ref: '#/components/schemas/PersonName' }
+        hasLeft: { type: boolean }
+        state: { type: string, enum: [asked, checked, approved, running, closed, refused, withdrawn] }
+        amountMinor: { type: integer, minimum: 1, maximum: 1000000000 }
+        askedMonths: { type: integer, minimum: 1, maximum: 120 }
+        months: { type: integer, minimum: 1, maximum: 120 }
+        firstMonth: { type: [string, 'null'], pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        instalmentMinor: { type: integer, minimum: 0 }
+        paidOn: { type: [string, 'null'], format: date }
+        repaidMinor: { type: integer, minimum: 0 }
+        leftMinor: { type: integer, minimum: 0 }
+        next: { oneOf: [ { $ref: '#/components/schemas/MonthAmount' }, { type: 'null' } ] }
+        toRecord: { type: array, items: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
+        askedAt: { type: string }
+        recordVersion: { type: integer, minimum: 1 }
+        isMe: { type: boolean }
+        thisMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        today: { type: string, format: date }
+        approvedOn: { type: [string, 'null'], format: date }
+        reason: { type: [string, 'null'] }
+        answer: { type: [string, 'null'] }
+        payMinor: { type: [integer, 'null'], minimum: 0 }
+        mostMinor: { type: [integer, 'null'], minimum: 0 }
+        hasRules: { type: boolean }
+        needsPay: { type: boolean }
+        mostShare: { type: [integer, 'null'], minimum: 1, maximum: 10000, description: 'Hundredths of a percent of the monthly pay.' }
+        mostAmountMinor: { type: [integer, 'null'], minimum: 1, maximum: 1000000000 }
+        coming: { type: array, items: { $ref: '#/components/schemas/ComingMonth' } }
+        others: { type: array, items: { $ref: '#/components/schemas/MonthAmount' } }
+        entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
+        waitsFor: { type: array, items: { type: string } }
+        mayCheck: { type: boolean }
+        mayApprove: { type: boolean }
+        mayRefuse: { type: boolean }
+        maySendBack: { type: boolean }
+        mayWithdraw: { type: boolean }
+        mayPay: { type: boolean }
+        mayUndoPaid: { type: boolean }
+        mayRecord: { type: boolean }
+        mayTakeOut: { type: boolean }
+        history: { type: array, items: { $ref: '#/components/schemas/Step' } }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [personId, loans, mayAsk]
+      properties:
+        personId: { type: string, format: uuid }
+        loans: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        mayAsk: { type: boolean }
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [thisMonth, hasRules, rulesWait, readsAll, readsRules, me, askFor, toCheck, toApprove, toPay, toRecord, current, ended]
+      properties:
+        thisMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        hasRules: { type: boolean }
+        rulesWait: { type: boolean }
+        readsAll: { type: boolean }
+        readsRules: { type: boolean }
+        me: { oneOf: [ { $ref: '#/components/schemas/Me' }, { type: 'null' } ] }
+        askFor: { type: array, items: { $ref: '#/components/schemas/PersonName' } }
+        toCheck: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        toApprove: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        toPay: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        toRecord: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        current: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        ended: { type: array, items: { $ref: '#/components/schemas/Brief' } }

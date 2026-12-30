@@ -46,6 +46,9 @@ export function isDashboardNavRouteActive(id, pathname) {
   if (id === "company-overtime") {
     return isPathWithinHref(path, "/dashboard/company/overtime");
   }
+  if (id === "company-loans") {
+    return isPathWithinHref(path, "/dashboard/company/loans");
+  }
   if (id === "company-workers") {
     return isPathWithinHref(path, "/dashboard/company/workers");
   }

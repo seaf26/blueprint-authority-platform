@@ -642,6 +642,34 @@ paths:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1headcount'
   /api/v1/company/workers/places/{placeId}/weeks/{day}:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1weeks~1{day}'
+  /api/v1/company/loans:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans'
+  /api/v1/company/loans/requests/{loanId}:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}'
+  /api/v1/company/loans/rules:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1rules'
+  /api/v1/company/loans/requests:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests'
+  /api/v1/company/loans/requests/{loanId}/commands:approve:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:approve'
+  /api/v1/company/loans/requests/{loanId}/commands:check:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:check'
+  /api/v1/company/loans/requests/{loanId}/commands:pay:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:pay'
+  /api/v1/company/loans/requests/{loanId}/commands:refuse:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:refuse'
+  /api/v1/company/loans/requests/{loanId}/commands:repay:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:repay'
+  /api/v1/company/loans/requests/{loanId}/commands:send-back:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:send-back'
+  /api/v1/company/loans/requests/{loanId}/commands:take-out:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:take-out'
+  /api/v1/company/loans/requests/{loanId}/commands:undo-paid:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:undo-paid'
+  /api/v1/company/loans/requests/{loanId}/commands:withdraw:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1requests~1{loanId}~1commands:withdraw'
+  /api/v1/company/loans/rules/versions/{versionId}/commands:decide:
+    $ref: './company-loans.yaml#/paths/~1api~1v1~1company~1loans~1rules~1versions~1{versionId}~1commands:decide'
   /api/v1/company/overtime:
     $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime'
   /api/v1/company/overtime/rules:

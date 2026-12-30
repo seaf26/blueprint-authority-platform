@@ -5,6 +5,7 @@ namespace App\Modules\ProjectNotifications\Services;
 use App\Models\User;
 use App\Modules\CompanyAttendance\AttendanceReminders;
 use App\Modules\CompanyLeave\LeaveReminders;
+use App\Modules\CompanyLoans\LoanReminders;
 use App\Modules\CompanyOvertime\OvertimeReminders;
 use App\Modules\CompanyPeople\CompanyPeopleReminders;
 use App\Modules\Contracts\Services\ContractTeamChat;
@@ -54,6 +55,7 @@ final readonly class AccountNotifications
         private WorkerReminders $workers,
         private LeaveReminders $leave,
         private OvertimeReminders $overtime,
+        private LoanReminders $loans,
     ) {}
 
     /** @return array{status:'ready',unreadCount:int,items:list<array<string,mixed>>}|array{status:'inaccessible'} */
@@ -193,7 +195,7 @@ final readonly class AccountNotifications
                 ...$this->equipmentCare->bellItems($account),
                 ...$this->peopleReminders->bellItems($account), ...$this->attendance->bellItems($account),
                 ...$this->workers->bellItems($account), ...$this->leave->bellItems($account),
-                ...$this->overtime->bellItems($account)];
+                ...$this->overtime->bellItems($account), ...$this->loans->bellItems($account)];
         }
 
         $read = $items === [] ? collect() : DB::table('account_notification_reads')

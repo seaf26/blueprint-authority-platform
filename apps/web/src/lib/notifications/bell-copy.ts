@@ -29,6 +29,7 @@ export type BellKind =
   | "workers"
   | "leave"
   | "overtime"
+  | "loan"
   | "site-store";
 
 export type BellItem = {
@@ -278,6 +279,28 @@ const OVERTIME_TITLES: Record<string, { en: string; ar: string }> = {
     en: "Overtime totals of {month} are ready to check.",
     ar: "إجماليات العمل الإضافي لشهر {month} جاهزة للمراجعة.",
   },
+};
+
+/** Spec 379: loans and salary advances. No line holds an amount, a reason or anything about pay. */
+const LOAN_TITLES: Record<string, { en: string; ar: string }> = {
+  "loan-rules-waiting": {
+    en: "The monthly loan limit waits for your confirmation.",
+    ar: "الحد الشهري للسلف بانتظار تأكيدك.",
+  },
+  "loan-to-check": { en: "{person} asks for a loan. Check it.", ar: "يوجد طلب سلفة من {person}. راجعه." },
+  "loan-to-approve": { en: "A loan for {person} waits for your approval.", ar: "سلفة {person} بانتظار اعتمادك." },
+  "loan-to-pay": {
+    en: "A loan for {person} is approved. Record it once it is paid.",
+    ar: "اعتُمدت سلفة {person}. سجّل الصرف بعد تسليم المبلغ.",
+  },
+  "loan-instalments": {
+    en: "Loan instalments of {month} are not recorded yet.",
+    ar: "لم تُسجَّل أقساط السلف لشهر {month} بعد.",
+  },
+  "loan-approved": { en: "Your loan is approved.", ar: "تم اعتماد سلفتك." },
+  "loan-refused": { en: "Your loan was refused.", ar: "رُفض طلب سلفتك." },
+  "loan-paid": { en: "Your loan is recorded as paid out.", ar: "سُجّل صرف سلفتك." },
+  "loan-closed": { en: "Your loan is paid back.", ar: "اكتمل سداد سلفتك." },
 };
 
 /** Specs 366 and 372: what waits in the company's own stores. {number} is the number of that record. */
@@ -543,6 +566,20 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{day}", () => say({ dateStyle: "medium" }))
       .replace("{month}", () => say({ month: "long", year: "numeric" }));
   }
+  if (item.kind === "loan") {
+    const month = /^\d{4}-\d{2}-\d{2}$/.test(item.day ?? "") ? new Date(`${item.day}T00:00:00Z`) : null;
+    return (LOAN_TITLES[item.code]?.[locale] ?? copy.fallbackTitle)
+      .replace("{person}", () => (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "")
+      .replace("{month}", () =>
+        month
+          ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            }).format(month)
+          : "",
+      );
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -604,6 +641,13 @@ export function bellHref(item: BellItem): string | null {
   }
   if (item.kind === "leave") {
     return /^\/dashboard\/company\/leave(\/types|\/requests\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(
+      item.targetPath,
+    )
+      ? item.targetPath
+      : null;
+  }
+  if (item.kind === "loan") {
+    return /^\/dashboard\/company\/loans(\/rules|\/requests\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(
       item.targetPath,
     )
       ? item.targetPath
@@ -694,13 +738,14 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "workers",
         "leave",
         "overtime",
+        "loan",
         "site-store",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&
         !(
           item.projectId === null &&
-          ["person-paper", "person-correction", "attendance", "workers", "site-store", "leave", "overtime"].includes(
+          ["person-paper", "person-correction", "attendance", "workers", "site-store", "leave", "overtime", "loan"].includes(
             item.kind as string,
           )
         )) ||

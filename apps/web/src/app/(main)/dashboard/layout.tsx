@@ -116,6 +116,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           workers?: unknown;
           leave?: unknown;
           overtime?: unknown;
+          loans?: unknown;
         })
       : null;
   if (people?.enabled === true || people?.canSwitch === true) {
@@ -136,6 +137,10 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   // Spec 378: the same people have a part in overtime.
   if (people?.overtime === true) {
     accessGrants.push({ roleId: "company-overtime", permissionIds: ["company.overtime.open"] });
+  }
+  // Spec 379: people with a record of their own, HR, the directors and whoever records the money.
+  if (people?.loans === true) {
+    accessGrants.push({ roleId: "company-loans", permissionIds: ["company.loans.open"] });
   }
 
   // Spec 366: a contractor's company administrator opens the stores but holds no role grant, so the menu is told here.

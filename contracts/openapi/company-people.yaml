@@ -51,8 +51,8 @@ paths:
                   data:
                     type: object
                     additionalProperties: false
-                    required: [enabled, canSwitch, attendance, workers, leave, overtime]
-                    properties: { enabled: { type: boolean }, canSwitch: { type: boolean }, attendance: { type: boolean }, workers: { type: boolean }, leave: { type: boolean }, overtime: { type: boolean } }
+                    required: [enabled, canSwitch, attendance, workers, leave, overtime, loans]
+                    properties: { enabled: { type: boolean }, canSwitch: { type: boolean }, attendance: { type: boolean }, workers: { type: boolean }, leave: { type: boolean }, overtime: { type: boolean }, loans: { type: boolean } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/Error' }
     put:

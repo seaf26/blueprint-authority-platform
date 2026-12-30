@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Gavel,
   Hammer,
+  HandCoins,
   House,
   IdCard,
   LifeBuoy,
@@ -287,6 +288,15 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
         visibleForGrants: [{ roleId: "company-overtime", permissionId: "company.overtime.open" }],
       },
+      // Spec 379: loans of the company's own people; the marker is added by the dashboard layout.
+      {
+        id: "company-loans",
+        title: "Loans and advances",
+        url: "/dashboard/company/loans",
+        icon: HandCoins,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+        visibleForGrants: [{ roleId: "company-loans", permissionId: "company.loans.open" }],
+      },
       // Spec 373: a contractor's daily-paid workers; the marker is added by the dashboard layout.
       {
         id: "company-workers",
@@ -423,6 +433,7 @@ export function sidebarItemsFor(
     "company-attendance": messages.companyAttendance,
     "company-leave": messages.companyLeave,
     "company-overtime": messages.companyOvertime,
+    "company-loans": messages.companyLoans,
     "company-workers": messages.companyWorkers,
     "company-profile": messages.companyProfile,
     "company-equipment": messages.companyEquipment,

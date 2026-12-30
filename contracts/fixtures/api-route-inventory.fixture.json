@@ -1127,6 +1127,81 @@
       "name": "company-overtime.rules.decide"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/company/loans",
+      "name": "company-loans.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/loans/requests/{loanId}",
+      "name": "company-loans.requests.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/loans/rules",
+      "name": "company-loans.rules.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests",
+      "name": "company-loans.requests.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:approve",
+      "name": "company-loans.requests.approve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:check",
+      "name": "company-loans.requests.check"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:pay",
+      "name": "company-loans.requests.pay"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:refuse",
+      "name": "company-loans.requests.refuse"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:repay",
+      "name": "company-loans.requests.repay"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:send-back",
+      "name": "company-loans.requests.send-back"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:take-out",
+      "name": "company-loans.requests.take-out"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:undo-paid",
+      "name": "company-loans.requests.undo-paid"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/requests/{loanId}/commands:withdraw",
+      "name": "company-loans.requests.withdraw"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/rules",
+      "name": "company-loans.rules.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/loans/rules/versions/{versionId}/commands:decide",
+      "name": "company-loans.rules.decide"
+    },
+    {
       "method": "POST",
       "uri": "api/v1/company/stock/issues/{issueId}/commands:{step}",
       "name": "stock.issues.step"

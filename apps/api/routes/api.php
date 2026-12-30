@@ -3,6 +3,7 @@
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
 use App\Modules\CompanyAttendance\Http\CompanyAttendanceController;
 use App\Modules\CompanyLeave\Http\CompanyLeaveController;
+use App\Modules\CompanyLoans\Http\CompanyLoanController;
 use App\Modules\CompanyOvertime\Http\CompanyOvertimeController;
 use App\Modules\CompanyPeople\Http\CompanyPeopleController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
@@ -731,6 +732,27 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('people/{personId}', [CompanyOvertimeController::class, 'personMonth'])->whereUuid('personId')->name('months.person');
                 Route::post('people/{personId}/commands:check', [CompanyOvertimeController::class, 'checkMonth'])->whereUuid('personId')->middleware('throttle:120,1')->name('months.check');
                 Route::post('people/{personId}/commands:reopen', [CompanyOvertimeController::class, 'reopenMonth'])->whereUuid('personId')->middleware('throttle:60,1')->name('months.reopen');
+            });
+        });
+        // Spec 379: HR part 6, loans and advances. A record only: the app moves no money and suggests no legal limit.
+        Route::prefix('company/loans')->name('company-loans.')->group(function (): void {
+            Route::get('/', [CompanyLoanController::class, 'index'])->name('index');
+            Route::get('rules', [CompanyLoanController::class, 'rules'])->name('rules.index');
+            Route::post('rules', [CompanyLoanController::class, 'enterRules'])->middleware('throttle:30,1')->name('rules.store');
+            Route::post('rules/versions/{versionId}/commands:decide', [CompanyLoanController::class, 'decideRules'])
+                ->whereUuid('versionId')->middleware('throttle:30,1')->name('rules.decide');
+            Route::post('requests', [CompanyLoanController::class, 'ask'])->middleware('throttle:30,1')->name('requests.store');
+            Route::prefix('requests/{loanId}')->whereUuid('loanId')->group(function (): void {
+                Route::get('/', [CompanyLoanController::class, 'show'])->name('requests.show');
+                Route::post('commands:check', [CompanyLoanController::class, 'check'])->middleware('throttle:60,1')->name('requests.check');
+                Route::post('commands:approve', [CompanyLoanController::class, 'approve'])->middleware('throttle:60,1')->name('requests.approve');
+                Route::post('commands:refuse', [CompanyLoanController::class, 'refuse'])->middleware('throttle:60,1')->name('requests.refuse');
+                Route::post('commands:send-back', [CompanyLoanController::class, 'sendBack'])->middleware('throttle:60,1')->name('requests.send-back');
+                Route::post('commands:withdraw', [CompanyLoanController::class, 'withdraw'])->middleware('throttle:60,1')->name('requests.withdraw');
+                Route::post('commands:pay', [CompanyLoanController::class, 'pay'])->middleware('throttle:60,1')->name('requests.pay');
+                Route::post('commands:undo-paid', [CompanyLoanController::class, 'undoPaid'])->middleware('throttle:60,1')->name('requests.undo-paid');
+                Route::post('commands:repay', [CompanyLoanController::class, 'repay'])->middleware('throttle:120,1')->name('requests.repay');
+                Route::post('commands:take-out', [CompanyLoanController::class, 'takeOut'])->middleware('throttle:60,1')->name('requests.take-out');
             });
         });
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])

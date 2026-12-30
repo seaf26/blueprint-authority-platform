@@ -135,7 +135,7 @@ final readonly class LeaveAccess
      * @param  list<string>  $roles
      * @return list<string>
      */
-    private function holders(string $companyId, array $roles, ?string $projectId = null): array
+    public function holders(string $companyId, array $roles, ?string $projectId = null): array
     {
         $now = now();
 

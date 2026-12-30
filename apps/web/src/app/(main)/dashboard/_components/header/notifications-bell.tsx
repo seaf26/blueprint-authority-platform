@@ -13,6 +13,7 @@ import {
   FilePenLineIcon,
   FolderPlusIcon,
   HammerIcon,
+  HandCoinsIcon,
   IdCardIcon,
   type LucideIcon,
   MessageSquareIcon,
@@ -132,6 +133,7 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   workers: HammerIcon,
   leave: CalendarOffIcon,
   overtime: AlarmClockPlusIcon,
+  loan: HandCoinsIcon,
   "site-store": WarehouseIcon,
 };
 
