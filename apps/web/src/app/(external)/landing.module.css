@@ -1509,8 +1509,19 @@ html:has(.landing) {
   display: contents;
 }
 
-@media (max-width: 899px) {
-  /* Phone and tablet: the page links and buttons fold behind one Menu button. */
+/* Small laptops: closer links keep all seven pages on one line. */
+@media (min-width: 1240px) and (max-width: 1339px) {
+  .header {
+    column-gap: 24px;
+  }
+
+  .nav {
+    column-gap: 16px;
+  }
+}
+
+@media (max-width: 1239px) {
+  /* Too narrow for one line: the page links and buttons fold behind one Menu button. */
   .header {
     gap: 0 12px;
   }
@@ -1611,7 +1622,9 @@ html:has(.landing) {
   .menuPanel .headerActions {
     flex-wrap: wrap;
   }
+}
 
+@media (max-width: 899px) {
   /* Phone and tablet: the headline comes first, and the model sits under it. */
   .heroText {
     position: static;
