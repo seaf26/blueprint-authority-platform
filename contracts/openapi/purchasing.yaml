@@ -1,0 +1,790 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority purchasing contract
+  version: 0.1.0-purchasing
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 364 (owner answers 2026-12-23), parts 1 to 5. A contractor company's private suppliers and buying rules, its
+    material requests against signed BOQ lines, and their approval inside the company. Parts 4 and 5: price requests to
+    suppliers by email, their typed offers, and the choice of one, for Directors and Buyers only. Every other company, the owner
+    and the consultant included, gets 404. Nothing here is written to the project activity log. Site people see
+    quantities and dates, never a price.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/purchasing:
+    get:
+      operationId: getCompanyPurchasing
+      summary: >-
+        The company's suppliers, buying rules and the contracts this person can open. Contractor Directors and Buyers only.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Suppliers and rules., content: { application/json: { schema: { $ref: '#/components/schemas/PurchasingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/purchasing/rules:
+    put:
+      operationId: savePurchasingRules
+      summary: >-
+        Set the Buyer's own limit and how many suppliers to ask above it. A Director only. A null limit means the Director approves every order.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RulesCommand' } } } }
+      responses:
+        '200': { description: Suppliers and rules after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PurchasingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/purchasing/suppliers:
+    post:
+      operationId: addPurchasingSupplier
+      summary: >-
+        Add a supplier (recordVersion 0). Names are unique in the company, case ignored (409 DUPLICATE_NAME).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SupplierCommand' } } } }
+      responses:
+        '200': { description: Suppliers and rules after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PurchasingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/purchasing/suppliers/{supplierId}:
+    parameters:
+      - { name: supplierId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: changePurchasingSupplier
+      summary: >-
+        Change a supplier or stop using it (version-checked). Suppliers are never deleted.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SupplierCommand' } } } }
+      responses:
+        '200': { description: Suppliers and rules after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PurchasingEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/material-requests:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMaterialRequests
+      summary: >-
+        BOQ lines with the material each needs, what was asked before, and the company's requests. Quantities only, never a price.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The requests., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendMaterialRequest
+      summary: >-
+        Ask for material on one signed BOQ line. Site Engineers and Site Managers. The caller names the request, so a phone may safely send it twice. Above the need a reason is required (422 REASON_REQUIRED) unless it was saved on a phone.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SendRequest' } } } }
+      responses:
+        '200': { description: This request was already received; nothing was filed twice., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '201': { description: The requests after sending; requestId names the new one., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/material-requests/library-items:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMaterialRequestLibraryItems
+      summary: >-
+        Library items a BOQ line can be linked to, with material names and never a cost. Directors, Buyers and Site Managers.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The items., content: { application/json: { schema: { $ref: '#/components/schemas/LibraryItemsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/material-requests/boq-link:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: linkBoqLineToLibraryItem
+      summary: >-
+        Link a BOQ line to the library item that says which material it needs, or remove the link with null. Different units must be confirmed (422 UNITS_DIFFER).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LinkCommand' } } } }
+      responses:
+        '200': { description: The requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/material-requests/{requestId}:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: resendMaterialRequest
+      summary: >-
+        The writer changes a request that was sent back and sends it again. It keeps its number.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ResendRequest' } } } }
+      responses:
+        '200': { description: The requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/material-requests/{requestId}/commands:decide:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decideMaterialRequest
+      summary: >-
+        Approve or send back (with a note). Nobody decides their own request (403 OWN_REQUEST). If it is now above the need, a Site Manager's approval moves it to the Director (409 NEEDS_DIRECTOR).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecideCommand' } } } }
+      responses:
+        '200': { description: The requests after the decision., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/material-requests/{requestId}/commands:cancel:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelMaterialRequest
+      summary: >-
+        The writer cancels a request not yet approved. A Site Manager or Director cancels an approved one, with a reason.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CancelCommand' } } } }
+      responses:
+        '200': { description: The requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/MaterialRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPriceRequests
+      summary: >-
+        What can still be asked for, and every price request with its offers. Contractor Directors and Buyers only; the company's own site people get 404 too.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The price requests., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: askSuppliersForPrices
+      summary: >-
+        Ask one to ten suppliers for prices on an approved material request. Each supplier with an email address gets its own email. The same id sent again writes to nobody.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AskCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '201': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:add-suppliers:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addPriceRequestSuppliers
+      summary: >-
+        Ask more suppliers, until ten.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AddSuppliersCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:remind:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: remindPriceRequestSuppliers
+      summary: >-
+        Write again to the suppliers who have not answered, at most once a day each (409 NOBODY_TO_REMIND).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RemindCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: offerId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: savePriceRequestOffer
+      summary: >-
+        Type in a supplier's answer, or that it will not offer. Before tax; no tax is ever added.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OfferCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}/file:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: offerId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadPriceRequestOfferFile
+      summary: >-
+        The supplier's own offer file.
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: The file as a download., content: { application/octet-stream: { schema: { type: string, contentMediaType: application/octet-stream } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: attachPriceRequestOfferFile
+      summary: >-
+        Attach or replace the supplier's own offer file.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, file]
+              properties:
+                commandId: { type: string, format: uuid }
+                file: { type: string, contentMediaType: application/octet-stream, description: "PDF, JPEG or PNG up to 10 MB." }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:choose:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: choosePriceRequestOffer
+      summary: >-
+        Choose a complete offer. Not the lowest needs a reason (422 NOT_LOWEST_REASON). Above the Buyer's limit it waits for a Director, and too few suppliers needs a reason (422 FEW_SUPPLIERS_REASON).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChooseCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:decide:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decidePriceRequestChoice
+      summary: >-
+        A Director approves the chosen offer or sends it back with a note. Never their own choice (403 OWN_CHOICE).
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecideCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:cancel:
+    parameters:
+      - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: priceRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelPriceRequest
+      summary: >-
+        Cancel with a reason. Its materials can then be asked for again.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CancelPriceRequestCommand' } } } }
+      responses:
+        '200': { description: The price requests after the change., content: { application/json: { schema: { $ref: '#/components/schemas/PriceRequestsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Error:
+      description: The request was refused.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string, enum: [FORBIDDEN, OWN_REQUEST, OWN_CHOICE, ALREADY_ASKED, NOBODY_TO_REMIND, HAS_PRICE_REQUEST, NOT_LOWEST_REASON, FEW_SUPPLIERS_REASON, VERSION_CONFLICT, DUPLICATE_NAME, NEEDS_DIRECTOR, REASON_REQUIRED, UNITS_DIFFER, VALIDATION_FAILED, NOT_FOUND, UNAUTHENTICATED] }
+            message: { type: string }
+            retryable: { type: boolean }
+    Quantity: { type: string, pattern: '^[0-9]{1,9}([.][0-9]{1,3})?$', description: "Up to three decimals, above zero." }
+    Amount: { type: string, description: "A worked-out quantity with three decimals.", examples: ['126.000'] }
+    Supplier:
+      type: object
+      additionalProperties: false
+      required: [name, sells, contactName, phone, email, paymentDays, taxRegistrationNumber, notes, active]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        sells: { type: [string, 'null'], maxLength: 300 }
+        contactName: { type: [string, 'null'], maxLength: 120 }
+        phone: { type: [string, 'null'], maxLength: 40 }
+        email: { type: [string, 'null'], maxLength: 255 }
+        paymentDays: { type: [integer, 'null'], minimum: 0, maximum: 365 }
+        taxRegistrationNumber: { type: [string, 'null'], maxLength: 40 }
+        notes: { type: [string, 'null'], maxLength: 1000 }
+        active: { type: boolean }
+    SupplierCommand:
+      type: object
+      additionalProperties: false
+      required: [supplier, recordVersion]
+      properties:
+        supplier: { $ref: '#/components/schemas/Supplier' }
+        recordVersion: { type: integer, minimum: 0 }
+    RulesCommand:
+      type: object
+      additionalProperties: false
+      required: [rules, recordVersion]
+      properties:
+        rules:
+          type: object
+          additionalProperties: false
+          required: [buyerLimitMinor, suppliersToAsk]
+          properties:
+            buyerLimitMinor: { type: [integer, 'null'], minimum: 0, maximum: 100000000000, description: "Piastres. Null: the Director approves every order." }
+            suppliersToAsk: { type: integer, minimum: 1, maximum: 10 }
+        recordVersion: { type: integer, minimum: 0 }
+    PurchasingEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [canSetRules, rules, suppliers, contracts]
+          properties:
+            canSetRules: { type: boolean }
+            rules:
+              type: object
+              required: [buyerLimitMinor, currency, suppliersToAsk, recordVersion, updatedAt]
+              properties:
+                buyerLimitMinor: { type: [integer, 'null'] }
+                currency: { type: string }
+                suppliersToAsk: { type: integer }
+                recordVersion: { type: integer }
+                updatedAt: { type: [string, 'null'], format: date-time }
+            suppliers:
+              type: array
+              items:
+                type: object
+                required: [id, recordVersion, name, sells, contactName, phone, email, paymentDays, taxRegistrationNumber, notes, active]
+                properties:
+                  name: { type: string, minLength: 1, maxLength: 160 }
+                  sells: { type: [string, 'null'], maxLength: 300 }
+                  contactName: { type: [string, 'null'], maxLength: 120 }
+                  phone: { type: [string, 'null'], maxLength: 40 }
+                  email: { type: [string, 'null'], maxLength: 255 }
+                  paymentDays: { type: [integer, 'null'], minimum: 0, maximum: 365 }
+                  taxRegistrationNumber: { type: [string, 'null'], maxLength: 40 }
+                  notes: { type: [string, 'null'], maxLength: 1000 }
+                  active: { type: boolean }
+                  id: { type: string, format: uuid }
+                  recordVersion: { type: integer }
+            contracts:
+              type: array
+              items:
+                type: object
+                required: [contractId, projectId, project, requests, waiting, approved]
+                properties:
+                  contractId: { type: string, format: uuid }
+                  projectId: { type: string, format: uuid }
+                  project: { type: string }
+                  requests: { type: integer }
+                  waiting: { type: integer }
+                  approved: { type: integer }
+    LineInput:
+      type: object
+      additionalProperties: false
+      required: [material, detail, unit, quantity]
+      properties:
+        material: { type: string, minLength: 1, maxLength: 160 }
+        detail: { type: [string, 'null'], maxLength: 200 }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+    SendRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, workItemId, neededBy, place, note, overNeedReason, lines]
+      properties:
+        requestId: { type: string, format: uuid }
+        savedOnPhoneAt: { type: string, format: date-time, description: "Present when the request waited on a phone without internet." }
+        workItemId: { type: string, format: uuid }
+        neededBy: { type: string, format: date }
+        place: { type: string, minLength: 1, maxLength: 200 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        overNeedReason: { type: [string, 'null'], maxLength: 1000 }
+        lines: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/LineInput' } }
+    ResendRequest:
+      type: object
+      additionalProperties: false
+      required: [recordVersion, workItemId, neededBy, place, note, overNeedReason, lines]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+        workItemId: { type: string, format: uuid }
+        neededBy: { type: string, format: date }
+        place: { type: string, minLength: 1, maxLength: 200 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        overNeedReason: { type: [string, 'null'], maxLength: 1000 }
+        lines: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/LineInput' } }
+    LinkCommand:
+      type: object
+      additionalProperties: false
+      required: [workItemId, rateItemId, unitsConfirmed]
+      properties:
+        workItemId: { type: string, format: uuid }
+        rateItemId: { type: [string, 'null'], format: uuid }
+        unitsConfirmed: { type: boolean }
+    DecideCommand:
+      type: object
+      additionalProperties: false
+      required: [decision, note, recordVersion]
+      properties:
+        decision: { type: string, enum: [approve, send-back] }
+        note: { type: [string, 'null'], maxLength: 1000, description: "Required to send back." }
+        recordVersion: { type: integer, minimum: 1 }
+    CancelCommand:
+      type: object
+      additionalProperties: false
+      required: [note, recordVersion]
+      properties:
+        note: { type: [string, 'null'], maxLength: 1000, description: "Required for an approved request." }
+        recordVersion: { type: integer, minimum: 1 }
+    AskCommand:
+      type: object
+      additionalProperties: false
+      required: [priceRequestId, materialRequestId, lineIds, supplierIds, answerBy, deliverTo, message]
+      properties:
+        priceRequestId: { type: string, format: uuid }
+        materialRequestId: { type: string, format: uuid }
+        lineIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+        supplierIds: { type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: { type: string, format: uuid } }
+        answerBy: { type: string, format: date }
+        deliverTo: { type: string, minLength: 1, maxLength: 300 }
+        message: { type: [string, 'null'], maxLength: 1000 }
+    AddSuppliersCommand:
+      type: object
+      additionalProperties: false
+      required: [supplierIds, recordVersion]
+      properties:
+        supplierIds: { type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: { type: string, format: uuid } }
+        recordVersion: { type: integer, minimum: 1 }
+    RemindCommand:
+      type: object
+      additionalProperties: false
+      required: [answerBy, recordVersion]
+      properties:
+        answerBy: { type: string, format: date }
+        recordVersion: { type: integer, minimum: 1 }
+    OfferCommand:
+      type: object
+      additionalProperties: false
+      required: [offer, recordVersion]
+      properties:
+        offer: { $ref: '#/components/schemas/OfferInput' }
+        recordVersion: { type: integer, minimum: 1 }
+    OfferInput:
+      type: object
+      additionalProperties: false
+      required: [declined, prices, deliveryMinor, arrivesBy, validUntil, paymentDays, note]
+      properties:
+        declined: { type: boolean, description: "True: the supplier will not offer; everything but the note is then ignored." }
+        prices: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/OfferPrice' } }
+        deliveryMinor: { type: [integer, 'null'], minimum: 0, maximum: 100000000000 }
+        arrivesBy: { type: [string, 'null'], format: date }
+        validUntil: { type: [string, 'null'], format: date }
+        paymentDays: { type: [integer, 'null'], minimum: 0, maximum: 365 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+    OfferPrice:
+      type: object
+      additionalProperties: false
+      required: [lineId, unitPriceMinor]
+      properties:
+        lineId: { type: string, format: uuid }
+        unitPriceMinor: { type: [integer, 'null'], minimum: 1, maximum: 100000000000, description: "Piastres for one unit, before tax. Null: no price for this material." }
+    ChooseCommand:
+      type: object
+      additionalProperties: false
+      required: [offerId, notLowestReason, fewSuppliersReason, recordVersion]
+      properties:
+        offerId: { type: string, format: uuid }
+        notLowestReason: { type: [string, 'null'], maxLength: 1000 }
+        fewSuppliersReason: { type: [string, 'null'], maxLength: 1000 }
+        recordVersion: { type: integer, minimum: 1 }
+    CancelPriceRequestCommand:
+      type: object
+      additionalProperties: false
+      required: [note, recordVersion]
+      properties:
+        note: { type: string, minLength: 1, maxLength: 1000 }
+        recordVersion: { type: integer, minimum: 1 }
+    PriceLine:
+      type: object
+      required: [id, material, detail, unit, quantity]
+      properties:
+        id: { type: string, format: uuid }
+        material: { type: string }
+        detail: { type: [string, 'null'] }
+        unit: { type: string }
+        quantity: { $ref: '#/components/schemas/Amount' }
+        plannedUnitMinor: { type: [integer, 'null'], description: "Only on a price request." }
+    Offer:
+      type: object
+      required: [id, supplierId, supplierName, email, state, prices, deliveryMinor, totalMinor, arrivesBy, validUntil, paymentDays, note, fileName, lastEmailedAt, emailFailed, reminders, answeredAt, answeredBy, canRemind]
+      properties:
+        id: { type: string, format: uuid }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        email: { type: [string, 'null'] }
+        state: { type: string, enum: [asked, priced, declined] }
+        prices: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/OfferPrice' } }
+        deliveryMinor: { type: [integer, 'null'] }
+        totalMinor: { type: [integer, 'null'], description: "With delivery, before tax. Null while a material has no price." }
+        arrivesBy: { type: [string, 'null'], format: date }
+        validUntil: { type: [string, 'null'], format: date }
+        paymentDays: { type: [integer, 'null'] }
+        note: { type: [string, 'null'] }
+        fileName: { type: [string, 'null'] }
+        lastEmailedAt: { type: [string, 'null'], format: date-time }
+        emailFailed: { type: boolean }
+        reminders: { type: integer }
+        answeredAt: { type: [string, 'null'], format: date-time }
+        answeredBy: { type: [string, 'null'] }
+        canRemind: { type: boolean }
+    PriceRequest:
+      type: object
+      required: [id, number, status, materialRequestNumber, itemCode, itemDescription, neededBy, answerBy, deliverTo, message, answersTo, currency, askedBy, askedAt, lines, plannedTotalMinor, offers, lowestTotalMinor, chosenBeforeMinor, choice, decision, approvers, canEdit, canRemind, canDecide, canCancel, recordVersion, history]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        status: { type: string, enum: [asking, waiting-director, chosen, cancelled] }
+        materialRequestNumber: { type: integer }
+        itemCode: { type: string }
+        itemDescription: { type: [string, 'null'] }
+        neededBy: { type: string, format: date }
+        answerBy: { type: string, format: date }
+        deliverTo: { type: string }
+        message: { type: [string, 'null'] }
+        answersTo: { type: string }
+        currency: { type: string }
+        askedBy: { type: string }
+        askedAt: { type: [string, 'null'], format: date-time }
+        lines: { type: array, items: { $ref: '#/components/schemas/PriceLine' } }
+        plannedTotalMinor: { type: [integer, 'null'], description: "From the company's own library, without delivery. Null unless every material is listed there." }
+        offers: { type: array, items: { $ref: '#/components/schemas/Offer' } }
+        lowestTotalMinor: { type: [integer, 'null'] }
+        chosenBeforeMinor: { type: integer, description: "Already chosen for the same material request; counts towards the Buyer's limit." }
+        choice: { type: [object, 'null'], required: [offerId, totalMinor, lowestTotalMinor, limitMinor, notLowestReason, fewSuppliersReason, by, at], properties: { offerId: { type: string, format: uuid }, totalMinor: { type: integer }, lowestTotalMinor: { type: integer }, limitMinor: { type: [integer, 'null'] }, notLowestReason: { type: [string, 'null'] }, fewSuppliersReason: { type: [string, 'null'] }, by: { type: string }, at: { type: [string, 'null'], format: date-time } } }
+        decision: { type: [object, 'null'], required: [result, by, at, note], properties: { result: { type: string, enum: [approved, sent-back] }, by: { type: string }, at: { type: [string, 'null'], format: date-time }, note: { type: [string, 'null'] } } }
+        approvers: { type: array, items: { type: string } }
+        canEdit: { type: boolean }
+        canRemind: { type: boolean }
+        canDecide: { type: boolean }
+        canCancel: { type: boolean }
+        recordVersion: { type: integer }
+        history: { type: array, items: { type: object, required: [action, by, at, note, suppliers], properties: { action: { type: string }, by: { type: string }, at: { type: [string, 'null'], format: date-time }, note: { type: [string, 'null'] }, suppliers: { type: array, items: { type: string } } } } }
+    PriceRequestsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [today, timeZone, answersTo, rules, suppliers, toAsk, priceRequests]
+          properties:
+            priceRequestId: { type: string, format: uuid, description: "The one just sent." }
+            today: { type: string, format: date }
+            timeZone: { type: string }
+            answersTo: { type: string }
+            rules: { type: object, required: [buyerLimitMinor, currency, suppliersToAsk], properties: { buyerLimitMinor: { type: [integer, 'null'] }, currency: { type: string }, suppliersToAsk: { type: integer } } }
+            suppliers: { type: array, items: { type: object, required: [id, name, sells, email], properties: { id: { type: string, format: uuid }, name: { type: string }, sells: { type: [string, 'null'] }, email: { type: [string, 'null'] } } } }
+            toAsk: { type: array, items: { $ref: '#/components/schemas/RequestToAsk' } }
+            priceRequests: { type: array, items: { $ref: '#/components/schemas/PriceRequest' } }
+    RequestToAsk:
+      type: object
+      required: [id, number, itemCode, itemDescription, neededBy, place, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        itemCode: { type: string }
+        itemDescription: { type: [string, 'null'] }
+        neededBy: { type: string, format: date }
+        place: { type: string }
+        lines: { type: array, items: { $ref: '#/components/schemas/PriceLine' } }
+    LibraryItemsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [id, code, nameEn, nameAr, unit, materials]
+                properties:
+                  id: { type: string, format: uuid }
+                  code: { type: string }
+                  nameEn: { type: [string, 'null'] }
+                  nameAr: { type: [string, 'null'] }
+                  unit: { type: string }
+                  materials: { type: array, items: { type: string } }
+    WorkItem:
+      type: object
+      required: [id, code, description, unit, signedQuantity, link, materials, askedBefore, consultantApproval]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        description: { type: string }
+        unit: { type: [string, 'null'] }
+        signedQuantity: { type: [string, 'null'] }
+        link:
+          type: [object, 'null']
+          required: [itemId, code, nameEn, nameAr, unit]
+          properties:
+            itemId: { type: string, format: uuid }
+            code: { type: string }
+            nameEn: { type: [string, 'null'] }
+            nameAr: { type: [string, 'null'] }
+            unit: { type: string }
+        materials:
+          description: The need of the whole line, waste included. Null when it is not known.
+          type: [array, 'null']
+          items:
+            type: object
+            required: [name, unit, need, askedBefore]
+            properties:
+              name: { type: string }
+              unit: { type: string }
+              need: { $ref: '#/components/schemas/Amount' }
+              askedBefore: { $ref: '#/components/schemas/Amount' }
+        askedBefore:
+          type: array
+          items:
+            type: object
+            required: [name, unit, quantity]
+            properties:
+              name: { type: string }
+              unit: { type: string }
+              quantity: { $ref: '#/components/schemas/Amount' }
+        consultantApproval: { type: string, enum: [approved, waiting, refused, none] }
+    MaterialRequest:
+      type: object
+      required: [id, number, round, status, workItemId, itemCode, itemDescription, neededBy, place, note, overNeed, overNeedReason, lines, consultantApproval, requestedBy, submittedAt, savedOnPhoneAt, decidedBy, decidedAt, decisionNote, approverJob, approvers, isMine, canDecide, canResend, canCancel, recordVersion, history]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        round: { type: integer }
+        status: { type: string, enum: [waiting-manager, waiting-director, approved, sent-back, cancelled] }
+        workItemId: { type: string, format: uuid }
+        itemCode: { type: string }
+        itemDescription: { type: [string, 'null'] }
+        neededBy: { type: string, format: date }
+        place: { type: string }
+        note: { type: [string, 'null'] }
+        overNeed: { type: boolean }
+        overNeedReason: { type: [string, 'null'] }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [material, detail, unit, quantity, need, askedBefore, listed, buying]
+            properties:
+              material: { type: string }
+              detail: { type: [string, 'null'] }
+              unit: { type: string }
+              quantity: { $ref: '#/components/schemas/Amount' }
+              need: { type: [string, 'null'] }
+              askedBefore: { $ref: '#/components/schemas/Amount' }
+              listed: { type: [boolean, 'null'], description: "False when the linked library item does not list this material." }
+              buying:
+                type: [object, 'null']
+                description: "How far buying is: never a supplier or a price. Null before suppliers are asked."
+                required: [state, arrivesBy]
+                properties:
+                  state: { type: string, enum: [asking, chosen] }
+                  arrivesBy: { type: [string, 'null'], format: date }
+        consultantApproval: { type: string, enum: [approved, waiting, refused, none] }
+        requestedBy: { type: string }
+        submittedAt: { type: string, format: date-time }
+        savedOnPhoneAt: { type: [string, 'null'], format: date-time }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionNote: { type: [string, 'null'] }
+        approverJob: { type: [string, 'null'], enum: [contractor-site-manager, contractor-director, null] }
+        approvers: { type: array, items: { type: string }, description: "Who can approve it now. Empty: nobody holds that job besides the writer." }
+        isMine: { type: boolean }
+        canDecide: { type: boolean }
+        canResend: { type: boolean }
+        canCancel: { type: boolean }
+        recordVersion: { type: integer }
+        history:
+          type: array
+          items:
+            type: object
+            required: [action, by, at, note]
+            properties:
+              action: { type: string, enum: [sent, sent-back, moved-to-director, approved, cancelled] }
+              by: { type: string }
+              at: { type: string, format: date-time }
+              note: { type: [string, 'null'] }
+    MaterialRequestsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [canAsk, canLink, canOpenPurchasing, today, timeZone, workItems, requests]
+          properties:
+            requestId: { type: string, format: uuid, description: "Only after sending a request." }
+            canAsk: { type: boolean }
+            canLink: { type: boolean }
+            canOpenPurchasing: { type: boolean }
+            today: { type: string, format: date }
+            timeZone: { type: string }
+            workItems: { type: array, items: { $ref: '#/components/schemas/WorkItem' } }
+            requests: { type: array, items: { $ref: '#/components/schemas/MaterialRequest' } }

@@ -196,6 +196,9 @@ use App\Modules\Projects\Http\Controllers\ProjectProfileController;
 use App\Modules\Projects\Http\Controllers\RecordProjectExportController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
+use App\Modules\Purchasing\Http\MaterialRequestController;
+use App\Modules\Purchasing\Http\PriceRequestController;
+use App\Modules\Purchasing\Http\PurchasingController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\AskYourProjectController;
@@ -493,6 +496,49 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.update');
         Route::post('company/price-buildups/{buildupId}/commands:remove', [CompanyRateLibraryController::class, 'removeBuildup'])
             ->whereUuid('buildupId')->middleware('throttle:30,1')->name('company-rates.buildups.remove');
+        // Spec 364: a contractor company's private suppliers, buying rules and material requests.
+        Route::get('company/purchasing', [PurchasingController::class, 'show'])->name('purchasing.company.show');
+        Route::put('company/purchasing/rules', [PurchasingController::class, 'saveRules'])
+            ->middleware('throttle:30,1')->name('purchasing.rules.update');
+        Route::post('company/purchasing/suppliers', [PurchasingController::class, 'storeSupplier'])
+            ->middleware('throttle:60,1')->name('purchasing.suppliers.store');
+        Route::put('company/purchasing/suppliers/{supplierId}', [PurchasingController::class, 'updateSupplier'])
+            ->whereUuid('supplierId')->middleware('throttle:60,1')->name('purchasing.suppliers.update');
+        Route::get('contracts/{contractId}/material-requests', [MaterialRequestController::class, 'index'])
+            ->whereUuid('contractId')->name('purchasing.material-requests.index');
+        Route::post('contracts/{contractId}/material-requests', [MaterialRequestController::class, 'store'])
+            ->whereUuid('contractId')->middleware('throttle:60,1')->name('purchasing.material-requests.store');
+        Route::get('contracts/{contractId}/material-requests/library-items', [MaterialRequestController::class, 'libraryItems'])
+            ->whereUuid('contractId')->name('purchasing.material-requests.library-items');
+        Route::put('contracts/{contractId}/material-requests/boq-link', [MaterialRequestController::class, 'link'])
+            ->whereUuid('contractId')->middleware('throttle:60,1')->name('purchasing.material-requests.boq-link');
+        Route::put('contracts/{contractId}/material-requests/{requestId}', [MaterialRequestController::class, 'update'])
+            ->whereUuid('contractId')->whereUuid('requestId')->middleware('throttle:60,1')->name('purchasing.material-requests.update');
+        Route::post('contracts/{contractId}/material-requests/{requestId}/commands:decide', [MaterialRequestController::class, 'decide'])
+            ->whereUuid('contractId')->whereUuid('requestId')->middleware('throttle:60,1')->name('purchasing.material-requests.decide');
+        Route::post('contracts/{contractId}/material-requests/{requestId}/commands:cancel', [MaterialRequestController::class, 'cancel'])
+            ->whereUuid('contractId')->whereUuid('requestId')->middleware('throttle:60,1')->name('purchasing.material-requests.cancel');
+        // Spec 364 parts 4 and 5: prices from suppliers. Directors and Buyers of the contractor company only.
+        Route::get('contracts/{contractId}/price-requests', [PriceRequestController::class, 'index'])
+            ->whereUuid('contractId')->name('purchasing.price-requests.index');
+        Route::post('contracts/{contractId}/price-requests', [PriceRequestController::class, 'store'])
+            ->whereUuid('contractId')->middleware('throttle:30,1')->name('purchasing.price-requests.store');
+        Route::post('contracts/{contractId}/price-requests/{priceRequestId}/commands:add-suppliers', [PriceRequestController::class, 'addSuppliers'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:30,1')->name('purchasing.price-requests.add-suppliers');
+        Route::post('contracts/{contractId}/price-requests/{priceRequestId}/commands:remind', [PriceRequestController::class, 'remind'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:30,1')->name('purchasing.price-requests.remind');
+        Route::put('contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}', [PriceRequestController::class, 'saveOffer'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->whereUuid('offerId')->middleware('throttle:60,1')->name('purchasing.price-requests.offers.update');
+        Route::post('contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}/file', [PriceRequestController::class, 'attachFile'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->whereUuid('offerId')->middleware('throttle:30,1')->name('purchasing.price-requests.offers.file.store');
+        Route::get('contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}/file', [PriceRequestController::class, 'file'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->whereUuid('offerId')->name('purchasing.price-requests.offers.file.show');
+        Route::post('contracts/{contractId}/price-requests/{priceRequestId}/commands:choose', [PriceRequestController::class, 'choose'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:60,1')->name('purchasing.price-requests.choose');
+        Route::post('contracts/{contractId}/price-requests/{priceRequestId}/commands:decide', [PriceRequestController::class, 'decide'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:60,1')->name('purchasing.price-requests.decide');
+        Route::post('contracts/{contractId}/price-requests/{priceRequestId}/commands:cancel', [PriceRequestController::class, 'cancel'])
+            ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:60,1')->name('purchasing.price-requests.cancel');
         // Spec 366: a contractor company's own stores. Nobody outside the company gets past StockAccess.
         Route::prefix('company/stock')->name('stock.')->group(function (): void {
             Route::get('/', [StockController::class, 'overview'])->name('overview');

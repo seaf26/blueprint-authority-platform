@@ -18,11 +18,19 @@ export const rateLibrary = (handle: string) =>
 export const workCategories = (handle: string) =>
   read<WorkTree>(handle, "/api/v1/company/work-categories", (data) => Array.isArray(data.categories));
 
+/** Spec 364: price build-ups are all costs, so the API closes them to a contractor's site people and document controllers. */
+async function readPriced<T>(handle: string, path: string, valid: (data: T) => boolean): Promise<T | "closed" | null> {
+  const result = await onboardingSessionRequest(handle, "GET", path);
+  if (result.status === "failed" && result.code === "COSTS_HIDDEN") return "closed";
+  const data = result.status === "ok" ? (result.data as T | null) : null;
+  return data && valid(data) ? data : null;
+}
+
 export const priceBuildups = (handle: string) =>
-  read<BuildupList>(handle, "/api/v1/company/price-buildups", (data) => Array.isArray(data.buildups));
+  readPriced<BuildupList>(handle, "/api/v1/company/price-buildups", (data) => Array.isArray(data.buildups));
 
 export const priceBuildup = (handle: string, buildupId: string) =>
-  read<Buildup>(handle, `/api/v1/company/price-buildups/${buildupId}`, (data) => Array.isArray(data.lines));
+  readPriced<Buildup>(handle, `/api/v1/company/price-buildups/${buildupId}`, (data) => Array.isArray(data.lines));
 
 export const outputCheck = (handle: string, contractId: string | null) =>
   read<OutputCheck>(

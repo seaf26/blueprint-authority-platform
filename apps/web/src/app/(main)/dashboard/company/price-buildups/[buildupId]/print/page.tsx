@@ -39,9 +39,13 @@ export default async function Page({ params }: { params: Promise<{ buildupId: st
   ]);
   const company = profile.status === "ok" ? (profile.data as Letterhead) : null;
   const backHref = `/dashboard/company/price-buildups/${buildupId}`;
-  if (!buildup)
+  if (!buildup || buildup === "closed")
     return (
-      <PrintableSheet locale={locale} backHref="/dashboard/company/price-buildups" failed={copy.failed}>
+      <PrintableSheet
+        locale={locale}
+        backHref="/dashboard/company/price-buildups"
+        failed={buildup ? copy.buildupsClosed : copy.buildupsUnavailable}
+      >
         {null}
       </PrintableSheet>
     );

@@ -58,7 +58,7 @@ export function BuildupEditor({ locale, initial }: { locale: DashboardLocale; in
   /** The same pricing as the API, so totals move while typing; the saved figures come back from the API. */
   const priced = lines.map((line) => {
     const item = line.rateItemId ? items.get(line.rateItemId) : undefined;
-    const direct = item ? item.cost.total : numberFrom(line.manualRate);
+    const direct = item ? (item.cost?.total ?? null) : numberFrom(line.manualRate);
     const unitRate = direct === null ? null : round2(direct * factor);
     const quantity = numberFrom(line.quantity);
     const amount = unitRate === null || quantity === null ? null : round2(unitRate * quantity);

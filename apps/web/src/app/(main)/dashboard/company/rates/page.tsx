@@ -44,9 +44,11 @@ export default async function Page() {
         actions={
           contractor && library ? (
             <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline">
-                <Link href="/dashboard/company/price-buildups">{copy.buildupsLink}</Link>
-              </Button>
+              {library?.canSeeCosts ? (
+                <Button asChild variant="outline">
+                  <Link href="/dashboard/company/price-buildups">{copy.buildupsLink}</Link>
+                </Button>
+              ) : null}
               <Button asChild variant="outline">
                 <Link href="/dashboard/company/rates/output">{copy.outputLink}</Link>
               </Button>

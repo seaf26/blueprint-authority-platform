@@ -191,3 +191,17 @@ export function machineBreakdownOutboxItem({ label, now, ...report }) {
     now,
   });
 }
+
+/** Spec 364: a material request written with no signal. The request's own id makes a resend safe on the server. */
+export function materialRequestOutboxItem({ contractId, command, label, now }) {
+  return createItem({
+    id: command.requestId,
+    kind: "material-request",
+    contractId,
+    label,
+    now,
+    steps: [
+      { url: `${contractPath(contractId)}/material-requests`, json: { ...command, savedOnPhoneAt: now.toISOString() } },
+    ],
+  });
+}

@@ -19,6 +19,8 @@ export type BellKind =
   | "team-member-left"
   | "access-ended"
   | "blocker-help"
+  | "material-request"
+  | "price-request"
   | "equipment-paper"
   | "equipment-booking"
   | "equipment-breakdown"
@@ -453,6 +455,42 @@ export const bellCopy = {
   },
 } as const;
 
+/** Spec 364: the contractor company's own material requests. */
+const MATERIAL_REQUEST: Record<string, { en: string; ar: string }> = {
+  "material-request-waiting": {
+    en: "Material request {number} is waiting for your approval.",
+    ar: "طلب المواد {number} بانتظار اعتمادك.",
+  },
+  "material-request-approved": {
+    en: "Your material request {number} was approved.",
+    ar: "تم اعتماد طلب المواد {number} الذي قدمته.",
+  },
+  "material-request-sent-back": {
+    en: "Your material request {number} was sent back to you.",
+    ar: "أُعيد إليك طلب المواد {number}.",
+  },
+  "material-request-to-buy": {
+    en: "Material request {number} is approved and ready for buying.",
+    ar: "تم اعتماد طلب المواد {number} وأصبح جاهزًا للشراء.",
+  },
+};
+
+/** Spec 364: the choice of a supplier's offer. No supplier and no amount, as a bell can show on a locked phone. */
+const PRICE_REQUEST: Record<string, { en: string; ar: string }> = {
+  "price-choice-waiting": {
+    en: "A supplier was chosen for {number}. It is waiting for your approval.",
+    ar: "تم اختيار مورد لطلب الأسعار {number}، وهو بانتظار اعتمادك.",
+  },
+  "price-choice-approved": {
+    en: "Your choice of supplier for {number} was approved.",
+    ar: "تم اعتماد اختيارك للمورد في طلب الأسعار {number}.",
+  },
+  "price-choice-sent-back": {
+    en: "Your choice of supplier for {number} was sent back to you.",
+    ar: "أُعيد إليك اختيار المورد في طلب الأسعار {number}.",
+  },
+};
+
 /** Owner decision 17 Dec 2026: what the blocked person needs from you, per blocker kind. */
 const BLOCKER_WHAT: Record<string, { en: string; ar: string }> = {
   "design.revision-awaiting-ceo": { en: "your CEO decision on this drawing", ar: "قرارك كرئيس تنفيذي على هذه اللوحة" },
@@ -488,6 +526,10 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{person}", item.personLabel ?? "")
       .replace("{subject}", item.drawingNumber ?? item.projectLabel)
       .replace("{what}", BLOCKER_WHAT[item.code]?.[locale] ?? copy.fallbackTitle);
+  }
+  if (item.kind === "material-request" || item.kind === "price-request") {
+    const words = item.kind === "material-request" ? MATERIAL_REQUEST : PRICE_REQUEST;
+    return (words[item.code]?.[locale] ?? copy.fallbackTitle).replace("{number}", item.drawingNumber ?? "");
   }
   if (item.kind === "equipment-paper") {
     const type = PAPER_TYPES.find((known) => item.code === `equipment-paper-${known}`) ?? "other";
@@ -698,6 +740,13 @@ export function bellHref(item: BellItem): string | null {
       )
         ? item.targetPath
         : null;
+    case "material-request":
+    case "price-request":
+      return new RegExp(`^/dashboard/site/${item.kind}s\\?projectId=${item.projectId}&contractId=${U}$`, "i").test(
+        item.targetPath,
+      )
+        ? item.targetPath
+        : null;
     case "design-comment":
       return new RegExp(`^${project}/design/comments/${U}$`, "i").test(item.targetPath) ? item.targetPath : null;
     case "design-revision":
@@ -740,6 +789,8 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "overtime",
         "loan",
         "site-store",
+        "material-request",
+        "price-request",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&

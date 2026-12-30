@@ -173,6 +173,7 @@ final class CompanyRateLibraryController extends Controller
             'inUse' => $this->error('IN_USE', 'It still has items that are switched on. Move or switch them off first.', 409),
             'invalid' => $this->error('VALIDATION_FAILED', 'Some values are not allowed.', 422),
             'denied' => $this->error('FORBIDDEN', 'Only the company administrator, a director, a contracts manager, an estimator, a procurement manager, a project manager or a project director can change the library.', 403),
+            'costsHidden' => $this->error('COSTS_HIDDEN', 'Price build-ups show company costs, which this job does not see.', 403),
             default => $this->error('NOT_FOUND', 'Not found in your company.', 404),
         };
     }

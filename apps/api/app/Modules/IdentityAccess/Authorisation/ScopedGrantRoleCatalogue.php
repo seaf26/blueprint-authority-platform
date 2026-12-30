@@ -38,6 +38,8 @@ final class ScopedGrantRoleCatalogue
         'contractor-site-manager' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
         'contractor-site-engineer' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
         'contractor-document-controller' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
+        // Spec 364: the company's Buyer. Reads purchasing only, so not in the contract chat and no payment claims.
+        'contractor-buyer' => ['company_type' => 'Contractor', 'contexts' => ['contract']],
         // Spec 367: looks after the whole company's machines, which move between projects, so it is given for the company.
         'contractor-equipment-manager' => ['company_type' => 'Contractor', 'contexts' => ['company']],
         // Spec 366: keeps one contract's site store (contract), or the main store and every site store (company).
@@ -235,6 +237,11 @@ final class ScopedGrantRoleCatalogue
             'contract' => [
                 'contract.read', 'payments.ipc.submit', 'site.daily-report.revise', 'site.daily-report.submit', 'site.drawing.submit',
                 'site.ir.submit', 'site.rfi.read', 'site.rfi.submit',
+            ],
+        ],
+        'contractor-buyer' => [
+            'contract' => [
+                'purchasing.read',
             ],
         ],
         'contractor-equipment-manager' => [

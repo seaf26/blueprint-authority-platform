@@ -37,6 +37,10 @@ export interface ProjectRouteInput {
   hideTeamChat?: boolean;
   /** True once the server says this person is site staff on the chosen contract (owner decision 11 Dec 2026). */
   showStaffTasks?: boolean;
+  /** True once the server says this person has a purchasing job on the chosen contract (spec 364). */
+  showMaterialRequests?: boolean;
+  /** True once the server says this person is a Director or Buyer on the chosen contract (spec 364, part 4). */
+  showPriceRequests?: boolean;
   /** True once the server says this person is the contract's Resident Engineer, who reads shared machine papers (spec 367). */
   showMachinePapers?: boolean;
   /** True once the server says this person is from the contractor on this contract, who can report a stopped machine (spec 376). */
@@ -69,8 +73,17 @@ function siteUrl(path: string, projectId: string, contractId?: string) {
 
 export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInput): ProjectRouteStage[] {
   const copy = dashboardMessages[locale].nav;
-  const { projectId, contractId, companyTypes, showStaffTasks, showMachinePapers, showSiteMachines, showBoqSheets } =
-    input;
+  const {
+    projectId,
+    contractId,
+    companyTypes,
+    showStaffTasks,
+    showMachinePapers,
+    showSiteMachines,
+    showBoqSheets,
+    showMaterialRequests,
+    showPriceRequests,
+  } = input;
   const refused = new Set(input.refusedContractPages ?? []);
   const reach = input.reach ?? { kind: "project" };
   const isBusiness = companyTypes.some((type) => BUSINESS.includes(type));
@@ -132,6 +145,28 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
       }
     : { id: "contract", title: copy.stageContract, url: chooseContract, pages: [], needsContract: true };
 
+  const materialRequests: ProjectRoutePage | null =
+    showMaterialRequests && contractId
+      ? {
+          id: "site-material-requests",
+          title: copy.siteMaterialRequests,
+          url: siteUrl("/material-requests", projectId, contractId),
+        }
+      : null;
+  const purchasingPages: ProjectRoutePage[] = [
+    ...(materialRequests ? [materialRequests] : []),
+    ...(showPriceRequests && contractId
+      ? [
+          {
+            id: "site-price-requests",
+            title: copy.sitePriceRequests,
+            url: siteUrl("/price-requests", projectId, contractId),
+            match: /^\/dashboard\/site\/price-requests(\/|$)/,
+          },
+        ]
+      : []),
+  ];
+
   const site: ProjectRouteStage = {
     id: "site",
     title: copy.stageSite,
@@ -161,6 +196,7 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
           ...(showSiteMachines && contractId
             ? [{ id: "site-machines", title: copy.siteMachines, url: siteUrl("/machines", projectId, contractId) }]
             : []),
+          ...purchasingPages,
           ...(showMachinePapers && contractId
             ? [
                 {
@@ -193,6 +229,9 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
   // A tender role sees only its tender; a contract role sees only its contract, its site and its payments.
   if (reach.kind === "tender") return [tender];
   if (reach.kind === "contract") {
+    // A Buyer holds no other job on the contract: every contract page is refused, so only their own pages are listed.
+    if (materialRequests && contractStage.pages.length === 0)
+      return [{ ...site, url: materialRequests.url, pages: purchasingPages }];
     return [contractStage, ...(isBusiness ? [site] : []), payments].filter((stage) => !stage.needsContract);
   }
   return [overview, design, tender, contractStage, ...(isBusiness ? [site] : []), payments, records];

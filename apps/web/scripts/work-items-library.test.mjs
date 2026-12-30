@@ -112,11 +112,11 @@ const items = [
   item("i2", "OLD-07", null, null, "Supply and fix steel door"),
 ];
 
-const render = (locale, canEdit = true) =>
+const render = (locale, canEdit = true, canSeeCosts = true, shown = items) =>
   renderToStaticMarkup(
     React.createElement(RatesWorkspace, {
       locale,
-      initial: { items, canEdit },
+      initial: { items: shown, canEdit, canSeeCosts },
       initialTree: { ...tree, canEdit },
     }),
   );
@@ -139,6 +139,44 @@ test("the English page leads with English and a read-only viewer gets no edit bu
   assert.match(html, /You can read the library/);
   assert.doesNotMatch(html, />Add category</);
   assert.doesNotMatch(html, />Edit</);
+});
+
+test("site people and document controllers read the library with no costs and are told why; readers who may see costs do", () => {
+  const priced = { ...items[0], cost: { material: 44100, labour: 1554, equipment: 0, total: 45654 } };
+  assert.match(render("en", false, true, [priced]), /45,654\.00/);
+  for (const [locale, note] of [
+    ["en", /Costs are not shown to site managers, site engineers and document controllers/],
+    ["ar", /لا تظهر التكاليف لمدير الموقع ومهندس الموقع ومراقب الوثائق/],
+  ]) {
+    const html = render(locale, false, false, [{ ...priced, parts: [], cost: null }]);
+    assert.match(html, /RC-01/);
+    assert.match(html, note);
+    assert.doesNotMatch(html, /Direct cost|التكلفة المباشرة/);
+    assert.doesNotMatch(render(locale, false, true, [priced]), note);
+  }
+});
+
+test("price build-ups leave the menu of site people and document controllers only", () => {
+  const { sidebarItemsFor } = loadTypescript(new URL("../src/navigation/sidebar/sidebar-items.ts", import.meta.url), {
+    "@/lib/i18n/dashboard-locale": loadTypescript(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url)),
+  });
+  const urls = (...roles) =>
+    JSON.stringify(
+      sidebarItemsFor(
+        "en",
+        ["Contractor"],
+        roles.map((roleId) => ({ roleId, permissionIds: ["contract.read"] })),
+      ),
+    );
+  const buildups = /company\/price-buildups/;
+  for (const role of ["contractor-site-manager", "contractor-site-engineer", "contractor-document-controller"]) {
+    assert.doesNotMatch(urls(role), buildups);
+    assert.match(urls(role), /company\/rates/);
+    assert.match(urls(role, "contractor-director"), buildups);
+  }
+  assert.match(urls("contractor-buyer"), buildups);
+  assert.match(urls("contractor-estimator"), buildups);
+  assert.match(urls(), buildups);
 });
 
 test("both languages have the same words, and a name falls back to the other language", () => {

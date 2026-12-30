@@ -32,6 +32,7 @@ const approvedContractFiles = [
   "openapi/company-loans.yaml",
   "openapi/company-people.yaml",
   "openapi/company-rate-library.yaml",
+  "openapi/purchasing.yaml",
   "openapi/equipment.yaml",
   "openapi/stock.yaml",
   "openapi/phases/design.yaml",

@@ -4709,12 +4709,26 @@ export async function siteTeamChanges(handle: string, contractId: string) {
 
 export async function downloadSiteTeamCv(handle: string, contractId: string, changeId: string) {
   if (!SITE_TEAM_UUID.test(contractId) || !SITE_TEAM_UUID.test(changeId)) return { status: "inaccessible" as const };
+  return downloadPrivateFile(
+    handle,
+    `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes/${encodeURIComponent(changeId)}/cv`,
+    "team-cv",
+  );
+}
+
+/** Spec 364: a supplier's own offer file. The caller has checked that all three are ids. */
+export function downloadSupplierOffer(handle: string, contractId: string, priceRequestId: string, offerId: string) {
+  return downloadPrivateFile(
+    handle,
+    `/api/v1/contracts/${contractId}/price-requests/${priceRequestId}/offers/${offerId}/file`,
+    "supplier-offer",
+  );
+}
+
+async function downloadPrivateFile(handle: string, path: string, fallbackName: string) {
+  const url = new URL(path, required("IDENTITY_API_BASE_URL"));
   let credentials = await getSessionCredentials(handle);
   if (!credentials) return { status: "unauthenticated" as const };
-  const url = new URL(
-    `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes/${encodeURIComponent(changeId)}/cv`,
-    required("IDENTITY_API_BASE_URL"),
-  );
   const send = (token: string) =>
     fetch(url, { method: "GET", cache: "no-store", redirect: "error", headers: { Authorization: `Bearer ${token}` } });
   let response: Response;
@@ -4741,7 +4755,7 @@ export async function downloadSiteTeamCv(handle: string, contractId: string, cha
   return {
     status: "ready" as const,
     bytes: await response.arrayBuffer(),
-    contentDisposition: response.headers.get("content-disposition") ?? "attachment; filename=team-cv",
+    contentDisposition: response.headers.get("content-disposition") ?? `attachment; filename=${fallbackName}`,
     contentType: response.headers.get("content-type") ?? "application/octet-stream",
   };
 }

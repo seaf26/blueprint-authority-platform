@@ -168,7 +168,7 @@ paths:
                           required: [id, kind, code, projectId, projectLabel, targetPath, readAt, occurredAt]
                           properties:
                             id: { type: string, format: uuid }
-                            kind: { type: string, enum: [notice, added-to-project, design-comment, design-revision, team-chat-message, team-member-left, access-ended] }
+                            kind: { type: string, enum: [notice, added-to-project, design-comment, design-revision, team-chat-message, team-member-left, access-ended, material-request, price-request] }
                             drawingNumber: { type: string }
                             revisionCode: { type: [string, 'null'] }
                             personLabel: { type: [string, 'null'] }

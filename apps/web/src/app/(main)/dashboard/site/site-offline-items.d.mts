@@ -58,3 +58,7 @@ export function machineBreakdownFields(
 export function machineBreakdownOutboxItem(
   input: Omit<MachineBreakdownReport, "contractId" | "savedAt"> & Base,
 ): OutboxItem;
+
+export function materialRequestOutboxItem(
+  input: Base & { command: Record<string, unknown> & { requestId: string } },
+): OutboxItem;

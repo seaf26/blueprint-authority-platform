@@ -23,6 +23,7 @@ import { SiteInspectionHistory } from "./site-inspection-history";
 import { SiteInspectionQueue } from "./site-inspection-queue";
 import { SiteInspectionRequestForm } from "./site-inspection-request-form";
 import { SiteMachineBreakdownForm } from "./site-machine-breakdown-form";
+import { SiteMaterialRequestForm } from "./site-material-request";
 import { SiteMeetingMinutes } from "./site-meeting-minutes";
 import { SiteNcrWorkflow } from "./site-ncr-workflow";
 import { SiteOutboxList } from "./site-outbox";
@@ -112,6 +113,8 @@ export default async function Page({
           },
           // Spec 376: anyone from the contractor on the site says a machine has stopped, also with no signal.
           { id: "site-machine-breakdown", node: <SiteMachineBreakdownForm locale={locale} /> },
+          // Spec 364: asking for material works without signal, so it sits here with the other site forms.
+          { id: "site-material-request", node: <SiteMaterialRequestForm locale={locale} timeZone={timeZone} /> },
           { id: "site-meeting-minutes", node: <SiteMeetingMinutes locale={locale} timeZone={timeZone} /> },
         ]}
       />

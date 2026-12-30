@@ -41,7 +41,8 @@ export type RateItemInput = {
 export type Cost = { material: number; labour: number; equipment: number; total: number };
 export type RateItem = RateItemInput & {
   id: string;
-  cost: Cost;
+  /** Null, with no parts, for a contractor's site people: they never see costs (spec 364). */
+  cost: Cost | null;
   recordVersion: number;
   updatedAt: string;
   // Spec 359: the work-items library fields. Older items have no subcategory ("Not grouped").
@@ -53,7 +54,7 @@ export type RateItem = RateItemInput & {
   defaultQuantity: number | null;
   active: boolean;
 };
-export type RateLibrary = { items: RateItem[]; canEdit: boolean };
+export type RateLibrary = { items: RateItem[]; canEdit: boolean; canSeeCosts: boolean };
 
 export type BuildupLineInput = {
   ref: string | null;
@@ -406,6 +407,10 @@ export const ratesCopy = {
     issued: "Issued",
     outputLink: "Output check",
     buildupsLink: "Price build-ups",
+    costsHidden: "Costs are not shown to site managers, site engineers and document controllers.",
+    buildupsClosed:
+      "Price build-ups show your company's costs, so site managers, site engineers and document controllers cannot open them. If you need one, ask your director.",
+    buildupsUnavailable: "Price build-ups could not be opened. Reload the page to try again.",
     libraryLink: "Rate library",
   },
   ar: {
@@ -521,6 +526,10 @@ export const ratesCopy = {
     issued: "صادر",
     outputLink: "مراجعة الإنتاجية",
     buildupsLink: "تحليل الأسعار",
+    costsHidden: "لا تظهر التكاليف لمدير الموقع ومهندس الموقع ومراقب الوثائق.",
+    buildupsClosed:
+      "يعرض تحليل الأسعار تكاليف شركتك، لذلك لا يفتحه مدير الموقع ولا مهندس الموقع ولا مراقب الوثائق. إذا احتجت إليه فاسأل مديرك.",
+    buildupsUnavailable: "تعذر فتح تحليل الأسعار. أعد تحميل الصفحة وحاول مرة أخرى.",
     libraryLink: "مكتبة الأسعار",
   },
 } as const;

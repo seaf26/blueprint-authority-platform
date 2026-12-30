@@ -1055,6 +1055,91 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "contractor-buyer",
+    company: "Contractor",
+    roles: ["contractor-buyer"],
+    title: t("Buyer", "مسؤول المشتريات"),
+    who: t(
+      "You buy for your company: you keep the supplier list, ask suppliers for prices and choose an offer.",
+      "تشتري لشركتك: تحفظ قائمة الموردين، وتطلب منهم الأسعار، وتختار العرض.",
+    ),
+    where: [
+      t("Company > Purchasing: your suppliers and the buying rules.", "الشركة > المشتريات: الموردون وقواعد الشراء."),
+      t(
+        "Site > Prices from suppliers: what is ready to buy, and every offer.",
+        "الموقع > أسعار الموردين: المواد الجاهزة للشراء وكل العروض.",
+      ),
+      t(
+        "The bell: material that was approved, and choices sent back to you.",
+        "الجرس: المواد المعتمدة، وما أُعيد إليك من اختيارات.",
+      ),
+    ],
+    tasks: [
+      {
+        title: t("Add a supplier", "إضافة مورد"),
+        steps: [
+          t("Open Purchasing and press Add supplier.", "افتح المشتريات واضغط «أضف موردًا»."),
+          t(
+            "Write the name, what they sell and their email, then press Save supplier.",
+            "اكتب الاسم وماذا يبيع وبريده الإلكتروني، ثم اضغط «احفظ المورد».",
+          ),
+        ],
+      },
+      {
+        title: t("Ask suppliers for prices", "طلب الأسعار من الموردين"),
+        steps: [
+          t(
+            "Open Prices from suppliers and press Ask for prices next to the material.",
+            "افتح أسعار الموردين واضغط «اطلب الأسعار» بجانب المادة.",
+          ),
+          t(
+            "Choose the suppliers, the last day to answer and where to deliver.",
+            "اختر الموردين وآخر يوم للرد ومكان التسليم.",
+          ),
+          t(
+            "Press Send to suppliers. Each one gets its own email. Print the request for a supplier with no email.",
+            "اضغط «أرسل إلى الموردين». يصل إلى كل مورد بريد خاص به. واطبع الطلب للمورد الذي ليس له بريد.",
+          ),
+        ],
+      },
+      {
+        title: t("Type in a supplier's answer", "كتابة رد المورد"),
+        steps: [
+          t("Press Type their price next to the supplier.", "اضغط «اكتب السعر» بجانب المورد."),
+          t(
+            "Write each price before tax, the delivery cost and the day it arrives, then press Save price.",
+            "اكتب كل سعر قبل الضريبة، وتكلفة النقل، وتاريخ الوصول، ثم اضغط «احفظ السعر».",
+          ),
+          t("Attach their offer as a PDF or a photo.", "أرفق عرض المورد كملف PDF أو صورة."),
+        ],
+      },
+      {
+        title: t("Choose an offer", "اختيار عرض"),
+        steps: [
+          t(
+            "Compare the total and the arrival day, then press Choose on one offer.",
+            "قارن الإجمالي وتاريخ الوصول، ثم اضغط «اختر» على أحد العروض.",
+          ),
+          t(
+            "If it is not the lowest, or you asked too few suppliers, write why.",
+            "إذا لم يكن الأقل سعرًا، أو سألت عددًا أقل من الموردين، فاكتب السبب.",
+          ),
+          t("Above your limit, the Director approves it first.", "إذا زاد المبلغ عن سقفك، يعتمده مدير المقاول أولًا."),
+        ],
+      },
+    ],
+    tips: [
+      t(
+        "People on site see the arrival day but never a price or a supplier.",
+        "يرى فريق الموقع تاريخ الوصول فقط، ولا يرى سعرًا ولا موردًا.",
+      ),
+      t(
+        "Only your own company sees purchasing. The owner and the consultant do not.",
+        "لا يرى المشتريات إلا موظفو شركتك. لا يراها المالك ولا الاستشاري.",
+      ),
+    ],
+  },
+  {
     id: "contractor-equipment",
     company: "Contractor",
     roles: ["contractor-equipment-manager"],
@@ -1333,6 +1418,10 @@ export const GUIDE_SCREENS: Readonly<Record<string, GuideText>> = {
   "contractor-storekeeper": t(
     "Your store: what waits for you, then what the store holds.",
     "مخزنك: ما ينتظرك، ثم ما يوجد في المخزن.",
+  ),
+  "contractor-buyer": t(
+    "Prices from suppliers: each offer side by side, before tax.",
+    "أسعار الموردين: العروض جنبًا إلى جنب، قبل الضريبة.",
   ),
   "contractor-equipment": t(
     "Equipment: your machines, where they are, and their papers.",

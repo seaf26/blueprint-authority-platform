@@ -15,6 +15,7 @@ import {
   ListOrdered,
   type LucideIcon,
   ShieldCheck,
+  ShoppingCart,
   Truck,
   Users,
   UsersRound,
@@ -38,6 +39,8 @@ interface NavAccessRequirement {
 interface NavVisibility {
   visibleForCompanyTypes?: readonly string[];
   visibleForGrants?: readonly NavAccessRequirement[];
+  /** All costs: left out for the contractor jobs that see none, unless they hold a cost job too; the API refuses them. */
+  showsCosts?: boolean;
   /** Left out when the dashboard layout adds this marker: the server refused the page to this person. */
   hiddenForGrant?: NavAccessRequirement;
 }
@@ -219,6 +222,8 @@ export const sidebarItems: NavGroup[] = [
             url: "/dashboard/company/price-buildups",
             icon: ListOrdered,
             visibleForCompanyTypes: ["Contractor"],
+            // Spec 364: these pages are all costs, which site people and document controllers never see.
+            showsCosts: true,
           },
         ],
       },
@@ -313,6 +318,18 @@ export const sidebarItems: NavGroup[] = [
         icon: Building2,
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
       },
+      // Spec 364: the contractor's suppliers and buying rules, for its Directors and Buyers only.
+      {
+        id: "company-purchasing",
+        title: "Purchasing",
+        url: "/dashboard/company/purchasing",
+        icon: ShoppingCart,
+        visibleForCompanyTypes: ["Contractor"],
+        visibleForGrants: [
+          { roleId: "contractor-director", permissionId: "contract.read" },
+          { roleId: "contractor-buyer", permissionId: "purchasing.read" },
+        ],
+      },
       // Spec 367 (owner decisions 23 Dec 2026): a contractor's own machines, never shown to another company.
       {
         id: "company-equipment",
@@ -359,6 +376,9 @@ export const sidebarItems: NavGroup[] = [
   },
 ];
 
+const NO_COST_JOBS = ["contractor-site-manager", "contractor-site-engineer", "contractor-document-controller"];
+const COST_JOBS = ["contractor-director", "contractor-contracts-manager", "contractor-estimator", "contractor-buyer"];
+
 function isVisible(
   item: NavVisibility,
   companyTypes: readonly string[],
@@ -367,6 +387,8 @@ function isVisible(
   if (item.visibleForCompanyTypes && !item.visibleForCompanyTypes.some((type) => companyTypes.includes(type))) {
     return false;
   }
+  const holds = (jobs: string[]) => accessGrants.some((grant) => jobs.includes(grant.roleId));
+  if (item.showsCosts && holds(NO_COST_JOBS) && !holds(COST_JOBS)) return false;
   const { hiddenForGrant } = item;
   if (
     hiddenForGrant &&
@@ -415,6 +437,8 @@ export function sidebarItemsFor(
     "site-risks": messages.siteRisks,
     "site-staff-tasks": messages.siteStaffTasks,
     "site-machines": messages.siteMachines,
+    "site-material-requests": messages.siteMaterialRequests,
+    "site-price-requests": messages.sitePriceRequests,
     "site-machine-papers": messages.siteMachinePapers,
     "site-changes": messages.siteChanges,
     payments: messages.payments,
@@ -440,6 +464,7 @@ export function sidebarItemsFor(
     "company-team": messages.companyTeam,
     library: messages.library,
     "company-rates": messages.companyRates,
+    "company-purchasing": messages.companyPurchasing,
     "company-price-buildups": messages.companyPriceBuildups,
     stock: messages.stock,
     "platform-companies": messages.platformCompanies,

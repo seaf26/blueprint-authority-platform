@@ -9,7 +9,8 @@ export function parseProjectReach(value) {
   if (value === undefined) return { kind: "project" };
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   if (value.kind === "project") return { kind: "project" };
-  if (value.kind === "contract" && UUID.test(value.contract_id ?? "")) return { kind: "contract", contractId: value.contract_id };
+  if (value.kind === "contract" && UUID.test(value.contract_id ?? ""))
+    return { kind: "contract", contractId: value.contract_id };
   if (value.kind === "tender" && UUID.test(value.tender_id ?? "")) return { kind: "tender", tenderId: value.tender_id };
   return null;
 }
@@ -22,13 +23,16 @@ export function parseProjectReach(value) {
 export function roleReachedFromGrants(grants, listedProjectIds) {
   const listed = new Set(listedProjectIds);
   const reached = new Map();
-  const ordered = [...(grants ?? [])].sort((a, b) => (a?.scope?.kind === "contract" ? 0 : 1) - (b?.scope?.kind === "contract" ? 0 : 1));
+  const ordered = [...(grants ?? [])].sort(
+    (a, b) => (a?.scope?.kind === "contract" ? 0 : 1) - (b?.scope?.kind === "contract" ? 0 : 1),
+  );
   for (const grant of ordered) {
     // Spec 366: a storekeeper works on the company's Stock page; the project's own pages are closed to that role.
     if (grant?.roleId === "contractor-storekeeper") continue;
     const scope = grant?.scope;
     const projectId = scope?.projectId;
-    if (typeof projectId !== "string" || !UUID.test(projectId) || listed.has(projectId) || reached.has(projectId)) continue;
+    if (typeof projectId !== "string" || !UUID.test(projectId) || listed.has(projectId) || reached.has(projectId))
+      continue;
     if (scope.kind === "contract" && UUID.test(scope.contractId ?? "")) {
       reached.set(projectId, { kind: "contract", contractId: scope.contractId });
     } else if (scope.kind === "tender" && UUID.test(scope.tenderId ?? "")) {
@@ -46,13 +50,13 @@ export function projectEntryHref(projectId, reach, grants = []) {
   const project = `/dashboard/projects/${encodeURIComponent(projectId)}`;
   if (!reach || reach.kind === "project") return project;
   if (reach.kind === "contract") {
-    const canReadContract = (grants ?? []).some(
-      (grant) =>
-        grant?.scope?.kind === "contract" &&
-        grant.scope.contractId === reach.contractId &&
-        Array.isArray(grant.permissionIds) &&
-        grant.permissionIds.includes("contract.read"),
-    );
+    const held = (grants ?? [])
+      .filter((grant) => grant?.scope?.kind === "contract" && grant.scope.contractId === reach.contractId)
+      .flatMap((grant) => (Array.isArray(grant.permissionIds) ? grant.permissionIds : []));
+    const canReadContract = held.includes("contract.read");
+    // Spec 364: a Buyer holds nothing else on the contract, so the project opens on its material requests.
+    if (held.length > 0 && held.every((permission) => permission === "purchasing.read"))
+      return `/dashboard/site/material-requests?contractId=${encodeURIComponent(reach.contractId)}&projectId=${encodeURIComponent(projectId)}`;
     return canReadContract
       ? `${project}/contracts/${encodeURIComponent(reach.contractId)}`
       : `/dashboard/site?contractId=${encodeURIComponent(reach.contractId)}&projectId=${encodeURIComponent(projectId)}`;

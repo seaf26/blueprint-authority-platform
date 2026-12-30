@@ -30,7 +30,8 @@ export default async function Page({ params }: { params: Promise<{ buildupId: st
   if (!handle) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = ratesCopy[locale];
-  const buildup = UUID.test(buildupId) ? await priceBuildup(handle, buildupId) : null;
+  const read = UUID.test(buildupId) ? await priceBuildup(handle, buildupId) : null;
+  const buildup = read === "closed" ? null : read;
   return (
     <PageFrame locale={locale}>
       <PageHeader
@@ -49,7 +50,7 @@ export default async function Page({ params }: { params: Promise<{ buildupId: st
         <Card>
           <CardHeader>
             <CardTitle>{copy.buildupsTitle}</CardTitle>
-            <CardDescription>{copy.failed}</CardDescription>
+            <CardDescription>{read === "closed" ? copy.buildupsClosed : copy.buildupsUnavailable}</CardDescription>
           </CardHeader>
         </Card>
       )}

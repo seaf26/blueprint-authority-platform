@@ -827,7 +827,7 @@ export function RatesWorkspace({
   });
   // Owner request 18 Dec 2026 (cleaner table): the crew-output and cost columns show only when an item shown has one.
   const showOutput = visible.some((item) => item.outputPerDay !== null);
-  const showCost = visible.some((item) => item.cost.total > 0);
+  const showCost = visible.some((item) => (item.cost?.total ?? 0) > 0);
 
   function pick(key: string) {
     setSelected(key);
@@ -1111,7 +1111,12 @@ export function RatesWorkspace({
 
   return (
     <div className="flex flex-col gap-4">
-      {canEdit ? null : <p className="rounded-md border border-dashed p-3 text-sm">{words.readOnly}</p>}
+      {canEdit ? null : (
+        <p className="rounded-md border border-dashed p-3 text-sm">
+          {words.readOnly}
+          {initial.canSeeCosts ? null : ` ${copy.costsHidden}`}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {canEdit ? (
           <Button type="button" disabled={busy} onClick={() => setEditing("new")}>
@@ -1413,7 +1418,7 @@ export function RatesWorkspace({
                         ) : null}
                         {showCost ? (
                           <td className="px-2 py-2.5 text-end font-semibold tabular-nums">
-                            {money(item.cost.total, locale)}
+                            {money(item.cost?.total ?? null, locale)}
                           </td>
                         ) : null}
                         {canEdit ? (

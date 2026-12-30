@@ -768,6 +768,42 @@ paths:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}'
   /api/v1/company/price-buildups/{buildupId}/commands:remove:
     $ref: './company-rate-library.yaml#/paths/~1api~1v1~1company~1price-buildups~1{buildupId}~1commands:remove'
+  /api/v1/company/purchasing:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1company~1purchasing'
+  /api/v1/company/purchasing/rules:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1company~1purchasing~1rules'
+  /api/v1/company/purchasing/suppliers:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1company~1purchasing~1suppliers'
+  /api/v1/company/purchasing/suppliers/{supplierId}:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1company~1purchasing~1suppliers~1{supplierId}'
+  /api/v1/contracts/{contractId}/material-requests:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1material-requests'
+  /api/v1/contracts/{contractId}/material-requests/library-items:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1material-requests~1library-items'
+  /api/v1/contracts/{contractId}/material-requests/boq-link:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1material-requests~1boq-link'
+  /api/v1/contracts/{contractId}/material-requests/{requestId}:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1material-requests~1{requestId}'
+  /api/v1/contracts/{contractId}/material-requests/{requestId}/commands:decide:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1material-requests~1{requestId}~1commands:decide'
+  /api/v1/contracts/{contractId}/material-requests/{requestId}/commands:cancel:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1material-requests~1{requestId}~1commands:cancel'
+  /api/v1/contracts/{contractId}/price-requests:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:add-suppliers:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:add-suppliers'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:remind:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:remind'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1offers~1{offerId}'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}/file:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1offers~1{offerId}~1file'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:choose:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:choose'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:decide:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:decide'
+  /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:cancel:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:cancel'
   /api/v1/contractor-companies:
     $ref: './tender-access.yaml#/paths/~1api~1v1~1contractor-companies'
   /api/v1/me/password-status:

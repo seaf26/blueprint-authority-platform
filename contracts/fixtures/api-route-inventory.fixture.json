@@ -3062,6 +3062,31 @@
       "name": "equipment.services.index"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/company/purchasing",
+      "name": "purchasing.company.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/material-requests",
+      "name": "purchasing.material-requests.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/material-requests/library-items",
+      "name": "purchasing.material-requests.library-items"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/price-requests",
+      "name": "purchasing.price-requests.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}/file",
+      "name": "purchasing.price-requests.offers.file.show"
+    },
+    {
       "method": "PUT",
       "uri": "api/v1/company/equipment/{machineId}/service-plan",
       "name": "equipment.service-plans.update"
@@ -3090,6 +3115,86 @@
       "method": "POST",
       "uri": "api/v1/company/equipment-services/{serviceId}/commands:cancel",
       "name": "equipment.services.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/purchasing/suppliers",
+      "name": "purchasing.suppliers.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/material-requests",
+      "name": "purchasing.material-requests.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/material-requests/{requestId}/commands:cancel",
+      "name": "purchasing.material-requests.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/material-requests/{requestId}/commands:decide",
+      "name": "purchasing.material-requests.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests",
+      "name": "purchasing.price-requests.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:add-suppliers",
+      "name": "purchasing.price-requests.add-suppliers"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:cancel",
+      "name": "purchasing.price-requests.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:choose",
+      "name": "purchasing.price-requests.choose"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:decide",
+      "name": "purchasing.price-requests.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:remind",
+      "name": "purchasing.price-requests.remind"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}/file",
+      "name": "purchasing.price-requests.offers.file.store"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/purchasing/rules",
+      "name": "purchasing.rules.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/purchasing/suppliers/{supplierId}",
+      "name": "purchasing.suppliers.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/material-requests/boq-link",
+      "name": "purchasing.material-requests.boq-link"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/material-requests/{requestId}",
+      "name": "purchasing.material-requests.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/price-requests/{priceRequestId}/offers/{offerId}",
+      "name": "purchasing.price-requests.offers.update"
     }
   ]
 }

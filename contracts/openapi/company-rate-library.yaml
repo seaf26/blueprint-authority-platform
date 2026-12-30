@@ -14,6 +14,9 @@ info:
     Spec 359 (owner answers 2026-12-17): the same library is the work-items library, grouped Category → Subcategory
     (CSI code) → Item in Arabic and English, starting from the Egypt starter set copied into each company on first read.
     Owner procurement managers, owner project managers and consultant project directors edit it too.
+    Spec 364 (owner decision 2026-12-23): a contractor's site managers, site engineers and document controllers read the
+    library without its costs (canSeeCosts false: cost null, parts empty) and price build-ups answer 403
+    COSTS_HIDDEN, unless the person also edits the library or is a Buyer.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
   /api/v1/company/rate-items:
@@ -233,6 +236,7 @@ paths:
       responses:
         '200': { description: The build-ups., content: { application/json: { schema: { $ref: '#/components/schemas/BuildupListEnvelope' } } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
     post:
       operationId: createCompanyPriceBuildup
@@ -256,6 +260,7 @@ paths:
       responses:
         '200': { description: The priced build-up., content: { application/json: { schema: { $ref: '#/components/schemas/BuildupEnvelope' } } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
     put:
       operationId: changeCompanyPriceBuildup
@@ -374,7 +379,8 @@ components:
             defaultQuantity: { type: [number, 'null'] }
             active: { type: boolean }
             cost:
-              type: object
+              description: Null when the reader may not see costs.
+              type: [object, 'null']
               required: [material, labour, equipment, total]
               properties:
                 material: { type: number }
@@ -393,10 +399,11 @@ components:
       properties:
         data:
           type: object
-          required: [items, canEdit]
+          required: [items, canEdit, canSeeCosts]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/RateItem' } }
             canEdit: { type: boolean }
+            canSeeCosts: { type: boolean, description: "False for a contractor's site people and document controllers: every cost is null and parts is empty." }
     WorkGroup:
       type: object
       required: [id, starter, csiCode, nameAr, nameEn, notes, active, recordVersion]

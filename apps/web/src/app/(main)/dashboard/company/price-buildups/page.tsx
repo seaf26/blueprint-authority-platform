@@ -42,13 +42,13 @@ export default async function Page() {
           ) : undefined
         }
       />
-      {list ? (
+      {list && list !== "closed" ? (
         <BuildupListView locale={locale} initial={list} />
       ) : (
         <Card>
           <CardHeader>
             <CardTitle>{copy.buildupsTitle}</CardTitle>
-            <CardDescription>{copy.closed}</CardDescription>
+            <CardDescription>{list === "closed" ? copy.buildupsClosed : copy.closed}</CardDescription>
           </CardHeader>
         </Card>
       )}

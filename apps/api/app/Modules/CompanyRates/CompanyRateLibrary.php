@@ -22,6 +22,9 @@ use Illuminate\Support\Str;
  * Spec 359 (owner answers 17 Dec): the same library is the company's work-items library, grouped Category → Subcategory
  * → Item in Arabic and English, starting from the Egypt starter set. Owners and consultants build BOQs from it too, so
  * their procurement manager, project manager and project director edit it as well.
+ *
+ * Spec 364 (owner decisions 23 Dec 2026): a contractor's site people and document controllers read the library without
+ * its costs, and price build-ups are closed to them.
  */
 final readonly class CompanyRateLibrary
 {
@@ -30,6 +33,9 @@ final readonly class CompanyRateLibrary
         'contractor-director', 'contractor-contracts-manager', 'contractor-estimator',
         'owner-procurement-manager', 'owner-project-manager', 'consultant-project-director',
     ];
+
+    /** Jobs that never see the company's costs, unless the person also edits the library or is a Buyer. */
+    private const COST_HIDDEN_ROLES = ['contractor-site-manager', 'contractor-site-engineer', 'contractor-document-controller'];
 
     /** @var list<string> */
     public const CLOSED_ROLES = ['contractor-storekeeper'];
@@ -65,9 +71,13 @@ final readonly class CompanyRateLibrary
             return ['status' => 'inaccessible'];
         }
 
+        $items = array_values($this->itemRows($member['companyId']));
+        if (! $member['canSeeCosts']) {
+            $items = array_map(static fn (array $item): array => ['parts' => [], 'cost' => null] + $item, $items);
+        }
+
         return ['status' => 'ready', 'result' => [
-            'items' => array_values($this->itemRows($member['companyId'])),
-            'canEdit' => $member['canEdit'],
+            'items' => $items, 'canEdit' => $member['canEdit'], 'canSeeCosts' => $member['canSeeCosts'],
         ]];
     }
 
@@ -226,12 +236,15 @@ final readonly class CompanyRateLibrary
         return $this->remove($user, 'company_rate_items', $itemId, $expectedVersion);
     }
 
-    /** @return array{status:'ready',result:array<string,mixed>}|array{status:'inaccessible'} */
+    /** @return array{status:'ready',result:array<string,mixed>}|array{status:'inaccessible'|'costsHidden'} */
     public function buildups(User $user): array
     {
         $member = $this->member($user);
         if ($member === null) {
             return ['status' => 'inaccessible'];
+        }
+        if (! $member['canSeeCosts']) {
+            return ['status' => 'costsHidden'];
         }
         $rows = DB::table('company_price_buildups')->where('company_id', $member['companyId'])->orderByDesc('updated_at')->get();
         $items = $this->itemRows($member['companyId']);
@@ -250,10 +263,13 @@ final readonly class CompanyRateLibrary
         ]];
     }
 
-    /** @return array{status:'ready',result:array<string,mixed>}|array{status:'inaccessible'} */
+    /** @return array{status:'ready',result:array<string,mixed>}|array{status:'inaccessible'|'costsHidden'} */
     public function buildup(User $user, string $buildupId): array
     {
         $member = $this->member($user);
+        if ($member !== null && ! $member['canSeeCosts']) {
+            return ['status' => 'costsHidden'];
+        }
         $row = $member === null ? null
             : DB::table('company_price_buildups')->where('id', $buildupId)->where('company_id', $member['companyId'])->first();
         if ($member === null || $row === null) {
@@ -393,7 +409,7 @@ final readonly class CompanyRateLibrary
         return ['status' => 'ready', 'result' => ['contracts' => $contracts, 'contractId' => $contractId, 'rows' => $rows, 'summary' => array_values($summary)]];
     }
 
-    /** @return array{accountId:string,companyId:string,canEdit:bool}|null */
+    /** @return array{accountId:string,companyId:string,canEdit:bool,canSeeCosts:bool}|null */
     private function member(User $user): ?array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -402,16 +418,20 @@ final readonly class CompanyRateLibrary
         }
         $now = now();
         $isAdministrator = $this->administration->companyAdministrator($user) !== null;
-        $roles = DB::table('scoped_access_grants')->where('customer_account_id', $account->id)->where('company_id', $account->company_id)
-            ->where('status', 'active')->where('effective_from', '<=', $now)->where('effective_until', '>', $now)
+        $grants = DB::table('scoped_access_grants')->where('customer_account_id', $account->id)->where('company_id', $account->company_id);
+        $roles = (clone $grants)->where('status', 'active')->where('effective_from', '<=', $now)->where('effective_until', '>', $now)
             ->distinct()->pluck('role_id')->all();
         if (! $isAdministrator && $roles !== [] && array_diff($roles, self::CLOSED_ROLES) === []) {
             return null;
         }
+        $canEdit = $isAdministrator || array_intersect($roles, self::EDITOR_ROLES) !== [];
+        // Such a job counts even after it ends, so the costs do not open up again when a contract closes.
+        $canSeeCosts = $canEdit || in_array('contractor-buyer', $roles, true)
+            || ! (clone $grants)->whereIn('role_id', self::COST_HIDDEN_ROLES)->exists();
 
         return [
             'accountId' => (string) $account->id, 'companyId' => (string) $account->company_id,
-            'canEdit' => $isAdministrator || array_intersect($roles, self::EDITOR_ROLES) !== [],
+            'canEdit' => $canEdit, 'canSeeCosts' => $canSeeCosts,
         ];
     }
 
