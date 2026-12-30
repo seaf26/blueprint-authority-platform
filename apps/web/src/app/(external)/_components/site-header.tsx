@@ -10,6 +10,7 @@ import styles from "../landing.module.css";
 import { twoDigits } from "./format";
 import { LandingLocaleButton } from "./landing-locale-button";
 import type { ContactTarget } from "./section-parts";
+import { SiteMenu } from "./site-menu";
 
 export const SIGN_IN = "/auth/v2/login";
 
@@ -67,38 +68,40 @@ export function SiteHeader({
         <BrandMark className="size-[22px] shrink-0" />
         {APP_CONFIG.name}
       </Link>
-      <nav aria-label={copy.nav.label} className={styles.nav}>
-        {sitePages(copy, locale).map((page, index) => (
-          <Link
-            aria-current={page.id === current ? "page" : undefined}
-            className={`${styles.label} ${styles.link} ${styles.navLink}`}
-            href={page.href}
-            key={page.id}
-            prefetch={false}
-          >
-            {page.name} <sup className={styles.navNumber}>{twoDigits(index, locale)}</sup>
-          </Link>
-        ))}
-      </nav>
-      <div className={styles.headerActions}>
-        <LandingLocaleButton className={styles.localeButton} label={copy.otherLanguage.action} target={otherLocale}>
-          {copy.otherLanguage.name}
-        </LandingLocaleButton>
-        {target.external ? (
-          <>
-            <Link className={`${styles.label} ${styles.link} ${styles.headerLink}`} href={SIGN_IN} prefetch={false}>
+      <SiteMenu closeLabel={copy.nav.closeMenu} menuLabel={copy.nav.menu}>
+        <nav aria-label={copy.nav.label} className={styles.nav}>
+          {sitePages(copy, locale).map((page, index) => (
+            <Link
+              aria-current={page.id === current ? "page" : undefined}
+              className={`${styles.label} ${styles.link} ${styles.navLink}`}
+              href={page.href}
+              key={page.id}
+              prefetch={false}
+            >
+              {page.name} <sup className={styles.navNumber}>{twoDigits(index, locale)}</sup>
+            </Link>
+          ))}
+        </nav>
+        <div className={styles.headerActions}>
+          <LandingLocaleButton className={styles.localeButton} label={copy.otherLanguage.action} target={otherLocale}>
+            {copy.otherLanguage.name}
+          </LandingLocaleButton>
+          {target.external ? (
+            <>
+              <Link className={`${styles.label} ${styles.link} ${styles.headerLink}`} href={SIGN_IN} prefetch={false}>
+                {copy.signIn}
+              </Link>
+              <a className={`${styles.label} ${styles.outlineLink}`} href={target.href}>
+                {target.label}
+              </a>
+            </>
+          ) : (
+            <Link className={`${styles.label} ${styles.outlineLink}`} href={SIGN_IN} prefetch={false}>
               {copy.signIn}
             </Link>
-            <a className={`${styles.label} ${styles.outlineLink}`} href={target.href}>
-              {target.label}
-            </a>
-          </>
-        ) : (
-          <Link className={`${styles.label} ${styles.outlineLink}`} href={SIGN_IN} prefetch={false}>
-            {copy.signIn}
-          </Link>
-        )}
-      </div>
+          )}
+        </div>
+      </SiteMenu>
     </header>
   );
 }

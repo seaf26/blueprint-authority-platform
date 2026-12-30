@@ -17,7 +17,15 @@ const en = {
   comingSoon: "Coming soon",
   // Shown in the other language, so a reader who cannot read this page can still find the switch.
   otherLanguage: { name: "عربي", action: "التحويل إلى العربية" },
-  nav: { label: "Primary", platform: "Platform", roles: "Roles", evidence: "Evidence", site: "On site" },
+  nav: {
+    label: "Primary",
+    menu: "Menu",
+    closeMenu: "Close menu",
+    platform: "Platform",
+    roles: "Roles",
+    evidence: "Evidence",
+    site: "On site",
+  },
   pages: {
     home: "Home",
     features: "Features",
@@ -300,7 +308,15 @@ const ar: DashboardLocaleCopy<typeof en> = {
   sample: "مثال",
   comingSoon: "قريبًا",
   otherLanguage: { name: "English", action: "Switch to English" },
-  nav: { label: "القائمة الرئيسية", platform: "المنصة", roles: "الأدوار", evidence: "الدليل", site: "في الموقع" },
+  nav: {
+    label: "القائمة الرئيسية",
+    menu: "القائمة",
+    closeMenu: "إغلاق القائمة",
+    platform: "المنصة",
+    roles: "الأدوار",
+    evidence: "الدليل",
+    site: "في الموقع",
+  },
   pages: {
     home: "الرئيسية",
     features: "المزايا",

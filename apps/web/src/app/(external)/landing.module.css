@@ -1500,7 +1500,110 @@ html:has(.landing) {
   }
 }
 
+/* Wide screens: the Menu button is hidden and its panel dissolves into the header. */
+.menuButton {
+  display: none;
+}
+
+.menuPanel {
+  display: contents;
+}
+
 @media (max-width: 899px) {
+  /* Phone and tablet: the page links and buttons fold behind one Menu button. */
+  .header {
+    gap: 0 16px;
+  }
+
+  .menuButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    margin-inline-start: auto;
+    padding: 0 16px;
+    border: 1px solid var(--landing-line-strong);
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+
+  .menuButton:hover {
+    border-color: var(--foreground);
+  }
+
+  .menuIcon {
+    position: relative;
+    width: 16px;
+    height: 1px;
+    background: currentColor;
+  }
+
+  .menuIcon::before,
+  .menuIcon::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    background: currentColor;
+    transition: transform 0.2s ease;
+  }
+
+  .menuIcon::before {
+    inset-block-start: -5px;
+  }
+
+  .menuIcon::after {
+    inset-block-start: 5px;
+  }
+
+  .menuIcon[data-open="true"] {
+    background: transparent;
+  }
+
+  .menuIcon[data-open="true"]::before {
+    transform: translateY(5px) rotate(45deg);
+  }
+
+  .menuIcon[data-open="true"]::after {
+    transform: translateY(-5px) rotate(-45deg);
+  }
+
+  .menuPanel {
+    display: none;
+    flex: 1 0 100%;
+    flex-direction: column;
+    gap: 16px;
+    padding-block: 4px 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .menuPanel[data-open="true"] {
+    display: flex;
+  }
+
+  .menuPanel .nav {
+    flex-direction: column;
+    flex: none;
+    gap: 0;
+    justify-content: flex-start;
+  }
+
+  .menuPanel .navLink {
+    padding-block: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menuPanel .navLink[aria-current="page"] {
+    box-shadow: none;
+    border-inline-start: 2px solid var(--info);
+    padding-inline-start: 12px;
+  }
+
+  .menuPanel .headerActions {
+    flex-wrap: wrap;
+  }
+
   /* Phone and tablet: the headline comes first, and the model sits under it. */
   .heroText {
     position: static;
