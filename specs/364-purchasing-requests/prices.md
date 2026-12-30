@@ -11,7 +11,7 @@ Both jobs may ask, type prices and choose. Only a Director approves money, and n
 
 ## Part 4. Price request, `/dashboard/site/price-requests`
 
-- Made from one **approved** material request: all its materials, or some of them, because one supplier may sell the
+- Made from one **approved** request to buy: all its materials, or some of them, because one supplier may sell the
   steel and another the cement. A material is in one live price request at a time (409 `ALREADY_ASKED`).
 - Numbered RFQ-001 upward **per company**, because one supplier may hear from several of its projects.
 - Has the last day to answer (today or later), where to deliver, an optional message, and 1 to 10 suppliers in use.
@@ -41,7 +41,7 @@ reach them. Opened only through this page's own address, which checks the person
   price has run out, and when some suppliers have not answered.
 - A written reason is needed when the chosen offer is not the lowest (422 `NOT_LOWEST_REASON`), and when fewer suppliers
   were asked than the company's rule and the total is above the Buyer's limit (422 `FEW_SUPPLIERS_REASON`).
-- **Limit.** Compared with this total plus what was already chosen for the same material request, so one request cut in
+- **Limit.** Compared with this total plus what was already chosen for the same request to buy, so one request cut in
   pieces does not slip under it. No limit set means everything is above it.
 - Within the limit the choice is final. Above it, a Director approves or sends it back with a note; a sent-back one is
   open for prices again. Nobody approves their own choice (403 `OWN_CHOICE`). If no other Director holds the job, the
@@ -52,8 +52,8 @@ reach them. Opened only through this page's own address, which checks the person
 
 ## What site sees
 
-On the material request, beside each material: prices are being asked for, or a supplier is chosen and when it arrives.
-No supplier name, price or limit. An approved material request with a live price request cannot be cancelled until the
+On the request to buy, beside each material: prices are being asked for, or a supplier is chosen and when it arrives.
+No supplier name, price or limit. An approved request to buy with a live price request cannot be cancelled until the
 price request is (409 `HAS_PRICE_REQUEST`).
 
 ## Bell

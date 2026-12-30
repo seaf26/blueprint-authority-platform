@@ -164,7 +164,7 @@ final class PriceRequestTest extends PurchasingTestCase
                     $this->assertStringContainsString($needle, $html);
                 }
                 // No other supplier, BOQ line, project, need, planned cost or limit.
-                foreach ([$other, 'Market', 'C-06', 'Reinforcement', 'Synthetic', 'MR-', '42000', '42,000', '840', 'EGP', 'budget'] as $needle) {
+                foreach ([$other, 'Market', 'C-06', 'Reinforcement', 'Synthetic', 'PR-', '42000', '42,000', '840', 'EGP', 'budget'] as $needle) {
                     $this->assertStringNotContainsString($needle, $html);
                 }
                 $envelope = $mail->envelope();

@@ -6,8 +6,8 @@ info:
   license: { name: Proprietary, identifier: LicenseRef-Proprietary }
   description: >-
     Spec 364 (owner answers 2026-12-23), parts 1 to 5. A contractor company's private suppliers and buying rules, its
-    material requests against signed BOQ lines, and their approval inside the company. Parts 4 and 5: price requests to
-    suppliers by email, their typed offers, and the choice of one, for Directors and Buyers only. Every other company, the owner
+    requests to buy against signed BOQ lines (material-requests in the paths), and their approval inside the company.
+    Parts 4 and 5: price requests to suppliers by email, their typed offers, and the choice of one, for Directors and Buyers only. Every other company, the owner
     and the consultant included, gets 404. Nothing here is written to the project activity log. Site people see
     quantities and dates, never a price.
 servers: [ { url: https://blueprint-authority.local } ]
@@ -184,7 +184,7 @@ paths:
     post:
       operationId: askSuppliersForPrices
       summary: >-
-        Ask one to ten suppliers for prices on an approved material request. Each supplier with an email address gets its own email. The same id sent again writes to nobody.
+        Ask one to ten suppliers for prices on an approved request to buy. Each supplier with an email address gets its own email. The same id sent again writes to nobody.
       security: [ { BearerAuth: [] } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AskCommand' } } } }
       responses:
@@ -878,7 +878,7 @@ components:
         plannedTotalMinor: { type: [integer, 'null'], description: "From the company's own library, without delivery. Null unless every material is listed there." }
         offers: { type: array, items: { $ref: '#/components/schemas/Offer' } }
         lowestTotalMinor: { type: [integer, 'null'] }
-        chosenBeforeMinor: { type: integer, description: "Already chosen for the same material request; counts towards the Buyer's limit." }
+        chosenBeforeMinor: { type: integer, description: "Already chosen for the same request to buy; counts towards the Buyer's limit." }
         choice: { type: [object, 'null'], required: [offerId, totalMinor, lowestTotalMinor, limitMinor, notLowestReason, fewSuppliersReason, by, at], properties: { offerId: { type: string, format: uuid }, totalMinor: { type: integer }, lowestTotalMinor: { type: integer }, limitMinor: { type: [integer, 'null'] }, notLowestReason: { type: [string, 'null'] }, fewSuppliersReason: { type: [string, 'null'] }, by: { type: string }, at: { type: [string, 'null'], format: date-time } } }
         decision: { type: [object, 'null'], required: [result, by, at, note], properties: { result: { type: string, enum: [approved, sent-back] }, by: { type: string }, at: { type: [string, 'null'], format: date-time }, note: { type: [string, 'null'] } } }
         orderNumber: { type: [integer, 'null'], description: "The purchase order made from the chosen offer." }

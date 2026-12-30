@@ -98,3 +98,37 @@ test("site screens carry no price, supplier or limit, and English and Arabic say
   assert.match(site, /keepSiteList\(listKey, fresh\)/);
   assert.match(site, /const optionsOf = \(\{ canAsk, canLink, today, workItems \}/);
 });
+
+test("people read Request to buy everywhere, and never the old name", async () => {
+  const files = [
+    "lib/purchasing/material-requests.ts",
+    "lib/purchasing/price-requests.ts",
+    "lib/purchasing/purchase-orders.ts",
+    "lib/purchasing/purchasing.ts",
+    "lib/purchasing/deliveries.ts",
+    "lib/help/guides.ts",
+    "lib/i18n/dashboard-locale.ts",
+    "lib/i18n/quick-create-copy.ts",
+    "lib/i18n/site-create-copy.ts",
+    "app/(main)/dashboard/site/site-outbox-copy.ts",
+  ];
+  for (const file of files)
+    assert.doesNotMatch(
+      await source(file),
+      /"[^"\n]*(Material requests?\b|material requests?\b|طلبات المواد|طلب المواد|طلب مواد)/,
+      file,
+    );
+  const words = await source("lib/purchasing/material-requests.ts");
+  assert.match(words, /pageTitle: "Requests to buy"/);
+  assert.match(words, /pageTitle: "طلبات الشراء"/);
+  assert.match(words, /`PR-\$\{/);
+  // Stock has its own "Ask for material" button on the same Site page.
+  const stock = await source("lib/i18n/stock-copy.ts");
+  const ask = (text) => [...text.matchAll(/^ {2}ask: "([^"]+)"/gm)].map((found) => found[1]);
+  assert.equal(ask(words).length, 2);
+  for (const label of ask(words)) assert.ok(!ask(stock).includes(label), label);
+  const bell = await source("lib/notifications/bell-copy.ts");
+  const mine = bell.slice(bell.indexOf("const MATERIAL_REQUEST"), bell.indexOf("const PRICE_REQUEST"));
+  assert.equal([...mine.matchAll(/equest to buy \{number\}/g)].length, 4);
+  assert.equal([...mine.matchAll(/طلب الشراء \{number\}/g)].length, 4);
+});

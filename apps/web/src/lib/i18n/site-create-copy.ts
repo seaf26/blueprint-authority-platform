@@ -12,7 +12,7 @@ const en = {
     "site-daily-progress-report": "Daily report",
     "site-machine-breakdown": "A machine has stopped",
     "site-meeting-minutes": "Meeting minutes",
-    "site-material-request": "Material request",
+    "site-material-request": "Request to buy",
   },
 };
 
@@ -33,7 +33,7 @@ export const siteCreateCopy: Record<DashboardLocale, SiteCreateCopy> = {
       "site-daily-progress-report": "التقرير اليومي",
       "site-machine-breakdown": "توقفت معدة",
       "site-meeting-minutes": "محضر اجتماع",
-      "site-material-request": "طلب مواد",
+      "site-material-request": "طلب شراء",
     },
   },
 };

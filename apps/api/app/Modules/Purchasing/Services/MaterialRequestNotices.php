@@ -61,7 +61,7 @@ final readonly class MaterialRequestNotices
                 'code' => $code,
                 'projectId' => (string) $row->project_id,
                 'projectLabel' => $projects[(string) $row->project_id],
-                'drawingNumber' => sprintf('MR-%03d', (int) $row->request_number),
+                'drawingNumber' => sprintf('PR-%03d', (int) $row->request_number),
                 'targetPath' => '/dashboard/site/material-requests?projectId='.$row->project_id.'&contractId='.$contractId,
                 'readAt' => null,
                 'occurredAt' => CarbonImmutable::parse((string) ($row->decided_at ?? ($row->status === 'waiting-director' ? $row->updated_at : $row->submitted_at)))->toISOString(),

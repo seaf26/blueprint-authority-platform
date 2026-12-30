@@ -104,7 +104,7 @@ final class PurchaseOrderTest extends PurchaseOrderTestCase
             foreach (['Purchase order', 'أمر شراء', '16 mm', '40,500.00 EGP', 'Site gate 2, New Cairo', 'Delta Steel'] as $text) {
                 $this->assertStringContainsString($text, $html);
             }
-            foreach (['Synthetic Purchasing', 'C-06', 'RFQ', 'MR-004', 'Synthetic buyer', 'Synthetic director'] as $private) {
+            foreach (['Synthetic Purchasing', 'C-06', 'RFQ', 'PR-004', 'Synthetic buyer', 'Synthetic director'] as $private) {
                 $this->assertStringNotContainsString($private, $html.$mail->envelope()->subject);
             }
 

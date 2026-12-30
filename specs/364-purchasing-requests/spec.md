@@ -1,4 +1,4 @@
-# Purchasing, parts 1 to 3: suppliers and buying rules, material request, approval
+# Purchasing, parts 1 to 3: suppliers and buying rules, request to buy, approval
 
 ## Requirement
 
@@ -14,6 +14,13 @@ suggested):
 6. Site people see quantities and dates, never prices.
 
 Asking for prices and comparing them are parts 4 and 5: see `prices.md`. Orders, deliveries and bills are parts 6 to 8.
+
+## Name on screen
+
+The owner chose **Request to buy** / **طلب شراء** on 30 Dec 2026, so it is not mixed up with Stock's "Ask for material" /
+طلب مادة. Its number is PR-001. A **price request** (طلب أسعار, RFQ-001) goes to suppliers, and a **purchase order**
+(أمر شراء, PO-001) is what the company buys. Routes, tables, events and fields keep the technical name
+`material-request`.
 
 ## Privacy
 
@@ -52,11 +59,11 @@ Asking for prices and comparing them are parts 4 and 5: see `prices.md`. Orders,
   to ask above it (1 to 10, starts at 3). Only a Director changes them. The rules are stored now and used from part 4.
 - Every save is version-checked (409 `VERSION_CONFLICT`); a name in use is 409 `DUPLICATE_NAME`.
 
-### Part 2. Material request, `/dashboard/site/material-requests` and a button on the Site page
+### Part 2. Request to buy, `/dashboard/site/material-requests` and a button on the Site page
 
 - Written by a Site Engineer or Site Manager of the awarded company on an active contract with Site open.
 - One signed BOQ line, the date needed, the place, an optional note, and 1 to 20 materials (material, size or detail,
-  unit, quantity above 0 with up to 3 decimals). Numbered MR-001 upward per contract.
+  unit, quantity above 0 with up to 3 decimals). Numbered PR-001 upward per contract.
 - **What the line needs.** A Director, Buyer or Site Manager links a BOQ line to one item of the company's own "Work
   items & rates" library. Need of a material = signed BOQ quantity × quantity per unit × (1 + waste %). If the two units
   are written differently the person must confirm they are the same unit. Without a link, or if the BOQ line has no signed
@@ -83,7 +90,7 @@ Asking for prices and comparing them are parts 4 and 5: see `prices.md`. Orders,
 - A request that nobody can approve says which job is missing and who can give it.
 - The app warns, and does not block, when no Material Submittal for the BOQ code has been approved by the consultant.
 - The bell tells the person who must approve, the writer when it is decided, and the Buyer when it is approved. It
-  carries only the MR number and the project name.
+  carries only the PR number and the project name.
 
 ## Tables (new, no triggers)
 

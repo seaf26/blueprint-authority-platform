@@ -1,6 +1,6 @@
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
-/** Material requests of a contractor's site and their approval (spec 364): shapes and words, English and Arabic. */
+/** Requests to buy from a contractor's site and their approval (spec 364; named material-request in code): shapes and words, English and Arabic. */
 
 export type ConsultantApproval = "approved" | "waiting" | "refused" | "none";
 export type RequestStatus = "waiting-manager" | "waiting-director" | "approved" | "sent-back" | "cancelled";
@@ -91,7 +91,7 @@ export function isMaterialRequestBoard(value: unknown): value is MaterialRequest
   return typeof board.canAsk === "boolean" && Array.isArray(board.workItems) && Array.isArray(board.requests);
 }
 
-export const requestLabel = (number: number) => `MR-${String(number).padStart(3, "0")}`;
+export const requestLabel = (number: number) => `PR-${String(number).padStart(3, "0")}`;
 
 /** "126.000" as a person reads it: 126, or ١٢٦ on an Arabic screen. */
 export function quantityText(quantity: string, locale: DashboardLocale) {
@@ -101,24 +101,24 @@ export function quantityText(quantity: string, locale: DashboardLocale) {
 }
 
 const en = {
-  pageTitle: "Material requests",
-  intro: "Site asks for the material a BOQ line needs, and one person in your own company approves it.",
+  pageTitle: "Requests to buy",
+  intro: "Site asks your company to buy the material a BOQ line needs, and one person in your own company approves it.",
   privateNote: "Only your company sees these requests. They show quantities and dates, never prices.",
-  pickContract: "Open a contract's Site first, then come back to its material requests.",
-  notAllowed: "Material requests are for the contractor's site team, Director and Buyer on this contract.",
-  loadFailed: "The material requests could not be loaded. Reload the page in a moment.",
+  pickContract: "Open a contract's Site first, then come back to its requests to buy.",
+  notAllowed: "Requests to buy are for the contractor's site team, Director and Buyer on this contract.",
+  loadFailed: "The requests to buy could not be loaded. Reload the page in a moment.",
   openSite: "Open Site",
   openPurchasing: "Suppliers and rules",
   openPrices: "Prices from suppliers",
-  ask: "Ask for material",
+  ask: "Ask to buy material",
   close: "Close",
   form: {
-    title: "Ask for material",
+    title: "Request to buy",
     intro: "Pick the BOQ line the material is for, then say what you need, when and where.",
     changeTitle: "Change {number} and send it again",
     boqLine: "BOQ line",
     pickLine: "Choose a BOQ line",
-    noLines: "This contract has no BOQ lines yet, so material cannot be asked for.",
+    noLines: "This contract has no BOQ lines yet, so a request to buy cannot be made.",
     signed: "Signed quantity: {quantity} {unit}",
     needTitle: "What this line needs",
     needRow: "{name}: needs {need} {unit}, asked before {asked} {unit}",
@@ -147,7 +147,7 @@ const en = {
     checkFields: "Fill in the BOQ line, each material with its unit and quantity, the date and the place.",
     alreadySent: "This request already reached the office with other details. Check the list before sending again.",
     fromPhone: "No signal: these BOQ lines are the copy kept on this phone at {when}.",
-    seeAll: "See all material requests",
+    seeAll: "See all requests to buy",
   },
   approval: {
     approved: "The consultant approved this material.",
@@ -161,7 +161,7 @@ const en = {
     approved: "No approved requests yet.",
     "sent-back": "No request was sent back.",
     cancelled: "No cancelled requests.",
-    all: "No material requests yet.",
+    all: "No requests to buy yet.",
   },
   status: {
     "waiting-manager": "Waiting for the Site Manager",
@@ -248,24 +248,24 @@ const en = {
 };
 
 const ar: typeof en = {
-  pageTitle: "طلبات المواد",
-  intro: "يطلب الموقع المواد التي يحتاجها بند المقايسة، ويعتمدها شخص واحد من شركتك.",
+  pageTitle: "طلبات الشراء",
+  intro: "يطلب الموقع من شركتك شراء المواد التي يحتاجها بند المقايسة، ويعتمد الطلب شخص واحد من شركتك.",
   privateNote: "لا يرى هذه الطلبات إلا شركتك. وهي تعرض الكميات والتواريخ فقط، دون أي أسعار.",
-  pickContract: "افتح صفحة الموقع لأحد العقود أولًا، ثم عد إلى طلبات المواد الخاصة به.",
-  notAllowed: "طلبات المواد لفريق موقع المقاول ومديره ومسؤول المشتريات في هذا العقد.",
-  loadFailed: "تعذّر تحميل طلبات المواد. أعد تحميل الصفحة بعد قليل.",
+  pickContract: "افتح صفحة الموقع لأحد العقود أولًا، ثم عد إلى طلبات الشراء الخاصة به.",
+  notAllowed: "طلبات الشراء لفريق موقع المقاول ومديره ومسؤول المشتريات في هذا العقد.",
+  loadFailed: "تعذّر تحميل طلبات الشراء. أعد تحميل الصفحة بعد قليل.",
   openSite: "افتح الموقع",
   openPurchasing: "الموردون والقواعد",
   openPrices: "أسعار الموردين",
-  ask: "اطلب مواد",
+  ask: "اطلب شراء مواد",
   close: "إغلاق",
   form: {
-    title: "طلب مواد",
+    title: "طلب شراء",
     intro: "اختر بند المقايسة الذي تلزمه المواد، ثم اكتب ما تحتاجه ومتى وأين.",
     changeTitle: "عدّل {number} وأرسله مرة أخرى",
     boqLine: "بند المقايسة",
     pickLine: "اختر بند المقايسة",
-    noLines: "لا توجد بنود مقايسة في هذا العقد بعد، لذلك لا يمكن طلب مواد.",
+    noLines: "لا توجد بنود مقايسة في هذا العقد بعد، لذلك لا يمكن تقديم طلب شراء.",
     signed: "الكمية المتعاقد عليها: {quantity} {unit}",
     needTitle: "ما يحتاجه هذا البند",
     needRow: "{name}: يحتاج {need} {unit}، وطُلب من قبل {asked} {unit}",
@@ -294,7 +294,7 @@ const ar: typeof en = {
     checkFields: "اختر بند المقايسة، واكتب كل مادة مع وحدتها وكميتها، ثم التاريخ والمكان.",
     alreadySent: "وصل هذا الطلب من قبل ببيانات أخرى. راجع القائمة قبل الإرسال مرة أخرى.",
     fromPhone: "لا توجد إشارة: بنود المقايسة هذه من النسخة المحفوظة على الهاتف بتاريخ {when}.",
-    seeAll: "كل طلبات المواد",
+    seeAll: "كل طلبات الشراء",
   },
   approval: {
     approved: "اعتمد الاستشاري هذه المادة.",
@@ -308,7 +308,7 @@ const ar: typeof en = {
     approved: "لا توجد طلبات معتمدة بعد.",
     "sent-back": "لا توجد طلبات معادة.",
     cancelled: "لا توجد طلبات ملغاة.",
-    all: "لا توجد طلبات مواد بعد.",
+    all: "لا توجد طلبات شراء بعد.",
   },
   status: {
     "waiting-manager": "بانتظار مدير الموقع",

@@ -457,23 +457,23 @@ export const bellCopy = {
   },
 } as const;
 
-/** Spec 364: the contractor company's own material requests. */
+/** Spec 364: the contractor company's own requests to buy. */
 const MATERIAL_REQUEST: Record<string, { en: string; ar: string }> = {
   "material-request-waiting": {
-    en: "Material request {number} is waiting for your approval.",
-    ar: "طلب المواد {number} بانتظار اعتمادك.",
+    en: "Request to buy {number} is waiting for your approval.",
+    ar: "طلب الشراء {number} بانتظار اعتمادك.",
   },
   "material-request-approved": {
-    en: "Your material request {number} was approved.",
-    ar: "تم اعتماد طلب المواد {number} الذي قدمته.",
+    en: "Your request to buy {number} was approved.",
+    ar: "تم اعتماد طلب الشراء {number} الذي قدمته.",
   },
   "material-request-sent-back": {
-    en: "Your material request {number} was sent back to you.",
-    ar: "أُعيد إليك طلب المواد {number}.",
+    en: "Your request to buy {number} was sent back to you.",
+    ar: "أُعيد إليك طلب الشراء {number}.",
   },
   "material-request-to-buy": {
-    en: "Material request {number} is approved and ready for buying.",
-    ar: "تم اعتماد طلب المواد {number} وأصبح جاهزًا للشراء.",
+    en: "Request to buy {number} was approved. You can ask suppliers for prices.",
+    ar: "تم اعتماد طلب الشراء {number}. يمكنك الآن طلب الأسعار من الموردين.",
   },
 };
 

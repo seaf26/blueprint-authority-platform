@@ -1091,8 +1091,8 @@ export const GUIDES: readonly Guide[] = [
         "الموقع > أوامر الشراء: ما يجب إرساله، وما في الطريق، وما وصل.",
       ),
       t(
-        "The bell: material that was approved, choices sent back to you, and deliveries.",
-        "الجرس: المواد المعتمدة، وما أُعيد إليك من اختيارات، والتوريدات.",
+        "The bell: requests to buy that were approved, choices sent back to you, and deliveries.",
+        "الجرس: طلبات الشراء المعتمدة، وما أُعيد إليك من اختيارات، والتوريدات.",
       ),
     ],
     tasks: [
@@ -1118,8 +1118,8 @@ export const GUIDES: readonly Guide[] = [
             "اختر الموردين وآخر يوم للرد ومكان التسليم.",
           ),
           t(
-            "Press Send to suppliers. Each one gets its own email. Print the request for a supplier with no email.",
-            "اضغط «أرسل إلى الموردين». يصل إلى كل مورد بريد خاص به. واطبع الطلب للمورد الذي ليس له بريد.",
+            "Press Send to suppliers. Each one gets its own email. Print the price request for a supplier with no email.",
+            "اضغط «أرسل إلى الموردين». يصل إلى كل مورد بريد خاص به. واطبع طلب الأسعار للمورد الذي ليس له بريد.",
           ),
         ],
       },

@@ -234,12 +234,12 @@ final class MaterialRequestTest extends PurchasingTestCase
         $bell = fn (string $who): array => array_values(array_map(static fn (array $item): array => [$item['code'], $item['drawingNumber']],
             array_filter($this->as($who)->getJson('/api/v1/me/notifications')->assertOk()->json('data.items'), static fn (array $item): bool => $item['kind'] === 'material-request')));
         $id = $this->ask('siteEngineer')->assertCreated()->json('data.requestId');
-        $this->assertSame([['material-request-waiting', 'MR-001']], $bell('siteManager'));
+        $this->assertSame([['material-request-waiting', 'PR-001']], $bell('siteManager'));
         $this->assertSame([[], [], []], [$bell('siteEngineer'), $bell('director'), $bell('buyer')]);
         $this->decide('siteManager', $id, 'approve', 1)->assertOk();
         $this->assertSame([], $bell('siteManager'));
-        $this->assertSame([['material-request-approved', 'MR-001']], $bell('siteEngineer'));
-        $this->assertSame([['material-request-to-buy', 'MR-001']], $bell('buyer'));
+        $this->assertSame([['material-request-approved', 'PR-001']], $bell('siteEngineer'));
+        $this->assertSame([['material-request-to-buy', 'PR-001']], $bell('buyer'));
     }
 
     public function test_it_warns_about_material_the_consultant_has_not_approved_but_does_not_block(): void
