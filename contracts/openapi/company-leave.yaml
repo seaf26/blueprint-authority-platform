@@ -1,0 +1,709 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company leave contract
+  version: 0.1.0-company-leave
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 377 (owner request 2026-12-30), HR part 4, while HR is on (spec 368). Leave types and days a year are entered by
+    the company and confirmed by a director; none is supplied, suggested or worked out by the app. The type, the reason, the
+    paper and the days left are for the person and the HR Officer; the manager receives dates and tasks. Nobody answers for
+    themselves. Nothing here says that a day is paid or unpaid. Nothing is ever readable by another company, the project
+    owner included; anything the caller may not open answers 404. Days are days in Egypt.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/leave:
+    get:
+      operationId: readCompanyLeaveOverview
+      summary: 'The caller''s own leave and days, and what waits for them.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Overview' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/types:
+    get:
+      operationId: readCompanyLeaveTypes
+      summary: 'HR Officer or director. The company''s own leave types, every entry of each. The app supplies none.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Types' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: enterCompanyLeaveType
+      summary: 'HR Officer. Enter a type, or a change to one. Nobody can ask for it until a director confirmed it.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TypeInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Types' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/types/versions/{versionId}/commands:decide:
+    parameters: [ { $ref: '#/components/parameters/VersionId' } ]
+    post:
+      operationId: decideCompanyLeaveType
+      summary: 'Director. Confirm or refuse an entry; never by whoever entered it.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TypeDecision' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Types' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/people:
+    parameters: [ { $ref: '#/components/parameters/Year' } ]
+    get:
+      operationId: readCompanyLeavePeople
+      summary: 'HR Officer: everyone''s days of a year. A director, only for the company''s only HR Officer.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/people/{personId}:
+    parameters: [ { $ref: '#/components/parameters/PersonId' }, { $ref: '#/components/parameters/Year' } ]
+    get:
+      operationId: readCompanyLeavePerson
+      summary: 'The same people. The days of one person with every correction, and who answers their requests.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Person' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/people/{personId}/days:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      operationId: changeCompanyLeaveDays
+      summary: 'The same people, never for themselves. Set the days of the year, or add and take off days, with a reason.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DaysInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Person' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/people/{personId}/manager:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    put:
+      operationId: chooseCompanyLeaveManager
+      summary: 'HR Officer. Choose who answers this person; null goes back to the Site Manager or a director.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ManagerInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Person' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests:
+    post:
+      operationId: askCompanyLeave
+      summary: 'The person, or the HR Officer for them. Ask for leave within one calendar year.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AskInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    get:
+      operationId: readCompanyLeaveRequest
+      summary: 'The person, HR, or whoever answers. The manager receives no type, no days left, no reason and no paper.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:agree:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: agreeCompanyLeave
+      summary: 'The person''s manager, never the person or whoever wrote the request for them.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AgreeInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:refuse:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: refuseCompanyLeave
+      summary: 'The manager, and after the manager agreed the HR Officer.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:confirm:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: confirmCompanyLeave
+      summary: 'HR Officer, never for their own leave. Settle the days; the leave then shows in attendance.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:withdraw:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: withdrawCompanyLeave
+      summary: 'The person, until the day before approved leave starts.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:cancel:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: cancelCompanyLeave
+      summary: 'HR Officer. Cancel a request or approved leave, with a reason.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:end-early:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: endCompanyLeaveEarly
+      summary: 'HR Officer. Approved leave gets an earlier last day, with a reason.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EndEarlyInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/commands:remove-paper:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: removeCompanyLeavePaper
+      summary: 'The person until the leave is approved, HR at any time. The file is erased.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/leave/requests/{requestId}/paper:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    get:
+      operationId: openCompanyLeavePaper
+      summary: 'The person and the HR Officer only; every opening is written in the history.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200':
+          description: The paper, never cached.
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addCompanyLeavePaper
+      summary: 'The person or the HR Officer. One PDF, JPG or PNG up to 5 MB; it replaces an earlier one.'
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, record_version]
+              properties: { file: { type: string, format: binary }, record_version: { type: string, pattern: '^[1-9][0-9]{0,8}$' } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    PersonId: { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    RequestId: { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+    VersionId: { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    Year: { name: year, in: query, required: false, description: 'Last year, this year (when left out) or next year.', schema: { type: integer } }
+  responses:
+    Error:
+      description: 'Error envelope with a stable code.'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Overview:
+      description: The caller's leave.
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Overview' } } } } }
+    Types:
+      description: Every leave type of the company.
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Types' } } } } }
+    People:
+      description: People with their days.
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/People' } } } } }
+    Person:
+      description: One person with their days.
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Person' } } } } }
+    Request:
+      description: One request as the caller may read it.
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Request' } } } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, retryable]
+          properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } }
+    LeaveType:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn, daysPerYear, uncountedWeekdays, asksPaper, isOffered, fromYear]
+      properties:
+        nameAr: { type: [string, 'null'], maxLength: 80 }
+        nameEn: { type: [string, 'null'], maxLength: 80 }
+        daysPerYear: { type: [integer, 'null'], minimum: 1, maximum: 366, description: 'Entered by the company. Null: it set no yearly amount.' }
+        uncountedWeekdays: { type: array, maxItems: 6, uniqueItems: true, description: "Days of the week that are not counted, 0 (Sunday) to 6 (Saturday).", items: { type: integer, minimum: 0, maximum: 6 } }
+        asksPaper: { type: boolean }
+        isOffered: { type: boolean }
+        fromYear: { type: integer }
+    TypeInput:
+      type: object
+      additionalProperties: false
+      required: [typeId, type]
+      properties:
+        typeId: { type: [string, 'null'], format: uuid }
+        type: { $ref: '#/components/schemas/LeaveType' }
+    TypeDecision:
+      type: object
+      additionalProperties: false
+      required: [confirm, recordVersion]
+      properties:
+        confirm: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    DaysInput:
+      type: object
+      additionalProperties: false
+      required: [change]
+      properties:
+        change: { $ref: '#/components/schemas/DaysChange' }
+    DaysChange:
+      type: object
+      additionalProperties: false
+      required: [typeId, year, kind, days, reason, lines]
+      properties:
+        typeId: { type: string, format: uuid }
+        year: { type: integer }
+        kind: { type: string, enum: [set, add] }
+        days: { type: number, minimum: -366, maximum: 366, multipleOf: 0.5 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        lines: { type: integer, minimum: 0, description: "How many lines the sender saw for this type and year." }
+    ManagerInput:
+      type: object
+      additionalProperties: false
+      required: [managerId]
+      properties:
+        managerId: { type: [string, 'null'], format: uuid }
+    AskInput:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: { $ref: '#/components/schemas/Ask' }
+    Ask:
+      type: object
+      additionalProperties: false
+      required: [personId, typeId, firstDay, lastDay, reason, coverPersonId]
+      properties:
+        personId: { type: string, format: uuid }
+        typeId: { type: string, format: uuid }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        reason: { type: [string, 'null'], maxLength: 500 }
+        coverPersonId: { type: [string, 'null'], format: uuid }
+    AgreeInput:
+      type: object
+      additionalProperties: false
+      required: [coverPersonId, uncoveredSeen, recordVersion]
+      properties:
+        coverPersonId: { type: [string, 'null'], format: uuid }
+        uncoveredSeen: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason, recordVersion]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 1 }
+    ConfirmInput:
+      type: object
+      additionalProperties: false
+      required: [days, note, recordVersion]
+      properties:
+        days: { type: integer, minimum: 1 }
+        note: { type: [string, 'null'], maxLength: 500 }
+        recordVersion: { type: integer, minimum: 1 }
+    EndEarlyInput:
+      type: object
+      additionalProperties: false
+      required: [lastDay, days, reason, recordVersion]
+      properties:
+        lastDay: { type: string, format: date }
+        days: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 1 }
+    VersionInput:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+    PersonName:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, jobAr, jobEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+    CoverName:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+    Balance:
+      type: object
+      additionalProperties: false
+      required: [typeId, nameAr, nameEn, hasAmount, isOffered, asksPaper, uncountedWeekdays, yearDays, added, taken, waiting, left]
+      properties:
+        typeId: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        hasAmount: { type: boolean }
+        isOffered: { type: boolean }
+        asksPaper: { type: boolean }
+        uncountedWeekdays: { type: array, items: { type: integer } }
+        yearDays: { type: [number, 'null'] }
+        added: { type: number }
+        taken: { type: integer }
+        waiting: { type: integer }
+        left: { type: [number, 'null'], description: 'Null while the days are not entered, and for a type without a yearly amount.' }
+    BalanceWithLines:
+      type: object
+      additionalProperties: false
+      required: [typeId, nameAr, nameEn, hasAmount, isOffered, asksPaper, uncountedWeekdays, yearDays, added, taken, waiting, left, lines]
+      properties:
+        typeId: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        hasAmount: { type: boolean }
+        isOffered: { type: boolean }
+        asksPaper: { type: boolean }
+        uncountedWeekdays: { type: array, items: { type: integer } }
+        yearDays: { type: [number, 'null'] }
+        added: { type: number }
+        taken: { type: integer }
+        waiting: { type: integer }
+        left: { type: [number, 'null'], description: 'Null while the days are not entered, and for a type without a yearly amount.' }
+        lines: { type: array, items: { $ref: '#/components/schemas/DayLine' } }
+    DayLine:
+      type: object
+      additionalProperties: false
+      required: [id, kind, days, reason, by, at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [set, add] }
+        days: { type: number }
+        reason: { type: string }
+        by: { type: [string, 'null'] }
+        at: { type: string }
+    Types:
+      type: object
+      additionalProperties: false
+      required: [thisYear, canEnter, canDecide, hasDirector, types]
+      properties:
+        thisYear: { type: integer }
+        canEnter: { type: boolean }
+        canDecide: { type: boolean }
+        hasDirector: { type: boolean }
+        types: { type: array, items: { $ref: '#/components/schemas/TypeRow' } }
+    TypeRow:
+      type: object
+      additionalProperties: false
+      required: [id, inForceId, entries]
+      properties:
+        id: { type: string, format: uuid }
+        inForceId: { type: [string, 'null'], format: uuid }
+        entries: { type: array, items: { $ref: '#/components/schemas/TypeEntry' } }
+    TypeEntry:
+      type: object
+      additionalProperties: false
+      required: [nameAr, nameEn, daysPerYear, uncountedWeekdays, asksPaper, isOffered, fromYear, id, state, enteredBy, enteredAt, decidedBy, decidedAt, mayDecide, recordVersion]
+      properties:
+        nameAr: { type: [string, 'null'], maxLength: 80 }
+        nameEn: { type: [string, 'null'], maxLength: 80 }
+        daysPerYear: { type: [integer, 'null'], minimum: 1, maximum: 366, description: 'Entered by the company. Null: it set no yearly amount.' }
+        uncountedWeekdays: { type: array, maxItems: 6, uniqueItems: true, description: "Days of the week that are not counted, 0 (Sunday) to 6 (Saturday).", items: { type: integer, minimum: 0, maximum: 6 } }
+        asksPaper: { type: boolean }
+        isOffered: { type: boolean }
+        fromYear: { type: integer }
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, confirmed, refused, replaced] }
+        enteredBy: { type: [string, 'null'] }
+        enteredAt: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'] }
+        mayDecide: { type: boolean }
+        recordVersion: { type: integer }
+    People:
+      type: object
+      additionalProperties: false
+      required: [year, thisYear, isHr, people]
+      properties:
+        year: { type: integer }
+        thisYear: { type: integer }
+        isHr: { type: boolean }
+        people: { type: array, items: { $ref: '#/components/schemas/PersonDays' } }
+    PersonDays:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, jobAr, jobEn, types]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+        types: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+    PersonDates:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, jobAr, jobEn, startedOn, leftOn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+        startedOn: { type: [string, 'null'], format: date }
+        leftOn: { type: [string, 'null'], format: date }
+    Person:
+      type: object
+      additionalProperties: false
+      required: [year, thisYear, person, mayChange, mayChooseManager, managerId, managers, choices, types]
+      properties:
+        year: { type: integer }
+        thisYear: { type: integer }
+        person: { $ref: '#/components/schemas/PersonDates' }
+        mayChange: { type: boolean }
+        mayChooseManager: { type: boolean }
+        managerId: { type: [string, 'null'], format: uuid }
+        managers: { type: array, items: { type: string } }
+        choices: { type: array, items: { $ref: '#/components/schemas/PersonName' } }
+        types: { type: array, items: { $ref: '#/components/schemas/BalanceWithLines' } }
+    RequestType:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, asksPaper]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        asksPaper: { type: boolean }
+    Paper:
+      type: object
+      additionalProperties: false
+      required: [name, mediaType]
+      properties:
+        name: { type: string }
+        mediaType: { type: string }
+    RequestBrief:
+      type: object
+      additionalProperties: false
+      required: [id, state, person, firstDay, lastDay, askedLastDay, days, type, cover, askedAt, enteredBy, agreedBy, agreedAt, confirmedBy, confirmedAt, closedBy, closedAt, answer, reason, paper, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, agreed, approved, refused, withdrawn, cancelled] }
+        person: { $ref: '#/components/schemas/PersonName' }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        askedLastDay: { type: string, format: date }
+        days: { type: integer }
+        type: { oneOf: [ { $ref: '#/components/schemas/RequestType' }, { type: 'null' } ] }
+        cover: { oneOf: [ { $ref: '#/components/schemas/CoverName' }, { type: 'null' } ] }
+        askedAt: { type: string }
+        enteredBy: { type: [string, 'null'] }
+        agreedBy: { type: [string, 'null'] }
+        agreedAt: { type: [string, 'null'] }
+        confirmedBy: { type: [string, 'null'] }
+        confirmedAt: { type: [string, 'null'] }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'] }
+        answer: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        paper: { oneOf: [ { $ref: '#/components/schemas/Paper' }, { type: 'null' } ] }
+        recordVersion: { type: integer }
+    Task:
+      type: object
+      additionalProperties: false
+      required: [id, number, title, dueDate, project]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        title: { type: string }
+        dueDate: { type: string, format: date }
+        project: { type: [string, 'null'] }
+    OtherMark:
+      type: object
+      additionalProperties: false
+      required: [day, status]
+      properties:
+        day: { type: string, format: date }
+        status: { type: string, enum: [present, absent, leave] }
+    HistoryLine:
+      type: object
+      additionalProperties: false
+      required: [id, action, by, at, details, reason]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        by: { type: [string, 'null'] }
+        at: { type: string }
+        details: { type: [object, 'null'] }
+        reason: { type: [string, 'null'] }
+    Request:
+      type: object
+      additionalProperties: false
+      required: [id, state, person, firstDay, lastDay, askedLastDay, days, type, cover, askedAt, enteredBy, agreedBy, agreedAt, confirmedBy, confirmedAt, closedBy, closedAt, answer, reason, paper, recordVersion, today, isMe, waitsFor, mayAgree, mayConfirm, mayRefuse, mayWithdraw, mayCancel, mayEndEarly, mayAddPaper, mayRemovePaper, tasks, colleagues, countedDays, balance, otherMarks, history]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, agreed, approved, refused, withdrawn, cancelled] }
+        person: { $ref: '#/components/schemas/PersonName' }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        askedLastDay: { type: string, format: date }
+        days: { type: integer }
+        type: { oneOf: [ { $ref: '#/components/schemas/RequestType' }, { type: 'null' } ] }
+        cover: { oneOf: [ { $ref: '#/components/schemas/CoverName' }, { type: 'null' } ] }
+        askedAt: { type: string }
+        enteredBy: { type: [string, 'null'] }
+        agreedBy: { type: [string, 'null'] }
+        agreedAt: { type: [string, 'null'] }
+        confirmedBy: { type: [string, 'null'] }
+        confirmedAt: { type: [string, 'null'] }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'] }
+        answer: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        paper: { oneOf: [ { $ref: '#/components/schemas/Paper' }, { type: 'null' } ] }
+        recordVersion: { type: integer }
+        today: { type: string, format: date }
+        isMe: { type: boolean }
+        waitsFor: { type: array, items: { type: string } }
+        mayAgree: { type: boolean }
+        mayConfirm: { type: boolean }
+        mayRefuse: { type: boolean }
+        mayWithdraw: { type: boolean }
+        mayCancel: { type: boolean }
+        mayEndEarly: { type: boolean }
+        mayAddPaper: { type: boolean }
+        mayRemovePaper: { type: boolean }
+        tasks: { oneOf: [ { type: array, items: { $ref: '#/components/schemas/Task' } }, { type: 'null' } ] }
+        colleagues: { type: array, items: { $ref: '#/components/schemas/PersonName' } }
+        countedDays: { type: [integer, 'null'] }
+        balance: { oneOf: [ { $ref: '#/components/schemas/Balance' }, { type: 'null' } ] }
+        otherMarks: { type: array, items: { $ref: '#/components/schemas/OtherMark' } }
+        history: { type: array, items: { $ref: '#/components/schemas/HistoryLine' } }
+    Year:
+      type: object
+      additionalProperties: false
+      required: [year, types]
+      properties:
+        year: { type: integer }
+        types: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [personId, managers, years, requests]
+      properties:
+        personId: { type: string, format: uuid }
+        managers: { type: array, items: { type: string } }
+        years: { type: array, items: { $ref: '#/components/schemas/Year' } }
+        requests: { type: array, items: { $ref: '#/components/schemas/RequestBrief' } }
+    Covering:
+      type: object
+      additionalProperties: false
+      required: [id, person, firstDay, lastDay, tasks]
+      properties:
+        id: { type: string, format: uuid }
+        person: { $ref: '#/components/schemas/PersonName' }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [today, earliest, isHr, isDirector, handlesDays, typesWaiting, me, colleagues, toAgree, toConfirm, agreed, away, covering]
+      properties:
+        today: { type: string, format: date }
+        earliest: { type: string, format: date }
+        isHr: { type: boolean }
+        isDirector: { type: boolean }
+        handlesDays: { type: boolean }
+        typesWaiting: { type: integer }
+        me: { oneOf: [ { $ref: '#/components/schemas/Me' }, { type: 'null' } ] }
+        colleagues: { type: array, items: { $ref: '#/components/schemas/PersonName' } }
+        toAgree: { type: array, items: { $ref: '#/components/schemas/RequestBrief' } }
+        toConfirm: { type: array, items: { $ref: '#/components/schemas/RequestBrief' } }
+        agreed: { type: array, items: { $ref: '#/components/schemas/RequestBrief' } }
+        away: { type: array, items: { $ref: '#/components/schemas/RequestBrief' } }
+        covering: { type: array, items: { $ref: '#/components/schemas/Covering' } }

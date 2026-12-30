@@ -11,7 +11,7 @@ export type Mark = {
   status: MarkStatus;
   cameAt: string | null;
   leftAt: string | null;
-  source: "roll-call" | "self" | "machine" | "correction";
+  source: "roll-call" | "self" | "machine" | "correction" | "leave";
   by: string | null;
   savedOnPhoneAt: string | null;
   receivedAt: string;
@@ -34,11 +34,16 @@ export type AttendanceOverview = {
   today: string;
   firstDay: string;
   canManage: boolean;
-  me: { personId: string; mark: Mark | null; canPress: boolean } | null;
+  me: { personId: string; mark: Mark | null; onLeave: boolean; canPress: boolean } | null;
   places: AttendancePlace[];
 };
 
-export type AttendancePerson = PersonName & { hasSignIn: boolean; safetyEnded: boolean; mark: Mark | null };
+export type AttendancePerson = PersonName & {
+  hasSignIn: boolean;
+  safetyEnded: boolean;
+  mark: Mark | null;
+  onLeave: boolean;
+};
 
 export type AttendanceDay = {
   place: { id: string; label: string | null };
@@ -61,6 +66,8 @@ export type AttendanceMonth = {
   canManage: boolean;
   isMe: boolean;
   days: { day: string; place: { id: string; label: string | null }; closed: boolean; mark: Mark }[];
+  /** Approved leave that touches this month (spec 377). */
+  leave: { first: string; last: string }[];
 };
 
 export const dayUrl = (placeId: string, day: string) => `/api/company/attendance/places/${placeId}/days/${day}`;

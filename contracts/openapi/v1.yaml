@@ -642,6 +642,40 @@ paths:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1headcount'
   /api/v1/company/workers/places/{placeId}/weeks/{day}:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1weeks~1{day}'
+  /api/v1/company/leave:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave'
+  /api/v1/company/leave/types:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1types'
+  /api/v1/company/leave/types/versions/{versionId}/commands:decide:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1types~1versions~1{versionId}~1commands:decide'
+  /api/v1/company/leave/people:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1people'
+  /api/v1/company/leave/people/{personId}:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1people~1{personId}'
+  /api/v1/company/leave/people/{personId}/days:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1people~1{personId}~1days'
+  /api/v1/company/leave/people/{personId}/manager:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1people~1{personId}~1manager'
+  /api/v1/company/leave/requests:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests'
+  /api/v1/company/leave/requests/{requestId}:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}'
+  /api/v1/company/leave/requests/{requestId}/commands:agree:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:agree'
+  /api/v1/company/leave/requests/{requestId}/commands:refuse:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:refuse'
+  /api/v1/company/leave/requests/{requestId}/commands:confirm:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:confirm'
+  /api/v1/company/leave/requests/{requestId}/commands:withdraw:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:withdraw'
+  /api/v1/company/leave/requests/{requestId}/commands:cancel:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:cancel'
+  /api/v1/company/leave/requests/{requestId}/commands:end-early:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:end-early'
+  /api/v1/company/leave/requests/{requestId}/commands:remove-paper:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1commands:remove-paper'
+  /api/v1/company/leave/requests/{requestId}/paper:
+    $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave~1requests~1{requestId}~1paper'
   /api/v1/company/attendance:
     $ref: './company-attendance.yaml#/paths/~1api~1v1~1company~1attendance'
   /api/v1/company/attendance/commands:press:

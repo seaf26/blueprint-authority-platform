@@ -43,6 +43,36 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/leave",
+      "name": "company-leave.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/leave/people",
+      "name": "company-leave.people.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/leave/people/{personId}",
+      "name": "company-leave.people.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/leave/requests/{requestId}",
+      "name": "company-leave.requests.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/leave/requests/{requestId}/paper",
+      "name": "company-leave.requests.paper.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/leave/types",
+      "name": "company-leave.types.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/members",
       "name": "identity-access.company.members"
     },
@@ -955,6 +985,66 @@
       "method": "POST",
       "uri": "api/v1/company/equipment/{machineId}/papers",
       "name": "equipment.papers.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/people/{personId}/days",
+      "name": "company-leave.people.days"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests",
+      "name": "company-leave.requests.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:agree",
+      "name": "company-leave.requests.agree"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:cancel",
+      "name": "company-leave.requests.cancel"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:confirm",
+      "name": "company-leave.requests.confirm"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:end-early",
+      "name": "company-leave.requests.end-early"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:refuse",
+      "name": "company-leave.requests.refuse"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:remove-paper",
+      "name": "company-leave.requests.paper.remove"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/commands:withdraw",
+      "name": "company-leave.requests.withdraw"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/requests/{requestId}/paper",
+      "name": "company-leave.requests.paper.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/types",
+      "name": "company-leave.types.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/leave/types/versions/{versionId}/commands:decide",
+      "name": "company-leave.types.decide"
     },
     {
       "method": "POST",
@@ -2380,6 +2470,11 @@
       "method": "PUT",
       "uri": "api/v1/company/equipment/{machineId}",
       "name": "equipment.machines.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/leave/people/{personId}/manager",
+      "name": "company-leave.people.manager"
     },
     {
       "method": "PUT",

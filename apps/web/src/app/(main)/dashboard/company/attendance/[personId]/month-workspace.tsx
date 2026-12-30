@@ -9,7 +9,13 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { AttendanceMonth, Mark } from "@/lib/company/attendance";
 import { shiftMonth } from "@/lib/company/attendance-marks.mjs";
 import { dayText, sendPeople } from "@/lib/company/people";
-import { amountText, attendanceError, companyAttendanceCopy, joinFacts } from "@/lib/i18n/company-attendance-copy";
+import {
+  amountText,
+  attendanceError,
+  companyAttendanceCopy,
+  fill,
+  joinFacts,
+} from "@/lib/i18n/company-attendance-copy";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 
@@ -65,6 +71,11 @@ export function MonthWorkspace({
       <PageSection title={monthName}>
         <div className="grid gap-4">
           <p className="text-sm">{sums.length > 0 ? joinFacts(sums, locale) : copy.monthEmpty}</p>
+          {data.leave.map(({ first, last }) => (
+            <p key={first} className="text-sm">
+              {fill(copy.leavePeriod, { from: dayText(first, locale), to: dayText(last, locale) })}
+            </p>
+          ))}
           <MessageLine message={message} />
           <ul className="grid gap-3 md:grid-cols-2 empty:hidden">
             {data.days.map(({ day, place, closed, mark }) => (

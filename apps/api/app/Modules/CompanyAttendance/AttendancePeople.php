@@ -3,6 +3,7 @@
 namespace App\Modules\CompanyAttendance;
 
 use App\Models\User;
+use App\Modules\CompanyLeave\ApprovedLeave;
 use App\Modules\CompanyPeople\CompanyPeopleAccess;
 use App\Modules\CompanyPeople\PeopleValues;
 use Carbon\CarbonImmutable;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /** What one person does and reads about their own days (spec 371); the HR Officer reads any person's month. */
 final readonly class AttendancePeople
 {
-    public function __construct(private AttendanceAccess $access, private AttendanceRecord $record, private AttendanceDays $days, private CompanyPeopleAccess $people) {}
+    public function __construct(private AttendanceAccess $access, private AttendanceRecord $record, private AttendanceDays $days, private CompanyPeopleAccess $people, private ApprovedLeave $leave) {}
 
     /**
      * "I am in" and "I am leaving", for office people. The time is the server's, never the phone's.
@@ -81,6 +82,8 @@ final readonly class AttendancePeople
                 'day' => $row->day, 'place' => ['id' => $row->place_key, 'label' => $row->project_label], 'closed' => $row->day_state === 'closed',
                 'mark' => $marks[$row->id],
             ])->all(),
+            // Approved leave (spec 377), whole periods: a day of it may have no mark yet.
+            'leave' => $this->leave->periods($viewer['companyId'], $personId, $first->toDateString(), $first->endOfMonth()->toDateString()),
         ]];
     }
 

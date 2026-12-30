@@ -2,6 +2,7 @@ import {
   Building2,
   Calculator,
   CalendarCheck,
+  CalendarOff,
   CreditCard,
   FolderOpen,
   Gavel,
@@ -267,6 +268,15 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
         visibleForGrants: [{ roleId: "company-attendance", permissionId: "company.attendance.open" }],
       },
+      // Spec 377: leave of the company's own people; the marker is added by the dashboard layout.
+      {
+        id: "company-leave",
+        title: "Leave",
+        url: "/dashboard/company/leave",
+        icon: CalendarOff,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+        visibleForGrants: [{ roleId: "company-leave", permissionId: "company.leave.open" }],
+      },
       // Spec 373: a contractor's daily-paid workers; the marker is added by the dashboard layout.
       {
         id: "company-workers",
@@ -401,6 +411,7 @@ export function sidebarItemsFor(
     "company-members": messages.companyMembers,
     "company-people": messages.companyPeople,
     "company-attendance": messages.companyAttendance,
+    "company-leave": messages.companyLeave,
     "company-workers": messages.companyWorkers,
     "company-profile": messages.companyProfile,
     "company-equipment": messages.companyEquipment,

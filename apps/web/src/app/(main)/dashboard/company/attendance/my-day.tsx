@@ -67,7 +67,7 @@ export function MyDay({
               )}
             </>
           ) : (
-            <p className="text-sm">{me.canPress ? copy.notInYet : copy.siteHint}</p>
+            <p className="text-sm">{me.onLeave ? copy.meOnLeave : me.canPress ? copy.notInYet : copy.siteHint}</p>
           )}
         </div>
         {next ? (

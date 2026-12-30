@@ -11,6 +11,9 @@ use Illuminate\Support\Str;
 /** The rows behind a day: writes a mark together with its history line, and reads marks back. Decides no access. */
 final readonly class AttendanceRecord
 {
+    /** The values of a day on leave (spec 377). */
+    public const LEAVE = ['status' => 'leave', 'came_at' => null, 'left_at' => null];
+
     /** Locks the day so that a closing and a late roll call cannot pass each other. Call inside a transaction. */
     public function lockDay(string $companyId, string $place, string $day): object
     {

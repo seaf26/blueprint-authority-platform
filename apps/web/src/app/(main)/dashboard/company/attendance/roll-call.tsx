@@ -151,7 +151,10 @@ export function RollCall({
 
   const count = (status: MarkStatus | null) =>
     data.people.filter((person) => (markOf(person)?.status ?? null) === status).length;
-  const unmarked = data.people.filter((person) => !markOf(person));
+  // Approved leave needs no mark: closing the day writes it (spec 377).
+  const isAway = (person: AttendancePerson) => person.onLeave && !markOf(person);
+  const unmarked = data.people.filter((person) => !markOf(person) && !person.onLeave);
+  const onLeave = count("leave") + data.people.filter(isAway).length;
   const stillHere = data.people.filter((person) => {
     const mark = markOf(person);
     return mark?.status === "present" && Boolean(mark.cameAt) && !mark.leftAt;
@@ -230,7 +233,7 @@ export function RollCall({
               [
                 fill(copy.presentCount, { count: numbers(count("present")), total: numbers(data.people.length) }),
                 ...(count("absent") ? [fill(copy.absentCount, { count: numbers(count("absent")) })] : []),
-                ...(count("leave") ? [fill(copy.leaveCount, { count: numbers(count("leave")) })] : []),
+                ...(onLeave ? [fill(copy.leaveCount, { count: numbers(onLeave) })] : []),
                 ...(unmarked.length ? [fill(copy.leftCount, { count: numbers(unmarked.length) })] : []),
               ],
               locale,
@@ -333,13 +336,18 @@ export function RollCall({
                       <bdi>{personJob(person, locale)}</bdi>
                     </p>
                   </div>
-                  {data.canMark ? null : <MarkBadge locale={locale} status={mark?.status ?? null} />}
+                  {data.canMark && !isAway(person) ? null : (
+                    <MarkBadge locale={locale} status={mark?.status ?? (person.onLeave ? "leave" : null)} />
+                  )}
                 </div>
                 {person.safetyEnded ? (
                   <div className="grid gap-1">
                     <StatusBadge status="at-risk">{copy.safetyEnded}</StatusBadge>
                     {data.canMark ? <p className="text-muted-foreground text-xs">{copy.safetyEndedHint}</p> : null}
                   </div>
+                ) : null}
+                {data.canMark && isAway(person) ? (
+                  <p className="text-muted-foreground text-xs">{copy.approvedLeave}</p>
                 ) : null}
                 {data.canMark ? (
                   <>

@@ -3,6 +3,7 @@
 namespace App\Modules\CompanyAttendance;
 
 use App\Models\User;
+use App\Modules\CompanyLeave\ApprovedLeave;
 use App\Modules\CompanyPeople\CompanyPeopleAccess;
 use App\Modules\CompanyPeople\PeopleValues;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ final readonly class AttendanceDays
     /** Unclosed days are mentioned this long. */
     public const WAITING_DAYS = 14;
 
-    public function __construct(private AttendanceAccess $access, private AttendanceRecord $record, private CompanyPeopleAccess $people) {}
+    public function __construct(private AttendanceAccess $access, private AttendanceRecord $record, private CompanyPeopleAccess $people, private ApprovedLeave $leave) {}
 
     /** @return array<string,mixed> */
     public function overview(User $user): array
@@ -127,8 +128,14 @@ final readonly class AttendanceDays
             if ((int) $row->record_version !== $version || $row->state !== 'open') {
                 return 'conflict';
             }
-            if ($this->record->expected($viewer['companyId'], $place, $day)->exists()) {
+            // Someone on approved leave (spec 377) needs no roll call: closing writes the mark.
+            $unmarked = $this->record->expected($viewer['companyId'], $place, $day)->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all();
+            $onLeave = $this->leave->on($viewer['companyId'], $day, $unmarked);
+            if (count($onLeave) !== count($unmarked)) {
                 return 'unmarked';
+            }
+            foreach ($onLeave as $personId) {
+                $this->record->write($viewer, $row, $personId, null, AttendanceRecord::LEAVE, 'marked', 'leave');
             }
             DB::table('company_attendance_days')->where('id', $row->id)->update([
                 'state' => 'closed', 'closed_at' => now(), 'closed_by_account_id' => $viewer['accountId'], 'record_version' => $version + 1, 'updated_at' => now(),
@@ -213,10 +220,13 @@ final readonly class AttendanceDays
         $people = DB::table('company_people')->where('company_id', $viewer['companyId'])->whereIn('id', [...array_keys($byPerson), ...$missing])
             ->orderByRaw('COALESCE(name_en, name_ar)')->orderBy('id')->get(['id', 'name_ar', 'name_en', 'job_ar', 'job_en', 'customer_account_id']);
         $unsafe = $this->access->endedSafety($viewer, $place, $people->pluck('id')->all());
+        $onLeave = $this->leave->on($viewer['companyId'], $day, array_values(array_map(strval(...), array_diff($people->pluck('id')->all(), array_keys($byPerson)))));
         $data['people'] = $people->map(static fn (object $person): array => [
             'id' => (string) $person->id, 'nameAr' => $person->name_ar, 'nameEn' => $person->name_en, 'jobAr' => $person->job_ar, 'jobEn' => $person->job_en,
             'hasSignIn' => $person->customer_account_id !== null, 'safetyEnded' => in_array((string) $person->id, $unsafe, true),
             'mark' => isset($byPerson[$person->id]) ? $marks[$byPerson[$person->id]] : null,
+            // Approved leave on a day without a mark yet.
+            'onLeave' => in_array((string) $person->id, $onLeave, true),
         ])->all();
 
         return $data;
@@ -247,6 +257,7 @@ final readonly class AttendanceDays
 
         return [
             'personId' => (string) $person->id, 'mark' => array_values($mark)[0] ?? null,
+            'onLeave' => $mark === [] && $this->leave->on($viewer['companyId'], $today, [(string) $person->id]) !== [],
             'canPress' => $person->project_id === null && ($person->started_on === null || $person->started_on <= $today)
                 && ($person->left_on === null || $person->left_on >= $today) && ($day === null || $day->state === 'open'),
         ];

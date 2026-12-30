@@ -40,6 +40,9 @@ export function isDashboardNavRouteActive(id, pathname) {
   if (id === "company-attendance") {
     return isPathWithinHref(path, "/dashboard/company/attendance");
   }
+  if (id === "company-leave") {
+    return isPathWithinHref(path, "/dashboard/company/leave");
+  }
   if (id === "company-workers") {
     return isPathWithinHref(path, "/dashboard/company/workers");
   }

@@ -27,6 +27,7 @@ export type BellKind =
   | "person-correction"
   | "attendance"
   | "workers"
+  | "leave"
   | "site-store";
 
 export type BellItem = {
@@ -47,6 +48,8 @@ export type BellItem = {
   validUntil?: string;
   /** Specs 371 and 373: the day the line is about; projectLabel is the place, empty for the office. */
   day?: string;
+  /** Spec 377: the last day of the leave that starts on `day`. */
+  untilDay?: string;
   /** Team chat items: messages from others not seen yet (owner request 16 Dec 2026). */
   unreadMessages?: number;
   /** Blocker reminders marked urgent by the person who is blocked (owner request 17 Dec 2026). */
@@ -216,6 +219,31 @@ const WORKERS_TITLES: Record<string, { en: string; ar: string }> = {
   "workers-rate-waiting": {
     en: "A day rate for a trade waits for your approval.",
     ar: "أجر يوم لإحدى الحرف بانتظار اعتمادك.",
+  },
+};
+
+/** Spec 377: leave. No line holds the type or the reason, and whoever covers is not told that it is leave. */
+const LEAVE_TITLES: Record<string, { en: string; ar: string }> = {
+  "leave-to-agree": {
+    en: "{person} asks for leave: {dates}. Answer it.",
+    ar: "طلب إجازة من {person}: {dates}. بانتظار ردك.",
+  },
+  "leave-to-confirm": {
+    en: "Leave of {person}: {dates}. Confirm the days.",
+    ar: "إجازة {person}: {dates}. بانتظار تأكيدك للأيام.",
+  },
+  "leave-approved": { en: "Your leave is approved: {dates}.", ar: "اعتُمدت إجازتك: {dates}." },
+  "leave-refused": { en: "Your leave request was refused: {dates}.", ar: "رُفض طلب إجازتك: {dates}." },
+  "leave-cancelled": { en: "HR cancelled your leave: {dates}.", ar: "ألغت الموارد البشرية إجازتك: {dates}." },
+  "leave-shorter": { en: "Your leave has a new last day: {dates}.", ar: "أصبح لإجازتك آخر يوم جديد: {dates}." },
+  "leave-cover": { en: "You cover the tasks of {person}: {dates}.", ar: "تتولى مهام {person}: {dates}." },
+  "leave-called-off": {
+    en: "{person} is not on leave after all: {dates}.",
+    ar: "لم تعد هناك إجازة لـ{person}: {dates}.",
+  },
+  "leave-type-waiting": {
+    en: "A leave type waits for your confirmation.",
+    ar: "نوع إجازة بانتظار تأكيدك.",
   },
 };
 
@@ -454,6 +482,23 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{place}", () => oneLanguage(item.projectLabel, locale) ?? "")
       .replace("{day}", () => day);
   }
+  if (item.kind === "leave") {
+    const day = (value?: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(value ?? "")
+        ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(
+            new Date(`${value}T00:00:00Z`),
+          )
+        : "";
+    const dates =
+      item.day === item.untilDay
+        ? day(item.day)
+        : (locale === "ar" ? "من {from} إلى {to}" : "{from} to {to}")
+            .replace("{from}", day(item.day))
+            .replace("{to}", day(item.untilDay));
+    return (LEAVE_TITLES[item.code]?.[locale] ?? copy.fallbackTitle)
+      .replace("{person}", () => (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "")
+      .replace("{dates}", () => dates);
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -508,6 +553,13 @@ export function bellHref(item: BellItem): string | null {
   }
   if (item.kind === "workers") {
     return /^\/dashboard\/company\/workers(\/rates|\?place=[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}&day=\d{4}-\d{2}-\d{2})$/i.test(
+      item.targetPath,
+    )
+      ? item.targetPath
+      : null;
+  }
+  if (item.kind === "leave") {
+    return /^\/dashboard\/company\/leave(\/types|\/requests\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(
       item.targetPath,
     )
       ? item.targetPath
@@ -589,13 +641,14 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "person-correction",
         "attendance",
         "workers",
+        "leave",
         "site-store",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&
         !(
           item.projectId === null &&
-          ["person-paper", "person-correction", "attendance", "workers", "site-store"].includes(item.kind as string)
+          ["person-paper", "person-correction", "attendance", "workers", "site-store", "leave"].includes(item.kind as string)
         )) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||

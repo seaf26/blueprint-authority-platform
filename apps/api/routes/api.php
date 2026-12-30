@@ -2,6 +2,7 @@
 
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
 use App\Modules\CompanyAttendance\Http\CompanyAttendanceController;
+use App\Modules\CompanyLeave\Http\CompanyLeaveController;
 use App\Modules\CompanyPeople\Http\CompanyPeopleController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
@@ -680,6 +681,31 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('commands:reopen', [DailyWorkersController::class, 'reopen'])->middleware('throttle:30,1')->name('days.reopen');
                     Route::get('headcount', [DailyWorkersController::class, 'headcount'])->name('days.headcount');
                 });
+            });
+        });
+        // Spec 377: HR part 4, leave. The company's own types and days; reasons and papers are for HR and the person only.
+        Route::prefix('company/leave')->name('company-leave.')->group(function (): void {
+            Route::get('/', [CompanyLeaveController::class, 'index'])->name('index');
+            Route::get('types', [CompanyLeaveController::class, 'types'])->name('types.index');
+            Route::post('types', [CompanyLeaveController::class, 'enterType'])->middleware('throttle:30,1')->name('types.store');
+            Route::post('types/versions/{versionId}/commands:decide', [CompanyLeaveController::class, 'decideType'])
+                ->whereUuid('versionId')->middleware('throttle:30,1')->name('types.decide');
+            Route::get('people', [CompanyLeaveController::class, 'people'])->name('people.index');
+            Route::get('people/{personId}', [CompanyLeaveController::class, 'person'])->whereUuid('personId')->name('people.show');
+            Route::post('people/{personId}/days', [CompanyLeaveController::class, 'changeDays'])->whereUuid('personId')->middleware('throttle:60,1')->name('people.days');
+            Route::put('people/{personId}/manager', [CompanyLeaveController::class, 'chooseManager'])->whereUuid('personId')->middleware('throttle:60,1')->name('people.manager');
+            Route::post('requests', [CompanyLeaveController::class, 'ask'])->middleware('throttle:30,1')->name('requests.store');
+            Route::prefix('requests/{requestId}')->whereUuid('requestId')->group(function (): void {
+                Route::get('/', [CompanyLeaveController::class, 'show'])->name('requests.show');
+                Route::post('commands:agree', [CompanyLeaveController::class, 'agree'])->middleware('throttle:60,1')->name('requests.agree');
+                Route::post('commands:refuse', [CompanyLeaveController::class, 'refuse'])->middleware('throttle:60,1')->name('requests.refuse');
+                Route::post('commands:confirm', [CompanyLeaveController::class, 'confirm'])->middleware('throttle:60,1')->name('requests.confirm');
+                Route::post('commands:withdraw', [CompanyLeaveController::class, 'withdraw'])->middleware('throttle:60,1')->name('requests.withdraw');
+                Route::post('commands:cancel', [CompanyLeaveController::class, 'cancel'])->middleware('throttle:60,1')->name('requests.cancel');
+                Route::post('commands:end-early', [CompanyLeaveController::class, 'endEarly'])->middleware('throttle:60,1')->name('requests.end-early');
+                Route::get('paper', [CompanyLeaveController::class, 'paperContent'])->name('requests.paper.show');
+                Route::post('paper', [CompanyLeaveController::class, 'storePaper'])->middleware('throttle:30,1')->name('requests.paper.store');
+                Route::post('commands:remove-paper', [CompanyLeaveController::class, 'removePaper'])->middleware('throttle:30,1')->name('requests.paper.remove');
             });
         });
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])

@@ -302,7 +302,7 @@ components:
         status: { $ref: '#/components/schemas/Status' }
         cameAt: { $ref: '#/components/schemas/Clock' }
         leftAt: { $ref: '#/components/schemas/Clock' }
-        source: { type: string, enum: [roll-call, self, machine, correction] }
+        source: { type: string, enum: [roll-call, self, machine, correction, leave], description: 'leave: written from approved leave (spec 377).' }
         by: { type: [string, 'null'] }
         savedOnPhoneAt: { type: [string, 'null'] }
         receivedAt: { type: string }
@@ -339,10 +339,11 @@ components:
             me:
               type: [object, 'null']
               additionalProperties: false
-              required: [personId, mark, canPress]
+              required: [personId, mark, onLeave, canPress]
               properties:
                 personId: { type: string, format: uuid }
                 mark: { oneOf: [ { $ref: '#/components/schemas/Mark' }, { type: 'null' } ] }
+                onLeave: { type: boolean, description: Approved leave today and no mark. }
                 canPress: { type: boolean }
             places:
               type: array
@@ -380,7 +381,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [id, nameAr, nameEn, jobAr, jobEn, hasSignIn, safetyEnded, mark]
+                required: [id, nameAr, nameEn, jobAr, jobEn, hasSignIn, safetyEnded, mark, onLeave]
                 properties:
                   id: { type: string, format: uuid }
                   nameAr: { type: [string, 'null'] }
@@ -390,6 +391,7 @@ components:
                   hasSignIn: { type: boolean }
                   safetyEnded: { type: boolean, description: True only for a contractor's Site Manager and the HR Officer. }
                   mark: { oneOf: [ { $ref: '#/components/schemas/Mark' }, { type: 'null' } ] }
+                  onLeave: { type: boolean, description: 'Approved leave on a day without a mark yet; closing the day writes it.' }
     MonthEnvelope:
       type: object
       additionalProperties: false
@@ -398,7 +400,7 @@ components:
         data:
           type: object
           additionalProperties: false
-          required: [person, month, today, canManage, isMe, days]
+          required: [person, month, today, canManage, isMe, days, leave]
           properties:
             person: { $ref: '#/components/schemas/PersonName' }
             month: { type: string }
@@ -416,3 +418,11 @@ components:
                   place: { $ref: '#/components/schemas/Place' }
                   closed: { type: boolean }
                   mark: { $ref: '#/components/schemas/Mark' }
+            leave:
+              type: array
+              description: Approved leave that touches this month, whole periods.
+              items:
+                type: object
+                additionalProperties: false
+                required: [first, last]
+                properties: { first: { type: string, format: date }, last: { type: string, format: date } }

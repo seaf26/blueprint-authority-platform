@@ -23,7 +23,7 @@ export function HomeAttendance({
   readonly locale: DashboardLocale;
 }) {
   const copy = companyAttendanceCopy[locale];
-  const press = overview.me?.canPress === true && overview.me.mark === null;
+  const press = overview.me?.canPress === true && overview.me.mark === null && !overview.me.onLeave;
   const open = overview.places.filter((place) => place.canClose && place.waitingDays.length > 0);
   if (!press && open.length === 0) return null;
   return (
