@@ -38,9 +38,12 @@ ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
 
 # Owner request 16 Dec 2026 (faster deploys): keep Next.js's build cache between
 # releases, so a small change does not recompile every page from scratch.
+# The cache only ever grows, and the build loads its index into memory: on 30 Dec 2026 it had reached 5.7 GB and a build
+# used up the server's memory and took the site down. So start again from an empty cache once it is over the limit.
 RUN --mount=type=cache,id=blueprint-next-cache,target=/app/.next/cache \
     set -eux; \
     test -n "${NEXT_PUBLIC_SITE_URL}" || { echo "Set --build-arg NEXT_PUBLIC_SITE_URL" >&2; exit 1; }; \
+    if [ "$(du -sm .next/cache | cut -f1)" -gt 2000 ]; then rm -rf .next/cache/webpack; fi; \
     npm run build; \
     test -f .next/standalone/server.js; \
     mkdir -p public
