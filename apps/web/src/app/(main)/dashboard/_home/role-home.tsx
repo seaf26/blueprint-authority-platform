@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import type { AttendanceOverview } from "@/lib/company/attendance";
 import type { LeaveOverview } from "@/lib/company/leave";
+import type { OvertimeOverview } from "@/lib/company/overtime";
 import type { WorkersOverview } from "@/lib/company/workers";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
@@ -28,6 +29,7 @@ import { capItems } from "../role-home.mjs";
 import { AiHelpersRow } from "./ai-helpers-row";
 import { HomeAttendance } from "./home-attendance";
 import { HomeLeave } from "./home-leave";
+import { HomeOvertime } from "./home-overtime";
 import { HomeWorkers } from "./home-workers";
 import { BRIEF_LINK, DraftSentence, LeftOffPanel } from "./left-off";
 import type { HomeAction, HomeActions } from "./load-actions";
@@ -84,6 +86,8 @@ type RoleHomeProps = {
   readonly workers: WorkersOverview | null;
   /** Spec 377: null when the person has no leave to see. */
   readonly leave: LeaveOverview | null;
+  /** Spec 378: null when the person has no overtime to see. */
+  readonly overtime: OvertimeOverview | null;
 };
 
 type Copy = (typeof roleHomeCopy)["en"];
@@ -106,6 +110,7 @@ export function RoleHome({
   attendance,
   workers,
   leave,
+  overtime,
 }: RoleHomeProps) {
   const copy = roleHomeCopy[locale];
   const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
@@ -214,6 +219,8 @@ export function RoleHome({
           {workers ? <HomeWorkers locale={locale} overview={workers} /> : null}
 
           {leave ? <HomeLeave locale={locale} overview={leave} /> : null}
+
+          {overtime ? <HomeOvertime locale={locale} overview={overtime} /> : null}
 
           {stores.length > 0 ? <KeptStores locale={locale} stores={stores} /> : null}
 

@@ -1,4 +1,5 @@
 import {
+  AlarmClockPlus,
   Building2,
   Calculator,
   CalendarCheck,
@@ -277,6 +278,15 @@ export const sidebarItems: NavGroup[] = [
         visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
         visibleForGrants: [{ roleId: "company-leave", permissionId: "company.leave.open" }],
       },
+      // Spec 378: overtime of the company's own people; the marker is added by the dashboard layout.
+      {
+        id: "company-overtime",
+        title: "Overtime",
+        url: "/dashboard/company/overtime",
+        icon: AlarmClockPlus,
+        visibleForCompanyTypes: ["Owner", "Consultant", "Contractor"],
+        visibleForGrants: [{ roleId: "company-overtime", permissionId: "company.overtime.open" }],
+      },
       // Spec 373: a contractor's daily-paid workers; the marker is added by the dashboard layout.
       {
         id: "company-workers",
@@ -412,6 +422,7 @@ export function sidebarItemsFor(
     "company-people": messages.companyPeople,
     "company-attendance": messages.companyAttendance,
     "company-leave": messages.companyLeave,
+    "company-overtime": messages.companyOvertime,
     "company-workers": messages.companyWorkers,
     "company-profile": messages.companyProfile,
     "company-equipment": messages.companyEquipment,

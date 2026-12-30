@@ -17,7 +17,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { type AttendanceDay, type AttendancePerson, dayUrl, keptMarks, saveRollCall } from "@/lib/company/attendance";
+import {
+  type AttendanceDay,
+  type AttendancePerson,
+  clockText,
+  dayUrl,
+  keptMarks,
+  saveRollCall,
+} from "@/lib/company/attendance";
 import {
   clockInEgypt,
   isComplete,
@@ -349,6 +356,13 @@ export function RollCall({
                 {data.canMark && isAway(person) ? (
                   <p className="text-muted-foreground text-xs">{copy.approvedLeave}</p>
                 ) : null}
+                {data.canMark
+                  ? person.overtime.map(({ from, to }) => (
+                      <p key={from} className="text-info text-xs">
+                        {fill(copy.agreedOvertime, { from: clockText(from, locale), to: clockText(to, locale) })}
+                      </p>
+                    ))
+                  : null}
                 {data.canMark ? (
                   <>
                     {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a grid of equal buttons here. */}

@@ -3,6 +3,7 @@
 use App\Modules\BlockerHelp\Http\Controllers\BlockerHelpController;
 use App\Modules\CompanyAttendance\Http\CompanyAttendanceController;
 use App\Modules\CompanyLeave\Http\CompanyLeaveController;
+use App\Modules\CompanyOvertime\Http\CompanyOvertimeController;
 use App\Modules\CompanyPeople\Http\CompanyPeopleController;
 use App\Modules\CompanyRates\Http\BoqRateSuggestionsController;
 use App\Modules\CompanyRates\Http\CompanyRateLibraryController;
@@ -706,6 +707,30 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('paper', [CompanyLeaveController::class, 'paperContent'])->name('requests.paper.show');
                 Route::post('paper', [CompanyLeaveController::class, 'storePaper'])->middleware('throttle:30,1')->name('requests.paper.store');
                 Route::post('commands:remove-paper', [CompanyLeaveController::class, 'removePaper'])->middleware('throttle:30,1')->name('requests.paper.remove');
+            });
+        });
+        // Spec 378: HR part 5, overtime. Hours only, by the company's own rules; no rate or limit comes from the app.
+        Route::prefix('company/overtime')->name('company-overtime.')->group(function (): void {
+            Route::get('/', [CompanyOvertimeController::class, 'index'])->name('index');
+            Route::get('rules', [CompanyOvertimeController::class, 'rules'])->name('rules.index');
+            Route::post('rules', [CompanyOvertimeController::class, 'enterRules'])->middleware('throttle:30,1')->name('rules.store');
+            Route::post('rules/versions/{versionId}/commands:decide', [CompanyOvertimeController::class, 'decideRules'])
+                ->whereUuid('versionId')->middleware('throttle:30,1')->name('rules.decide');
+            Route::post('requests', [CompanyOvertimeController::class, 'ask'])->middleware('throttle:30,1')->name('requests.store');
+            Route::prefix('requests/{requestId}')->whereUuid('requestId')->group(function (): void {
+                Route::get('/', [CompanyOvertimeController::class, 'show'])->name('requests.show');
+                Route::post('commands:agree', [CompanyOvertimeController::class, 'agree'])->middleware('throttle:60,1')->name('requests.agree');
+                Route::post('commands:refuse', [CompanyOvertimeController::class, 'refuse'])->middleware('throttle:60,1')->name('requests.refuse');
+                Route::post('commands:withdraw', [CompanyOvertimeController::class, 'withdraw'])->middleware('throttle:60,1')->name('requests.withdraw');
+                Route::post('commands:call-off', [CompanyOvertimeController::class, 'callOff'])->middleware('throttle:60,1')->name('requests.call-off');
+                Route::post('commands:answer-extra', [CompanyOvertimeController::class, 'answerExtra'])->middleware('throttle:60,1')->name('requests.answer-extra');
+                Route::post('commands:send-back', [CompanyOvertimeController::class, 'sendBack'])->middleware('throttle:60,1')->name('requests.send-back');
+            });
+            Route::prefix('months/{month}')->where(['month' => '20[0-9]{2}-(0[1-9]|1[0-2])'])->group(function (): void {
+                Route::get('/', [CompanyOvertimeController::class, 'month'])->name('months.show');
+                Route::get('people/{personId}', [CompanyOvertimeController::class, 'personMonth'])->whereUuid('personId')->name('months.person');
+                Route::post('people/{personId}/commands:check', [CompanyOvertimeController::class, 'checkMonth'])->whereUuid('personId')->middleware('throttle:120,1')->name('months.check');
+                Route::post('people/{personId}/commands:reopen', [CompanyOvertimeController::class, 'reopenMonth'])->whereUuid('personId')->middleware('throttle:60,1')->name('months.reopen');
             });
         });
         Route::get('contracts/{contractId}/letterhead', [CompanyProfileController::class, 'contractLetterhead'])

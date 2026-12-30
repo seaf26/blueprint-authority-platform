@@ -381,7 +381,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [id, nameAr, nameEn, jobAr, jobEn, hasSignIn, safetyEnded, mark, onLeave]
+                required: [id, nameAr, nameEn, jobAr, jobEn, hasSignIn, safetyEnded, mark, onLeave, overtime]
                 properties:
                   id: { type: string, format: uuid }
                   nameAr: { type: [string, 'null'] }
@@ -392,6 +392,14 @@ components:
                   safetyEnded: { type: boolean, description: True only for a contractor's Site Manager and the HR Officer. }
                   mark: { oneOf: [ { $ref: '#/components/schemas/Mark' }, { type: 'null' } ] }
                   onLeave: { type: boolean, description: 'Approved leave on a day without a mark yet; closing the day writes it.' }
+                  overtime:
+                    type: array
+                    description: 'Agreed overtime that day (spec 378), counted from the leaving time.'
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [kind, from, to]
+                      properties: { kind: { type: string, enum: [before, after, rest, holiday] }, from: { type: string }, to: { type: string } }
     MonthEnvelope:
       type: object
       additionalProperties: false

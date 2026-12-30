@@ -1,0 +1,597 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company overtime contract
+  version: 0.1.0-company-overtime
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Spec 378 (owner request 2026-12-30), HR part 5, while HR is on (spec 368). Hours only: no pay is worked out. Rates,
+    limits and the hours of night are entered by the company and confirmed by a director; none is supplied or suggested by
+    the app. Nobody answers for themselves. Nothing is ever readable by another company, the project owner included;
+    anything the caller may not open answers 404. Days and times are those in Egypt; lengths are minutes.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company/overtime:
+    get:
+      operationId: readCompanyOvertimeOverview
+      summary: 'The caller''s own overtime, their team, and what waits for them.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Overview' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/rules:
+    get:
+      operationId: readCompanyOvertimeRules
+      summary: 'HR Officer or director. The company''s own rules, every entry. The app supplies none.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Rules' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: enterCompanyOvertimeRules
+      summary: 'HR Officer. Enter the rules, or a change to them. They count once a director confirmed them.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RulesInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Rules' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/rules/versions/{versionId}/commands:decide:
+    parameters: [ { $ref: '#/components/parameters/VersionId' } ]
+    post:
+      operationId: decideCompanyOvertimeRules
+      summary: 'Director. Confirm or refuse an entry; never by whoever entered it.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Rules' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests:
+    post:
+      operationId: askCompanyOvertime
+      summary: 'The person for themselves, or a manager for their people, which is agreed at once. For several people those it cannot be written for are named.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AskInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Asked' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    get:
+      operationId: readCompanyOvertimeRequest
+      summary: 'The person, their manager, the HR Officer and the directors.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}/commands:agree:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: agreeCompanyOvertime
+      summary: 'The person''s manager, never the person. The time may be changed.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AgreeInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}/commands:refuse:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: refuseCompanyOvertime
+      summary: 'The person''s manager, with a reason.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}/commands:withdraw:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: withdrawCompanyOvertime
+      summary: 'The person: while it waits, or before the agreed time starts.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}/commands:call-off:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: callOffCompanyOvertime
+      summary: 'The person''s manager, with a reason, before the agreed time starts.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}/commands:answer-extra:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: answerCompanyOvertimeExtra
+      summary: 'The person''s manager. Accept the time beyond the agreed time, or refuse it with a reason.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ExtraInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/requests/{requestId}/commands:send-back:
+    parameters: [ { $ref: '#/components/parameters/RequestId' } ]
+    post:
+      operationId: sendBackCompanyOvertime
+      summary: 'Whoever checks the month, with a reason: the manager answers again.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Request' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/months/{month}:
+    parameters: [ { $ref: '#/components/parameters/Month' } ]
+    get:
+      operationId: readCompanyOvertimeMonth
+      summary: 'HR Officer or director. Everyone''s hours in a month.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Month' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/months/{month}/people/{personId}:
+    parameters: [ { $ref: '#/components/parameters/Month' }, { $ref: '#/components/parameters/PersonId' } ]
+    get:
+      operationId: readCompanyOvertimePersonMonth
+      summary: 'The person, the HR Officer and the directors.'
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/PersonMonth' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/months/{month}/people/{personId}/commands:check:
+    parameters: [ { $ref: '#/components/parameters/Month' }, { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      operationId: checkCompanyOvertimeMonth
+      summary: 'HR Officer, never their own month; that of the only HR Officer is a director''s. After the month ended and nothing waits.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CheckInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PersonMonth' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/overtime/months/{month}/people/{personId}/commands:reopen:
+    parameters: [ { $ref: '#/components/parameters/Month' }, { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      operationId: reopenCompanyOvertimeMonth
+      summary: 'The same people, with a reason.'
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PersonMonth' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    PersonId: { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    RequestId: { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+    VersionId: { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    Month: { name: month, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
+  responses:
+    Error:
+      description: 'Error envelope with a stable code.'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    Overview:
+      description: 'The caller''s overtime.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Overview' } } } } }
+    Rules:
+      description: 'Every entry of the rules.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Rules' } } } } }
+    Asked:
+      description: 'What was written, and for whom it could not be.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Asked' } } } } }
+    Request:
+      description: 'One entry of overtime.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Request' } } } } }
+    Month:
+      description: 'Everyone with overtime in the month.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/Month' } } } } }
+    PersonMonth:
+      description: 'One person in one month.'
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { $ref: '#/components/schemas/PersonMonth' } } } } }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, retryable]
+          properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean } }
+    Clock: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Clock time in Egypt. An end that is not after its start is on the next day.' }
+    PersonName:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, jobAr, jobEn]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        jobAr: { type: [string, 'null'] }
+        jobEn: { type: [string, 'null'] }
+    RulesValues:
+      type: object
+      additionalProperties: false
+      description: 'Entered by the company; the app suggests nothing. Rates are a percentage of a normal hour, limits and extraFrom are minutes. At least one limit.'
+      required: [fromMonth, nightFrom, nightTo, dayRate, nightRate, restRate, holidayRate, mostDay, mostMonth, mostYear, extraFrom]
+      properties:
+        fromMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        nightFrom: { oneOf: [ { $ref: '#/components/schemas/Clock' }, { type: 'null' } ] }
+        nightTo: { oneOf: [ { $ref: '#/components/schemas/Clock' }, { type: 'null' } ] }
+        dayRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        nightRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        restRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        holidayRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        mostDay: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
+        mostMonth: { type: [integer, 'null'], minimum: 1, maximum: 44640 }
+        mostYear: { type: [integer, 'null'], minimum: 1, maximum: 527040 }
+        extraFrom: { type: integer, minimum: 1, maximum: 240 }
+    RulesInput:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules: { $ref: '#/components/schemas/RulesValues' }
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [confirm, recordVersion]
+      properties:
+        confirm: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    AskValues:
+      type: object
+      additionalProperties: false
+      required: [personIds, day, kind, from, to, reason, limitSeen]
+      properties:
+        personIds: { type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: { type: string, format: uuid } }
+        day: { type: string, format: date }
+        kind: { type: string, enum: [before, after, rest, holiday] }
+        from: { $ref: '#/components/schemas/Clock' }
+        to: { $ref: '#/components/schemas/Clock' }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        limitSeen: { type: boolean }
+    AskInput:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: { $ref: '#/components/schemas/AskValues' }
+    AgreeInput:
+      type: object
+      additionalProperties: false
+      required: [from, to, limitSeen, recordVersion]
+      properties:
+        from: { $ref: '#/components/schemas/Clock' }
+        to: { $ref: '#/components/schemas/Clock' }
+        limitSeen: { type: boolean, description: 'Time already worked that passes a limit is accepted only when this was seen. Planned time never passes one.' }
+        recordVersion: { type: integer, minimum: 1 }
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason, recordVersion]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        recordVersion: { type: integer, minimum: 1 }
+    VersionInput:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+    ExtraInput:
+      type: object
+      additionalProperties: false
+      required: [accept, minutes, reason, limitSeen, recordVersion]
+      properties:
+        accept: { type: boolean }
+        minutes: { type: integer, minimum: 1, description: The extra time the caller saw. }
+        reason: { type: [string, 'null'], maxLength: 500, description: Needed to refuse. }
+        limitSeen: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    CheckInput:
+      type: object
+      additionalProperties: false
+      required: [total, recordVersion]
+      properties:
+        total: { type: integer, minimum: 0, description: The total the caller saw. }
+        recordVersion: { type: integer, minimum: 0, description: '0 when the month was never checked.' }
+    Hours:
+      type: object
+      additionalProperties: false
+      description: 'Minutes, worked out from the agreed time and the attendance of that day.'
+      required: [status, agreed, counted, countedNight, extra, extraNight, extraState, total, totalNight]
+      properties:
+        status: { type: string, enum: [planned, no-mark, no-leaving-time, done] }
+        agreed: { type: integer, minimum: 0 }
+        counted: { type: integer, minimum: 0 }
+        countedNight: { type: integer, minimum: 0 }
+        extra: { type: integer, minimum: 0 }
+        extraNight: { type: integer, minimum: 0 }
+        extraState: { type: [string, 'null'], enum: [waiting, accepted, refused, null] }
+        total: { type: integer, minimum: 0 }
+        totalNight: { type: integer, minimum: 0 }
+    Attendance:
+      type: object
+      additionalProperties: false
+      required: [status, cameAt, leftAt]
+      properties:
+        status: { type: string, enum: [present, absent, leave] }
+        cameAt: { type: [string, 'null'] }
+        leftAt: { type: [string, 'null'] }
+    Step:
+      type: object
+      additionalProperties: false
+      required: [id, action, by, at, details, reason]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        by: { type: [string, 'null'] }
+        at: { type: string }
+        details: { type: [object, array, 'null'] }
+        reason: { type: [string, 'null'] }
+    Entry:
+      type: object
+      additionalProperties: false
+      required: [id, state, day, kind, from, to, agreedBefore, overLimit, hours]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, agreed, refused, withdrawn, called-off] }
+        day: { type: string, format: date }
+        kind: { type: string, enum: [before, after, rest, holiday] }
+        from: { $ref: '#/components/schemas/Clock' }
+        to: { $ref: '#/components/schemas/Clock' }
+        agreedBefore: { type: [boolean, 'null'], description: Agreed before it started. }
+        overLimit: { type: boolean, description: 'Accepted above a limit, after the work and knowingly.' }
+        hours: { $ref: '#/components/schemas/Hours' }
+    Brief:
+      type: object
+      additionalProperties: false
+      required: [id, state, day, kind, from, to, agreedBefore, overLimit, hours, person, askedFrom, askedTo, reason, askedAt, enteredBy, agreedBy, agreedAt, closedBy, closedAt, extraBy, extraAt, answer, attendance, recordVersion]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, agreed, refused, withdrawn, called-off] }
+        day: { type: string, format: date }
+        kind: { type: string, enum: [before, after, rest, holiday] }
+        from: { $ref: '#/components/schemas/Clock' }
+        to: { $ref: '#/components/schemas/Clock' }
+        agreedBefore: { type: [boolean, 'null'], description: Agreed before it started. }
+        overLimit: { type: boolean, description: 'Accepted above a limit, after the work and knowingly.' }
+        hours: { $ref: '#/components/schemas/Hours' }
+        person: { $ref: '#/components/schemas/PersonName' }
+        askedFrom: { $ref: '#/components/schemas/Clock' }
+        askedTo: { $ref: '#/components/schemas/Clock' }
+        reason: { type: string }
+        askedAt: { type: string }
+        enteredBy: { type: [string, 'null'], description: Null when the person asked. }
+        agreedBy: { type: [string, 'null'] }
+        agreedAt: { type: [string, 'null'] }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'] }
+        extraBy: { type: [string, 'null'] }
+        extraAt: { type: [string, 'null'] }
+        answer: { type: [string, 'null'] }
+        attendance: { oneOf: [ { $ref: '#/components/schemas/Attendance' }, { type: 'null' } ] }
+        recordVersion: { type: integer, minimum: 1 }
+    Request:
+      type: object
+      additionalProperties: false
+      required: [id, state, day, kind, from, to, agreedBefore, overLimit, hours, person, askedFrom, askedTo, reason, askedAt, enteredBy, agreedBy, agreedAt, closedBy, closedAt, extraBy, extraAt, answer, attendance, recordVersion, isMe, isAhead, monthChecked, place, readsAttendance, waitsFor, mayAgree, mayAnswerExtra, mayWithdraw, mayCallOff, maySendBack, used, most, history]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, agreed, refused, withdrawn, called-off] }
+        day: { type: string, format: date }
+        kind: { type: string, enum: [before, after, rest, holiday] }
+        from: { $ref: '#/components/schemas/Clock' }
+        to: { $ref: '#/components/schemas/Clock' }
+        agreedBefore: { type: [boolean, 'null'], description: Agreed before it started. }
+        overLimit: { type: boolean, description: 'Accepted above a limit, after the work and knowingly.' }
+        hours: { $ref: '#/components/schemas/Hours' }
+        person: { $ref: '#/components/schemas/PersonName' }
+        askedFrom: { $ref: '#/components/schemas/Clock' }
+        askedTo: { $ref: '#/components/schemas/Clock' }
+        reason: { type: string }
+        askedAt: { type: string }
+        enteredBy: { type: [string, 'null'], description: Null when the person asked. }
+        agreedBy: { type: [string, 'null'] }
+        agreedAt: { type: [string, 'null'] }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'] }
+        extraBy: { type: [string, 'null'] }
+        extraAt: { type: [string, 'null'] }
+        answer: { type: [string, 'null'] }
+        attendance: { oneOf: [ { $ref: '#/components/schemas/Attendance' }, { type: 'null' } ] }
+        recordVersion: { type: integer, minimum: 1 }
+        isMe: { type: boolean }
+        isAhead: { type: boolean }
+        monthChecked: { type: boolean }
+        place: { type: [string, 'null'], description: 'For the manager: the project of the person, or office.' }
+        readsAttendance: { type: boolean, description: The month of attendance is open to the caller. }
+        waitsFor: { type: array, items: { type: string } }
+        mayAgree: { type: boolean }
+        mayAnswerExtra: { type: boolean }
+        mayWithdraw: { type: boolean }
+        mayCallOff: { type: boolean }
+        maySendBack: { type: boolean }
+        used: { type: object, additionalProperties: false, required: [day, month, year], description: 'Minutes without this request.', properties: { day: { type: integer, minimum: 0 }, month: { type: integer, minimum: 0 }, year: { type: integer, minimum: 0 } } }
+        most: { type: object, additionalProperties: false, required: [day, month, year], properties: { day: { type: [integer, 'null'], minimum: 1, maximum: 1440 }, month: { type: [integer, 'null'], minimum: 1, maximum: 44640 }, year: { type: [integer, 'null'], minimum: 1, maximum: 527040 } } }
+        history: { type: array, items: { $ref: '#/components/schemas/Step' } }
+    Totals:
+      type: object
+      additionalProperties: false
+      description: 'Minutes by kind.'
+      required: [total, day, night, rest, restNight, holiday, holidayNight]
+      properties:
+        total: { type: integer, minimum: 0 }
+        day: { type: integer, minimum: 0 }
+        night: { type: integer, minimum: 0 }
+        rest: { type: integer, minimum: 0 }
+        restNight: { type: integer, minimum: 0 }
+        holiday: { type: integer, minimum: 0 }
+        holidayNight: { type: integer, minimum: 0 }
+    Check:
+      type: object
+      additionalProperties: false
+      required: [by, at, total, hasChanged]
+      properties:
+        by: { type: [string, 'null'] }
+        at: { type: string }
+        total: { type: integer, minimum: 0 }
+        hasChanged: { type: boolean, description: The records differ from the figures kept at the check. }
+    MonthLine:
+      type: object
+      additionalProperties: false
+      required: [person, totals, waiting, passesMost, check, mayCheck, mayReopen, recordVersion]
+      properties:
+        person: { $ref: '#/components/schemas/PersonName' }
+        totals: { $ref: '#/components/schemas/Totals' }
+        waiting: { type: integer, minimum: 0 }
+        passesMost: { type: boolean }
+        check: { oneOf: [ { $ref: '#/components/schemas/Check' }, { type: 'null' } ] }
+        mayCheck: { type: boolean }
+        mayReopen: { type: boolean }
+        recordVersion: { type: integer, minimum: 0 }
+    Month:
+      type: object
+      additionalProperties: false
+      required: [month, thisMonth, hasEnded, countsNight, most, people]
+      properties:
+        month: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        thisMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        hasEnded: { type: boolean }
+        countsNight: { type: boolean }
+        most: { type: [integer, 'null'], minimum: 1, maximum: 44640 }
+        people: { type: array, items: { $ref: '#/components/schemas/MonthLine' } }
+    PersonMonth:
+      type: object
+      additionalProperties: false
+      required: [month, thisMonth, hasEnded, countsNight, most, person, totals, waiting, passesMost, check, mayCheck, mayReopen, recordVersion, isMe, days, history]
+      properties:
+        month: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        thisMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        hasEnded: { type: boolean }
+        countsNight: { type: boolean }
+        most: { type: [integer, 'null'], minimum: 1, maximum: 44640 }
+        person: { $ref: '#/components/schemas/PersonName' }
+        totals: { $ref: '#/components/schemas/Totals' }
+        waiting: { type: integer, minimum: 0 }
+        passesMost: { type: boolean }
+        check: { oneOf: [ { $ref: '#/components/schemas/Check' }, { type: 'null' } ] }
+        mayCheck: { type: boolean }
+        mayReopen: { type: boolean }
+        recordVersion: { type: integer, minimum: 0 }
+        isMe: { type: boolean }
+        days: { type: array, items: { $ref: '#/components/schemas/Entry' } }
+        history: { type: array, items: { $ref: '#/components/schemas/Step' } }
+    RulesEntry:
+      type: object
+      additionalProperties: false
+      required: [fromMonth, nightFrom, nightTo, dayRate, nightRate, restRate, holidayRate, mostDay, mostMonth, mostYear, extraFrom, id, state, enteredBy, enteredAt, decidedBy, decidedAt, mayDecide, recordVersion]
+      properties:
+        fromMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        nightFrom: { oneOf: [ { $ref: '#/components/schemas/Clock' }, { type: 'null' } ] }
+        nightTo: { oneOf: [ { $ref: '#/components/schemas/Clock' }, { type: 'null' } ] }
+        dayRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        nightRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        restRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        holidayRate: { type: [integer, 'null'], minimum: 100, maximum: 1000 }
+        mostDay: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
+        mostMonth: { type: [integer, 'null'], minimum: 1, maximum: 44640 }
+        mostYear: { type: [integer, 'null'], minimum: 1, maximum: 527040 }
+        extraFrom: { type: integer, minimum: 1, maximum: 240 }
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [waiting, confirmed, refused, replaced] }
+        enteredBy: { type: [string, 'null'] }
+        enteredAt: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'] }
+        mayDecide: { type: boolean }
+        recordVersion: { type: integer, minimum: 1 }
+    Rules:
+      type: object
+      additionalProperties: false
+      required: [thisMonth, canEnter, canDecide, hasDirector, inForceId, entries]
+      properties:
+        thisMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        canEnter: { type: boolean }
+        canDecide: { type: boolean }
+        hasDirector: { type: boolean }
+        inForceId: { type: [string, 'null'], format: uuid }
+        entries: { type: array, items: { $ref: '#/components/schemas/RulesEntry' } }
+    Asked:
+      type: object
+      additionalProperties: false
+      required: [written, skipped]
+      properties:
+        written: { type: array, items: { type: string, format: uuid } }
+        skipped: { type: array, items: { type: object, additionalProperties: false, required: [id, nameAr, nameEn, jobAr, jobEn, why], properties: { id: { type: string, format: uuid }, nameAr: { type: [string, 'null'] }, nameEn: { type: [string, 'null'] }, jobAr: { type: [string, 'null'] }, jobEn: { type: [string, 'null'] }, why: { type: string, enum: [not-working, month-checked, on-leave, overlap, over-limit, limit-unseen] } } } }
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [today, firstDay, lastDay, thisMonth, hasRules, rulesWait, readsAll, me, team, toAgree, toAnswer, toComplete, coming, toCheck]
+      properties:
+        today: { type: string, format: date }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
+        thisMonth: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        hasRules: { type: boolean }
+        rulesWait: { type: boolean, description: Rules wait for this director. }
+        readsAll: { type: boolean, description: HR Officer or director. }
+        me: { type: [object, 'null'], additionalProperties: false, required: [personId, managers, requests], properties: { personId: { type: string, format: uuid }, managers: { type: array, items: { type: string } }, requests: { type: array, items: { $ref: '#/components/schemas/Brief' } } } }
+        team: { type: array, items: { $ref: '#/components/schemas/PersonName' } }
+        toAgree: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        toAnswer: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        toComplete: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        coming: { type: array, items: { $ref: '#/components/schemas/Brief' } }
+        toCheck: { type: array, items: { type: object, additionalProperties: false, required: [month, ready, waiting], properties: { month: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }, ready: { type: integer, minimum: 0 }, waiting: { type: integer, minimum: 0 } } } }

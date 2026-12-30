@@ -68,20 +68,23 @@ final readonly class CompanyPeople
     }
 
     /**
-     * Only the switch: whether the side menu shows People, Attendance (spec 371), Daily workers (spec 373) and Leave (spec 377).
+     * Only the switch: whether the side menu shows People, Attendance (spec 371), Daily workers (spec 373), Leave (spec 377)
+     * and Overtime (spec 378).
      *
      * @return array<string,mixed>
      */
     public function settings(User $user): array
     {
         $member = $this->access->member($user);
+        // The same people have a part in leave and in overtime.
+        $hasRequests = $this->leave->viewer($user) !== null;
 
         return $member === null ? ['status' => 'inaccessible'] : ['status' => 'ok', 'data' => [
             'enabled' => $member['enabled'], 'canSwitch' => $member['canSwitch'],
             'attendance' => $member['enabled'] && ($member['canManage'] || $member['personId'] !== null
                 || $this->access->roleProjects($member['accountId'], $member['companyId'], CompanyPeopleAccess::ROLL_CALL_ROLES) !== []),
             'workers' => $this->workers->viewer($user) !== null,
-            'leave' => $this->leave->viewer($user) !== null,
+            'leave' => $hasRequests, 'overtime' => $hasRequests,
         ]];
     }
 

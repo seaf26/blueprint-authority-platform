@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
+  AlarmClockPlusIcon,
   BellIcon,
   CalendarCheckIcon,
   CalendarOffIcon,
@@ -130,6 +131,7 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   attendance: CalendarCheckIcon,
   workers: HammerIcon,
   leave: CalendarOffIcon,
+  overtime: AlarmClockPlusIcon,
   "site-store": WarehouseIcon,
 };
 

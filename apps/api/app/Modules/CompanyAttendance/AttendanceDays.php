@@ -4,6 +4,7 @@ namespace App\Modules\CompanyAttendance;
 
 use App\Models\User;
 use App\Modules\CompanyLeave\ApprovedLeave;
+use App\Modules\CompanyOvertime\AgreedOvertime;
 use App\Modules\CompanyPeople\CompanyPeopleAccess;
 use App\Modules\CompanyPeople\PeopleValues;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ final readonly class AttendanceDays
     /** Unclosed days are mentioned this long. */
     public const WAITING_DAYS = 14;
 
-    public function __construct(private AttendanceAccess $access, private AttendanceRecord $record, private CompanyPeopleAccess $people, private ApprovedLeave $leave) {}
+    public function __construct(private AttendanceAccess $access, private AttendanceRecord $record, private CompanyPeopleAccess $people, private ApprovedLeave $leave, private AgreedOvertime $overtime) {}
 
     /** @return array<string,mixed> */
     public function overview(User $user): array
@@ -221,12 +222,15 @@ final readonly class AttendanceDays
             ->orderByRaw('COALESCE(name_en, name_ar)')->orderBy('id')->get(['id', 'name_ar', 'name_en', 'job_ar', 'job_en', 'customer_account_id']);
         $unsafe = $this->access->endedSafety($viewer, $place, $people->pluck('id')->all());
         $onLeave = $this->leave->on($viewer['companyId'], $day, array_values(array_map(strval(...), array_diff($people->pluck('id')->all(), array_keys($byPerson)))));
+        $overtime = $this->overtime->on($viewer['companyId'], $day, array_map(strval(...), $people->pluck('id')->all()));
         $data['people'] = $people->map(static fn (object $person): array => [
             'id' => (string) $person->id, 'nameAr' => $person->name_ar, 'nameEn' => $person->name_en, 'jobAr' => $person->job_ar, 'jobEn' => $person->job_en,
             'hasSignIn' => $person->customer_account_id !== null, 'safetyEnded' => in_array((string) $person->id, $unsafe, true),
             'mark' => isset($byPerson[$person->id]) ? $marks[$byPerson[$person->id]] : null,
             // Approved leave on a day without a mark yet.
             'onLeave' => in_array((string) $person->id, $onLeave, true),
+            // Agreed overtime (spec 378) is counted from the leaving time.
+            'overtime' => $overtime[(string) $person->id] ?? [],
         ])->all();
 
         return $data;

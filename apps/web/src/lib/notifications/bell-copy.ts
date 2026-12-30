@@ -28,6 +28,7 @@ export type BellKind =
   | "attendance"
   | "workers"
   | "leave"
+  | "overtime"
   | "site-store";
 
 export type BellItem = {
@@ -244,6 +245,38 @@ const LEAVE_TITLES: Record<string, { en: string; ar: string }> = {
   "leave-type-waiting": {
     en: "A leave type waits for your confirmation.",
     ar: "نوع إجازة بانتظار تأكيدك.",
+  },
+};
+
+/** Spec 378: overtime. No line holds a reason or anything about pay. */
+const OVERTIME_TITLES: Record<string, { en: string; ar: string }> = {
+  "overtime-to-agree": {
+    en: "{person} asks for overtime on {day}. Answer it.",
+    ar: "طلب عمل إضافي من {person} يوم {day}. بانتظار ردك.",
+  },
+  "overtime-extra": {
+    en: "{person} worked longer than agreed on {day}. Accept or refuse the extra time.",
+    ar: "عمل {person} وقتًا أطول من المتفق عليه يوم {day}. اقبل الوقت الزائد أو ارفضه.",
+  },
+  "overtime-agreed": { en: "Your overtime on {day} is agreed.", ar: "تمت الموافقة على عملك الإضافي يوم {day}." },
+  "overtime-arranged": { en: "Overtime is arranged for you on {day}.", ar: "رُتّب لك عمل إضافي يوم {day}." },
+  "overtime-refused": { en: "Your overtime on {day} was refused.", ar: "رُفض عملك الإضافي يوم {day}." },
+  "overtime-called-off": { en: "Your overtime on {day} is called off.", ar: "أُلغي عملك الإضافي يوم {day}." },
+  "overtime-extra-accepted": {
+    en: "Your extra time on {day} is accepted.",
+    ar: "قُبل وقتك الزائد يوم {day}.",
+  },
+  "overtime-extra-refused": {
+    en: "Your extra time on {day} was refused.",
+    ar: "رُفض وقتك الزائد يوم {day}.",
+  },
+  "overtime-rules-waiting": {
+    en: "Overtime rules wait for your confirmation.",
+    ar: "قواعد العمل الإضافي بانتظار تأكيدك.",
+  },
+  "overtime-month": {
+    en: "Overtime totals of {month} are ready to check.",
+    ar: "إجماليات العمل الإضافي لشهر {month} جاهزة للمراجعة.",
   },
 };
 
@@ -499,6 +532,17 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
       .replace("{person}", () => (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "")
       .replace("{dates}", () => dates);
   }
+  if (item.kind === "overtime") {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(item.day ?? "") ? new Date(`${item.day}T00:00:00Z`) : null;
+    const say = (options: Intl.DateTimeFormatOptions) =>
+      date
+        ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { ...options, timeZone: "UTC" }).format(date)
+        : "";
+    return (OVERTIME_TITLES[item.code]?.[locale] ?? copy.fallbackTitle)
+      .replace("{person}", () => (locale === "ar" ? item.personLabelAr : item.personLabel) ?? "")
+      .replace("{day}", () => say({ dateStyle: "medium" }))
+      .replace("{month}", () => say({ month: "long", year: "numeric" }));
+  }
   if (item.kind === "added-to-project") {
     return copy.addedTitle.replace("{project}", item.projectLabel).replace("{role}", item.roleLabel ?? "");
   }
@@ -560,6 +604,13 @@ export function bellHref(item: BellItem): string | null {
   }
   if (item.kind === "leave") {
     return /^\/dashboard\/company\/leave(\/types|\/requests\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i.test(
+      item.targetPath,
+    )
+      ? item.targetPath
+      : null;
+  }
+  if (item.kind === "overtime") {
+    return /^\/dashboard\/company\/overtime(\/rules|\/months\/20\d{2}-\d{2}|\/requests\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(
       item.targetPath,
     )
       ? item.targetPath
@@ -642,13 +693,16 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "attendance",
         "workers",
         "leave",
+        "overtime",
         "site-store",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&
         !(
           item.projectId === null &&
-          ["person-paper", "person-correction", "attendance", "workers", "site-store", "leave"].includes(item.kind as string)
+          ["person-paper", "person-correction", "attendance", "workers", "site-store", "leave", "overtime"].includes(
+            item.kind as string,
+          )
         )) ||
       typeof item.projectLabel !== "string" ||
       typeof item.targetPath !== "string" ||

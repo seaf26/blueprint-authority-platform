@@ -78,6 +78,31 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/overtime",
+      "name": "company-overtime.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/overtime/months/{month}",
+      "name": "company-overtime.months.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/overtime/months/{month}/people/{personId}",
+      "name": "company-overtime.months.person"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/overtime/requests/{requestId}",
+      "name": "company-overtime.requests.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/overtime/rules",
+      "name": "company-overtime.rules.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/price-buildups",
       "name": "company-rates.buildups.index"
     },
@@ -1045,6 +1070,61 @@
       "method": "POST",
       "uri": "api/v1/company/leave/types/versions/{versionId}/commands:decide",
       "name": "company-leave.types.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/months/{month}/people/{personId}/commands:check",
+      "name": "company-overtime.months.check"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/months/{month}/people/{personId}/commands:reopen",
+      "name": "company-overtime.months.reopen"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests",
+      "name": "company-overtime.requests.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests/{requestId}/commands:agree",
+      "name": "company-overtime.requests.agree"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests/{requestId}/commands:answer-extra",
+      "name": "company-overtime.requests.answer-extra"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests/{requestId}/commands:call-off",
+      "name": "company-overtime.requests.call-off"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests/{requestId}/commands:refuse",
+      "name": "company-overtime.requests.refuse"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests/{requestId}/commands:send-back",
+      "name": "company-overtime.requests.send-back"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/requests/{requestId}/commands:withdraw",
+      "name": "company-overtime.requests.withdraw"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/rules",
+      "name": "company-overtime.rules.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/overtime/rules/versions/{versionId}/commands:decide",
+      "name": "company-overtime.rules.decide"
     },
     {
       "method": "POST",

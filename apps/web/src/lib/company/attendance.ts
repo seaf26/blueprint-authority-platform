@@ -43,6 +43,8 @@ export type AttendancePerson = PersonName & {
   safetyEnded: boolean;
   mark: Mark | null;
   onLeave: boolean;
+  /** Agreed overtime that day (spec 378), counted from the leaving time. */
+  overtime: { kind: "before" | "after" | "rest" | "holiday"; from: string; to: string }[];
 };
 
 export type AttendanceDay = {

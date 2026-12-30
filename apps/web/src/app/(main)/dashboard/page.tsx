@@ -20,6 +20,7 @@ import { myTeamStages } from "@/server/team/my-team-stages";
 import type { ProjectStageKey } from "./_components/project-parts";
 import { loadHomeAttendance } from "./_home/home-attendance";
 import { loadHomeLeave } from "./_home/home-leave";
+import { loadHomeOvertime } from "./_home/home-overtime";
 import { loadHomeWorkers } from "./_home/home-workers";
 import { loadMyActions } from "./_home/load-actions";
 import { loadConsultantGroups } from "./_home/load-consultant";
@@ -238,7 +239,7 @@ export default async function Page() {
         if (row.state === "Active" && !siteContracts.some((contract) => contract.contractId === row.contractId))
           siteContracts.push({ projectId: row.projectId, projectLabel: row.projectLabel, contractId: row.contractId });
   }
-  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions, stock, attendance, workers, leave] =
+  const [siteGroups, paymentGroups, contractGroups, roleGroups, actions, stock, attendance, workers, leave, overtime] =
     await Promise.all([
       // Site work goes first, so an inspection request waiting on a site engineer leads the list.
       kind === "consultant" || kind === "contractor"
@@ -261,6 +262,8 @@ export default async function Page() {
       kind === "contractor" ? loadHomeWorkers(handle) : Promise.resolve(null),
       // Spec 377: leave requests waiting for this person.
       loadHomeLeave(handle),
+      // Spec 378: overtime waiting for this person.
+      loadHomeOvertime(handle),
     ]);
   const groups = [...siteGroups, ...stock.groups, ...paymentGroups, ...contractGroups, ...roleGroups];
   // UX gap found 11 Dec 2026: owner and consultant staff who hold only a contract role (treasury, finance, resident
@@ -304,6 +307,7 @@ export default async function Page() {
       attendance={attendance}
       workers={workers}
       leave={leave}
+      overtime={overtime}
       companyLabel={account.customer.label}
       groups={groups}
       kind={kind}

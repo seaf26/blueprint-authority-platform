@@ -642,6 +642,36 @@ paths:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1days~1{day}~1headcount'
   /api/v1/company/workers/places/{placeId}/weeks/{day}:
     $ref: './company-workers.yaml#/paths/~1api~1v1~1company~1workers~1places~1{placeId}~1weeks~1{day}'
+  /api/v1/company/overtime:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime'
+  /api/v1/company/overtime/rules:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1rules'
+  /api/v1/company/overtime/rules/versions/{versionId}/commands:decide:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1rules~1versions~1{versionId}~1commands:decide'
+  /api/v1/company/overtime/requests:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests'
+  /api/v1/company/overtime/requests/{requestId}:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}'
+  /api/v1/company/overtime/requests/{requestId}/commands:agree:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}~1commands:agree'
+  /api/v1/company/overtime/requests/{requestId}/commands:refuse:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}~1commands:refuse'
+  /api/v1/company/overtime/requests/{requestId}/commands:withdraw:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}~1commands:withdraw'
+  /api/v1/company/overtime/requests/{requestId}/commands:call-off:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}~1commands:call-off'
+  /api/v1/company/overtime/requests/{requestId}/commands:answer-extra:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}~1commands:answer-extra'
+  /api/v1/company/overtime/requests/{requestId}/commands:send-back:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1requests~1{requestId}~1commands:send-back'
+  /api/v1/company/overtime/months/{month}:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1months~1{month}'
+  /api/v1/company/overtime/months/{month}/people/{personId}:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1months~1{month}~1people~1{personId}'
+  /api/v1/company/overtime/months/{month}/people/{personId}/commands:check:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1months~1{month}~1people~1{personId}~1commands:check'
+  /api/v1/company/overtime/months/{month}/people/{personId}/commands:reopen:
+    $ref: './company-overtime.yaml#/paths/~1api~1v1~1company~1overtime~1months~1{month}~1people~1{personId}~1commands:reopen'
   /api/v1/company/leave:
     $ref: './company-leave.yaml#/paths/~1api~1v1~1company~1leave'
   /api/v1/company/leave/types:

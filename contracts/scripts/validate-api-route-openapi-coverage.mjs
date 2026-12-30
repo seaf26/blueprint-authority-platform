@@ -28,6 +28,7 @@ const approvedContractFiles = [
   "openapi/company-attendance.yaml",
   "openapi/company-workers.yaml",
   "openapi/company-leave.yaml",
+  "openapi/company-overtime.yaml",
   "openapi/company-people.yaml",
   "openapi/company-rate-library.yaml",
   "openapi/equipment.yaml",
