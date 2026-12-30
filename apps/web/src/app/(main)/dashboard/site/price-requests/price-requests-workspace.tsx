@@ -192,6 +192,7 @@ export function PriceRequestsWorkspace({
               request={request}
               base={`${base}/${request.id}`}
               printHref={`/dashboard/site/price-requests/print?${query}&priceRequestId=${request.id}`}
+              ordersHref={`/dashboard/site/purchase-orders?${query}`}
               save={save}
               saveFile={saveFile}
             />

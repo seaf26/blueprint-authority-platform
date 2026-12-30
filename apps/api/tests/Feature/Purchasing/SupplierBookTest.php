@@ -52,7 +52,7 @@ final class SupplierBookTest extends PurchasingTestCase
     public function test_only_the_director_sets_the_rules_and_until_then_the_director_approves_everything(): void
     {
         $rules = fn (string $by, ?int $limit, int $ask, int $version): TestResponse => $this->as($by)
-            ->putJson('/api/v1/company/purchasing/rules', ['recordVersion' => $version, 'rules' => ['buyerLimitMinor' => $limit, 'suppliersToAsk' => $ask]]);
+            ->putJson('/api/v1/company/purchasing/rules', ['recordVersion' => $version, 'rules' => ['buyerLimitMinor' => $limit, 'suppliersToAsk' => $ask, 'vatMaterialsPercent' => null, 'vatDeliveryPercent' => null]]);
         $this->as('buyer')->getJson('/api/v1/company/purchasing')->assertOk()->assertJsonPath('data.rules.buyerLimitMinor', null)
             ->assertJsonPath('data.rules.suppliersToAsk', 3)->assertJsonPath('data.contracts.0.contractId', self::CONTRACT);
         $rules('buyer', 10_000_000, 3, 0)->assertForbidden();

@@ -27,9 +27,13 @@ final readonly class PurchasingAccess
 
     public const BUYER = 'contractor-buyer';
 
-    /** The permission each job's grant must carry. The Buyer has a narrow one of its own. */
+    /** Spec 383: opens deliveries only, never requests, prices or orders. */
+    public const STOREKEEPER = 'contractor-storekeeper';
+
+    /** The permission each job's grant must carry. The Buyer and the Storekeeper have a narrow one of their own. */
     private const PERMISSIONS = [
         self::ENGINEER => 'contract.read', self::MANAGER => 'contract.read', self::DIRECTOR => 'contract.read', self::BUYER => 'purchasing.read',
+        self::STOREKEEPER => 'stock.store.keep',
     ];
 
     public function __construct(
@@ -74,13 +78,32 @@ final readonly class PurchasingAccess
      */
     public function contract(User $user, string $contractId, bool $forUpdate = false): ?array
     {
+        return $this->on($user, $contractId, $forUpdate, [self::ENGINEER, self::MANAGER, self::DIRECTOR, self::BUYER]);
+    }
+
+    /**
+     * The same for deliveries, which the Storekeeper opens too (spec 383).
+     *
+     * @return array{accountId:string,companyId:string,jobs:list<string>,contract:SiteContractSnapshot}|null
+     */
+    public function deliveries(User $user, string $contractId, bool $forUpdate = false): ?array
+    {
+        return $this->on($user, $contractId, $forUpdate, [self::ENGINEER, self::MANAGER, self::DIRECTOR, self::BUYER, self::STOREKEEPER]);
+    }
+
+    /**
+     * @param  list<string>  $among
+     * @return array{accountId:string,companyId:string,jobs:list<string>,contract:SiteContractSnapshot}|null
+     */
+    private function on(User $user, string $contractId, bool $forUpdate, array $among): ?array
+    {
         $account = $this->authority->customerAccountFor($user);
         $contract = $forUpdate ? $this->contracts->contractForSiteForUpdate($contractId) : $this->contracts->contractForSite($contractId);
         if ($account === null || $contract === null || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
             || $contract->awardedCompanyId !== $account->company_id) {
             return null;
         }
-        $jobs = $this->jobs((string) $account->id, $contract, array_keys(self::PERMISSIONS));
+        $jobs = $this->jobs((string) $account->id, $contract, $among);
 
         return $jobs === [] ? null : [
             'accountId' => (string) $account->id, 'companyId' => (string) $account->company_id, 'jobs' => $jobs, 'contract' => $contract,

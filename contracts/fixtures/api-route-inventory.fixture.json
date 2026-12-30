@@ -3172,6 +3172,86 @@
       "name": "purchasing.price-requests.offers.file.store"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders",
+      "name": "purchasing.orders.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders",
+      "name": "purchasing.orders.store"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}",
+      "name": "purchasing.orders.update"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:decide",
+      "name": "purchasing.orders.decide"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:drop-change",
+      "name": "purchasing.orders.drop-change"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:send",
+      "name": "purchasing.orders.send"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:email-again",
+      "name": "purchasing.orders.email-again"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:close",
+      "name": "purchasing.orders.close"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:cancel",
+      "name": "purchasing.orders.cancel"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/deliveries",
+      "name": "purchasing.deliveries.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/deliveries",
+      "name": "purchasing.deliveries.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/deliveries/commands:attach",
+      "name": "purchasing.deliveries.attach"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/deliveries/{deliveryId}/photo",
+      "name": "purchasing.deliveries.photo.show"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/deliveries/{deliveryId}/photo",
+      "name": "purchasing.deliveries.photo.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/deliveries/{deliveryId}/lines/{deliveryLineId}/commands:ask-inspection",
+      "name": "purchasing.deliveries.lines.ask-inspection"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/deliveries/{deliveryId}/lines/{deliveryLineId}/commands:take-back",
+      "name": "purchasing.deliveries.lines.take-back"
+    },
+    {
       "method": "PUT",
       "uri": "api/v1/company/purchasing/rules",
       "name": "purchasing.rules.update"

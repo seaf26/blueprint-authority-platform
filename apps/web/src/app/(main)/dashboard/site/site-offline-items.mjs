@@ -205,3 +205,21 @@ export function materialRequestOutboxItem({ contractId, command, label, now }) {
     ],
   });
 }
+
+/**
+ * Spec 383: a delivery counted at the gate with no signal, then the photo of its note. The delivery's own id comes from
+ * the phone, so a second send of the same truck changes nothing.
+ */
+export function purchaseDeliveryOutboxItem({ contractId, command, photo, label, now }) {
+  const base = `${contractPath(contractId)}/deliveries`;
+  const steps = [{ url: base, json: { ...command, savedOnSiteAt: now.toISOString() } }];
+  if (photo)
+    steps.push({
+      url: `${base}/${encodeURIComponent(command.deliveryId)}/photo`,
+      form: [
+        ["commandId", command.deliveryId],
+        ["file", { blob: photo, filename: photo.name || "delivery-note.jpg" }],
+      ],
+    });
+  return createItem({ id: command.deliveryId, kind: "purchase-delivery", contractId, label, steps, now });
+}

@@ -85,6 +85,7 @@ export function ProjectRouteNav({
   const canOpenStaffTasks = useContractAccess(context.contractId, "staff-tasks");
   const canOpenMaterialRequests = useContractAccess(context.contractId, "material-requests");
   const canOpenPriceRequests = useContractAccess(context.contractId, "price-requests");
+  const canOpenDeliveries = useContractAccess(context.contractId, "deliveries");
   // Only the supervising consultant's Resident Engineer reads shared machine papers, so nobody else's menu asks.
   const canOpenMachinePapers = useContractAccess(
     companyTypes.includes("Consultant") ? context.contractId : undefined,
@@ -128,6 +129,7 @@ export function ProjectRouteNav({
         showStaffTasks: canOpenStaffTasks === true,
         showMaterialRequests: canOpenMaterialRequests === true,
         showPriceRequests: canOpenPriceRequests === true,
+        showDeliveries: canOpenDeliveries === true,
         showMachinePapers: canOpenMachinePapers === true,
         showSiteMachines: canOpenSiteMachines === true,
         refusedContractPages,
@@ -149,6 +151,7 @@ export function ProjectRouteNav({
       canOpenStaffTasks,
       canOpenMaterialRequests,
       canOpenPriceRequests,
+      canOpenDeliveries,
       canOpenMachinePapers,
       canOpenSiteMachines,
       refusedContractPages,

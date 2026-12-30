@@ -963,6 +963,23 @@ export const GUIDES: readonly Guide[] = [
         ],
       },
       {
+        title: t("Receive material from a purchase order", "استلام مواد من أمر شراء"),
+        steps: [
+          t(
+            "Open your store and press Deliveries on purchase orders. Press Write down a delivery on the order.",
+            "افتح مخزنك واضغط «توريدات أوامر الشراء»، ثم اضغط «سجّل توريدًا» على أمر الشراء.",
+          ),
+          t(
+            "Write what the note says and what you counted, choose the store material, and photograph the note.",
+            "اكتب ما في إذن التوريد وما عددته، واختر المادة في المخزن، وصوّر الإذن.",
+          ),
+          t(
+            "It enters your store by itself; do not write it again there. Missing material stays open and the Buyer is told.",
+            "تدخل المواد مخزنك تلقائيًا، فلا تكتبها هناك مرة أخرى. يبقى الناقص مفتوحًا ويُبلَّغ مسؤول المشتريات.",
+          ),
+        ],
+      },
+      {
         title: t("Give out material", "صرف مادة"),
         steps: [
           t(
@@ -1060,8 +1077,8 @@ export const GUIDES: readonly Guide[] = [
     roles: ["contractor-buyer"],
     title: t("Buyer", "مسؤول المشتريات"),
     who: t(
-      "You buy for your company: you keep the supplier list, ask suppliers for prices and choose an offer.",
-      "تشتري لشركتك: تحفظ قائمة الموردين، وتطلب منهم الأسعار، وتختار العرض.",
+      "You buy for your company: you keep the supplier list, ask for prices, choose an offer and send the order.",
+      "تشتري لشركتك: تحفظ قائمة الموردين، وتطلب الأسعار، وتختار العرض، وترسل أمر الشراء.",
     ),
     where: [
       t("Company > Purchasing: your suppliers and the buying rules.", "الشركة > المشتريات: الموردون وقواعد الشراء."),
@@ -1070,8 +1087,12 @@ export const GUIDES: readonly Guide[] = [
         "الموقع > أسعار الموردين: المواد الجاهزة للشراء وكل العروض.",
       ),
       t(
-        "The bell: material that was approved, and choices sent back to you.",
-        "الجرس: المواد المعتمدة، وما أُعيد إليك من اختيارات.",
+        "Site > Purchase orders: what to send, what is on its way and what has arrived.",
+        "الموقع > أوامر الشراء: ما يجب إرساله، وما في الطريق، وما وصل.",
+      ),
+      t(
+        "The bell: material that was approved, choices sent back to you, and deliveries.",
+        "الجرس: المواد المعتمدة، وما أُعيد إليك من اختيارات، والتوريدات.",
       ),
     ],
     tasks: [
@@ -1125,6 +1146,23 @@ export const GUIDES: readonly Guide[] = [
             "إذا لم يكن الأقل سعرًا، أو سألت عددًا أقل من الموردين، فاكتب السبب.",
           ),
           t("Above your limit, the Director approves it first.", "إذا زاد المبلغ عن سقفك، يعتمده مدير المقاول أولًا."),
+        ],
+      },
+      {
+        title: t("Order the material", "إصدار أمر الشراء"),
+        steps: [
+          t(
+            "Open Purchase orders and press Make the order. The offer fills it in for you.",
+            "افتح أوامر الشراء واضغط «أنشئ أمر الشراء». تُملأ بياناته من العرض.",
+          ),
+          t(
+            "Check it, then press Send to the supplier: by email, or printed on your letterhead.",
+            "راجعه ثم اضغط «أرسل إلى المورد»: بالبريد الإلكتروني، أو مطبوعًا على ورق الشركة.",
+          ),
+          t(
+            "To change an order you sent, press Change the order. A higher total goes to the Director first.",
+            "لتعديل أمر أرسلته، اضغط «عدّل الأمر». وإذا زاد الإجمالي يعتمده مدير المقاول أولًا.",
+          ),
         ],
       },
     ],

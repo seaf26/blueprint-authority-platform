@@ -196,8 +196,10 @@ use App\Modules\Projects\Http\Controllers\ProjectProfileController;
 use App\Modules\Projects\Http\Controllers\RecordProjectExportController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
+use App\Modules\Purchasing\Http\DeliveryController;
 use App\Modules\Purchasing\Http\MaterialRequestController;
 use App\Modules\Purchasing\Http\PriceRequestController;
+use App\Modules\Purchasing\Http\PurchaseOrderController;
 use App\Modules\Purchasing\Http\PurchasingController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
@@ -539,6 +541,40 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:60,1')->name('purchasing.price-requests.decide');
         Route::post('contracts/{contractId}/price-requests/{priceRequestId}/commands:cancel', [PriceRequestController::class, 'cancel'])
             ->whereUuid('contractId')->whereUuid('priceRequestId')->middleware('throttle:60,1')->name('purchasing.price-requests.cancel');
+        // Spec 382: purchase orders. Directors and Buyers of the contractor company only.
+        Route::get('contracts/{contractId}/purchase-orders', [PurchaseOrderController::class, 'index'])
+            ->whereUuid('contractId')->name('purchasing.orders.index');
+        Route::post('contracts/{contractId}/purchase-orders', [PurchaseOrderController::class, 'store'])
+            ->whereUuid('contractId')->middleware('throttle:30,1')->name('purchasing.orders.store');
+        Route::put('contracts/{contractId}/purchase-orders/{orderId}', [PurchaseOrderController::class, 'revise'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:60,1')->name('purchasing.orders.update');
+        Route::post('contracts/{contractId}/purchase-orders/{orderId}/commands:decide', [PurchaseOrderController::class, 'decide'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:60,1')->name('purchasing.orders.decide');
+        Route::post('contracts/{contractId}/purchase-orders/{orderId}/commands:drop-change', [PurchaseOrderController::class, 'drop'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:60,1')->name('purchasing.orders.drop-change');
+        Route::post('contracts/{contractId}/purchase-orders/{orderId}/commands:send', [PurchaseOrderController::class, 'send'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:30,1')->name('purchasing.orders.send');
+        Route::post('contracts/{contractId}/purchase-orders/{orderId}/commands:email-again', [PurchaseOrderController::class, 'emailAgain'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:30,1')->name('purchasing.orders.email-again');
+        Route::post('contracts/{contractId}/purchase-orders/{orderId}/commands:cancel', [PurchaseOrderController::class, 'cancel'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:60,1')->name('purchasing.orders.cancel');
+        Route::post('contracts/{contractId}/purchase-orders/{orderId}/commands:close', [PurchaseOrderController::class, 'close'])
+            ->whereUuid('contractId')->whereUuid('orderId')->middleware('throttle:60,1')->name('purchasing.orders.close');
+        // Spec 383: what arrived on those orders. The site's Storekeeper opens these too; no answer carries a price.
+        Route::get('contracts/{contractId}/deliveries', [DeliveryController::class, 'index'])
+            ->whereUuid('contractId')->name('purchasing.deliveries.index');
+        Route::post('contracts/{contractId}/deliveries', [DeliveryController::class, 'store'])
+            ->whereUuid('contractId')->middleware('throttle:60,1')->name('purchasing.deliveries.store');
+        Route::post('contracts/{contractId}/deliveries/commands:attach', [DeliveryController::class, 'attach'])
+            ->whereUuid('contractId')->middleware('throttle:60,1')->name('purchasing.deliveries.attach');
+        Route::post('contracts/{contractId}/deliveries/{deliveryId}/photo', [DeliveryController::class, 'addPhoto'])
+            ->whereUuid('contractId')->whereUuid('deliveryId')->middleware('throttle:30,1')->name('purchasing.deliveries.photo.store');
+        Route::get('contracts/{contractId}/deliveries/{deliveryId}/photo', [DeliveryController::class, 'photo'])
+            ->whereUuid('contractId')->whereUuid('deliveryId')->name('purchasing.deliveries.photo.show');
+        Route::post('contracts/{contractId}/deliveries/{deliveryId}/lines/{deliveryLineId}/commands:ask-inspection', [DeliveryController::class, 'askInspection'])
+            ->whereUuid('contractId')->whereUuid('deliveryId')->whereUuid('deliveryLineId')->middleware('throttle:30,1')->name('purchasing.deliveries.lines.ask-inspection');
+        Route::post('contracts/{contractId}/deliveries/{deliveryId}/lines/{deliveryLineId}/commands:take-back', [DeliveryController::class, 'takeBack'])
+            ->whereUuid('contractId')->whereUuid('deliveryId')->whereUuid('deliveryLineId')->middleware('throttle:60,1')->name('purchasing.deliveries.lines.take-back');
         // Spec 366: a contractor company's own stores. Nobody outside the company gets past StockAccess.
         Route::prefix('company/stock')->name('stock.')->group(function (): void {
             Route::get('/', [StockController::class, 'overview'])->name('overview');

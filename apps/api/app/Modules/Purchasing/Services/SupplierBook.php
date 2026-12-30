@@ -91,26 +91,28 @@ final readonly class SupplierBook
         sort($keys);
         $limit = $input['buyerLimitMinor'] ?? null;
         $ask = $input['suppliersToAsk'] ?? null;
-        if ($keys !== ['buyerLimitMinor', 'suppliersToAsk'] || ! is_int($ask) || $ask < 1 || $ask > 10
+        // Spec 382: the company's own VAT rates. Empty means not set yet; the app never fills one in.
+        $vat = array_map(static fn (string $key): string|false|null => OrderSums::typedPercent($input[$key] ?? null), ['vat_materials_percent' => 'vatMaterialsPercent', 'vat_delivery_percent' => 'vatDeliveryPercent']);
+        if ($keys !== ['buyerLimitMinor', 'suppliersToAsk', 'vatDeliveryPercent', 'vatMaterialsPercent'] || in_array(false, $vat, true) || ! is_int($ask) || $ask < 1 || $ask > 10
             || ($limit !== null && (! is_int($limit) || $limit < 0 || $limit > self::MAX_LIMIT_MINOR))) {
             return ['status' => 'invalid'];
         }
         try {
-            return DB::transaction(function () use ($member, $limit, $ask, $version): array {
+            return DB::transaction(function () use ($member, $limit, $ask, $vat, $version): array {
                 $row = DB::table('purchasing_rules')->where('company_id', $member['companyId'])->lockForUpdate()->first();
                 if ((int) ($row->record_version ?? 0) !== $version) {
                     return ['status' => 'conflict'];
                 }
                 $now = now();
-                $values = ['buyer_limit_minor' => $limit, 'suppliers_to_ask' => $ask, 'record_version' => $version + 1, 'updated_at' => $now];
+                $values = $vat + ['buyer_limit_minor' => $limit, 'suppliers_to_ask' => $ask, 'record_version' => $version + 1, 'updated_at' => $now];
                 if ($row === null) {
                     DB::table('purchasing_rules')->insert($values + ['company_id' => $member['companyId'], 'currency' => 'EGP', 'created_at' => $now]);
                 } else {
                     DB::table('purchasing_rules')->where('company_id', $member['companyId'])->update($values);
                 }
                 $this->history->record($member['companyId'], 'rules', $member['companyId'], 'changed', [
-                    'from' => ['buyerLimitMinor' => $row?->buyer_limit_minor, 'suppliersToAsk' => $row?->suppliers_to_ask],
-                    'to' => ['buyerLimitMinor' => $limit, 'suppliersToAsk' => $ask],
+                    'from' => ['buyerLimitMinor' => $row?->buyer_limit_minor, 'suppliersToAsk' => $row?->suppliers_to_ask, 'vat' => [$row?->vat_materials_percent, $row?->vat_delivery_percent]],
+                    'to' => ['buyerLimitMinor' => $limit, 'suppliersToAsk' => $ask, 'vat' => array_values($vat)],
                 ], $member['accountId']);
 
                 return ['status' => 'ready', 'result' => $this->present($member)];
@@ -174,6 +176,8 @@ final readonly class SupplierBook
                 'buyerLimitMinor' => ($rules->buyer_limit_minor ?? null) === null ? null : (int) $rules->buyer_limit_minor,
                 'currency' => (string) ($rules->currency ?? 'EGP'),
                 'suppliersToAsk' => (int) ($rules->suppliers_to_ask ?? self::DEFAULT_SUPPLIERS_TO_ASK),
+                'vatMaterialsPercent' => OrderSums::percent($rules->vat_materials_percent ?? null),
+                'vatDeliveryPercent' => OrderSums::percent($rules->vat_delivery_percent ?? null),
                 'recordVersion' => (int) ($rules->record_version ?? 0),
                 'updatedAt' => $rules === null ? null : Carbon::parse((string) $rules->updated_at)->toISOString(),
             ],

@@ -16,8 +16,10 @@ use App\Modules\Equipment\EquipmentBookingNotices;
 use App\Modules\Equipment\EquipmentCareNotices;
 use App\Modules\Equipment\EquipmentWarnings;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Purchasing\Services\DeliveryNotices;
 use App\Modules\Purchasing\Services\MaterialRequestNotices;
 use App\Modules\Purchasing\Services\PriceRequestNotices;
+use App\Modules\Purchasing\Services\PurchaseOrderNotices;
 use App\Modules\Stock\StockReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +52,8 @@ final readonly class AccountNotifications
         private ContractTeamChatReadMarks $chatReadMarks,
         private MaterialRequestNotices $materialRequests,
         private PriceRequestNotices $priceRequests,
+        private PurchaseOrderNotices $purchaseOrders,
+        private DeliveryNotices $purchaseDeliveries,
         private EquipmentWarnings $equipment,
         private EquipmentBookingNotices $equipmentBookings,
         private EquipmentCareNotices $equipmentCare,
@@ -192,7 +196,8 @@ final readonly class AccountNotifications
         $items = [...$items, ...$this->teamChat($user, $projects), ...$this->accessEnded($accountId, $projects), ...$this->blockerHelp($accountId, $projects),
             ...$this->siteStore($accountId, $projects),
             // Spec 364: the contractor company's own material requests and chosen offers, for the people of that company only.
-            ...$this->materialRequests->forAccount($accountId, $projects, $since), ...$this->priceRequests->forAccount($accountId, $projects, $since)];
+            ...$this->materialRequests->forAccount($accountId, $projects, $since), ...$this->priceRequests->forAccount($accountId, $projects, $since),
+            ...$this->purchaseOrders->forAccount($accountId, $projects, $since), ...$this->purchaseDeliveries->forAccount($accountId, $projects, $since)];
         // Specs 367, 375 and 376: a contractor's own machine papers that are running out, its bookings, breakdowns and services. Spec 368: papers that
         // end soon and correction requests in the person's own company. Spec 371: days to close, absences to explain, corrections.
         $account = $this->authority->activeCustomerAccountForId($accountId);

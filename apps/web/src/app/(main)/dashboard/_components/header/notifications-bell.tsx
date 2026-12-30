@@ -138,6 +138,8 @@ const ROW_ICONS: Record<BellKind, LucideIcon> = {
   overtime: AlarmClockPlusIcon,
   loan: HandCoinsIcon,
   "site-store": WarehouseIcon,
+  "purchase-order": PackageIcon,
+  "purchase-delivery": TruckIcon,
 };
 
 function RowIcon({ kind }: { kind: BellKind }) {

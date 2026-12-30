@@ -804,6 +804,32 @@ paths:
     $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:decide'
   /api/v1/contracts/{contractId}/price-requests/{priceRequestId}/commands:cancel:
     $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1price-requests~1{priceRequestId}~1commands:cancel'
+  /api/v1/contracts/{contractId}/purchase-orders:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:decide:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}~1commands:decide'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:drop-change:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}~1commands:drop-change'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:send:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}~1commands:send'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:email-again:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}~1commands:email-again'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:close:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}~1commands:close'
+  /api/v1/contracts/{contractId}/purchase-orders/{orderId}/commands:cancel:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1purchase-orders~1{orderId}~1commands:cancel'
+  /api/v1/contracts/{contractId}/deliveries:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1deliveries'
+  /api/v1/contracts/{contractId}/deliveries/commands:attach:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1deliveries~1commands:attach'
+  /api/v1/contracts/{contractId}/deliveries/{deliveryId}/photo:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1deliveries~1{deliveryId}~1photo'
+  /api/v1/contracts/{contractId}/deliveries/{deliveryId}/lines/{deliveryLineId}/commands:ask-inspection:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1deliveries~1{deliveryId}~1lines~1{deliveryLineId}~1commands:ask-inspection'
+  /api/v1/contracts/{contractId}/deliveries/{deliveryId}/lines/{deliveryLineId}/commands:take-back:
+    $ref: './purchasing.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1deliveries~1{deliveryId}~1lines~1{deliveryLineId}~1commands:take-back'
   /api/v1/contractor-companies:
     $ref: './tender-access.yaml#/paths/~1api~1v1~1contractor-companies'
   /api/v1/me/password-status:

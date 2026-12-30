@@ -22,6 +22,7 @@ import {
   priceRequestLabel,
   priceRequestsCopy,
 } from "@/lib/purchasing/price-requests";
+import { orderLabel } from "@/lib/purchasing/purchase-orders";
 
 import { ChooseStep, PlanLine } from "./choose-step";
 import { dayText } from "./day-text";
@@ -48,6 +49,7 @@ export function PriceRequestCard({
   request,
   base,
   printHref,
+  ordersHref,
   save,
   saveFile,
 }: {
@@ -56,6 +58,7 @@ export function PriceRequestCard({
   request: PriceRequest;
   base: string;
   printHref: string;
+  ordersHref: string;
   save: SaveStep;
   saveFile: SaveFile;
 }) {
@@ -101,7 +104,7 @@ export function PriceRequestCard({
         <p className="text-muted-foreground">{interpolate(copy.deliverTo, { place: asName(request.deliverTo) })}</p>
       </section>
 
-      <ChoiceSummary locale={locale} timeZone={board.timeZone} request={request} />
+      <ChoiceSummary locale={locale} timeZone={board.timeZone} request={request} ordersHref={ordersHref} />
 
       <OffersTable
         locale={locale}
@@ -209,10 +212,12 @@ function ChoiceSummary({
   locale,
   timeZone,
   request,
+  ordersHref,
 }: {
   locale: DashboardLocale;
   timeZone: string;
   request: PriceRequest;
+  ordersHref: string;
 }) {
   const all = priceRequestsCopy[locale];
   const copy = all.summary;
@@ -260,7 +265,15 @@ function ChoiceSummary({
         </p>
       ) : null}
       {request.status === "chosen" && !decision ? <p>{copy.within}</p> : null}
-      {request.status === "chosen" ? <p className="text-muted-foreground">{copy.next}</p> : null}
+      {request.status === "chosen" ? (
+        <Button asChild size="sm" variant={request.orderNumber === null ? "default" : "outline"} className="mt-2 w-fit">
+          <Link href={ordersHref}>
+            {request.orderNumber === null
+              ? copy.toOrder
+              : interpolate(copy.order, { number: `\u2066${orderLabel(request.orderNumber)}\u2069` })}
+          </Link>
+        </Button>
+      ) : null}
       {request.status === "waiting-director" ? <WaitingLine locale={locale} request={request} /> : null}
     </div>
   );

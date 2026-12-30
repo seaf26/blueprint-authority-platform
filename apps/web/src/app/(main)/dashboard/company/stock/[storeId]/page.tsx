@@ -14,6 +14,7 @@ import { SESSION_COOKIE } from "@/server/auth/bff";
 import { stockStore } from "@/server/company-stock";
 import { UUID } from "@/server/onboarding/route-helpers";
 
+import { OrderDeliveriesLink } from "./order-deliveries-link";
 import { StoreWorkspace } from "./store-workspace";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,6 +52,11 @@ export default async function Page({ params }: { params: Promise<{ storeId: stri
         locale={locale}
         title={<bdi>{store.name}</bdi>}
         breadcrumb={trail}
+        actions={
+          store.projectId && store.contractId ? (
+            <OrderDeliveriesLink locale={locale} projectId={store.projectId} contractId={store.contractId} />
+          ) : undefined
+        }
         meta={
           <>
             {store.kind === "main" ? (

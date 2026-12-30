@@ -13,6 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, interpolate } from "@/lib/i18n/dashboard-locale";
 import { formatMoneyMinor, minorToInput, parseMoneyToMinor } from "@/lib/i18n/money.mjs";
 import { oneLanguage } from "@/lib/i18n/one-language.mjs";
+import { plainDigits } from "@/lib/purchasing/offer-math.mjs";
+import { percentInput, percentText } from "@/lib/purchasing/order-math.mjs";
+import { purchaseOrdersCopy } from "@/lib/purchasing/purchase-orders";
 import {
   isPurchasingBook,
   type PurchasingBook,
@@ -27,10 +30,6 @@ type Save = (url: string, method: "POST" | "PUT", body: unknown) => Promise<stri
 
 const countText = (value: number, locale: DashboardLocale) =>
   new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(value);
-
-/** Digits typed on an Arabic keyboard count too. */
-const plainDigits = (text: string) =>
-  text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf)).replace(/٫/g, ".");
 
 export function PurchasingWorkspace({ locale, initial }: { locale: DashboardLocale; initial: PurchasingBook }) {
   const copy = purchasingCopy[locale];
@@ -63,6 +62,11 @@ export function PurchasingWorkspace({ locale, initial }: { locale: DashboardLoca
 
 function ContractRequests({ locale, book }: { locale: DashboardLocale; book: PurchasingBook }) {
   const copy = purchasingCopy[locale].contracts;
+  const pages = {
+    "material-requests": copy.open,
+    "price-requests": copy.openPrices,
+    "purchase-orders": purchaseOrdersCopy[locale].pageTitle,
+  };
   return (
     <section className="grid gap-3" aria-labelledby="purchasing-contracts">
       <h2 id="purchasing-contracts" className="text-lg font-semibold">
@@ -83,12 +87,12 @@ function ContractRequests({ locale, book }: { locale: DashboardLocale; book: Pur
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {(["material-requests", "price-requests"] as const).map((page) => (
+              {(["material-requests", "price-requests", "purchase-orders"] as const).map((page) => (
                 <Button key={page} asChild size="sm" variant="outline">
                   <Link
                     href={`/dashboard/site/${page}?${new URLSearchParams({ projectId: contract.projectId, contractId: contract.contractId })}`}
                   >
-                    {page === "material-requests" ? copy.open : copy.openPrices}
+                    {pages[page]}
                   </Link>
                 </Button>
               ))}
@@ -108,12 +112,14 @@ function Rules({ locale, book, save }: { locale: DashboardLocale; book: Purchasi
   const [editing, setEditing] = useState(false);
   const [limit, setLimit] = useState("");
   const [ask, setAsk] = useState("");
+  const [vat, setVat] = useState({ materials: "", delivery: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function start() {
     setLimit(rules.buyerLimitMinor === null ? "" : minorToInput(rules.buyerLimitMinor, rules.currency));
     setAsk(String(rules.suppliersToAsk));
+    setVat({ materials: rules.vatMaterialsPercent ?? "", delivery: rules.vatDeliveryPercent ?? "" });
     setError(null);
     setEditing(true);
   }
@@ -132,9 +138,15 @@ function Rules({ locale, book, save }: { locale: DashboardLocale; book: Purchasi
       setError(copy.invalid);
       return;
     }
+    const vatMaterialsPercent = percentInput(vat.materials);
+    const vatDeliveryPercent = percentInput(vat.delivery);
+    if (vatMaterialsPercent === undefined || vatDeliveryPercent === undefined) {
+      setError(copy.vatInvalid);
+      return;
+    }
     setBusy(true);
     const problem = await save("/api/company/purchasing/rules", "PUT", {
-      rules: { buyerLimitMinor, suppliersToAsk },
+      rules: { buyerLimitMinor, suppliersToAsk, vatMaterialsPercent, vatDeliveryPercent },
       recordVersion: rules.recordVersion,
     });
     setBusy(false);
@@ -181,6 +193,22 @@ function Rules({ locale, book, save }: { locale: DashboardLocale; book: Purchasi
               onChange={(event) => setAsk(event.target.value)}
             />
           </div>
+          {(["materials", "delivery"] as const).map((part) => (
+            <div key={part} className="grid content-start gap-2">
+              <Label htmlFor={`${id}-vat-${part}`}>{part === "materials" ? copy.vatMaterials : copy.vatDelivery}</Label>
+              <Input
+                id={`${id}-vat-${part}`}
+                inputMode="decimal"
+                autoComplete="off"
+                aria-describedby={`${id}-vat-hint`}
+                value={vat[part]}
+                onChange={(event) => setVat((current) => ({ ...current, [part]: event.target.value }))}
+              />
+            </div>
+          ))}
+          <p id={`${id}-vat-hint`} className="text-muted-foreground text-sm sm:col-span-2">
+            {copy.vatHint}
+          </p>
           {error ? (
             <p role="alert" className="text-destructive text-sm sm:col-span-2">
               {error}
@@ -203,6 +231,14 @@ function Rules({ locale, book, save }: { locale: DashboardLocale; book: Purchasi
               : interpolate(copy.limit, { amount: formatMoneyMinor(rules.buyerLimitMinor, rules.currency, locale) })}
           </p>
           <p>{interpolate(rules.buyerLimitMinor === null ? copy.askNoLimit : copy.ask, { n })}</p>
+          <p>
+            {rules.vatMaterialsPercent === null && rules.vatDeliveryPercent === null
+              ? copy.vatNotSet
+              : interpolate(copy.vat, {
+                  materials: percentText(rules.vatMaterialsPercent, locale) ?? copy.vatPart,
+                  delivery: percentText(rules.vatDeliveryPercent, locale) ?? copy.vatPart,
+                })}
+          </p>
           <p className="text-muted-foreground">{copy.later}</p>
           {book.canSetRules ? null : <p className="text-muted-foreground">{copy.onlyDirector}</p>}
         </div>

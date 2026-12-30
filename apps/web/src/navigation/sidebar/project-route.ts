@@ -41,6 +41,8 @@ export interface ProjectRouteInput {
   showMaterialRequests?: boolean;
   /** True once the server says this person is a Director or Buyer on the chosen contract (spec 364, part 4). */
   showPriceRequests?: boolean;
+  /** True once the server says this person may open the deliveries of the chosen contract (spec 383). */
+  showDeliveries?: boolean;
   /** True once the server says this person is the contract's Resident Engineer, who reads shared machine papers (spec 367). */
   showMachinePapers?: boolean;
   /** True once the server says this person is from the contractor on this contract, who can report a stopped machine (spec 376). */
@@ -83,6 +85,7 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
     showBoqSheets,
     showMaterialRequests,
     showPriceRequests,
+    showDeliveries,
   } = input;
   const refused = new Set(input.refusedContractPages ?? []);
   const reach = input.reach ?? { kind: "project" };
@@ -163,7 +166,17 @@ export function projectRouteFor(locale: DashboardLocale, input: ProjectRouteInpu
             url: siteUrl("/price-requests", projectId, contractId),
             match: /^\/dashboard\/site\/price-requests(\/|$)/,
           },
+          // The same people: whoever chooses an offer orders it (spec 382).
+          {
+            id: "site-purchase-orders",
+            title: copy.sitePurchaseOrders,
+            url: siteUrl("/purchase-orders", projectId, contractId),
+            match: /^\/dashboard\/site\/purchase-orders(\/|$)/,
+          },
         ]
+      : []),
+    ...(showDeliveries && contractId
+      ? [{ id: "site-deliveries", title: copy.siteDeliveries, url: siteUrl("/deliveries", projectId, contractId) }]
       : []),
   ];
 

@@ -73,6 +73,8 @@ export type PriceRequest = {
   message: string | null;
   answersTo: string;
   currency: string;
+  /** The purchase order made from the chosen offer, when there is one (spec 382). */
+  orderNumber: number | null;
   askedBy: string;
   askedAt: string;
   lines: PriceLine[];
@@ -272,7 +274,8 @@ const en = {
     approved: "Approved by {name} on {date}",
     within: "Within the Buyer's limit, so no approval was needed.",
     sentBack: "{name} sent the choice back on {date}",
-    next: "The purchase order comes in the next step of Purchasing.",
+    toOrder: "Make the purchase order",
+    order: "Open the order {number}",
   },
   forYou: "Waiting for you",
   waitingOn: "Waiting for: {names}",
@@ -489,7 +492,8 @@ const ar: typeof en = {
     approved: "اعتمده {name} بتاريخ {date}",
     within: "ضمن سقف مسؤول المشتريات، لذلك لم يحتج إلى اعتماد.",
     sentBack: "أعاد {name} الاختيار بتاريخ {date}",
-    next: "أمر الشراء هو الخطوة التالية في المشتريات.",
+    toOrder: "أنشئ أمر الشراء",
+    order: "افتح أمر الشراء {number}",
   },
   forYou: "بانتظارك",
   waitingOn: "بانتظار: {names}",

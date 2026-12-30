@@ -27,7 +27,7 @@ export type RequestLine = {
   askedBefore: string;
   listed: boolean | null;
   /** How far buying is: a stage and a day, never a supplier or a price. */
-  buying: { state: "asking" | "chosen"; arrivesBy: string | null } | null;
+  buying: { state: "asking" | "chosen" | "ordered"; arrivesBy: string | null } | null;
 };
 
 export type MaterialRequest = {
@@ -188,7 +188,11 @@ const en = {
   columns: { material: "Material", asked: "Asked now", before: "Asked before", need: "Line needs" },
   notKnown: "Not known",
   notListed: "Not in the linked library item",
-  buying: { asking: "Prices are being asked for", chosen: "Supplier chosen, arrives by {date}" },
+  buying: {
+    asking: "Prices are being asked for",
+    chosen: "Supplier chosen, arrives by {date}",
+    ordered: "Ordered, arrives by {date}",
+  },
   approve: "Approve",
   sendBack: "Send back",
   noteApprove: "Note (optional)",
@@ -331,7 +335,11 @@ const ar: typeof en = {
   columns: { material: "المادة", asked: "المطلوب الآن", before: "طُلب من قبل", need: "احتياج البند" },
   notKnown: "غير معروف",
   notListed: "غير موجودة في بند المكتبة المرتبط",
-  buying: { asking: "جارٍ طلب الأسعار", chosen: "تم اختيار المورد، تصل قبل {date}" },
+  buying: {
+    asking: "جارٍ طلب الأسعار",
+    chosen: "تم اختيار المورد، تصل قبل {date}",
+    ordered: "طُلبت من المورد، تصل قبل {date}",
+  },
   approve: "اعتمد",
   sendBack: "أعد الطلب",
   noteApprove: "ملاحظة (اختياري)",

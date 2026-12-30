@@ -32,7 +32,9 @@ export type BellKind =
   | "leave"
   | "overtime"
   | "loan"
-  | "site-store";
+  | "site-store"
+  | "purchase-order"
+  | "purchase-delivery";
 
 export type BellItem = {
   id: string;
@@ -491,6 +493,42 @@ const PRICE_REQUEST: Record<string, { en: string; ar: string }> = {
   },
 };
 
+/** Specs 382 and 383: orders and deliveries. The order number only: no supplier and no amount. */
+const PURCHASE_ORDER: Record<string, { en: string; ar: string }> = {
+  "order-change-waiting": {
+    en: "The purchase order {number} was changed. It is waiting for your approval.",
+    ar: "تم تعديل أمر الشراء {number}، وهو بانتظار اعتمادك.",
+  },
+  "order-change-approved": {
+    en: "Your change to the purchase order {number} was approved.",
+    ar: "تم اعتماد تعديلك على أمر الشراء {number}.",
+  },
+  "order-change-sent-back": {
+    en: "Your change to the purchase order {number} was sent back to you.",
+    ar: "أُعيد إليك تعديلك على أمر الشراء {number}.",
+  },
+  "delivery-expected": {
+    en: "The material on {number} is on its way. Count it when it arrives.",
+    ar: "مواد أمر الشراء {number} في الطريق. راجع الكميات عند وصولها.",
+  },
+  "delivery-arrived": {
+    en: "A delivery on {number} arrived.",
+    ar: "وصل توريد على أمر الشراء {number}.",
+  },
+  "delivery-problem": {
+    en: "A delivery on {number} arrived with material missing or refused.",
+    ar: "وصل توريد على أمر الشراء {number} وبه مواد ناقصة أو مرفوضة.",
+  },
+  "delivery-refused": {
+    en: "The consultant refused material delivered on {number}. It goes back to the supplier.",
+    ar: "رفض الاستشاري مواد وردت على أمر الشراء {number}، وتُعاد إلى المورد.",
+  },
+  "delivery-inspection": {
+    en: "Material on {number} arrived. Ask the consultant to inspect it.",
+    ar: "وصلت مواد أمر الشراء {number}. اطلب من الاستشاري فحصها.",
+  },
+};
+
 /** Owner decision 17 Dec 2026: what the blocked person needs from you, per blocker kind. */
 const BLOCKER_WHAT: Record<string, { en: string; ar: string }> = {
   "design.revision-awaiting-ceo": { en: "your CEO decision on this drawing", ar: "قرارك كرئيس تنفيذي على هذه اللوحة" },
@@ -531,6 +569,8 @@ export function bellTitle(item: BellItem, locale: DashboardLocale): string {
     const words = item.kind === "material-request" ? MATERIAL_REQUEST : PRICE_REQUEST;
     return (words[item.code]?.[locale] ?? copy.fallbackTitle).replace("{number}", item.drawingNumber ?? "");
   }
+  if (item.kind === "purchase-order" || item.kind === "purchase-delivery")
+    return (PURCHASE_ORDER[item.code]?.[locale] ?? copy.fallbackTitle).replace("{number}", item.drawingNumber ?? "");
   if (item.kind === "equipment-paper") {
     const type = PAPER_TYPES.find((known) => item.code === `equipment-paper-${known}`) ?? "other";
     return copy.paperTitle
@@ -747,6 +787,14 @@ export function bellHref(item: BellItem): string | null {
       )
         ? item.targetPath
         : null;
+    case "purchase-order":
+    case "purchase-delivery":
+      return new RegExp(
+        `^/dashboard/site/${item.kind === "purchase-order" ? "purchase-orders" : "deliveries"}\\?projectId=${item.projectId}&contractId=${U}$`,
+        "i",
+      ).test(item.targetPath)
+        ? item.targetPath
+        : null;
     case "design-comment":
       return new RegExp(`^${project}/design/comments/${U}$`, "i").test(item.targetPath) ? item.targetPath : null;
     case "design-revision":
@@ -791,6 +839,8 @@ export function parseBellFeed(data: unknown): { unreadCount: number; items: Bell
         "site-store",
         "material-request",
         "price-request",
+        "purchase-order",
+        "purchase-delivery",
       ].includes(item.kind as string) ||
       typeof item.code !== "string" ||
       (typeof item.projectId !== "string" &&

@@ -5,13 +5,11 @@ namespace App\Modules\Purchasing\Mail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\Mime\Email;
 use Throwable;
 
 /**
@@ -20,7 +18,7 @@ use Throwable;
  */
 final class PriceRequestMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, SerializesModels, SupplierLetter;
 
     /** @param  list<array{material:string,detail:?string,unit:string,quantity:string}>  $lines */
     public function __construct(
@@ -39,29 +37,16 @@ final class PriceRequestMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        $company = $this->letterhead();
         [$en, $ar] = $this->reminder ? ['Reminder: price request', 'تذكير: طلب سعر'] : ['Price request', 'طلب سعر'];
-        $logo = $company['logo'];
 
-        return new Envelope(
-            from: new Address((string) config('mail.from.address'), $company['nameEn'].' via '.config('app.name')),
-            replyTo: [new Address($this->answersTo, $company['nameEn'])],
-            subject: "{$en} {$this->number} / {$ar} {$this->number} — {$company['nameEn']}",
-            using: $logo === null ? [] : [static fn (Email $email): Email => $email->embed($logo['bytes'], 'company-logo', $logo['type'])],
-        );
+        return $this->letterEnvelope("{$en} {$this->number} / {$ar} {$this->number}", $this->answersTo);
     }
 
     public function content(): Content
     {
         $company = $this->letterhead();
-        $logo = $company['logo'] === null ? '' : '<img src="cid:company-logo" alt="" style="max-height:64px;max-width:200px"><br>';
-        $contact = implode(' · ', array_map(static fn (string $line): string => e($line), $company['contact']));
 
-        return new Content(htmlString: '<div style="font-family:Arial,sans-serif;max-width:640px;color:#111">'
-            .'<div style="border-bottom:2px solid #111;padding-bottom:12px;margin-bottom:20px">'.$logo
-            .'<b style="font-size:18px">'.e($company['nameEn']).'</b>'.($company['nameAr'] === $company['nameEn'] ? '' : ' · <b style="font-size:18px" dir="rtl">'.e($company['nameAr']).'</b>')
-            .($contact === '' ? '' : '<br><span style="font-size:13px;color:#555">'.$contact.'</span>').'</div>'
-            .$this->part('en', $company['nameEn']).$this->part('ar', $company['nameAr']).'</div>');
+        return $this->letterContent($this->part('en', $company['nameEn']).$this->part('ar', $company['nameAr']));
     }
 
     /** The queue gave up on this email: the page then says so beside the supplier. */
@@ -103,25 +88,5 @@ final class PriceRequestMail extends Mailable implements ShouldQueue
             ."<table style=\"border-collapse:collapse;width:100%\"><tr>{$head}</tr>{$rows}</table>"
             ."<p>{$copy['needed']}: {$date($this->neededBy)}<br>{$copy['deliver']}: <b>".e($this->deliverTo)."</b><br>{$copy['answer']}: {$date($this->answerBy)}</p>"
             ."{$note}<p>{$copy['include']}</p><p>{$copy['reply']}</p></div>";
-    }
-
-    /** "20.000" reads as twenty thousand in some countries, so whole quantities lose their zeros. */
-    private static function quantity(string $quantity): string
-    {
-        return str_contains($quantity, '.') ? rtrim(rtrim($quantity, '0'), '.') : $quantity;
-    }
-
-    /** @return array{nameEn:string,nameAr:string,contact:list<string>,logo:array{bytes:string,type:string}|null} */
-    private function letterhead(): array
-    {
-        $profile = DB::table('company_profiles')->where('company_id', $this->companyId)->first();
-        $label = (string) DB::table('companies')->where('id', $this->companyId)->value('label');
-        $bytes = ($profile->logo_base64 ?? null) === null ? false : base64_decode((string) $profile->logo_base64, true);
-
-        return [
-            'nameEn' => (string) ($profile->name_en ?? $profile->name_ar ?? $label), 'nameAr' => (string) ($profile->name_ar ?? $profile->name_en ?? $label),
-            'contact' => array_values(array_filter([$profile->address ?? null, $profile->phone ?? null, $profile->email ?? null, $profile->website ?? null])),
-            'logo' => $bytes === false ? null : ['bytes' => $bytes, 'type' => (string) $profile->logo_media_type],
-        ];
     }
 }

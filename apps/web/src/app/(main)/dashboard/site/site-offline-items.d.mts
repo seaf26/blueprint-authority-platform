@@ -62,3 +62,7 @@ export function machineBreakdownOutboxItem(
 export function materialRequestOutboxItem(
   input: Base & { command: Record<string, unknown> & { requestId: string } },
 ): OutboxItem;
+
+export function purchaseDeliveryOutboxItem(
+  input: Base & { command: Record<string, unknown> & { deliveryId: string }; photo: File | null },
+): OutboxItem;

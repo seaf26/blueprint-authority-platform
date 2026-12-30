@@ -175,6 +175,9 @@ final readonly class PriceRequests
             if (! in_array($row->status, PriceRequestStore::LIVE, true)) {
                 return ['status' => 'denied'];
             }
+            if (DB::table('purchasing_orders')->where('price_request_id', $row->id)->whereIn('status', PurchaseOrders::LIVE)->exists()) {
+                return ['status' => 'has-order'];
+            }
             $note = PurchasingText::clean($note, 1000, true, true);
 
             return $note === false ? ['status' => 'invalid']

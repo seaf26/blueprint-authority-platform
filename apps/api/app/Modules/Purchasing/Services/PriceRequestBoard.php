@@ -28,14 +28,14 @@ final readonly class PriceRequestBoard
 
     public function today(SiteContractSnapshot $contract): string
     {
-        return now($this->timeZone($contract))->toDateString();
+        return now($this->zone($contract->projectId))->toDateString();
     }
 
     /** A supplier is written to at most once a day. */
     public function canRemind(stdClass $ask, SiteContractSnapshot $contract): bool
     {
         return $ask->state === 'asked' && $ask->email !== null && ($ask->last_emailed_at === null
-            || Carbon::parse((string) $ask->last_emailed_at)->setTimezone($this->timeZone($contract))->toDateString() < $this->today($contract));
+            || Carbon::parse((string) $ask->last_emailed_at)->setTimezone($this->zone($contract->projectId))->toDateString() < $this->today($contract));
     }
 
     /**
@@ -55,7 +55,7 @@ final readonly class PriceRequestBoard
 
         return [
             'today' => $this->today($contract),
-            'timeZone' => $this->timeZone($contract),
+            'timeZone' => $this->zone($contract->projectId),
             'answersTo' => (string) DB::table('customer_account_login_identities')->join('users', 'users.id', '=', 'customer_account_login_identities.user_id')
                 ->where('customer_account_login_identities.customer_account_id', $member['accountId'])->value('users.email'),
             'rules' => [
@@ -123,8 +123,9 @@ final readonly class PriceRequestBoard
             ...$asks->flatten()->pluck('answered_by_customer_account_id')->all(), ...$events->flatten()->pluck('by_customer_account_id')->all(),
         ])));
         $planned = $this->plannedPrices($member);
+        $orders = DB::table('purchasing_orders')->whereIn('price_request_id', $ids)->whereIn('status', PurchaseOrders::LIVE)->pluck('order_number', 'price_request_id');
 
-        return $rows->map(function (stdClass $row) use ($member, $contract, $lines, $asks, $prices, $events, $directors, $names, $planned, $materialRequests, $descriptions, $rows): array {
+        return $rows->map(function (stdClass $row) use ($member, $contract, $lines, $asks, $prices, $events, $directors, $names, $planned, $materialRequests, $descriptions, $rows, $orders): array {
             $code = (string) ($materialRequests[$row->material_request_id]->item_code ?? '');
             $own = $lines[$row->id] ?? new Collection;
             $quantities = $own->mapWithKeys(static fn (stdClass $line): array => [(string) $line->id => (string) $line->quantity])->all();
@@ -181,7 +182,9 @@ final readonly class PriceRequestBoard
                 'canEdit' => $asking,
                 'canRemind' => $asking && in_array(true, array_column($offers, 'canRemind'), true),
                 'canDecide' => $waiting && $director && ! $myChoice,
-                'canCancel' => in_array($row->status, PriceRequestStore::LIVE, true),
+                // Spec 382: while an order holds the chosen offer, the order is cancelled first.
+                'orderNumber' => isset($orders[$row->id]) ? (int) $orders[$row->id] : null,
+                'canCancel' => in_array($row->status, PriceRequestStore::LIVE, true) && ! isset($orders[$row->id]),
                 'recordVersion' => (int) $row->record_version,
                 'history' => ($events[$row->id] ?? new Collection)->map(function (stdClass $event) use ($names): array {
                     $details = json_decode((string) $event->details, true);
@@ -217,9 +220,9 @@ final readonly class PriceRequestBoard
         return $found;
     }
 
-    private function timeZone(SiteContractSnapshot $contract): string
+    public function zone(string $projectId): string
     {
-        return (string) (DB::table('projects')->where('id', $contract->projectId)->value('timezone') ?: 'Africa/Cairo');
+        return (string) (DB::table('projects')->where('id', $projectId)->value('timezone') ?: 'Africa/Cairo');
     }
 
     private function day(mixed $value): ?string

@@ -399,7 +399,7 @@ final readonly class MaterialRequests
     }
 
     /**
-     * How far buying is (spec 364, part 4). Site people read this: a date, never a supplier or a price.
+     * How far buying is (specs 364 and 382). Site people read this: a date, never a supplier or a price.
      *
      * @param  list<mixed>  $requestIds
      * @return array<string,array<string,array{state:string,arrivesBy:?string}>> request id => line id => state
@@ -408,12 +408,16 @@ final readonly class MaterialRequests
     {
         $found = [];
         $rows = $requestIds === [] ? [] : DB::table('purchasing_price_requests as request')->join('purchasing_price_request_lines as line', 'line.price_request_id', '=', 'request.id')
-            ->leftJoin('purchasing_price_asks as ask', 'ask.id', '=', 'request.chosen_ask_id')->whereIn('request.material_request_id', $requestIds)
-            ->whereIn('request.status', PriceRequestStore::LIVE)->get(['request.material_request_id', 'request.status', 'line.material_request_line_id', 'ask.arrives_by']);
+            ->leftJoin('purchasing_price_asks as ask', 'ask.id', '=', 'request.chosen_ask_id')
+            ->leftJoin('purchasing_orders as order', static fn ($join) => $join->on('order.price_request_id', '=', 'request.id')->whereNotNull('order.sent_version')->whereIn('order.status', PurchaseOrders::LIVE))
+            ->leftJoin('purchasing_order_versions as version', static fn ($join) => $join->on('version.order_id', '=', 'order.id')->on('version.version', '=', 'order.sent_version'))
+            ->whereIn('request.material_request_id', $requestIds)
+            ->whereIn('request.status', PriceRequestStore::LIVE)->get(['request.material_request_id', 'request.status', 'line.material_request_line_id', 'ask.arrives_by', 'version.deliver_by']);
         foreach ($rows as $row) {
             $chosen = $row->status === 'chosen';
+            $day = $row->deliver_by ?? ($chosen ? $row->arrives_by : null);
             $found[(string) $row->material_request_id][(string) $row->material_request_line_id] = [
-                'state' => $chosen ? 'chosen' : 'asking', 'arrivesBy' => $chosen && $row->arrives_by !== null ? substr((string) $row->arrives_by, 0, 10) : null,
+                'state' => $row->deliver_by !== null ? 'ordered' : ($chosen ? 'chosen' : 'asking'), 'arrivesBy' => $day === null ? null : substr((string) $day, 0, 10),
             ];
         }
 

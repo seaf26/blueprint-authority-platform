@@ -21,6 +21,9 @@ export type PurchasingBook = {
     buyerLimitMinor: number | null;
     currency: string;
     suppliersToAsk: number;
+    /** Typed by the company itself; null until then. The app never supplies or suggests a rate. */
+    vatMaterialsPercent: string | null;
+    vatDeliveryPercent: string | null;
     recordVersion: number;
     updatedAt: string | null;
   };
@@ -62,6 +65,14 @@ const en = {
     askLabel: "Suppliers to ask for a price",
     save: "Save rules",
     invalid: "Write the limit as an amount above zero, or leave it empty. Ask 1 to 10 suppliers.",
+    vatNotSet: "VAT on orders: rate not set yet. Orders show the total before tax.",
+    vat: "VAT on orders: {materials} on materials, {delivery} on delivery.",
+    vatPart: "not set",
+    vatMaterials: "VAT on materials (%)",
+    vatDelivery: "VAT on delivery (%)",
+    vatHint:
+      "Ask your accountant for both rates and write them here. The app does not know them. Leave empty until you have them. Orders already sent do not change.",
+    vatInvalid: "Write each VAT rate as a number from 0 to 100, or leave it empty.",
   },
   suppliers: {
     title: "Suppliers",
@@ -128,6 +139,14 @@ const ar: typeof en = {
     askLabel: "عدد الموردين الذين يُطلب منهم السعر",
     save: "احفظ القواعد",
     invalid: "اكتب السقف كمبلغ أكبر من صفر أو اتركه فارغًا. وعدد الموردين من 1 إلى 10.",
+    vatNotSet: "ضريبة القيمة المضافة على أوامر الشراء: النسبة لم تُحدد بعد. تعرض الأوامر الإجمالي قبل الضريبة.",
+    vat: "ضريبة القيمة المضافة على أوامر الشراء: {materials} على المواد، و{delivery} على النقل.",
+    vatPart: "لم تُحدد",
+    vatMaterials: "ضريبة القيمة المضافة على المواد (%)",
+    vatDelivery: "ضريبة القيمة المضافة على النقل (%)",
+    vatHint:
+      "اسأل محاسبك عن النسبتين واكتبهما هنا، فالتطبيق لا يعرفهما. اتركهما فارغتين حتى تحصل عليهما. ولا تتغير الأوامر التي أُرسلت من قبل.",
+    vatInvalid: "اكتب كل نسبة كرقم من 0 إلى 100، أو اتركها فارغة.",
   },
   suppliers: {
     title: "الموردون",
