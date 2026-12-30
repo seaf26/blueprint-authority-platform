@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 
 import { type FieldSpec, isOneOf, isUuid } from "@/server/onboarding/route-helpers";
 
-/** Shapes of the stock commands (specs 366, 372 and 380). The API decides on limits, roles and stock; these only drop odd bodies. */
+/** Shapes of the stock commands (specs 366, 372, 380 and 381). The API decides on limits, roles and stock; these only drop odd bodies. */
 const quantity = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const flag = (value: unknown) => typeof value === "boolean";
 const version = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -32,6 +32,20 @@ const countLines = (value: unknown) =>
       Object.keys(line).sort().join() === "materialId,quantity" &&
       isUuid(line.materialId) &&
       quantity(line.quantity),
+  );
+
+/** One line for each material of the library item, in its order: the store material, and how much one store unit holds. */
+const linkedMaterials = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= 100 &&
+  value.every(
+    (line) =>
+      typeof line === "object" &&
+      line !== null &&
+      Object.keys(line).sort().join() === "holds,materialId" &&
+      (line.materialId === null || isUuid(line.materialId)) &&
+      (line.holds === null || quantity(line.holds)),
   );
 
 const MATERIAL: FieldSpec = {
@@ -113,6 +127,14 @@ export const STOCK_FIELDS = {
     materialId: { check: isUuid },
     quantity: { check: quantity },
   },
+  "use-questions": { id: { check: isUuid }, workItemId: { check: isUuid }, materialId: { check: isUuid } },
+  links: {
+    workItemId: { check: isUuid },
+    rateItemId: { check: isUuid },
+    rateItemVersion: { check: version },
+    materials: { check: linkedMaterials },
+    recordVersion: { check: version },
+  },
   waste: {
     id: { check: isUuid },
     place: { check: isOneOf(["store", "work"]) },
@@ -136,6 +158,7 @@ export const STORE_ENTRIES = [
   "waste",
   "use-by-dates",
   "move-requests",
+  "use-questions",
 ] as const;
 /** What a store page sets and may set again. */
 export const STORE_SETTINGS = ["plans", "levels"] as const;
@@ -160,7 +183,7 @@ export const ISSUE_STEPS: Readonly<Record<string, FieldSpec>> = {
   "take-back": WITH_REASON,
 };
 
-/** Specs 372 and 380: the steps of a return, a move, a count, waste, a use-by date and a request between stores, by the name of the list they belong to. */
+/** Specs 372, 380 and 381: the steps of a return, a move, a count, waste, a use-by date, a request between stores and a question about use, by the name of the list they belong to. */
 export const CONTROL_STEPS: Readonly<Record<string, Readonly<Record<string, FieldSpec>>>> = {
   returns: { "take-back": WITH_REASON },
   moves: {
@@ -191,6 +214,7 @@ export const CONTROL_STEPS: Readonly<Record<string, Readonly<Record<string, Fiel
   waste: { approve: RECORD_VERSION, refuse: WITH_REASON, "take-back": WITH_REASON },
   "use-by-dates": { close: RECORD_VERSION },
   "move-requests": { decline: WITH_REASON, cancel: RECORD_VERSION },
+  "use-questions": { answer: { ...RECORD_VERSION, answer: { check: text(300) } }, withdraw: RECORD_VERSION },
 };
 
 export const stockNotFound = () => NextResponse.json({ status: "failed", code: "NOT_FOUND" }, { status: 404 });

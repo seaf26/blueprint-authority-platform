@@ -8,7 +8,7 @@ import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 export const WEATHER_CONDITIONS = ["very-good", "good", "moderate", "rainy", "unworkable"] as const;
 export type WeatherCondition = (typeof WEATHER_CONDITIONS)[number];
 
-/** quantityDone, unit, crews and rateItemId are optional (spec 346 output check); older rows do not have them. */
+/** quantityDone, unit, crews and rateItemId (spec 346) and itemCode (spec 381) are optional; older rows do not have them. */
 export type ActivityRow = {
   activity: string | null;
   location: string | null;
@@ -17,6 +17,8 @@ export type ActivityRow = {
   unit?: string | null;
   crews?: number | null;
   rateItemId?: string | null;
+  /** The contract's BOQ item, so the store can compare what was built with what was used. */
+  itemCode?: string | null;
 };
 export type MaterialRow = { material: string | null; quantity: string | null; notes: string | null };
 export type StaffRow = { role: string | null; count: number | null };
@@ -39,13 +41,14 @@ export type SheetTable = "activities" | "materials" | "staff" | "workers" | "equ
 
 /**
  * Column order and limits per table; "count" columns are whole numbers, "number" columns may have decimals, and
- * "rateItem" picks an item of the contractor's own private rate library (spec 346).
+ * "rateItem" picks an item of the contractor's own private rate library (spec 346); "boqItem" a BOQ item (spec 381).
  */
-export type SheetColumn = { key: string; kind: "text" | "count" | "number" | "rateItem"; max: number };
+export type SheetColumn = { key: string; kind: "text" | "count" | "number" | "rateItem" | "boqItem"; max: number };
 export const SHEET_COLUMNS: Record<SheetTable, SheetColumn[]> = {
   activities: [
     { key: "activity", kind: "text", max: 300 },
     { key: "location", kind: "text", max: 160 },
+    { key: "itemCode", kind: "boqItem", max: 128 },
     { key: "hours", kind: "text", max: 20 },
     { key: "quantityDone", kind: "number", max: 1_000_000_000 },
     { key: "unit", kind: "text", max: 20 },
@@ -119,11 +122,13 @@ const uuidOrNull = (value: unknown) =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
     ? value
     : null;
+const textOrNull = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 const cellFor: Record<SheetColumn["kind"], (value: unknown) => unknown> = {
   count: countOrNull,
   number: numberOrNull,
   rateItem: uuidOrNull,
-  text: (value) => (typeof value === "string" && value.trim() ? value.trim() : null),
+  boqItem: textOrNull,
+  text: textOrNull,
 };
 
 export function cleanSheet(sheet: DailyReportSheet): DailyReportSheet {
@@ -179,6 +184,7 @@ export const dailyReportSheetCopy = {
         unit: "Unit",
         crews: "Crews",
         rateItemId: "Rate library item",
+        itemCode: "BOQ item",
       },
       materials: {
         title: "Materials delivered to store",
@@ -245,6 +251,7 @@ export const dailyReportSheetCopy = {
         unit: "الوحدة",
         crews: "الأطقم",
         rateItemId: "بند مكتبة الأسعار",
+        itemCode: "بند المقايسة",
       },
       materials: { title: "الخامات الموردة بالمخزن", material: "الخامة", quantity: "الكمية الموردة", notes: "ملاحظات" },
       staff: { title: "إدارة التنفيذ", role: "الوظيفة", count: "العدد" },

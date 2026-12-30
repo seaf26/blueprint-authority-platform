@@ -231,7 +231,7 @@ final class StockStoresTest extends StockTestCase
             'parts' => json_encode([['kind' => 'material', 'name' => 'cement bricks', 'unit' => 'brick', 'quantity' => 58, 'wastePct' => 5, 'unitCost' => 2.5]]),
             'record_version' => 1, 'created_by_account_id' => self::PEOPLE['admin'][0], 'updated_by_account_id' => self::PEOPLE['admin'][0], 'created_at' => now(), 'updated_at' => now()]);
         $content = $this->as('siteManager')->getJson(self::PATH."/stores/{$store}")->assertOk();
-        self::assertEquals([['materialId' => $material, 'planned' => null, 'planVersion' => 0, 'given' => 0, 'broken' => 0, 'atWork' => 0, 'suggested' => 121800]], $content->json('data.work.0.uses'));
+        self::assertEquals([['materialId' => $material, 'planned' => null, 'planVersion' => 0, 'linked' => false, 'given' => 0, 'broken' => 0, 'atWork' => 0, 'suggested' => 121800]], $content->json('data.work.0.uses'));
         self::assertStringNotContainsString('unitCost', (string) $content->getContent());
     }
 

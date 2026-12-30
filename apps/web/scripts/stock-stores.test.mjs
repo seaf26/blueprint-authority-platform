@@ -1,4 +1,4 @@
-import { askSuggestion, overPlan, quantityFrom } from "../src/lib/company/stock-math.mjs";
+import { askSuggestion, linkSuggestion, overPlan, quantityFrom } from "../src/lib/company/stock-math.mjs";
 import { createItem, sendItem } from "../src/lib/offline/outbox.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -39,6 +39,34 @@ test("asking another store fills up to the lowest level and two weeks of use, ne
   assert.equal(askSuggestion({ ...row, usedPerDay: null }, 600), 30);
   assert.equal(askSuggestion({ ...row, usedPerDay: null, quantity: 149.5 }, 600), 1);
   assert.equal(askSuggestion({ ...row, onRoad: 900 }, 600), null);
+});
+
+test("a library material finds its store material by name, and of two by unit, never one that is no longer used", () => {
+  const materials = [
+    { id: "kg", nameEn: "Cement", nameAr: null, unitKey: "kg", active: true },
+    { id: "bag", nameEn: " cement ", nameAr: "أسمنت", unitKey: "bag", active: true },
+    { id: "old", nameEn: "Sand", nameAr: null, unitKey: "m3", active: false },
+  ];
+  assert.equal(linkSuggestion({ name: "CEMENT", unitKey: "bag" }, materials), "bag");
+  assert.equal(linkSuggestion({ name: "أسمنت", unitKey: "kg" }, materials), "bag");
+  assert.equal(linkSuggestion({ name: "Cement", unitKey: "ton" }, materials), "kg");
+  assert.equal(linkSuggestion({ name: "Sand", unitKey: "m3" }, materials), null);
+  assert.equal(linkSuggestion({ name: "", unitKey: "bag" }, materials), null);
+});
+
+test("a daily report line keeps its BOQ item, and a line saved before it existed is still sent", async () => {
+  const sheet = await source("lib/site/daily-report-sheet.ts");
+  assert.match(sheet, /itemCode\?: string \| null/);
+  assert.match(sheet, /key: "itemCode", kind: "boqItem"/);
+  const form = await source("app/(main)/dashboard/site/daily-progress-report-form.tsx");
+  assert.match(form, /key !== "rateItemId" && key !== "itemCode"/);
+  assert.match(form, /itemCode: \(activity && links\.get\(activity\)\?\.itemCode\) \|\| null/);
+});
+
+test("the planned page says so when nothing was built yet, and never compares with nothing", async () => {
+  const board = await source(`${pages}planned-use/[contractId]/planned-use-board.tsx`);
+  assert.match(board, /item\.built === null \? copy\.notBuilt/);
+  assert.match(board, /use\.planned === null \? "\\u2013"/);
 });
 
 test("a use-by date and a request are extra keys, so work a phone kept before them is still accepted", async () => {
@@ -93,6 +121,9 @@ test("no stock screen shows a price, and the owner and consultant never get the 
     `${pages}[storeId]/store-control-records.tsx`,
     `${pages}[storeId]/store-warnings.tsx`,
     `${pages}[storeId]/store-warning-settings.tsx`,
+    `${pages}[storeId]/store-use-questions.tsx`,
+    `${pages}planned-use/[contractId]/planned-use-board.tsx`,
+    `${pages}planned-use/[contractId]/link-form.tsx`,
     "lib/company/stock.ts",
   ]) {
     assert.doesNotMatch(await source(file), /unitCost|EGP|price\b(?!s? are read)(?=.*:)/i, file);
@@ -149,6 +180,8 @@ test("every kind kept on the phone, and every bell message, has English and Arab
     "low",
     "request-asked",
     "request-declined",
+    "use-asked",
+    "use-answered",
   ]) {
     assert.match(bell, new RegExp(`"stock-${code}": \\{[\\s\\S]*?ar: "[^"]*[\\u0600-\\u06FF]`), code);
   }

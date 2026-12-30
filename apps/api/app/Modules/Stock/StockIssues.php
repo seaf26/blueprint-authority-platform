@@ -236,11 +236,11 @@ final readonly class StockIssues
         if ($code === null) {
             return ['status' => 'invalid'];
         }
-        $planned = DB::table('stock_plans')->where('contract_id', $store->contract_id)->where('item_code', $code)->where('material_id', $input['materialId'])->value('quantity');
+        $planned = StockItemPlans::limit((string) $store->contract_id, (string) $code, $input['materialId']);
         $given = $this->ledger->given((string) $store->contract_id, (string) $code, $input['materialId']);
-        $over = $planned !== null && $given + $quantity > StockQuantity::stored($planned);
+        $over = $planned !== null && $given + $quantity > $planned;
         if ($over && $reason === null && ! $savedOffline) {
-            return ['status' => 'reasonNeeded', 'details' => ['planned' => StockQuantity::number($planned), 'given' => $given / 1000]];
+            return ['status' => 'reasonNeeded', 'details' => ['planned' => $planned / 1000, 'given' => $given / 1000]];
         }
 
         return ['status' => 'ok', 'materialId' => $input['materialId'], 'workItemId' => $input['workItemId'], 'itemCode' => (string) $code,

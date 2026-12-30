@@ -157,6 +157,7 @@ export function StorePlan({ locale, page }: { locale: DashboardLocale; page: Sto
                     </span>
                     <span>
                       {copy.planned} <span className="font-semibold tabular-nums">{amount(one.planned, locale)}</span>
+                      {one.linked ? <span className="text-muted-foreground"> {copy.planLinked}</span> : null}
                     </span>
                     <span className={over ? "text-warning font-medium" : undefined}>
                       {over ? "\u25B2 " : ""}
@@ -167,7 +168,7 @@ export function StorePlan({ locale, page }: { locale: DashboardLocale; page: Sto
                         {copy.broken} <span className="font-semibold tabular-nums">{amount(one.broken, locale)}</span>
                       </span>
                     ) : null}
-                    {page.store.can.plan ? (
+                    {page.store.can.plan && !one.linked ? (
                       <Button
                         variant="ghost"
                         className={tall}

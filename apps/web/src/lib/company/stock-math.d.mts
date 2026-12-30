@@ -1,4 +1,4 @@
-import type { StockLow, StockWork } from "./stock";
+import type { LibraryNeed, PlannedMaterial, StockLow, StockWork } from "./stock";
 
 export function quantityFrom(raw: string): number | null;
 export function askSuggestion(
@@ -11,3 +11,7 @@ export function overPlan(
   materialId: string,
   extra: number,
 ): { planned: number; given: number } | null;
+export function linkSuggestion(
+  need: Pick<LibraryNeed, "name" | "unitKey">,
+  materials: PlannedMaterial[],
+): string | null;

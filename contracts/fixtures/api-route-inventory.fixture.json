@@ -133,6 +133,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/company/stock/planned-use",
+      "name": "stock.planned-use.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/company/stock/planned-use/{contractId}",
+      "name": "stock.planned-use.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/company/stock/receipts/{receiptId}/photo",
       "name": "stock.receipts.photo.show"
     },
@@ -1288,6 +1298,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/company/stock/stores/{storeId}/use-questions",
+      "name": "stock.use-questions.store"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/company/stock/stores/{storeId}/waste",
       "name": "stock.waste.store"
     },
@@ -1295,6 +1310,11 @@
       "method": "POST",
       "uri": "api/v1/company/stock/use-by-dates/{dateId}/commands:close",
       "name": "stock.use-by-dates.close"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/company/stock/use-questions/{questionId}/commands:{step}",
+      "name": "stock.use-questions.step"
     },
     {
       "method": "POST",
@@ -2895,6 +2915,11 @@
       "method": "PUT",
       "uri": "api/v1/company/stock/materials/{materialId}",
       "name": "stock.materials.update"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/company/stock/planned-use/{contractId}/links",
+      "name": "stock.planned-use.links.update"
     },
     {
       "method": "PUT",

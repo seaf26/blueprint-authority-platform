@@ -366,6 +366,14 @@ const STORE_TITLES: Record<string, { en: string; ar: string }> = {
     en: "The other store said no to store request {number}.",
     ar: "اعتذر المخزن الآخر عن طلب النقل {number}.",
   },
+  "stock-use-asked": {
+    en: "Why was more material used than planned? Question {number} waits for your answer.",
+    ar: "لماذا استُهلكت مادة أكثر من المخطط؟ السؤال {number} بانتظار ردك.",
+  },
+  "stock-use-answered": {
+    en: "The Site Engineer answered question {number} about material used.",
+    ar: "ردّ مهندس الموقع على السؤال {number} عن المواد المستخدمة.",
+  },
 };
 
 /** Spec 375: machine bookings inside the contractor's company; {machine} is what was asked for until one is chosen. */

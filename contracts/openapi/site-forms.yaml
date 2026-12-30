@@ -1034,6 +1034,7 @@ components:
               unit: { type: [string, 'null'], maxLength: 20, description: 'Spec 346 (optional): unit of quantityDone.' }
               crews: { type: [integer, 'null'], minimum: 0, maximum: 100000, description: 'Spec 346 (optional): number of crews on the activity.' }
               rateItemId: { type: [string, 'null'], format: uuid, description: "Spec 346 (optional): an item of the contractor's own private rate library; meaningless to other companies." }
+              itemCode: { type: [string, 'null'], maxLength: 128, description: 'Spec 381 (optional): the code of a BOQ item of this contract; an unknown code is refused.' }
         materials:
           type: array
           maxItems: 40

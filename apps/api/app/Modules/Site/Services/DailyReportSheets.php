@@ -36,12 +36,13 @@ final readonly class DailyReportSheets
 
     /**
      * Columns a row may also carry (spec 346, output check): how much was done, in which unit, by how many crews, and
-     * which item of the contractor's own rate library it was. Older rows without them stay valid.
+     * which item of the contractor's own rate library it was; and (spec 381) the code of the contract's BOQ item, so the
+     * store can compare what was built with what was used. Older rows without them stay valid.
      *
      * @var array<string,array<string,array{0:string,1:int}>>
      */
     public const OPTIONAL_COLUMNS = [
-        'activities' => ['quantityDone' => ['number', 0], 'unit' => ['text', 20], 'crews' => ['count', 0], 'rateItemId' => ['uuid', 0]],
+        'activities' => ['quantityDone' => ['number', 0], 'unit' => ['text', 20], 'crews' => ['count', 0], 'rateItemId' => ['uuid', 0], 'itemCode' => ['text', 128]],
     ];
 
     /** @var list<string> */
@@ -142,7 +143,7 @@ final readonly class DailyReportSheets
 
     /**
      * @param  array<string,mixed>  $sheet  already normalized
-     * @return array{status:'saved',result:array<string,mixed>}|array{status:'denied'|'inaccessible'|'locked'|'conflict'}
+     * @return array{status:'saved',result:array<string,mixed>}|array{status:'denied'|'inaccessible'|'locked'|'conflict'|'unknownItem'}
      */
     public function save(User $user, string $contractId, string $reportId, array $sheet, int $expectedVersion): array
     {
@@ -171,6 +172,11 @@ final readonly class DailyReportSheets
                 if ($report->state !== 'draft') {
                     return ['status' => 'locked'];
                 }
+            }
+            $codes = array_values(array_unique(array_filter(array_column($sheet['activities'], 'itemCode'))));
+            // Compared here and not in the database, which reads "d-02" and "D-02" as the same code.
+            if ($codes !== [] && array_diff($codes, DB::table('contract_work_items')->where('contract_id', $contract->id)->whereIn('item_code', $codes)->pluck('item_code')->all()) !== []) {
+                return ['status' => 'unknownItem'];
             }
             $row = DB::table('site_daily_report_sheets')->where('daily_report_id', $reportId)->lockForUpdate()->first();
             if ($row !== null && ($row->contract_id !== $contract->id || $row->author_customer_account_id !== $account->id)) {

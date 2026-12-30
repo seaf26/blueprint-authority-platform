@@ -288,6 +288,7 @@ final readonly class StockSetup
             }
         }
 
-        return false;
+        // Spec 381: a link keeps quantities in the material's own unit.
+        return DB::table('stock_item_links')->whereJsonContains('materials', ['materialId' => $materialId])->exists();
     }
 }

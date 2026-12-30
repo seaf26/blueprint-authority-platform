@@ -615,11 +615,11 @@ export function DailyProgressReportForm({
       ongoingActivities: values(ongoingActivities),
       issues: values(issues),
       delays: values(delays),
-      // Rate-library links stay on this phone: the assistant never chooses them.
+      // Rate-library and BOQ links stay on this phone: the assistant never chooses them.
       sheet: {
         ...clean,
         activities: clean.activities.map((row) =>
-          Object.fromEntries(Object.entries(row).filter(([key]) => key !== "rateItemId")),
+          Object.fromEntries(Object.entries(row).filter(([key]) => key !== "rateItemId" && key !== "itemCode")),
         ),
       },
     };
@@ -637,10 +637,8 @@ export function DailyProgressReportForm({
     setIssues(draft.issues.join("\n"));
     setDelays(draft.delays.join("\n"));
     setSheet((current) => {
-      // A row keeps its rate-library link when the assistant keeps its wording.
-      const links = new Map<string, string>();
-      for (const row of current.activities)
-        if (row.activity?.trim() && row.rateItemId) links.set(row.activity.trim(), row.rateItemId);
+      // A row keeps its rate-library and BOQ links when the assistant keeps its wording.
+      const links = new Map(current.activities.map((row) => [row.activity?.trim(), row]));
       const from = draft.sheet;
       return {
         weatherCondition: from.weatherCondition,
@@ -656,7 +654,8 @@ export function DailyProgressReportForm({
             quantityDone: numberCell(row.quantityDone),
             unit: textCell(row.unit),
             crews: countCell(row.crews),
-            rateItemId: (activity && links.get(activity)) || null,
+            rateItemId: (activity && links.get(activity)?.rateItemId) || null,
+            itemCode: (activity && links.get(activity)?.itemCode) || null,
           };
         }),
         materials: from.materials.map((row) => ({
@@ -995,6 +994,7 @@ export function DailyProgressReportForm({
           <div id="site-dr-sheet" tabIndex={-1}>
             <DailyReportSheetFields
               locale={locale}
+              contractId={contractId}
               sheet={sheet}
               disabled={busy || Boolean(history.length) || Boolean(submitCommandId)}
               onChange={(update) => {

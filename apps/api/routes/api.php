@@ -581,6 +581,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('stores/{storeId}', [StockController::class, 'store'])->whereUuid('storeId')->name('stores.show');
             Route::get('stores/{storeId}/materials/{materialId}/movements', [StockController::class, 'movements'])
                 ->whereUuid(['storeId', 'materialId'])->name('movements.index');
+            Route::get('planned-use', [StockController::class, 'planContracts'])->name('planned-use.index');
+            Route::get('planned-use/{contractId}', [StockController::class, 'plannedUse'])->whereUuid('contractId')->name('planned-use.show');
             Route::get('receipts/{receiptId}/photo', [StockController::class, 'photo'])->whereUuid('receiptId')->name('receipts.photo.show');
             Route::get('waste/{wasteId}/photo', [StockController::class, 'wastePhoto'])->whereUuid('wasteId')->name('waste.photo.show');
             Route::middleware([RequireCompanyMutationEntitlement::class, 'throttle:120,1'])->group(function (): void {
@@ -610,6 +612,10 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('stores/{storeId}/move-requests', [StockController::class, 'askStore'])->whereUuid('storeId')->name('move-requests.store');
                 Route::post('move-requests/{requestId}/commands:{step}', [StockController::class, 'moveRequestStep'])
                     ->whereUuid('requestId')->whereIn('step', ['decline', 'cancel'])->name('move-requests.step');
+                Route::put('planned-use/{contractId}/links', [StockController::class, 'linkItem'])->whereUuid('contractId')->name('planned-use.links.update');
+                Route::post('stores/{storeId}/use-questions', [StockController::class, 'askAboutUse'])->whereUuid('storeId')->name('use-questions.store');
+                Route::post('use-questions/{questionId}/commands:{step}', [StockController::class, 'useQuestionStep'])
+                    ->whereUuid('questionId')->whereIn('step', ['answer', 'withdraw'])->name('use-questions.step');
                 Route::post('stores/{storeId}/stocktakes', [StockController::class, 'startStocktake'])->whereUuid('storeId')->name('stocktakes.store');
                 Route::post('stocktakes/{countId}/commands:{step}', [StockController::class, 'stocktakeStep'])
                     ->whereUuid('countId')->whereIn('step', ['submit', 'explain', 'approve', 'recount', 'cancel'])->name('stocktakes.step');

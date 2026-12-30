@@ -7,12 +7,12 @@ use App\Modules\CompanyRates\CompanyRateLibrary;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Everything the Stock pages show (specs 366, 372 and 380). Only stores the person may see are ever read; no prices are read. */
+/** Everything the Stock pages show (specs 366, 372, 380 and 381). Only stores the person may see are ever read; no prices are read. */
 final readonly class StockReader
 {
     private const LIST_LIMIT = 100;
 
-    public function __construct(private StockAccess $access, private CompanyRateLibrary $rates, private StockControlReader $control, private StockWarningReader $warnings) {}
+    public function __construct(private StockAccess $access, private CompanyRateLibrary $rates, private StockControlReader $control, private StockWarningReader $warnings, private StockPlanReader $plans) {}
 
     /** @return array<string,mixed> */
     public function overview(User $user): array
@@ -93,6 +93,8 @@ final readonly class StockReader
             'receipts' => $receipts->map(fn (object $row): array => $this->receipt($row, $store, $viewer, $people, $forms))->all(),
             'issues' => $issues->map(fn (object $row): array => $this->issue($row, $store, $viewer, $people, $direct[$row->id] ?? null))->all(),
             'work' => $store->contract_id === null ? [] : $this->work($viewer, $store, $materials),
+            'useQuestions' => $viewer->isEngineer($store) || $viewer->plans($store) ? $this->plans->questions($store, $viewer->plans($store), $viewer->isEngineer($store)) : [],
+            'canSeePlan' => $viewer->plans($store),
             'waitingOnMe' => $this->waiting($store, $viewer),
         ] + $control + $this->warnings->store($store, $viewer)];
     }
@@ -165,7 +167,7 @@ final readonly class StockReader
      */
     private function waiting(object $store, StockViewer $viewer): array
     {
-        $items = [...$this->control->waiting($store, $viewer), ...$this->warnings->waiting($store, $viewer)];
+        $items = [...$this->control->waiting($store, $viewer), ...$this->warnings->waiting($store, $viewer), ...$this->plans->waiting($store, $viewer)];
         $since = now()->subDays(7);
         $issues = DB::table('stock_issues')->where('store_id', $store->id)->where(fn ($query) => $query->whereIn('state', ['asked', 'handed-over', 'questioned'])
             ->orWhere(fn ($over) => $over->where('over_plan', true)->where('state', 'confirmed')->where('updated_at', '>=', $since)))
@@ -314,16 +316,23 @@ final readonly class StockReader
             ->groupBy('item_code', 'material_id')->selectRaw('item_code, material_id, SUM(quantity) as quantity')->get()->groupBy('item_code');
         ['returned' => $returned, 'broken' => $broken] = $this->control->atWork($store->contract_id);
         $plans = DB::table('stock_plans')->where('contract_id', $store->contract_id)->get()->groupBy('item_code');
+        $links = StockItemPlans::links((string) $store->contract_id);
         $library = [];
         foreach ($this->rates->materialNeeds($viewer->companyId) as $item) {
             $library[mb_strtolower($item['code'])] = $item;
         }
 
         return DB::table('contract_work_items')->where('contract_id', $store->contract_id)->where('contract_business_version', $version)->orderBy('item_code')
-            ->get(['id', 'item_code', 'description', 'unit', 'contracted_quantity'])->map(function (object $row) use ($given, $returned, $broken, $plans, $library, $materials): array {
+            ->get(['id', 'item_code', 'description', 'unit', 'contracted_quantity'])->map(function (object $row) use ($given, $returned, $broken, $plans, $library, $materials, $links): array {
                 $uses = [];
                 foreach ($plans[$row->item_code] ?? [] as $plan) {
                     $uses[$plan->material_id] = ['planned' => StockQuantity::number($plan->quantity), 'planVersion' => (int) $plan->record_version];
+                }
+                // Spec 381: figures kept with the contract take the place of a plan typed by hand and of the library's suggestion.
+                $link = $links[$row->item_code] ?? null;
+                $needs = $link === null || $row->contracted_quantity === null ? [] : StockItemPlans::needs($link, StockQuantity::stored($row->contracted_quantity));
+                foreach ($needs as $materialId => $need) {
+                    $uses[$materialId] = ['planned' => $need / 1000, 'linked' => true] + ($uses[$materialId] ?? []);
                 }
                 foreach ($given[$row->item_code] ?? [] as $sum) {
                     $key = $row->item_code.'|'.$sum->material_id;
@@ -331,12 +340,12 @@ final readonly class StockReader
                     // Sent back to the store no longer counts as given; broken at the work does, and explains part of it.
                     $uses[$sum->material_id] = ['given' => $kept / 1000, 'broken' => ($broken[$key] ?? 0) / 1000, 'atWork' => ($kept - ($broken[$key] ?? 0)) / 1000] + ($uses[$sum->material_id] ?? []);
                 }
-                foreach ($this->suggested($library[mb_strtolower($row->item_code)] ?? null, $row, $materials) as $materialId => $quantity) {
+                foreach ($link !== null ? [] : $this->suggested($library[mb_strtolower($row->item_code)] ?? null, $row, $materials) as $materialId => $quantity) {
                     $uses[$materialId]['suggested'] = $quantity;
                 }
 
                 return ['id' => $row->id, 'code' => $row->item_code, 'description' => $row->description, 'unit' => $row->unit, 'quantity' => StockQuantity::number($row->contracted_quantity),
-                    'uses' => array_map(fn (string $id, array $use): array => $use + ['materialId' => $id, 'planned' => null, 'planVersion' => 0, 'given' => 0.0, 'broken' => 0.0, 'atWork' => 0.0, 'suggested' => null], array_keys($uses), $uses)];
+                    'uses' => array_map(fn (string $id, array $use): array => $use + ['materialId' => $id, 'planned' => null, 'planVersion' => 0, 'linked' => false, 'given' => 0.0, 'broken' => 0.0, 'atWork' => 0.0, 'suggested' => null], array_keys($uses), $uses)];
             })->all();
     }
 

@@ -44,8 +44,8 @@ test("talk through the day only fills in the report and never issues it", async 
 test("rate-library links are never chosen by the assistant", async () => {
   const form = await read("src/app/(main)/dashboard/site/daily-progress-report-form.tsx");
 
-  assert.match(form, /filter\(\(\[key\]\) => key !== "rateItemId"\)/);
-  assert.match(form, /rateItemId: \(activity && links\.get\(activity\)\) \|\| null/);
+  assert.match(form, /filter\(\(\[key\]\) => key !== "rateItemId" && key !== "itemCode"\)/);
+  assert.match(form, /rateItemId: \(activity && links\.get\(activity\)\?\.rateItemId\) \|\| null/);
 });
 
 test("the browser never holds the AI key and the draft route checks origin and CSRF", async () => {

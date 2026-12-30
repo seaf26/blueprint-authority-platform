@@ -47,6 +47,7 @@ final class DailyReportSheetController extends Controller
         return match ($result['status']) {
             'saved' => response()->json(['data' => $result['result']])->header('Cache-Control', 'private, no-store'),
             'conflict' => $this->error('VERSION_CONFLICT', 'The sheet changed. Reload and try again.', 409),
+            'unknownItem' => $this->error('VALIDATION_FAILED', 'A line names a BOQ item that is not in this contract.', 422),
             'locked' => $this->error('DAILY_REPORT_ISSUED', 'An issued daily report cannot be changed; issue a correction instead.', 409),
             'denied' => $this->error('FORBIDDEN', 'A current contract-scoped Contractor Site Engineer grant is required.', 403),
             default => $this->error('NOT_FOUND', 'The daily report is not available.', 404),

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { PageSection } from "@/components/app/page-frame";
@@ -18,12 +19,13 @@ import { CountRow, MoveRow, ReturnRow, WasteRow } from "./store-control-records"
 import { CountForm, DeliveryForm, IssueForm, type StockForm } from "./store-forms";
 import { StorePlan } from "./store-plan";
 import { IssueRow, MaterialRow, ReceiptRow } from "./store-records";
+import { UseQuestionRow } from "./store-use-questions";
 import { RequestRow, StoreWarnings } from "./store-warnings";
 
 const FIRST = 10;
 
 /** The first rows at once, the rest on one press. A row a link points at is never left out. */
-function Rows<T extends { id: string }>({
+export function Rows<T extends { id: string }>({
   rows,
   locale,
   empty,
@@ -278,6 +280,24 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
 
       <StoreWarnings locale={locale} page={page} />
 
+      {page.useQuestions.length > 0 ? (
+        <PageSection title={copy.useQuestions}>
+          <Rows
+            rows={page.useQuestions}
+            locale={locale}
+            empty=""
+            render={(row) => (
+              <UseQuestionRow
+                key={`${row.id}-${row.recordVersion}`}
+                locale={locale}
+                materials={page.materials}
+                row={row}
+              />
+            )}
+          />
+        </PageSection>
+      ) : null}
+
       {page.moveRequests.length > 0 ? (
         <PageSection title={copy.moveRequestsTitle}>
           <Rows
@@ -391,7 +411,16 @@ export function StoreWorkspace({ locale, page }: { locale: DashboardLocale; page
       ) : null}
 
       {store.contractId ? (
-        <PageSection title={copy.planTitle}>
+        <PageSection
+          title={copy.planTitle}
+          action={
+            page.canSeePlan ? (
+              <Button asChild variant="outline" className={tall}>
+                <Link href={`/dashboard/company/stock/planned-use/${store.contractId}`}>{copy.plannedUse}</Link>
+              </Button>
+            ) : undefined
+          }
+        >
           <StorePlan locale={locale} page={page} />
         </PageSection>
       ) : null}

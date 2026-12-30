@@ -23,6 +23,12 @@ final readonly class StockAccess
     /** @var list<string> */
     private const SITE_ROLES = ['contractor-director', 'contractor-site-manager', 'contractor-site-engineer'];
 
+    /** @var list<string> */
+    private const LINKERS = ['contractor-estimator', 'contractor-contracts-manager'];
+
+    /** @var list<string> */
+    private const PLAN_READERS = ['contractor-site-manager', 'contractor-director'];
+
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private OnboardingAdministration $administration,
@@ -42,6 +48,49 @@ final readonly class StockAccess
         $account = $this->authority->activeCustomerAccountForId($accountId);
 
         return $account === null ? null : $this->forAccount($account, false);
+    }
+
+    /**
+     * Spec 381: what a person may do with the plan of one contract of their company. Null for everybody else; both false
+     * for the company's own people who open its stores but neither link nor read.
+     *
+     * @return array{accountId:string,companyId:string,links:bool,reads:bool}|null
+     */
+    public function planner(User $user, string $contractId): ?array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null || ! in_array('Contractor', $account->company->company_types ?? [], true)
+            || ! DB::table('contracts')->where('id', $contractId)->where('awarded_company_id', $account->company_id)->exists()) {
+            return null;
+        }
+        $viewer = $this->viewer($user);
+        $links = $this->links($account);
+
+        return $viewer === null && ! $links ? null : ['accountId' => (string) $account->id, 'companyId' => (string) $account->company_id, 'links' => $links,
+            'reads' => array_intersect($viewer->contractRoles[$contractId] ?? [], self::PLAN_READERS) !== []];
+    }
+
+    /** @return list<array{id:string,projectId:string,projectLabel:string}> contracts whose plan this person links or reads */
+    public function plannedContracts(User $user): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null || ! in_array('Contractor', $account->company->company_types ?? [], true)) {
+            return [];
+        }
+        $links = $this->links($account);
+        $roles = $this->viewer($user)->contractRoles ?? [];
+
+        return DB::table('contracts as c')->join('projects as p', 'p.id', '=', 'c.project_id')->where('c.awarded_company_id', $account->company_id)->where('c.state', 'Active')
+            ->orderBy('p.label')->get(['c.id', 'c.project_id', 'p.label'])
+            ->filter(fn (object $row): bool => $links || array_intersect($roles[$row->id] ?? [], self::PLAN_READERS) !== [])
+            ->map(fn (object $row): array => ['id' => (string) $row->id, 'projectId' => (string) $row->project_id, 'projectLabel' => (string) $row->label])->values()->all();
+    }
+
+    /** The Estimator and the Contracts Manager hold their roles on tenders, so holding one in the company now is enough. */
+    private function links(CustomerAccount $account): bool
+    {
+        return DB::table('scoped_access_grants')->where('customer_account_id', $account->id)->where('company_id', $account->company_id)
+            ->whereIn('role_id', self::LINKERS)->where('status', 'active')->where('effective_from', '<=', now())->where('effective_until', '>', now())->exists();
     }
 
     private function forAccount(CustomerAccount $account, bool $isAdministrator): ?StockViewer

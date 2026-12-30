@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { oneLanguage } from "@/lib/i18n/one-language.mjs";
 import {
   type DailyReportSheet,
   dailyReportSheetCopy,
@@ -29,11 +30,13 @@ const selectClass = "min-h-9 w-full rounded-md border bg-background px-3 py-1 te
 /** Paper-form details of the daily report (owner request 2026-12-08): weather choice, readings and five tables. */
 export function DailyReportSheetFields({
   locale,
+  contractId,
   sheet,
   disabled,
   onChange,
 }: {
   locale: DashboardLocale;
+  contractId: string;
   sheet: DailyReportSheet;
   disabled: boolean;
   /** Receives an update built on the latest sheet, so quick edits never overwrite each other. */
@@ -56,6 +59,21 @@ export function DailyReportSheetFields({
       live = false;
     };
   }, []);
+
+  /** The contract's BOQ items for the optional "BOQ item" column (spec 381); hidden when they cannot be read. */
+  const [boqItems, setBoqItems] = useState<{ code: string; description: string; unit: string | null }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/contracts/${encodeURIComponent(contractId)}/work-items`, { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { data?: { items?: { code: string; description: string; unit: string | null }[] } } | null) => {
+        if (live && Array.isArray(payload?.data?.items)) setBoqItems(payload.data.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [contractId]);
 
   type Row = Record<string, string | number | null>;
   function setRows(table: SheetTable, update: (rows: Row[]) => Row[]) {
@@ -118,6 +136,41 @@ export function DailyReportSheetFields({
               // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own; order is the identity.
               <div key={index} className="grid items-end gap-2 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))_auto]">
                 {SHEET_COLUMNS[table].map((column) => {
+                  if (column.kind === "boqItem") {
+                    const code = typeof row[column.key] === "string" ? (row[column.key] as string) : "";
+                    if (boqItems.length === 0 && !code) return null;
+                    return (
+                      <Label key={column.key} className="text-xs">
+                        {labels[column.key]}
+                        <select
+                          className={selectClass}
+                          value={code}
+                          onChange={(event) => {
+                            const value = event.target.value || null;
+                            const item = boqItems.find((one) => one.code === value);
+                            setRows(table, (latest) =>
+                              latest.map((current, at) =>
+                                at === index
+                                  ? { ...current, [column.key]: value, unit: current.unit || (item?.unit ?? null) }
+                                  : current,
+                              ),
+                            );
+                          }}
+                        >
+                          <option value="">{copy.notSet}</option>
+                          {/* A saved choice stays while the list is still loading or there is no signal. */}
+                          {code && !boqItems.some((item) => item.code === code) ? (
+                            <option value={code}>{code}</option>
+                          ) : null}
+                          {boqItems.map((item) => (
+                            <option key={item.code} value={item.code}>
+                              {item.code} · {oneLanguage(item.description, locale).slice(0, 40)}
+                            </option>
+                          ))}
+                        </select>
+                      </Label>
+                    );
+                  }
                   if (column.kind === "rateItem") {
                     if (rateItems.length === 0) return null;
                     return (

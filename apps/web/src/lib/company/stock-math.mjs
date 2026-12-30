@@ -30,3 +30,13 @@ export function askSuggestion(row, available) {
   const wanted = Math.min(Math.ceil(Math.round(missing * 1000) / 1000), available ?? Number.POSITIVE_INFINITY);
   return wanted > 0 ? wanted : null;
 }
+
+/** The company's store material a library material most likely is: the same name, and of two the one with the same unit. */
+export function linkSuggestion(need, materials) {
+  const plain = (text) => (text ?? "").trim().toLowerCase();
+  const same = materials.filter(
+    (one) =>
+      one.active && plain(need.name) && [one.nameEn, one.nameAr].some((name) => plain(name) === plain(need.name)),
+  );
+  return (same.find((one) => one.unitKey === need.unitKey) ?? same[0])?.id ?? null;
+}

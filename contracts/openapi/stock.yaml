@@ -5,7 +5,7 @@ info:
   version: 0.1.0-stock
   license: { name: Proprietary, identifier: LicenseRef-Proprietary }
   description: >-
-    Specs 366 (owner, 23 Dec 2026), 372 (29 Dec 2026) and 380 (30 Dec 2026). A contractor company's own stores: materials, deliveries and hand-overs to BOQ items.
+    Specs 366 (owner, 23 Dec 2026), 372 (29 Dec 2026), 380 and 381 (30 Dec 2026). A contractor company's own stores: materials, deliveries and hand-overs to BOQ items.
     Quantities only, never a price. The owner company, the consultant and other companies get 404 for every address.
     A balance changes only by an added movement; corrections are a second, reversing movement.
 servers: [ { url: https://blueprint-authority.local } ]
@@ -447,6 +447,73 @@ paths:
         - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: step, in: path, required: true, schema: { type: string, enum: [decline, cancel] } }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockMoveRequestStep' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/planned-use:
+    get:
+      operationId: listStockPlannedUse
+      summary: "Spec 381: the contracts whose BOQ items this person links to the rate library, or whose planned and used material they read."
+      security: [ { BearerAuth: [] } ]
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockPlannedContractsEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/planned-use/{contractId}:
+    get:
+      operationId: readStockPlannedUse
+      summary: "Planned against used for each BOQ item. The Estimator and the Contracts Manager get the links without the use; the Contractor Site Manager and Director get both without the library."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockPlannedPageEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/planned-use/{contractId}/links:
+    put:
+      operationId: linkStockBoqItem
+      summary: "Estimator or Contracts Manager: link a BOQ item to a rate library item. Its quantities are copied and kept with the contract."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockItemLinkCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/stores/{storeId}/use-questions:
+    post:
+      operationId: askStockUse
+      summary: "Site Manager or Contractor Director: ask the Site Engineer why more was used than planned."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockUseQuestionCommand' } } } }
+      responses:
+        '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company/stock/use-questions/{questionId}/commands:{step}:
+    post:
+      operationId: stepStockUseQuestion
+      summary: "answer (the Site Engineer) or withdraw (who may ask)."
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - { name: questionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: step, in: path, required: true, schema: { type: string, enum: [answer, withdraw] } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockUseQuestionStep' } } } }
       responses:
         '200': { description: Done., content: { application/json: { schema: { $ref: '#/components/schemas/StockSavedEnvelope' } } } }
         '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
@@ -1111,11 +1178,12 @@ components:
     StockUse:
       type: object
       additionalProperties: false
-      required: [materialId, planned, planVersion, given, broken, atWork, suggested]
+      required: [materialId, planned, planVersion, linked, given, broken, atWork, suggested]
       properties:
         materialId: { type: string, format: uuid }
         planned: { type: [number, 'null'] }
         planVersion: { type: integer, minimum: 0 }
+        linked: { type: boolean, description: The planned quantity comes from the linked library figures. }
         given: { type: number, description: Given and not sent back. }
         broken: { type: number }
         atWork: { type: number }
@@ -1137,13 +1205,172 @@ components:
       required: [id, code, number, at]
       properties:
         id: { type: string, format: uuid }
-        code: { type: string, enum: [stock-asked, stock-confirm, stock-questioned, stock-over-plan, stock-inspect, stock-settle, stock-move-arrive, stock-move-settle, stock-move-director, stock-count-explain, stock-count-approve, stock-count-again, stock-waste-photo, stock-waste-approve, stock-request-asked, stock-request-declined] }
+        code: { type: string, enum: [stock-asked, stock-confirm, stock-questioned, stock-over-plan, stock-inspect, stock-settle, stock-move-arrive, stock-move-settle, stock-move-director, stock-count-explain, stock-count-approve, stock-count-again, stock-waste-photo, stock-waste-approve, stock-request-asked, stock-request-declined, stock-use-asked, stock-use-answered] }
         number: { type: integer, minimum: 1 }
         at: { type: string, format: date-time }
+    StockPlannedContract:
+      type: object
+      additionalProperties: false
+      required: [id, projectId, projectLabel]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        projectLabel: { type: string }
+    StockPlannedContractsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { type: object, additionalProperties: false, required: [contracts], properties: { contracts: { type: array, items: { $ref: '#/components/schemas/StockPlannedContract' } } } }
+    StockPlannedLinkPart:
+      type: object
+      additionalProperties: false
+      required: [name, libraryUnit, libraryQuantity, wastePct, holds, materialId, perUnit]
+      properties:
+        name: { type: string }
+        libraryUnit: { type: string }
+        libraryQuantity: { type: number }
+        wastePct: { type: number }
+        holds: { type: [number, 'null'], description: Library units in one store unit; null when the units are the same. }
+        materialId: { type: [string, 'null'], format: uuid, description: 'Null: not kept in a store.' }
+        perUnit: { type: number, description: Store units for one unit of the BOQ item. }
+    StockPlannedLink:
+      type: object
+      additionalProperties: false
+      required: [rateCode, rateName, by, at, recordVersion, materials]
+      properties:
+        rateCode: { type: string }
+        rateName: { type: string }
+        by: { type: [string, 'null'] }
+        at: { type: string, format: date-time }
+        recordVersion: { type: integer, minimum: 1 }
+        materials: { type: array, items: { $ref: '#/components/schemas/StockPlannedLinkPart' } }
+    StockPlannedMaterialUse:
+      type: object
+      additionalProperties: false
+      required: [materialId, inLink, planned, used, difference, broken, notExplained]
+      properties:
+        materialId: { type: string, format: uuid }
+        inLink: { type: boolean }
+        planned: { type: [number, 'null'] }
+        used: { type: number, description: 'Left the store for the item, less what came back.' }
+        difference: { type: [number, 'null'] }
+        broken: { type: number }
+        notExplained: { type: [number, 'null'] }
+    StockPlannedItem:
+      type: object
+      additionalProperties: false
+      required: [id, code, description, unit, unitKey, quantity, built, otherUnitLines, accepted, link, uses]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        description: { type: string }
+        unit: { type: [string, 'null'] }
+        unitKey: { type: [string, 'null'], description: Two units with the same key are the same unit. }
+        quantity: { type: [number, 'null'] }
+        built: { type: [number, 'null'], description: Null until an issued daily report names the item. }
+        otherUnitLines: { type: integer, minimum: 0 }
+        accepted: { type: number }
+        link: { oneOf: [ { $ref: '#/components/schemas/StockPlannedLink' }, { type: 'null' } ] }
+        uses: { type: array, items: { $ref: '#/components/schemas/StockPlannedMaterialUse' } }
+    StockPlannedMaterial:
+      type: object
+      additionalProperties: false
+      required: [id, nameAr, nameEn, unit, unitKey, active]
+      properties:
+        id: { type: string, format: uuid }
+        nameAr: { type: [string, 'null'] }
+        nameEn: { type: [string, 'null'] }
+        unit: { type: string }
+        unitKey: { type: [string, 'null'] }
+        active: { type: boolean }
+    StockLibraryNeed:
+      type: object
+      additionalProperties: false
+      required: [name, unit, unitKey, quantity, wastePct]
+      properties:
+        name: { type: string }
+        unit: { type: string }
+        unitKey: { type: [string, 'null'] }
+        quantity: { type: number }
+        wastePct: { type: number }
+    StockLibraryItem:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, unit, unitKey, recordVersion, materials]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        unitKey: { type: [string, 'null'] }
+        recordVersion: { type: integer, minimum: 1 }
+        materials: { type: array, items: { $ref: '#/components/schemas/StockLibraryNeed' } }
+    StockUseQuestion:
+      type: object
+      additionalProperties: false
+      required: [id, number, state, itemCode, materialId, notExplained, askedBy, askedAt, answer, answeredBy, answeredAt, recordVersion, can]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1 }
+        state: { type: string, enum: [asked, answered] }
+        itemCode: { type: string }
+        materialId: { type: string, format: uuid }
+        notExplained: { type: number }
+        askedBy: { type: [string, 'null'] }
+        askedAt: { type: string, format: date-time }
+        answer: { type: [string, 'null'] }
+        answeredBy: { type: [string, 'null'] }
+        answeredAt: { type: [string, 'null'], format: date-time }
+        recordVersion: { type: integer, minimum: 1 }
+        can: { type: object, additionalProperties: false, required: [answer, withdraw], properties: { answer: { type: boolean }, withdraw: { type: boolean } } }
+    StockPlannedPage:
+      type: object
+      additionalProperties: false
+      required: [contract, storeId, items, materials, library, questions, can]
+      properties:
+        contract: { $ref: '#/components/schemas/StockPlannedContract' }
+        storeId: { type: [string, 'null'], format: uuid }
+        items: { type: array, items: { $ref: '#/components/schemas/StockPlannedItem' } }
+        materials: { type: array, items: { $ref: '#/components/schemas/StockPlannedMaterial' } }
+        library: { type: array, items: { $ref: '#/components/schemas/StockLibraryItem' } }
+        questions: { type: array, items: { $ref: '#/components/schemas/StockUseQuestion' } }
+        can: { type: object, additionalProperties: false, required: [link, read, ask], properties: { link: { type: boolean }, read: { type: boolean }, ask: { type: boolean } } }
+    StockPlannedPageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockPlannedPage' }
+    StockItemLinkCommand:
+      type: object
+      additionalProperties: false
+      required: [workItemId, rateItemId, rateItemVersion, materials, recordVersion]
+      properties:
+        workItemId: { type: string, format: uuid }
+        rateItemId: { type: string, format: uuid }
+        rateItemVersion: { type: integer, minimum: 1 }
+        materials: { type: array, minItems: 1, description: One for each material part of the library item in its order., items: { type: object, additionalProperties: false, required: [materialId, holds], properties: { materialId: { type: [string, 'null'], format: uuid }, holds: { type: [number, 'null'], exclusiveMinimum: 0 } } } }
+        recordVersion: { type: integer, minimum: 0, description: 0 for the first link of the item. }
+    StockUseQuestionCommand:
+      type: object
+      additionalProperties: false
+      required: [id, workItemId, materialId]
+      properties:
+        id: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        materialId: { type: string, format: uuid }
+    StockUseQuestionStep:
+      type: object
+      additionalProperties: false
+      required: [recordVersion]
+      properties:
+        recordVersion: { type: integer, minimum: 1 }
+        answer: { type: string, minLength: 1, maxLength: 300, description: Only with answer. }
     StockStorePage:
       type: object
       additionalProperties: false
-      required: [store, materials, receipts, issues, work, waitingOnMe, returns, moves, stocktakes, waste, destinations, lossLimitPct, balancesHidden, low, useBy, moveRequests, canAskStores]
+      required: [store, materials, receipts, issues, work, waitingOnMe, returns, moves, stocktakes, waste, destinations, lossLimitPct, balancesHidden, low, useBy, moveRequests, canAskStores, useQuestions, canSeePlan]
       properties:
         store: { $ref: '#/components/schemas/StockStore' }
         materials: { type: array, items: { $ref: '#/components/schemas/StockStoreMaterial' } }
@@ -1162,6 +1389,8 @@ components:
         useBy: { type: array, items: { $ref: '#/components/schemas/StockUseByDate' } }
         moveRequests: { type: array, items: { $ref: '#/components/schemas/StockMoveRequest' } }
         canAskStores: { type: boolean }
+        useQuestions: { type: array, items: { $ref: '#/components/schemas/StockUseQuestion' } }
+        canSeePlan: { type: boolean }
     StockStoreEnvelope:
       type: object
       additionalProperties: false

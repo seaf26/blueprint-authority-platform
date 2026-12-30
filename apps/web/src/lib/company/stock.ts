@@ -1,5 +1,5 @@
 /**
- * A contractor company's own stores (specs 366, 372 and 380): what the Stock pages receive, and how they send. Quantities only,
+ * A contractor company's own stores (specs 366, 372, 380 and 381): what the Stock pages receive, and how they send. Quantities only,
  * never a price. The API decides who may see a store and checks every value; the checks here only help while typing.
  */
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
@@ -115,6 +115,8 @@ export type StockUse = {
   /** What can still come back, or be recorded as broken there. */
   atWork: number;
   suggested: number | null;
+  /** The planned quantity comes from the figures linked to this BOQ item, not from one typed by hand. */
+  linked: boolean;
 };
 export type StockWork = {
   id: string;
@@ -140,7 +142,9 @@ export type StockWaitingCode =
   | "stock-waste-photo"
   | "stock-waste-approve"
   | "stock-request-asked"
-  | "stock-request-declined";
+  | "stock-request-declined"
+  | "stock-use-asked"
+  | "stock-use-answered";
 export type StockOtherStore = { id: string; name: string; kind: "main" | "site"; projectLabel: string | null };
 export type StockReturn = {
   id: string;
@@ -273,6 +277,22 @@ export type StockMoveRequest = {
   recordVersion: number;
   can: { send: boolean; decline: boolean; cancel: boolean };
 };
+/** Why more was used than planned: asked by the Site Manager or the Director, answered by the Site Engineer. */
+export type StockUseQuestion = {
+  id: string;
+  number: number;
+  state: "asked" | "answered";
+  itemCode: string;
+  materialId: string;
+  notExplained: number;
+  askedBy: string | null;
+  askedAt: string;
+  answer: string | null;
+  answeredBy: string | null;
+  answeredAt: string | null;
+  recordVersion: number;
+  can: { answer: boolean; withdraw: boolean };
+};
 export type StorePage = {
   store: StockStore;
   materials: StoreMaterial[];
@@ -294,7 +314,76 @@ export type StorePage = {
   useBy: StockUseBy[];
   moveRequests: StockMoveRequest[];
   canAskStores: boolean;
+  useQuestions: StockUseQuestion[];
+  canSeePlan: boolean;
 };
+/** Spec 381: planned against used on one contract. Two units with the same key are the same unit. */
+export type PlannedMaterial = Pick<StockMaterial, "id" | "nameAr" | "nameEn" | "unit" | "active"> & {
+  unitKey: string | null;
+};
+export type LibraryNeed = { name: string; unit: string; unitKey: string | null; quantity: number; wastePct: number };
+export type LibraryItem = {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  unitKey: string | null;
+  recordVersion: number;
+  materials: LibraryNeed[];
+};
+export type PlannedLink = {
+  rateCode: string;
+  rateName: string;
+  by: string | null;
+  at: string;
+  recordVersion: number;
+  materials: {
+    name: string;
+    libraryUnit: string;
+    libraryQuantity: number;
+    wastePct: number;
+    /** Library units in one store unit (50 kg in a bag); null when the units are the same. */
+    holds: number | null;
+    /** Null: not kept in a store. */
+    materialId: string | null;
+    perUnit: number;
+  }[];
+};
+export type PlannedUse = {
+  materialId: string;
+  inLink: boolean;
+  /** Null with no link or nothing built yet: then there is nothing to compare. */
+  planned: number | null;
+  used: number;
+  difference: number | null;
+  broken: number;
+  notExplained: number | null;
+};
+export type PlannedItem = {
+  id: string;
+  code: string;
+  description: string;
+  unit: string | null;
+  unitKey: string | null;
+  quantity: number | null;
+  /** Null until an issued daily report names this item. */
+  built: number | null;
+  otherUnitLines: number;
+  accepted: number;
+  link: PlannedLink | null;
+  uses: PlannedUse[];
+};
+export type PlannedPage = {
+  contract: { id: string; projectId: string; projectLabel: string };
+  storeId: string | null;
+  items: PlannedItem[];
+  materials: PlannedMaterial[];
+  library: LibraryItem[];
+  questions: StockUseQuestion[];
+  can: { link: boolean; read: boolean; ask: boolean };
+};
+export type PlannedContract = { id: string; projectId: string; projectLabel: string };
+
 export type StockMovement = {
   id: number;
   kind:
@@ -333,7 +422,7 @@ export const amount = (value: number | null, locale: DashboardLocale) =>
     ? "—"
     : value.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { maximumFractionDigits: 3 }).replace("-", "\u2212");
 
-export { askSuggestion, overPlan, quantityFrom } from "./stock-math.mjs";
+export { askSuggestion, linkSuggestion, overPlan, quantityFrom } from "./stock-math.mjs";
 
 export type Sent<T> = { status: "saved"; data: T } | { status: "refused"; code: string | null } | { status: "offline" };
 

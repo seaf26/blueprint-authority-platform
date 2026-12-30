@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ratesCopy } from "@/lib/company/rates";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { stockPlanCopy } from "@/lib/i18n/stock-plan-copy";
 import { currentCustomer, SESSION_COOKIE } from "@/server/auth/bff";
 import { rateLibrary, workCategories } from "@/server/company-rates";
+import { plannedContracts } from "@/server/company-stock";
 
 import { RatesWorkspace } from "./rates-workspace";
 
@@ -27,10 +29,12 @@ export default async function Page() {
   if (!handle) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = ratesCopy[locale];
-  const [library, tree, customer] = await Promise.all([
+  const [library, tree, customer, planned] = await Promise.all([
     rateLibrary(handle),
     workCategories(handle),
     currentCustomer(handle),
+    // Spec 381: the Estimator and the Contracts Manager link BOQ items to the library from here.
+    plannedContracts(handle),
   ]);
   // Owner request 18 Dec 2026 (cleaner page): price build-ups and the output check are contractor pages, so only
   // contractors see their buttons.
@@ -52,6 +56,11 @@ export default async function Page() {
               <Button asChild variant="outline">
                 <Link href="/dashboard/company/rates/output">{copy.outputLink}</Link>
               </Button>
+              {planned.status === "ready" ? (
+                <Button asChild variant="outline">
+                  <Link href="/dashboard/company/stock/planned-use">{stockPlanCopy[locale].title}</Link>
+                </Button>
+              ) : null}
             </div>
           ) : undefined
         }

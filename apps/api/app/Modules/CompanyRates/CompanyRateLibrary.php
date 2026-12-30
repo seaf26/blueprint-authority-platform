@@ -436,17 +436,21 @@ final readonly class CompanyRateLibrary
     }
 
     /**
-     * What each item needs in material, with no price in it, for the store page's suggested plan (spec 366). The caller
-     * has already checked that the person belongs to this company's stores.
+     * What each item needs in material, with no price in it, for the store page's suggested plan (spec 366) and the links
+     * of spec 381. The caller has already checked that the person belongs to this company's stores or keeps its library.
      *
-     * @return list<array{code:string,unit:string,parts:list<array{name:string,unit:string,quantity:float,wastePct:float}>}>
+     * @return list<array{id:string,recordVersion:int,active:bool,code:string,name:string,unit:string,parts:list<array{kind:string,name:string,unit:string,quantity:float,wastePct:float}>}>
      */
     public function materialNeeds(string $companyId): array
     {
         return array_map(static fn (array $item): array => [
-            'code' => (string) $item['code'], 'unit' => (string) $item['unit'],
+            'id' => $item['id'], 'recordVersion' => $item['recordVersion'], 'active' => $item['active'],
+            'code' => (string) $item['code'],
+            // Both languages when the library has both, so each reader sees their own.
+            'name' => $item['nameEn'] !== null && $item['nameAr'] !== null && $item['nameEn'] !== $item['nameAr'] ? $item['nameEn'].' | '.$item['nameAr'] : (string) $item['description'],
+            'unit' => (string) $item['unit'],
             'parts' => array_map(static fn (array $part): array => [
-                'name' => (string) ($part['name'] ?? ''), 'unit' => (string) ($part['unit'] ?? ''),
+                'kind' => (string) ($part['kind'] ?? ''), 'name' => (string) ($part['name'] ?? ''), 'unit' => (string) ($part['unit'] ?? ''),
                 'quantity' => (float) ($part['quantity'] ?? 0), 'wastePct' => (float) ($part['wastePct'] ?? 0),
             ], array_values($item['parts'])),
         ], array_values($this->itemRows($companyId)));
